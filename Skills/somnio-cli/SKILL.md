@@ -26,7 +26,7 @@ Against the local dev server (port 17662 with `SOMNIO_ADMIN_TOKEN=dev-admin`) no
 
 ## Step 3: Run a command
 
-Run with the sandbox disabled — the command sandbox's network allowlist blocks the localhost WebSocket connection. Example, list connected players:
+Against the loopback dev server the CLI runs inside the command sandbox, which allows the localhost WebSocket connection. A remote `wss://` URL needs the sandbox disabled, since the CLI's WebSocket dials it directly rather than through the sandbox's proxy, and so does any dial that fails with `EPERM`. Example, list connected players:
 
 ```bash
 node packages/cli/src/main.ts players

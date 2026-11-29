@@ -10,7 +10,7 @@ A part marked *(being built)* is designed but not yet in the world.
 
 Somnio is **cooperative and community-first** — the world pushes players together, not against each other:
 
-- **Support roles matter.** Healer and Mystic cannot go it alone; they exist to keep a group alive and aware. That interdependence is the point — you *need* other people.
+- **Playable alone, better together.** Every role can play the whole game solo, and nothing dead-ends a lone dreamer: a fall always has a way out, waking at the inn. Company is the reward, not the requirement. Healer and Mystic exist to keep a group alive and aware, so with others the fights go faster and the game is more fun: shared credit, quicker raises, quicker kills.
 - **The threat is the world, not each other.** No player-versus-player harm: nothing a dreamer does hurts another.
 - **No party, no instance.** Dreamers group by fighting together. When a nightmare is driven off, everyone who fought it shares the credit and the coins, even one who fell to it or fought it from afar, and so does every standing dreamer nearby. Helping one who fights it, with a ward, a heal, a rally, or a raise, counts as fighting it. Every place, the lairs included, belongs to whoever walks in.
 - **Progression is shared purpose.** Everyone is defending the same dream.
@@ -62,7 +62,7 @@ Walking into someone only stops a dreamer.
 
 ## The classes — three roles that need each other
 
-Three roles in tension, where support classes *cannot* go it alone. A class is earned by passing its master's trial and is kept for good.
+Three roles in tension, where the support classes go slower alone and shine in a group. A class is earned by passing its master's trial and is kept for good.
 
 - **Fighter** (Balance) — the front line. Holds nightmares on themselves and strikes them down. The only truly self-sufficient role — but bring friends. Each of their abilities spends Balance and is used with the main hand empty or holding a weapon. **Cleave** swings at every nightmare in front within touch. **Challenge** turns every nightmare a few steps around the Fighter on them for a few breaths. **Brace** halves the harm they take for a few seconds, and they cannot run while it holds. **Lunge** leaps to the targeted nightmare from a few steps off. **Rally** is a shout that gives Balance back to every standing dreamer who would hear a plain line.
 - **Healer** (Spirit) — carries the **Moonstone**: heals their target, from a few steps away, draining their own Spirit to do it. Can barely fight. Exists to keep the group breathing. Precious and rare. **Touch** and **Drawing back** happen while **Mend** is on: the Moonstone mends the targeted dreamer, the Healer included, once a second, and waits while Spirit is short. A fallen dreamer is drawn back only by touch, and several Healers with Mend on at one fallen dreamer draw them back together. Each of their abilities spends Spirit and needs the Moonstone in the off hand. **Deep mend** mends deeply after a short channel, on the targeted dreamer or the Healer themselves, and moving breaks it off. **Renewal** mends a little every second for a while. **Radiance** mends every dreamer close by, the Healer included. **Calm** makes nightmares forget half their anger at the Healer, and for a while the Healer stirs them only half as much. Nothing a Healer does mends the fallen; only drawing back stands them up.
@@ -112,7 +112,7 @@ Three trained pools, carried from the game's legacy heritage (in German Gestalt,
 
 - **Health** — how firmly the dream-self holds together. Others see how a dreamer or a wounded nightmare fares only as a tint on its name, and the target frame as a bar, never as a number. When Health gives out, the dreamer falls (see *Death* below).
 - **Balance** — the combat resource: footing, timing, poise. Every swing spends it, and so do running, being struck, and the Fighter's abilities. The less a dreamer has, the easier they are to hit; recovering it is what the pause in a fight *is*. It recovers fastest standing or at the slow gait, slowly at a jog, and not at all at a run. A dreamer whose Balance runs out is **winded**. Until it is partway back, only the slow gait moves them, and it recovers only while they stand. The Fighter's primary pool.
-- **Spirit** — the support resource: the reach of a Healer's Moonstone and the depth of a Mystic's senses. Support acts drain Spirit; an empty Spirit is why neither can go it alone.
+- **Spirit** — the support resource: the reach of a Healer's Moonstone and the depth of a Mystic's senses. Support acts drain Spirit; an empty Spirit is why both go slower alone.
 
 ### Masters and teachings
 

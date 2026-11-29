@@ -149,8 +149,8 @@ jobs:
   publish:
     # Every commit on main that passes the four jobs above is published; there is no release step,
     # tag, or version number. Both images carry the same `sha-<short>` tag from one commit (plus
-    # `latest`), and a deployment pins that one sha for both, so the server and the client that
-    # reach production always come from the same tree.
+    # `latest`). The deployment runs `latest` for both, and pins both to one `sha-<short>` only to
+    # hold a release back, so the server and the client that reach production come from the same tree.
     name: Publish Images
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [checks, integration-tests, wire-conformance, docker-smoke]
