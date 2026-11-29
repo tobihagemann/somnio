@@ -14,7 +14,7 @@
     "@somnio/core": "0.0.0",
     "@somnio/protocol": "0.0.0",
     "commander": "15.1.0",
-    "ws": "8.22.1"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@types/ws": "8.18.2"

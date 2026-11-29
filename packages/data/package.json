@@ -13,7 +13,7 @@
   "dependencies": {
     "@somnio/core": "0.0.0",
     "argon2": "0.45.2",
-    "kysely": "0.29.8",
+    "kysely": "0.29.9",
     "pg": "8.23.1"
   },
   "devDependencies": {
