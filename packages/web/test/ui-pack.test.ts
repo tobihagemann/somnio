@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WEB_ROOT } from './helpers/paths';
+import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
 
 /**
  * The files the client loads from the asset pack's `UI/`. Neither the chrome nor the HUD's icons
@@ -10,8 +10,6 @@ import { WEB_ROOT } from './helpers/paths';
  * in `UI_FILES` and fails on a missing one, and CI's pack check names them again. This holds both lists
  * to what the client references, so a new icon cannot ship without them.
  */
-
-const REPO_ROOT = resolve(WEB_ROOT, '..', '..');
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -27,9 +25,12 @@ function referencedFiles(): string[] {
   return [...new Set(texts.flatMap((text) => [...text.matchAll(/\/assets\/UI\/([\w./-]+)/g)].map((match) => match[1]!)))].sort();
 }
 
+function bundleScript(): string {
+  return readFileSync(resolve(REPO_ROOT, 'Scripts/bundle-web-assets.sh'), 'utf8');
+}
+
 function bundledFiles(): string[] {
-  const script = readFileSync(resolve(REPO_ROOT, 'Scripts/bundle-web-assets.sh'), 'utf8');
-  const list = /\nUI_FILES=\(\n([^)]*)\)/.exec(script)?.[1];
+  const list = /\nUI_FILES=\(\n([^)]*)\)/.exec(bundleScript())?.[1];
   expect(list).toBeDefined();
   return [...list!.matchAll(/"([^"]+)"/g)].map((match) => match[1]!).sort();
 }
@@ -57,5 +58,42 @@ describe('the UI files the client loads', () => {
     expect(referencedFiles()).toEqual(
       expect.arrayContaining(['panel-primary.png', 'panel-button.png', 'icon-sword.png', 'icon-close.png', 'Items/cap-t3.png', 'Items/cap-healer-t3.png']),
     );
+  });
+});
+
+/** The body of CI's "Verify the asset pack has what the client needs" step. */
+function packCheckStep(): string {
+  const workflow = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const step = /- name: Verify the asset pack has what the client needs\n([\s\S]*?)\n\s*- name:/.exec(workflow)?.[1];
+  expect(step).toBeDefined();
+  return step!;
+}
+
+// The pack's `Web/Audio/` is held to the SoundRegistry by `Scripts/check-audio-pack.mjs`, which needs
+// the private pack and so runs only where the pack is: in the bundle script, in dev and inside the web
+// image build, and in CI's pack check. This holds each of those to running it.
+describe('the audio pack', () => {
+  it('is a required subtree of the bundle script', () => {
+    const subtrees = /\nSUBTREES=\(\n([^)]*)\)/.exec(bundleScript())?.[1];
+    expect(subtrees).toBeDefined();
+    expect([...subtrees!.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toContain('Web/Audio:Audio:required');
+  });
+
+  it("is a subtree CI's pack check requires", () => {
+    const loop = /for subtree in ([^;]+); do/.exec(packCheckStep())?.[1];
+    expect(loop).toBeDefined();
+    expect(loop!.trim().split(/\s+/)).toContain('Web/Audio');
+  });
+
+  it("is checked by the bundle script and CI's pack check", () => {
+    expect(bundleScript()).toMatch(/\bnode "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)\/check-audio-pack\.mjs"/);
+    expect(packCheckStep()).toMatch(/\bnode Scripts\/check-audio-pack\.mjs packages\/core\/data\/SoundRegistry\.json assets\/Web\/Audio$/m);
+  });
+
+  it('is checked inside the web image build, whose `COPY Scripts/` line carries the checker', () => {
+    const dockerfile = readFileSync(resolve(WEB_ROOT, 'Dockerfile'), 'utf8');
+    const copied = /\nCOPY ((?:Scripts\/\S+ )+)Scripts\/\n/.exec(dockerfile)?.[1];
+    expect(copied).toBeDefined();
+    expect(copied!.trim().split(' ')).toContain('Scripts/check-audio-pack.mjs');
   });
 });

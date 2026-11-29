@@ -42,6 +42,7 @@ import type {
   MoveItemMessage,
   MoveMessage,
   MovesMessage,
+  NoticeMessage,
   OtherSessionsMessage,
   OtherSessionsRevokedMessage,
   OutfitMessage,
@@ -139,6 +140,7 @@ export type SomnioMessage =
   | { tag: 'mend'; payload: MendMessage }
   | { tag: 'sensed'; payload: SensedMessage }
   | { tag: 'telegraph'; payload: TelegraphMessage }
+  | { tag: 'notice'; payload: NoticeMessage }
   | { tag: 'adminSay'; payload: AdminSayMessage }
   | { tag: 'sessionToken'; payload: SessionTokenMessage }
   | { tag: 'sessionRevoked'; payload: SessionRevokedMessage }

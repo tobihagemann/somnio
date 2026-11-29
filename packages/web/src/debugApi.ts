@@ -5,6 +5,8 @@ import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, Qu
 import type { Energy, InventoryMessage, LootContentsMessage, LucidityMessage, NightmareRank, Outfit, QuestsMessage, TelegraphKind } from '@somnio/protocol';
 import type { AppShell } from '@/ui/appShell';
 import type { FrameStatsSummary } from '@/ui/frameStats';
+import type { SoundEngineState } from '@/audio/soundEngine';
+import type { PlaceVoiceState } from '@/audio/placeSound';
 
 /**
  * Read-only introspection surface for automated verification.
@@ -15,7 +17,7 @@ import type { FrameStatsSummary } from '@/ui/frameStats';
  * inventory, and quests, the quest markers in view, what the quest tracker says, where the
  * Character window draws their body, what each dreamer's hands hold, the walk under way, the
  * target, the belt's abilities with their cooldowns, the frames' effects, channels, and raises, the
- * fallen a Mystic senses, the telegraphs in view, and the drops lying for the player.
+ * fallen a Mystic senses, the telegraphs in view, the drops lying for the player, and what the sound plays.
  *
  * It exists because a WebGL canvas is opaque to a DOM-driving agent: `agent-browser snapshot` can
  * see the panels and the chat input, but nothing about where the character stands, which sector
@@ -149,6 +151,8 @@ export interface SomnioDebugAPI {
   splashShot(): string | undefined;
   /** What the last few seconds of frames cost the main thread, by part, and what they drew; `undefined` until a second frame is drawn. */
   frameStats(): FrameStatsSummary | undefined;
+  /** What the sound plays: whether the engine is live, hidden, and running, the bus levels, the last cues it scheduled, and each place voice, ambience and music, current or fading out. */
+  sounds(): SoundEngineState & { places: PlaceVoiceState[] };
 }
 
 /** The seconds from now until a moment on the session's clock, which is the page's `performance.now()`. */
@@ -279,6 +283,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
     zoomFactor: () => shell.session.zoom.factor,
     splashShot: () => shell.splash?.currentShotId,
     frameStats: () => shell.frameStats.summary(),
+    sounds: () => ({ ...shell.sound.debugState(), places: shell.placeSound.debugState() }),
   };
 }
 

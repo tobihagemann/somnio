@@ -391,6 +391,7 @@ export class ConnectionActor {
         case 'mend':
         case 'sensed':
         case 'telegraph':
+        case 'notice':
         case 'adminSay':
         case 'sessionToken':
         case 'sessionRevoked':
@@ -476,6 +477,7 @@ export class ConnectionActor {
         case 'mend':
         case 'sensed':
         case 'telegraph':
+        case 'notice':
         case 'adminSay':
         case 'sessionToken':
         case 'sessionRevoked':
@@ -598,6 +600,7 @@ export class ConnectionActor {
       case 'mend':
       case 'sensed':
       case 'telegraph':
+      case 'notice':
       case 'adminSay':
       case 'sessionToken':
       case 'sessionRevoked':

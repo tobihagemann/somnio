@@ -1411,6 +1411,19 @@ describe('monster aggro and chase', () => {
       expect(firstMoves.has(D)).toBe(false);
     });
 
+    it('tells of each nightmare it stirs as that one sets off, and not again as it notices a dreamer itself', () => {
+      const { space, steps, watcher } = pack();
+      attachPlayer(space, PULL_AT, 'alice');
+      const toldAt = new Map<string, number[]>();
+      for (let step = 1; step <= 120; step += 1) {
+        const before = watcher.length;
+        steps(1);
+        for (const { monsterId } of payloads(watcher.slice(before), 'notice')) toldAt.set(monsterId, [...(toldAt.get(monsterId) ?? []), step]);
+      }
+      // B would notice her itself at 2.5 s and A later still, each beginning its own fight then.
+      expect(Object.fromEntries(toldAt)).toEqual({ [C]: [1], [B]: [21], [A]: [41] });
+    });
+
     it('runs to follow the one it is aware of', () => {
       const { space, steps, watcher } = pack();
       attachPlayer(space, PULL_AT, 'alice');

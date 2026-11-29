@@ -5,6 +5,7 @@ import { ClientWorld } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { carrying, inventoryFrame, item } from './helpers/inventory';
 import { clientEntity, outfit } from './helpers/worldFixture';
+import { FakeAudioContext } from './helpers/fakeAudio';
 
 /**
  * The `window.somnio` introspection surface.
@@ -369,6 +370,22 @@ describe('the debug API', () => {
       41,
       { width: 1440, height: 900, pixelRatio: 1 },
     ]);
+  });
+
+  it('reports whether the sound engine can play, its bus levels, the cues it scheduled, and the places playing', () => {
+    const audio = new FakeAudioContext();
+    const api = makeDebugAPI(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, createAudioContext: () => audio.asContext() }));
+
+    expect(api.sounds()).toEqual({
+      live: false,
+      hidden: false,
+      running: false,
+      gains: { master: 1, visibility: 1, effects: 1, ambience: expect.closeTo(10 ** (-6 / 20)), music: expect.closeTo(10 ** (-12 / 20)) },
+      scheduled: [],
+      places: [],
+    });
+    audio.setState('running');
+    expect(api.sounds().running).toBe(true);
   });
 
   it('installs unconditionally in a dev build', () => {

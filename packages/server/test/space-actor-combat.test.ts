@@ -658,6 +658,52 @@ describe('threat', () => {
   });
 });
 
+describe('a nightmare noticing a dreamer', () => {
+  /**
+   * A Ghost standing at `at`, in the coordinates of the `side` sector of three in a line, with a
+   * watcher in the east, which sees the middle but not the west, on a clock the test advances in 50 ms steps.
+   */
+  function inLine(side: 'west' | 'middle', at: Point) {
+    const placing = landsAtCentre(0);
+    const world = makeWorld(makeSectorLine({ [side]: { monsterSpawns: [makeMonsterSpawn(at)] } }));
+    const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID, { random: placing, wanderRandom: placing });
+    clock.ms = RESPAWN_MS;
+    space.step(0);
+    const watcher = recordingOutbox();
+    attachPlayer(space, { x: 50, z: 10 }, 'watcher', { outbox: watcher.outbox });
+    const steps = (count: number): void => {
+      for (let index = 0; index < count; index += 1) {
+        clock.ms += 50;
+        space.step(0.05);
+      }
+    };
+    return { space, steps, watcher: watcher.sent };
+  }
+
+  it.each([
+    ['tells a watcher who sees its sector but not the dreamer', 'middle', { x: 1, z: 10 }, { x: 19.5, z: 10 }, false, [{ monsterId: GHOST }]],
+    ['tells no watcher who sees the dreamer but not its sector', 'west', { x: 19, z: 10 }, { x: 20.5, z: 10 }, true, []],
+  ] as const)('%s, and the dreamer once as it turns to fight', (_label, side, ghostAt, aliceAt, seesDreamer, heard) => {
+    const { space, steps, watcher } = inLine(side, ghostAt);
+    const alice = recordingOutbox();
+    const { entityId } = attachPlayer(space, aliceAt, 'alice', { outbox: alice.outbox });
+    steps(40);
+    expect(payloads(alice.sent, 'notice')).toEqual([{ monsterId: GHOST }]);
+    expect(payloads(watcher, 'notice')).toEqual(heard);
+    expect(entities(watcher).some((entity) => entity.id === entityId)).toBe(seesDreamer);
+  });
+
+  it('tells no one again while it fights, though another dreamer comes into its notice', () => {
+    const { space, steps } = arena();
+    const alice = recordingOutbox();
+    attachPlayer(space, BESIDE_GHOST, 'alice', { outbox: alice.outbox });
+    steps(1);
+    attachPlayer(space, { x: 10.7, z: 10 }, 'bob');
+    steps(40);
+    expect(payloads(alice.sent, 'notice')).toEqual([{ monsterId: GHOST }]);
+  });
+});
+
 describe('balance', () => {
   const walkTo = (space: ReturnType<typeof arena>['space'], entityId: string, gait: 'walk' | 'jog' | 'run', stride: number) => {
     let z = 5;
@@ -1300,6 +1346,16 @@ describe('the Necromancer', () => {
     expect(minionsIn(watcher.sent)).toHaveLength(2);
     steps(1);
     expect(minionsIn(watcher.sent)).toHaveLength(4);
+  });
+
+  it('tells everyone who sees it of its own notice, and of none by a minion it calls up', () => {
+    const { space, steps } = lair();
+    attachPlayer(space, BESIDE_BOSS, 'alice', { character: TOUGH });
+    const watcher = recordingOutbox();
+    attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
+    steps(301);
+    expect(minionsIn(watcher.sent)).toHaveLength(4);
+    expect(payloads(watcher.sent, 'notice')).toEqual([{ monsterId: BOSS }]);
   });
 
   it('has the minions it called up stand still while they notice no one, though dreamers see them', () => {

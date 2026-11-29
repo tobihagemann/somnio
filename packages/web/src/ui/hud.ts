@@ -52,6 +52,8 @@ export interface HUDCallbacks {
   onMoveItem: (itemId: string, place: number) => void;
   onDropItem: (itemId: string, at?: { clientX: number; clientY: number }) => void;
   onSell: (itemId: string) => void;
+  /** An item in the Character window refused where the player put it. */
+  onRefused: () => void;
   onToggleRun: () => void;
   onToggleGazeLock: () => void;
   onToggleEngage: () => void;
@@ -71,6 +73,8 @@ export interface HUDCallbacks {
   onWindowOpened: (id: HUDWindowId) => void;
   /** A window closed, after the HUD hides it. */
   onWindowClosed: (id: HUDWindowId) => void;
+  /** A window the player opened or closed themselves, after `onWindowOpened` or `onWindowClosed`. Never one only brought forward. */
+  onPlayerToggledWindow: (id: HUDWindowId, open: boolean) => void;
   /** Reports whether the pointer rests on the HUD, so a wheel there scrolls rather than zooms. */
   onHoverChange: (hovering: boolean) => void;
   /** The name of a carrier, by its id, that a done quest is turned in at, asked on each render. */
@@ -257,7 +261,7 @@ export class GameHUD {
     this.character = new CharacterWindow(
       callbacks,
       this.coarse,
-      () => this.closeWindow('character'),
+      () => this.closeWindow('character', true),
       () => this.forgetHover(this.character.card.root),
       () => this.tooltip.hide(),
       now,
@@ -299,12 +303,12 @@ export class GameHUD {
     this.tracker = new QuestTracker(
       this.coarse,
       (carrierId) => callbacks.carrierName(carrierId),
-      () => this.openWindow('quests'),
+      () => this.openWindow('quests', true),
     );
     this.windows = {
-      players: new HUDWindow(t('Players'), () => this.closeWindow('players'), this.players.nodes),
+      players: new HUDWindow(t('Players'), () => this.closeWindow('players', true), this.players.nodes),
       character: this.character.window,
-      quests: new HUDWindow(t('Quest log'), () => this.closeWindow('quests'), this.quests.nodes, this.quests.count),
+      quests: new HUDWindow(t('Quest log'), () => this.closeWindow('quests', true), this.quests.nodes, this.quests.count),
     };
     this.windows.players.root.classList.add('hud-window--players');
     this.windows.quests.root.classList.add('hud-window--quests');
@@ -325,9 +329,9 @@ export class GameHUD {
         className: 'fantasy-panel fantasy-panel--opaque hud-sheet hidden',
         attributes: { 'aria-label': t('Menu') },
         children: [
-          sheetButton(t('Players'), HUD_ICONS.players, () => this.openWindow('players')),
-          sheetButton(t('Character'), HUD_ICONS.character, () => this.openWindow('character')),
-          sheetButton(t('Quest log'), HUD_ICONS.quests, () => this.openWindow('quests')),
+          sheetButton(t('Players'), HUD_ICONS.players, () => this.openWindow('players', true)),
+          sheetButton(t('Character'), HUD_ICONS.character, () => this.openWindow('character', true)),
+          sheetButton(t('Quest log'), HUD_ICONS.quests, () => this.openWindow('quests', true)),
           sheetButton(t('Settings'), HUD_ICONS.settings, () => this.openSettings()),
           this.study,
         ],
@@ -761,7 +765,7 @@ export class GameHUD {
     }
     const newest = this.openWindows.at(-1);
     if (newest === undefined) return false;
-    this.closeWindow(newest);
+    this.closeWindow(newest, true);
     return true;
   }
 
@@ -770,13 +774,17 @@ export class GameHUD {
     return this.openWindows.includes(id);
   }
 
+  /** The player's menu button or window key, which opens the window or closes it. */
   toggleWindow(id: HUDWindowId): void {
-    if (this.openWindows.includes(id)) this.closeWindow(id);
-    else this.openWindow(id);
+    if (this.openWindows.includes(id)) this.closeWindow(id, true);
+    else this.openWindow(id, true);
   }
 
-  /** Opens a window on top of the others. A finger's layout shows one at a time, in the sheet's place. */
-  openWindow(id: HUDWindowId): void {
+  /**
+   * Opens a window on top of the others. A finger's layout shows one at a time, in the sheet's place.
+   * `byPlayer` when the player asked for it, rather than the game.
+   */
+  openWindow(id: HUDWindowId, byPlayer = false): void {
     if (this.coarse) for (const other of [...this.openWindows]) if (other !== id) this.closeWindow(other);
     this.setSheetOpen(false);
     const at = this.openWindows.indexOf(id);
@@ -784,14 +792,17 @@ export class GameHUD {
     this.openWindows.push(id);
     this.showWindows();
     this.callbacks.onWindowOpened(id);
+    if (byPlayer && at < 0) this.callbacks.onPlayerToggledWindow(id, true);
   }
 
-  closeWindow(id: HUDWindowId): void {
+  /** Closes a window, `byPlayer` when the player asked for it, rather than the game. */
+  closeWindow(id: HUDWindowId, byPlayer = false): void {
     const at = this.openWindows.indexOf(id);
     if (at < 0) return;
     this.openWindows.splice(at, 1);
     this.showWindows();
     this.callbacks.onWindowClosed(id);
+    if (byPlayer) this.callbacks.onPlayerToggledWindow(id, false);
   }
 
   private showWindows(): void {

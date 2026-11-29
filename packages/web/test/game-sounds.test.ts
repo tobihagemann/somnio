@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { bundledSoundRegistry } from '@somnio/core';
+import type { CueId } from '@somnio/core';
+import { GameSounds } from '@/audio/gameSounds';
+import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
+import type { CombatSound } from '@/scene/combatEffects';
+import type { SoundSubject } from '@/scene/worldScene';
+
+/** The bodies in view: a dreamer of each hand's kind, a wolf, a Ghost, and a Skeleton called up. */
+const SUBJECTS: Record<string, SoundSubject> = {
+  swordsman: { kind: 'player', monsterKind: undefined, mainHand: 'sword', offHand: 'shield' },
+  axeman: { kind: 'player', monsterKind: undefined, mainHand: 'war-axe', offHand: 'buckler' },
+  clubber: { kind: 'player', monsterKind: undefined, mainHand: 'cudgel', offHand: undefined },
+  healer: { kind: 'player', monsterKind: undefined, mainHand: 'cudgel', offHand: 'moonstone' },
+  unarmed: { kind: 'player', monsterKind: undefined, mainHand: undefined, offHand: undefined },
+  wolf: { kind: 'monster', monsterKind: 'wolf', mainHand: undefined, offHand: undefined },
+  ghost: { kind: 'monster', monsterKind: 'ghost', mainHand: undefined, offHand: undefined },
+  minion: { kind: 'monster', monsterKind: 'skeleton-minion', mainHand: undefined, offHand: undefined },
+};
+
+/** The bindings over a recording engine, and the cues each event plays. */
+function bound() {
+  const played: [CueId, SoundRequest][] = [];
+  const voices: VoiceHandle[] = [];
+  const left = { spaces: 0 };
+  const sounds = new GameSounds(
+    {
+      play: (cueId, request = {}) => {
+        played.push([cueId, request]);
+        const voice: VoiceHandle = { status: 'scheduled', stop: () => {}, cutIn: () => {} };
+        voices.push(voice);
+        return voice;
+      },
+      audible: () => true,
+      silenceSpace: () => {
+        left.spaces += 1;
+      },
+    },
+    bundledSoundRegistry(),
+    (entityId) => SUBJECTS[entityId],
+  );
+  const cues = (event: CombatSound): CueId[] => {
+    played.length = 0;
+    sounds.sound(event);
+    return played.map(([cueId]) => cueId);
+  };
+  return { sounds, played, voices, cues, left };
+}
+
+const landing = (
+  attackerId: string,
+  entityId: string,
+  answer: 'miss' | 'absorb' | 'brace' | 'hit',
+  options: { broke?: boolean; fells?: boolean } = {},
+): CombatSound => ({
+  kind: 'landing',
+  entityId,
+  attackerId,
+  answer,
+  broke: options.broke ?? false,
+  fells: options.fells ?? false,
+  landsIn: 0,
+});
+
+describe('the sounds of combat', () => {
+  it("swings a dreamer's blade, and a nightmare's own attack", () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'swing', entityId: 'swordsman', landsIn: 0.2 })).toEqual(['swing']);
+    expect(cues({ kind: 'swing', entityId: 'wolf', landsIn: 0.27 })).toEqual(['creature-wolf-attack']);
+  });
+
+  it('plays no swing for an attacker the scene does not hold, as a nightmare striking from a sector out of view', () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'swing', entityId: 'swordsman', landsIn: 0.2 })).toEqual(['swing']);
+    expect(cues({ kind: 'swing', entityId: 'unseen', landsIn: 0.2 })).toEqual([]);
+  });
+
+  it("strikes a nightmare's body by the kind of weapon in the main hand, a bare one blunt, and hurts it", () => {
+    const { cues } = bound();
+    expect(cues(landing('swordsman', 'wolf', 'hit'))).toEqual(['hit-blade-flesh', 'creature-wolf-hurt']);
+    expect(cues(landing('axeman', 'wolf', 'hit'))).toEqual(['hit-blade-flesh', 'creature-wolf-hurt']);
+    expect(cues(landing('clubber', 'ghost', 'hit'))).toEqual(['hit-blunt-ethereal', 'creature-ghost-hurt']);
+    expect(cues(landing('unarmed', 'minion', 'hit'))).toEqual(['hit-blunt-bone', 'creature-skeleton-minion-hurt']);
+  });
+
+  it('lets the death cry answer the blow that fells a nightmare, with no hurt', () => {
+    const { cues } = bound();
+    expect(cues(landing('swordsman', 'wolf', 'hit', { fells: true }))).toEqual(['hit-blade-flesh']);
+    expect(cues({ kind: 'fall', entityId: 'wolf', landsIn: 0.2, fromStart: true })).toEqual(['creature-wolf-death']);
+  });
+
+  it("hurts a dreamer by the nightmare's kind of blow, through a Ward it breaks too, and a Ward that holds only absorbs", () => {
+    const { cues } = bound();
+    expect(cues(landing('wolf', 'clubber', 'hit'))).toEqual(['body-hurt-bite']);
+    expect(cues(landing('ghost', 'clubber', 'hit', { broke: true }))).toEqual(['ability-ward-break', 'body-hurt-spectral']);
+    expect(cues(landing('wolf', 'clubber', 'absorb'))).toEqual(['ability-ward-absorb']);
+  });
+
+  it('blocks a brace with a shield’s knock, and silently with no shield in the off hand', () => {
+    const { cues } = bound();
+    expect(cues(landing('wolf', 'swordsman', 'brace'))).toEqual(['block-wood']);
+    expect(cues(landing('wolf', 'axeman', 'brace', { broke: true }))).toEqual(['ability-ward-break', 'block-wood']);
+    expect(cues(landing('wolf', 'clubber', 'brace'))).toEqual([]);
+    expect(cues(landing('wolf', 'healer', 'brace'))).toEqual([]);
+  });
+
+  it('plays nothing for a miss but its swing', () => {
+    const { cues } = bound();
+    expect(cues(landing('swordsman', 'wolf', 'miss'))).toEqual([]);
+  });
+
+  it("brings a dreamer's body down, and crumbles a minion with its death cry", () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'fall', entityId: 'clubber', landsIn: 0.66 })).toEqual(['body-fall']);
+    expect(cues({ kind: 'crumble', entityId: 'minion', landsIn: 0, fromStart: true })).toEqual(['creature-skeleton-minion-death']);
+  });
+
+  it.each<[CombatSound, CueId]>([
+    [{ kind: 'ability', entityId: 'healer', abilityId: 'renewal', landsIn: 0.35 }, 'ability-renewal'],
+    [{ kind: 'channel', entityId: 'healer', abilityId: 'deep-mend', landsIn: 0, fromStart: true }, 'ability-deep-mend-cast'],
+    [{ kind: 'ability', entityId: 'healer', abilityId: 'deep-mend', landsIn: 0 }, 'ability-deep-mend'],
+    [{ kind: 'mend', entityId: 'clubber', landsIn: 0, fromStart: true }, 'ability-mend-tick'],
+    [{ kind: 'renewalPulse', entityId: 'clubber', landsIn: 0.2 }, 'ability-renewal-tick'],
+    [{ kind: 'raiseCast', entityId: 'clubber', landsIn: 0, fromStart: true }, 'ability-healer-raise-cast'],
+    [{ kind: 'raised', entityId: 'clubber', landsIn: 0, fromStart: true }, 'ability-healer-raise'],
+    [{ kind: 'ability', entityId: 'unarmed', abilityId: 'dream-bolt', landsIn: 0.35 }, 'ability-dream-bolt'],
+    [{ kind: 'boltFlight', entityId: 'unarmed', landsIn: 0, fromStart: true }, 'ability-dream-bolt-flight'],
+    [{ kind: 'boltImpact', entityId: 'wolf', landsIn: 0 }, 'ability-dream-bolt-impact'],
+    [{ kind: 'telegraph', entityId: 'minion', telegraph: 'wail', landsIn: 0, fromStart: true }, 'necromancer-wail-cast'],
+    [{ kind: 'strike', entityId: 'minion', telegraph: 'wail', landsIn: 0 }, 'necromancer-wail'],
+    [{ kind: 'notice', entityId: 'ghost', landsIn: 0, fromStart: true }, 'creature-ghost-aggro'],
+    [{ kind: 'call', entityId: 'minion', landsIn: 0.72 }, 'necromancer-call'],
+    [{ kind: 'footstep', entityId: 'clubber', surface: 'grass', landsIn: 0, fromStart: true }, 'footstep-grass'],
+    [{ kind: 'footstep', entityId: 'clubber', surface: 'stone', landsIn: 0, fromStart: true }, 'footstep-stone'],
+    [{ kind: 'footstep', entityId: 'clubber', surface: 'wood', landsIn: 0, fromStart: true }, 'footstep-wood'],
+  ])('plays %o as %s', (event, cueId) => {
+    expect(bound().cues(event)).toEqual([cueId]);
+  });
+
+  it('plays each cue at the body it sounds at, landing or from its start, and answers the first voice', () => {
+    const { sounds, played, voices } = bound();
+    const voice = sounds.sound(landing('ghost', 'clubber', 'hit', { broke: true }));
+    expect(voice).toBe(voices[0]);
+    expect(played).toEqual([
+      ['ability-ward-break', { landsIn: 0, subject: 'clubber' }],
+      ['body-hurt-spectral', { landsIn: 0, subject: 'clubber' }],
+    ]);
+    played.length = 0;
+    sounds.sound({ kind: 'mend', entityId: 'clubber', landsIn: 0, fromStart: true });
+    expect(played).toEqual([['ability-mend-tick', { landsIn: 0, fromStart: true, subject: 'clubber' }]]);
+    expect(sounds.sound(landing('wolf', 'clubber', 'brace'))).toBeUndefined();
+  });
+
+  it('silences the space the scene leaves through the engine', () => {
+    const { sounds, left } = bound();
+    sounds.silenceSpace();
+    expect(left.spaces).toBe(1);
+  });
+});

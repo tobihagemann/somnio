@@ -1,6 +1,17 @@
 import { clamp, raiseWorkOver } from '@somnio/core';
 import type { AbilityId, EffectId, Heading, Point, QuestMarker } from '@somnio/core';
-import type { AbilityPhase, Condition, Gait, LootMessage, Outfit, SectorView, SensedBearingMessage, SpeechKind, TelegraphMessage } from '@somnio/protocol';
+import type {
+  AbilityPhase,
+  Condition,
+  Gait,
+  LootMessage,
+  Outfit,
+  RaisingState,
+  SectorView,
+  SensedBearingMessage,
+  SpeechKind,
+  TelegraphMessage,
+} from '@somnio/protocol';
 import type { ClientEntity, ClientWorld } from './clientWorld';
 
 /** A line to show as a bubble: round its speaker's head while that is drawn on screen, and placed toward the voice otherwise. */
@@ -41,6 +52,9 @@ export interface RaiseProgress {
   seconds: number;
   pausedSeconds?: readonly number[];
 }
+
+/** How a raise ended: the body rose, or the raise broke off. */
+export type RaiseOutcome = Exclude<RaisingState, 'holding'>;
 
 /**
  * The share of a raise done `elapsedSeconds` after its snapshot, on the schedule the server paces it
@@ -96,8 +110,8 @@ export interface WorldRenderSurface {
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void;
   /** Every effect an entity holds, with the seconds each has left; told only of the player's own and their target's. */
   showEffects(entityId: string, effects: readonly { effectId: EffectId; seconds?: number }[]): void;
-  /** A raise under way on a fallen entity; `undefined` ends it. */
-  showRaising(targetId: string, raise: RaiseProgress | undefined): void;
+  /** A raise under way on a fallen entity; `undefined` ends it, with `outcome` when the server ended it. */
+  showRaising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void;
   /** A mend landing on an entity: a ring swells from its feet and fades. */
   showMend(targetId: string): void;
   /**
@@ -105,6 +119,8 @@ export interface WorldRenderSurface {
    * caster, driven off or gone from view.
    */
   showTelegraph(telegraph: TelegraphMessage): void;
+  /** A nightmare that stirred, which cries out: as it began a fight, or set off after the leader of the pack that stirred it. */
+  showNotice(monsterId: string): void;
   /** A minion arriving at the call of the boss that summoned it, which plays its call. */
   showSummoned(minionId: string, summonerId: string): void;
   /** The mark each carrier of a quest shows the player, by its carrier id, over an NPC's head or a fixture's model while it is drawn; one not named shows none. */
@@ -153,6 +169,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   showRaising: () => {},
   showMend: () => {},
   showTelegraph: () => {},
+  showNotice: () => {},
   showSummoned: () => {},
   showQuestMarkers: () => {},
   showSensed: () => {},

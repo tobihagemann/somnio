@@ -3,7 +3,7 @@
  * bodies it names, the word over a body a blow missed, the light of a mend and of a raise, the
  * Mystic's shells, bolts, bindings, and mist, the marks of the abilities, a boss's telegraphed
  * circles, and its minions arriving and crumbling. All of it is the client's own: it reads the
- * `blow`, `ability`, `effects`, `mend`, `raising`, and `telegraph` frames, the `summonedBy` of an
+ * `blow`, `ability`, `effects`, `mend`, `raising`, `telegraph`, and `notice` frames, the `summonedBy` of an
  * `entity` frame, and the `crumbled` of a `leave`, and changes nothing that is sent.
  *
  * The arcs, rings, sparks, trails, motes, bolts, cracks, domes, and miss words come from pools that
@@ -31,12 +31,13 @@ import {
   clamp,
   reachDistance,
 } from '@somnio/core';
-import type { AbilityBody, AbilityId, EffectId, Heading } from '@somnio/core';
-import type { Condition, TelegraphMessage } from '@somnio/protocol';
+import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading } from '@somnio/core';
+import type { Condition, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
+import type { VoiceHandle } from '@/audio/soundEngine';
 import { abilityBody } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
 import { raiseShownAt } from '@/client/renderSurface';
-import type { AbilityShown, RaiseProgress } from '@/client/renderSurface';
+import type { AbilityShown, RaiseOutcome, RaiseProgress } from '@/client/renderSurface';
 import type { OneShot } from './animation';
 import { offsetDirection } from './cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, footPlate, overlayMaterial, overlayTexture, renderOutlinedText } from './overlayArt';
@@ -83,6 +84,34 @@ export type MissWord = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 /** Which word rises over a body missed: "miss", or "evaded" over a nightmare that evaded what reached it. */
 export type MissWordKind = 'miss' | 'evaded';
 
+/** How a blow that reached its target came out: missed, taken by a ward or a brace, or landed on the body. */
+type LandingAnswer = 'miss' | 'absorb' | 'brace' | 'hit';
+
+/**
+ * A moment that sounds at the body `entityId`, a combat moment or a foot coming down: its impact
+ * lands `landsIn` seconds from now, or, `fromStart`, it starts then.
+ */
+export type CombatSound = { entityId: string; landsIn: number; fromStart?: true } & (
+  | { kind: 'swing' }
+  /** `broke` for the blow that spent the ward it shatters, `fells` for the one the target's fall waits for. */
+  | { kind: 'landing'; attackerId: string; answer: LandingAnswer; broke: boolean; fells: boolean }
+  | { kind: 'ability'; abilityId: AbilityId }
+  | { kind: 'channel'; abilityId: AbilityId }
+  | { kind: 'mend' }
+  | { kind: 'renewalPulse' }
+  | { kind: 'raiseCast' }
+  | { kind: 'raised' }
+  | { kind: 'boltFlight' }
+  | { kind: 'boltImpact' }
+  | { kind: 'telegraph'; telegraph: TelegraphKind }
+  | { kind: 'strike'; telegraph: TelegraphKind }
+  | { kind: 'notice' }
+  | { kind: 'call' }
+  | { kind: 'crumble' }
+  | { kind: 'fall' }
+  | { kind: 'footstep'; surface: FootstepSurface }
+);
+
 /** What the effects ask of the scene. */
 export interface CombatEffectsHost {
   body(entityId: string): EffectBody | undefined;
@@ -102,6 +131,10 @@ export interface CombatEffectsHost {
   overlayScale(): number;
   /** The wall clock, in milliseconds. */
   now(): number;
+  /** Plays a combat moment's sound, and answers the voice when it has one. */
+  sound?(event: CombatSound): VoiceHandle | undefined;
+  /** Whether a sound asked for now could start. */
+  audible?(): boolean;
 }
 
 /**
@@ -300,6 +333,16 @@ export const SUMMON_COLOR = 0x9fe8b8;
 const SUMMON_SECONDS = 0.55;
 /** How long a minion takes to crumble as its boss's fight ends, which the scene sinks its body over. */
 export const CRUMBLE_SECONDS = 0.9;
+/** The share of a dreamer's fall clip at which the body comes down. */
+const FALL_LANDS = 0.66;
+/** The share of the boss's summon clip at which its call peaks, as its minions rise. */
+const SUMMON_AT = 0.72;
+/** Minions arriving from one boss within this are one call. */
+const CALL_WINDOW_MS = 200;
+/** How soon before a renewal's pulse its sound is booked. */
+const PULSE_BOOKING_SECONDS = 0.3;
+/** How long a raise's cast that could not start waits before it is tried again. */
+const RECAST_MS = 1000;
 
 const easeOut = (k: number): number => 1 - (1 - k) ** 3;
 
@@ -351,6 +394,8 @@ class EffectPool<T extends THREE.Object3D> {
 interface Running {
   start: number;
   step: (elapsed: number) => boolean;
+  /** Whether what it emits may sound: whether a sound could start as it began (`animate`). */
+  audible: boolean;
 }
 
 /** What a landed blow left on a body: the hit-pause, the flash, the knock, and a rally's lift. */
@@ -427,6 +472,11 @@ interface Pulsing extends Timed {
   nextPulse: number | undefined;
 }
 
+/** A renewal's light, and the sound of its next pulse once booked, until that pulse goes out. */
+interface Renewal extends Pulsing {
+  booked: { at: number; voice: VoiceHandle | undefined } | undefined;
+}
+
 /**
  * A ward's shell: cracked by each blow it takes, and shattering once a blow spends it. It takes
  * blows from `heldFrom`, when it is put on, and its shell forms from `startsAt`, which is later
@@ -459,6 +509,7 @@ interface Binding extends Timed {
 const startBrace = (timed: Timed): Brace => ({ ...timed, pulseAt: Number.NEGATIVE_INFINITY });
 const startMark = (timed: Timed): ChallengeMark => ({ ...timed, sprite: undefined, nextPulse: undefined });
 const startPulsing = (timed: Timed): Pulsing => ({ ...timed, nextPulse: undefined });
+const startRenewal = (timed: Timed): Renewal => ({ ...startPulsing(timed), booked: undefined });
 const startCalm = (timed: Timed): Timed => ({ ...timed });
 const startWard = (timed: Timed): Ward => ({
   ...timed,
@@ -479,8 +530,10 @@ const startBinding = (timed: Timed): Binding => ({ ...timed, runes: undefined, t
  * lands or breaks, which sets `endedAt`, or past `until` when neither arrives.
  */
 interface ChannelLook {
+  abilityId: AbilityId;
   until: number;
   endedAt: number | undefined;
+  cast: VoiceHandle | undefined;
 }
 
 /**
@@ -490,12 +543,17 @@ interface ChannelLook {
  */
 interface TelegraphLook {
   casterId: string;
+  kind: TelegraphKind;
   x: number;
   z: number;
   radius: number;
   startsAtMs: number;
   untilMs: number;
   mesh: THREE.Mesh | undefined;
+  /** The caster's cast, cut to end as the circle strikes. */
+  cast: VoiceHandle | undefined;
+  /** Whether its strike may sound: whether a sound could start as it was last told of, until the tab hides. */
+  audible: boolean;
 }
 
 /**
@@ -505,6 +563,9 @@ interface TelegraphLook {
 interface RaiseRing extends RaiseProgress {
   mesh: THREE.Mesh | undefined;
   anchoredAtMs: number;
+  /** The Healers' cast, and when it was last asked for. */
+  cast: VoiceHandle | undefined;
+  castAtMs: number;
 }
 
 export class CombatEffects {
@@ -521,7 +582,9 @@ export class CombatEffects {
    */
   private clock = 0;
   /** Work waiting on the effects' clock, and the body a blow among it lands on as a hit. */
-  private scheduled: { at: number; run: () => void; hits: string | undefined }[] = [];
+  private scheduled: { at: number; run: () => void; hits: string | undefined; audible: boolean }[] = [];
+  /** Whether the work running now may sound. Work a frame asks for may, queued and animated work only as `after` and `animate` recorded it, and the ticks' own work only while the tab is not stalled. */
+  private sounding = true;
   /** The wall time of the last tick, or of construction before the first. */
   private lastTickMs: number;
   private readonly running = new Map<THREE.Object3D, Running>();
@@ -555,7 +618,7 @@ export class CombatEffects {
   private readonly challenged = new Map<string, ChallengeMark>();
   private readonly lunges = new Map<string, Lunge>();
   private readonly cleaves = new Map<string, PendingCleave>();
-  private readonly renewals = new Map<string, Pulsing>();
+  private readonly renewals = new Map<string, Renewal>();
   private readonly calms = new Map<string, Timed>();
   private readonly channels = new Map<string, ChannelLook>();
   private readonly raises = new Map<string, RaiseRing>();
@@ -565,11 +628,13 @@ export class CombatEffects {
   private readonly veils = new Map<string, Pulsing>();
   /** The circles telegraphed and not yet struck, by the telegraph's id. */
   private readonly telegraphs = new Map<string, TelegraphLook>();
+  /** When each boss last called its minions up, on the wall clock, so minions arriving together sound one call. */
+  private readonly calls = new Map<string, number>();
   /** How each effect's look is held to what the server says of it, so an effect with no look is a choice made here. */
   private readonly effectLooks: Record<EffectId, (entityId: string, held: { seconds?: number } | undefined, stalledFor: number) => void> = {
     braced: (entityId, held, stalledFor) => this.timeLook(this.braces, entityId, held, stalledFor, startBrace),
     challenged: (entityId, held, stalledFor) => this.timeLook(this.challenged, entityId, held, stalledFor, startMark),
-    renewing: (entityId, held, stalledFor) => this.timeLook(this.renewals, entityId, held, stalledFor, startPulsing),
+    renewing: (entityId, held, stalledFor) => this.timeLook(this.renewals, entityId, held, stalledFor, startRenewal),
     calmed: (entityId, held, stalledFor) => this.timeLook(this.calms, entityId, held, stalledFor, startCalm),
     warded: (entityId, held, stalledFor) => this.holdWard(entityId, held, stalledFor),
     weakened: (entityId, held, stalledFor) => this.timeLook(this.weakens, entityId, held, stalledFor, startPulsing),
@@ -671,6 +736,7 @@ export class CombatEffects {
       return;
     }
     const strikeIn = strikeDelay(this.host.playOneShot(attackerId, 'swing'));
+    this.emit({ kind: 'swing', entityId: attackerId, landsIn: strikeIn });
     const attacker = this.host.body(attackerId);
     const target = this.host.body(targetId);
     if (attacker !== undefined && target !== undefined && attacker.kind !== 'monster') {
@@ -690,7 +756,7 @@ export class CombatEffects {
     const evaded = shown !== undefined && 'evaded' in shown;
     const stalled = this.stalled(this.host.now());
     if (channel?.phase === 'done' || channel?.phase === 'broken') {
-      this.endChannel(casterId, targetId ?? casterId, channel.phase === 'done', !stalled);
+      this.endChannel(casterId, abilityId, targetId ?? casterId, channel.phase === 'done', !stalled);
       return;
     }
     if (stalled) return;
@@ -699,6 +765,11 @@ export class CombatEffects {
       return;
     }
     const strikeIn = strikeDelay(this.host.playOneShot(casterId, abilityId));
+    this.emit(
+      abilityId === 'lunge'
+        ? { kind: 'ability', entityId: casterId, abilityId, landsIn: 0, fromStart: true }
+        : { kind: 'ability', entityId: casterId, abilityId, landsIn: strikeIn },
+    );
     switch (abilityId) {
       case 'cleave':
         this.cleave(casterId, strikeIn);
@@ -752,6 +823,7 @@ export class CombatEffects {
     if (this.stalled(this.host.now())) return;
     const target = this.host.body(targetId);
     if (target === undefined) return;
+    this.emit({ kind: 'mend', entityId: targetId, landsIn: 0, fromStart: true });
     this.healLight(targetId, target.node.position, 1);
   }
 
@@ -759,16 +831,25 @@ export class CombatEffects {
    * A raise under way on a fallen body, as its last snapshot states it, or `undefined` once it
    * ends: a gold ring round the body, drawn as far round as the raise has gone and running on by its
    * schedule (`raiseShownAt`) from when it arrived, as the bar counts it. It is the server's state,
-   * so it is kept while stalled, and runs on wall time through the stall.
+   * so it is kept while stalled, and runs on wall time through the stall. Each snapshot keeps the
+   * Healers' cast (`tickRaises`), which stops as the raise ends, and one `done` sounds the body rising.
    */
-  raising(targetId: string, raise: RaiseProgress | undefined): void {
+  raising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void {
     const ring = this.raises.get(targetId);
     if (raise === undefined) {
       if (ring?.mesh !== undefined) this.stop(ring.mesh);
+      ring?.cast?.stop();
       this.raises.delete(targetId);
+      if (outcome === 'done' && !this.stalled(this.host.now())) this.emit({ kind: 'raised', entityId: targetId, landsIn: 0, fromStart: true });
       return;
     }
-    this.raises.set(targetId, { ...raise, mesh: ring?.mesh, anchoredAtMs: this.host.now() });
+    this.raises.set(targetId, {
+      ...raise,
+      mesh: ring?.mesh,
+      anchoredAtMs: this.host.now(),
+      cast: ring?.cast,
+      castAtMs: ring?.castAtMs ?? Number.NEGATIVE_INFINITY,
+    });
   }
 
   /**
@@ -776,15 +857,26 @@ export class CombatEffects {
    * it fills from its centre out as they run, its rim beating, and flares as it strikes. One first
    * told of part-way, to a dreamer who comes into view of it, shows as full as it is. It is the
    * server's state, so it is taken while stalled too, and runs on wall time through the stall. Its
-   * caster plays the move, its push falling as the circle strikes, unless the tab has stalled. It
-   * ends with its caster, driven off or gone.
+   * caster plays the move, its push falling as the circle strikes, unless the tab has stalled, and
+   * its cast sounds until the strike. The circle sent again keeps that cast. It ends with its
+   * caster, driven off or gone.
    */
   telegraph({ id, casterId, kind, x, z, radius, seconds }: TelegraphMessage): void {
     const now = this.host.now();
+    const stalled = this.stalled(now);
     const untilMs = now + seconds * 1000;
     const startsAtMs = untilMs - Math.max(seconds, TELEGRAPHS[kind].seconds) * 1000;
-    this.telegraphs.set(id, { casterId, x, z, radius, startsAtMs, untilMs, mesh: this.telegraphs.get(id)?.mesh });
-    if (!this.stalled(now)) this.host.playOneShot(casterId, kind, seconds);
+    const held = this.telegraphs.get(id);
+    const cast = held?.cast ?? (stalled ? undefined : this.emit({ kind: 'telegraph', entityId: casterId, telegraph: kind, landsIn: 0, fromStart: true }));
+    cast?.cutIn(seconds);
+    this.telegraphs.set(id, { casterId, kind, x, z, radius, startsAtMs, untilMs, mesh: held?.mesh, cast, audible: this.audibleNow() });
+    if (!stalled) this.host.playOneShot(casterId, kind, seconds);
+  }
+
+  /** A nightmare stirred, as it began a fight or set off after the leader of the pack that stirred it: it cries out. */
+  notice(monsterId: string): void {
+    if (this.stalled(this.host.now())) return;
+    this.emit({ kind: 'notice', entityId: monsterId, landsIn: 0, fromStart: true });
   }
 
   /**
@@ -793,8 +885,13 @@ export class CombatEffects {
    * stands, and no mote rises.
    */
   summon(minionId: string, summonerId: string): void {
-    if (this.stalled(this.host.now())) return;
-    this.host.playOneShot(summonerId, 'summon');
+    const now = this.host.now();
+    if (this.stalled(now)) return;
+    const call = this.host.playOneShot(summonerId, 'summon');
+    if (now - (this.calls.get(summonerId) ?? Number.NEGATIVE_INFINITY) > CALL_WINDOW_MS) {
+      this.calls.set(summonerId, now);
+      this.emit({ kind: 'call', entityId: summonerId, landsIn: SUMMON_AT * (call?.duration ?? 0) });
+    }
     const minion = this.host.body(minionId);
     if (minion === undefined) return;
     this.showRing(minion.node.position, {
@@ -819,6 +916,7 @@ export class CombatEffects {
     if (this.stalled(this.host.now())) return;
     const minion = this.host.body(minionId);
     if (minion === undefined) return;
+    this.emit({ kind: 'crumble', entityId: minionId, landsIn: 0, fromStart: true });
     this.showRing(minion.node.position, {
       max: 1,
       seconds: CRUMBLE_SECONDS,
@@ -946,6 +1044,18 @@ export class CombatEffects {
     return this.scheduled.reduce((latest, entry) => (entry.hits === entityId ? Math.max(latest, entry.at - this.clock) : latest), 0);
   }
 
+  /**
+   * A body begins to fall `landsIn` from now, as the scene starts its fall clip, `fallSeconds` long:
+   * a dreamer's body sounds as it comes down, a nightmare cries out as it begins.
+   */
+  fall(entityId: string, landsIn: number, fallSeconds: number): void {
+    const body = this.host.body(entityId);
+    if (body === undefined || this.stalled(this.host.now())) return;
+    this.emit(
+      body.kind === 'monster' ? { kind: 'fall', entityId, landsIn, fromStart: true } : { kind: 'fall', entityId, landsIn: landsIn + FALL_LANDS * fallSeconds },
+    );
+  }
+
   /** Whether a hit-pause holds the body's clip where it is. */
   frozen(entityId: string): boolean {
     return this.clock < (this.jolts.get(entityId)?.frozenUntil ?? Number.NEGATIVE_INFINITY);
@@ -961,14 +1071,19 @@ export class CombatEffects {
     }
     this.lastTickMs = now;
     this.clock += dt;
-    const due = this.scheduled.filter((entry) => entry.at <= this.clock);
-    this.scheduled = this.scheduled.filter((entry) => entry.at > this.clock);
-    for (const entry of due) entry.run();
+    const due = this.scheduled.filter((entry) => entry.at <= this.clock).sort((a, b) => a.at - b.at);
+    for (const entry of due) {
+      this.scheduled = this.scheduled.filter((queued) => queued !== entry);
+      this.sounding = entry.audible;
+      entry.run();
+    }
     for (const [object, run] of this.running) {
+      this.sounding = run.audible;
       if (run.step(this.clock - run.start)) continue;
       this.running.delete(object);
       object.visible = false;
     }
+    this.sounding = !stalled;
     for (const [id, cleave] of this.cleaves) if (now - cleave.atMs > CLEAVE_BLOW_WINDOW_MS) this.cleaves.delete(id);
     this.tickLunges();
     this.tickJolts(dt);
@@ -982,6 +1097,7 @@ export class CombatEffects {
     this.tickBinds();
     this.tickVeils();
     this.tickTelegraphs(stalled);
+    this.sounding = true;
     this.shakeAmplitude = this.shakeAmplitude > 0.0005 ? this.shakeAmplitude * Math.exp(-dt / SHAKE_DECAY_SECONDS) : 0;
   }
 
@@ -1007,8 +1123,10 @@ export class CombatEffects {
     if (lunge !== undefined) this.stop(lunge.trail);
     this.lunges.delete(entityId);
     this.cleaves.delete(entityId);
+    this.renewals.get(entityId)?.booked?.voice?.stop();
     this.renewals.delete(entityId);
     this.calms.delete(entityId);
+    this.channels.get(entityId)?.cast?.stop();
     this.channels.delete(entityId);
     this.raising(entityId, undefined);
     const ward = this.wards.get(entityId);
@@ -1019,11 +1137,20 @@ export class CombatEffects {
     for (const mesh of [binding?.runes, binding?.tethers]) if (mesh !== undefined) this.stop(mesh);
     this.binds.delete(entityId);
     this.veils.delete(entityId);
+    for (const [id, look] of this.telegraphs) {
+      if (look.casterId !== entityId) continue;
+      if (look.mesh !== undefined) this.stop(look.mesh);
+      look.cast?.stop();
+      this.telegraphs.delete(id);
+    }
+    this.calls.delete(entityId);
   }
 
-  /** Ends every effect, for a new space. */
+  /** Ends every effect, for a new space, and every sound a look holds. */
   clear(): void {
     this.dropInFlight();
+    for (const renewal of this.renewals.values()) renewal.booked?.voice?.stop();
+    for (const look of [...this.channels.values(), ...this.raises.values(), ...this.telegraphs.values()]) look.cast?.stop();
     for (const id of [...this.hulls.keys()]) this.dropHulls(id);
     for (const object of [...this.running.keys()]) this.stop(object);
     this.braces.clear();
@@ -1038,14 +1165,34 @@ export class CombatEffects {
     this.binds.clear();
     this.veils.clear();
     this.telegraphs.clear();
+    this.calls.clear();
   }
 
+  /**
+   * Marks every piece of work queued or under way silent, and every circle's strike, as the tab
+   * hides: it still draws when it runs, but sounds nothing, however short the hide.
+   */
+  silenceInFlight(): void {
+    for (const entry of this.scheduled) entry.audible = false;
+    for (const run of this.running.values()) run.audible = false;
+    for (const look of this.telegraphs.values()) look.audible = false;
+  }
+
+  /** Runs `run` in `seconds`, sounding then only if a sound asked for now could start. */
   private after(seconds: number, run: () => void, hits?: string): void {
     if (seconds <= 0) {
       run();
       return;
     }
-    this.scheduled.push({ at: this.clock + seconds, run, hits });
+    this.scheduled.push({ at: this.clock + seconds, run, hits, audible: this.audibleNow() });
+  }
+
+  private audibleNow(): boolean {
+    return this.sounding && this.host.audible?.() === true;
+  }
+
+  private emit(event: CombatSound): VoiceHandle | undefined {
+    return this.sounding ? this.host.sound?.(event) : undefined;
   }
 
   /**
@@ -1114,7 +1261,7 @@ export class CombatEffects {
 
   private animate(object: THREE.Object3D, step: (elapsed: number) => boolean): void {
     object.visible = true;
-    this.running.set(object, { start: this.clock, step });
+    this.running.set(object, { start: this.clock, step, audible: this.audibleNow() });
     step(0);
   }
 
@@ -1131,12 +1278,25 @@ export class CombatEffects {
   /**
    * A blow lands on the target, or misses it and shows `word` over it. A warded dreamer's shell, or a
    * braced one's brace, takes a landed blow instead of the body, unless the blow spent the ward: it
-   * cracks the shell a last time, shatters it, and lands on the body.
+   * cracks the shell a last time, shatters it, and lands on the body. Each way it comes out sounds
+   * as it lands, the last hit on its way to a fallen body as the one that fells it.
    */
   private land(attackerId: string, targetId: string, hit: boolean, word: MissWordKind, landing: Landing): void {
     const target = this.host.body(targetId);
     if (target === undefined) return;
+    let broke = false;
+    const sound = (answer: LandingAnswer) =>
+      this.emit({
+        kind: 'landing',
+        entityId: targetId,
+        attackerId,
+        answer,
+        broke,
+        fells: target.condition === 'fallen' && !this.scheduled.some((entry) => entry.hits === targetId),
+        landsIn: 0,
+      });
     if (!hit) {
+      sound('miss');
       this.showMiss(targetId, word);
       return;
     }
@@ -1150,22 +1310,27 @@ export class CombatEffects {
       spent.crackAt = this.clock;
       if (spent.takesFirst > 0) {
         spent.takesFirst -= 1;
+        sound('absorb');
         this.landShielded(attackerId, target, heading, namesPlayer);
         return;
       }
       this.shatterSpent(ward, spent);
+      broke = true;
     } else if (ward !== undefined && ward.shatterAt === undefined && ward.heldFrom <= this.clock && this.clock < ward.until) {
       ward.cracks += 1;
       ward.crackAt = this.clock;
+      sound('absorb');
       this.landShielded(attackerId, target, heading, namesPlayer);
       return;
     }
     const brace = this.braces.get(targetId);
     if (brace !== undefined && brace.startsAt <= this.clock && this.clock < brace.until) {
       brace.pulseAt = this.clock;
+      sound('brace');
       this.landShielded(attackerId, target, heading, namesPlayer);
       return;
     }
+    sound('hit');
     this.showSparks(target.node.position, heading, landing.sparkScale);
     this.hitBody(targetId, heading, landing, [attackerId, targetId], namesPlayer);
   }
@@ -1306,13 +1471,18 @@ export class CombatEffects {
    * Deep mend's channel: the Healer's long cast, started as far in as puts its push at the
    * channel's end, a beam from their hand to whom it lands on, light gathering round that dreamer,
    * and a ring drawing in under the Healer. One the player learns of under way shows for the seconds
-   * it has left.
+   * it has left. Its cast sounds from its start until it lands or breaks, and the channel told of
+   * again, as a viewer targets the Healer, keeps it.
    */
   private channel(casterId: string, abilityId: AbilityId, recipientId: string, seconds: number): void {
     const caster = this.host.body(casterId);
     if (caster === undefined) return;
     this.host.playOneShot(casterId, abilityId, seconds);
-    const look: ChannelLook = { until: this.clock + seconds + CHANNEL_GRACE_SECONDS, endedAt: undefined };
+    const held = this.channels.get(casterId);
+    const kept = held?.abilityId === abilityId && held.endedAt === undefined ? held.cast : undefined;
+    if (kept === undefined) held?.cast?.stop();
+    const cast = kept ?? this.emit({ kind: 'channel', entityId: casterId, abilityId, landsIn: 0, fromStart: true });
+    const look: ChannelLook = { abilityId, until: this.clock + seconds + CHANNEL_GRACE_SECONDS, endedAt: undefined, cast };
     this.channels.set(casterId, look);
     const fade = (): number => (look.endedAt === undefined ? 1 : 1 - (this.clock - look.endedAt) / CHANNEL_FADE_SECONDS);
     const holds = (): boolean => this.channels.get(casterId) === look && this.clock < look.until && fade() > 0;
@@ -1334,12 +1504,14 @@ export class CombatEffects {
   }
 
   /**
-   * A channel lands or breaks: its beam and stream fade out. One that lands bursts on whom it lands
-   * on, lifting them; one that breaks puffs out at its user, whose cast gives way to their pose.
+   * A channel lands or breaks: its beam and stream fade out, and its cast stops. One that lands
+   * bursts on whom it lands on, lifting them; one that breaks puffs out at its user, whose cast gives
+   * way to their pose.
    */
-  private endChannel(casterId: string, recipientId: string, landed: boolean, shows: boolean): void {
+  private endChannel(casterId: string, abilityId: AbilityId, recipientId: string, landed: boolean, shows: boolean): void {
     const look = this.channels.get(casterId);
     if (look !== undefined && look.endedAt === undefined) look.endedAt = this.clock;
+    look?.cast?.stop();
     if (!landed) this.host.endOneShot(casterId);
     if (!shows) return;
     if (!landed) {
@@ -1357,6 +1529,7 @@ export class CombatEffects {
     }
     const recipient = this.host.body(recipientId);
     if (recipient === undefined) return;
+    this.emit({ kind: 'ability', entityId: recipientId, abilityId, landsIn: 0 });
     this.healLight(recipientId, recipient.node.position, 1.6);
     this.showRing(recipient.node.position, {
       max: 2,
@@ -1372,7 +1545,7 @@ export class CombatEffects {
   /** Renewal: as the casting hand reaches out, light blooms on whom it lands on, which pulses there for as long as it holds. */
   private renewal(casterId: string, recipientId: string, strikeIn: number): void {
     const timed = { startsAt: this.clock + strikeIn, until: this.clock + RENEWING_SECONDS };
-    this.extendLook(this.renewals, recipientId, timed, startPulsing);
+    this.extendLook(this.renewals, recipientId, timed, startRenewal);
     this.after(strikeIn, () => {
       const recipient = this.host.body(recipientId);
       if (recipient === undefined) return;
@@ -1515,39 +1688,66 @@ export class CombatEffects {
     });
   }
 
-  /** A soft ring and a few motes of light at a renewed body each second while it holds, until it ends or the body falls or goes. */
+  /**
+   * A soft ring and a few motes of light at a renewed body each second while it holds, until it ends
+   * or the body falls or goes. Each pulse after the first, which the cast's own sound covers, has
+   * its sound booked just before it, and the renewal ending first stops it.
+   */
   private tickRenewals(): void {
     for (const [id, renewal] of this.renewals) {
       const body = this.host.body(id);
       if (body === undefined || body.condition === 'fallen' || this.clock >= renewal.until) {
+        renewal.booked?.voice?.stop();
         this.renewals.delete(id);
         continue;
       }
-      if (this.clock < renewal.startsAt || (renewal.nextPulse !== undefined && this.clock < renewal.nextPulse)) continue;
-      renewal.nextPulse = (renewal.nextPulse ?? this.clock) + RENEW_PULSE_SECONDS;
-      this.showRing(body.node.position, {
-        max: 0.9,
-        seconds: 0.8,
-        width: 0.04,
-        color: MOONLIGHT,
-        follow: id,
-        shape: (k) => ({ radius: 0.32 + 0.4 * easeOut(k), alpha: 0.65 * (1 - k) }),
-      });
-      this.showMotes(this.motes.take(), id, { spread: 0.38, rise: 0.95, life: 0.9, size: 0.055, stream: false, color: MOONLIGHT, alpha: 0.7 });
+      if (this.clock >= renewal.startsAt && (renewal.nextPulse === undefined || this.clock >= renewal.nextPulse)) {
+        renewal.nextPulse = (renewal.nextPulse ?? this.clock) + RENEW_PULSE_SECONDS;
+        renewal.booked = undefined;
+        this.showRing(body.node.position, {
+          max: 0.9,
+          seconds: 0.8,
+          width: 0.04,
+          color: MOONLIGHT,
+          follow: id,
+          shape: (k) => ({ radius: 0.32 + 0.4 * easeOut(k), alpha: 0.65 * (1 - k) }),
+        });
+        this.showMotes(this.motes.take(), id, { spread: 0.38, rise: 0.95, life: 0.9, size: 0.055, stream: false, color: MOONLIGHT, alpha: 0.7 });
+      }
+      this.bookPulse(id, renewal);
     }
   }
 
-  /** Forgets each channel's look once it has faded, or once its time is past with neither its landing nor its break arriving. */
+  /** Books the sound of the renewal's next pulse once it is near, unless the renewal ends first. */
+  private bookPulse(id: string, renewal: Renewal): void {
+    const at = renewal.nextPulse;
+    if (at === undefined || at >= renewal.until || at - this.clock > PULSE_BOOKING_SECONDS || renewal.booked?.at === at) return;
+    renewal.booked?.voice?.stop();
+    renewal.booked = { at, voice: this.emit({ kind: 'renewalPulse', entityId: id, landsIn: at - this.clock }) };
+  }
+
+  /** Forgets each channel's look once it has faded, or once its time is past with neither its landing nor its break arriving, which stops its cast. */
   private tickChannels(): void {
     for (const [id, look] of this.channels) {
       const faded = look.endedAt !== undefined && this.clock - look.endedAt >= CHANNEL_FADE_SECONDS;
-      if (faded || this.clock >= look.until) this.channels.delete(id);
+      if (!faded && this.clock < look.until) continue;
+      look.cast?.stop();
+      this.channels.delete(id);
     }
   }
 
-  /** Draws each raise's ring as far round as the raise has gone by now, giving it a mesh when one is free. */
+  /**
+   * Draws each raise's ring as far round as the raise has gone by now, giving it a mesh when one is
+   * free, and casts again for the Healers holding on while any of them adds their pace and no cast
+   * sounds: once one ends, or a second after one could not start.
+   */
   private tickRaises(): void {
+    const now = this.host.now();
     for (const [id, raise] of this.raises) {
+      if (this.recasts(raise, now)) {
+        raise.cast = this.emit({ kind: 'raiseCast', entityId: id, landsIn: 0, fromStart: true });
+        raise.castAtMs = now;
+      }
       if (raise.mesh !== undefined && this.running.has(raise.mesh)) continue;
       const mesh = this.takeIdle(this.raiseRingMeshes);
       raise.mesh = mesh;
@@ -1573,11 +1773,29 @@ export class CombatEffects {
     }
   }
 
+  /** Whether the raise's cast starts again now: while any Healer holding on adds their pace and no cast sounds, or a second after one could not start. */
+  private recasts(raise: RaiseRing, now: number): boolean {
+    const elapsed = (now - raise.anchoredAtMs) / 1000;
+    if (raise.pausedSeconds?.some((paused) => paused <= elapsed) === false) return false;
+    switch (raise.cast?.status) {
+      case undefined:
+      case 'ended':
+      case 'stopped':
+        return true;
+      case 'skipped':
+        return now - raise.castAtMs >= RECAST_MS;
+      case 'scheduled':
+      case 'playing':
+        return false;
+    }
+  }
+
   /**
    * Draws each telegraph's circle as full as its time says, giving it a mesh when one is free, and
    * ends each that struck or whose caster is driven off or gone. One that struck flares, but not on
    * the tick that ends a stall, since it struck while the tab was hidden, and not under reduced
-   * motion, where its rim does not beat either.
+   * motion, where its rim does not beat either. Its cast stops as it ends, struck or not, and one
+   * that struck sounds.
    */
   private tickTelegraphs(stalled: boolean): void {
     const now = this.host.now();
@@ -1587,6 +1805,8 @@ export class CombatEffects {
       if (!standing || now >= look.untilMs) {
         if (look.mesh !== undefined) this.stop(look.mesh);
         this.telegraphs.delete(id);
+        look.cast?.stop();
+        if (standing && look.audible) this.emit({ kind: 'strike', entityId: look.casterId, telegraph: look.kind, landsIn: 0 });
         if (standing && !stalled && !this.reducedMotion) this.flare(look, caster.node.position.y);
         continue;
       }
@@ -1933,6 +2153,7 @@ export class CombatEffects {
     const point = (k: number, out: THREE.Vector3) => out.lerpVectors(from, aim, k).setY(out.y + Math.sin(Math.PI * k) * BOLT_ARC_METRES);
     const uniforms = (bolt.material as THREE.ShaderMaterial).uniforms;
     (uniforms['uColor']!.value as THREE.Color).set(BOLT_COLOR);
+    this.emit({ kind: 'boltFlight', entityId: casterId, landsIn: 0, fromStart: true })?.cutIn(flightSeconds);
     let landed = false;
     this.animate(bolt, (elapsed) => {
       const at = this.host.body(targetId)?.node.position;
@@ -1963,6 +2184,7 @@ export class CombatEffects {
   private boltBurst(casterId: string, targetId: string, heading: Heading): void {
     const target = this.host.body(targetId);
     if (target === undefined) return;
+    this.emit({ kind: 'boltImpact', entityId: targetId, landsIn: 0 });
     const at = target.node.position;
     for (const turn of [-90, 0, 90]) {
       this.showSparks(at, heading + turn, BOLT_LANDING.sparkScale, { color: BOLT_COLOR, fall: SHARD_FALL_METRES, height: CHEST_HEIGHT * 0.8 });

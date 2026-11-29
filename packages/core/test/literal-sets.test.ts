@@ -14,6 +14,16 @@ import { LISTENER_ROLES, QUEST_STANDINGS } from '../src/npcDialog.ts';
 import { PEOPLES } from '../src/people.ts';
 import { QUESTS, TROPHIES } from '../src/quests.ts';
 import { SET_BONUSES, SET_TITLE_KEYS } from '../src/sets.ts';
+import {
+  CREATURE_CRIES,
+  EQUIP_KINDS,
+  FIXED_CUES,
+  FOOTSTEP_SURFACES,
+  HIT_CLASSES,
+  MONSTER_BLOWS,
+  MONSTER_MATERIALS,
+  SOUND_VARIATIONS,
+} from '../src/soundRegistry.ts';
 import { SPEECH, SPEECH_PACE } from '../src/speech.ts';
 
 /**
@@ -515,6 +525,49 @@ describe('literal sets', () => {
   it('pins whom a dialog step can be for', () => {
     expect(LISTENER_ROLES).toEqual(['none', 'own', 'other']);
     expect(QUEST_STANDINGS).toEqual(['offered', 'held', 'done']);
+  });
+
+  /** The sound registry names each cue's variation and each fixed cue by these, so a renamed member would orphan its binding. */
+  it('pins the sound variations and the fixed cues', () => {
+    expect(SOUND_VARIATIONS).toEqual(['pitch', 'level', 'none']);
+    expect(FIXED_CUES).toEqual([
+      'swing',
+      'block-wood',
+      'body-fall',
+      'ability-ward-absorb',
+      'ability-ward-break',
+      'ability-deep-mend-cast',
+      'ability-healer-raise',
+      'ability-healer-raise-cast',
+      'ability-dream-bolt-flight',
+      'ability-dream-bolt-impact',
+      'ability-mend-tick',
+      'ability-renewal-tick',
+      'necromancer-wail',
+      'necromancer-wail-cast',
+      'necromancer-call',
+      'ui-open',
+      'ui-close',
+      'ui-error',
+      'ui-coin',
+      'ui-pickup',
+      'ui-drop',
+      'ui-quest-accept',
+      'ui-quest-ready',
+      'ui-quest-complete',
+      'ui-learn',
+      'ui-rank-up',
+    ]);
+  });
+
+  /** The derived cue ids are spelled from these, and the registry's `equip` and `monsters` name them, so a renamed member would orphan its cues and entries. */
+  it('pins the vocabularies the derived cues are spelled from', () => {
+    expect(EQUIP_KINDS).toEqual(['blade', 'club', 'mace', 'axe', 'shield', 'armour', 'jewel']);
+    expect(HIT_CLASSES).toEqual(['blade', 'blunt']);
+    expect(MONSTER_MATERIALS).toEqual(['flesh', 'bone', 'wood', 'ethereal']);
+    expect(MONSTER_BLOWS).toEqual(['bite', 'tusk', 'branch', 'blade', 'spectral']);
+    expect(CREATURE_CRIES).toEqual(['aggro', 'attack', 'hurt', 'death']);
+    expect(FOOTSTEP_SURFACES).toEqual(['grass', 'stone', 'wood']);
   });
 
   it('gives every gait a speed', () => {

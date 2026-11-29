@@ -708,6 +708,16 @@ export interface TelegraphMessage {
   seconds: number;
 }
 
+/**
+ * `monsterId` stirred. It goes to everyone who sees the nightmare's sector, once a stir: as it begins
+ * a fight, or as it sets off after its leader when its pack stirred it. A nightmare told of as it set
+ * off is not told of again as it begins its own fight. It names no dreamer. A minion a boss called
+ * sends none.
+ */
+export interface NoticeMessage {
+  monsterId: string;
+}
+
 /** Where a fallen dreamer lies, in the coordinates of the space. */
 export interface SensedBearingMessage {
   name: string;
@@ -1494,6 +1504,10 @@ export function decodeTelegraphMessage(container: Record<string, unknown>, path:
     radius: requirePositiveMetres(container, 'radius', path),
     seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
   };
+}
+
+export function decodeNoticeMessage(container: Record<string, unknown>, path: string): NoticeMessage {
+  return { monsterId: requireEntityId(container, 'monsterId', path) };
 }
 
 function decodeSensedBearingMessage(container: Record<string, unknown>, path: string): SensedBearingMessage {

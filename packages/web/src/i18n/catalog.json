@@ -331,6 +331,10 @@
     "en": "Always see which way each fallen dreamer lies, however far off.",
     "de": "Sieh stets, in welcher Richtung jeder gefallene Träumer liegt, wie weit er auch fort ist."
   },
+  "Ambience": {
+    "en": "Ambience",
+    "de": "Umgebung"
+  },
   "An ability you learn takes this slot.": {
     "en": "An ability you learn takes this slot.",
     "de": "Eine Fähigkeit, die du lernst, kommt in dieses Feld."
@@ -843,9 +847,17 @@
     "en": "Logged out one other browser.",
     "de": "Einen anderen Browser abgemeldet."
   },
+  "M also mutes and unmutes the sound.": {
+    "en": "M also mutes and unmutes the sound.",
+    "de": "M schaltet den Ton auch stumm und wieder ein."
+  },
   "Main hand": {
     "en": "Main hand",
     "de": "Haupthand"
+  },
+  "Master": {
+    "en": "Master",
+    "de": "Gesamt"
   },
   "Master of the Fighters": {
     "en": "Master of the Fighters",
@@ -890,6 +902,14 @@
   "Menu": {
     "en": "Menu",
     "de": "Menü"
+  },
+  "Music": {
+    "en": "Music",
+    "de": "Musik"
+  },
+  "Mute": {
+    "en": "Mute",
+    "de": "Stumm"
   },
   "Mystic Tower": {
     "en": "Mystic Tower",
@@ -1222,6 +1242,10 @@
   "Somnio needs WebGL. Try a current version of Safari, Chrome, or Firefox.": {
     "en": "Somnio needs WebGL. Try a current version of Safari, Chrome, or Firefox.",
     "de": "Somnio benötigt WebGL. Probiere eine aktuelle Version von Safari, Chrome oder Firefox."
+  },
+  "Sound": {
+    "en": "Sound",
+    "de": "Ton"
   },
   "South Meadow": {
     "en": "South Meadow",

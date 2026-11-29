@@ -1,0 +1,395 @@
+/**
+ * The sound engine: the buses every sound plays through, the gate that says when one may start, and
+ * the effects it schedules on the audio clock.
+ *
+ * master (the saved mix and Mute) → visibility (1, or 0 while the tab is hidden) → destination, with
+ * the effects, ambience, and music buses feeding master. A sound starts only while the engine is
+ * live, the tab visible, and the context running, read on every call: a sound asked for otherwise is
+ * dropped, never queued, and nothing that completes later (a decode, a resume) starts one.
+ */
+import type { CueId, Point, SoundRegistry, SoundVariation } from '@somnio/core';
+import { Fader } from './fader';
+import { hearing } from './hearing';
+import type { Listener } from './hearing';
+import { HttpSoundClips, MANIFEST_FRAME_RATE } from './soundClips';
+import { dbGain, levelGain } from './soundSettings';
+import type { SoundSettings } from './soundSettings';
+
+const AMBIENCE_BUS_DB = -6;
+const MUSIC_BUS_DB = -12;
+/** How fast a cast or an effect fades out when it is stopped or cut. */
+const CAST_FADE = 0.08;
+/** How long a hidden tab's sound takes to fade out, and a returning one's to fade back. */
+export const VISIBILITY_FADE_SECONDS = 0.3;
+/** A short ramp, so a slider's move changes the level at once without a click. */
+const SETTINGS_RAMP_SECONDS = 0.05;
+/** How many scheduled cues the debug read keeps. */
+const SCHEDULED_KEPT = 32;
+const PITCH_SEMITONES = 1;
+const LEVEL_DB = 1.5;
+
+type VoiceStatus = 'skipped' | 'scheduled' | 'playing' | 'ended' | 'stopped';
+const MIX_BUSES = ['master', 'effects', 'ambience', 'music'] as const;
+type Bus = (typeof MIX_BUSES)[number] | 'visibility';
+
+/** A sound asked for, in seconds from now, so no caller reads the audio clock. */
+export interface VoiceHandle {
+  readonly status: VoiceStatus;
+  /** Cancels a voice not started yet, fades out one playing, never past the end it already has, and does nothing once it has ended. */
+  stop(fadeSeconds?: number): void;
+  /** Holds the level, then fades out so the voice ends `seconds` from now. */
+  cutIn(seconds: number): void;
+}
+
+export interface SoundRequest {
+  /** Seconds from now to the moment the sound belongs to: where its impact lands, or where it starts with `fromStart`. */
+  landsIn?: number;
+  /** Starts the clip at the moment rather than landing its impact there. */
+  fromStart?: boolean;
+  /** The entity it sounds at, faded by distance and panned, and silent until it is located; without one, it plays centred at full level. */
+  subject?: string;
+}
+
+export interface SoundGraph {
+  context: AudioContext;
+  master: GainNode;
+  visibility: GainNode;
+  effects: GainNode;
+  ambience: GainNode;
+  music: GainNode;
+}
+
+/** A cue the engine scheduled, in context seconds, as the debug read reports it. */
+export interface ScheduledCue {
+  cueId: CueId;
+  clipId: string;
+  startAt: number;
+  landsAt: number;
+  rate: number;
+  gainDb: number;
+  pan: number;
+}
+
+/** What the engine's debug read reports. */
+export interface SoundEngineState {
+  live: boolean;
+  hidden: boolean;
+  running: boolean;
+  gains: Record<Bus, number> | undefined;
+  scheduled: ScheduledCue[];
+}
+
+export interface SoundEngineOptions {
+  registry: SoundRegistry;
+  settings: SoundSettings;
+  /** The context, or `undefined` where Web Audio is unavailable, which leaves the engine silent. */
+  createContext: () => AudioContext | undefined;
+  random?: () => number;
+  /** The page clock in milliseconds, which times a failed read of the pack until it is tried again. */
+  now?: () => number;
+}
+
+const SKIPPED: VoiceHandle = {
+  status: 'skipped',
+  stop: () => undefined,
+  cutIn: () => undefined,
+};
+
+const CENTRED = { gain: 1, pan: 0 };
+const UNHEARD = { gain: 0, pan: 0 };
+
+export class SoundEngine {
+  readonly graph: SoundGraph | undefined;
+  readonly clips: HttpSoundClips | undefined;
+  private readonly buses: Record<Bus, Fader> | undefined;
+  private readonly registry: SoundRegistry;
+  private readonly random: () => number;
+  private live = false;
+  private visible = true;
+  private readonly voices = new Set<Voice>();
+  private readonly lastClips = new Map<CueId, string>();
+  private readonly scheduled: ScheduledCue[] = [];
+  private readonly unlockListeners: (() => void)[] = [];
+  private listener: Listener | undefined;
+  private locate: (subject: string) => Point | undefined = () => undefined;
+
+  constructor(options: SoundEngineOptions) {
+    this.registry = options.registry;
+    this.random = options.random ?? Math.random;
+    const context = options.createContext();
+    if (context === undefined) {
+      console.warn('Web Audio is unavailable; the game plays silent');
+      return;
+    }
+    const graph = busGraph(context);
+    this.graph = graph;
+    this.clips = new HttpSoundClips(options.registry, context, options.now ?? (() => performance.now()));
+    const levels = busLevels(options.settings);
+    const now = context.currentTime;
+    this.buses = {
+      master: new Fader(graph.master, levels.master, now),
+      visibility: new Fader(graph.visibility, 1, now),
+      effects: new Fader(graph.effects, levels.effects, now),
+      ambience: new Fader(graph.ambience, levels.ambience, now),
+      music: new Fader(graph.music, levels.music, now),
+    };
+  }
+
+  /** Whether a sound asked for now may start. */
+  audible(): boolean {
+    return this.graph !== undefined && this.live && this.visible && this.graph.context.state === 'running';
+  }
+
+  /** Live from the player's body placed until the session ends; going out of it stops every effect. */
+  setLive(live: boolean): void {
+    this.live = live;
+    if (!live) this.silenceEffects();
+  }
+
+  /** Hiding stops every effect and fades the whole mix out; showing fades it back and resumes the context. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    if (this.graph === undefined || this.buses === undefined) return;
+    const context = this.graph.context;
+    this.buses.visibility.rampTo(visible ? 1 : 0, context.currentTime, VISIBILITY_FADE_SECONDS);
+    if (!visible) this.silenceEffects();
+    else if (context.state === 'suspended') void context.resume();
+  }
+
+  setSettings(settings: SoundSettings): void {
+    if (this.graph === undefined || this.buses === undefined) return;
+    const now = this.graph.context.currentTime;
+    const levels = busLevels(settings);
+    for (const bus of MIX_BUSES) this.buses[bus].rampTo(levels[bus], now, SETTINGS_RAMP_SECONDS);
+  }
+
+  /** Called synchronously inside a press: resumes a suspended context, then lets whatever waits on a press retry. */
+  unlock(): void {
+    const context = this.graph?.context;
+    if (context === undefined) return;
+    if (context.state === 'suspended') void context.resume();
+    for (const listener of this.unlockListeners) listener();
+  }
+
+  /** Adds what `unlock` retries within a press, such as a media element whose `play()` was refused. */
+  onUnlock(listener: () => void): void {
+    this.unlockListeners.push(listener);
+  }
+
+  /**
+   * Plays a cue's take, picked so it never repeats the cue's last when it has another, and varied by
+   * the cue's `vary`. Its impact lands `landsIn` from now, and a cue whose impact would fall before
+   * now starts now that far into the clip. An interface cue, and one asked `fromStart`, starts at the
+   * moment instead. A cue asked for while the engine cannot play is skipped. So is one whose take is
+   * not decoded yet, which starts the take's decode.
+   */
+  play(cueId: CueId, request: SoundRequest = {}): VoiceHandle {
+    const cue = this.registry.cues[cueId];
+    if (this.graph === undefined || this.clips === undefined || cue === undefined || !this.audible()) return SKIPPED;
+    const clipId = this.pick(cueId, cue.clips);
+    const buffer = this.clips.buffer(clipId);
+    const clip = this.clips.clip(clipId);
+    if (buffer === undefined || clip === undefined) return SKIPPED;
+    this.lastClips.set(cueId, clipId);
+    const { rate, db } = variation(cue.vary, this.random);
+    const interfaceCue = cueId.startsWith('ui-');
+    const now = this.graph.context.currentTime;
+    const landsAt = now + (request.landsIn ?? 0);
+    const due = landsAt - (interfaceCue || request.fromStart === true ? 0 : clip.impact / MANIFEST_FRAME_RATE / rate);
+    const startAt = Math.max(due, now);
+    const voice = new Voice(this.graph.context, this.graph.effects, buffer, rate, dbGain(clip.gain + db), interfaceCue ? undefined : request.subject);
+    const heard = this.heard(voice);
+    voice.hear(heard);
+    voice.start(startAt, (startAt - due) * rate);
+    this.voices.add(voice);
+    this.scheduled.push({ cueId, clipId, startAt, landsAt, rate, gainDb: clip.gain + db, pan: heard.pan });
+    if (this.scheduled.length > SCHEDULED_KEPT) this.scheduled.shift();
+    return voice;
+  }
+
+  /** Each frame: where the player hears from and where each subject stands, so every positional voice follows its subject. It also tries the pack's failed reads again once they may be. */
+  update(listener: Listener, locate: (subject: string) => Point | undefined): void {
+    this.listener = listener;
+    this.locate = locate;
+    this.clips?.keepWarm();
+    for (const voice of this.voices) {
+      if (voice.status === 'ended' || voice.status === 'stopped') this.voices.delete(voice);
+      else voice.hear(this.heard(voice));
+    }
+  }
+
+  /** Stops every effect voice, scheduled or playing. */
+  silenceEffects(fadeSeconds = CAST_FADE): void {
+    for (const voice of this.voices) voice.stop(fadeSeconds);
+    this.voices.clear();
+  }
+
+  /** Stops every voice that sounds at a body, scheduled or playing, as the player leaves the space they were asked for in. */
+  silenceSpace(fadeSeconds = CAST_FADE): void {
+    for (const voice of this.voices) {
+      if (voice.subject === undefined) continue;
+      voice.stop(fadeSeconds);
+      this.voices.delete(voice);
+    }
+  }
+
+  /** The debug read: whether the engine can play, the bus levels, and the last cues it scheduled. */
+  debugState(): SoundEngineState {
+    const graph = this.graph;
+    const buses = this.buses;
+    const now = graph?.context.currentTime ?? 0;
+    return {
+      live: this.live,
+      hidden: !this.visible,
+      running: graph?.context.state === 'running',
+      gains:
+        buses === undefined
+          ? undefined
+          : {
+              master: buses.master.levelAt(now),
+              visibility: buses.visibility.levelAt(now),
+              effects: buses.effects.levelAt(now),
+              ambience: buses.ambience.levelAt(now),
+              music: buses.music.levelAt(now),
+            },
+      scheduled: [...this.scheduled],
+    };
+  }
+
+  private pick(cueId: CueId, clips: readonly string[]): string {
+    const last = this.lastClips.get(cueId);
+    const takes = clips.length > 1 ? clips.filter((clipId) => clipId !== last) : clips;
+    return takes[Math.min(Math.floor(this.random() * takes.length), takes.length - 1)]!;
+  }
+
+  /**
+   * A voice at no body, or at the player's own, plays centred at full level. A subject gone from view
+   * is heard where it was last located. One never located, or asked for before the listener is known,
+   * is silent until it is.
+   */
+  private heard(voice: Voice): { gain: number; pan: number } {
+    if (voice.subject === undefined || voice.subject === this.listener?.self) return CENTRED;
+    if (this.listener === undefined) return UNHEARD;
+    const at = this.locate(voice.subject) ?? voice.lastPosition;
+    if (at === undefined) return UNHEARD;
+    voice.lastPosition = at;
+    return hearing(this.listener, at);
+  }
+}
+
+class Voice implements VoiceHandle {
+  readonly subject: string | undefined;
+  lastPosition: Point | undefined;
+  private readonly context: BaseAudioContext;
+  private readonly source: AudioBufferSourceNode;
+  private readonly fader: Fader;
+  private readonly placing: { gain: GainNode; panner: StereoPannerNode } | undefined;
+  private readonly output: AudioNode;
+  private readonly duration: number;
+  private readonly rate: number;
+  private startAt = Infinity;
+  private endAt = Infinity;
+  private stopped = false;
+
+  constructor(context: BaseAudioContext, bus: AudioNode, buffer: AudioBuffer, rate: number, level: number, subject: string | undefined) {
+    this.context = context;
+    this.subject = subject;
+    this.duration = buffer.duration;
+    this.rate = rate;
+    this.source = context.createBufferSource();
+    this.source.buffer = buffer;
+    this.source.playbackRate.value = rate;
+    this.fader = new Fader(context.createGain(), level, context.currentTime);
+    this.source.connect(this.fader.node);
+    if (subject === undefined) {
+      this.output = this.fader.node;
+    } else {
+      this.placing = { gain: context.createGain(), panner: context.createStereoPanner() };
+      this.output = this.fader.node.connect(this.placing.gain).connect(this.placing.panner);
+    }
+    this.output.connect(bus);
+    this.source.onended = () => this.output.disconnect();
+  }
+
+  get status(): VoiceStatus {
+    if (this.stopped) return 'stopped';
+    const now = this.context.currentTime;
+    return now < this.startAt ? 'scheduled' : now < this.endAt ? 'playing' : 'ended';
+  }
+
+  /** Starts the clip `offset` seconds of the clip in, at context time `startAt`. */
+  start(startAt: number, offset: number): void {
+    this.startAt = startAt;
+    this.endAt = startAt + (this.duration - offset) / this.rate;
+    this.source.start(startAt, offset);
+  }
+
+  hear(heard: { gain: number; pan: number }): void {
+    if (this.placing === undefined) return;
+    this.placing.gain.gain.value = heard.gain;
+    this.placing.panner.pan.value = heard.pan;
+  }
+
+  stop(fadeSeconds = CAST_FADE): void {
+    const status = this.status;
+    if (status === 'ended' || status === 'stopped') return;
+    this.stopped = true;
+    const now = this.context.currentTime;
+    if (status === 'scheduled') {
+      this.source.stop(now);
+      this.output.disconnect();
+      return;
+    }
+    // Never past the end the voice already has: a second `source.stop` replaces the time a `cutIn` set.
+    const fade = Math.min(fadeSeconds, this.endAt - now);
+    this.fader.rampTo(0, now, fade);
+    this.source.stop(now + fade);
+  }
+
+  cutIn(seconds: number): void {
+    const status = this.status;
+    if (status === 'ended' || status === 'stopped') return;
+    const now = this.context.currentTime;
+    const end = now + Math.max(seconds, 0);
+    if (end <= this.startAt) {
+      this.stop();
+      return;
+    }
+    this.fader.cutAt(end, now, CAST_FADE);
+    this.source.stop(end);
+    this.endAt = Math.min(this.endAt, end);
+  }
+}
+
+function busGraph(context: AudioContext): SoundGraph {
+  const gainInto = (destination: AudioNode): GainNode => {
+    const node = context.createGain();
+    node.connect(destination);
+    return node;
+  };
+  const visibility = gainInto(context.destination);
+  const master = gainInto(visibility);
+  return { context, master, visibility, effects: gainInto(master), ambience: gainInto(master), music: gainInto(master) };
+}
+
+/** The gain `settings` give each bus. The visibility bus is not among them, so a return restores exactly this mix. */
+function busLevels(settings: SoundSettings): Record<(typeof MIX_BUSES)[number], number> {
+  return {
+    master: settings.muted ? 0 : levelGain(settings.master),
+    effects: levelGain(settings.effects),
+    ambience: levelGain(settings.ambience) * dbGain(AMBIENCE_BUS_DB),
+    music: levelGain(settings.music) * dbGain(MUSIC_BUS_DB),
+  };
+}
+
+function variation(vary: SoundVariation, random: () => number): { rate: number; db: number } {
+  const spread = (): number => random() * 2 - 1;
+  switch (vary) {
+    case 'pitch':
+      return { rate: 2 ** ((spread() * PITCH_SEMITONES) / 12), db: spread() * LEVEL_DB };
+    case 'level':
+      return { rate: 1, db: spread() * LEVEL_DB };
+    case 'none':
+      return { rate: 1, db: 0 };
+  }
+}

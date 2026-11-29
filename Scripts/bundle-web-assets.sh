@@ -7,9 +7,10 @@ set -euo pipefail
 #
 # Env-var contract:
 #   SOMNIO_ASSET_SOURCE   — required. Absolute path to the asset root. Geometry comes from
-#                           Web/Models/ (glTF) and the favicons, home-screen icon, and
-#                           wordmark from Web/Branding/; the panel textures from the *root*
-#                           UI/, which are already web-native PNGs and are therefore not
+#                           Web/Models/ (glTF), the favicons, home-screen icon, and
+#                           wordmark from Web/Branding/, and the sounds and their audio.json
+#                           from Web/Audio/. The panel textures come from the *root* UI/,
+#                           which are already web-native PNGs and are therefore not
 #                           duplicated under Web/. Floors are drawn by procedural recipes,
 #                           so the pack carries no floor texture.
 #   SOMNIO_WEB_ASSET_DEST — required. Directory that becomes `/assets` on the served
@@ -43,11 +44,13 @@ DEST="${SOMNIO_WEB_ASSET_DEST%/}"
 # in-progress pack still yields a loadable page — the model loader renders placeholders.
 # UI/ and Branding/ are hard failures: neither the panel chrome nor the favicon and
 # wordmark have a designed fallback, so every panel would render as an unstyled box and
-# the page would ship without its wordmark and icons.
+# the page would ship without its wordmark and icons. Audio/ is a hard failure too: a clip
+# the SoundRegistry binds and the pack lacks is a moment that plays in silence.
 SUBTREES=(
   "Web/Models:Models:optional"
   "Web/Branding:Branding:required"
   "UI:UI:required"
+  "Web/Audio:Audio:required"
 )
 
 # Checked file by file after the copy: a directory check alone passes a partial export.
@@ -208,23 +211,29 @@ for file in "${UI_FILES[@]}"; do
   fi
 done
 
+# Both checks below run on Node, verified up front rather than discovered mid-check: without it the
+# failure is a run of `node: command not found` lines against a gate that reported nothing wrong.
+if ! command -v node > /dev/null 2>&1; then
+  echo "ERROR: Web asset bundling: 'node' is not on PATH." >&2
+  echo "       Scripts/check-audio-pack.mjs and Scripts/glb-buffer-uris.mjs verify the pack, and" >&2
+  echo "       without them it would ship unverified. Install the Node version in .nvmrc." >&2
+  exit 1
+fi
+
+if ! node "$(dirname "${BASH_SOURCE[0]}")/check-audio-pack.mjs" \
+  "$(dirname "${BASH_SOURCE[0]}")/../packages/core/data/SoundRegistry.json" "${DEST}/Audio"; then
+  echo "ERROR: Web asset bundling: Web/Audio lacks what the SoundRegistry binds." >&2
+  echo "       Publish the clips named above in somnio-assets Web/Audio/ and its audio.json." >&2
+  exit 1
+fi
+
 # Self-containment check. Today's pack is entirely single-file binary GLBs, so this finds
 # nothing — it guards the conversion pipeline rather than the current output. A JSON glTF can
 # point at an external buffer or image, and three.js resolves either URI relative to the model URL
 # at load time, so a pipeline change that started emitting one would serve a 404 for the geometry
 # or the texture — visible only as a missing or untextured character at runtime, which is why it is
 # caught here instead.
-#
-# The enumerator's interpreter is verified up front rather than discovered mid-loop: without the
-# check the failure is a run of `node: command not found` lines against a gate that reported
-# nothing wrong.
 if [[ -d "${DEST}/Models" ]]; then
-  if ! command -v node > /dev/null 2>&1; then
-    echo "ERROR: Web asset bundling: 'node' is not on PATH." >&2
-    echo "       Scripts/glb-buffer-uris.mjs enumerates each model's external references, and" >&2
-    echo "       without it the pack would ship unverified. Install the Node version in .nvmrc." >&2
-    exit 1
-  fi
   missing=0
   while IFS= read -r -d '' model; do
     # Captured into a variable rather than read through `< <(...)`. A process substitution

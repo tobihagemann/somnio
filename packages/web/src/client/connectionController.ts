@@ -70,6 +70,7 @@ export type GameplayMessage = Extract<
       | 'cooldowns'
       | 'sensed'
       | 'telegraph'
+      | 'notice'
       | 'adminSay';
   }
 >;
@@ -647,6 +648,7 @@ export class ConnectionController {
       case 'cooldowns':
       case 'sensed':
       case 'telegraph':
+      case 'notice':
       case 'adminSay':
         this.onGameplayMessage?.(message);
         return;

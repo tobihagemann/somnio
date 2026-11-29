@@ -77,6 +77,7 @@ const SERVER_TO_CLIENT_TAGS = [
   'mend',
   'sensed',
   'telegraph',
+  'notice',
   'adminSay',
   'sessionToken',
   'sessionRevoked',

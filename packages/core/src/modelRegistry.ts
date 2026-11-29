@@ -10,6 +10,7 @@ import { isMonsterKindId } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
 import { PEOPLES, isPeople } from './people.ts';
 import type { People } from './people.ts';
+import { registryReaders } from './registryReaders.ts';
 
 /**
  * The model registry: character model ids to character model stems (each with its clip-presence
@@ -479,13 +480,10 @@ function parseDoorAnchors(raw: unknown, path: string): DoorAnchor[] {
 
 function parsePropLight(raw: unknown, path: string): PropLight {
   const record = requireRecord(raw, path);
-  const kind = record['kind'];
-  if (!LIGHT_KINDS.includes(kind as LightKind)) {
-    throw new ModelRegistryError(`${path}.kind: expected one of ${LIGHT_KINDS.join(', ')}`);
-  }
+  const kind = requireOneOf(record['kind'], LIGHT_KINDS, `${path}.kind`);
   const y = requireNumber(record['y'], `${path}.y`);
   if (y < 0) throw new ModelRegistryError(`${path}.y: expected a number not below the ground`);
-  return { x: requireNumber(record['x'], `${path}.x`), y, z: requireNumber(record['z'], `${path}.z`), kind: kind as LightKind };
+  return { x: requireNumber(record['x'], `${path}.x`), y, z: requireNumber(record['z'], `${path}.z`), kind };
 }
 
 function parseModelEntry(raw: unknown, path: string, requireClips: boolean): ModelEntry {
@@ -507,24 +505,7 @@ export class ModelRegistryError extends Error {
   }
 }
 
-function requireRecord(value: unknown, path: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new ModelRegistryError(`${path}: expected an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function requireArray(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new ModelRegistryError(`${path}: expected an array`);
-  return value;
-}
-
-function requireNonEmptyString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new ModelRegistryError(`${path}: expected a non-empty string`);
-  }
-  return value;
-}
+const { requireRecord, requireArray, requireNonEmptyString, requireUniqueIds, requireOneOf } = registryReaders(ModelRegistryError);
 
 function requireNumber(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -537,14 +518,6 @@ function requirePositiveNumber(value: unknown, path: string): number {
   const number = requireNumber(value, path);
   if (number <= 0) throw new ModelRegistryError(`${path}: expected a positive number`);
   return number;
-}
-
-function requireUniqueIds(ids: readonly string[], path: string): void {
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (seen.has(id)) throw new ModelRegistryError(`${path}: duplicate id "${id}"`);
-    seen.add(id);
-  }
 }
 
 /**

@@ -1,4 +1,4 @@
-import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, clamp } from '@somnio/core';
+import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, sunIsUp } from '@somnio/core';
 import type { Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import type { CharacterRequest, OverlayKind } from '@/client';
@@ -8,6 +8,7 @@ import { GameplayTransport, browserSocketFactory, resolveGameplayURL } from '@/t
 import type { GameplaySocketFactory } from '@/transport';
 import type * as THREE from 'three';
 import { MAX_TICK_DELTA } from '@/scene/animation';
+import { worldMovement } from '@/scene/cameraRig';
 import { WorldScene, createWorldRenderer, sizeWorldRenderer, watchViewport } from '@/scene/worldScene';
 import type { PressTarget } from '@/scene/worldScene';
 import { paintBubbles } from '@/scene/bubbleLayer';
@@ -15,6 +16,11 @@ import { PORTRAIT_SLOTS, portraitViewport, visiblePart } from '@/scene/portraits
 import { HttpModelAssets } from '@/scene/modelAssets';
 import { canvasWidthMeasurer } from '@/scene/speechBubbleText';
 import { SplashDirector } from '@/splash/director';
+import { SoundEngine, VISIBILITY_FADE_SECONDS } from '@/audio/soundEngine';
+import { PlaceSound } from '@/audio/placeSound';
+import { GameSounds } from '@/audio/gameSounds';
+import { readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
+import type { SoundSettings } from '@/audio/soundSettings';
 import { catalogTables, currentLocale, renderChatLine, resolveLocale, setLocale, t } from '@/i18n';
 import { FallenNotice } from './fallenNotice';
 import { LoadingCover } from './loadingCover';
@@ -39,6 +45,9 @@ import { element, prefersReducedMotion, setHidden } from './dom';
 function plainKey(event: KeyboardEvent): string | undefined {
   return event.metaKey || event.ctrlKey || event.altKey ? undefined : event.key.toLowerCase();
 }
+
+/** Mutes and unmutes the sound wherever the world or the Options overlay has the keyboard. */
+const MUTE_KEY = 'm';
 
 /** The window a plain key opens and closes, if any. */
 function windowOnKey(key: string): HUDWindowId | undefined {
@@ -70,6 +79,8 @@ export interface AppShellOptions {
    * never repaints is only observable in the DOM, so the DOM has to be downstream of the fake.
    */
   socketFactory?: GameplaySocketFactory;
+  /** Overridable so a test can hear the game through a fake context, since happy-dom has no Web Audio. */
+  createAudioContext?: () => AudioContext | undefined;
 }
 
 /**
@@ -91,6 +102,22 @@ function detectWebGL(): boolean {
     return false;
   }
 }
+
+/** A new audio context, or `undefined` where Web Audio is unavailable, which leaves the game silent. */
+function browserAudioContext(): AudioContext | undefined {
+  if (typeof AudioContext === 'undefined') return undefined;
+  try {
+    return new AudioContext();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The camera's screen-right along the ground, which its fixed yaw never turns, so a sound is panned by where it is on screen. */
+const SCREEN_RIGHT: Point = { x: worldMovement(1, 0).dx, z: worldMovement(1, 0).dz };
+
+/** The presses inside which a browser lets the page start its sound. A touch is activated on its release. */
+const UNLOCKING_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'] as const;
 
 /** A phone held upright, which is asked to turn: a tablet upright has room to play, and a phone on its side plays. */
 export const UPRIGHT_PHONE_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
@@ -172,6 +199,20 @@ export class AppShell {
   private readonly wordmarkImage: HTMLImageElement;
   private readonly wordmarkStatus: HTMLElement;
   private readonly transport: GameplayTransport;
+  readonly sound: SoundEngine;
+  readonly placeSound: PlaceSound;
+  /** The place each sector lies in, which the place's ambience and music follow. */
+  private readonly soundPlaces: Record<string, string>;
+  /** The sector the place's sound follows, held across a door until the new space's body is placed. */
+  private soundSector: string | undefined;
+  /** The volume settings, kept per browser. */
+  private soundSettings: SoundSettings;
+  /** Whether the session's sound plays: from the player's own body placed until the session ends. */
+  private soundLive = false;
+  /** The timer that pauses a hidden tab's sound once it has faded out. */
+  private soundPause: ReturnType<typeof setTimeout> | undefined;
+  /** Where the scene draws a body a sound sounds at. */
+  private readonly locateSubject = (subject: string): Point | undefined => this.scene?.groundPositionOf(subject);
   /** Whether the primary pointer is coarse, a finger, which leaves no cursor over the world to face. */
   private readonly coarsePointer: boolean;
   private renderer: THREE.WebGLRenderer | undefined;
@@ -209,6 +250,15 @@ export class AppShell {
     this.bubbleCanvas = element('canvas', { attributes: { id: 'somnio-bubbles' } });
     this.bubbleScratch = element('canvas');
     this.transport = new GameplayTransport(options.socketFactory ?? browserSocketFactory);
+    this.soundSettings = readSoundSettings();
+    const soundRegistry = bundledSoundRegistry();
+    this.sound = new SoundEngine({
+      registry: soundRegistry,
+      settings: this.soundSettings,
+      createContext: options.createAudioContext ?? browserAudioContext,
+    });
+    this.placeSound = new PlaceSound(this.sound, soundRegistry);
+    this.soundPlaces = soundRegistry.sectors;
 
     // The scene is built before the controller so it can be passed in as the render surface rather
     // than assigned afterwards. It is skipped entirely when the host cannot render it, and the
@@ -220,8 +270,11 @@ export class AppShell {
     this.coarsePointer = coarsePointer;
     this.scene = capabilities.hasWebGL ? new WorldScene(new HttpModelAssets(registry), registry, this.aspect(), reducedMotion) : undefined;
     if (this.scene !== undefined) {
-      this.scene.coarsePointer = coarsePointer;
-      this.scene.spreadSectors = true;
+      const scene = this.scene;
+      scene.coarsePointer = coarsePointer;
+      scene.spreadSectors = true;
+      // The splash shares the scene, so its moments reach the engine too, whose live gate keeps them silent.
+      scene.setSoundSink(new GameSounds(this.sound, soundRegistry, (entityId) => scene.soundSubject(entityId)));
     }
     this.splash =
       this.scene === undefined
@@ -243,6 +296,7 @@ export class AppShell {
       controller: this.controller,
       send: (message) => this.transport.send(message),
       coarsePointer,
+      equipSounds: soundRegistry.equip,
     });
 
     this.hud = new GameHUD(
@@ -262,6 +316,7 @@ export class AppShell {
         onMoveItem: (itemId, place) => this.session.moveItem(itemId, place),
         onDropItem: (itemId, at) => this.dropItem(itemId, at),
         onSell: (itemId) => this.session.sell(itemId),
+        onRefused: () => this.sound.play('ui-error'),
         onToggleRun: () => this.session.toggleRun(),
         onToggleGazeLock: () => this.session.toggleGazeLock(),
         onToggleEngage: () => this.session.toggleEngage(),
@@ -274,6 +329,7 @@ export class AppShell {
         onOpenSettings: () => this.present({ kind: 'gameMenu' }),
         onWindowOpened: (id) => this.windowOpened(id),
         onWindowClosed: () => this.render(),
+        onPlayerToggledWindow: (_id, open) => this.sound.play(open ? 'ui-open' : 'ui-close'),
         onHoverChange: (hovering) => {
           this.hoveringHUD = hovering;
         },
@@ -289,8 +345,8 @@ export class AppShell {
       onStudy: (teachingId) => this.session.study(teachingId),
       onBuy: (itemId) => this.session.buy(itemId),
       onBuyBack: (itemId) => this.session.buyBack(itemId),
-      onSellFromBag: () => this.openBag(),
-      onClose: () => this.session.closeServicePanel(),
+      onSellFromBag: () => this.openBag(true),
+      onClose: () => this.closeCarrierPanel(),
       carrierName: (carrierId) => this.session.carrierName(carrierId),
     });
     this.fallenNotice = new FallenNotice(() => this.session.wake());
@@ -344,6 +400,8 @@ export class AppShell {
         this.controller.beginSession();
       },
       onToggleFullscreen: () => this.toggleFullscreen(),
+      soundSettings: () => this.soundSettings,
+      onSoundSettings: (settings) => this.changeSoundSettings(settings),
       appVersion: options.appVersion ?? '0.0.0',
     });
 
@@ -388,6 +446,7 @@ export class AppShell {
     };
     this.session.onStateChanged = () => this.render();
     this.session.onQuestNews = (news) => this.hud.showQuestNews(news);
+    this.session.onInterfaceSound = (cue) => this.sound.play(cue);
     // On success the controller has already switched the presented overlay back to login, which
     // `submitRegistration` pre-filled with the credentials just created. The failures leave the
     // registration overlay up carrying the reason.
@@ -446,6 +505,9 @@ export class AppShell {
     });
     this.askToTurnWhileUpright();
 
+    // Captured on the document, so a press on the login card's controls lets the sound start too.
+    for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true });
+
     // Fullscreen is never entered automatically, since in fullscreen the browser takes Esc to leave
     // it and the key would stop reaching the game. The player enters it by the Options toggle or Alt+Enter.
     window.addEventListener('keydown', (event) => {
@@ -459,6 +521,12 @@ export class AppShell {
       if (event.key === 'Enter' && event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !this.controller.isChatInputFocused) {
         event.preventDefault();
         this.toggleFullscreen();
+        return;
+      }
+      // M is not the world's alone, so it works under the Options overlay too, though never in a text field.
+      if (plainKey(event) === MUTE_KEY && !event.repeat && this.hearsMuteKey(event.target)) {
+        event.preventDefault();
+        this.toggleMute();
         return;
       }
       // Only while the world has the keyboard: under an overlay or in the chat field, R and 1 are typed.
@@ -492,12 +560,16 @@ export class AppShell {
         this.forgetDownPointers();
         this.session.handleVisibilityLoss();
         this.startHiddenTicks();
+        this.hideSound();
       } else {
         this.stopHiddenTicks();
         this.lastFrameMs = undefined;
         this.splash?.replayShot();
+        this.showSound();
       }
     });
+    // A page loaded in a hidden tab, as a remembered session can be, starts quiet as a hide would leave it.
+    if (document.visibilityState === 'hidden') this.hideSound();
     window.addEventListener('blur', () => {
       this.forgetDownPointers();
       this.session.handleVisibilityLoss();
@@ -785,11 +857,7 @@ export class AppShell {
         this.hud.closeChat();
         return;
       }
-      if (this.hud.escape()) return;
-      if (this.session.servicePanel !== undefined) {
-        this.session.closeServicePanel();
-        return;
-      }
+      if (this.hud.escape() || this.closeCarrierPanel()) return;
       // A walk under way stops next, then the target clears, and only then does the menu open. A press
       // held on the ground is the player walking on purpose, so Escape passes over it to the target.
       if (!this.session.groundPressHeld && this.session.stopWalk()) return;
@@ -862,6 +930,26 @@ export class AppShell {
     request?.catch(() => {});
   }
 
+  /** Whether the world or the Options overlay has the keyboard, and no text field, the chat's included, has it. */
+  private hearsMuteKey(target: EventTarget | null): boolean {
+    if (target instanceof Element && target.matches('textarea, input:not([type="checkbox"]):not([type="range"])')) return false;
+    if (this.nothingOverWorld) return !this.controller.loadingCovered;
+    return !this.notices.standing && this.controller.presentedOverlay?.kind === 'options';
+  }
+
+  /** Mutes or unmutes, and with the Options overlay open its Mute follows. */
+  private toggleMute(): void {
+    this.changeSoundSettings({ ...this.soundSettings, muted: !this.soundSettings.muted });
+    if (this.controller.presentedOverlay?.kind === 'options') this.overlays.showSoundSettings(this.soundSettings);
+  }
+
+  /** Keeps the settings for this browser and plays by them at once. */
+  private changeSoundSettings(settings: SoundSettings): void {
+    this.soundSettings = settings;
+    writeSoundSettings(settings);
+    this.sound.setSettings(settings);
+  }
+
   /**
    * Shows the turn-sideways card while the phone is upright. Turning it resizes the page, which takes
    * the card away, and the game is there as it was left.
@@ -916,6 +1004,58 @@ export class AppShell {
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+
+  /** A hidden tab's sound goes quiet at once and fades out, and pauses once the fade has run. */
+  private hideSound(): void {
+    this.sound.setVisible(false);
+    this.scene?.silenceSoundInFlight();
+    clearTimeout(this.soundPause);
+    this.soundPause = setTimeout(() => this.pauseHiddenSound(), VISIBILITY_FADE_SECONDS * 1000);
+  }
+
+  /** A return before the fade has run cancels the pause, so the context never leaves `running`. */
+  private showSound(): void {
+    clearTimeout(this.soundPause);
+    this.soundPause = undefined;
+    this.sound.setVisible(true);
+  }
+
+  private pauseHiddenSound(): void {
+    this.soundPause = undefined;
+    this.placeSound.pause();
+    const context = this.sound.graph?.context;
+    // A return while the suspend is under way finds the context still running, so it resumes here once the suspend lands.
+    void context?.suspend().then(() => (document.visibilityState === 'visible' ? context.resume() : undefined));
+  }
+
+  /** The session's sound is live once the pre-login screens give way, so the reel and the cards stay silent, and stops as the session ends. */
+  private followSessionSound(inWorld: boolean): void {
+    if (inWorld === this.soundLive) return;
+    this.soundLive = inWorld;
+    this.sound.setLive(inWorld);
+    if (inWorld) void this.sound.clips?.prewarmEffects();
+    else this.placeSound.stop();
+  }
+
+  /**
+   * Each frame the place's ambience and music follow the sector the player stands in and the sun.
+   * A door's new space names no sector until its body is placed, so the last one holds until then
+   * and the place crossfades rather than falling silent.
+   */
+  private followPlace(nowMs: number): void {
+    this.soundSector = this.soundLive ? (this.controller.world?.predictedSector ?? this.soundSector) : undefined;
+    const worldSeconds = this.controller.worldSecondsAt(nowMs);
+    const place = this.soundSector === undefined ? undefined : this.soundPlaces[this.soundSector];
+    this.placeSound.update(place, worldSeconds === undefined || sunIsUp(hourOfDay(worldSeconds)), nowMs / 1000);
+  }
+
+  /** Each frame the sound hears from the player's own body as drawn, and each body sounds where the scene draws it. */
+  private followListener(scene: WorldScene): void {
+    const self = this.controller.selfId;
+    const position = self === undefined ? undefined : scene.groundPositionOf(self);
+    if (position === undefined) return;
+    this.sound.update({ position, right: SCREEN_RIGHT, self }, this.locateSubject);
   }
 
   /**
@@ -996,6 +1136,8 @@ export class AppShell {
       this.splashDip.style.opacity = String(dipOpacity);
     }
     this.scene?.tick(clamp(delta, 0, MAX_TICK_DELTA));
+    if (this.scene !== undefined) this.followListener(this.scene);
+    this.followPlace(performance.now());
     // The player's body starts and ends dressing, and the models finish warming, with no frame from the server to
     // repaint for, as on a resume, so the cover and the HUD come and go in the frame that draws them.
     this.controller.settleLoadingCover();
@@ -1114,10 +1256,17 @@ export class AppShell {
     this.render();
   }
 
-  /** Opens the Character window on its bag, where the shop's sales are made. */
-  private openBag(): void {
-    this.hud.openWindow('character');
+  /** Opens the Character window on its bag, where the shop's sales are made, `byPlayer` when the player asked for it. */
+  private openBag(byPlayer = false): void {
+    this.hud.openWindow('character', byPlayer);
     this.hud.showCharacterTab('items');
+  }
+
+  /** The player closing a carrier's panel. Reports whether one was open. */
+  private closeCarrierPanel(): boolean {
+    if (this.session.servicePanel === undefined) return false;
+    this.session.closeServicePanel(true);
+    return true;
   }
 
   /** Whether nothing stands over the world, neither an overlay nor a blocking notice such as the turn-sideways card. */
@@ -1144,6 +1293,7 @@ export class AppShell {
     setHidden(this.splashVeil, inWorld);
     setHidden(this.splashWordmark, inWorld);
     this.container.classList.toggle('somnio-prelogin', !inWorld);
+    this.followSessionSound(inWorld);
     this.hud.setShown(this.hudShown);
     const covered = this.controller.loadingCovered;
     // A press held as the cover rises lets go, so it does not steer on once the cover lowers.

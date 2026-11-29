@@ -4,7 +4,9 @@ import type { LoginCredentials, OverlayKind, RegistrationForm, VersionSkew } fro
 import { PEOPLES, isEmailAddress, isPeople, peopleLabelKey, roleLabelKey } from '@somnio/core';
 import type { People } from '@somnio/core';
 import { t } from '@/i18n';
-import { button, card, checkbox, element, field, replaceChildren, scrim, select, setHidden } from './dom';
+import { SOUND_LEVELS } from '@/audio/soundSettings';
+import type { SoundLevel, SoundSettings } from '@/audio/soundSettings';
+import { button, card, checkbox, element, field, replaceChildren, scrim, select, setHidden, slider } from './dom';
 
 /**
  * The `OverlayKind` cases. A browser client updates by reloading, so the version-skew overlay
@@ -32,12 +34,20 @@ export interface OverlayCallbacks {
   onLogOutOtherBrowsers: () => void;
   onRetryConnection: () => void;
   onToggleFullscreen: () => void;
+  /** The volume settings as they stand, which the Options overlay shows each time it opens. */
+  soundSettings: () => SoundSettings;
+  onSoundSettings: (settings: SoundSettings) => void;
   appVersion: string;
 }
 
 /** Built as a function rather than a module constant so `t` runs after the locale is resolved. */
 function peopleOptions(): { value: string; label: string }[] {
   return PEOPLES.map((people) => ({ value: people, label: t(peopleLabelKey(people)) }));
+}
+
+/** A sound level from 0 to 1 as a slider's value, in hundredths. */
+function sliderValue(level: number): string {
+  return String(Math.round(level * 100));
 }
 
 /** A people the client does not know shows as sent rather than not at all. */
@@ -85,6 +95,8 @@ export class Overlays {
   private deleteTarget: CharacterSummaryMessage | undefined;
   private readonly skewMessage: HTMLElement;
   private readonly logOutOtherBrowsers: HTMLButtonElement;
+  private readonly soundLevels: Record<SoundLevel, { row: HTMLElement; input: HTMLInputElement }>;
+  private readonly mute: HTMLInputElement;
   private presentedKind: OverlayKind['kind'] | undefined;
 
   constructor(callbacks: OverlayCallbacks) {
@@ -263,8 +275,28 @@ export class Overlays {
       ],
     });
 
+    const sound = this.callbacks.soundSettings();
+    const level = (labelText: string, key: SoundLevel) => {
+      const { row, input } = slider(labelText);
+      input.value = sliderValue(sound[key]);
+      input.addEventListener('input', () => this.changeSound({ [key]: Number(input.value) / 100 }));
+      return { row, input };
+    };
+    this.soundLevels = {
+      master: level(t('Master'), 'master'),
+      music: level(t('Music'), 'music'),
+      ambience: level(t('Ambience'), 'ambience'),
+      effects: level(t('Effects'), 'effects'),
+    };
+    const mute = checkbox(t('Mute'), sound.muted);
+    this.mute = mute.input;
+    this.mute.addEventListener('change', () => this.changeSound({ muted: this.mute.checked }));
     const options = element('div', {
       children: [
+        element('h2', { className: 'service-heading options-heading', text: t('Sound') }),
+        ...SOUND_LEVELS.map((key) => this.soundLevels[key].row),
+        mute.row,
+        element('p', { className: 'service-text', text: t('M also mutes and unmutes the sound.') }),
         element('p', { className: 'service-text', text: t('Alt+Enter also enters and leaves fullscreen.') }),
         element('div', {
           className: 'menu-actions',
@@ -344,6 +376,7 @@ export class Overlays {
     const entered = overlay?.kind !== this.presentedKind;
     this.presentedKind = overlay?.kind;
     if (!entered) return;
+    if (overlay?.kind === 'options') this.showSoundSettings(this.callbacks.soundSettings());
     if (overlay?.kind === 'login') this.loginEmail.focus();
     if (overlay?.kind === 'registration') this.registration.email.focus();
     if (overlay?.kind === 'newCharacter') this.newCharacter.name.focus();
@@ -402,6 +435,16 @@ export class Overlays {
   private renderDeleteCharacter(character: CharacterSummaryMessage): void {
     this.deleteTarget = character;
     this.deleteMessage.textContent = t('%@ will be gone for good, with every rank and everything they carry.', character.name);
+  }
+
+  /** Sets the Options overlay's sliders and Mute to `settings`. */
+  showSoundSettings(settings: SoundSettings): void {
+    for (const key of SOUND_LEVELS) this.soundLevels[key].input.value = sliderValue(settings[key]);
+    this.mute.checked = settings.muted;
+  }
+
+  private changeSound(change: Partial<SoundSettings>): void {
+    this.callbacks.onSoundSettings({ ...this.callbacks.soundSettings(), ...change });
   }
 
   setLogOutOtherBrowsersShown(shown: boolean): void {

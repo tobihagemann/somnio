@@ -137,7 +137,7 @@ export class SessionStore {
  * `?.` protects against an absent store, not against a store whose `setItem` throws
  * `QuotaExceededError`.
  */
-function safeLocalStorage(): SessionStorageLike | undefined {
+export function safeLocalStorage(): SessionStorageLike | undefined {
   try {
     return globalThis.localStorage;
   } catch {

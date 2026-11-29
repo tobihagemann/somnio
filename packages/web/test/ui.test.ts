@@ -10,6 +10,7 @@ import { ITEM_ICONS, WARDROBE_ICONS } from '@/ui/itemIcons';
 import { HttpModelAssets } from '@/scene/modelAssets';
 import { PRE_LOGIN_CARD, WORDMARK_BAND_INSET } from '@/splash/reel';
 import { committedNPCNames } from '@/splash/sectors';
+import { DEFAULT_SOUND_SETTINGS, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { RegistrationForm } from '@/client';
 import { FINGER_HOLD_MS, HOLD_TO_STEER_MS, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import {
@@ -20,6 +21,7 @@ import {
   QUEST_OFFER_SECONDS,
   boardTurnsAt,
   bountyIdOf,
+  bundledSoundRegistry,
   clamp,
   distance,
   fullPools,
@@ -31,6 +33,8 @@ import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } f
 import type { CharacterSummaryMessage, EntityMessage, LucidityMessage, Outfit, Service, SomnioMessage } from '@somnio/protocol';
 import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
 import { fakeSocketFactory } from './helpers/fakeSocket';
+import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
+import type { FakeGainNode } from './helpers/fakeAudio';
 import { expectSameElements } from './helpers/sameElements';
 import { tabTo } from './helpers/visibility';
 import type { FakeSocket } from './helpers/fakeSocket';
@@ -65,6 +69,8 @@ function overlayCallbacks(): ConstructorParameters<typeof Overlays>[0] {
     onLogOutOtherBrowsers: () => {},
     onRetryConnection: () => {},
     onToggleFullscreen: () => {},
+    soundSettings: () => ({ ...DEFAULT_SOUND_SETTINGS }),
+    onSoundSettings: () => {},
     appVersion: '1.2.3',
   };
 }
@@ -2273,6 +2279,295 @@ describe('the fallen notice', () => {
  * whole composition over a socket, because only that shows a press reaches the session and a
  * button reaches the request it names.
  */
+describe('the sound through the shell', () => {
+  let container: HTMLElement;
+
+  beforeEach(() => {
+    setLocale('en');
+    container = element('div');
+    document.body.append(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const EFFECT_CLIPS = [...new Set(Object.values(bundledSoundRegistry().cues).flatMap((cue) => cue.clips))];
+  /** Every effect the registry names, as the pack's manifest lists it. */
+  const EFFECTS_PACK = {
+    version: 1,
+    clips: Object.fromEntries(
+      EFFECT_CLIPS.map((clipId) => [
+        clipId,
+        { kind: 'sfx', renditions: [{ file: `${clipId}.mp3`, codec: 'mp3', rate: 48_000, channels: 1, frames: 48_000, gain: 0 }], impact: 0 },
+      ]),
+    ),
+  };
+
+  /** The meadows' beds by day and by night and the tavern's, beside every effect. */
+  const PLACES_PACK = {
+    version: 1,
+    clips: {
+      ...EFFECTS_PACK.clips,
+      ...Object.fromEntries(
+        ['ambience-meadows-1', 'ambience-meadows-night-1', 'ambience-tavern-1'].map((clipId) => [
+          clipId,
+          {
+            kind: 'ambience',
+            renditions: [{ file: `${clipId}.mp3`, codec: 'mp3', rate: 48_000, channels: 1, frames: 48_000, gain: 0 }],
+            loop: { start: 0, end: 48_000 },
+          },
+        ]),
+      ),
+    },
+  };
+
+  /** A shell on the login card that hears through a fake context, `pack` served, and a login the test answers frame by frame. */
+  function listening(state: AudioContextState = 'running', pack: unknown = EFFECTS_PACK) {
+    const audio = new FakeAudioContext();
+    audio.setState(state);
+    const asked = serveAudioPack(pack);
+    const { factory, latest } = fakeSocketFactory();
+    const shell = new AppShell({
+      container,
+      capabilities: { hasWebGL: true },
+      startRendering: false,
+      socketFactory: factory,
+      createAudioContext: () => audio.asContext(),
+    });
+    const logIn = (): ((message: SomnioMessage) => void) => {
+      shell.controller.beginSession({ kind: 'login', credentials: { email: 'tester@example.com', password: 'hunter22', rememberMe: false } });
+      const socket = latest();
+      const deliver = (message: SomnioMessage): void => socket.deliverText(encodeSomnioMessage(message));
+      socket.open();
+      deliver({ tag: 'hello', payload: { protocolVersion: SOMNIO_PROTOCOL_CONSTANTS.helloVersion } });
+      deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+      return deliver;
+    };
+    /** Every effect fetched, which the session's sound going live starts, so none is left to fetch once the test has finished. */
+    const prewarmed = (): Promise<void> => vi.waitFor(() => expect(asked).toHaveLength(EFFECT_CLIPS.length + 1));
+    /** Logged in, and the player's own body placed in a meadow. */
+    const placed = async (): Promise<void> => {
+      const deliver = logIn();
+      deliver(enterSpaceFrame());
+      deliver(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+      deliver(entityFrame());
+      await prewarmed();
+    };
+    return { shell, audio, asked, logIn, placed, prewarmed };
+  }
+
+  it('stays silent on the login card, the character card, and up to the body placed, plays from then on, and stops as the session ends', async () => {
+    const { shell, asked, logIn, prewarmed } = listening();
+    expect(shell.sound.audible()).toBe(false);
+    const deliver = logIn();
+    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils' }] } });
+    expect(shell.controller.presentedOverlay?.kind).toBe('characters');
+    expect(shell.sound.audible()).toBe(false);
+    deliver(enterSpaceFrame());
+    deliver(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    expect(shell.sound.audible()).toBe(false);
+    expect(asked).toEqual([]);
+
+    deliver(entityFrame());
+    expect(shell.sound.audible()).toBe(true);
+    // The effects start decoding as the session's sound goes live.
+    await prewarmed();
+    expect(asked).toContain(`/assets/Audio/${EFFECT_CLIPS[0]}.mp3`);
+
+    shell.controller.leaveGame();
+    expect(shell.sound.audible()).toBe(false);
+  });
+
+  it('lets the sound start inside any press, on the login card too, and leaves it waiting in the world until one', async () => {
+    const { shell, audio, placed } = listening('suspended');
+    const resume = vi.spyOn(audio, 'resume');
+    await placed();
+    expect(resume).not.toHaveBeenCalled();
+
+    const email = shell.overlays.loginEmail;
+    email.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    email.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    email.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    email.focus();
+    email.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    expect(resume).toHaveBeenCalledTimes(4);
+  });
+
+  it('goes quiet at once on a hide, and suspends the context once the fade has run', async () => {
+    const { shell, audio, placed } = listening();
+    await placed();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const suspend = vi.spyOn(audio, 'suspend');
+
+    tabTo('hidden');
+    expect(shell.sound.audible()).toBe(false);
+    vi.advanceTimersByTime(299);
+    expect(suspend).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(suspend).toHaveBeenCalledOnce();
+  });
+
+  it('schedules a window the player opens from its start, and nothing for a plain click on the play field or a hover over a slot', async () => {
+    const { shell, placed } = listening();
+    await placed();
+    await shell.sound.clips?.prewarmEffects();
+    const scheduled = (): string[] => shell.sound.debugState().scheduled.map(({ cueId }) => cueId);
+    const canvas = container.querySelector('canvas')!;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+    const field = { button: 0, clientX: 150, clientY: 30, bubbles: true, pointerType: 'mouse' };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', field));
+    window.dispatchEvent(new PointerEvent('pointerup', field));
+    container.querySelector('.hud-slot--run')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    expect(scheduled()).toEqual([]);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', cancelable: true }));
+    expect(scheduled()).toEqual(['ui-open']);
+    expect(shell.sound.debugState().scheduled[0]).toMatchObject({ startAt: 0, landsAt: 0 });
+  });
+
+  it('runs again on a return while the suspend is still under way', async () => {
+    const { shell, audio, placed } = listening();
+    await placed();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const suspend = vi.spyOn(audio, 'suspend');
+    const states: AudioContextState[] = [];
+    audio.addEventListener('statechange', () => states.push(audio.state));
+
+    tabTo('hidden');
+    vi.advanceTimersByTime(300);
+    expect(suspend).toHaveBeenCalledOnce();
+    expect(audio.state).toBe('running');
+    tabTo('visible');
+    await vi.waitFor(() => expect(states).toEqual(['suspended', 'running']));
+    expect(shell.sound.audible()).toBe(true);
+  });
+
+  it('starts quiet in a tab hidden as the page loads, and plays once it shows', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    tabTo('hidden');
+    const { shell, placed } = listening();
+    await placed();
+    expect(shell.sound.audible()).toBe(false);
+    expect(shell.sound.debugState().hidden).toBe(true);
+    expect((shell.sound.graph!.visibility as unknown as FakeGainNode).gain.valueAt(0.3)).toBe(0);
+
+    tabTo('visible');
+    expect(shell.sound.audible()).toBe(true);
+  });
+
+  /** Draws a frame of the shell at `timestamp`, as its render loop does. */
+  const frame = (shell: AppShell, timestamp = performance.now()): void => (shell as unknown as { onFrame(timestamp: number): void }).onFrame(timestamp);
+  /** The place voices sounding, by their clip and whether each fades in, holds, or fades out. */
+  const places = (shell: AppShell): [string, string][] => shell.placeSound.debugState().map(({ clipId, fade }) => [clipId, fade]);
+
+  it.each([
+    ['by day', 12 * 3600, 'ambience-meadows-1'],
+    ['by night', 23 * 3600, 'ambience-meadows-night-1'],
+  ])('plays the bed of the place the player stands in %s, frame by frame', async (_label, worldSeconds, clipId) => {
+    const { shell, logIn } = listening('running', PLACES_PACK);
+    const deliver = logIn();
+    deliver(enterSpaceFrame('outdoors', worldSeconds));
+    deliver(sectorFrame(outdoorSector('NorthMeadow', { x: 0, z: 0 })));
+    deliver(entityFrame());
+    await shell.sound.clips?.prewarmEffects();
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([[clipId, 'in']]);
+    });
+  });
+
+  it("holds the last place's bed through a door until the new space's body is placed, then crossfades to the new place's", async () => {
+    const { shell, logIn } = listening('running', PLACES_PACK);
+    const deliver = logIn();
+    deliver(enterSpaceFrame('outdoors', 12 * 3600));
+    deliver(sectorFrame(outdoorSector('NorthMeadow', { x: 0, z: 0 })));
+    deliver(entityFrame());
+    await shell.sound.clips?.prewarmEffects();
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([['ambience-meadows-1', 'in']]);
+    });
+
+    deliver(enterSpaceFrame('inn', 12 * 3600));
+    frame(shell);
+    expect(places(shell)).toEqual([['ambience-meadows-1', 'in']]);
+
+    deliver(sectorFrame(interiorSector('EdariaInn')));
+    deliver(entityFrame({ x: 5, z: 5 }));
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([
+        ['ambience-meadows-1', 'out'],
+        ['ambience-tavern-1', 'in'],
+      ]);
+    });
+  });
+
+  it('pans a cue at a body to the side of the screen it stands on from the player', async () => {
+    const { shell, logIn } = listening();
+    const deliver = logIn();
+    deliver(enterSpaceFrame());
+    deliver(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    deliver(entityFrame());
+    deliver(entityFrame({ id: 'east', name: 'Bren', x: 16, z: 10 }));
+    deliver(entityFrame({ id: 'west', name: 'Lumi', x: 4, z: 10 }));
+    await shell.sound.clips?.prewarmEffects();
+    frame(shell);
+    deliver({ tag: 'blow', payload: { attackerId: 'east', targetId: 'self', hit: false } });
+    deliver({ tag: 'blow', payload: { attackerId: 'west', targetId: 'self', hit: false } });
+    const swings = shell.sound.debugState().scheduled.filter(({ cueId }) => cueId === 'swing');
+    expect(swings.map(({ pan }) => Math.sign(pan))).toEqual([1, -1]);
+  });
+
+  // The models do not load here, so a plain blow has no clip to wait for and lands at once. A
+  // Cleave's blow waits for the sweep to pass its body all the same.
+  it.each([
+    ['sounds a blow as it lands', false],
+    ['schedules none of the sound of a blow queued before a short hide as it lands', true],
+  ])('%s', async (_label, hides) => {
+    const { shell, logIn } = listening();
+    const deliver = logIn();
+    deliver(enterSpaceFrame());
+    deliver(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    deliver(entityFrame({ facing: headingFromVector(1, 0) }));
+    deliver(entityFrame({ id: 'monster:1', kind: 'monster', characterModelId: 'wolf', name: 'Wolf', x: 11, z: 10 }));
+    await shell.sound.clips?.prewarmEffects();
+    let clock = performance.now();
+    frame(shell, clock);
+    deliver({ tag: 'ability', payload: { entityId: 'self', abilityId: 'cleave' } });
+    deliver({ tag: 'blow', payload: { attackerId: 'self', targetId: 'monster:1', hit: true } });
+    const scheduled = (): string[] => shell.sound.debugState().scheduled.map(({ cueId }) => cueId);
+    expect(scheduled()).toEqual(['ability-cleave']);
+    if (hides) {
+      tabTo('hidden');
+      tabTo('visible');
+    }
+    for (let frames = 0; frames < 60; frames += 1) frame(shell, (clock += 16));
+    expect(scheduled()).toEqual(hides ? ['ability-cleave'] : ['ability-cleave', 'hit-blunt-flesh', 'creature-wolf-hurt']);
+  });
+
+  it('plays again at once on a return before the fade has run, with no suspend and no state change', async () => {
+    const { shell, audio, placed } = listening();
+    await placed();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const suspend = vi.spyOn(audio, 'suspend');
+    const stateChanged = vi.fn();
+    audio.addEventListener('statechange', stateChanged);
+
+    tabTo('hidden');
+    vi.advanceTimersByTime(200);
+    tabTo('visible');
+    vi.advanceTimersByTime(1000);
+
+    expect(suspend).not.toHaveBeenCalled();
+    expect(stateChanged).not.toHaveBeenCalled();
+    expect(shell.sound.audible()).toBe(true);
+  });
+});
+
 describe('the play field and the panels through the shell', () => {
   // His committed id, since the trial and the task he gives name him by it.
   const PUGNAX = 'npc:EdariaFighterHall/pugnax';
@@ -3362,6 +3657,111 @@ describe('the play field and the panels through the shell', () => {
     ]);
   });
 
+  describe('the sound settings', () => {
+    const pressM = (target: EventTarget, init: KeyboardEventInit = {}): boolean =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true, ...init }));
+
+    /** Options presented, and its Mute and its sliders by their labels. */
+    function openOptions(p: ReturnType<typeof playing>) {
+      p.shell.controller.presentedOverlay = { kind: 'options' };
+      const card = p.shell.overlays.presentedCard!;
+      const control = (name: string): HTMLInputElement => {
+        const label = [...card.querySelectorAll('label')].find((node) => node.textContent === name);
+        if (label === undefined) throw new Error(`no control "${name}"`);
+        return document.getElementById(label.htmlFor) as HTMLInputElement;
+      };
+      return { card, control, mute: control('Mute') };
+    }
+
+    beforeEach(() => writeSoundSettings({ ...DEFAULT_SOUND_SETTINGS }));
+
+    it('lists the sound settings above the fullscreen hint, and keeps its elements across a repaint and an M press', () => {
+      const p = playing();
+      const options = openOptions(p);
+      expect([...options.card.querySelectorAll('h2, label, p, button')].map((node) => node.textContent)).toEqual([
+        'Sound',
+        'Master',
+        'Music',
+        'Ambience',
+        'Effects',
+        'Mute',
+        'M also mutes and unmutes the sound.',
+        'Alt+Enter also enters and leaves fullscreen.',
+        'Fullscreen',
+        'Close',
+      ]);
+      const before = [...options.card.querySelectorAll('*')];
+      p.shell.render();
+      p.shell.render();
+      options.mute.focus();
+      pressM(options.mute);
+      expect(options.mute.checked).toBe(true);
+      expectSameElements([...options.card.querySelectorAll('*')], before);
+    });
+
+    it('mutes and unmutes on M under the Options overlay, whose Mute follows, and not in the chat, under the game menu, on a repeat, or with a modifier', () => {
+      const p = playing();
+      p.shell.hud.openChat();
+      pressM(p.shell.hud.chatInput);
+      p.shell.hud.closeChat();
+      p.shell.controller.presentedOverlay = { kind: 'gameMenu' };
+      pressM(document.body);
+      const { mute } = openOptions(p);
+      expect(mute.checked).toBe(false);
+
+      mute.focus();
+      expect(pressM(mute)).toBe(false);
+      expect(mute.checked).toBe(true);
+      pressM(mute, { repeat: true });
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) pressM(mute, { [modifier]: true });
+      expect(mute.checked).toBe(true);
+      pressM(mute);
+      expect(mute.checked).toBe(false);
+    });
+
+    it('mutes nothing on M behind the card asking an upright phone to turn, with Options open behind it too, and mutes once it goes', () => {
+      const p = playing();
+      const { mute } = openOptions(p);
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      const { innerWidth, innerHeight } = window;
+      layOut(390, 844);
+      try {
+        expect(p.shell.notices.standing).toBe(true);
+        pressM(document.body);
+        expect(mute.checked).toBe(false);
+      } finally {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+        layOut(innerWidth, innerHeight);
+      }
+      expect(p.shell.notices.standing).toBe(false);
+      pressM(document.body);
+      expect(mute.checked).toBe(true);
+    });
+
+    it('shows Mute checked when Options opens again after M in the world', () => {
+      const p = playing();
+      expect(openOptions(p).mute.checked).toBe(false);
+      p.shell.controller.presentedOverlay = undefined;
+
+      pressM(document.body);
+
+      expect(openOptions(p).mute.checked).toBe(true);
+    });
+
+    it('opens Options at the saved settings, and keeps each move of a slider and of Mute at once', () => {
+      writeSoundSettings({ ...DEFAULT_SOUND_SETTINGS, music: 0.25 });
+      const p = playing();
+      const { control, mute } = openOptions(p);
+      expect(control('Music').value).toBe('25');
+
+      control('Music').value = '40';
+      control('Music').dispatchEvent(new Event('input'));
+      expect(readSoundSettings()).toEqual({ ...DEFAULT_SOUND_SETTINGS, music: 0.4 });
+      mute.click();
+      expect(readSoundSettings()).toEqual({ ...DEFAULT_SOUND_SETTINGS, music: 0.4, muted: true });
+    });
+  });
+
   it('opens the game menu from Settings, and shows the world clock and where the player stands', () => {
     const p = playing();
     const clock = container.querySelector('.hud-clock')!;
@@ -3821,6 +4221,51 @@ describe('the play field and the panels through the shell', () => {
     ]);
   });
 
+  describe('the window sounds', () => {
+    afterEach(() => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+    });
+
+    /** Every cue the shell asks its engine for from here on. */
+    function hearing(p: ReturnType<typeof playing>): () => string[] {
+      const play = vi.spyOn(p.shell.sound, 'play');
+      return () => play.mock.calls.map(([cue]) => cue);
+    }
+
+    it('plays a window the player opens and closes on its key, its ✕, the quest tracker\'s "+N more", and Escape', () => {
+      const p = playing();
+      p.deliver({
+        tag: 'quests',
+        payload: {
+          active: ['restless-graves', 'cracked-skulls', 'into-the-crypt', 'fighter-trial'].map((questId) => ({ questId, progress: [0] })),
+          done: [],
+          bounties: [],
+        },
+      });
+      const cues = hearing(p);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', cancelable: true }));
+      container.querySelector<HTMLButtonElement>('button[aria-label="Close Players"]')!.click();
+      container.querySelector<HTMLButtonElement>('.hud-tracker__more')!.click();
+      expect(p.shell.hud.isWindowOpen('quests')).toBe(true);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(cues()).toEqual(['ui-open', 'ui-close', 'ui-open', 'ui-close']);
+    });
+
+    it("plays a finger's sheet button opening a window, and nothing for the window brought forward again, nor for the windows the session closes as it ends", () => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      const p = playing();
+      const cues = hearing(p);
+      const sheetButton = (label: string): HTMLButtonElement =>
+        [...container.querySelectorAll<HTMLButtonElement>('.hud-sheet__item')].find((node) => node.textContent === label)!;
+      sheetButton('Players').click();
+      sheetButton('Character').click();
+      sheetButton('Character').click();
+      expect(p.shell.hud.isWindowOpen('character')).toBe(true);
+      p.shell.controller.leaveGame();
+      expect([p.shell.hud.isWindowOpen('character'), cues()]).toEqual([false, ['ui-open', 'ui-open']]);
+    });
+  });
+
   describe('at the shop, with the Character window to sell from', () => {
     const { innerWidth, innerHeight } = window;
 
@@ -3873,6 +4318,28 @@ describe('the play field and the panels through the shell', () => {
       expect(s.settled()).toEqual(PANEL);
     });
 
+    it('plays the panel opening and closing on a press, and the Character window the player brings in for it on a narrow window', () => {
+      const s = shopping('mouse', 700);
+      const play = vi.spyOn(s.shell.sound, 'play');
+      s.open();
+      s.press('Sell from bag');
+      container.querySelector<HTMLButtonElement>('button[aria-label="Close Character"]')!.click();
+      expect(s.state()).toEqual(PANEL);
+      s.press('Close');
+      expect(play.mock.calls.map(([cue]) => cue)).toEqual(['ui-open', 'ui-open', 'ui-close', 'ui-close']);
+    });
+
+    it('plays nothing for the Character window the shop opens beside its panel on a wide window, but plays the player closing each on Escape', () => {
+      const s = shopping('mouse', 800);
+      const play = vi.spyOn(s.shell.sound, 'play');
+      s.open();
+      expect(s.state()).toEqual({ ...SWAPPED, panel: true });
+      expect(play.mock.calls.map(([cue]) => cue)).toEqual(['ui-open']);
+      s.escape();
+      s.escape();
+      expect([s.state(), play.mock.calls.map(([cue]) => cue)]).toEqual([{ ...PANEL, panel: false, shop: false }, ['ui-open', 'ui-close', 'ui-close']]);
+    });
+
     it('keeps the window brought in for the panel through a resize that leaves the window narrow', () => {
       const s = shopping('mouse', 700);
       s.open();
@@ -3899,13 +4366,15 @@ describe('the play field and the panels through the shell', () => {
       expect(s.settled()).toMatchObject({ panel: false, shop: false, character: false });
     });
 
-    it('ends both as the player walks out of speaking distance', () => {
+    it('ends both as the player walks out of speaking distance, closing them with no sound', () => {
       const s = shopping('mouse', 700);
+      const play = vi.spyOn(s.shell.sound, 'play');
       s.open();
       s.press('Sell from bag');
       s.deliver({ tag: 'correction', payload: { x: 30, z: 30 } });
       s.shell.session.runTick(performance.now());
       expect(s.settled()).toMatchObject({ panel: false, shop: false, character: false });
+      expect(play.mock.calls.map(([cue]) => cue)).toEqual(['ui-open', 'ui-open']);
     });
 
     it('brings the panel back beside the window as the window widens, and closes the window as it narrows again', () => {
@@ -4161,6 +4630,24 @@ describe('the play field and the panels through the shell', () => {
       await arrive(p.shell);
 
       expect([covering(), document.activeElement]).toEqual([false, p.shell.hud.chatInput]);
+    });
+
+    it('mutes nothing on M under the cover, and mutes once it lowers', async () => {
+      const arrive = slowWardrobe();
+      const p = playing();
+      // Every earlier test's shell still listens and writes the store, so this shell's own settings say whether it heard M.
+      const muted = (): boolean => (p.shell as unknown as { soundSettings: { muted: boolean } }).soundSettings.muted;
+      const pressM = (): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true }));
+      const before = muted();
+      door(p, { outfit: TUNIC });
+      expect(covering()).toBe(true);
+      pressM();
+      expect(muted()).toBe(before);
+
+      await arrive(p.shell);
+      expect(covering()).toBe(false);
+      pressM();
+      expect(muted()).toBe(!before);
     });
 
     it('leaves the keyboard off the chat as it lowers behind the card asking an upright phone to turn, so Enter sends no draft', async () => {

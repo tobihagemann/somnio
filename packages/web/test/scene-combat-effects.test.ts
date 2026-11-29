@@ -1,22 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { boltFlightSeconds, effectSeconds, headingFromVector, headingRadians } from '@somnio/core';
-import type { ModelRegistry, People, Point } from '@somnio/core';
+import { boltFlightSeconds, bundledSoundRegistry, effectSeconds, headingFromVector, headingRadians } from '@somnio/core';
+import type { CueId } from '@somnio/core';
+import type { Heading, ModelRegistry, People, Point } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
-import type { Condition } from '@somnio/protocol';
+import type { Condition, GroundMark } from '@somnio/protocol';
 import { t } from '@/i18n';
 import { WorldScene } from '@/scene/worldScene';
 import type { ModelAssets } from '@/scene/modelAssets';
+import { rasterizeGround } from '@/scene/groundField';
+import type { GroundRasterizer } from '@/scene/groundRasterizer';
 import { COMBAT_EFFECTS_NAME, CRUMBLE_SECONDS, EFFECT_POOL_SIZES, STRIKE_AT, SUMMON_COLOR, TELEGRAPH_COLOR } from '@/scene/combatEffects';
-import type { MissWord } from '@/scene/combatEffects';
+import type { CombatSound, MissWord } from '@/scene/combatEffects';
+import { GameSounds } from '@/audio/gameSounds';
+import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
 import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
 import { offsetDirection } from '@/scene/cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METRES_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
+import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
-import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
+import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { programVariants, recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 
@@ -70,8 +76,8 @@ function skinnedBody(): THREE.Object3D {
 }
 
 /**
- * A scene whose bodies carry every combat clip, a second long, except the `clipless`, which carry
- * only their idle. `models` holds the model each entity was given, in the order placed. Its wall
+ * A scene whose bodies carry every combat clip, a second long, or the `clips` given, except the
+ * `clipless`, which carry only their idle. `models` holds the model each entity was given, in the order placed. Its wall
  * clock runs on with each tick by the seconds asked, as a drawing tab's does, though the scene
  * clamps what reaches the effects to a tenth of a second. `hide` moves it on with no tick, as a
  * hidden tab's does.
@@ -84,6 +90,8 @@ function combatScene(
     trophy?: () => THREE.Object3D;
     hand?: (baseId: string) => THREE.Object3D;
     registry?: ModelRegistry;
+    clips?: THREE.AnimationClip[];
+    rasterizer?: GroundRasterizer;
   } = {},
 ): {
   scene: WorldScene;
@@ -106,11 +114,14 @@ function combatScene(
     object: () => undefined,
     wear: () => Promise.resolve(undefined),
     retryWear: () => {},
-    clipsFor: (root) => (options.clipless?.includes(models.indexOf(root)) === true ? CLIPS.slice(0, 1) : CLIPS),
+    clipsFor: (root) => {
+      const clips = options.clips ?? CLIPS;
+      return options.clipless?.includes(models.indexOf(root)) === true ? clips.slice(0, 1) : clips;
+    },
     prototypeMeshes: () => undefined,
   };
   let wallMs = 0;
-  const scene = new WorldScene(assets, options.registry ?? TEST_REGISTRY, 1, options.reducedMotion ?? false, () => wallMs);
+  const scene = new WorldScene(assets, options.registry ?? TEST_REGISTRY, 1, options.reducedMotion ?? false, () => wallMs, options.rasterizer);
   const tick = scene.tick.bind(scene);
   vi.spyOn(scene, 'tick').mockImplementation((seconds) => {
     wallMs += seconds * 1000;
@@ -2927,3 +2938,613 @@ function materialsOf(root: THREE.Object3D): THREE.Material[] {
   });
   return materials;
 }
+
+/** A voice as the recording sink answers it: its status the test sets, and how often it was stopped and to when it was cut. */
+type FakeVoice = VoiceHandle & { status: VoiceHandle['status']; stops: number; cuts: number[] };
+
+function fakeVoice(status: VoiceHandle['status']): FakeVoice {
+  const voice: FakeVoice = {
+    status,
+    stops: 0,
+    cuts: [],
+    stop: () => {
+      voice.stops += 1;
+      if (voice.status === 'scheduled' || voice.status === 'playing') voice.status = 'stopped';
+    },
+    cutIn: (seconds) => voice.cuts.push(seconds),
+  };
+  return voice;
+}
+
+/**
+ * Hears the scene's sounds as the engine answers them: a voice scheduled while `audible`,
+ * as after the first press with the tab shown, and skipped otherwise. `spacesLeft` counts the
+ * spaces the scene left.
+ */
+function listening(scene: WorldScene) {
+  const ear = { audible: true, spacesLeft: 0, heard: [] as { event: CombatSound; voice: FakeVoice }[] };
+  scene.setSoundSink({
+    footsteps: bundledSoundRegistry().footsteps,
+    sound: (event) => {
+      const voice = fakeVoice(ear.audible ? 'scheduled' : 'skipped');
+      ear.heard.push({ event, voice });
+      return voice;
+    },
+    audible: () => ear.audible,
+    silenceSpace: () => (ear.spacesLeft += 1),
+  });
+  return ear;
+}
+
+type Ear = ReturnType<typeof listening>;
+
+function heardOf<Kind extends CombatSound['kind']>(ear: Ear, kind: Kind): { event: Extract<CombatSound, { kind: Kind }>; voice: FakeVoice }[] {
+  return ear.heard.filter((entry): entry is { event: Extract<CombatSound, { kind: Kind }>; voice: FakeVoice } => entry.event.kind === kind);
+}
+
+/** The scene's sounds through the bindings, to an engine that records each cue it is asked to play. */
+function boundSounds(scene: WorldScene): [CueId, SoundRequest][] {
+  const played: [CueId, SoundRequest][] = [];
+  const engine = {
+    play: (cueId: CueId, request: SoundRequest = {}): VoiceHandle => {
+      played.push([cueId, request]);
+      return fakeVoice('scheduled');
+    },
+    audible: () => true,
+    silenceSpace: () => {},
+  };
+  scene.setSoundSink(new GameSounds(engine, bundledSoundRegistry(), (entityId) => scene.soundSubject(entityId)));
+  return played;
+}
+
+describe('the sounds of combat', () => {
+  /** The player, a dreamer beside them, and a wolf, a frame drawn. */
+  function fighting(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene(options);
+    place(combat.scene, 'self', { x: 10, z: 10 });
+    place(combat.scene, 'peer', { x: 13, z: 10 });
+    place(combat.scene, 'monster:1', { x: 13, z: 10.8 }, { characterModelId: 'wolf' });
+    combat.scene.tick(0.01);
+    return { ...combat, ear: listening(combat.scene) };
+  }
+
+  it('swings with the blade and answers each blow as it lands: a Ward takes the first of two in flight and breaks under the second, which spent it', () => {
+    const { scene, ear } = fighting();
+    scene.showBlow('self', 'monster:1', false);
+    expect(heardOf(ear, 'swing').map(({ event }) => event)).toEqual([{ kind: 'swing', entityId: 'self', landsIn: BLADE_LANDS }]);
+    run(scene, 0.5);
+
+    scene.showAbility('self', 'ward', 'peer');
+    run(scene, 0.5);
+    scene.showBlow('monster:1', 'peer', true);
+    scene.showBlow('monster:1', 'peer', true);
+    scene.showEffects('peer', []);
+    run(scene, 0.5);
+    expect(heardOf(ear, 'landing').map(({ event }) => [event.entityId, event.answer, event.broke, event.landsIn])).toEqual([
+      ['monster:1', 'miss', false, 0],
+      ['peer', 'absorb', false, 0],
+      ['peer', 'hit', true, 0],
+    ]);
+  });
+
+  it('plays no swing for the blows of a Cleave, whose sweep its own sound covers', () => {
+    const { scene, ear } = fighting();
+    place(scene, 'monster:2', { x: 10.5, z: 10.6 });
+    place(scene, 'monster:3', { x: 9.5, z: 10.6 });
+    scene.showAbility('self', 'cleave', undefined);
+    scene.showBlow('self', 'monster:2', true);
+    scene.showBlow('self', 'monster:3', true);
+    run(scene, 1);
+    expect(heardOf(ear, 'swing')).toEqual([]);
+    expect(heardOf(ear, 'ability').map(({ event }) => event.abilityId)).toEqual(['cleave']);
+    expect(heardOf(ear, 'landing').map(({ event }) => event.answer)).toEqual(['hit', 'hit']);
+  });
+
+  it('sounds an ability as it lands, and a Lunge from its start with the leap', () => {
+    const { scene, ear } = fighting();
+    scene.showAbility('self', 'ward', 'peer');
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    expect(heardOf(ear, 'ability').map(({ event }) => event)).toEqual([
+      { kind: 'ability', entityId: 'self', abilityId: 'ward', landsIn: CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']! },
+      { kind: 'ability', entityId: 'peer', abilityId: 'lunge', landsIn: 0, fromStart: true },
+    ]);
+  });
+
+  it('keeps one Deep mend cast through the channel told again, stops it as the channel breaks or lands, and sounds the landing on the dreamer', () => {
+    const { scene, ear } = fighting();
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
+    run(scene, 0.5);
+    // A viewer targets the Healer, and the server tells the channel under way again.
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'channel', seconds: 1 });
+    const [cast] = heardOf(ear, 'channel');
+    expect(heardOf(ear, 'channel').map(({ event }) => event)).toEqual([
+      { kind: 'channel', entityId: 'self', abilityId: 'deep-mend', landsIn: 0, fromStart: true },
+    ]);
+    expect(cast!.voice.stops).toBe(0);
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'broken' });
+    expect(cast!.voice.stops).toBe(1);
+    expect(heardOf(ear, 'ability')).toEqual([]);
+
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
+    run(scene, 1.5);
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'done' });
+    expect(heardOf(ear, 'channel').map(({ voice }) => voice.status)).toEqual(['stopped', 'stopped']);
+    expect(heardOf(ear, 'ability').map(({ event }) => event)).toEqual([{ kind: 'ability', entityId: 'peer', abilityId: 'deep-mend', landsIn: 0 }]);
+  });
+
+  it('stops a channel’s cast once its time is past with no landing or break, and as its Healer leaves view', () => {
+    const { scene, ear } = fighting();
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
+    run(scene, 1.9);
+    expect(heardOf(ear, 'channel')[0]!.voice.stops).toBe(0);
+    run(scene, 0.2);
+    expect(heardOf(ear, 'channel')[0]!.voice.stops).toBe(1);
+
+    scene.showAbility('peer', 'deep-mend', 'self', { phase: 'start', seconds: 1.5 });
+    scene.removeEntity('peer');
+    expect(heardOf(ear, 'channel')[1]!.voice.stops).toBe(1);
+  });
+
+  it('books each Renewal pulse after the first just before it, through the 14 s the holder is told of, and the 10 s a bystander follows', () => {
+    const strikeIn = CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']!;
+    /** The pulses after the first while the renewal lasts `seconds` from its cast. */
+    const pulses = (seconds: number): number => Math.ceil(seconds - strikeIn) - 1;
+    for (const told of [14, undefined]) {
+      const { scene, ear } = fighting();
+      scene.showAbility('self', 'renewal', 'peer');
+      if (told !== undefined) scene.showEffects('peer', [{ effectId: 'renewing', seconds: told }]);
+      run(scene, 16);
+      const booked = heardOf(ear, 'renewalPulse');
+      expect(booked).toHaveLength(pulses(told ?? effectSeconds('renewing', 1)));
+      for (const { event, voice } of booked) {
+        expect(event.entityId).toBe('peer');
+        expect(event.landsIn).toBeGreaterThan(0);
+        expect(event.landsIn).toBeLessThanOrEqual(0.3);
+        expect(voice.stops).toBe(0);
+      }
+    }
+  });
+
+  it('stops the pulse a Renewal booked when it ends before the pulse', () => {
+    const { scene, ear } = fighting();
+    scene.showAbility('self', 'renewal', 'peer');
+    run(scene, CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']! + 0.9);
+    const [pulse] = heardOf(ear, 'renewalPulse');
+    expect(pulse!.voice.stops).toBe(0);
+    scene.showEffects('peer', []);
+    scene.tick(0.01);
+    expect(pulse!.voice.stops).toBe(1);
+    run(scene, 2);
+    expect(heardOf(ear, 'renewalPulse')).toHaveLength(1);
+  });
+
+  it('stops the pulse a Renewal booked as its holder leaves view', () => {
+    const { scene, ear } = fighting();
+    scene.showAbility('self', 'renewal', 'peer');
+    run(scene, CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']! + 0.9);
+    const [pulse] = heardOf(ear, 'renewalPulse');
+    expect(pulse!.voice.stops).toBe(0);
+    scene.removeEntity('peer');
+    expect(pulse!.voice.stops).toBe(1);
+  });
+
+  it("brings a dreamer's body down 0.66 into its fall, and a wolf's death cry at the start of its fall, as the blow it waits for lands", () => {
+    const { scene, ear } = fighting();
+    scene.updateCondition('peer', 'fallen');
+    scene.showBlow('self', 'monster:1', true);
+    scene.updateCondition('monster:1', 'fallen');
+    expect(heardOf(ear, 'fall').map(({ event }) => event)).toEqual([
+      { kind: 'fall', entityId: 'peer', landsIn: 0.66 * CLIP_SECONDS },
+      { kind: 'fall', entityId: 'monster:1', landsIn: BLADE_LANDS, fromStart: true },
+    ]);
+    run(scene, 0.5);
+    expect(heardOf(ear, 'landing').map(({ event }) => [event.answer, event.fells])).toEqual([['hit', true]]);
+  });
+
+  it('plays the felling blow with the death cry and no hurt', () => {
+    const { scene } = fighting();
+    const played = boundSounds(scene);
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, 0.5);
+    scene.showBlow('self', 'monster:1', true);
+    scene.updateCondition('monster:1', 'fallen');
+    run(scene, 0.5);
+    expect(played.map(([cueId]) => cueId)).toEqual(['swing', 'hit-blunt-flesh', 'creature-wolf-hurt', 'swing', 'creature-wolf-death', 'hit-blunt-flesh']);
+  });
+
+  it('plays the hurt for the first of two hits landing in one frame and the death cry for the second, which fells', () => {
+    const { scene } = fighting();
+    const sounded = vi.spyOn(GameSounds.prototype, 'sound');
+    const played = boundSounds(scene);
+    scene.showBlow('self', 'monster:1', true);
+    scene.showBlow('peer', 'monster:1', true);
+    scene.updateCondition('monster:1', 'fallen');
+    run(scene, 0.5);
+    expect(sounded.mock.calls.flatMap(([event]) => (event.kind === 'landing' ? [[event.entityId, event.attackerId, event.answer, event.fells]] : []))).toEqual([
+      ['monster:1', 'self', 'hit', false],
+      ['monster:1', 'peer', 'hit', true],
+    ]);
+    const cues = played.map(([cueId]) => cueId);
+    expect(cues.filter((cueId) => cueId.startsWith('hit-'))).toHaveLength(2);
+    expect(cues.filter((cueId) => cueId === 'creature-wolf-hurt')).toHaveLength(1);
+    expect(cues.filter((cueId) => cueId === 'creature-wolf-death')).toHaveLength(1);
+  });
+
+  it('draws a blow queued before a short hide or before the first press but sounds none of it, and sounds the next', () => {
+    const { scene, models, hide, ear } = fighting();
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    const flinches = (): number =>
+      (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === models[2] && action.getClip().name === 'Hit_A').length;
+
+    scene.showBlow('self', 'monster:1', true);
+    // The tab hides for a tenth of a second, far short of a stall.
+    scene.silenceSoundInFlight();
+    hide(100);
+    run(scene, 0.5);
+    expect(flinches()).toBe(1);
+
+    ear.audible = false;
+    scene.showBlow('self', 'monster:1', true);
+    ear.audible = true;
+    run(scene, 0.5);
+    expect(flinches()).toBe(2);
+    expect(heardOf(ear, 'landing')).toEqual([]);
+
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, 0.5);
+    expect(heardOf(ear, 'landing')).toHaveLength(1);
+  });
+
+  it('sounds nothing while the tab is stalled, nor on the frame that ends the stall', () => {
+    const { scene, hide, ear } = fighting();
+    place(scene, 'monster:2', { x: 16, z: 10 }, { characterModelId: 'necromancer' });
+    place(scene, 'monster:3', { x: 16, z: 12 });
+    place(scene, 'monster:4', { x: 16, z: 14 });
+    scene.showBlow('self', 'monster:1', true);
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
+    hide(2000);
+    scene.showBlow('self', 'monster:1', true);
+    scene.showAbility('peer', 'ward', 'self');
+    scene.showAbility('self', 'deep-mend', 'peer', { phase: 'done' });
+    scene.showMend('peer');
+    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, radius: 4, seconds: 2.5 });
+    scene.showNotice('monster:1');
+    scene.showSummoned('monster:3', 'monster:2');
+    scene.crumbleEntity('monster:4');
+    scene.updateCondition('self', 'fallen');
+    scene.showRaising('self', { progress: 0, seconds: 6 });
+    const before = ear.heard.length;
+    scene.tick(0.01);
+    expect(ear.heard.slice(before)).toEqual([]);
+    expect(before).toBe(2);
+  });
+
+  describe("the Necromancer's wail", () => {
+    const WAIL = { id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, radius: 4, seconds: 2.5 } as const;
+
+    function wailing(options: { reducedMotion?: boolean } = {}) {
+      const combat = fighting(options);
+      place(combat.scene, 'monster:2', { x: 16, z: 10 }, { characterModelId: 'necromancer' });
+      combat.scene.tick(0.01);
+      return combat;
+    }
+
+    it.each([false, true])(
+      'cuts its cast to end at the strike, stops it as the circle strikes, and sounds the wail then, kept through the circle’s end, reduced motion %s',
+      (reducedMotion) => {
+        const { scene, ear } = wailing({ reducedMotion });
+        scene.showTelegraph(WAIL);
+        run(scene, 1);
+        // Sent again, as to a dreamer coming into view of it.
+        scene.showTelegraph({ ...WAIL, seconds: 1.5 });
+        const [cast] = heardOf(ear, 'telegraph');
+        expect(heardOf(ear, 'telegraph').map(({ event }) => event)).toEqual([
+          { kind: 'telegraph', entityId: 'monster:2', telegraph: 'wail', landsIn: 0, fromStart: true },
+        ]);
+        expect(cast!.voice.cuts).toEqual([2.5, 1.5]);
+        run(scene, 1.45);
+        expect(heardOf(ear, 'strike')).toEqual([]);
+        expect(cast!.voice.stops).toBe(0);
+        run(scene, 0.1);
+        expect(heardOf(ear, 'strike').map(({ event }) => event)).toEqual([{ kind: 'strike', entityId: 'monster:2', telegraph: 'wail', landsIn: 0 }]);
+        expect(cast!.voice.stops).toBe(1);
+        run(scene, 1);
+        expect(cast!.voice.stops).toBe(1);
+        expect(heardOf(ear, 'strike')[0]!.voice.stops).toBe(0);
+      },
+    );
+
+    it('sounds no wail for a strike that fell due across a short hide, nor for a circle told of before the first press, and sounds it otherwise', () => {
+      const strikesHeard = (way: 'shown' | 'hidden' | 'unpressed'): number => {
+        const { scene, ear, hide } = wailing();
+        ear.audible = way !== 'unpressed';
+        scene.showTelegraph(WAIL);
+        ear.audible = true;
+        run(scene, 2.45);
+        expect(visible(circles(scene))).toHaveLength(1);
+        // A tenth of a second passes with no frame drawn, the tab hidden or not.
+        if (way === 'hidden') scene.silenceSoundInFlight();
+        hide(100);
+        scene.tick(0.01);
+        expect(visible(circles(scene))).toEqual([]);
+        return heardOf(ear, 'strike').length;
+      };
+      expect(strikesHeard('shown')).toBe(1);
+      expect(strikesHeard('hidden')).toBe(0);
+      expect(strikesHeard('unpressed')).toBe(0);
+    });
+
+    it('sounds the wail for a circle silenced by a short hide and told of again after it', () => {
+      const { scene, ear, hide } = wailing();
+      scene.showTelegraph(WAIL);
+      run(scene, 1);
+      scene.silenceSoundInFlight();
+      hide(100);
+      scene.tick(0.01);
+      expect(visible(circles(scene))).toHaveLength(1);
+      scene.showTelegraph({ ...WAIL, seconds: 1.4 });
+      run(scene, 1.45);
+      expect(visible(circles(scene))).toEqual([]);
+      expect(heardOf(ear, 'strike').map(({ event }) => event)).toEqual([{ kind: 'strike', entityId: 'monster:2', telegraph: 'wail', landsIn: 0 }]);
+    });
+
+    it.each([
+      ['driven off just before the strike', (scene: WorldScene) => scene.updateCondition('monster:2', 'fallen')],
+      ['gone from view', (scene: WorldScene) => scene.removeEntity('monster:2')],
+      ['left behind through a door', (scene: WorldScene) => scene.enterSpace(new ClientWorld('outdoors', TEST_REGISTRY))],
+    ])('stops its cast and sounds no wail once its caster is %s', (_label, end) => {
+      const { scene, ear } = wailing();
+      scene.showTelegraph(WAIL);
+      run(scene, 2.42);
+      end(scene);
+      run(scene, 0.5);
+      expect(heardOf(ear, 'telegraph')[0]!.voice.stops).toBe(1);
+      expect(heardOf(ear, 'strike')).toEqual([]);
+    });
+  });
+
+  it('silences the space it leaves through a door, a swing scheduled there included', () => {
+    const { scene, ear } = fighting();
+    scene.showBlow('self', 'monster:1', true);
+    expect(heardOf(ear, 'swing')[0]!.event.landsIn).toBeGreaterThan(0);
+    scene.enterSpace(new ClientWorld('outdoors', TEST_REGISTRY));
+    expect(ear.spacesLeft).toBe(1);
+  });
+
+  it("sounds a mend, a nightmare's notice, and a minion crumbling from their start, one call for minions called together and another for one called later, and a Dream-bolt from release through flight to impact", () => {
+    const { scene, ear } = fighting();
+    place(scene, 'monster:2', { x: 16, z: 10 }, { characterModelId: 'necromancer' });
+    place(scene, 'monster:3', { x: 16, z: 12 }, { characterModelId: 'skeleton-minion' });
+    place(scene, 'monster:4', { x: 16, z: 13 }, { characterModelId: 'skeleton-minion' });
+    scene.showMend('peer');
+    scene.showNotice('monster:1');
+    scene.showSummoned('monster:3', 'monster:2');
+    scene.showSummoned('monster:4', 'monster:2');
+    scene.crumbleEntity('monster:3');
+    expect(ear.heard.map(({ event }) => event)).toEqual([
+      { kind: 'mend', entityId: 'peer', landsIn: 0, fromStart: true },
+      { kind: 'notice', entityId: 'monster:1', landsIn: 0, fromStart: true },
+      { kind: 'call', entityId: 'monster:2', landsIn: 0.72 * CLIP_SECONDS },
+      { kind: 'crumble', entityId: 'monster:3', landsIn: 0, fromStart: true },
+    ]);
+    run(scene, 0.25);
+    scene.showSummoned('monster:4', 'monster:2');
+    expect(heardOf(ear, 'call')).toHaveLength(2);
+
+    scene.showAbility('self', 'dream-bolt', 'monster:1');
+    run(scene, 2);
+    const flightSeconds = boltFlightSeconds(Math.hypot(3, 0.8)) - CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']!;
+    expect(heardOf(ear, 'ability').map(({ event }) => event.abilityId)).toEqual(['dream-bolt']);
+    const [flight] = heardOf(ear, 'boltFlight');
+    expect(flight!.event).toEqual({ kind: 'boltFlight', entityId: 'self', landsIn: 0, fromStart: true });
+    expect(flight!.voice.cuts[0]).toBeCloseTo(flightSeconds, 6);
+    expect(heardOf(ear, 'boltImpact').map(({ event }) => event)).toEqual([{ kind: 'boltImpact', entityId: 'monster:1', landsIn: 0 }]);
+  });
+
+  describe('a raise', () => {
+    function raising() {
+      const combat = fighting();
+      combat.scene.updateCondition('peer', 'fallen');
+      combat.ear.heard.length = 0;
+      return combat;
+    }
+    const casts = (ear: Ear) => heardOf(ear, 'raiseCast');
+
+    it('casts once over repeated snapshots, again when the cast ends while the Healers add their pace, and stops it as the raise breaks', () => {
+      const { scene, ear } = raising();
+      scene.showRaising('peer', { progress: 0, seconds: 6 });
+      scene.tick(0.01);
+      scene.showRaising('peer', { progress: 0.1, seconds: 5 });
+      run(scene, 0.5);
+      scene.showRaising('peer', { progress: 0.2, seconds: 4 });
+      run(scene, 0.5);
+      expect(casts(ear).map(({ event }) => event)).toEqual([{ kind: 'raiseCast', entityId: 'peer', landsIn: 0, fromStart: true }]);
+
+      casts(ear)[0]!.voice.status = 'ended';
+      scene.tick(0.01);
+      expect(casts(ear)).toHaveLength(2);
+
+      scene.showRaising('peer', undefined, 'broken');
+      expect(casts(ear)[1]!.voice.stops).toBe(1);
+      casts(ear)[1]!.voice.status = 'ended';
+      run(scene, 2);
+      expect(casts(ear)).toHaveLength(2);
+      expect(heardOf(ear, 'raised')).toEqual([]);
+    });
+
+    it('casts only once a Healer adds their pace: not while every one is paused, at once when one of two is not', () => {
+      const { scene, ear } = raising();
+      scene.showRaising('peer', { progress: 0, seconds: 6, pausedSeconds: [1.5] });
+      run(scene, 1.45);
+      expect(casts(ear)).toEqual([]);
+      run(scene, 0.1);
+      expect(casts(ear)).toHaveLength(1);
+
+      // Ended while the snapshot says it pauses again: no cast until its pause runs out.
+      casts(ear)[0]!.voice.status = 'ended';
+      scene.showRaising('peer', { progress: 0.1, seconds: 5, pausedSeconds: [1] });
+      run(scene, 0.9);
+      expect(casts(ear)).toHaveLength(1);
+      run(scene, 0.2);
+      expect(casts(ear)).toHaveLength(2);
+
+      scene.showRaising('self', { progress: 0, seconds: 6, pausedSeconds: [0, 1.5] });
+      scene.tick(0.01);
+      expect(casts(ear).map(({ event }) => event.entityId)).toEqual(['peer', 'peer', 'self']);
+    });
+
+    it('starts its cast once it can after the first press and after a hide, and plays the rise once as it is done', () => {
+      const { scene, ear, hide } = raising();
+      ear.audible = false;
+      scene.showRaising('peer', { progress: 0, seconds: 6 });
+      run(scene, 0.5);
+      expect(casts(ear).map(({ voice }) => voice.status)).toEqual(['skipped']);
+      // The first press.
+      ear.audible = true;
+      run(scene, 0.4);
+      expect(casts(ear)).toHaveLength(1);
+      run(scene, 0.2);
+      expect(casts(ear).map(({ voice }) => voice.status)).toEqual(['skipped', 'scheduled']);
+
+      // A hide stops every voice.
+      ear.audible = false;
+      casts(ear)[1]!.voice.status = 'stopped';
+      scene.silenceSoundInFlight();
+      hide(100);
+      scene.tick(0.01);
+      ear.audible = true;
+      run(scene, 1.1);
+      expect(casts(ear).map(({ voice }) => voice.status)).toEqual(['skipped', 'stopped', 'skipped', 'scheduled']);
+
+      scene.showRaising('peer', undefined, 'done');
+      expect(casts(ear)[3]!.voice.stops).toBe(1);
+      expect(heardOf(ear, 'raised').map(({ event }) => event)).toEqual([{ kind: 'raised', entityId: 'peer', landsIn: 0, fromStart: true }]);
+      run(scene, 2);
+      expect(casts(ear)).toHaveLength(4);
+      expect(heardOf(ear, 'raised')).toHaveLength(1);
+    });
+  });
+});
+
+describe('footsteps', () => {
+  const GAIT_CLIPS = ['Idle', 'Walking_A', 'Running_A', 'Sneaking', 'Walking_Backwards', 'Running_Strafe_Left', 'Running_Strafe_Right'].map(
+    (name) => new THREE.AnimationClip(name, CLIP_SECONDS, []),
+  );
+  const CONTACTS = bundledSoundRegistry().footsteps.contacts;
+  const DREAMER = 'dreamer-vigils';
+  /** A field that never arrives, so each sector stands on its background. */
+  const UNPAINTED: GroundRasterizer = { rasterize: () => {} };
+
+  interface Walker {
+    id: string;
+    from: Point;
+    travel: Heading;
+    facing: Heading;
+  }
+
+  /** The player standing on `sector`, a frame drawn, with each walker placed where it starts. */
+  function stepping(sector: ReturnType<typeof outdoorSector>, walkers: readonly (Walker & { overrides?: Partial<ClientEntity> })[], rasterizer = UNPAINTED) {
+    const combat = combatScene({ clips: GAIT_CLIPS, rasterizer });
+    combat.scene.addSector(sector);
+    place(combat.scene, 'self', { x: 2, z: 2 }, { characterModelId: DREAMER });
+    for (const walker of walkers)
+      place(combat.scene, walker.id, walker.from, { characterModelId: DREAMER, gait: 'run', facing: walker.facing, ...walker.overrides });
+    combat.scene.tick(0.01);
+    return { ...combat, ear: listening(combat.scene) };
+  }
+
+  /**
+   * Moves each walker along its travel at `speed` for `seconds`, a step each hundredth, then lets it
+   * stand half a second, and answers each footstep heard with when it was, from the first step.
+   */
+  function stride(scene: WorldScene, ear: Ear, walkers: readonly Walker[], seconds: number, speed = 1) {
+    const heard: { event: Extract<CombatSound, { kind: 'footstep' }>; at: number }[] = [];
+    const step = 0.01;
+    for (let index = 1; index <= Math.round((seconds + 0.5) / step); index += 1) {
+      if (index * step <= seconds + 1e-9) {
+        for (const walker of walkers) {
+          const along = index * step * speed;
+          const toward = headingRadians(walker.travel);
+          scene.updatePosition(
+            walker.id,
+            { x: walker.from.x + Math.sin(toward) * along, z: walker.from.z + Math.cos(toward) * along },
+            walker.facing,
+            walker.travel,
+          );
+        }
+      }
+      const before = ear.heard.length;
+      scene.tick(step);
+      for (const { event } of ear.heard.slice(before)) if (event.kind === 'footstep') heard.push({ event, at: index * step });
+    }
+    return heard;
+  }
+
+  it.each([
+    { pose: 'walking', gait: 'jog', travel: 90, facing: 90, clip: 'Walking_A' },
+    { pose: 'running', gait: 'run', travel: 90, facing: 90, clip: 'Running_A' },
+    { pose: 'backpedalling', gait: 'run', travel: 270, facing: 90, clip: 'Walking_Backwards' },
+    { pose: 'strafing left', gait: 'run', travel: 90, facing: 0, clip: 'Running_Strafe_Left' },
+    { pose: 'strafing right', gait: 'run', travel: 270, facing: 0, clip: 'Running_Strafe_Right' },
+  ] as const)('puts each foot down once a cycle, as its clip sets it down, $pose', ({ gait, travel, facing, clip }) => {
+    const walker = { id: 'peer', from: { x: 10, z: 10 }, travel, facing };
+    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }), [{ ...walker, overrides: { gait } }]);
+
+    const heard = stride(scene, ear, [walker], 1.75);
+
+    const [first, second] = CONTACTS[clip]!;
+    const expected = [first!, second!, CLIP_SECONDS + first!, CLIP_SECONDS + second!];
+    expect(heard).toHaveLength(expected.length);
+    heard.forEach(({ at }, index) => expect(at).toBeCloseTo(expected[index]!, 1));
+    expect(heard[0]!.event).toEqual({ kind: 'footstep', entityId: 'peer', surface: 'grass', landsIn: 0, fromStart: true });
+  });
+
+  it("comes down on the floor's heaviest material underfoot, and on the background before the field arrives", () => {
+    const band = (id: string, fromX: number, toX: number, opacity: number): GroundMark => ({
+      id,
+      materialId: 'cobble-town',
+      opacity,
+      shape: {
+        kind: 'polygon',
+        points: [
+          { x: fromX, z: 0 },
+          { x: toX, z: 0 },
+          { x: toX, z: 20 },
+          { x: fromX, z: 20 },
+        ],
+      },
+    });
+    // Cobbles faint enough west of x 5.5 that the meadow still outweighs them, and heavier east of it.
+    const square = outdoorSector(
+      'Square',
+      { x: 0, z: 0 },
+      {
+        ground: { backgroundMaterialId: 'grass-meadow', marks: [band('faint', 0, 5.5, 0.4), band('laid', 5.5, 20, 0.6)] },
+      },
+    );
+    const walker = { id: 'peer', from: { x: 2, z: 10 }, travel: 90, facing: 90 };
+    const painted = stepping(square, [walker], { rasterize: (inputs, done) => done(rasterizeGround(inputs)) });
+
+    // At 4 m/s the running feet come down near x 2.5, 4.6, 6.5, and 8.6.
+    expect(stride(painted.scene, painted.ear, [walker], 1.75, 4).map(({ event }) => event.surface)).toEqual(['grass', 'grass', 'stone', 'stone']);
+
+    const unpainted = stepping(outdoorSector('Hall', { x: 0, z: 0 }, { ground: { backgroundMaterialId: 'wood-warm', marks: [band('laid', 0, 20, 1)] } }), [
+      walker,
+    ]);
+    expect(stride(unpainted.scene, unpainted.ear, [walker], 1.75, 4).map(({ event }) => event.surface)).toEqual(['wood', 'wood', 'wood', 'wood']);
+  });
+
+  it('sounds no body past hearing, nor a wolf beside the player', () => {
+    const walkers = [
+      { id: 'near', from: { x: 17, z: 2 }, travel: 0, facing: 0 },
+      { id: 'far', from: { x: 27, z: 2 }, travel: 0, facing: 0 },
+      { id: 'monster:1', from: { x: 3, z: 2 }, travel: 0, facing: 0, overrides: { characterModelId: 'wolf' } },
+    ];
+    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }, { size: { width: 40, depth: 40 } }), walkers);
+
+    const heard = stride(scene, ear, walkers, 1.75);
+
+    expect(new Set(heard.map(({ event }) => event.entityId))).toEqual(new Set(['near']));
+    expect(heard).toHaveLength(4);
+  });
+});

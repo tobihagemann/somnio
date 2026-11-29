@@ -723,6 +723,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     name: 'telegraph',
     message: { tag: 'telegraph', payload: { id: 'telegraph-4', casterId: 'monster:3', kind: 'wail', x: 9, z: 4.5, radius: 4, seconds: 1.25 } },
   },
+  { name: 'notice', message: { tag: 'notice', payload: { monsterId: 'monster:3' } } },
   { name: 'adminSay', message: { tag: 'adminSay', payload: { text: 'Server restart in 5 minutes' } } },
   {
     name: 'sessionToken',

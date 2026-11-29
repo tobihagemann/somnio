@@ -60,6 +60,7 @@ function recording() {
     onMoveItem: record('onMoveItem'),
     onDropItem: record('onDropItem'),
     onSell: record('onSell'),
+    onRefused: record('onRefused'),
     onToggleRun: record('onToggleRun'),
     onToggleGazeLock: record('onToggleGazeLock'),
     onToggleEngage: record('onToggleEngage'),
@@ -72,6 +73,7 @@ function recording() {
     onOpenSettings: record('onOpenSettings'),
     onWindowOpened: record('onWindowOpened'),
     onWindowClosed: record('onWindowClosed'),
+    onPlayerToggledWindow: record('onPlayerToggledWindow'),
     onHoverChange: record('onHoverChange'),
     carrierName: NAMES,
   };
@@ -1646,15 +1648,16 @@ describe('the Character window', () => {
     expect([$('[data-tab="items"]').getAttribute('aria-selected'), $('.hud-bag').closest('.hud-page')!.classList.contains('hidden')]).toEqual(['true', false]);
   });
 
-  it("refuses a mouse's unequip into a full bag, saying why beside the slot, which shakes", () => {
+  it("refuses a mouse's unequip into a full bag, saying why beside the slot, which shakes, and tells the shell of the refusal", () => {
     const { hud, named } = makeHUD();
     const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
     hud.renderCharacter(carrying({ worn: [item('cudgel')], bag }), FIGHTER, undefined);
     doubleClick(itemIn(slotPlace(hud.root, 'mainHand')));
-    expect([named('onUnequip'), refusal(hud.root), slotPlace(hud.root, 'mainHand').classList.contains('hud-place--shake')]).toEqual([
+    expect([named('onUnequip'), refusal(hud.root), slotPlace(hud.root, 'mainHand').classList.contains('hud-place--shake'), named('onRefused')]).toEqual([
       [],
       'Your bag is full.',
       true,
+      [[]],
     ]);
   });
 

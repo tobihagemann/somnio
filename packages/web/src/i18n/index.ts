@@ -534,6 +534,12 @@ export const RENDERED_KEYS: readonly string[] = [
   'Somnio is played in landscape. Tap the ground to walk, and tap a nightmare to target it.',
   'Loading the world...',
   'Your gear is still loading.',
+  'Sound',
+  'Master',
+  'Music',
+  'Ambience',
+  'Mute',
+  'M also mutes and unmutes the sound.',
   'Fullscreen',
   'Alt+Enter also enters and leaves fullscreen.',
 

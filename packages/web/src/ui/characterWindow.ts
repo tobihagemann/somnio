@@ -36,6 +36,8 @@ export interface CharacterCallbacks {
   onDropItem: (itemId: string, at?: { clientX: number; clientY: number }) => void;
   /** Sells an item from the bag to the shopkeeper whose panel is open. */
   onSell: (itemId: string) => void;
+  /** An item refused where the player put it, as the window says beside it. */
+  onRefused: () => void;
 }
 
 /** The window's tabs: a mouse's two, and a finger's three, the doll on a tab of its own. */
@@ -702,6 +704,7 @@ export class CharacterWindow {
     placeBeside(this.notice, anchor, this.notice.parentElement ?? this.root);
     anchor.classList.add('hud-place--shake');
     this.refusal = { anchor, timer: setTimeout(() => this.clearRefusal(), REFUSAL_MS) };
+    this.callbacks.onRefused();
   }
 
   private clearRefusal(): void {

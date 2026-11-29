@@ -2223,15 +2223,18 @@ export class SpaceActor {
    * the challenger, else the one it holds the most threat against, else the nearest. Chasing puts the
    * dreamer on its table, so stepping out of its aggro radius ends nothing. The step a fight begins,
    * where it stands becomes the leash's anchor, and its neighbours at rest or wandering become aware
-   * of it (`alertNeighbours`). One that is not confined gives up once its table is empty or it stands
-   * farther from that anchor than its kind's leash. A boss gives up as `runBoss` says, and a minion
+   * of it (`alertNeighbours`). Everyone who sees its sector is told it noticed (`notice`), unless a
+   * boss called it up or it was already told of as it set off after its pack. One that is not
+   * confined gives up once its table is empty or it stands farther from that anchor than its kind's
+   * leash. A boss gives up as `runBoss` says, and a minion
    * never does on its own: with no one to chase it holds where it stands. A bound one stays where it
    * stands, turning toward whom it chases.
    *
-   * A follower stays still until its awareness comes, then follows its leader while its chain of
-   * leaders leads to a fight (`leadsToFight`), and otherwise walks back to its home. At rest, one
-   * that is not confined now and then wanders to a point of its area at its stroll speed while some dreamer
-   * sees its sector. With no one seeing it, it stands still.
+   * A follower stays still until its awareness comes. Then, while its chain of leaders leads to a
+   * fight (`leadsToFight`), everyone who sees its sector is told of it as it sets off (`notice`) and
+   * it follows its leader. Otherwise it walks back to its home. At rest, one that is not confined now
+   * and then wanders to a point of its area at its stroll speed while some dreamer sees its sector.
+   * With no one seeing it, it stands still.
    *
    * In a fight, on its own rhythm it strikes the dreamer it chases once it has reached them.
    * Otherwise it strikes the foremost dreamer in its reach, wherever they stand. Failing them, it
@@ -2259,6 +2262,7 @@ export class SpaceActor {
       addThreat(monster, chased, 0);
       if (monster.phase.at !== 'fight') {
         if (monster.phase.at === 'rest' || monster.phase.at === 'wander') monster.home = monster.position;
+        const toldOnSettingOff = monster.phase.at === 'follow' && monster.phase.alerted;
         monster.phase = { at: 'fight', from: monster.position };
         monster.fought = new Set(monster.threat.keys());
         if (monster.boss !== undefined) {
@@ -2266,6 +2270,7 @@ export class SpaceActor {
           monster.boss.callReadyAt = now;
         }
         this.alertNeighbours(monster);
+        if (monster.summoner === undefined && !toldOnSettingOff) this.tellNotice(monster);
       }
     }
     // A boss holding still for its wail neither moves, turns, nor strikes.
@@ -2294,6 +2299,7 @@ export class SpaceActor {
         if (!phase.alerted) {
           phase.alerted = true;
           this.alertNeighbours(monster);
+          this.tellNotice(monster);
         }
         const leader = this.monsters.get(phase.leaderId)!;
         if (!rooted(monster)) this.stepToward(monster, leader.position, elapsedSeconds, monster.kind.radius + leader.kind.radius, false);
@@ -2416,6 +2422,11 @@ export class SpaceActor {
   private settle(monster: MonsterRuntime): void {
     monster.phase = { at: 'rest' };
     monster.wanderAt = this.nextWanderAt();
+  }
+
+  /** Tells everyone who sees the nightmare's sector that it stirred. */
+  private tellNotice(monster: MonsterRuntime): void {
+    this.broadcast({ tag: 'notice', payload: { monsterId: monster.id } }, monster.sector);
   }
 
   /**

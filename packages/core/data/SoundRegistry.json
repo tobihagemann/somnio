@@ -1,0 +1,556 @@
+{
+  "cues": {
+    "ability-bind": {
+      "clips": ["ability-bind-1"],
+      "vary": "level"
+    },
+    "ability-brace": {
+      "clips": ["ability-brace-3"],
+      "vary": "level"
+    },
+    "ability-calm": {
+      "clips": ["ability-calm-1"],
+      "vary": "level"
+    },
+    "ability-challenge": {
+      "clips": ["ability-challenge-4"],
+      "vary": "level"
+    },
+    "ability-cleave": {
+      "clips": ["ability-cleave-1"],
+      "vary": "level"
+    },
+    "ability-deep-mend": {
+      "clips": ["ability-deep-mend-1"],
+      "vary": "level"
+    },
+    "ability-deep-mend-cast": {
+      "clips": ["ability-deep-mend-cast-1"],
+      "vary": "level"
+    },
+    "ability-dream-bolt": {
+      "clips": ["ability-dream-bolt-1"],
+      "vary": "level"
+    },
+    "ability-dream-bolt-flight": {
+      "clips": ["ability-dream-bolt-flight-1"],
+      "vary": "level"
+    },
+    "ability-dream-bolt-impact": {
+      "clips": ["ability-dream-bolt-impact-2"],
+      "vary": "level"
+    },
+    "ability-healer-raise": {
+      "clips": ["ability-healer-raise-3"],
+      "vary": "level"
+    },
+    "ability-healer-raise-cast": {
+      "clips": ["ability-healer-raise-cast-1"],
+      "vary": "level"
+    },
+    "ability-lunge": {
+      "clips": ["ability-lunge-2"],
+      "vary": "level"
+    },
+    "ability-mend-tick": {
+      "clips": ["ability-mend-tick-4"],
+      "vary": "level"
+    },
+    "ability-radiance": {
+      "clips": ["ability-radiance-1"],
+      "vary": "level"
+    },
+    "ability-rally": {
+      "clips": ["ability-rally-2"],
+      "vary": "level"
+    },
+    "ability-renewal": {
+      "clips": ["ability-renewal-1"],
+      "vary": "level"
+    },
+    "ability-renewal-tick": {
+      "clips": ["ability-renewal-tick-1"],
+      "vary": "level"
+    },
+    "ability-veil": {
+      "clips": ["ability-veil-1"],
+      "vary": "level"
+    },
+    "ability-ward": {
+      "clips": ["ability-ward-3"],
+      "vary": "level"
+    },
+    "ability-ward-absorb": {
+      "clips": ["ability-ward-absorb-2"],
+      "vary": "level"
+    },
+    "ability-ward-break": {
+      "clips": ["ability-ward-break-1"],
+      "vary": "level"
+    },
+    "ability-weaken": {
+      "clips": ["ability-weaken-1"],
+      "vary": "level"
+    },
+    "block-wood": {
+      "clips": ["block-wood-1", "block-wood-2", "block-wood-3"],
+      "vary": "pitch"
+    },
+    "body-fall": {
+      "clips": ["body-fall-1", "body-fall-2", "body-fall-3"],
+      "vary": "pitch"
+    },
+    "body-hurt-bite": {
+      "clips": ["body-hurt-bite-1", "body-hurt-bite-2", "body-hurt-bite-3"],
+      "vary": "pitch"
+    },
+    "body-hurt-blade": {
+      "clips": ["body-hurt-blade-1", "body-hurt-blade-2", "body-hurt-blade-3"],
+      "vary": "pitch"
+    },
+    "body-hurt-branch": {
+      "clips": ["body-hurt-branch-1", "body-hurt-branch-2", "body-hurt-branch-3"],
+      "vary": "pitch"
+    },
+    "body-hurt-spectral": {
+      "clips": ["body-hurt-spectral-1", "body-hurt-spectral-2", "body-hurt-spectral-3"],
+      "vary": "pitch"
+    },
+    "body-hurt-tusk": {
+      "clips": ["body-hurt-tusk-4", "body-hurt-tusk-5", "body-hurt-tusk-6"],
+      "vary": "pitch"
+    },
+    "creature-boar-aggro": {
+      "clips": ["creature-boar-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-boar-attack": {
+      "clips": ["creature-boar-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-boar-death": {
+      "clips": ["creature-boar-death-1"],
+      "vary": "pitch"
+    },
+    "creature-boar-hurt": {
+      "clips": ["creature-boar-hurt-1"],
+      "vary": "pitch"
+    },
+    "creature-bogey-aggro": {
+      "clips": ["creature-bogey-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-bogey-attack": {
+      "clips": ["creature-bogey-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-bogey-death": {
+      "clips": ["creature-bogey-death-3"],
+      "vary": "pitch"
+    },
+    "creature-bogey-hurt": {
+      "clips": ["creature-bogey-hurt-1"],
+      "vary": "pitch"
+    },
+    "creature-ghost-aggro": {
+      "clips": ["creature-ghost-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-ghost-attack": {
+      "clips": ["creature-ghost-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-ghost-death": {
+      "clips": ["creature-ghost-death-1"],
+      "vary": "pitch"
+    },
+    "creature-ghost-hurt": {
+      "clips": ["creature-ghost-hurt-1"],
+      "vary": "pitch"
+    },
+    "creature-necromancer-aggro": {
+      "clips": ["creature-necromancer-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-necromancer-attack": {
+      "clips": ["creature-necromancer-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-necromancer-death": {
+      "clips": ["creature-necromancer-death-1"],
+      "vary": "pitch"
+    },
+    "creature-necromancer-hurt": {
+      "clips": ["creature-necromancer-hurt-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-minion-aggro": {
+      "clips": ["creature-skeleton-minion-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-minion-attack": {
+      "clips": ["creature-skeleton-minion-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-minion-death": {
+      "clips": ["creature-skeleton-minion-death-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-minion-hurt": {
+      "clips": ["creature-skeleton-minion-hurt-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-warrior-aggro": {
+      "clips": ["creature-skeleton-warrior-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-warrior-attack": {
+      "clips": ["creature-skeleton-warrior-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-warrior-death": {
+      "clips": ["creature-skeleton-warrior-death-1"],
+      "vary": "pitch"
+    },
+    "creature-skeleton-warrior-hurt": {
+      "clips": ["creature-skeleton-warrior-hurt-1"],
+      "vary": "pitch"
+    },
+    "creature-wolf-aggro": {
+      "clips": ["creature-wolf-aggro-1"],
+      "vary": "pitch"
+    },
+    "creature-wolf-attack": {
+      "clips": ["creature-wolf-attack-1"],
+      "vary": "pitch"
+    },
+    "creature-wolf-death": {
+      "clips": ["creature-wolf-death-1"],
+      "vary": "pitch"
+    },
+    "creature-wolf-hurt": {
+      "clips": ["creature-wolf-hurt-1"],
+      "vary": "pitch"
+    },
+    "footstep-grass": {
+      "clips": ["footstep-grass-1", "footstep-grass-2", "footstep-grass-3", "footstep-grass-4", "footstep-grass-5"],
+      "vary": "pitch"
+    },
+    "footstep-stone": {
+      "clips": ["footstep-stone-6", "footstep-stone-7", "footstep-stone-8", "footstep-stone-9", "footstep-stone-10"],
+      "vary": "pitch"
+    },
+    "footstep-wood": {
+      "clips": ["footstep-wood-11", "footstep-wood-12", "footstep-wood-13", "footstep-wood-14", "footstep-wood-15"],
+      "vary": "pitch"
+    },
+    "hit-blade-bone": {
+      "clips": ["hit-blade-bone-1", "hit-blade-bone-2", "hit-blade-bone-3"],
+      "vary": "pitch"
+    },
+    "hit-blade-ethereal": {
+      "clips": ["hit-blade-ethereal-1", "hit-blade-ethereal-2", "hit-blade-ethereal-3"],
+      "vary": "pitch"
+    },
+    "hit-blade-flesh": {
+      "clips": ["hit-blade-flesh-1", "hit-blade-flesh-2", "hit-blade-flesh-3"],
+      "vary": "pitch"
+    },
+    "hit-blade-wood": {
+      "clips": ["hit-blade-wood-1", "hit-blade-wood-2", "hit-blade-wood-3"],
+      "vary": "pitch"
+    },
+    "hit-blunt-bone": {
+      "clips": ["hit-blunt-bone-7", "hit-blunt-bone-8", "hit-blunt-bone-9"],
+      "vary": "pitch"
+    },
+    "hit-blunt-ethereal": {
+      "clips": ["hit-blunt-ethereal-1", "hit-blunt-ethereal-2", "hit-blunt-ethereal-3"],
+      "vary": "pitch"
+    },
+    "hit-blunt-flesh": {
+      "clips": ["hit-blunt-flesh-1", "hit-blunt-flesh-2", "hit-blunt-flesh-3"],
+      "vary": "pitch"
+    },
+    "hit-blunt-wood": {
+      "clips": ["hit-blunt-wood-7", "hit-blunt-wood-8", "hit-blunt-wood-9"],
+      "vary": "pitch"
+    },
+    "necromancer-call": {
+      "clips": ["necromancer-call-1"],
+      "vary": "level"
+    },
+    "necromancer-wail": {
+      "clips": ["necromancer-wail-1"],
+      "vary": "level"
+    },
+    "necromancer-wail-cast": {
+      "clips": ["necromancer-wail-cast-1"],
+      "vary": "level"
+    },
+    "swing": {
+      "clips": ["swing-1", "swing-2", "swing-3", "swing-4"],
+      "vary": "pitch"
+    },
+    "ui-close": {
+      "clips": ["ui-close-3"],
+      "vary": "none"
+    },
+    "ui-coin": {
+      "clips": ["ui-coin-3"],
+      "vary": "none"
+    },
+    "ui-drop": {
+      "clips": ["ui-drop-1"],
+      "vary": "none"
+    },
+    "ui-equip-armour": {
+      "clips": ["ui-equip-armour-2"],
+      "vary": "none"
+    },
+    "ui-equip-axe": {
+      "clips": ["ui-equip-axe-2"],
+      "vary": "none"
+    },
+    "ui-equip-blade": {
+      "clips": ["ui-equip-blade-1"],
+      "vary": "none"
+    },
+    "ui-equip-club": {
+      "clips": ["ui-equip-club-1"],
+      "vary": "none"
+    },
+    "ui-equip-jewel": {
+      "clips": ["ui-equip-jewel-1"],
+      "vary": "none"
+    },
+    "ui-equip-mace": {
+      "clips": ["ui-equip-mace-1"],
+      "vary": "none"
+    },
+    "ui-equip-shield": {
+      "clips": ["ui-equip-shield-1"],
+      "vary": "none"
+    },
+    "ui-error": {
+      "clips": ["ui-error-2"],
+      "vary": "none"
+    },
+    "ui-learn": {
+      "clips": ["ui-learn-1"],
+      "vary": "none"
+    },
+    "ui-open": {
+      "clips": ["ui-open-2"],
+      "vary": "none"
+    },
+    "ui-pickup": {
+      "clips": ["ui-pickup-4"],
+      "vary": "none"
+    },
+    "ui-quest-accept": {
+      "clips": ["ui-quest-accept-1"],
+      "vary": "none"
+    },
+    "ui-quest-complete": {
+      "clips": ["ui-quest-complete-1"],
+      "vary": "none"
+    },
+    "ui-quest-ready": {
+      "clips": ["ui-quest-ready-2"],
+      "vary": "none"
+    },
+    "ui-rank-up": {
+      "clips": ["ui-rank-up-1"],
+      "vary": "none"
+    }
+  },
+  "equip": {
+    "dagger": "blade",
+    "cudgel": "club",
+    "sword": "blade",
+    "mace": "mace",
+    "buckler": "shield",
+    "shield": "shield",
+    "moonstone": "jewel",
+    "wand": "club",
+    "bone-dagger": "blade",
+    "sabre": "blade",
+    "war-axe": "axe",
+    "iron-buckler": "shield",
+    "skull-shield": "shield",
+    "skull-staff": "club",
+    "cap": "armour",
+    "shoulders": "armour",
+    "tunic": "armour",
+    "gloves": "armour",
+    "trousers": "armour",
+    "boots": "armour",
+    "amulet": "jewel",
+    "bracelet": "jewel"
+  },
+  "monsters": {
+    "ghost": {
+      "material": "ethereal",
+      "blow": "spectral"
+    },
+    "wolf": {
+      "material": "flesh",
+      "blow": "bite"
+    },
+    "boar": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "bogey": {
+      "material": "wood",
+      "blow": "branch"
+    },
+    "skeleton-minion": {
+      "material": "bone",
+      "blow": "blade"
+    },
+    "skeleton-warrior": {
+      "material": "bone",
+      "blow": "blade"
+    },
+    "necromancer": {
+      "material": "bone",
+      "blow": "blade"
+    }
+  },
+  "footsteps": {
+    "models": [
+      "dreamer-vigils",
+      "dreamer-sopors",
+      "dreamer-umbrae",
+      "dreamer-lumina",
+      "libus",
+      "merchant",
+      "fighter-master",
+      "healer-master",
+      "mystic-master",
+      "skeleton-minion",
+      "skeleton-warrior",
+      "necromancer"
+    ],
+    "contacts": {
+      "Walking_A": [0, 0.5],
+      "Running_A": [0.13, 0.64],
+      "Sneaking": [0.18, 0.68],
+      "Walking_Backwards": [0.08, 0.56],
+      "Running_Strafe_Left": [0.11, 0.63],
+      "Running_Strafe_Right": [0.13, 0.61]
+    }
+  },
+  "places": {
+    "edaria": {
+      "ambience": {
+        "day": "ambience-town",
+        "night": "ambience-town-night-1"
+      },
+      "music": {
+        "day": "music-edaria-day",
+        "night": "music-edaria-night"
+      }
+    },
+    "tavern": {
+      "ambience": {
+        "day": "ambience-tavern-1",
+        "night": "ambience-tavern-1"
+      },
+      "music": {
+        "day": "music-inn-day",
+        "night": "music-inn-night"
+      }
+    },
+    "rooms": {
+      "ambience": {
+        "day": "ambience-interiors-1",
+        "night": "ambience-interiors-1"
+      },
+      "music": {
+        "day": "music-interiors-day",
+        "night": "music-interiors-night"
+      }
+    },
+    "woods": {
+      "ambience": {
+        "day": "ambience-woods",
+        "night": "ambience-woods"
+      },
+      "music": {
+        "day": "music-woods-day",
+        "night": "music-woods-night"
+      }
+    },
+    "meadows": {
+      "ambience": {
+        "day": "ambience-meadows-1",
+        "night": "ambience-meadows-night-1"
+      },
+      "music": {
+        "day": "music-meadows-day",
+        "night": "music-meadows-night"
+      }
+    },
+    "graveyard": {
+      "ambience": {
+        "day": "ambience-graveyard-1",
+        "night": "ambience-graveyard-1"
+      },
+      "music": {
+        "day": "music-graveyard-day",
+        "night": "music-graveyard-night"
+      }
+    },
+    "crypt": {
+      "ambience": {
+        "day": "ambience-crypt-4",
+        "night": "ambience-crypt-4"
+      },
+      "music": {
+        "day": "music-graveyard-night",
+        "night": "music-graveyard-night"
+      }
+    },
+    "burial-chamber": {
+      "ambience": {
+        "day": "ambience-burial-chamber-3",
+        "night": "ambience-burial-chamber-3"
+      },
+      "music": {
+        "day": "music-graveyard-night",
+        "night": "music-graveyard-night"
+      }
+    },
+    "arena": {
+      "ambience": {
+        "day": "ambience-interiors-1",
+        "night": "ambience-interiors-1"
+      },
+      "music": {
+        "day": "music-arena",
+        "night": "music-arena"
+      }
+    }
+  },
+  "sectors": {
+    "EdariaSquare": "edaria",
+    "EdariaInn": "tavern",
+    "EdariaFighterHall": "rooms",
+    "EdariaHealerHall": "rooms",
+    "EdariaLibrary": "rooms",
+    "EdariaMysticTower": "rooms",
+    "EdariaShop": "rooms",
+    "AutumnWood": "woods",
+    "NorthWood": "woods",
+    "NorthMeadow": "meadows",
+    "SouthMeadow": "meadows",
+    "WestMeadow": "meadows",
+    "Graveyard": "graveyard",
+    "GraveyardCrypt": "crypt",
+    "GraveyardBurialChamber": "burial-chamber",
+    "EdariaArena": "arena"
+  }
+}

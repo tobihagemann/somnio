@@ -255,6 +255,51 @@ button {
   outline: none;
 }
 
+/* A range slider in the chrome's line art: a dark knob in a 2px white ring on a 2px line. */
+.fantasy-range {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.fantasy-range:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.7);
+  outline-offset: 2px;
+}
+
+.fantasy-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.fantasy-range::-moz-range-track {
+  height: 2px;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.fantasy-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  /* Centred on the 2px track, which WebKit lines the knob's top up with. */
+  margin-top: -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #000;
+}
+
+.fantasy-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #000;
+}
+
 /* Each side's columns share one stack as tall as the window. In a short window the space between them
    goes first, then the list of a column that gives way, so the two keep apart until that list is gone.
    The stack itself lets clicks through to the play field. */
@@ -481,6 +526,11 @@ button {
   width: min(280px, calc(100vw - 48px));
 }
 
+/* The Options card's first heading, which the card's title already spaces. */
+.options-heading {
+  margin-top: 0;
+}
+
 /*
  * The title centred between two divider strips whose end ornaments face the text. The strips
  * stretch; the ornaments do not, which is why each half is its own element with a mirrored copy of
@@ -671,6 +721,10 @@ button {
   .fantasy-button--compact {
     min-width: 44px;
     min-height: 44px;
+  }
+
+  .fantasy-range {
+    height: 44px;
   }
 
   .service-panel {

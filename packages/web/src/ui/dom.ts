@@ -148,6 +148,16 @@ export function checkbox(labelText: string, checked: boolean): { row: HTMLElemen
   };
 }
 
+/** A labelled range from 0 to 100, moved in whole steps. */
+export function slider(labelText: string): { row: HTMLElement; input: HTMLInputElement } {
+  const input = element('input', { className: 'fantasy-range', attributes: { type: 'range', min: 0, max: 100, step: 1 } });
+  const label = element('label', { text: labelText });
+  const identifier = controlIdentifier('slider', labelText);
+  input.id = identifier;
+  label.setAttribute('for', identifier);
+  return { row: element('div', { className: 'form-row', children: [label, input] }), input };
+}
+
 export function select(labelText: string, options: readonly { value: string; label: string }[]): { row: HTMLElement; input: HTMLSelectElement } {
   const input = element('select', { className: 'fantasy-field' });
   setOptions(input, options);

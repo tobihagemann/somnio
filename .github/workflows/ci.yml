@@ -175,12 +175,12 @@ jobs:
           path: assets
           persist-credentials: false
       - name: Verify the asset pack has what the client needs
-        # Fail here rather than shipping a site with unstyled panels, blank HUD icons, or no favicon
-        # and wordmark. `bundle-web-assets.sh` also hard-fails on a missing UI/ subtree, UI file, or
-        # brand file. That runs inside the image build, where the error is buried in build output, so
-        # this check names the problem up front.
+        # Fail here rather than shipping a site with unstyled panels, blank HUD icons, no favicon
+        # and wordmark, or silent moments. `bundle-web-assets.sh` also hard-fails on a missing UI/
+        # subtree, UI file, brand file, or clip the SoundRegistry binds. That runs inside the image
+        # build, where the error is buried in build output, so this check names the problem up front.
         run: |
-          for subtree in Web/Models Web/Branding UI; do
+          for subtree in Web/Models Web/Branding UI Web/Audio; do
             if [[ ! -d "assets/${subtree}" ]]; then
               echo "ERROR: asset pack is missing ${subtree}/" >&2
               exit 1
@@ -198,6 +198,7 @@ jobs:
               exit 1
             fi
           done
+          node Scripts/check-audio-pack.mjs packages/core/data/SoundRegistry.json assets/Web/Audio
       - name: Resolve the build version
         id: version
         # The short sha is what both Dockerfiles bake in (`SOMNIO_SERVER_VERSION`, the

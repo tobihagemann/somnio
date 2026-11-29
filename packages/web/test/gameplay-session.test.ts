@@ -23,11 +23,12 @@ import {
   SOMNIO_CONSTANTS,
   SPEECH_PACE,
   bountyIdOf,
+  bundledSoundRegistry,
   fullPools,
   headingFromVector,
   reachDistance,
 } from '@somnio/core';
-import type { QuestMarker } from '@somnio/core';
+import type { CueId, QuestMarker } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { RaisingState, SomnioMessage } from '@somnio/protocol';
 
@@ -40,6 +41,7 @@ import type { RaisingState, SomnioMessage } from '@somnio/protocol';
  */
 
 const FULL = fullPools(NO_STATS);
+const EQUIP_SOUNDS = bundledSoundRegistry().equip;
 const MOONSTONE_IN_HAND = inventoryFrame(carrying({ worn: [item('moonstone')] }));
 const MOONSTONE_PUT_AWAY = inventoryFrame(carrying({ bag: [item('moonstone')] }));
 /** A Fighter who has learned Brace and Lunge. */
@@ -81,7 +83,7 @@ interface Rig {
   selectionMarks: TargetMark[];
   /** Every `showQueue` call. */
   queues: (readonly string[])[];
-  /** Every `showBlow`, `showAbility`, `showEffects`, `showRaising`, `showMend`, `showSensed`, `showLoot`, `removeLoot`, and `updateCondition` call, by name. */
+  /** Every `showBlow`, `showAbility`, `showEffects`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, and `updateCondition` call, by name. */
   shown: unknown[][];
   /** Every `showQuestMarkers` call. */
   questMarkers: ReadonlyMap<string, QuestMarker>[];
@@ -124,6 +126,7 @@ function makeRig(options: { coarsePointer?: boolean } = {}): Rig {
       showBlow: (...blow) => shown.push(['showBlow', ...blow]),
       showRaising: (...raising) => shown.push(['showRaising', ...raising]),
       showMend: (...mend) => shown.push(['showMend', ...mend]),
+      showNotice: (...notice) => shown.push(['showNotice', ...notice]),
       showSensed: (...sensed) => shown.push(['showSensed', ...sensed]),
       showQuestMarkers: (markers) => questMarkers.push(markers),
       showLoot: (...loot) => shown.push(['showLoot', ...loot]),
@@ -159,6 +162,7 @@ function makeRig(options: { coarsePointer?: boolean } = {}): Rig {
   rig.session = new GameplaySession({
     controller,
     send: (message) => sent.push(message),
+    equipSounds: EQUIP_SOUNDS,
     ...options,
     measureText: (line) => line.length * 6,
     now: () => rig.now,
@@ -1215,8 +1219,10 @@ describe('a drop', () => {
     expect(pickUps(rig)).toEqual([]);
   });
 
-  it('says a full bag is full on arriving, and asks for nothing', () => {
+  it('says a full bag is full on arriving, with the refusal cue, and asks for nothing', () => {
     const rig = nearLoot();
+    const cues: CueId[] = [];
+    rig.session.onInterfaceSound = (cue) => cues.push(cue);
     const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
     rig.controller.dispatch(inventoryFrame(carrying({ bag })));
     rig.session.pressLoot('loot-1');
@@ -1224,6 +1230,7 @@ describe('a drop', () => {
 
     expect(pickUps(rig)).toEqual([]);
     expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'bagFull' });
+    expect(cues).toEqual(['ui-error']);
   });
 
   it('asks for a trophy whatever the bag holds, since it never enters the bag', () => {
@@ -1559,7 +1566,7 @@ describe('winded and fallen', () => {
     expect(rig.session.raiseOf('self')).toBeUndefined();
   });
 
-  it('shows the scene every blow, every raise as it stands and as it ends, every mend, and every change of condition', () => {
+  it('shows the scene every blow, every raise as it stands and how it ends, every mend, every notice, and every change of condition', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(entityFrame());
@@ -1576,7 +1583,9 @@ describe('winded and fallen', () => {
       payload: { targetId: 'peer', healerIds: ['self'], state: 'holding', progress: 0.25, seconds: 6, pausedSeconds: [1.5] },
     });
     rig.controller.dispatch(raisingFrame('peer', ['self'], 'broken'));
+    rig.controller.dispatch(raisingFrame('peer', ['self'], 'done', 1));
     rig.controller.dispatch({ tag: 'mend', payload: { targetId: 'peer' } });
+    rig.controller.dispatch({ tag: 'notice', payload: { monsterId: 'monster:1' } });
 
     expect(rig.shown).toEqual([
       ['showBlow', 'monster:1', 'peer', true, false],
@@ -1585,8 +1594,10 @@ describe('winded and fallen', () => {
       ['updateCondition', 'peer', 'fallen'],
       ['showRaising', 'peer', { progress: 0.25, seconds: 4.5 }],
       ['showRaising', 'peer', { progress: 0.25, seconds: 6, pausedSeconds: [1.5] }],
-      ['showRaising', 'peer', undefined],
+      ['showRaising', 'peer', undefined, 'broken'],
+      ['showRaising', 'peer', undefined, 'done'],
       ['showMend', 'peer'],
+      ['showNotice', 'monster:1'],
     ]);
   });
 
@@ -1869,6 +1880,82 @@ describe('chat lines from what changed', () => {
     expect(marked()).toBe('offer');
     rig.controller.dispatch({ tag: 'leave', payload: { entityId: crier, leftGame: false } });
     expect(marked()).toBeUndefined();
+  });
+});
+
+describe('interface sounds', () => {
+  const SWORD = item('sword');
+  const strike = (rank: number, practice = 0) => ({ teachingId: 'strike', rank, practice });
+  const fighter = (...ranks: { teachingId: string; rank: number; practice: number }[]): SomnioMessage => ({
+    tag: 'lucidity',
+    payload: { role: 'fighter', ranks, study: 'strike' },
+  });
+  const holding = (...active: { questId: string; progress: number[] }[]): SomnioMessage => ({ tag: 'quests', payload: { active, done: [], bounties: [] } });
+  const turnedIn = (questId: string): SomnioMessage => ({ tag: 'quests', payload: { active: [], done: [questId], bounties: [] } });
+
+  /** A Fighter with a sword in the bag and a quest under way, the join's baseline frames arrived, and every cue the session plays. */
+  function joined(): { rig: Rig; cues: CueId[] } {
+    const rig = makeRig();
+    const cues: CueId[] = [];
+    rig.session.onInterfaceSound = (cue) => cues.push(cue);
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(inventoryFrame(carrying({ coins: 100, bag: [SWORD] })));
+    rig.controller.dispatch(fighter(strike(1)));
+    rig.controller.dispatch(holding({ questId: 'restless-graves', progress: [1] }));
+    return { rig, cues };
+  }
+
+  it("plays none for a join's baseline frames, nor for a new space's, whatever they hold", () => {
+    const { rig, cues } = joined();
+    rig.controller.dispatch(enterSpaceFrame('Hall'));
+    rig.controller.dispatch(inventoryFrame(carrying({ coins: 160, worn: [SWORD] })));
+    rig.controller.dispatch(fighter(strike(2), { teachingId: 'follow-through', rank: 1, practice: 0 }));
+    rig.controller.dispatch(holding({ questId: 'restless-graves', progress: [4] }, { questId: 'cracked-skulls', progress: [0] }));
+    expect(cues).toEqual([]);
+  });
+
+  it.each<[string, SomnioMessage[], SomnioMessage, CueId]>([
+    ['an `inventory` frame wearing a sword newly', [], inventoryFrame(carrying({ coins: 100, worn: [SWORD] })), 'ui-equip-blade'],
+    [
+      'an `inventory` frame picking a drop up',
+      [],
+      inventoryFrame(carrying({ coins: 100, bag: [SWORD, item('dagger')] }), { pickedUp: { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'common' } }),
+      'ui-pickup',
+    ],
+    [
+      'an `inventory` frame dropping an item',
+      [],
+      inventoryFrame(carrying({ coins: 100 }), { dropped: { kind: 'item', baseId: 'sword', tier: 1, rarity: 'common' } }),
+      'ui-drop',
+    ],
+    ['a sale', [], inventoryFrame(carrying({ coins: 130 }), { trade: { kind: 'sold', baseId: 'sword', tier: 1, rarity: 'common', coins: 30 } }), 'ui-coin'],
+    [
+      'a `quests` frame adding a quest',
+      [],
+      holding({ questId: 'restless-graves', progress: [1] }, { questId: 'cracked-skulls', progress: [0] }),
+      'ui-quest-accept',
+    ],
+    ['a `quests` frame moving a quest to done', [], holding({ questId: 'restless-graves', progress: [4] }), 'ui-quest-ready'],
+    [
+      "the turn-in's `inventory` frame",
+      [holding({ questId: 'restless-graves', progress: [4] }), turnedIn('restless-graves')],
+      inventoryFrame(carrying({ coins: 160, bag: [SWORD] })),
+      'ui-quest-complete',
+    ],
+    [
+      "a `lucidity` frame with a quest's first rank",
+      [holding({ questId: 'follow-through-task', progress: [3] }), turnedIn('follow-through-task')],
+      fighter(strike(1), { teachingId: 'follow-through', rank: 1, practice: 0 }),
+      'ui-learn',
+    ],
+    ["a `lucidity` frame with a practised rank in a teaching the join's baseline held", [fighter(strike(1, 90))], fighter(strike(2)), 'ui-rank-up'],
+    ['a door refused', [], { tag: 'doorRefused', payload: { sector: 'Meadow', doorId: 'exit' } }, 'ui-error'],
+  ])('plays one cue for %s', (_label, before, frame, cue) => {
+    const { rig, cues } = joined();
+    for (const message of before) rig.controller.dispatch(message);
+    cues.length = 0;
+    rig.controller.dispatch(frame);
+    expect(cues).toEqual([cue]);
   });
 });
 

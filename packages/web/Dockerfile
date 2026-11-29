@@ -68,9 +68,10 @@ RUN if ! grep -q "somnio-web ${BUILD_VERSION}" packages/web/dist/bundle/*.js; th
     fi
 
 # Compose the served `/assets` root from the pack. Reuses the same script the local build
-# loop uses, so the hard/soft failure split (UI and branding required, models warn-only)
-# and the external buffer and image check are identical in CI and on a developer machine.
-COPY Scripts/glb-buffer-uris.mjs Scripts/bundle-web-assets.sh Scripts/
+# loop uses, so the hard/soft failure split (UI, branding, and audio required, models warn-only),
+# the audio check against the SoundRegistry under packages/core/data/, and the external buffer and
+# image check are identical in CI and on a developer machine.
+COPY Scripts/glb-buffer-uris.mjs Scripts/check-audio-pack.mjs Scripts/bundle-web-assets.sh Scripts/
 RUN if [ -z "${SOMNIO_ASSET_PACK}" ]; then \
       echo "ERROR: --build-arg SOMNIO_ASSET_PACK must not be empty; point it at an empty directory to build without a pack" >&2; \
       exit 1; \

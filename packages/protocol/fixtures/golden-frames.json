@@ -502,7 +502,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 27
+      "protocolVersion": 28
     },
     "tag": "hello"
   },
@@ -1066,6 +1066,12 @@
       ]
     },
     "tag": "moves"
+  },
+  "notice": {
+    "payload": {
+      "monsterId": "monster:3"
+    },
+    "tag": "notice"
   },
   "otherSessions": {
     "payload": {

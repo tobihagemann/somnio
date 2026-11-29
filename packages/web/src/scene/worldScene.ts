@@ -4,10 +4,14 @@
 import * as THREE from 'three';
 import { drivenOff } from '@/client/clientWorld';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
-import type { AbilityShown, RaiseProgress, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
+import type { AbilityShown, RaiseOutcome, RaiseProgress, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
+import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
+import { HEARING_SILENT_METRES } from '@/audio/hearing';
+import type { VoiceHandle } from '@/audio/soundEngine';
 import {
   EDGE_TOLERANCE,
   MONSTER_KINDS,
+  MONSTER_KIND_IDS,
   clamp,
   closestOnRect,
   closestOnSegment,
@@ -39,9 +43,12 @@ import type {
   AbilityId,
   EffectId,
   EliteTraitId,
+  FootstepSounds,
+  FootstepSurface,
   Heading,
   LightKind,
   ModelRegistry,
+  MonsterKindId,
   People,
   Point,
   QuestMarker,
@@ -82,6 +89,7 @@ import {
   RAISE_RING_RADII,
   strikeDelay,
 } from './combatEffects';
+import type { CombatSound } from './combatEffects';
 import { SUN_SHADOW, doorLightState, sunState } from './dayNightSun';
 import { groundFieldKey, rasterizeGround } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
@@ -515,6 +523,24 @@ function enableShadows(root: THREE.Object3D): void {
   });
 }
 
+/** Where the scene's sounds go: each combat moment and footstep, whether one asked for now could start, and the space left behind. */
+export interface SceneSoundSink {
+  /** The bodies that step audibly, and where in each gait clip their feet come down. */
+  readonly footsteps: FootstepSounds;
+  sound(event: CombatSound): VoiceHandle | undefined;
+  audible(): boolean;
+  /** Stops every sound at a body, scheduled or playing, as the player leaves the space. */
+  silenceSpace(): void;
+}
+
+/** What a sound at a body goes by: what kind of body it is, a nightmare's kind, and what its hands hold. */
+export interface SoundSubject {
+  kind: ClientEntity['kind'];
+  monsterKind: MonsterKindId | undefined;
+  mainHand: string | undefined;
+  offHand: string | undefined;
+}
+
 /**
  * Three.js implementation of the render surface.
  *
@@ -690,6 +716,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly fixtureBounds = new THREE.Box3();
   /** Where the screen shake puts the camera off where the rig placed it. */
   private readonly shake = new THREE.Vector3();
+  /** Where the combat moments and footsteps sound; none in the editor. */
+  private soundSink: SceneSoundSink | undefined;
 
   constructor(
     assets: ModelAssets,
@@ -739,6 +767,8 @@ export class WorldScene implements WorldRenderSurface {
         missWordText: (word) => (word === 'evaded' ? t('evaded') : t('miss')),
         overlayScale: () => this.overlayScale,
         now: () => this.now(),
+        sound: (event) => this.soundSink?.sound(event),
+        audible: () => this.soundSink?.audible() === true,
       },
       OVERLAY_ORIENTATION,
       reducedMotion,
@@ -934,6 +964,7 @@ export class WorldScene implements WorldRenderSurface {
     this.sensed = [];
     this.markers = [];
     this.effects.clear();
+    this.soundSink?.silenceSpace();
     this.loot.clear();
     this.auras.clear();
     this.questMarkers.clear();
@@ -1113,14 +1144,17 @@ export class WorldScene implements WorldRenderSurface {
 
   /** Rasterizes the ground under `at` and places its scatter on the spot, where what is drawn there is not for its current inputs. */
   private paintGroundNow(at: Point): void {
-    const views = [...this.sectors.values()].map((drawn) => drawn.view);
-    const sector = sectorAt({ id: '', sectors: views }, at);
+    const sector = this.sectorUnder(at);
     const ground = sector === undefined ? undefined : this.grounds.get(sector.name);
     if (sector === undefined || ground === undefined) return;
     const inputs = this.groundInputs(sector);
     const key = groundFieldKey(inputs);
     if (key !== ground.key) this.installGround(sector.name, ground, key, rasterizeGround(inputs));
     this.updateScatter(sector.name, ground, true);
+  }
+
+  private sectorUnder(at: Point): SectorView | undefined {
+    return sectorAt({ id: '', sectors: [...this.sectors.values()].map((drawn) => drawn.view) }, at);
   }
 
   private installGround(name: string, ground: DrawnGround, key: string, field: GroundField): void {
@@ -1453,6 +1487,7 @@ export class WorldScene implements WorldRenderSurface {
     if (drivenOff(state)) this.auras.forget(entityId);
     if (condition === 'fallen') {
       const landsIn = this.reducedMotion ? 0 : this.effects.hitsLandIn(entityId);
+      this.effects.fall(entityId, landsIn, this.oneShotAction(state, 'fallen')?.getClip().duration ?? 0);
       if (landsIn > 0) state.fallsAt = this.sceneClock + landsIn;
       else this.playOneShot(state, 'fallen');
     } else {
@@ -1506,8 +1541,8 @@ export class WorldScene implements WorldRenderSurface {
     this.effects.hold(entityId, effects);
   }
 
-  showRaising(targetId: string, raise: RaiseProgress | undefined): void {
-    this.effects.raising(targetId, raise);
+  showRaising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void {
+    this.effects.raising(targetId, raise, outcome);
   }
 
   showMend(targetId: string): void {
@@ -1516,6 +1551,10 @@ export class WorldScene implements WorldRenderSurface {
 
   showTelegraph(telegraph: TelegraphMessage): void {
     this.effects.telegraph(telegraph);
+  }
+
+  showNotice(monsterId: string): void {
+    this.effects.notice(monsterId);
   }
 
   showSummoned(minionId: string, summonerId: string): void {
@@ -1899,6 +1938,33 @@ export class WorldScene implements WorldRenderSurface {
     return this.raycaster;
   }
 
+  setSoundSink(sink: SceneSoundSink): void {
+    this.soundSink = sink;
+  }
+
+  /** Marks the combat work queued or under way silent, as the tab hides, so none of it sounds on the return. */
+  silenceSoundInFlight(): void {
+    this.effects.silenceInFlight();
+  }
+
+  /** What a sound at the entity's body goes by, while it is drawn. */
+  soundSubject(entityId: string): SoundSubject | undefined {
+    const state = this.entityStates.get(entityId);
+    if (state === undefined) return undefined;
+    return {
+      kind: state.kind,
+      monsterKind: state.kind === 'monster' ? MONSTER_KIND_IDS.find((id) => MONSTER_KINDS[id].characterModelId === state.characterModelId) : undefined,
+      mainHand: heldBase(state.outfit, 'mainHand'),
+      offHand: heldBase(state.outfit, 'offHand'),
+    };
+  }
+
+  /** Where an entity's body stands on the ground as drawn, which a sound at it is heard from. */
+  groundPositionOf(entityId: string): Point | undefined {
+    const node = this.entityStates.get(entityId)?.node;
+    return node === undefined ? undefined : { x: node.position.x, z: node.position.z };
+  }
+
   setClock(worldSeconds: number): void {
     this.clock = { worldSeconds, atMs: this.now() };
     this.relight();
@@ -2256,6 +2322,7 @@ export class WorldScene implements WorldRenderSurface {
     this.relight();
     this.updatePropLights();
     const stalled = this.effects.stalled(this.now());
+    const footstepEar = stalled ? undefined : this.footstepEar();
 
     for (const [id, state] of this.entityStates) {
       // The simulation's height is discrete, a tread at a time; the rendered one eases after it.
@@ -2284,7 +2351,12 @@ export class WorldScene implements WorldRenderSurface {
       const direction = state.travelHeading === undefined ? 'forward' : relativeDirection(state.travelHeading, state.facing);
       if (!this.oneShotIsPlaying(state)) this.applyPose(isMoving ? movementPose(state.kind, state.gait, direction) : 'idle', state);
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
-      if (!this.effects.frozen(id)) state.mixer?.update(dt);
+      if (!this.effects.frozen(id)) {
+        const action = state.action;
+        const from = action?.time ?? 0;
+        state.mixer?.update(dt);
+        if (footstepEar !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, footstepEar);
+      }
     }
     // After the bodies and the focus have moved, so what the view could show is built as it will render.
     const started = this.now();
@@ -2316,6 +2388,36 @@ export class WorldScene implements WorldRenderSurface {
       return false;
     });
     this.placeQueueTrail();
+  }
+
+  /** Where the player hears footsteps from this frame, their own body, and the sink they go to; `undefined` unless a sound asked for now could start. */
+  private footstepEar(): { at: Point; sink: SceneSoundSink } | undefined {
+    const sink = this.soundSink;
+    const at = this.cameraFollowId === undefined ? undefined : this.groundPositionOf(this.cameraFollowId);
+    return sink?.audible() === true && at !== undefined ? { at, sink } : undefined;
+  }
+
+  /**
+   * Sounds each foot a stepping body within hearing put down as its gait clip ran on from `from`
+   * seconds this frame, on the floor under it. A body out of hearing is passed over first, so no
+   * clip or ground is read for it.
+   */
+  private soundFootfalls(id: string, state: EntityRenderState, action: THREE.AnimationAction, from: number, ear: { at: Point; sink: SceneSoundSink }): void {
+    if (distance(state.node.position, ear.at) > HEARING_SILENT_METRES) return;
+    const clip = action.getClip();
+    const contacts = footContacts(ear.sink.footsteps, state.characterModelId, clip.name);
+    if (contacts === undefined) return;
+    const steps = contactsPassed(contacts, from / clip.duration, action.time / clip.duration);
+    if (steps === 0) return;
+    const surface = this.footstepSurfaceAt(state.position);
+    if (surface === undefined) return;
+    for (let step = 0; step < steps; step += 1) ear.sink.sound({ kind: 'footstep', entityId: id, surface, landsIn: 0, fromStart: true });
+  }
+
+  /** What a foot at `at` comes down on, or `undefined` off every sector drawn. */
+  private footstepSurfaceAt(at: Point): FootstepSurface | undefined {
+    const sector = this.sectorUnder(at);
+    return sector === undefined ? undefined : footstepSurface(this.grounds.get(sector.name)?.field, sector.ground.backgroundMaterialId, at);
   }
 
   /**

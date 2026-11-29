@@ -77,6 +77,7 @@ import type {
   AttackRefusal,
   Bounty,
   BountyId,
+  CueId,
   EffectId,
   EngageAction,
   Inventory,
@@ -89,6 +90,7 @@ import type {
   QuestMarker,
   QuestOrBountyId,
   SetBonuses,
+  SoundRegistry,
 } from '@somnio/core';
 import { canvasWidthMeasurer, wrapSpeech } from '@/scene/speechBubbleText';
 import { wheelDeltaToZoomDelta } from '@/scene/cameraRig';
@@ -274,7 +276,17 @@ export interface GameplaySessionOptions {
   measureText?: (line: string) => number;
   /** The clock remote reports are stamped with; the same timeline `runTick` is driven on. */
   now?: () => number;
+  /** The kind of sound each base item makes as it is worn. None unless given. */
+  equipSounds?: SoundRegistry['equip'];
 }
+
+/** The interface cue each piece of quest news plays, where it plays one. */
+const QUEST_NEWS_CUES: Readonly<Record<QuestNews['kind'], CueId | undefined>> = {
+  accepted: 'ui-quest-accept',
+  progress: undefined,
+  done: 'ui-quest-ready',
+  turnedIn: 'ui-quest-complete',
+};
 
 export class GameplaySession {
   readonly predictor: GameplayPredictor;
@@ -358,6 +370,7 @@ export class GameplaySession {
   private readonly now: () => number;
   private readonly interpolation = new RemoteInterpolation();
   private readonly coarsePointer: boolean;
+  private readonly equipSounds: SoundRegistry['equip'];
   /** What `faceCursorAt` was last given. */
   private cursorFacing: Point | undefined;
   /** The health share last sent of the target. */
@@ -400,6 +413,7 @@ export class GameplaySession {
     this.controller = options.controller;
     this.send = options.send;
     this.coarsePointer = options.coarsePointer ?? false;
+    this.equipSounds = options.equipSounds ?? {};
     this.measureText = options.measureText ?? canvasWidthMeasurer();
     this.now = options.now ?? (() => performance.now());
     this.speechPace = new SpeechPace(this.now());
@@ -964,6 +978,7 @@ export class GameplaySession {
     if (loot === undefined) return;
     if (loot.contents.kind === 'item' && !bagHasRoom(this.inventory)) {
       this.controller.appendChat({ kind: 'bagFull' });
+      this.onInterfaceSound?.('ui-error');
       return;
     }
     this.send({ tag: 'pickUp', payload: { lootId } });
@@ -1289,12 +1304,15 @@ export class GameplaySession {
   private openServicePanel(carrier: ServiceCarrier): void {
     if (this.servicePanel?.id === carrier.id) return;
     this.servicePanel = carrier;
+    this.onInterfaceSound?.('ui-open');
     this.onStateChanged?.();
   }
 
-  closeServicePanel(): void {
+  /** Closes the carrier's panel, `byPlayer` when the player asked for it, rather than the game. */
+  closeServicePanel(byPlayer = false): void {
     if (this.servicePanel === undefined) return;
     this.servicePanel = undefined;
+    if (byPlayer) this.onInterfaceSound?.('ui-close');
     this.onStateChanged?.();
   }
 
@@ -1559,6 +1577,7 @@ export class GameplaySession {
       case 'doorRefused':
         this.predictor.releaseDoor(false);
         this.explainRefusedDoor(message.payload);
+        this.onInterfaceSound?.('ui-error');
         return;
       case 'serverSay':
         this.handleServerSay(message.payload);
@@ -1571,14 +1590,17 @@ export class GameplaySession {
         return;
       case 'inventory': {
         const { trade, dropped, pickedUp, rewarded } = message.payload;
+        const inventory = inventoryOf(message.payload);
         if (trade !== undefined) {
           // A trade is its own news: the coins it moved are not announced again.
           this.announceTrade(trade);
           this.tradeLockedUntilMs = this.now() + TRADE_SETTLE_MS;
         } else if (dropped !== undefined) {
           this.controller.appendChat({ kind: 'dropped', contents: dropped });
+          this.onInterfaceSound?.('ui-drop');
         } else if (pickedUp !== undefined) {
           this.controller.appendChat({ kind: 'pickedUp', contents: pickedUp });
+          this.onInterfaceSound?.('ui-pickup');
         } else {
           const gained = message.payload.coins - this.inventory.coins;
           if (this.seen.inventory && gained > 0) this.controller.appendChat({ kind: 'coinsGained', coins: gained });
@@ -1588,11 +1610,11 @@ export class GameplaySession {
           this.turningIn = undefined;
           if (turnedIn !== undefined) {
             const items = (rewarded ?? []).flatMap((contents) => (contents.kind === 'item' ? [contents] : []));
-            this.onQuestNews?.({ kind: 'turnedIn', ...turnedIn, coins: gained > 0 ? gained : undefined, items });
-          }
+            this.tellQuestNews({ kind: 'turnedIn', ...turnedIn, coins: gained > 0 ? gained : undefined, items });
+          } else if (this.seen.inventory) this.soundEquipped(this.inventory, inventory);
         }
         this.seen.inventory = true;
-        this.inventory = inventoryOf(message.payload);
+        this.inventory = inventory;
         this.buyBackItems = buyBackOf(message.payload);
         this.onStateChanged?.();
         return;
@@ -1661,6 +1683,9 @@ export class GameplaySession {
         this.controller.renderSurface.showTelegraph(message.payload);
         return;
       }
+      case 'notice':
+        this.controller.renderSurface.showNotice(message.payload.monsterId);
+        return;
       case 'vitals': {
         const { entityId, health } = message.payload;
         if (entityId !== this.target) return;
@@ -1712,6 +1737,8 @@ export class GameplaySession {
   onStateChanged: (() => void) | undefined;
   /** Hears each quest taken on, each line of a quest held that came further, each quest held that is now done, and each quest turned in with what it paid. */
   onQuestNews: ((news: QuestNews) => void) | undefined;
+  /** Hears each interface cue what the player did or was told calls for. */
+  onInterfaceSound: ((cue: CueId) => void) | undefined;
 
   /**
    * The cooldowns a `cooldowns` frame tells of, on the session's clock. One already running keeps
@@ -1744,6 +1771,16 @@ export class GameplaySession {
 
   private announceTrade({ kind, baseId, tier, line, coins }: TradeMessage): void {
     this.controller.appendChat({ kind, baseId, tier, ...(line === undefined ? {} : { line }), coins });
+    this.onInterfaceSound?.('ui-coin');
+  }
+
+  /** An item newly worn sounds as its kind does: one put on from the bag, or swapped in for another. */
+  private soundEquipped(before: Inventory, after: Inventory): void {
+    const worn = new Set(Object.values(before.equipped).map(({ id }) => id));
+    for (const item of Object.values(after.equipped)) {
+      const kind = worn.has(item.id) ? undefined : this.equipSounds[item.baseId];
+      if (kind !== undefined) this.onInterfaceSound?.(`ui-equip-${kind}`);
+    }
   }
 
   /**
@@ -1757,12 +1794,14 @@ export class GameplaySession {
     if (door !== undefined && worldSeconds !== undefined && !doorOpenAt(door, worldSeconds)) this.controller.appendChat({ kind: 'doorOpensAtNight' });
   }
 
-  /** The chat lines for what changed from one `lucidity` frame to the next. */
+  /** The chat lines and the cues for what changed from one `lucidity` frame to the next: a teaching learned, or a rank gained in one held. */
   private announceLucidity(before: LucidityMessage, after: LucidityMessage): void {
     if (before.role === undefined && after.role !== undefined) this.controller.appendChat({ kind: 'becameRole', role: after.role });
     for (const held of after.ranks) {
       const had = before.ranks.find((other) => other.teachingId === held.teachingId)?.rank ?? 0;
-      if (held.rank > had && isTeachingId(held.teachingId)) this.controller.appendChat({ kind: 'rankGained', teachingId: held.teachingId, rank: held.rank });
+      if (held.rank <= had || !isTeachingId(held.teachingId)) continue;
+      this.controller.appendChat({ kind: 'rankGained', teachingId: held.teachingId, rank: held.rank });
+      this.onInterfaceSound?.(had === 0 ? 'ui-learn' : 'ui-rank-up');
     }
   }
 
@@ -1785,7 +1824,7 @@ export class GameplaySession {
           this.takenOffer = undefined;
           this.controller.appendChat({ kind: 'questTakenFrom', questId: held.questId, fromName: taken.fromName });
         }
-        this.onQuestNews?.({ kind: 'accepted', held });
+        this.tellQuestNews({ kind: 'accepted', held });
         continue;
       }
       if (questComplete(held)) {
@@ -1798,7 +1837,7 @@ export class GameplaySession {
         if (done <= lines[index]!.done) continue;
         if (objectives.length > 1 && objectives.every(({ kind }) => kind === 'reach'))
           this.controller.appendChat({ kind: 'placeFound', found: done, total: goal });
-        this.onQuestNews?.({ kind: 'progress', held, line });
+        this.tellQuestNews({ kind: 'progress', held, line });
       }
     }
   }
@@ -1807,7 +1846,7 @@ export class GameplaySession {
   private announceDone(held: ActiveQuest): void {
     if (held.definition !== undefined) this.controller.appendChat({ kind: 'bountyDone' });
     else this.controller.appendChat({ kind: 'questDone', questId: held.questId, turnIn: this.carrierName(quest(held.questId).turnIn) });
-    this.onQuestNews?.({ kind: 'done', held });
+    this.tellQuestNews({ kind: 'done', held });
   }
 
   /**
@@ -1819,7 +1858,14 @@ export class GameplaySession {
   private announceTurnIn(held: ActiveQuest): void {
     const turnedIn = { held, study: this.lucidity.study };
     if (turnInGrant(held).paysInventory) this.turningIn = turnedIn;
-    else this.onQuestNews?.({ kind: 'turnedIn', ...turnedIn, coins: undefined, items: [] });
+    else this.tellQuestNews({ kind: 'turnedIn', ...turnedIn, coins: undefined, items: [] });
+  }
+
+  /** Tells the HUD a piece of quest news, with its cue. */
+  private tellQuestNews(news: QuestNews): void {
+    this.onQuestNews?.(news);
+    const cue = QUEST_NEWS_CUES[news.kind];
+    if (cue !== undefined) this.onInterfaceSound?.(cue);
   }
 
   /**
@@ -1849,7 +1895,8 @@ export class GameplaySession {
 
   /** The scene shows every raise as it stands, and each unit frame shows the raise on whom it frames. */
   private handleRaising(raising: RaisingMessage): void {
-    this.controller.renderSurface.showRaising(raising.targetId, raising.state === 'holding' ? raiseProgress(raising) : undefined);
+    if (raising.state === 'holding') this.controller.renderSurface.showRaising(raising.targetId, raiseProgress(raising));
+    else this.controller.renderSurface.showRaising(raising.targetId, undefined, raising.state);
     this.tellRaising(raising);
     this.trackRaise(raising);
     this.onStateChanged?.();
