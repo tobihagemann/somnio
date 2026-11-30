@@ -71,9 +71,15 @@ export interface SomnioDebugAPI {
   /**
    * What the quest tracker says, as drawn: whether it shows at all, whether its list shows under the
    * heading, and whether a finger's list is folded to its first quest, then each quest in its order
-   * with its title and either how far each line has come or where to turn it in.
+   * with its title. A quest under way has its lines still open, and `met` counting those met ("2 done")
+   * once any is. A quest done has where to turn it in instead.
    */
-  questTracker(): { shown: boolean; listShown: boolean; folded: boolean; quests: { questId: string; title: string; lines: string[]; returnTo?: string }[] };
+  questTracker(): {
+    shown: boolean;
+    listShown: boolean;
+    folded: boolean;
+    quests: { questId: string; title: string; lines: string[]; met?: string; returnTo?: string }[];
+  };
   /**
    * Where the Character window draws the player's body on the page, in CSS pixels, and how far it
    * is turned from its usual view, in degrees; `undefined` while it is not shown.
@@ -219,10 +225,11 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
       const { quests, ...shown } = shell.hud.questTracker;
       return {
         ...shown,
-        quests: quests.map(({ questId, title, lines, returnTo }) => ({
+        quests: quests.map(({ questId, title, lines, met, returnTo }) => ({
           questId,
           title,
           lines: lines.map(({ text, count }) => `${text} ${count}`),
+          ...(met === undefined ? {} : { met }),
           ...(returnTo === undefined ? {} : { returnTo }),
         })),
       };

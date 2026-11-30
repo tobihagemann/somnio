@@ -56,7 +56,7 @@ import type { ServiceCarrier } from '@/client';
 import { itemName, t } from '@/i18n';
 import { button, element, replaceChildren, setHidden } from './dom';
 import { itemIcon } from './itemIcons';
-import { paintRarityColors } from './hud';
+import { paintQuestColors, paintRarityColors } from './hud';
 import { itemLines, itemSetLines, itemTitle, rarityName } from './itemText';
 import type { ItemReader } from './itemText';
 import { questAsks, questLines, questTitle, rewardNote, takeRefusal, timeLeft } from './questText';
@@ -206,6 +206,7 @@ export class ServicePanel {
       ],
     });
     paintRarityColors(this.root);
+    paintQuestColors(this.root);
   }
 
   /** Whether the panel holds a carrier's offer, shown or stepped aside for the Character window. */

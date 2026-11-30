@@ -16,15 +16,18 @@ export function questTitle(said: Quest, bounty?: Bounty): string {
  * What a quest asks for, a line for each objective or run of objectives said by one line, then the
  * conditions it is held under. A line's key may take its goal, as a bounty's takes its count. A
  * held quest's lines say how far it has come: a count toward the goal, or for a run, how many of it
- * are met, never which.
+ * are met, never which. A line met is struck through, so what is left reads at a glance.
  */
 export function questLines(said: Quest, held: ActiveQuest | undefined): HTMLElement[] {
   const { withoutFalling, withoutStriking } = said;
   return [
-    ...objectiveLines(said, held?.progress ?? []).map(({ labelKey, done, goal }) =>
+    ...objectiveLines(said, held?.progress ?? []).map((line) =>
       held === undefined
-        ? note(t(labelKey, String(goal)))
-        : element('p', { className: 'service-text', text: `${t(labelKey, String(goal))} ${t('%1$@ of %2$@', String(done), String(goal))}` }),
+        ? note(t(line.labelKey, String(line.goal)))
+        : element('p', {
+            className: `service-text${lineMet(line) ? ' service-text--met' : ''}`,
+            text: `${t(line.labelKey, String(line.goal))} ${t('%1$@ of %2$@', String(line.done), String(line.goal))}`,
+          }),
     ),
     ...(withoutFalling === true ? [note(t('Falling starts the count over.'))] : []),
     ...(withoutStriking === true ? [note(t('You cannot strike while you hold this quest.'))] : []),
@@ -35,6 +38,11 @@ export function questLines(said: Quest, held: ActiveQuest | undefined): HTMLElem
 export function objectiveCount({ labelKey, done, goal }: ObjectiveLine): { text: string; count: string } {
   // The line's own sentence, its stop giving way to the count.
   return { text: `${t(labelKey, String(goal)).replace(/\.$/, '')}:`, count: `${done}/${goal}` };
+}
+
+/** Whether a line of a quest held is met, which a run is only once every objective of it is. */
+export function lineMet({ done, goal }: ObjectiveLine): boolean {
+  return done >= goal;
 }
 
 /** Where a done quest is turned in: its carrier, back where it was given or on to another, or for a bounty any bounty board. */

@@ -131,6 +131,10 @@
     "en": "%@ complete",
     "de": "%@ abgeschlossen"
   },
+  "%@ done": {
+    "en": "%@ done",
+    "de": "%@ erledigt"
+  },
   "%@ draw you back into the dream.": {
     "en": "%@ draw you back into the dream.",
     "de": "%@ holen dich in den Traum zurück."

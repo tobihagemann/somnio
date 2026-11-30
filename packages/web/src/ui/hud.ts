@@ -191,8 +191,8 @@ export function paintRarityColors(node: HTMLElement): void {
   for (const rarity of RARITIES) node.style.setProperty(`--hud-rarity-${rarity}`, cssColor(RARITY_COLORS[rarity]));
 }
 
-/** Gives the node the gold and the grey a carrier's quest marker is drawn in, as `--hud-quest-*`, so the quests the HUD says read as the markers do. */
-function paintQuestColors(node: HTMLElement): void {
+/** Gives the node the gold and the grey a carrier's quest marker is drawn in, as `--hud-quest-*`, so a quest said under it reads as the markers do. */
+export function paintQuestColors(node: HTMLElement): void {
   node.style.setProperty('--hud-quest-gold', cssColor(QUEST_MARKER_GOLD));
   node.style.setProperty('--hud-quest-grey', cssColor(QUEST_MARKER_GREY));
 }

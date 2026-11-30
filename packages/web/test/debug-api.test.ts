@@ -179,6 +179,24 @@ describe('the debug API', () => {
         ],
       },
     ]);
+
+    // The lines met leave the list, said as how many are met.
+    app.controller.dispatch({
+      tag: 'quests',
+      payload: {
+        ...quests,
+        active: [
+          { questId: 'newcomer-errand', progress: [1, 1, 0, 0, 0] },
+          { questId: 'restless-graves', progress: [4] },
+        ],
+      },
+    });
+    expect(api.questTracker().quests.find(({ questId }) => questId === 'newcomer-errand')).toEqual({
+      questId: 'newcomer-errand',
+      title: "A newcomer's errand",
+      lines: ['Meet Pugnax and Sana in their halls: 0/2', "Find the Mystics' tower on the square: 0/1"],
+      met: '2 done',
+    });
   });
 
   it('reports the target, its vitals, the gaze lock, Run, and slot 1 with its action', () => {

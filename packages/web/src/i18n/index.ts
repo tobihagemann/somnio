@@ -175,6 +175,7 @@ export const RENDERED_KEYS: readonly string[] = [
   'Quests',
   'Hide quests',
   'Show quests (%@)',
+  '%@ done',
   '+%@ more',
   'Tap to fold',
   'Quest accepted',

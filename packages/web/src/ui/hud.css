@@ -677,7 +677,8 @@
 }
 
 .hud-tracker__line,
-.hud-tracker__return {
+.hud-tracker__return,
+.hud-tracker__met {
   position: relative;
   padding-left: 10px;
 }
@@ -698,8 +699,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hud-tracker__line--met,
-.hud-tracker__line--met .hud-tracker__count {
+/* The lines met, folded into one under those left ("2 done"). */
+.hud-tracker__met {
   color: var(--hud-quest-grey);
 }
 
@@ -1979,6 +1980,12 @@
 .hud-tip__line--off,
 .service-text--off {
   opacity: 0.5;
+}
+
+/* An objective line met of a quest held, in the Quest log and a carrier's panel. */
+.service-text--met {
+  color: var(--hud-quest-grey);
+  text-decoration: line-through;
 }
 
 .hud-tip__warning {

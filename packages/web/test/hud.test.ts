@@ -749,6 +749,11 @@ describe("a mouse's HUD", () => {
       ['Three without a fall', 'Drive off 3 nightmares. 3 of 3', 'Falling starts the count over.', 'Return to Pugnax.'],
       ['A word for Memor', 'Find Memor in the Graveyard. 1 of 1', 'Turn it in to Memor.'],
     ]);
+    // A line met is struck through; a run met in part, two of the three hidden places, is not.
+    expect([...$('.hud-list--quests').querySelectorAll('.service-text--met')].map((line) => line.textContent)).toEqual([
+      'Drive off 3 nightmares. 3 of 3',
+      'Find Memor in the Graveyard. 1 of 1',
+    ]);
     expect($('.hud-window--quests .overlay-title').textContent).toBe('Quest log3/10');
     button('Give up Three without a fall').click();
     expect(named('onAbandonQuest')).toEqual([['follow-through-task']]);
@@ -1054,12 +1059,21 @@ describe("a mouse's HUD", () => {
     hud.renderQuests({ active: [log.active[0]!, errand], done: [] }, [], undefined, undefined);
     expect(says()[0]).toEqual([
       ['hud-tracker__title', "A newcomer's errand"],
-      ['hud-tracker__line hud-tracker__line--met', 'Visit Mercus in his shop: 1/1'],
       ['hud-tracker__line', 'Read the bounty board on the square: 0/1'],
       ['hud-tracker__line', 'Meet Pugnax and Sana in their halls: 0/2'],
       ['hud-tracker__line', "Find the Mystics' tower on the square: 0/1"],
+      ['hud-tracker__met', '1 done'],
     ]);
     expect(tracker.querySelector('[data-quest="newcomer-errand"]')?.classList.contains('hud-tracker__quest--moved')).toBe(true);
+    // The lines met fold into one count under those left; a run met in part, Pugnax without Sana, stays open.
+    const further: ActiveQuest = { questId: 'newcomer-errand', progress: [1, 1, 1, 0, 0] };
+    hud.renderQuests({ active: [log.active[0]!, further], done: [] }, [], undefined, undefined);
+    expect(says()[0]).toEqual([
+      ['hud-tracker__title', "A newcomer's errand"],
+      ['hud-tracker__line', 'Meet Pugnax and Sana in their halls: 1/2'],
+      ['hud-tracker__line', "Find the Mystics' tower on the square: 0/1"],
+      ['hud-tracker__met', '2 done'],
+    ]);
     // Given up, the quest that moved leaves the log's order as it was.
     hud.renderQuests({ active: [log.active[0]!], done: [] }, [], undefined, undefined);
     expect(hud.questTracker.quests.map(({ questId }) => questId)).toEqual(['restless-graves']);

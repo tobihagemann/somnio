@@ -3,7 +3,7 @@ import type { ActiveQuest, QuestLog, QuestOrBountyId } from '@somnio/core';
 import { t } from '@/i18n';
 import { element, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
-import { countdown, objectiveCount, questLogCount, questTitle, returnLine, runsOutAt, tickCountdowns } from './questText';
+import { countdown, lineMet, objectiveCount, questLogCount, questTitle, returnLine, runsOutAt, tickCountdowns } from './questText';
 import type { Countdown } from './questText';
 
 /** Where the viewer's choice to hide the tracker's list is kept. */
@@ -13,21 +13,24 @@ const HIDDEN_KEY = 'somnio.questTracker.hidden';
 export const TRACKER_SHOWN = 3;
 
 /**
- * A quest held as the tracker says it: its title, then how far each of its lines has come, or once
- * it is done where to turn it in alone, and for a bounty when the board turns, in epoch milliseconds.
+ * A quest held as the tracker says it. While it is under way it has how far each line still open has
+ * come, and a line counting those met ("2 done"). Once done it has where to turn it in alone. A bounty
+ * also has when the board turns, in epoch milliseconds.
  */
 export interface TrackedQuest {
   questId: QuestOrBountyId;
   title: string;
-  lines: { text: string; count: string; met: boolean }[];
+  lines: { text: string; count: string }[];
+  met: string | undefined;
   returnTo: string | undefined;
   turnsAtMs: number | undefined;
 }
 
 /**
  * The quests held, always in view beside the world: at most three, those that moved most recently
- * first, the latest leading, then the rest in the log's order, each with its title, how far each of its lines has come, for one done where to turn it in,
- * and for a bounty how long it has left, then "+N more", which opens the Quest log. Its heading
+ * first, the latest leading, then the rest in the log's order. Each has its title and its lines still
+ * open, with those met counted under them ("2 done"). One done has where to turn it in instead, and a
+ * bounty how long it has left. Past the three, "+N more" opens the Quest log. Its heading
  * counts the quests held against the log's room, and hides and shows the list, a choice kept per
  * browser. A finger's folds the list to its first quest, with a press that unfolds the rest. It keeps
  * its elements while what it says is unchanged.
@@ -132,7 +135,7 @@ export class QuestTracker {
     this.held = ordered.length;
     this.countdowns = [];
     this.list.replaceChildren(
-      ...tracked.map(({ questId, title, lines, returnTo, turnsAtMs }) => {
+      ...tracked.map(({ questId, title, lines, met, returnTo, turnsAtMs }) => {
         const runsOut = turnsAtMs === undefined ? undefined : countdown('hud-tracker__expires', turnsAtMs, (left) => t('Runs out in %@', left));
         if (runsOut !== undefined) this.countdowns.push(runsOut);
         return element('div', {
@@ -140,12 +143,13 @@ export class QuestTracker {
           attributes: { role: 'listitem', 'data-quest': questId },
           children: [
             element('p', { className: 'hud-tracker__title', text: title }),
-            ...lines.map(({ text, count, met }) =>
+            ...lines.map(({ text, count }) =>
               element('p', {
-                className: `hud-tracker__line${met ? ' hud-tracker__line--met' : ''}`,
+                className: 'hud-tracker__line',
                 children: [document.createTextNode(`${text} `), element('span', { className: 'hud-tracker__count', text: count })],
               }),
             ),
+            ...(met === undefined ? [] : [element('p', { className: 'hud-tracker__met', text: met })]),
             ...(returnTo === undefined ? [] : [element('p', { className: 'hud-tracker__return', text: returnTo })]),
             ...(runsOut === undefined ? [] : [runsOut.node]),
           ],
@@ -183,9 +187,18 @@ function trackedQuest(held: ActiveQuest, carrierName: (carrierId: string) => str
   const said = heldQuest(held);
   const title = questTitle(said, held.definition);
   const turnsAtMs = runsOutAt(held);
-  if (questComplete(held)) return { questId: held.questId, title, lines: [], returnTo: returnLine(held, carrierName), turnsAtMs };
-  const lines = objectiveLines(said, held.progress).map((line) => ({ ...objectiveCount(line), met: line.done >= line.goal }));
-  return { questId: held.questId, title, lines, returnTo: undefined, turnsAtMs };
+  if (questComplete(held)) return { questId: held.questId, title, lines: [], met: undefined, returnTo: returnLine(held, carrierName), turnsAtMs };
+  const all = objectiveLines(said, held.progress);
+  const open = all.filter((line) => !lineMet(line));
+  const metCount = all.length - open.length;
+  return {
+    questId: held.questId,
+    title,
+    lines: open.map(objectiveCount),
+    met: metCount === 0 ? undefined : t('%@ done', String(metCount)),
+    returnTo: undefined,
+    turnsAtMs,
+  };
 }
 
 /** The viewer's choice to hide the list, kept in `localStorage`, which throws in a sandboxed frame and when site data is blocked: then the list shows. */
