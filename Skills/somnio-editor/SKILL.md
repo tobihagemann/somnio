@@ -86,8 +86,9 @@ agent-browser eval 'window.somnioEditor.placeholderObjectCount()'   # 0 = real m
 additive), `KeyboardEvent` on `window` for commands. Commands bind on `metaKey || ctrlKey`:
 S save, Shift+S save-as, Z/Shift+Z undo/redo, D duplicate, G grid, C/V copy/paste, A select
 all; Delete removes; arrows nudge by 1 cm (Shift = grid step). All are suppressed while a
-text field has focus — `document.activeElement?.blur?.()` first. Esc walks the overlay state
-machine.
+text field has focus — `document.activeElement?.blur?.()` first. Esc during a drag abandons it:
+what was dragged goes back, no undo step lands, and the selection stays. With no drag under
+way, Esc walks the overlay state machine.
 
 **Verify via file (decisive).** After a save, read the sector JSON out of the sectors
 directory — screenshots can lie, the saved file cannot. An unedited open+save is byte-identical

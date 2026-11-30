@@ -5,8 +5,8 @@
  * Delete/Backspace, the four arrow keys for nudge, and Enter to close a ground polygon.
  *
  * Bound on `metaKey || ctrlKey` so the editor works on Linux. Escape is handled first and is
- * never suppressed (it backs out overlays and clears selection); every other binding is
- * suppressed while a text field has focus, and also while an overlay is up.
+ * never suppressed (it walks the shell's Esc state machine, `handleEscape`). Every other binding
+ * is suppressed while a text field has focus, and also while an overlay is up.
  */
 
 export interface EditorCommandTarget {

@@ -34,7 +34,7 @@ export const PATHFINDING = {
 
 const RADIUS = SOMNIO_CONSTANTS.playerRadius;
 /** How far a path keeps the walker's centre from a body's edge. */
-export const BODY_RADIUS = RADIUS + PATHFINDING.bodyMargin;
+export const BODY_CLEARANCE = RADIUS + PATHFINDING.bodyMargin;
 const DIAGONAL = PATHFINDING.cell * Math.SQRT2;
 /**
  * How far beyond its margin a body can stand from a cell's centre and still meet a step out of it,
@@ -148,7 +148,7 @@ function walkable(clear: (point: Point) => boolean, from: Point, to: Point, bodi
 
 function clearOfBodies(from: Point, to: Point, bodies: readonly Body[]): boolean {
   if (bodies.length === 0) return true;
-  const radius = bodies.some((body) => distance(from, body) < BODY_RADIUS + body.radius) ? RADIUS : BODY_RADIUS;
+  const radius = bodies.some((body) => distance(from, body) < BODY_CLEARANCE + body.radius) ? RADIUS : BODY_CLEARANCE;
   return !bodiesBlockLine(from, to, radius, bodies);
 }
 
@@ -246,7 +246,7 @@ const GOAL_TIE = 1e-9;
  */
 function outsideBodies(to: Point, bodies: readonly Body[], from: Point): Point {
   if (outsideMargins(to, bodies)) return to;
-  const edge = (body: Body): number => BODY_RADIUS + body.radius + GOAL_CLEARANCE;
+  const edge = (body: Body): number => BODY_CLEARANCE + body.radius + GOAL_CLEARANCE;
   let goal = to;
   let nearest = Number.POSITIVE_INFINITY;
   for (const [index, body] of bodies.entries()) {
@@ -267,7 +267,7 @@ function outsideBodies(to: Point, bodies: readonly Body[], from: Point): Point {
 
 /** Whether the point lies outside the margin round every body, where a path keeps its goal (`findPath`). */
 export function outsideMargins(point: Point, bodies: readonly Body[]): boolean {
-  return bodies.every((body) => distance(point, body) >= BODY_RADIUS + body.radius);
+  return bodies.every((body) => distance(point, body) >= BODY_CLEARANCE + body.radius);
 }
 
 /** Where the circles of the given radii round the two centres cross, none where they do not. */
@@ -400,7 +400,7 @@ function searchCells(
     }
     const column = index % columns;
     const row = Math.floor(index / columns);
-    const bodiesInReach = bodies.filter((body) => distance(centre, body) <= BODY_RADIUS + body.radius + STEP_REACH);
+    const bodiesInReach = bodies.filter((body) => distance(centre, body) <= BODY_CLEARANCE + body.radius + STEP_REACH);
     for (const step of STEPS) {
       const nextColumn = column + step.column;
       const nextRow = row + step.row;

@@ -249,6 +249,9 @@ export class EditorShell implements EditorCommandTarget {
   }
 
   present(overlay: EditorOverlayKind | undefined): void {
+    // The canvas takes no press under an overlay, so a drag under way would end only when its
+    // pointer came up, committing a move the overlay hid.
+    if (overlay !== undefined) this.cancelDragState();
     this.presentedOverlay = overlay;
     this.overlays.present(overlay);
     if (overlay === 'sectorPicker') {
@@ -259,12 +262,13 @@ export class EditorShell implements EditorCommandTarget {
   }
 
   /**
-   * The Esc state machine: overlays back out one
-   * level toward the game menu, a polygon being drawn is dropped, a live selection clears, live
-   * editing opens the menu. The picker/new-map over an uninitialized document is the floor —
-   * nothing is behind it, so Esc there is a consumed no-op.
+   * The Esc state machine: a drag under way is abandoned, overlays back out one level toward the
+   * game menu, a polygon being drawn is dropped, a live selection clears, live editing opens the
+   * menu. The picker/new-map over an uninitialized document is the floor — nothing is behind it,
+   * so Esc there is a consumed no-op.
    */
   handleEscape(): void {
+    if (this.cancelDragState()) return;
     switch (this.presentedOverlay) {
       case 'newMap':
       case 'sectorPicker':
@@ -689,7 +693,8 @@ export class EditorShell implements EditorCommandTarget {
     // Before the press reads anything: the commit redraws the document and drops whatever drag
     // is in flight, and the browser would blur the field on this press anyway.
     this.inspector.flushDraft();
-    this.resetDragState();
+    // A second pointer landing mid-drag abandons the drag under way.
+    this.cancelDragState();
     const location = this.canvasPoint(event);
     this.dragAdditive = event.shiftKey;
     const begun = beginSession(
@@ -817,15 +822,16 @@ export class EditorShell implements EditorCommandTarget {
   }
 
   /**
-   * Abandons an in-flight drag without committing it — for `pointercancel`/`lostpointercapture`,
-   * which fire in place of `pointerup`. Any live-dragged nodes go back to where they stood
-   * first, then the session clears. Inert when no drag is active (a normal pointerup already
-   * reset, and `lostpointercapture` also fires at the clean end of every drag).
+   * Abandons an in-flight drag without committing it, putting live-dragged nodes back. `false`
+   * when no drag is active: a normal `pointerup` already reset it, and `lostpointercapture` also
+   * fires at the clean end of every drag.
    */
-  private cancelDragState(): void {
-    if (this.dragSession === undefined) return;
+  private cancelDragState(): boolean {
+    if (this.dragSession === undefined) return false;
     this.restoreLiveNodes(this.liveNodes);
     this.resetDragState();
+    this.refreshOverlay();
+    return true;
   }
 
   private canvasPoint(event: PointerEvent): { x: number; y: number } {

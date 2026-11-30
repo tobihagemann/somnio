@@ -33,6 +33,10 @@ function drag(shell: EditorShell, from: Point, to: Point): void {
   pointer(shell, 'pointerup', to);
 }
 
+function key(name: string): void {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
+}
+
 function banner(): HTMLElement {
   return document.querySelector<HTMLElement>('.editor-error-banner')!;
 }
@@ -100,10 +104,6 @@ describe('placing', () => {
 });
 
 describe('painting ground', () => {
-  function key(name: string): void {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
-  }
-
   function dblclick(shell: EditorShell, at: Point): void {
     click(shell, at);
     click(shell, at);
@@ -254,18 +254,49 @@ describe('selecting and dragging', () => {
     expect(shell.document.undoDepth).toBe(depth);
   });
 
-  it('abandons a cancelled drag: the node goes back and a later move does not resume it', () => {
+  it.each([
+    ['a cancelled pointer', (shell: EditorShell) => pointer(shell, 'pointercancel', { x: 9, z: 9 })],
+    ['Escape', () => key('Escape')],
+    ['an overlay presented over it', (shell: EditorShell) => shell.presentSaveAs()],
+  ])('abandons a drag on %s, keeping the selection: the node goes back and a later move does not resume it', (_, abandon) => {
     const shell = withBarrel();
     const depth = shell.document.undoDepth;
     pointer(shell, 'pointerdown', { x: 5, z: 5 });
     pointer(shell, 'pointermove', { x: 9, z: 9 });
     const node = shell.scene.placementNode('Test', 'barrel-1')!;
-    pointer(shell, 'pointercancel', { x: 9, z: 9 });
+    abandon(shell);
     expect([node.position.x, node.position.z]).toEqual([5, 5]);
+    expect(shell.selection).toEqual([{ kind: 'placement', id: 'barrel-1' }]);
     pointer(shell, 'pointermove', { x: 12, z: 12 });
     pointer(shell, 'pointerup', { x: 12, z: 12 });
     expect(shell.document.sector.placements[0]).toMatchObject({ x: 5, z: 5 });
     expect(shell.document.undoDepth).toBe(depth);
+  });
+
+  it('puts the dragged node back when a second pointer lands mid-drag', () => {
+    const shell = withBarrel();
+    pointer(shell, 'pointerdown', { x: 5, z: 5 });
+    pointer(shell, 'pointermove', { x: 9, z: 9 });
+    const node = shell.scene.placementNode('Test', 'barrel-1')!;
+    pointer(shell, 'pointerdown', { x: 15, z: 15 }, { pointerId: 2 });
+    expect([node.position.x, node.position.z]).toEqual([5, 5]);
+  });
+
+  it("takes a cancelled drag's preview off the overlay", () => {
+    const shell = withBarrel();
+    shell.document.mutate('Seed', (sector) => {
+      sector.npcs.push({ id: 'quieta', name: 'Quieta', characterModelId: 'hero', x: 12, z: 12, facing: 0, dialog: [] });
+    });
+    const label = (): string => {
+      const node = [...shell.labels.root.querySelectorAll<HTMLElement>('.editor-label')].find((each) => each.textContent === 'Quieta')!;
+      return `${node.style.left} ${node.style.top}`;
+    };
+    const before = label();
+    pointer(shell, 'pointerdown', { x: 12, z: 12 });
+    pointer(shell, 'pointermove', { x: 15, z: 15 });
+    expect(label()).not.toBe(before);
+    pointer(shell, 'pointercancel', { x: 15, z: 15 });
+    expect(label()).toBe(before);
   });
 
   it('has the sun capture the static casters again only while a drag moves a placement or puts one back', () => {

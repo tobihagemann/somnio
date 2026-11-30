@@ -20,6 +20,7 @@ import type {
   TradeMessage,
 } from '@somnio/protocol';
 import {
+  BODY_CLEARANCE,
   COMBAT,
   GLOBAL_COOLDOWN_SECONDS,
   PICKUP_REACH,
@@ -62,7 +63,6 @@ import {
   objectiveLines,
   offeredBounty,
   outsideMargins,
-  BODY_RADIUS,
   poolShare,
   quest,
   questComplete,
@@ -289,7 +289,7 @@ function doorPressPoint(collision: SpaceCollision, door: ResolvedDoor, from: Poi
     .flatMap((body) => {
       const offset = { x: body.x - middle.x, z: body.z - middle.z };
       const along = offset.x * out.x + offset.z * out.z;
-      const reach = BODY_RADIUS + body.radius;
+      const reach = BODY_CLEARANCE + body.radius;
       if (Math.abs(along) >= reach) return [];
       const at = offset.z * out.x - offset.x * out.z;
       const half = Math.sqrt(reach ** 2 - along ** 2);
