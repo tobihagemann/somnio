@@ -16,6 +16,10 @@ import type { Role } from '@somnio/protocol';
  *
  */
 export interface ModelAssets {
+  /**
+   * Loads every model, and makes them readable together once all have loaded or failed, so a body
+   * placed meanwhile is a placeholder whole rather than its model without what its hands hold.
+   */
   prewarm(): Promise<void>;
   character(id: string): THREE.Object3D | undefined;
   /** What a hand holding an item of `baseId` draws, to hang at identity under its `handslot` bone. */
@@ -79,11 +83,16 @@ export class HttpModelAssets implements ModelAssets {
   }
 
   async prewarm(): Promise<void> {
+    const loaded = new Map<string, Prototype>();
     await Promise.all(
       allModelEntries(this.registry)
         .filter((entry) => !this.prototypes.has(entry.stem) && !this.misses.has(entry.stem))
-        .map((entry) => this.loadPrototype(entry.stem, entry.expectedClips)),
+        .map(async (entry) => {
+          const prototype = await this.loadPrototype(entry.stem, entry.expectedClips);
+          if (prototype !== undefined) loaded.set(entry.stem, prototype);
+        }),
     );
+    for (const [stem, prototype] of loaded) this.prototypes.set(stem, prototype);
   }
 
   character(id: string): THREE.Object3D | undefined {
@@ -180,7 +189,7 @@ export class HttpModelAssets implements ModelAssets {
     return copy;
   }
 
-  private async loadPrototype(stem: string, expectedClips: readonly string[]): Promise<void> {
+  private async loadPrototype(stem: string, expectedClips: readonly string[]): Promise<Prototype | undefined> {
     try {
       const gltf = await this.loader.loadAsync(`${this.baseURL}/Models/${stem}.glb`);
       const clips = gltf.animations;
@@ -195,10 +204,11 @@ export class HttpModelAssets implements ModelAssets {
         console.error(`model "${stem}" is missing expected animation clips: ${missing.join(', ')} — the export likely dropped them`);
       }
       unshareSkinnedMaterials(gltf.scene);
-      this.prototypes.set(stem, { scene: gltf.scene, clips });
+      return { scene: gltf.scene, clips };
     } catch {
       this.misses.add(stem);
       console.warn(`model "${stem}" unavailable; rendering a placeholder`);
+      return undefined;
     }
   }
 }

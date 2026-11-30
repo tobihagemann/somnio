@@ -2171,6 +2171,32 @@ describe('the model pack', () => {
     expect(cape!.customDepthMaterial).toBeUndefined();
   });
 
+  /** A body placed while the models load is then a placeholder, which the scene swaps whole, never its model without what its hands hold. */
+  it('gives no model until every model has loaded', async () => {
+    let answerSword!: () => void;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+      String(input instanceof Request ? input.url : input).includes('/Sword.glb')
+        ? new Promise<Response>((resolve) => (answerSword = () => resolve(new Response(skinnedGLB()))))
+        : Promise.resolve(new Response(skinnedGLB())),
+    );
+    const assets = new HttpModelAssets({
+      ...TEST_REGISTRY,
+      characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: [] } }],
+      handModels: [{ id: 'sword', stem: 'Sword' }],
+      groundModels: [],
+      trophyModels: [],
+      objectModels: [],
+    });
+
+    const warming = assets.prewarm();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const whileTheSwordLoads = assets.character('hero');
+    answerSword();
+    await warming;
+
+    expect([whileTheSwordLoads, assets.character('hero') !== undefined, assets.hand('sword') !== undefined]).toEqual([undefined, true, true]);
+  });
+
   it('gives a trophy the model its kind lies as, and a kind with none no model', async () => {
     const requested: string[] = [];
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
