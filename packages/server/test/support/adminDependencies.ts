@@ -8,14 +8,14 @@ import type { TempLogging } from './tempLogging.ts';
 export interface AdminDependencyOptions {
   worldRouter?: AdminWorldRouter;
   serverVersion?: string;
-  initialWorldSeconds?: number;
+  wallNow?: () => number;
   logging?: TempLogging;
 }
 
 /** Admin dependencies over a stub router and temp log files. */
 export function makeAdminDependencies(options: AdminDependencyOptions = {}): AdminDependencies & { logging: TempLogging } {
   const logging = options.logging ?? tempLogging();
-  const connection = makeStubConnectionDependencies(options.initialWorldSeconds === undefined ? {} : { initialWorldSeconds: options.initialWorldSeconds });
+  const connection = makeStubConnectionDependencies(options.wallNow === undefined ? {} : { wallNow: options.wallNow });
   return {
     worldRouter: options.worldRouter ?? new StubAdminWorldRouter(),
     worldClock: connection.worldClock,

@@ -29,6 +29,8 @@ export interface ServerConfiguration {
   loginDeadlineMs: number;
   cardDeadlineMs: number;
   devDefaults: boolean;
+  /** The world hour `SOMNIO_DEV_WORLD_HOUR` sets the clock to at boot, which only `SOMNIO_DEV_DEFAULTS=1` admits. */
+  devWorldHour: number | undefined;
   /**
    * Where the per-address pre-login limits read a client's address: `proxy` the last
    * `X-Forwarded-For` entry, `direct` the socket. `off` limits no address. The account budget, both
@@ -39,7 +41,7 @@ export interface ServerConfiguration {
   preloginLimit: 'proxy' | 'direct' | 'off';
 }
 
-export type ServerConfigurationErrorKind = 'invalidPort' | 'missingAdminToken' | 'missingSectorsDirectory' | 'invalidTrustProxy';
+export type ServerConfigurationErrorKind = 'invalidPort' | 'missingAdminToken' | 'missingSectorsDirectory' | 'invalidTrustProxy' | 'invalidDevWorldHour';
 
 export class ServerConfigurationError extends Error {
   readonly kind: ServerConfigurationErrorKind;
@@ -94,6 +96,15 @@ export function resolveServerConfiguration(env: Record<string, string | undefine
   else if (rawTrustProxy === '1') preloginLimit = 'proxy';
   else if (rawTrustProxy === '0') preloginLimit = 'direct';
   else throw new ServerConfigurationError('invalidTrustProxy', `SOMNIO_TRUST_PROXY must be 1 or 0: ${rawTrustProxy}`);
+  const rawDevWorldHour = env['SOMNIO_DEV_WORLD_HOUR'];
+  let devWorldHour: number | undefined;
+  if (rawDevWorldHour !== undefined && rawDevWorldHour.length > 0) {
+    if (!devDefaults) throw new ServerConfigurationError('invalidDevWorldHour', 'SOMNIO_DEV_WORLD_HOUR needs SOMNIO_DEV_DEFAULTS=1');
+    const parsed = /^\d+(\.\d+)?$/.test(rawDevWorldHour) ? Number(rawDevWorldHour) : Number.NaN;
+    if (Number.isNaN(parsed) || parsed >= 24)
+      throw new ServerConfigurationError('invalidDevWorldHour', `SOMNIO_DEV_WORLD_HOUR must be an hour from 0 up to 24: ${rawDevWorldHour}`);
+    devWorldHour = parsed;
+  }
   return {
     httpHost: env['SOMNIO_HTTP_HOST'] ?? DEFAULT_HTTP_HOST,
     httpPort,
@@ -110,6 +121,7 @@ export function resolveServerConfiguration(env: Record<string, string | undefine
     loginDeadlineMs: DEFAULT_LOGIN_DEADLINE_MS,
     cardDeadlineMs: DEFAULT_CARD_DEADLINE_MS,
     devDefaults,
+    devWorldHour,
     preloginLimit,
   };
 }

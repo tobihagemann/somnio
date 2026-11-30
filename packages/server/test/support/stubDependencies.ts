@@ -1,4 +1,3 @@
-import { BOOT_DEFAULT_WORLD_SECONDS } from '@somnio/core';
 import type { Sector } from '@somnio/core';
 import type { SessionRepository } from '@somnio/data';
 import { DEFAULT_CARD_DEADLINE_MS, DEFAULT_LOGIN_DEADLINE_MS } from '../../src/config.ts';
@@ -12,18 +11,14 @@ import { WorldClockService } from '../../src/services/worldClockService.ts';
 import { WorldRouter } from '../../src/world/worldRouter.ts';
 import { testLogger } from './logger.ts';
 import { makeWorld } from './sectorFactory.ts';
-import {
-  StubAccountRepository,
-  StubCharacterRepository,
-  StubItemRepository,
-  StubQuestRepository,
-  StubSessionRepository,
-  StubWorldClockRepository,
-} from './stubRepositories.ts';
+import { StubAccountRepository, StubCharacterRepository, StubItemRepository, StubQuestRepository, StubSessionRepository } from './stubRepositories.ts';
 
 export function enabledAttemptLimiter(): AttemptLimiter<AttemptKind> {
   return new AttemptLimiter({ enabled: true, logger: testLogger(), budgets: PRELOGIN_BUDGETS });
 }
+
+/** 2026-12-01T00:30Z, which the world clock reads as noon. */
+export const NOON_WALL_MS = Date.UTC(2026, 11, 1, 0, 30);
 
 export interface StubDependencyOptions {
   logger?: Logger;
@@ -32,7 +27,11 @@ export interface StubDependencyOptions {
   sectors?: readonly Sector[];
   characters?: StubCharacterRepository;
   accounts?: StubAccountRepository;
-  initialWorldSeconds?: number;
+  /**
+   * The epoch wall clock the world clock reads, and the bounty board of the router built when
+   * `worldRouter` is not given; defaults to a moment that reads noon.
+   */
+  wallNow?: () => number;
   worldRouter?: WorldRouter;
   /** The clock of the router built when `worldRouter` is not given, monotonic milliseconds. */
   now?: (() => number) | undefined;
@@ -53,8 +52,9 @@ export interface StubDependencyOptions {
 export function makeStubConnectionDependencies(options: StubDependencyOptions = {}): ConnectionDependencies {
   const logger = options.logger ?? testLogger();
   const characters = options.characters ?? new StubCharacterRepository();
-  const worldRouter = options.worldRouter ?? WorldRouter.create(makeWorld(options.sectors), characters, logger, logger, options.now);
-  const worldClock = new WorldClockService(new StubWorldClockRepository(), options.initialWorldSeconds ?? BOOT_DEFAULT_WORLD_SECONDS, logger);
+  const wallNow = options.wallNow ?? (() => NOON_WALL_MS);
+  const worldRouter = options.worldRouter ?? WorldRouter.create(makeWorld(options.sectors), characters, logger, logger, options.now, wallNow);
+  const worldClock = new WorldClockService(undefined, wallNow);
   return {
     accounts: options.accounts ?? new StubAccountRepository(),
     characters,

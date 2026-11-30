@@ -5,6 +5,7 @@ import { PostgresCharacterRepository, PostgresItemRepository, PostgresQuestRepos
 import { common } from '../../../core/test/support/items.ts';
 import { bootTestServer, closeAndAwaitCleanup, drainFrames, frame, joinFreshPlayer, loginOverWire, pollUntil, startDatabase } from './support/harness.ts';
 import type { DatabaseHarness, TestServer } from './support/harness.ts';
+import { NOON_WALL_MS } from '../support/stubDependencies.ts';
 
 let harness: DatabaseHarness;
 let server: TestServer;
@@ -134,7 +135,7 @@ it('a Mystic joins as stored, with the spirit their Spirit deepening gives and t
 
 it("a bounty of an earlier day loads, and joining drops it and says so right after the quests, while today's turned-in bounties stay", async () => {
   const lands = bountyLands([...server.server.worldRouter.world.spaces.values()].flatMap((space) => space.sectors));
-  const offered = dayBounties(boardDay(Date.now()), lands);
+  const offered = dayBounties(boardDay(NOON_WALL_MS), lands);
   const [first, second] = dayBounties(0, lands);
   const held: Bounty = { ...first!, reward: { coins: first!.reward.coins } };
   const turnedIn = offered[0]!;

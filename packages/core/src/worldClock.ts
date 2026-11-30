@@ -1,11 +1,11 @@
 /**
  * The server-owned in-game world clock. World time is one number, `worldSeconds`, counted from
- * the start of year 0 and advanced at `WORLD_TIME_RATE` times wall clock by the caller. The
- * calendar is derived from it: 24 hours a day, 28 days a month, 12 months a year.
+ * the start of year 0 and running at `WORLD_TIME_RATE` times wall clock, so a world day lasts a
+ * real hour. The calendar is derived from it: 24 hours a day, 28 days a month, 12 months a year.
  */
 
 /** World seconds per wall-clock second. */
-export const WORLD_TIME_RATE = 4;
+export const WORLD_TIME_RATE = 24;
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const DAYS_PER_MONTH = 28;
@@ -21,8 +21,14 @@ export interface WorldCalendar {
   second: number;
 }
 
-/** Year 500, day 1 of month 1, 12:00. */
-export const BOOT_DEFAULT_WORLD_SECONDS = 500 * DAYS_PER_YEAR * SECONDS_PER_DAY + 12 * 60 * 60;
+/** 2026-12-01T00:00Z, a full UTC hour, reads year 500, day 1 of month 1, 00:00. */
+const WORLD_EPOCH_WALL_MS = Date.UTC(2026, 11, 1);
+const WORLD_EPOCH_WORLD_SECONDS = 500 * DAYS_PER_YEAR * SECONDS_PER_DAY;
+
+/** The world clock at `wallMs`, Unix epoch milliseconds. Midnight falls on every full UTC hour. */
+export function worldSecondsAtWallTime(wallMs: number): number {
+  return WORLD_EPOCH_WORLD_SECONDS + ((wallMs - WORLD_EPOCH_WALL_MS) / 1000) * WORLD_TIME_RATE;
+}
 
 export function calendarFromWorldSeconds(worldSeconds: number): WorldCalendar {
   const whole = Math.floor(worldSeconds);

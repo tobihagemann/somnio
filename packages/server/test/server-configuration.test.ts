@@ -80,4 +80,24 @@ describe('resolveServerConfiguration', () => {
   it.each(['true', 'yes'])('SOMNIO_TRUST_PROXY=%j throws invalidTrustProxy', (raw) => {
     expect(kindOf(() => resolveServerConfiguration({ SOMNIO_DEV_DEFAULTS: '1', SOMNIO_TRUST_PROXY: raw }))).toBe('invalidTrustProxy');
   });
+
+  it.each([
+    ['23', 23],
+    ['0', 0],
+    ['6.5', 6.5],
+    ['', undefined],
+    [undefined, undefined],
+  ])('SOMNIO_DEV_WORLD_HOUR=%j resolves the dev world hour to %s', (raw, expected) => {
+    expect(resolveServerConfiguration({ SOMNIO_DEV_DEFAULTS: '1', SOMNIO_DEV_WORLD_HOUR: raw }).devWorldHour).toBe(expected);
+  });
+
+  it.each(['24', '-1', '23h', 'night'])('SOMNIO_DEV_WORLD_HOUR=%j throws invalidDevWorldHour', (raw) => {
+    expect(kindOf(() => resolveServerConfiguration({ SOMNIO_DEV_DEFAULTS: '1', SOMNIO_DEV_WORLD_HOUR: raw }))).toBe('invalidDevWorldHour');
+  });
+
+  it('SOMNIO_DEV_WORLD_HOUR without dev defaults throws invalidDevWorldHour', () => {
+    expect(kindOf(() => resolveServerConfiguration({ SOMNIO_ADMIN_TOKEN: 'secret', SOMNIO_SECTORS_DIR: '/srv/maps', SOMNIO_DEV_WORLD_HOUR: '23' }))).toBe(
+      'invalidDevWorldHour',
+    );
+  });
 });

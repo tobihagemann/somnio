@@ -1325,14 +1325,14 @@ describe('the world clock', () => {
    * From wall time, not from the frames it was ticked: a hidden tab gets no frames, and a clock
    * that only advanced with them would come back as far behind as the tab was away.
    */
-  it('runs forward at four world seconds a second of wall time, however few frames it gets', () => {
+  it('runs forward at twenty-four world seconds a second of wall time, however few frames it gets', () => {
     let nowMs = 1000;
     const scene = makeScene(emptyAssets(), () => nowMs);
     scene.addSector(sector());
     scene.setClock(at(7));
 
-    // Fifteen minutes of wall time is one world hour.
-    nowMs += 15 * 60 * 1000;
+    // Two and a half minutes of wall time is one world hour.
+    nowMs += 150 * 1000;
     scene.tick(0.016);
 
     expect(sun(scene).intensity).toBeCloseTo(sunState(8, undefined).sunIntensity, 9);

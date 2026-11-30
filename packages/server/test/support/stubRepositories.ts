@@ -1,4 +1,4 @@
-import { BOOT_DEFAULT_WORLD_SECONDS, NO_QUESTS } from '@somnio/core';
+import { NO_QUESTS } from '@somnio/core';
 import type { Account, Character, Inventory, People, QuestLog } from '@somnio/core';
 import type {
   AccountRepository,
@@ -9,7 +9,6 @@ import type {
   ResolvedSession,
   RevokedSessions,
   SessionRepository,
-  WorldClockRepository,
 } from '@somnio/data';
 
 /**
@@ -85,16 +84,6 @@ export class StubItemRepository implements ItemRepository {
 export class StubQuestRepository implements QuestRepository {
   load(): Promise<QuestLog> {
     return Promise.resolve(NO_QUESTS);
-  }
-}
-
-export class StubWorldClockRepository implements WorldClockRepository {
-  load(): Promise<number> {
-    return Promise.resolve(BOOT_DEFAULT_WORLD_SECONDS);
-  }
-
-  save(): Promise<void> {
-    return Promise.resolve();
   }
 }
 

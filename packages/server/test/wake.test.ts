@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OUTDOOR_SPACE_ID, headingFromCardinal } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, headingFromCardinal, worldSecondsAtWallTime } from '@somnio/core';
 import type { Character, Point, Sector } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
@@ -8,9 +8,9 @@ import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { energy } from './support/combat.ts';
 import { collectMessages } from './support/frames.ts';
 import { attachPlayer, makeDoor, makeNPC, makeSector } from './support/sectorFactory.ts';
-import { makeStubConnectionDependencies } from './support/stubDependencies.ts';
+import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 
-const WORLD_SECONDS = 123_456.5;
+const WORLD_SECONDS = worldSecondsAtWallTime(NOON_WALL_MS);
 const JOIN_FRAMES = 8;
 const FELL_AT: Point = { x: 10, z: 9.7 };
 const FALLEN: Partial<Character> = { people: 'sopors', energy: energy({ healthCurrent: 0, balanceCurrent: 3, spiritCurrent: 60 }) };
@@ -27,7 +27,7 @@ function world(inn: Partial<Sector> = { spawn: INN_SPAWN }): Sector[] {
 }
 
 function attached(character: Partial<Character>, sectors = world()) {
-  const dependencies = makeStubConnectionDependencies({ sectors, initialWorldSeconds: WORLD_SECONDS });
+  const dependencies = makeStubConnectionDependencies({ sectors });
   const connection = new ConnectionActor(dependencies);
   const { entityId } = attachPlayer(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, FELL_AT, 'dreamer', {
     outbox: connection.outbox,

@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  NO_LUCIDITY,
-  NO_QUESTS,
-  OUTDOOR_SPACE_ID,
-  boardTurnsAt,
-  bountyIdOf,
-  doorOpenAt,
-  isWardrobeBase,
-  monsterKind,
-  parseModelRegistry,
-  resolveDoor,
-} from '@somnio/core';
+import { NO_LUCIDITY, NO_QUESTS, OUTDOOR_SPACE_ID, boardTurnsAt, bountyIdOf, isWardrobeBase, monsterKind, parseModelRegistry, resolveDoor } from '@somnio/core';
 import type {
   BaseItemId,
   Bounty,
@@ -644,13 +633,12 @@ describe('a quest', () => {
     expect(progressOf(world.space, alice.entityId, 'newcomer-errand')).toEqual([1, 1, 1, 1, 0]);
   });
 
-  it("counts standing at the Mystics' tower door on the committed square by day, while the door stays shut", () => {
+  it("counts standing at the Mystics' tower door on the committed square", () => {
     const world = loadWorld(loadSectorCache(DEV_SECTORS_DIRECTORY), registryJSON);
     const square = world.spaces.get(OUTDOOR_SPACE_ID)!.sectors.find((sector) => sector.name === 'EdariaSquare')!;
     const door = square.doors.find((candidate) => candidate.placement === 'building-tower-1')!;
     const { arrival } = resolveDoor(square, door, parseModelRegistry(registryJSON))!;
     const noon = 12 * 60 * 60;
-    expect(doorOpenAt(door, noon)).toBe(false);
     const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID);
     const alice = attachPlayer(space, { x: arrival.x, z: arrival.z + 4 }, 'alice', {
       worldSeconds: noon,

@@ -220,8 +220,8 @@ describe('the character card', () => {
       // A people this client does not know is named nowhere.
       rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'EdariaInn', selfId: 'ida', people: 'somnia', worldSeconds: 3600 } });
       expect(rig.controller.selfPeople).toBeUndefined();
-      // Four world seconds to each wall second: a world minute every 15 s.
-      expect(rig.controller.worldSecondsAt(16_000)).toBe(3660);
+      // Twenty-four world seconds to each wall second: a world hour every 150 s.
+      expect(rig.controller.worldSecondsAt(151_000)).toBe(7200);
     } finally {
       now.mockRestore();
     }

@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 it("checkpointAll persists every logged-in player's full character and inventory", async () => {
-  const dependencies = await makeDatabaseDependencies(harness.db);
+  const dependencies = makeDatabaseDependencies(harness.db);
   const name = uniqueName('checkpoint');
   const account = await new PostgresAccountRepository(harness.db).create(emailFor(name), await hashPassword(TEST_PASSWORD));
   const kit = starterInventory();

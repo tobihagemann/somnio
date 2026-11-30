@@ -57,7 +57,6 @@
     {
       "anchor": "main",
       "id": "to-edariamystictower",
-      "nightOnly": true,
       "placement": "building-tower-1",
       "target": {
         "door": "exit",

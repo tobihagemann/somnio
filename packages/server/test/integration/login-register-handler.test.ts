@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { RegisterMessage } from '@somnio/protocol';
-import { PostgresWorldClockRepository, STARTER_SECTOR } from '@somnio/data';
+import { worldSecondsAtWallTime } from '@somnio/core';
+import { STARTER_SECTOR } from '@somnio/data';
 import { ConnectionActor } from '../../src/connection/connectionActor.ts';
 import type { ConnectionDependencies } from '../../src/connection/dependencies.ts';
 import { handleLogin } from '../../src/handlers/login.ts';
@@ -10,16 +11,15 @@ import { collectMessages, loginResults, registerResults } from '../support/frame
 import { TEST_PASSWORD, emailFor, makeDatabaseDependencies, startDatabase, uniqueName } from './support/harness.ts';
 import type { DatabaseHarness } from './support/harness.ts';
 
-const SEEDED_WORLD_SECONDS = 16_000_000_000.5;
+/** A frozen wall clock, so each join's `enterSpace` carries a world clock the test can name. */
+const WALL_MS = Date.UTC(2027, 4, 9, 13, 41, 7);
 
 let harness: DatabaseHarness;
 let dependencies: ConnectionDependencies;
 
 beforeAll(async () => {
   harness = await startDatabase();
-  // A non-default clock so the per-join `enterSpace` assertion catches a regression to the boot default.
-  await new PostgresWorldClockRepository(harness.db).save(SEEDED_WORLD_SECONDS);
-  dependencies = await makeDatabaseDependencies(harness.db);
+  dependencies = makeDatabaseDependencies(harness.db, () => WALL_MS);
 });
 afterAll(async () => {
   await harness.stop();
@@ -94,21 +94,20 @@ describe('login handler over Postgres', () => {
     if (connection.state.kind === 'authenticated') dependencies.worldRouter.unregister(connection.state.accountId);
   });
 
-  it('a character joins with the seeded world clock', async () => {
+  it('a character joins with the world clock read off the wall clock', async () => {
     const name = uniqueName('joiner');
     await register(registerMessage(emailFor(name)));
     const { connection, messages } = await play(name);
-    // The service has not ticked, so the clock is exactly what the database held.
     expect(messages).toContainEqual({
       tag: 'enterSpace',
-      payload: { spaceId: STARTER_SECTOR, selfId: expect.any(String), people: 'lumina', worldSeconds: SEEDED_WORLD_SECONDS },
+      payload: { spaceId: STARTER_SECTOR, selfId: expect.any(String), people: 'lumina', worldSeconds: worldSecondsAtWallTime(WALL_MS) },
     });
     if (connection.state.kind === 'attached') dependencies.worldRouter.unregister(connection.state.accountId);
   });
 
   it('a fresh character joining EdariaLibrary streams the exact frame order', async () => {
     // A private router, so no player another case left attached adds an entity frame.
-    const own = await makeDatabaseDependencies(harness.db);
+    const own = makeDatabaseDependencies(harness.db);
     const name = uniqueName('order');
     await register(registerMessage(emailFor(name)));
     const { messages } = await play(name, own);

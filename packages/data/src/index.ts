@@ -12,4 +12,3 @@ export * from './repositories/characters.ts';
 export * from './repositories/items.ts';
 export * from './repositories/quests.ts';
 export * from './repositories/sessions.ts';
-export * from './repositories/worldClock.ts';

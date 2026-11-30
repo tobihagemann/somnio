@@ -5,7 +5,6 @@ import {
   OUTDOOR_SPACE_ID,
   SOMNIO_CONSTANTS,
   SPEECH,
-  WORLD_TIME_RATE,
   buildSpaceCollision,
   dialogLine,
   dialogStepFits,
@@ -15,9 +14,10 @@ import {
   isLegalMove,
   npcBodies,
   resolveDoor,
+  worldSecondsAtWallTime,
 } from '@somnio/core';
 import type { Point } from '@somnio/core';
-import { PostgresCharacterRepository, PostgresWorldClockRepository, STARTER_SECTOR } from '@somnio/data';
+import { PostgresCharacterRepository, STARTER_SECTOR } from '@somnio/data';
 import { CLOSE_GOING_AWAY } from '../../src/connection/connectionActor.ts';
 import { FRAME_LIMITS } from '../../src/connection/frameLimits.ts';
 import { TestClient } from '../support/liveServer.ts';
@@ -40,8 +40,9 @@ import {
 } from './support/harness.ts';
 import type { DatabaseHarness, TestServer } from './support/harness.ts';
 
-const SEEDED_WORLD_SECONDS = 20_000_000_000.25;
 const LIBUS = `npc:${STARTER_SECTOR}/libus`;
+/** The wall clock the server's world clock reads, frozen so a join's `enterSpace` carries a clock the test can name. */
+const WALL_MS = Date.UTC(2027, 2, 14, 21, 7, 33);
 
 let harness: DatabaseHarness;
 let server: TestServer;
@@ -70,8 +71,7 @@ function stepFrom(from: Point): Point {
 
 beforeAll(async () => {
   harness = await startDatabase();
-  await new PostgresWorldClockRepository(harness.db).save(SEEDED_WORLD_SECONDS);
-  server = await bootTestServer(harness.url);
+  server = await bootTestServer(harness.url, { wallNow: () => WALL_MS });
 });
 // A closed socket's server-side unregister and `leave` broadcast finish after the client's own
 // close event, so without this a test's first joiner can receive the previous test's stale
@@ -112,9 +112,7 @@ describe('gameplay end to end', () => {
     expect(selfPosition(joined)).toEqual({ x: librarySector.spawn!.x, z: librarySector.spawn!.z });
     const enter = joined.join.find((message) => message.tag === 'enterSpace')!;
     const worldSeconds = enter.tag === 'enterSpace' ? enter.payload.worldSeconds : Number.NaN;
-    // The clock was loaded from the database and has only run forward since the boot.
-    expect(worldSeconds).toBeGreaterThanOrEqual(SEEDED_WORLD_SECONDS);
-    expect(worldSeconds).toBeLessThan(SEEDED_WORLD_SECONDS + 600 * WORLD_TIME_RATE);
+    expect(worldSeconds).toBe(worldSecondsAtWallTime(WALL_MS));
     expect(joined.join.filter((message) => message.tag === 'entity').map((message) => message.tag === 'entity' && message.payload.id)).toContain(LIBUS);
     await joined.client.close();
   });

@@ -41,7 +41,7 @@
           }
         },
         {
-          "text": "The Mystics' tower stands there as well, but it opens only at night.",
+          "text": "The Mystics' tower stands there as well, where Tacita keeps her watch.",
           "when": {
             "quest": "newcomer-errand",
             "state": "held"

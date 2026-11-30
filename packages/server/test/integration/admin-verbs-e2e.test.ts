@@ -1,24 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodeAdminResponse, encodeAdminRequest } from '@somnio/protocol';
 import type { AdminRequest, AdminResponse } from '@somnio/protocol';
-import { BOOT_DEFAULT_WORLD_SECONDS } from '@somnio/core';
-import { PostgresWorldClockRepository } from '@somnio/data';
 import { CLOSE_GOING_AWAY } from '../../src/connection/connectionActor.ts';
 import { TestClient, bearer } from '../support/liveServer.ts';
 import { TEST_ADMIN_TOKEN, TEST_SERVER_VERSION, bootTestServer, joinFreshPlayer, pollUntil, startDatabase, uniqueName } from './support/harness.ts';
 import type { DatabaseHarness, TestServer } from './support/harness.ts';
 
-/** Year 500, the first day of the first month, 07:11:50: the boot default is noon of that day. */
-const SEED = BOOT_DEFAULT_WORLD_SECONDS - 5 * 3600 + 11 * 60 + 50;
+/** 2026-12-01T00:18Z, which the world clock reads as year 500, the first day of the first month, 07:12:00. */
+const WALL_MS = Date.UTC(2026, 11, 1, 0, 18);
 
 let harness: DatabaseHarness;
 let server: TestServer;
 
 beforeAll(async () => {
   harness = await startDatabase();
-  await new PostgresWorldClockRepository(harness.db).save(SEED);
-  // A one-minute tick keeps the seeded readout stable for the formatting case.
-  server = await bootTestServer(harness.url, { worldClockIntervalMs: 60_000 });
+  // A single-digit hour, so the formatting case sees it zero-padded.
+  server = await bootTestServer(harness.url, { wallNow: () => WALL_MS });
 });
 afterAll(async () => {
   await server.stop();
@@ -48,25 +45,35 @@ describe('admin verbs end to end', () => {
 
   it('time returns the live world clock formatted Y;M;D;HH;MM;SS', async () => {
     const client = await admin();
-    expect(await ask(client, { tag: 'time' })).toEqual({ tag: 'worldClock', payload: '500;1;1;07;11;50' });
+    expect(await ask(client, { tag: 'time' })).toEqual({ tag: 'worldClock', payload: '500;1;1;07;12;00' });
     await client.close();
   });
 
-  it('time reflects a ticking world clock under a fast interval', async () => {
-    const local = await startDatabase();
-    await new PostgresWorldClockRepository(local.db).save(SEED);
-    const fast = await bootTestServer(local.url, { worldClockIntervalMs: 5 });
+  it('time reads the wall clock as it runs', async () => {
+    const wall = { ms: WALL_MS };
+    const running = await bootTestServer(harness.url, { wallNow: () => wall.ms });
     try {
-      const client = await TestClient.open(fast.adminUrl, bearer(TEST_ADMIN_TOKEN));
-      const advanced = await pollUntil(async () => {
-        const response = await ask(client, { tag: 'time' });
-        return response.tag === 'worldClock' && response.payload !== '500;1;1;07;11;50' ? response.payload : undefined;
-      });
-      expect(advanced.startsWith('500;1;1;07;')).toBe(true);
+      const client = await TestClient.open(running.adminUrl, bearer(TEST_ADMIN_TOKEN));
+      wall.ms += 150_000;
+      expect(await ask(client, { tag: 'time' })).toEqual({ tag: 'worldClock', payload: '500;1;1;08;12;00' });
       await client.close();
     } finally {
-      await fast.stop();
-      await local.stop();
+      await running.stop();
+    }
+  });
+
+  it('time reads the hour SOMNIO_DEV_WORLD_HOUR stages at boot', async () => {
+    // Half past the hour reads noon, so staging 23:00 shifts the clock eleven hours.
+    const staged = await bootTestServer(harness.url, {
+      env: { SOMNIO_DEV_DEFAULTS: '1', SOMNIO_DEV_WORLD_HOUR: '23' },
+      wallNow: () => Date.UTC(2026, 11, 1, 0, 30),
+    });
+    try {
+      const client = await TestClient.open(staged.adminUrl, bearer(TEST_ADMIN_TOKEN));
+      expect(await ask(client, { tag: 'time' })).toEqual({ tag: 'worldClock', payload: '500;1;1;23;00;00' });
+      await client.close();
+    } finally {
+      await staged.stop();
     }
   });
 

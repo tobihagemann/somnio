@@ -104,7 +104,7 @@ describe('the committed scripts', () => {
     offer: 'New here? I have an errand for you that will show you the town.',
     mercus: 'Call on Mercus first. His shop is on the square, and the bounty board stands there too.',
     masters: 'Then meet the masters. Pugnax and Sana keep their halls on the square.',
-    tower: "The Mystics' tower stands there as well, but it opens only at night.",
+    tower: "The Mystics' tower stands there as well, where Tacita keeps her watch.",
     done: 'You know your way about now, $name. The masters will teach you the rest.',
     running: 'And running is forbidden in here!',
   };

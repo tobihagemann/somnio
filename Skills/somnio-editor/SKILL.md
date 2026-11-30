@@ -139,8 +139,9 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   placement; read it from the saved file's `fixtures`.
 - A door's inspector carries an `Opens only at night` checkbox under its target pickers, which sets `nightOnly: true`
   on the door; unticked, the key is left out of the file. The game opens such a door from 22:00
-  to 06:00 world time. Set it on the outer door of a pair only, as on the tower's
-  `to-edariamystictower` in `EdariaSquare`, so no dreamer is shut in.
+  to 06:00 world time. Set it on the outer door of a pair only, so no dreamer is shut in. No
+  committed door may carry it, so every master is reachable at any hour: `sector-goldens.test.ts`
+  fails on one that does. Use it in a scratch sector directory.
 - A monster spawn's inspector carries `Elite chance` under `Max alive`: the chance, clamped to
   0 to 1 and rounded to hundredths, that a monster it spawns is an elite. At 0 the key is left
   out of the file. A spawn of the Necromancer's kind spawns a boss whatever it says. The spawn's

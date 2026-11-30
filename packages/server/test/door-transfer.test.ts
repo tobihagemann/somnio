@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, headingFromCardinal, monsterKind } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, headingFromCardinal, monsterKind, worldSecondsAtWallTime } from '@somnio/core';
 import type { Character, Point, Sector } from '@somnio/core';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import { TRANSFER_LOST, handleUseDoor } from '../src/handlers/gameplay.ts';
@@ -8,10 +8,10 @@ import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { MOONSTONE, characterOf, energyOf, engage, face, lucidity, payloads, wearing, wounded } from './support/combat.ts';
 import { collectMessages } from './support/frames.ts';
 import { attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
-import { makeStubConnectionDependencies } from './support/stubDependencies.ts';
+import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 import { StubCharacterRepository } from './support/stubRepositories.ts';
 
-const WORLD_SECONDS = 123_456.5;
+const WORLD_SECONDS = worldSecondsAtWallTime(NOON_WALL_MS);
 /** The first join of a player alone in a one-sector view: `enterSpace`, `sector`, `entity`, `inventory`, `energy`, `lucidity`, `cooldowns`. */
 const JOIN_FRAMES = 8;
 /** Not the fresh character's default, so a join that dropped the character's people would show. */
@@ -30,14 +30,14 @@ function attachedAt(
   at: Point,
   characters = new StubCharacterRepository(),
   character: Partial<Character> = {},
-  worldSeconds = WORLD_SECONDS,
+  wallMs = NOON_WALL_MS,
   now?: () => number,
 ) {
-  const dependencies = makeStubConnectionDependencies({ sectors, characters, initialWorldSeconds: worldSeconds, now });
+  const dependencies = makeStubConnectionDependencies({ sectors, characters, wallNow: () => wallMs, now });
   const connection = new ConnectionActor(dependencies);
   const { entityId } = attachPlayer(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, at, 'walker', {
     outbox: connection.outbox,
-    worldSeconds,
+    worldSeconds: worldSecondsAtWallTime(wallMs),
     character: { people: PEOPLE, ...character },
   });
   connection.markAttached(entityId, OUTDOOR_SPACE_ID, crypto.randomUUID());
@@ -88,7 +88,7 @@ describe('handleUseDoor', () => {
   ])('%s a door that opens only at night', async (_label, hour, outcome) => {
     const [square, hall] = town();
     const nightOnly = { ...square!, doors: square!.doors.map((door) => ({ ...door, nightOnly: true as const })) };
-    const w = attachedAt([nightOnly, hall!], { x: 10, z: 9.7 }, undefined, {}, 400 * 86_400 + hour * 3600);
+    const w = attachedAt([nightOnly, hall!], { x: 10, z: 9.7 }, undefined, {}, Date.UTC(2026, 11, 1) + hour * 150_000);
     expect(w.useDoor('Town', 'inside')).toEqual(outcome);
     if (outcome === undefined) {
       expect((await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES)).toEqual([{ tag: 'doorRefused', payload: { sector: 'Town', doorId: 'inside' } }]);
@@ -248,7 +248,7 @@ describe('handleUseDoor', () => {
     /** Town and Hall on one clock the test advances, with the walker attached at `at` in Town. */
     function onOneClock(sectors: Sector[], at: Point) {
       const clock = { ms: 0 };
-      const w = attachedAt(sectors, at, new StubCharacterRepository(), {}, WORLD_SECONDS, () => clock.ms);
+      const w = attachedAt(sectors, at, new StubCharacterRepository(), {}, NOON_WALL_MS, () => clock.ms);
       return { clock, ...w, town: w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, hall: w.dependencies.worldRouter.space('Hall')! };
     }
 

@@ -7,7 +7,6 @@ import {
   PostgresItemRepository,
   PostgresQuestRepository,
   PostgresSessionRepository,
-  PostgresWorldClockRepository,
   assertQueryable,
   createDatabase,
   migrateToLatest,
@@ -42,7 +41,8 @@ export interface BootOptions {
   /** Overrides the configured port; `0` binds an ephemeral one. */
   port?: number;
   serverVersion?: string;
-  worldClockIntervalMs?: number;
+  /** The epoch wall clock the world clock and every space's bounty board read. */
+  wallNow?: () => number;
   simulationIntervalMs?: number;
   checkpointIntervalMs?: number;
   loginDeadlineMs?: number;
@@ -61,7 +61,7 @@ export interface BootedServer {
 
 /**
  * The whole boot, in order: config → database → readiness → migrations → sectors → world →
- * router → synchronous world-clock preload → listen → services.
+ * router → world clock → listen → services.
  */
 export async function bootServer(env: Record<string, string | undefined>, options: BootOptions): Promise<BootedServer> {
   const logging = options.logging;
@@ -100,18 +100,15 @@ export async function bootServer(env: Record<string, string | undefined>, option
   const characters = new PostgresCharacterRepository(db);
   const items = new PostgresItemRepository(db);
   const quests = new PostgresQuestRepository(db);
-  const worldClocks = new PostgresWorldClockRepository(db);
   const sessions = new PostgresSessionRepository(db);
 
   let worldRouter: WorldRouter;
-  let worldClock: WorldClockService;
   try {
-    worldRouter = WorldRouter.create(world, characters, logging.gameplayLogger('world'), logging.gameplayLogger('space'));
-    // Pre-loaded synchronously so a login in the first tick sees the persisted clock, not the default.
-    worldClock = new WorldClockService(worldClocks, await worldClocks.load(), logging.gameplayLogger('worldclock'), options.worldClockIntervalMs);
+    worldRouter = WorldRouter.create(world, characters, logging.gameplayLogger('world'), logging.gameplayLogger('space'), undefined, options.wallNow);
   } catch (error) {
     return failStartup(error);
   }
+  const worldClock = new WorldClockService(configuration.devWorldHour, options.wallNow);
 
   const preloginLogger = logging.gameplayLogger('prelogin');
   const connectionLogger = logging.gameplayLogger('connection');
@@ -189,10 +186,8 @@ export async function bootServer(env: Record<string, string | undefined>, option
   );
   const simulation = new SimulationService(worldRouter, options.simulationIntervalMs);
   const simulationControl = new AbortController();
-  const worldClockControl = new AbortController();
   const checkpointControl = new AbortController();
   const simulationRun = simulation.run(simulationControl.signal);
-  const worldClockRun = worldClock.run(worldClockControl.signal);
   const checkpointRun = checkpoint.run(checkpointControl.signal);
   // Through the gameplay logger, so the record is in the gameplay log an operator reads over `/admin`.
   if (configuration.preloginLimit === 'off' && !configuration.devDefaults) {
@@ -206,15 +201,11 @@ export async function bootServer(env: Record<string, string | undefined>, option
     worldRouter,
     worldClock,
     dependencies,
-    // The simulation stops first so no in-flight pass contends with the drain; the world clock saves;
-    // the checkpointer stops; the router drains every connection; then the server and the pool.
+    // The simulation stops first so no in-flight pass contends with the drain.
     shutdown: async () => {
       simulationControl.abort();
       await simulationRun;
       lifecycle.debug('shutdown: simulation stopped');
-      worldClockControl.abort();
-      await worldClockRun;
-      lifecycle.debug('shutdown: world clock saved');
       checkpointControl.abort();
       await checkpointRun;
       lifecycle.debug('shutdown: checkpointer stopped');

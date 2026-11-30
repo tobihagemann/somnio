@@ -248,10 +248,10 @@ describe('the committed world', () => {
     expect(unpaired).toEqual([]);
   });
 
-  /** Only the night shuts a door, and only from outside: a dreamer inside a room it shuts can always leave. */
-  it('shuts only the tower from outside by day, and never a door out of a room', () => {
+  /** No committed door shuts by day, so every master is reachable at any hour. */
+  it('shuts no door by day', () => {
     const nightOnly = sectors.flatMap((sector) => sector.doors.filter((door) => door.nightOnly === true).map((door) => `${sector.name}/${door.id}`));
-    expect(nightOnly).toEqual(['EdariaSquare/to-edariamystictower']);
+    expect(nightOnly).toEqual([]);
   });
 
   it('tiles the outdoor lands round the town so their openings meet its gates', () => {

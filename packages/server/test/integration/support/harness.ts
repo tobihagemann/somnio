@@ -9,7 +9,6 @@ import {
   PostgresItemRepository,
   PostgresQuestRepository,
   PostgresSessionRepository,
-  PostgresWorldClockRepository,
 } from '@somnio/data';
 import type { SomnioDatabase } from '@somnio/data';
 import { holdLock, startDatabase } from '../../../../data/test/integration/support/harness.ts';
@@ -29,6 +28,7 @@ import { WorldRouter } from '../../../src/world/worldRouter.ts';
 import { chooseOnCard, emailFor, loginToCard } from '../../support/characterCard.ts';
 import { TestClient } from '../../support/liveServer.ts';
 import { testLogger } from '../../support/logger.ts';
+import { NOON_WALL_MS } from '../../support/stubDependencies.ts';
 import { tempLogging } from '../../support/tempLogging.ts';
 import type { TempLogging } from '../../support/tempLogging.ts';
 
@@ -50,7 +50,8 @@ export interface TestServer {
 
 /**
  * The production boot over the fixture sectors and a throwaway database, on an ephemeral port.
- * `env` is merged over the environment built here.
+ * `env` is merged over the environment built here. The world clock and the bounty board's day read
+ * a wall clock frozen at `NOON_WALL_MS` unless `wallNow` is given.
  */
 export async function bootTestServer(
   databaseUrl: string,
@@ -67,7 +68,7 @@ export async function bootTestServer(
       SOMNIO_HTTP_HOST: '127.0.0.1',
       ...env,
     },
-    { ...boot, logging, port: 0, serverVersion: options.serverVersion ?? TEST_SERVER_VERSION },
+    { wallNow: () => NOON_WALL_MS, ...boot, logging, port: 0, serverVersion: options.serverVersion ?? TEST_SERVER_VERSION },
   );
   return {
     server,
@@ -82,12 +83,14 @@ export async function bootTestServer(
   };
 }
 
-/** Real repositories over `db` plus a router over the fixture world, for handler-level suites. */
-export async function makeDatabaseDependencies(db: SomnioDatabase): Promise<ConnectionDependencies> {
+/**
+ * Real repositories over `db` plus a router over the fixture world, for handler-level suites. The
+ * world clock and the bounty board's day read `wallNow`, frozen at `NOON_WALL_MS` unless given.
+ */
+export function makeDatabaseDependencies(db: SomnioDatabase, wallNow: () => number = () => NOON_WALL_MS): ConnectionDependencies {
   const logger = testLogger();
   const characters = new PostgresCharacterRepository(db);
-  const worldClocks = new PostgresWorldClockRepository(db);
-  const worldRouter = WorldRouter.create(fixtureWorld(), characters, logger);
+  const worldRouter = WorldRouter.create(fixtureWorld(), characters, logger, logger, undefined, wallNow);
   return {
     accounts: new PostgresAccountRepository(db),
     characters,
@@ -95,7 +98,7 @@ export async function makeDatabaseDependencies(db: SomnioDatabase): Promise<Conn
     quests: new PostgresQuestRepository(db),
     sessions: new PostgresSessionRepository(db),
     worldRouter,
-    worldClock: new WorldClockService(worldClocks, await worldClocks.load(), logger),
+    worldClock: new WorldClockService(undefined, wallNow),
     attemptLimiter: new AttemptLimiter({ enabled: false, logger, budgets: PRELOGIN_BUDGETS }),
     accountLimiter: new AttemptLimiter({ enabled: false, logger, budgets: PRELOGIN_BUDGETS }),
     frameLimiter: new AttemptLimiter({ enabled: false, logger, budgets: FRAME_BUDGETS }),

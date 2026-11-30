@@ -69,11 +69,6 @@ export interface CharacterQuestsTable {
   definition: ColumnType<unknown, string | null, string | null>;
 }
 
-export interface WorldClockTable {
-  id: Generated<boolean>;
-  world_seconds: number;
-}
-
 export interface SessionsTable {
   token_digest: string;
   account_id: string;
@@ -87,6 +82,5 @@ export interface Database {
   character_ranks: CharacterRanksTable;
   items: ItemsTable;
   character_quests: CharacterQuestsTable;
-  world_clock: WorldClockTable;
   sessions: SessionsTable;
 }

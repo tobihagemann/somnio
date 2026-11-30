@@ -107,12 +107,12 @@ describe('players / time', () => {
 
   it('time formats the wire payload as Y;M;D;HH;MM;SS', () => {
     const deps = dependencies({
-      // Year 1, the first day of the first month, 00:05:07.
-      initialWorldSeconds: 336 * 24 * 60 * 60 + 5 * 60 + 7,
+      // 13 s past 2026-12-01T00:00Z reads year 500, the first day of the first month, 00:05:12.
+      wallNow: () => Date.UTC(2026, 11, 1, 0, 0, 13),
     });
     expect(dispatchAdminRequest({ tag: 'time' }, deps)).toEqual({
       tag: 'worldClock',
-      payload: '1;1;1;00;05;07',
+      payload: '500;1;1;00;05;12',
     });
   });
 });
