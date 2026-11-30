@@ -1,6 +1,7 @@
 /**
  * Bakes a dressed dreamer into one skinned mesh that draws with one material shared by every
- * dreamer, so a dressed body costs a draw call and its shadow's however many pieces it wears. Each
+ * dreamer, so a dressed body costs a draw call and one in each shadow map that reaches it, however
+ * many pieces it wears. Each
  * of the body's region meshes and each worn piece is prepared on its own (`preparePiece`): moved into
  * the body's bind space, its joints mapped to the body's by name, its materials folded into a texture layer
  * and a vertex colour. The prepared parts are then joined (`bakeOutfit`). Every base-colour image

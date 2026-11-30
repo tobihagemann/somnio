@@ -976,7 +976,7 @@ export class AppShell {
     const scene = this.scene;
     if (scene === undefined) return;
     this.renderer = createWorldRenderer(this.canvas);
-    // Counted over the whole frame, the portraits' renders with the world's.
+    // Counted over the whole frame, the sun's capture and the portraits' renders with the world's.
     this.renderer.info.autoReset = false;
     this.bubbleContext = this.bubbleCanvas.getContext('2d');
     this.bubbleScratchContext = this.bubbleScratch.getContext('2d');
@@ -1144,6 +1144,7 @@ export class AppShell {
     if (this.controller.loadingCovered !== this.loadingCover.shown || this.hud.shown !== this.hudShown) this.render();
     const scene = lap();
     if (this.scene !== undefined && this.renderer !== undefined) {
+      this.scene.drawSunSnapshots(this.renderer);
       this.renderer.render(this.scene.scene, this.scene.camera);
       const world = lap();
       this.scene.setPortraitSubject('own', this.controller.selfId);

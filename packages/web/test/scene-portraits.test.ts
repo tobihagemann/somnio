@@ -198,8 +198,9 @@ describe('portrait layers', () => {
   it("lights every portrait with the world's own lights, and nothing else of the world", () => {
     const scene = makeScene();
     const lights: THREE.Light[] = [];
+    // The world's lights are those its camera sees; the sun's capture light lights nothing.
     scene.scene.traverse((object) => {
-      if ((object as THREE.Light).isLight) lights.push(object as THREE.Light);
+      if ((object as THREE.Light).isLight && object.layers.isEnabled(0)) lights.push(object as THREE.Light);
     });
     expect(lights.length).toBeGreaterThan(0);
     for (const layer of Object.values(PORTRAIT_LAYERS)) expect(lights.every((light) => light.layers.isEnabled(layer))).toBe(true);

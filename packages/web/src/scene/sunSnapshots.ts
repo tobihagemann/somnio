@@ -1,0 +1,380 @@
+import * as THREE from 'three';
+import { WORLD_TIME_RATE } from '@somnio/core';
+import { SUN_SHADOW } from './dayNightSun';
+
+// The shadow layers, past the portraits' 1 to 3. Every mesh of the world keeps layer 0, so the world's
+// camera still draws it, and these layers say which shadow passes draw it too. Only the merge casters
+// and the capture light leave layer 0, since no camera of the world may draw them.
+
+/** The moving casters, drawn into both suns' maps every frame. */
+export const MOVING_SHADOW_LAYER = 5;
+/**
+ * The static casters, split in two halves so a snapshot can be captured over two frames, neither
+ * drawing more than half of them.
+ */
+export const STATIC_SHADOW_LAYERS = [4, 9] as const;
+/** Each sun's merge caster, which only that sun's shadow camera draws. */
+const MERGE_LAYERS = [6, 7] as const;
+/** The capture light, which only the capture camera sees, so no other render collects it. */
+const CAPTURE_LAYER = 8;
+/** The merge caster that brings a capture's first half into its second. */
+const CAPTURE_MERGE_LAYER = 10;
+
+/** One snapshot of the static casters: the sun's direction it was taken from, the box's centre, and the static content as it stood. */
+export interface SnapshotKey {
+  direction: THREE.Vector3;
+  centre: THREE.Vector3;
+  version: number;
+}
+
+/** The world times of the two snapshots either side of `worldSeconds`, and how far it lies from the first toward the second. */
+export function snapshotTimes(worldSeconds: number): { earlier: number; later: number; fade: number } {
+  const index = Math.floor(worldSeconds / SUN_SHADOW.snapshotSeconds);
+  const earlier = index * SUN_SHADOW.snapshotSeconds;
+  return { earlier, later: earlier + SUN_SHADOW.snapshotSeconds, fade: (worldSeconds - earlier) / SUN_SHADOW.snapshotSeconds };
+}
+
+/** The box's centre for a focus: the focus to the nearest whole step on every axis. */
+export function snapshotCentre(focus: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+  const step = SUN_SHADOW.recentreStep;
+  return out.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step);
+}
+
+/** Whether a snapshot was taken from where another is wanted, whatever the static casters held. */
+function sameView(a: SnapshotKey | undefined, b: SnapshotKey): boolean {
+  return a !== undefined && a.direction.equals(b.direction) && a.centre.equals(b.centre);
+}
+
+function sameSnapshot(a: SnapshotKey | undefined, b: SnapshotKey): boolean {
+  return sameView(a, b) && a!.version === b.version;
+}
+
+/**
+ * What to do this frame to bring the held snapshots to the wanted ones. The two swap when the later one
+ * held was taken from where the earlier one is wanted and the earlier one held was not, as at each
+ * snapshot's tick. Then the one that differs is captured. When both differ, the one whose static casters
+ * are older goes first, so while they change every frame, as while a sector builds, the two take turns.
+ */
+export function nextCapture(
+  held: readonly [SnapshotKey | undefined, SnapshotKey | undefined],
+  wanted: readonly [SnapshotKey, SnapshotKey],
+): { swap: boolean; capture: 0 | 1 | undefined } {
+  const swap = !sameView(held[0], wanted[0]) && sameView(held[1], wanted[0]);
+  const [first, second] = swap ? [held[1], held[0]] : held;
+  const stale = [!sameSnapshot(first, wanted[0]), !sameSnapshot(second, wanted[1])];
+  if (stale[0] && stale[1]) return { swap, capture: (second?.version ?? -1) < (first?.version ?? -1) ? 1 : 0 };
+  if (stale[0]) return { swap, capture: 0 };
+  if (stale[1]) return { swap, capture: 1 };
+  return { swap, capture: undefined };
+}
+
+/**
+ * Whether the world clock outruns the snapshots, so the sun follows it (`SunSnapshots.follow`). A clock
+ * running faster than twice the world's own pace does, as the splash's time-lapse does however its
+ * frames are paced. So does one gap of a whole snapshot's span, as a long hide, since every snapshot is
+ * then stale. `worldStep` is how far the clock moved between two frames and `realSeconds` how long
+ * passed between them, so a pause, which the clock runs through at the world's pace, is no fast clock.
+ */
+export function outrunsSnapshots(worldStep: number, realSeconds: number): boolean {
+  return worldStep >= SUN_SHADOW.snapshotSeconds || worldStep > 2 * WORLD_TIME_RATE * realSeconds;
+}
+
+/** A shadow map's target: a 16-bit depth texture behind a one-byte colour attachment it never reads. */
+function shadowTarget(compared: boolean): THREE.WebGLRenderTarget {
+  const target = new THREE.WebGLRenderTarget(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize, { format: THREE.RedFormat });
+  const depth = new THREE.DepthTexture(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize, THREE.UnsignedShortType);
+  depth.format = THREE.DepthFormat;
+  // A sun's map is compared in hardware, as three's own PCF map is. A snapshot is read as plain depth by its merge caster.
+  depth.compareFunction = compared ? THREE.LessEqualCompare : null;
+  depth.minFilter = depth.magFilter = compared ? THREE.LinearFilter : THREE.NearestFilter;
+  target.depthTexture = depth;
+  return target;
+}
+
+function shadowLight(): THREE.DirectionalLight {
+  const light = new THREE.DirectionalLight(0xffffff, 0);
+  light.castShadow = true;
+  light.shadow.mapSize.set(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize);
+  light.shadow.normalBias = SUN_SHADOW.normalBias;
+  const camera = light.shadow.camera;
+  camera.near = SUN_SHADOW.near;
+  camera.far = SUN_SHADOW.far;
+  camera.left = camera.bottom = -SUN_SHADOW.orthographicScale;
+  camera.right = camera.top = SUN_SHADOW.orthographicScale;
+  camera.updateProjectionMatrix();
+  return light;
+}
+
+/**
+ * A caster over the whole map that writes a snapshot's depth into it, so the bodies drawn each frame
+ * and the static casters, captured only now and then, meet in one map and filter as one. It is on its
+ * own layer, off layer 0, so only the shadow pass meant to draw it does.
+ */
+function mergeCaster(layer: number): { mesh: THREE.Mesh; snapshot: THREE.IUniform<THREE.Texture | null> } {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const snapshot: THREE.IUniform<THREE.Texture | null> = { value: null };
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  mesh.customDepthMaterial = new THREE.ShaderMaterial({
+    uniforms: { snapshot },
+    vertexShader: 'varying vec2 vUv;\nvoid main() {\n\tvUv = position.xy * 0.5 + 0.5;\n\tgl_Position = vec4( position.xy, 0.0, 1.0 );\n}',
+    // The colour no shadow reads is written all the same: on ANGLE's Metal backend a fragment shader
+    // that writes no colour writes no depth either.
+    fragmentShader:
+      'uniform sampler2D snapshot;\nvarying vec2 vUv;\nvoid main() {\n\tgl_FragDepth = texture2D( snapshot, vUv ).r;\n\tgl_FragColor = vec4( 1.0 );\n}',
+  });
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  mesh.layers.set(layer);
+  mesh.visible = false;
+  return { mesh, snapshot };
+}
+
+/**
+ * The sun as two lights fading from one snapshot of the static casters to the next, 4 real seconds
+ * apart, with the moving bodies drawn into both every frame.
+ *
+ * A map drawn every frame from a sun that turns slides every receiver across its texels, so each
+ * shadow edge flips pixels back and forth as it moves. Here the static casters are captured only
+ * at fixed directions, and each pixel changes one way between two of them as the light fades.
+ */
+export class SunSnapshots {
+  /** The earlier snapshot's sun, then the later one's. */
+  readonly suns: readonly [THREE.DirectionalLight, THREE.DirectionalLight] = [shadowLight(), shadowLight()];
+  /** The held snapshots, each the static casters' depth from its sun. */
+  private snapshots: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [shadowTarget(false), shadowTarget(false)];
+  private held: [SnapshotKey | undefined, SnapshotKey | undefined] = [undefined, undefined];
+  private wanted: [SnapshotKey, SnapshotKey] = [
+    { direction: new THREE.Vector3(0, 1, 0), centre: new THREE.Vector3(), version: 0 },
+    { direction: new THREE.Vector3(0, 1, 0), centre: new THREE.Vector3(), version: 0 },
+  ];
+  /** Counts each change to the static casters, which no snapshot taken before it holds. */
+  private version = 0;
+  /** Whether the next capture takes every snapshot that differs, as at a reveal, rather than one half of one. */
+  private atOnce = false;
+  /** Whether the first sun follows the clock alone, captured whole each frame its snapshot is stale, as while the clock outruns the snapshots (`follow`). */
+  private following = false;
+  /** The sun's whole light, which the two suns share, and how far it has faded from the first to the second. */
+  private intensity = 0;
+  private fade = 0;
+  private readonly merges = MERGE_LAYERS.map(mergeCaster);
+  /** A capture's first half, waiting for its second: the snapshot it is for, and what it was taken as. */
+  private pending: { target: THREE.WebGLRenderTarget; key: SnapshotKey } | undefined;
+  private readonly firstHalf = shadowTarget(false);
+  private readonly firstHalfMerge = mergeCaster(CAPTURE_MERGE_LAYER);
+  private readonly captureLight = shadowLight();
+  private readonly captureCamera = new THREE.OrthographicCamera();
+  private readonly captureTarget = new THREE.WebGLRenderTarget(1, 1);
+  /** The canvas whose restored context `capture` listens for. */
+  private canvas: HTMLCanvasElement | undefined;
+  /** Holds the merge casters and the capture light, which only the shadow passes see. */
+  private readonly helpers = new THREE.Group();
+  /** Scratch for `aim`. */
+  private readonly basis = new THREE.Matrix4();
+  private readonly orientation = new THREE.Quaternion();
+  private readonly inverse = new THREE.Quaternion();
+
+  constructor() {
+    this.suns.forEach((sun, index) => {
+      sun.shadow.map = shadowTarget(true);
+      sun.shadow.camera.layers.set(MOVING_SHADOW_LAYER);
+      sun.shadow.camera.layers.enable(MERGE_LAYERS[index]!);
+    });
+    this.captureLight.layers.set(CAPTURE_LAYER);
+    this.captureCamera.layers.set(CAPTURE_LAYER);
+    this.firstHalfMerge.mesh.visible = true;
+    this.firstHalfMerge.snapshot.value = this.firstHalf.depthTexture;
+    this.helpers.name = 'somnio-sun-snapshots';
+    this.helpers.add(...this.merges.map((merge) => merge.mesh), this.firstHalfMerge.mesh, this.captureLight, this.captureLight.target);
+  }
+
+  /** What the scene holds for the snapshots: the suns and their targets, and the group of the merge casters and the capture light. */
+  objects(): THREE.Object3D[] {
+    return [...this.suns.flatMap((sun) => [sun, sun.target]), this.helpers];
+  }
+
+  /**
+   * Asks for the snapshots from `earlier` and `later`, round the box centred on `centre`, and lights the
+   * suns `fade` of the way from the first to the second.
+   */
+  want(earlier: THREE.Vector3, later: THREE.Vector3, centre: THREE.Vector3, fade: number, intensity: number, color: THREE.Color): void {
+    this.following = false;
+    const [first, second] = this.wanted;
+    first.direction.copy(earlier);
+    second.direction.copy(later);
+    first.centre.copy(centre);
+    second.centre.copy(centre);
+    first.version = second.version = this.version;
+    this.intensity = intensity;
+    this.fade = fade;
+    for (const sun of this.suns) sun.color.copy(color);
+    this.aimSuns();
+  }
+
+  /**
+   * Lights the first sun alone from `direction`, for a clock that outruns the snapshots (`outrunsSnapshots`).
+   * No snapshot could be captured in halves before the next is due, and a sun sweeping that fast shows no
+   * flicker, so its snapshot is captured whole each frame it is stale. A second snapshot no longer as
+   * wanted, taken from elsewhere or before the static casters changed, is let go, so the second sun stays
+   * dark until it is captured again. One still as wanted, as at night or in a room, is kept.
+   */
+  follow(direction: THREE.Vector3, centre: THREE.Vector3, intensity: number, color: THREE.Color): void {
+    this.want(direction, direction, centre, 0, intensity, color);
+    this.following = true;
+    if (this.held[1] === undefined || sameSnapshot(this.held[1], this.wanted[1])) return;
+    this.held[1] = undefined;
+    this.aimSuns();
+  }
+
+  /**
+   * The static casters changed, so no snapshot held shows them. `atOnce` captures both on the next
+   * frame, for a change no snapshot may outlive by a frame, such as a new space revealed.
+   */
+  markDirty(atOnce = false): void {
+    this.version += 1;
+    for (const key of this.wanted) key.version = this.version;
+    this.atOnce ||= atOnce;
+  }
+
+  /**
+   * Captures half of the snapshot the suns most need, if any. The first half of the static casters goes
+   * into a map of its own. On the next frame the second goes straight into the snapshot with the first
+   * merged in, so a sun never shows a snapshot half taken. While following the clock, or after a change
+   * no frame may show, it captures whole instead what is due.
+   */
+  capture(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
+    this.watchRestore(renderer.domElement);
+    if (this.following) {
+      if (!sameSnapshot(this.held[0], this.wanted[0])) this.captureWhole(renderer, scene, 0);
+    } else {
+      const whole = this.atOnce;
+      for (;;) {
+        const { swap, capture } = nextCapture(this.held, this.wanted);
+        if (swap) {
+          this.held = [this.held[1], this.held[0]];
+          this.snapshots = [this.snapshots[1], this.snapshots[0]];
+        }
+        if (capture === undefined) {
+          this.pending = undefined;
+          break;
+        }
+        if (!whole) {
+          this.captureHalf(renderer, scene, capture);
+          break;
+        }
+        this.captureWhole(renderer, scene, capture);
+      }
+    }
+    this.atOnce = false;
+    this.aimSuns();
+  }
+
+  /** A restored context has lost every snapshot's depth, so each one due is captured again whole before the next frame shows it. */
+  private watchRestore(canvas: HTMLCanvasElement): void {
+    if (canvas === this.canvas) return;
+    this.canvas = canvas;
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.held = [undefined, undefined];
+      this.markDirty(true);
+    });
+  }
+
+  /**
+   * Captures one half of the snapshot at `index`. A first half still finishes after the static casters
+   * changed, as they do each frame while a sector builds. The snapshot then keeps the version the capture
+   * began with, so it is captured again afterwards rather than never finished.
+   */
+  private captureHalf(renderer: THREE.WebGLRenderer, scene: THREE.Scene, index: 0 | 1): void {
+    const target = this.snapshots[index];
+    const wanted = this.wanted[index];
+    const pending = this.pending;
+    if (pending?.target === target && sameView(pending.key, wanted)) {
+      this.render(renderer, scene, pending.key, target, STATIC_SHADOW_LAYERS[1], CAPTURE_MERGE_LAYER);
+      this.held[index] = pending.key;
+      this.pending = undefined;
+    } else {
+      const key = copyKey(wanted);
+      this.render(renderer, scene, key, this.firstHalf, STATIC_SHADOW_LAYERS[0]);
+      this.pending = { target, key };
+    }
+  }
+
+  /** Captures a snapshot whole on this frame, both halves of the static casters in one pass, and drops any first half waiting. */
+  private captureWhole(renderer: THREE.WebGLRenderer, scene: THREE.Scene, index: 0 | 1): void {
+    const key = copyKey(this.wanted[index]);
+    this.render(renderer, scene, key, this.snapshots[index], ...STATIC_SHADOW_LAYERS);
+    this.held[index] = key;
+    this.pending = undefined;
+  }
+
+  /** Renders only the capture light's shadow pass of `layers` into `map`. The capture camera sees nothing but that light, so the render draws no mesh and collects no other light. */
+  private render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, key: SnapshotKey, map: THREE.WebGLRenderTarget, ...layers: number[]): void {
+    this.aim(this.captureLight, key);
+    this.captureLight.shadow.map = map;
+    this.captureLight.shadow.camera.layers.disableAll();
+    for (const layer of layers) this.captureLight.shadow.camera.layers.enable(layer);
+    const target = renderer.getRenderTarget();
+    const face = renderer.getActiveCubeFace();
+    const level = renderer.getActiveMipmapLevel();
+    renderer.setRenderTarget(this.captureTarget);
+    renderer.render(scene, this.captureCamera);
+    renderer.setRenderTarget(target, face, level);
+  }
+
+  /**
+   * Points each sun from its held snapshot's direction at its centre, so its map and its matrix stay the
+   * snapshot's, and shares the light between them by the fade. While one sun stands above the other
+   * (`standing`), it carries the whole light. The box's centre is no part of standing, since a snapshot
+   * taken round another centre shows the same shadows wherever the view reaches.
+   */
+  private aimSuns(): void {
+    const first = this.standing(0);
+    const second = this.standing(1);
+    let share = this.fade;
+    if (second > first) share = 1;
+    else if (first > second) share = 0;
+    this.suns[0].intensity = this.intensity * (1 - share);
+    this.suns[1].intensity = this.intensity * share;
+    for (const index of [0, 1] as const) {
+      const key = this.held[index];
+      const merge = this.merges[index]!;
+      merge.mesh.visible = key !== undefined;
+      merge.snapshot.value = this.snapshots[index].depthTexture;
+      this.aim(this.suns[index], key ?? this.wanted[index]);
+    }
+  }
+
+  /** How a sun's snapshot stands for lighting: 2 taken from the direction it is wanted from, 1 from another, as after a long hide moved the clock on, 0 none held. */
+  private standing(index: 0 | 1): number {
+    const key = this.held[index];
+    if (key === undefined) return 0;
+    return key.direction.equals(this.wanted[index].direction) ? 2 : 1;
+  }
+
+  /**
+   * Carries a light's shadow volume to a snapshot's centre, quantized to whole texels in the light's
+   * own plane: that is where the map's grid lives, so any other rounding leaves a fractional phase
+   * that re-samples the same silhouette differently each time.
+   */
+  private aim(light: THREE.DirectionalLight, key: SnapshotKey): void {
+    const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
+    // `Matrix4.lookAt` only uses `eye - target` normalized, so the direction against the origin yields
+    // the basis `DirectionalLightShadow` builds from the light's real position.
+    this.basis.lookAt(key.direction, ORIGIN, light.up);
+    this.orientation.setFromRotationMatrix(this.basis);
+    const anchor = light.target.position.copy(key.centre).applyQuaternion(this.inverse.copy(this.orientation).invert());
+    // Only the two axes spanning the map; depth needs no snapping.
+    anchor.x = Math.round(anchor.x / texel) * texel;
+    anchor.y = Math.round(anchor.y / texel) * texel;
+    anchor.applyQuaternion(this.orientation);
+    light.target.updateMatrixWorld();
+    light.position.copy(anchor).addScaledVector(key.direction, SUN_SHADOW.distance);
+    light.updateMatrixWorld();
+  }
+}
+
+function copyKey(key: SnapshotKey): SnapshotKey {
+  return { direction: key.direction.clone(), centre: key.centre.clone(), version: key.version };
+}
+
+const ORIGIN = new THREE.Vector3();

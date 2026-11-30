@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Point } from '@somnio/core';
 import type { EditorShell } from '@/editor/editorShell';
 import { screenAtFloorPoint } from '@/editor/picking';
+import { FACING_CLEARANCE_PT, facingHandlePoint, metresPerViewportPoint } from '@/editor/drag/geometry';
+import type { DragContext } from '@/editor/drag/geometry';
+import { turnable } from '@/editor/drag/mutations';
 import { replaceChildren } from '@/ui/dom';
 import { SETTINGS, blurOnRemoval, labelled, shellWithDocument } from './helpers/editorFixture';
 
@@ -263,6 +266,78 @@ describe('selecting and dragging', () => {
     pointer(shell, 'pointerup', { x: 12, z: 12 });
     expect(shell.document.sector.placements[0]).toMatchObject({ x: 5, z: 5 });
     expect(shell.document.undoDepth).toBe(depth);
+  });
+
+  it('has the sun capture the static casters again only while a drag moves a placement or puts one back', () => {
+    const shell = withBarrel();
+    const dirty = vi.spyOn(shell.scene, 'markStaticShadowsDirty');
+    click(shell, { x: 15, z: 15 });
+    click(shell, { x: 6.5, z: 6.5 });
+    expect(shell.selection).toEqual([{ kind: 'blocker', id: 'blocker-1' }]);
+    drag(shell, { x: 6.5, z: 6.5 }, { x: 7.5, z: 7.5 });
+    drag(shell, { x: 1, z: 9 }, { x: 9, z: 1 });
+    expect(dirty).not.toHaveBeenCalled();
+
+    pointer(shell, 'pointerdown', { x: 5, z: 5 });
+    pointer(shell, 'pointermove', { x: 9, z: 9 });
+    expect(dirty).toHaveBeenCalledTimes(1);
+    // Within the same grid step the placement stays where it is.
+    pointer(shell, 'pointermove', { x: 9.1, z: 9.1 });
+    expect(dirty).toHaveBeenCalledTimes(1);
+    pointer(shell, 'pointercancel', { x: 9, z: 9 });
+    expect(dirty).toHaveBeenCalledTimes(2);
+
+    pointer(shell, 'pointerdown', { x: 5, z: 5 });
+    pointer(shell, 'pointermove', { x: 9, z: 9 });
+    pointer(shell, 'pointermove', { x: 5, z: 5 });
+    expect(dirty).toHaveBeenCalledTimes(4);
+    // Back where it stood, so putting it back moves nothing.
+    pointer(shell, 'pointerup', { x: 5, z: 5 });
+    expect(dirty).toHaveBeenCalledTimes(4);
+  });
+
+  it('turns a placement live by its facing handle, and has the sun capture it only as its heading changes', () => {
+    const shell = withBarrel();
+    click(shell, { x: 5, z: 5 });
+    const context = (shell as unknown as { dragContext(): DragContext }).dragContext();
+    const turned = turnable({ kind: 'placement', id: 'barrel-1' }, shell.document.sector, context)!;
+    const handle = facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metresPerViewportPoint(context));
+    const node = shell.scene.placementNode('Test', 'barrel-1')!;
+    const dirty = vi.spyOn(shell.scene, 'markStaticShadowsDirty');
+
+    pointer(shell, 'pointerdown', handle);
+    pointer(shell, 'pointermove', { x: 5, z: 8 });
+    expect(node.rotation.y).not.toBe(0);
+    expect(dirty).toHaveBeenCalledTimes(1);
+    pointer(shell, 'pointermove', { x: 5, z: 8.5 });
+    expect(dirty).toHaveBeenCalledTimes(1);
+    pointer(shell, 'pointercancel', { x: 5, z: 8.5 });
+    expect(node.rotation.y).toBe(0);
+    expect(dirty).toHaveBeenCalledTimes(2);
+  });
+
+  it('moves every selected placement live, and puts every one back when the drag is cancelled', () => {
+    const shell = withBarrel();
+    shell.document.mutate('Seed', (sector) => {
+      sector.placements.push({ id: 'barrel-2', modelId: 'barrel', x: 7, z: 5, yaw: 0, elevation: 0 });
+    });
+    click(shell, { x: 5, z: 5 });
+    click(shell, { x: 7, z: 5 }, { shiftKey: true });
+    const nodes = ['barrel-1', 'barrel-2'].map((id) => shell.scene.placementNode('Test', id)!);
+    const dirty = vi.spyOn(shell.scene, 'markStaticShadowsDirty');
+
+    pointer(shell, 'pointerdown', { x: 5, z: 5 });
+    pointer(shell, 'pointermove', { x: 5, z: 7 });
+    expect(nodes.map((node) => [node.position.x, node.position.z])).toEqual([
+      [5, 7],
+      [7, 7],
+    ]);
+    pointer(shell, 'pointercancel', { x: 5, z: 7 });
+    expect(nodes.map((node) => [node.position.x, node.position.z])).toEqual([
+      [5, 5],
+      [7, 5],
+    ]);
+    expect(dirty).toHaveBeenCalledTimes(2);
   });
 
   it('draws a marquee over empty ground and selects what it crosses', () => {

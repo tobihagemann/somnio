@@ -2,7 +2,7 @@
  * The day/night light: the sun, the hemisphere fill under the sky, and the backdrop past the
  * world, all read from one table by the hour.
  */
-import { DAY_END_HOUR, DAY_START_HOUR, sunIsUp } from '@somnio/core';
+import { DAY_END_HOUR, DAY_START_HOUR, WORLD_TIME_RATE, sunIsUp } from '@somnio/core';
 import { worldMovement } from './cameraRig';
 
 const DAY_NIGHT = {
@@ -25,20 +25,31 @@ const DAY_NIGHT = {
  *
  * A directional light has no position, but its *shadow* camera does, and fitting that camera to
  * the view frustum produces no shadow at all under an orthographic gameplay camera. So the volume
- * is a fixed box carried along with the camera focus instead.
- *
- * `anchorSnap` is what keeps it from swimming: the focus moves a fraction of a pixel per frame as
- * the player walks, and an unsnapped shadow camera re-rasterizes the map every frame, which reads
- * as every shadow edge crawling.
+ * is a fixed box carried along with the camera focus instead, re-centred in `recentreStep` steps so
+ * the static snapshots (`sunSnapshots.ts`) are captured again only every few metres walked.
  */
 export const SUN_SHADOW = {
   near: 1,
   far: 60,
-  /** Half-extent of the shadow camera. */
-  orthographicScale: 24,
+  /**
+   * Half-extent of the shadow camera: 3 m past the 24 m the view needs, more than the 2.83 m the focus
+   * strays from the box's centre across level ground, half a step's diagonal. The centre is stepped in
+   * height too, and unless the sun stands near overhead, part of that height lies across the map. So on a
+   * raised floor at a step's corner the focus can stray up to 3.46 m in the map's plane, and the far
+   * corner of the widest view then falls up to 0.46 m outside the box.
+   */
+  orthographicScale: 27,
   /** Distance the light is placed back along its own direction from the focus. */
   distance: 30,
-  mapSize: 2048,
+  /** Texels to a side, which with `orthographicScale` makes each 2.34 cm. */
+  mapSize: 2304,
+  /** How far apart, in metres, the box's centre stands as the focus moves. */
+  recentreStep: 4,
+  /**
+   * How far apart, in world seconds, the static snapshots are captured: 4 real seconds at a world day
+   * an hour. Between two, the sun fades from one to the next.
+   */
+  snapshotSeconds: 4 * WORLD_TIME_RATE,
   /**
    * Offsets the depth comparison along the surface normal rather than the light direction, so
    * near-grazing surfaces (every wall under a near-overhead sun) do not self-shadow into stripes.

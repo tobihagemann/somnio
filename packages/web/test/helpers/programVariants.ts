@@ -24,12 +24,12 @@ function variantOf(object: THREE.Object3D, material: THREE.Material): string {
   ].join('|');
 }
 
-/** Each mesh drawn under `root` with each of its materials. */
+/** Each mesh the world's camera draws under `root`, with each of its materials. A mesh off layer 0, as the sun's merge casters, draws only into shadow maps. */
 function drawsUnder(root: THREE.Object3D): [THREE.Object3D, THREE.Material][] {
   const draws: [THREE.Object3D, THREE.Material][] = [];
   root.traverse((object) => {
     const { material } = object as THREE.Mesh;
-    if (material === undefined) return;
+    if (material === undefined || !object.layers.isEnabled(0)) return;
     for (const each of Array.isArray(material) ? material : [material]) draws.push([object, each]);
   });
   return draws;

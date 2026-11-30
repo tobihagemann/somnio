@@ -128,7 +128,7 @@ export class EditorShell implements EditorCommandTarget {
   private dragAdditive = false;
   private dragPreview: Sector | undefined;
   /** Where the live-dragged placements' nodes stood, restored when a drag commits nothing. */
-  private liveNodes: { id: string; node: THREE.Object3D; position: THREE.Vector3; yaw: number }[] = [];
+  private liveNodes: LiveNode[] = [];
 
   constructor(options: EditorShellOptions) {
     this.container = options.container;
@@ -336,6 +336,8 @@ export class EditorShell implements EditorCommandTarget {
    * the other sectors.
    */
   private adoptDocument(): Promise<void> {
+    // A document opened or made, under any name, shows no frame without its shadows, nor one with the last document's.
+    this.scene.markStaticShadowsDirty(true);
     this.selection = [];
     this.inspector.forgetUnaddedSteps();
     this.discardGroundPolygon();
@@ -757,7 +759,7 @@ export class EditorShell implements EditorCommandTarget {
     // A commit redraws the sector wholesale; a drag that committed nothing (it came back to its
     // start, or the document refused it) must put the live-dragged nodes back where the document
     // says they are.
-    if (this.document.undoDepth === before) restoreNodes(restore);
+    if (this.document.undoDepth === before) this.restoreLiveNodes(restore);
     if (!selectionsEqual(committed, this.selection)) {
       this.select(committed);
     } else {
@@ -778,13 +780,21 @@ export class EditorShell implements EditorCommandTarget {
         if (node !== undefined) this.liveNodes.push({ id: selection.id, node, position: node.position.clone(), yaw: node.rotation.y });
       }
     }
+    let moved = false;
     for (const { id, node } of this.liveNodes) {
       const placement = byId(previewSector.placements, id);
-      if (placement === undefined) continue;
-      node.position.x = placement.x;
-      node.position.z = placement.z;
-      node.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
+      if (placement !== undefined)
+        moved = place(node, new THREE.Vector3(placement.x, node.position.y, placement.z), THREE.MathUtils.degToRad(placement.yaw)) || moved;
     }
+    // A pointer moving within one grid step moves no node, so the sun has nothing to capture again.
+    if (moved) this.scene.markStaticShadowsDirty();
+  }
+
+  /** Puts live-dragged nodes back where they stood, and has the sun capture them there again if any had moved. */
+  private restoreLiveNodes(nodes: readonly LiveNode[]): void {
+    let moved = false;
+    for (const { node, position, yaw } of nodes) moved = place(node, position, yaw) || moved;
+    if (moved) this.scene.markStaticShadowsDirty();
   }
 
   private renderMarquee(start: { x: number; y: number }, current: { x: number; y: number }): void {
@@ -814,7 +824,7 @@ export class EditorShell implements EditorCommandTarget {
    */
   private cancelDragState(): void {
     if (this.dragSession === undefined) return;
-    restoreNodes(this.liveNodes);
+    this.restoreLiveNodes(this.liveNodes);
     this.resetDragState();
   }
 
@@ -838,6 +848,7 @@ export class EditorShell implements EditorCommandTarget {
       const delta = this.lastFrameMs === undefined ? 0 : (timestamp - this.lastFrameMs) / 1000;
       this.lastFrameMs = timestamp;
       this.scene.tick(Math.min(delta, 0.1));
+      this.scene.drawSunSnapshots(renderer);
       renderer.render(this.scene.scene, this.scene.camera);
       requestAnimationFrame(step);
     };
@@ -868,9 +879,18 @@ export class EditorShell implements EditorCommandTarget {
 /** How soon a second click must follow the first to make a double-click. */
 const DOUBLE_CLICK_MS = 500;
 
-function restoreNodes(nodes: readonly { node: THREE.Object3D; position: THREE.Vector3; yaw: number }[]): void {
-  for (const { node, position, yaw } of nodes) {
-    node.position.copy(position);
-    node.rotation.y = yaw;
-  }
+/** A live-dragged placement's node, and where it stood before the drag. */
+interface LiveNode {
+  id: string;
+  node: THREE.Object3D;
+  position: THREE.Vector3;
+  yaw: number;
+}
+
+/** Stands a node at `position`, turned to `yaw`, and says whether that moved it. */
+function place(node: THREE.Object3D, position: THREE.Vector3, yaw: number): boolean {
+  if (node.position.equals(position) && node.rotation.y === yaw) return false;
+  node.position.copy(position);
+  node.rotation.y = yaw;
+  return true;
 }

@@ -91,6 +91,7 @@ import {
 } from './combatEffects';
 import type { CombatSound } from './combatEffects';
 import { SUN_SHADOW, doorLightState, sunState } from './dayNightSun';
+import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCentre, snapshotTimes } from './sunSnapshots';
 import { groundFieldKey, rasterizeGround } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
 import { GROUND_MATERIAL_IDS, GROUND_RECIPES, groundFragmentChunks, groundMaterialChannel } from './groundMaterials';
@@ -399,8 +400,8 @@ const PLACEHOLDER_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x808080, r
 /** The heights up a fixture's bounds, as shares from its foot to its top, tried in turn for a point its model is drawn at. */
 const FIXTURE_POINT_SHARES = [0.5, 0.65, 0.8, 0.35, 0.2];
 
-/** Shared zero vector for basis construction; never mutated. */
-const ORIGIN = new THREE.Vector3();
+/** Noon of the first day, for a scene with no clock. */
+const NOON_WORLD_SECONDS = 12 * 60 * 60;
 
 /** How long the body of a nightmare leaving without crumbling takes to fade out. */
 const BODY_FADE_SECONDS = 1.5;
@@ -510,18 +511,25 @@ function letGo(body: DepartingBody): void {
   body.end?.();
 }
 
+/** The sun's static layer a sector's placement casts on, alternating by index, so each half of a capture draws about half of them. */
+function staticShadowLayer(placementIndex: number): number {
+  return STATIC_SHADOW_LAYERS[placementIndex % 2]!;
+}
+
 /**
- * Enrols a subtree in shadow casting.
+ * Enrols a subtree in shadow casting, on the sun's static layer for what is captured in its
+ * snapshots or its moving layer for what is drawn into its maps every frame.
  *
  * Called per added subtree rather than once over the scene, because models resolve asynchronously
  * — a single sweep after load would miss every clone the prewarm has not produced yet, and those
  * are exactly the props whose missing shadows read as floating.
  */
-function enableShadows(root: THREE.Object3D): void {
+function enableShadows(root: THREE.Object3D, layer: number): void {
   root.traverse((object) => {
     if (!(object as THREE.Mesh).isMesh) return;
     object.castShadow = true;
     object.receiveShadow = true;
+    object.layers.enable(layer);
   });
 }
 
@@ -563,7 +571,7 @@ export class WorldScene implements WorldRenderSurface {
   private readonly assets: ModelAssets;
   private readonly registry: ModelRegistry;
   private readonly now: () => number;
-  private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
+  private readonly sun = new SunSnapshots();
   /** The sky above and the ground's bounce below, so no side of anything drops to black. */
   private readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   /**
@@ -587,8 +595,11 @@ export class WorldScene implements WorldRenderSurface {
   private litDoor = false;
   /** Holds the flames steady. */
   private readonly reducedMotion: boolean;
-  /** Retained so `repositionSun` can re-anchor the light without recomputing the day/night state. */
+  /** Where the sun stands now, which measures how far a sector's shadows reach and which a followed sun shines from. */
   private readonly sunDirection = new THREE.Vector3(0, 1, 0);
+  /** Retained so `repositionSun` can re-centre the shadows without recomputing the day/night state. */
+  private sunIntensity = 0;
+  private readonly sunColor = new THREE.Color();
   /** Holds every sector group and entity of the space on screen. */
   private spaceRoot = new THREE.Object3D();
   /** The outgoing space, parked on screen during a held swap. */
@@ -691,11 +702,14 @@ export class WorldScene implements WorldRenderSurface {
   private sceneClock = 0;
   private cameraFollowId: string | undefined;
   private focus = new THREE.Vector3();
+  /** The clock reading the sun was last asked for at. */
+  private sunReading: WorldClockReading = { worldSeconds: NOON_WORLD_SECONDS, atMs: 0 };
+  /** The reading the last frame drawn showed the sun at, `undefined` before the first. */
+  private drawnSunReading: WorldClockReading | undefined;
   /** Scratch for `repositionSun`, which runs once a frame behind the camera follow. */
-  private readonly shadowAnchor = new THREE.Vector3();
-  private readonly shadowBasis = new THREE.Matrix4();
-  private readonly shadowOrientation = new THREE.Quaternion();
-  private readonly shadowOrientationInverse = new THREE.Quaternion();
+  private readonly shadowCentre = new THREE.Vector3();
+  private readonly earlierSun = new THREE.Vector3();
+  private readonly laterSun = new THREE.Vector3();
   private zoomFactor = 1;
   /** The scale a splash shot is framed at, which outranks the zoom until the player lands. */
   private shotScale: number | undefined;
@@ -739,13 +753,12 @@ export class WorldScene implements WorldRenderSurface {
     this.aspect = aspect;
     const bounds = frustumBounds(ORTHO_RIG.defaultScale, aspect);
     this.camera = new THREE.OrthographicCamera(bounds.left, bounds.right, bounds.top, bounds.bottom, ORTHO_RIG.nearClip, ORTHO_RIG.farClip);
-    this.configureSunShadow();
     this.configureDoorSpill();
     this.loot = new LootMarkers(
       OVERLAY_ORIENTATION,
       (contents) => {
         const model = contents.kind === 'item' ? this.assets.ground(contents.baseId, contents.tier, contents.line) : this.assets.trophy(contents.monsterKind);
-        if (model !== undefined) enableShadows(model);
+        if (model !== undefined) enableShadows(model, MOVING_SHADOW_LAYER);
         return model;
       },
       () => (this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId)?.position),
@@ -778,8 +791,7 @@ export class WorldScene implements WorldRenderSurface {
     // The target's world matrix is what gives a directional or a spot light its direction, and an
     // object outside the graph never gets one updated.
     this.scene.add(
-      this.sun,
-      this.sun.target,
+      ...this.sun.objects(),
       this.fill,
       ...this.propLights,
       this.doorSpill,
@@ -789,7 +801,7 @@ export class WorldScene implements WorldRenderSurface {
       this.spaceRoot,
     );
     // The portraits draw under the world's own lights, so their light count and programs are the world's.
-    for (const light of [this.sun, this.fill, ...this.propLights, this.doorSpill]) {
+    for (const light of [...this.sun.suns, this.fill, ...this.propLights, this.doorSpill]) {
       for (const slot of PORTRAIT_SLOTS) light.layers.enable(PORTRAIT_LAYERS[slot]);
     }
     // What shows past the world's edge, tinted with the light by `relight`.
@@ -887,7 +899,7 @@ export class WorldScene implements WorldRenderSurface {
       ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
     ].filter((model) => model !== undefined);
     models.add(this.dressedBody(bakeOutfit([]), new THREE.Skeleton([new THREE.Bone()]), new THREE.Matrix4()), ...loaded);
-    enableShadows(models);
+    enableShadows(models, MOVING_SHADOW_LAYER);
     await renderer.compileAsync(models, this.camera, this.scene);
     disposeSubtree(models);
 
@@ -946,6 +958,8 @@ export class WorldScene implements WorldRenderSurface {
       disposeSubtree(this.spaceRoot);
       this.previousRoot = undefined;
       this.litBrightness = undefined;
+      // Nothing of the space before shows from here, so no frame may show its shadows either.
+      this.sun.markDirty(true);
     }
     this.sectors.clear();
     // The ground meshes go with the space root they hang in, as everything else of the space does.
@@ -998,6 +1012,8 @@ export class WorldScene implements WorldRenderSurface {
     this.previousRoot = undefined;
     this.heldBubbles = undefined;
     this.spaceRoot.visible = true;
+    // No frame may show the held space's shadows over the new one.
+    this.sun.markDirty(true);
     this.pendingPlayerReveal = false;
     // Here rather than at `enterSpace`, which would rescale the splash still on screen until now.
     this.shotScale = undefined;
@@ -1056,6 +1072,7 @@ export class WorldScene implements WorldRenderSurface {
     this.forgetMarks(drawn);
     this.sectors.delete(name);
     this.grounds.delete(name);
+    this.sun.markDirty();
     this.dirtyGrounds.delete(name);
     for (const neighbour of touching) this.dirtyGrounds.add(neighbour);
     // Called between ticks, as the draw set follows the player, so the frame it leaves in is the next tick.
@@ -2583,7 +2600,7 @@ export class WorldScene implements WorldRenderSurface {
     if (model === undefined) {
       state.modelHolder.scale.setScalar(1);
       const placeholder = entityPlaceholder(state.radius);
-      enableShadows(placeholder);
+      enableShadows(placeholder, MOVING_SHADOW_LAYER);
       state.modelHolder.add(placeholder);
       state.isPlaceholder = true;
       state.mixer = undefined;
@@ -2597,7 +2614,7 @@ export class WorldScene implements WorldRenderSurface {
     // The pack's bodies carry each hair fit as a morph target exported at full weight; the body is drawn, measured,
     // and baked bare, and a headpiece's fit is applied in its bake alone.
     for (const mesh of bodyMeshes(model)) mesh.morphTargetInfluences?.fill(0);
-    enableShadows(model);
+    enableShadows(model, MOVING_SHADOW_LAYER);
     state.modelHolder.add(model);
     const people = state.people === undefined ? undefined : peopleScale(this.registry, state.people);
     if (people === undefined) state.modelHolder.scale.setScalar(CHARACTER_SCALE);
@@ -2636,7 +2653,7 @@ export class WorldScene implements WorldRenderSurface {
       if (baseId === undefined || bone === undefined) continue;
       const prop = this.assets.hand(baseId);
       if (prop === undefined) continue;
-      enableShadows(prop);
+      enableShadows(prop, MOVING_SHADOW_LAYER);
       prop.traverse((object) => (object.userData[HELD_PROP] = true));
       bone.add(prop);
       state.heldProps[hand] = prop;
@@ -2839,6 +2856,7 @@ export class WorldScene implements WorldRenderSurface {
     mesh.customDepthMaterial = SKINNED_DEPTH_MATERIAL;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.layers.enable(MOVING_SHADOW_LAYER);
     return mesh;
   }
 
@@ -2855,8 +2873,11 @@ export class WorldScene implements WorldRenderSurface {
 
   /** Takes a drawn sector's group away, after the quest marks over its fixtures, which belong to the pool rather than to the sector. */
   private disposeSector(name: string): void {
-    this.forgetMarks(this.sectors.get(name));
-    disposeSubtree(this.sectors.get(name)?.group);
+    const drawn = this.sectors.get(name);
+    if (drawn === undefined) return;
+    this.forgetMarks(drawn);
+    disposeSubtree(drawn.group);
+    this.sun.markDirty();
   }
 
   /** Gives back the quest marks over a drawn sector's fixtures, which belong to the pool rather than to the sector. */
@@ -2880,9 +2901,10 @@ export class WorldScene implements WorldRenderSurface {
    * flicker of all the sector's flames is spread over their beats.
    */
   private buildStep(drawn: DrawnSector): void {
-    const placed = this.buildPlacement(drawn.view.placements[drawn.placements.length]!, drawn.view.kind);
+    const placed = this.buildPlacement(drawn.view.placements[drawn.placements.length]!, drawn.view.kind, staticShadowLayer(drawn.placements.length));
     drawn.placements.push(placed);
     drawn.group.add(placed.node);
+    this.sun.markDirty();
     for (const fixture of drawn.view.fixtures) {
       if (fixture.placement !== placed.placement.id) continue;
       const anchor = new THREE.Object3D();
@@ -3029,12 +3051,12 @@ export class WorldScene implements WorldRenderSurface {
    * ground-footprint centre. In a room, a model that carries a flame hangs its halo where the flame
    * burns. Outdoors it stands unlit.
    */
-  private buildPlacement(placement: Placement, kind: SectorView['kind']): PlacedModel {
+  private buildPlacement(placement: Placement, kind: SectorView['kind'], shadowLayer: number): PlacedModel {
     const rule = objectModel(this.registry, placement.modelId);
     const model = this.assets.object(placement.modelId);
     const node = new THREE.Object3D();
     node.add(model ?? placementPlaceholder(placeholderFootprint(rule)));
-    enableShadows(node);
+    enableShadows(node, shadowLayer);
     node.position.set(placement.x, placementElevation(placement, rule), placement.z);
     node.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
     const light = kind === 'interior' ? rule?.light : undefined;
@@ -3053,15 +3075,16 @@ export class WorldScene implements WorldRenderSurface {
    */
   private refreshResolvedModels(): void {
     for (const sector of this.sectors.values()) {
-      for (const placed of sector.placements) {
+      for (const [index, placed] of sector.placements.entries()) {
         if (!placed.isPlaceholder) continue;
         const model = this.assets.object(placed.placement.modelId);
         if (model === undefined) continue;
         // The placeholder owns its `BoxGeometry`, so it is disposed rather than just unparented. The halo stays.
         for (const child of [...placed.node.children]) if (child !== placed.emitter?.halo) disposeSubtree(child);
         placed.node.add(model);
-        enableShadows(model);
+        enableShadows(model, staticShadowLayer(index));
         placed.isPlaceholder = false;
+        this.sun.markDirty();
       }
     }
     this.loot.refreshModels();
@@ -3072,20 +3095,6 @@ export class WorldScene implements WorldRenderSurface {
       this.resolveEntityModel(state);
       this.refreshPortraitLayers(id, state);
     }
-  }
-
-  private configureSunShadow(): void {
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize);
-    this.sun.shadow.normalBias = SUN_SHADOW.normalBias;
-    const shadowCamera = this.sun.shadow.camera;
-    shadowCamera.near = SUN_SHADOW.near;
-    shadowCamera.far = SUN_SHADOW.far;
-    shadowCamera.left = -SUN_SHADOW.orthographicScale;
-    shadowCamera.right = SUN_SHADOW.orthographicScale;
-    shadowCamera.top = SUN_SHADOW.orthographicScale;
-    shadowCamera.bottom = -SUN_SHADOW.orthographicScale;
-    shadowCamera.updateProjectionMatrix();
   }
 
   private configureDoorSpill(): void {
@@ -3149,48 +3158,67 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Carries the sun's shadow volume with the camera focus.
-   *
-   * Both ends move together, which is the point: three.js derives a directional light's direction
-   * from `position - target.position`, so anchoring the light at the world origin while the target
-   * follows the player would swing the light angle further off the authored direction the further
-   * the player walked from the space's origin.
+   * Carries the sun's shadow volume with the camera focus, in whole re-centring steps, and asks for
+   * the snapshots either side of the world time, lit as far as it stands between them. A clock that
+   * outruns the captures has the sun follow it instead (`outrunsSnapshots`).
    */
   private repositionSun(): void {
-    // The shadow map's texel grid lives in the light's own view plane, so that is where the anchor
-    // has to be quantized. Rounding world XYZ instead leaves a fractional-texel phase on every step
-    // — 0.5 world units is 21.33 texels at this scale, and the projection into the light plane
-    // scales it again by the direction cosines — so the map re-samples the same silhouette against a
-    // different sub-texel phase each frame and the edge pixels flip. Standing still the anchor is
-    // constant and the phase is fixed, which is why it only shows while walking.
-    const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
-    // `Matrix4.lookAt` only uses `eye - target` normalized, so passing the direction against the
-    // origin yields exactly the basis `DirectionalLightShadow` will build from the real position —
-    // including its nudge for a light pointing straight down the up axis.
-    this.shadowBasis.lookAt(this.sunDirection, ORIGIN, this.sun.up);
-    this.shadowOrientation.setFromRotationMatrix(this.shadowBasis);
-    const anchor = this.shadowAnchor.copy(this.focus);
-    anchor.applyQuaternion(this.shadowOrientationInverse.copy(this.shadowOrientation).invert());
-    // Only the two axes spanning the map. Quantizing depth as well would jitter the near/far range
-    // against the geometry for no sampling benefit.
-    anchor.x = Math.round(anchor.x / texel) * texel;
-    anchor.y = Math.round(anchor.y / texel) * texel;
-    anchor.applyQuaternion(this.shadowOrientation);
+    const atMs = this.now();
+    const worldSeconds = this.worldSeconds(atMs);
+    this.sunReading = { worldSeconds, atMs };
+    const drawn = this.drawnSunReading;
+    if (drawn !== undefined && outrunsSnapshots(Math.abs(worldSeconds - drawn.worldSeconds), (atMs - drawn.atMs) / 1000)) {
+      this.sun.follow(this.sunDirection, snapshotCentre(this.focus, this.shadowCentre), this.sunIntensity, this.sunColor);
+      return;
+    }
+    const { earlier, later, fade } = snapshotTimes(worldSeconds);
+    this.sun.want(
+      this.sunAt(earlier, this.earlierSun),
+      this.sunAt(later, this.laterSun),
+      snapshotCentre(this.focus, this.shadowCentre),
+      fade,
+      this.sunIntensity,
+      this.sunColor,
+    );
+  }
 
-    this.sun.target.position.copy(anchor);
-    this.sun.target.updateMatrixWorld();
-    this.sun.position.copy(anchor).addScaledVector(this.sunDirection, SUN_SHADOW.distance);
+  /** Where the sun stands at a world time. */
+  private sunAt(worldSeconds: number, out: THREE.Vector3): THREE.Vector3 {
+    const { direction } = sunState(hourOfDay(worldSeconds), this.litBrightness);
+    return out.set(direction.x, direction.y, direction.z);
+  }
+
+  /** The world time at `atMs`, by default now; noon on a scene with no clock. */
+  private worldSeconds(atMs = this.now()): number {
+    return this.clock === undefined ? NOON_WORLD_SECONDS : worldSecondsAt(this.clock, atMs);
+  }
+
+  /**
+   * Captures what the sun's snapshots have due, if anything: half of one, or every one whole after a
+   * change no frame may show. Run before each render of the world.
+   */
+  drawSunSnapshots(renderer: THREE.WebGLRenderer): void {
+    this.sun.capture(renderer, this.scene);
+    this.drawnSunReading = this.sunReading;
+  }
+
+  /**
+   * The static casters changed where no build or disposal saw it, as in an editor drag, so the sun
+   * captures them again. `atOnce` captures both snapshots whole before the next frame, for a change no
+   * frame may show half done, as the editor opening a document.
+   */
+  markStaticShadowsDirty(atOnce = false): void {
+    this.sun.markDirty(atOnce);
   }
 
   /** Lights the scene for the world clock as it stands now. */
   private relight(): void {
-    const clock = this.clock;
-    const hour = clock === undefined ? 12 : hourOfDay(worldSecondsAt(clock, this.now()));
+    const hour = hourOfDay(this.worldSeconds());
     const state = sunState(hour, this.litBrightness);
     this.sunDirection.set(state.direction.x, state.direction.y, state.direction.z);
+    this.sunIntensity = state.sunIntensity;
+    this.sunColor.setRGB(state.sunColor.r, state.sunColor.g, state.sunColor.b);
     this.repositionSun();
-    this.sun.intensity = state.sunIntensity;
-    this.sun.color.setRGB(state.sunColor.r, state.sunColor.g, state.sunColor.b);
     this.fill.intensity = state.hemisphereIntensity;
     this.fill.color.setRGB(state.skyColor.r, state.skyColor.g, state.skyColor.b);
     this.fill.groundColor.setRGB(state.groundColor.r, state.groundColor.g, state.groundColor.b);

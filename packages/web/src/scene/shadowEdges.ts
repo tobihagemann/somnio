@@ -33,8 +33,8 @@ const GRID_TAPS = `vec2 radius = shadowRadius * texelSize;
 
 /**
  * Softens a shadow's edge with the same taps at every pixel. three turns its taps by a noise fixed to
- * the screen's pixels, so an edge moving across the map, as every edge does while the sun wheels round
- * the sky, slides through that noise and its pixels sparkle. A fixed grid of filtered taps changes
+ * the screen's pixels, so an edge moving across the screen, as every edge does while the camera follows
+ * the player, slides through that noise and its pixels sparkle. A fixed grid of filtered taps changes
  * smoothly as the edge moves, so it glides.
  *
  * A program's cache key does not hold the chunk's text, so this runs before any program compiles:

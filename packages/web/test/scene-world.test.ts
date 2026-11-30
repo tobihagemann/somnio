@@ -44,7 +44,7 @@ import { paintBubbles } from '@/scene/bubbleLayer';
 import type { PlacedBubble } from '@/scene/bubbleLayer';
 import { tailTip } from '@/scene/bubbleLayout';
 import type { ScreenPoint } from '@/scene/bubbleLayout';
-import { PEOPLES, groundHeightAt, parseModelRegistry } from '@somnio/core';
+import { PEOPLES, groundHeightAt, hourOfDay, parseModelRegistry } from '@somnio/core';
 import type { Point } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
 import type { LootMessage, Rarity, SectorView, SpeechKind } from '@somnio/protocol';
@@ -52,6 +52,8 @@ import { ClientWorld } from '@/client';
 import type { ClientEntity, SpeechBubbleRequest, TargetMark } from '@/client';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
+import { recordingRenderer } from './helpers/recordingRenderer';
+import type { RecordingRenderer } from './helpers/recordingRenderer';
 import { recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { setLocale } from '@/i18n';
@@ -247,6 +249,28 @@ function spaceRootCount(scene: WorldScene): number {
 
 function sun(scene: WorldScene): THREE.DirectionalLight {
   return scene.scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
+}
+
+/** The sun's two lights, the earlier snapshot's first. */
+function sunLights(scene: WorldScene): THREE.DirectionalLight[] {
+  return scene.scene.children.filter((child): child is THREE.DirectionalLight => (child as THREE.DirectionalLight).isDirectionalLight);
+}
+
+/** How bright the sun is in all: its two lights share it as one fades into the other. */
+function sunIntensity(scene: WorldScene): number {
+  return sunLights(scene).reduce((sum, light) => sum + light.intensity, 0);
+}
+
+/** Draws the sun's snapshots for eight frames, enough for nothing more to be due, and says how many renders that took. */
+function settleSun(scene: WorldScene, renderer: RecordingRenderer): number {
+  const before = renderer.renders.length;
+  for (let frame = 0; frame < 8; frame += 1) scene.drawSunSnapshots(renderer);
+  return renderer.renders.length - before;
+}
+
+/** The shadow layers a mesh is on, layer 0 included: 4 and 9 hold the static casters, 5 the moving ones. */
+function shadowLayers(mesh: THREE.Object3D): number[] {
+  return [0, 4, 5, 9].filter((layer) => mesh.layers.isEnabled(layer));
 }
 
 function hemisphere(scene: WorldScene): THREE.HemisphereLight {
@@ -532,6 +556,16 @@ describe('sectors entering and leaving in play', () => {
     expect(built(scene, view)).toBe(1);
     scene.tick(MAX_TICK_DELTA);
     expect(built(scene, view)).toBe(2);
+  });
+
+  it('captures the sun again as each placement of an entering sector is built', () => {
+    const { scene } = spreadingScene();
+    const renderer = recordingRenderer();
+    scene.addSector(far(5));
+    settleSun(scene, renderer);
+
+    scene.tick(MAX_TICK_DELTA);
+    expect(settleSun(scene, renderer)).toBeGreaterThan(0);
   });
 
   it('builds the queued sector nearer the player first', () => {
@@ -1272,16 +1306,16 @@ describe('held space swap', () => {
     const scene = makeScene();
     scene.addSector(sector());
     scene.placeEntity(player());
-    const outdoors = sun(scene).intensity;
+    const outdoors = sunIntensity(scene);
 
     scene.enterSpace(world('EdariaInn'));
     scene.addSector(interiorSector('EdariaInn', { brightness: 50 }));
     scene.tick(0.016);
-    expect(sun(scene).intensity).toBe(outdoors);
+    expect(sunIntensity(scene)).toBe(outdoors);
 
     scene.placeEntity(player());
-    expect(sun(scene).intensity).toBeCloseTo(sunState(12, 50).sunIntensity, 12);
-    expect(sun(scene).intensity).not.toBe(outdoors);
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(12, 50).sunIntensity, 12);
+    expect(sunIntensity(scene)).not.toBe(outdoors);
   });
 
   it('returns to the outdoor light when the next space is outdoors', () => {
@@ -1293,13 +1327,85 @@ describe('held space swap', () => {
     scene.addSector(sector());
     scene.placeEntity(player());
 
-    expect(sun(scene).intensity).toBeCloseTo(sunState(12, undefined).sunIntensity, 12);
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(12, undefined).sunIntensity, 12);
   });
 });
 
 describe('the world clock', () => {
   /** Seconds since the start of a day for a fractional hour; the day and year do not matter to the light. */
   const at = (hour: number): number => hour * 3600;
+
+  /** The capture layers of each render the scene asked for. */
+  const captured = (renderer: RecordingRenderer): number[] => renderer.renders.map((render) => render.shadows[0]!.layers);
+  const WHOLE = (1 << 4) | (1 << 9);
+
+  /**
+   * A scene whose snapshots have settled at `seconds` of the world, with a page clock `ms` that runs
+   * the world on at its pace as it moves. `frame` advances the page clock and draws one frame.
+   */
+  function settledAt(seconds: number): { scene: WorldScene; renderer: RecordingRenderer; frame: (ms: number) => void } {
+    const page = { ms: 0 };
+    const scene = makeScene(resolvingAssets(), () => page.ms);
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    scene.setClock(seconds);
+    const renderer = recordingRenderer();
+    const frame = (ms: number): void => {
+      page.ms += ms;
+      scene.tick(ms / 1000);
+      scene.drawSunSnapshots(renderer);
+    };
+    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    renderer.renders.length = 0;
+    return { scene, renderer, frame };
+  }
+
+  /**
+   * The splash's time-lapse passes 15 world hours in 8 real seconds. At 144 Hz a frame moves the clock
+   * less than a snapshot's span, so only its pace outruns the snapshots.
+   */
+  it('follows a time-lapse clock, and fades between two snapshots again at the pace of the world', () => {
+    const { scene, renderer, frame } = settledAt(at(9) + 48);
+    const suns = (): number[] => sunLights(scene).map((light) => light.intensity);
+    const start = at(9) + 48;
+
+    let shot = start;
+    for (let step = 1; step <= 6; step += 1) {
+      shot = start + step * (6750 / 144);
+      scene.setClock(shot);
+      frame(1000 / 144);
+    }
+    expect(captured(renderer)).toEqual(Array<number>(6).fill(WHOLE));
+    // The frame is drawn 1/144 s after the shot set the clock, which runs on at the world's pace meanwhile.
+    expect(suns()[0]).toBeCloseTo(sunState(hourOfDay(shot + 24 / 144), undefined).sunIntensity, 9);
+    expect(suns()[1]).toBe(0);
+
+    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    expect(suns()[0]).toBeGreaterThan(0);
+    expect(suns()[1]).toBeGreaterThan(0);
+  });
+
+  it('takes a pause shorter than a snapshot span in its stride, as a tab hidden for 3 s', () => {
+    const { renderer, frame } = settledAt(at(9) + 48);
+
+    frame(3000);
+    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    expect(captured(renderer)).not.toContain(WHOLE);
+  });
+
+  it('follows the clock across one gap of a whole snapshot span, as a tab hidden for 4 s', () => {
+    const { renderer, frame } = settledAt(at(9) + 48);
+
+    frame(4000);
+    expect(captured(renderer)).toEqual([WHOLE]);
+  });
+
+  it('captures nothing after a long hide at night, where the moon stands still', () => {
+    const { renderer, frame } = settledAt(at(23));
+
+    frame(40_000);
+    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    expect(renderer.renders).toHaveLength(0);
+  });
 
   it('holds the light at noon until it is told the time', () => {
     let nowMs = 0;
@@ -1309,7 +1415,7 @@ describe('the world clock', () => {
     nowMs += 3_600_000;
     scene.tick(0.016);
 
-    expect(sun(scene).intensity).toBeCloseTo(sunState(12, undefined).sunIntensity, 12);
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(12, undefined).sunIntensity, 12);
   });
 
   it('lights the scene for the time it is told', () => {
@@ -1318,7 +1424,7 @@ describe('the world clock', () => {
 
     scene.setClock(at(7));
 
-    expect(sun(scene).intensity).toBeCloseTo(sunState(7, undefined).sunIntensity, 12);
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(7, undefined).sunIntensity, 12);
   });
 
   /**
@@ -1335,8 +1441,8 @@ describe('the world clock', () => {
     nowMs += 150 * 1000;
     scene.tick(0.016);
 
-    expect(sun(scene).intensity).toBeCloseTo(sunState(8, undefined).sunIntensity, 9);
-    expect(sun(scene).intensity).not.toBeCloseTo(sunState(7, undefined).sunIntensity, 3);
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(8, undefined).sunIntensity, 9);
+    expect(sunIntensity(scene)).not.toBeCloseTo(sunState(7, undefined).sunIntensity, 3);
   });
 
   it('does not let the clock change an interior', () => {
@@ -1348,7 +1454,7 @@ describe('the world clock', () => {
     nowMs += 3_600_000;
     scene.tick(0.016);
 
-    expect(sun(scene).intensity).toBeCloseTo(sunState(12, 80).sunIntensity, 12);
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(12, 80).sunIntensity, 12);
   });
 
   /** The whole state reaches the lights: where the sun stands and its tint, the hemisphere fill, and the backdrop. */
@@ -1393,7 +1499,7 @@ describe('the world clock', () => {
 });
 
 /** The scene's lights, which never change in number or kind: a change would compile every program again. */
-const FIXED_LIGHTS = ['DirectionalLight', 'HemisphereLight', ...Array<string>(PROP_LIGHT_POOL_SIZE).fill('PointLight'), 'SpotLight'].sort();
+const FIXED_LIGHTS = ['DirectionalLight', 'DirectionalLight', 'HemisphereLight', ...Array<string>(PROP_LIGHT_POOL_SIZE).fill('PointLight'), 'SpotLight'].sort();
 
 function lightTypes(scene: WorldScene): string[] {
   return scene.scene.children
@@ -3551,6 +3657,7 @@ describe('shadow casting survives every path a model can reach the scene by', ()
     scene.placeEntity(player());
 
     expect(boxes(scene).some((mesh) => mesh.castShadow)).toBe(true);
+    expect(boxes(scene).map(shadowLayers)).toEqual([[0, 5]]);
   });
 
   it('enrols a placeholder standing in for an unresolved model', () => {
@@ -3558,6 +3665,21 @@ describe('shadow casting survives every path a model can reach the scene by', ()
     scene.placeEntity(player());
 
     expect(boxes(scene).map((mesh) => mesh.castShadow)).toEqual([true]);
+    expect(boxes(scene).map(shadowLayers)).toEqual([[0, 5]]);
+  });
+
+  it('casts every other placement of a sector on each static layer, so a snapshot is captured in two halves', () => {
+    const scene = makeScene(resolvingAssets());
+    scene.addSector(sector({ placements: ['box-1', 'box-2', 'box-3'].map((id, index) => placement(id, 'box', { x: 4 + 2 * index })) }));
+
+    const layers = ['box-1', 'box-2', 'box-3'].map((id) => {
+      const meshes: THREE.Object3D[] = [];
+      scene.placementNode('EdariaSquare', id)!.traverse((object) => {
+        if ((object as THREE.Mesh).isMesh) meshes.push(object);
+      });
+      return meshes.map(shadowLayers);
+    });
+    expect(layers).toEqual([[[0, 4]], [[0, 9]], [[0, 4]]]);
   });
 
   it('enrols a placement model that resolves through the heal, not only on a cold load', async () => {
@@ -3572,6 +3694,79 @@ describe('shadow casting survives every path a model can reach the scene by', ()
 
     // The healed clone replaces the placeholder, so the one box left is the resolved model.
     expect(boxes(scene).map((mesh) => mesh.castShadow)).toEqual([true]);
+    expect(boxes(scene).map(shadowLayers)).toEqual([[0, 4]]);
+  });
+});
+
+describe("the sun's snapshots follow what the static casters do", () => {
+  it('captures both snapshots whole on the first frame of a space started at once, as the splash and the editor start one', () => {
+    const scene = makeScene(resolvingAssets());
+    scene.showSplash();
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    const renderer = recordingRenderer();
+
+    scene.drawSunSnapshots(renderer);
+    expect(renderer.renders).toHaveLength(2);
+    expect(settleSun(scene, renderer)).toBe(0);
+  });
+
+  it('captures again once a sector is taken off the screen', () => {
+    const scene = makeScene(resolvingAssets());
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    const renderer = recordingRenderer();
+    settleSun(scene, renderer);
+
+    scene.removeSector('EdariaSquare');
+    expect(settleSun(scene, renderer)).toBeGreaterThan(0);
+  });
+
+  it('captures again once a sector is replaced by one with no placements, as the editor does on deleting its last', () => {
+    const scene = makeScene(resolvingAssets());
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    const renderer = recordingRenderer();
+    settleSun(scene, renderer);
+
+    scene.addSector(sector());
+    expect(settleSun(scene, renderer)).toBeGreaterThan(0);
+  });
+
+  it('captures again once a placeholder is swapped for its model', async () => {
+    const assets = emptyAssets();
+    const scene = makeScene(assets);
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    const renderer = recordingRenderer();
+    settleSun(scene, renderer);
+
+    const warm = resolvingAssets();
+    assets.object = (id) => warm.object(id);
+    await scene.prewarm();
+    expect(settleSun(scene, renderer)).toBeGreaterThan(0);
+  });
+
+  it('captures both snapshots whole in the frame a held space is revealed', () => {
+    const scene = makeScene(resolvingAssets());
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    const renderer = recordingRenderer();
+    settleSun(scene, renderer);
+
+    const entered = world();
+    scene.enterSpace(entered);
+    const meadow = outdoorSector('NorthMeadow', { x: 0, z: 0 }, { placements: [placement('box-2', 'box')] });
+    entered.addSector(meadow);
+    scene.addSector(meadow);
+    scene.placeEntity(player());
+    const before = renderer.renders.length;
+    scene.drawSunSnapshots(renderer);
+    expect(renderer.renders.length - before).toBe(2);
+  });
+
+  it('captures nothing while nothing changes', () => {
+    const scene = makeScene(resolvingAssets());
+    scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
+    const renderer = recordingRenderer();
+    settleSun(scene, renderer);
+
+    expect(settleSun(scene, renderer)).toBe(0);
   });
 });
 
@@ -3876,38 +4071,39 @@ describe('blows, falls, and raises', () => {
    * which is the shape that matters — the shadow volume stops following the player, so every prop
    * more than half a shadow map from the origin loses its shadow entirely.
    *
-   * So this observes the endpoint itself: it must move with the focus, and land within one texel
-   * of it rather than anywhere at all.
+   * So this observes the endpoint itself: it must follow the focus in whole re-centring steps,
+   * landing within a texel of the step nearest the focus, and hold still while the focus stays
+   * nearest the same step, since each move of the box captures the sun's snapshots again.
    */
-  it('anchors the shadow volume on the focus, within a texel, as the focus moves', () => {
+  it('anchors the shadow volume on the step nearest the focus, within a texel, as the focus moves', () => {
     const scene = makeScene();
     const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
 
-    scene.placeEntity(player({ position: { x: 6, z: 6 } }));
+    scene.placeEntity(player({ position: { x: 6.5, z: 6.5 } }));
     const near = sun(scene).target.position.clone();
+    scene.placeEntity(player({ position: { x: 7.5, z: 6.5 } }));
+    expect(sun(scene).target.position).toEqual(near);
 
-    scene.placeEntity(player({ position: { x: 60, z: 60 } }));
+    scene.placeEntity(player({ position: { x: 61, z: 59 } }));
     const far = sun(scene).target.position.clone();
 
-    // The anchor must travel the same distance the player did — quantized to whole texels, hence
-    // the tolerance. An anchor pinned to the origin travels 0 and fails the first assertion; one
-    // that tracks something other than the focus fails the second.
-    expect(near.distanceTo(far)).toBeGreaterThan(1);
-    expect(Math.abs(near.distanceTo(far) - Math.hypot(54, 54))).toBeLessThanOrEqual(2 * texel);
+    // 4 m steps: (6.5, 6.5) and (7.5, 6.5) are both nearest (8, 8), and (61, 59) nearest (60, 60).
+    expect(near.distanceTo(new THREE.Vector3(8, 0, 8))).toBeLessThanOrEqual(2 * texel);
+    expect(far.distanceTo(new THREE.Vector3(60, 0, 60))).toBeLessThanOrEqual(2 * texel);
   });
 
   /** The editor frames the camera itself and places no player, so it names the point to anchor on. */
-  it('anchors the shadow volume on a named ground point, within a texel, without moving the camera', () => {
+  it('anchors the shadow volume on the step nearest a named ground point, within a texel, without moving the camera', () => {
     const scene = makeScene();
     const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
     const camera = scene.camera.position.clone();
 
-    scene.anchorSunShadow({ x: 6, z: 6 });
+    scene.anchorSunShadow({ x: 6, z: 7 });
     const near = sun(scene).target.position.clone();
-    scene.anchorSunShadow({ x: 60, z: -60 });
+    scene.anchorSunShadow({ x: 61, z: -59 });
     const far = sun(scene).target.position.clone();
 
-    expect(near.distanceTo(new THREE.Vector3(6, 0, 6))).toBeLessThanOrEqual(2 * texel);
+    expect(near.distanceTo(new THREE.Vector3(8, 0, 8))).toBeLessThanOrEqual(2 * texel);
     expect(far.distanceTo(new THREE.Vector3(60, 0, -60))).toBeLessThanOrEqual(2 * texel);
     expect(scene.camera.position).toEqual(camera);
     // A later frame relights from the same anchor rather than falling back to the origin.

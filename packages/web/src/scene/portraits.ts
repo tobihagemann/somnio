@@ -16,7 +16,10 @@ import { applyFrustum } from './cameraRig';
 export const PORTRAIT_SLOTS = ['own', 'target', 'body'] as const;
 export type PortraitSlot = (typeof PORTRAIT_SLOTS)[number];
 
-/** The layer each portrait's camera draws. The world's camera draws layer 0 alone, which every object keeps. */
+/**
+ * The layer each portrait's camera draws. The world's camera draws layer 0 alone, which every object
+ * of the world keeps. Only the sun's merge casters and capture light leave it (`sunSnapshots.ts`).
+ */
 export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, body: 3 };
 
 /**

@@ -115,6 +115,23 @@ describe('neighbours', () => {
     expect(shell.scene.placementNode('NorthMeadow', wall)).toBeDefined();
   });
 
+  it('has the sun capture a document whole as it is opened, and only as it is opened', async () => {
+    stubFixtureAPI();
+    const shell = headlessShell();
+    const dirty = vi.spyOn(shell.scene, 'markStaticShadowsDirty');
+    await open(shell, 'EdariaShop');
+    expect(dirty.mock.calls).toEqual([[true]]);
+
+    shell.document.mutate('Move a placement', (sector) => {
+      sector.placements[0]!.x += 1;
+    });
+    await open(shell, 'EdariaInn');
+    expect(dirty.mock.calls).toEqual([[true], [true]]);
+    // Opened again under its own name, it replaces the document all the same.
+    (await pickerRow(shell, 'EdariaInn')).click();
+    await vi.waitFor(() => expect(dirty.mock.calls).toEqual([[true], [true], [true]]));
+  });
+
   it('takes the sector it showed out of the scene when another is opened', async () => {
     stubFixtureAPI();
     const shell = headlessShell();
@@ -208,17 +225,19 @@ describe('sun shadow', () => {
     const shell = shellWithDocument();
     const sun = shell.scene.scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
     const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
+    // The box follows in whole steps, so its centre lies at most half a step off the focus on each axis.
+    const reach = Math.SQRT2 * (SUN_SHADOW.recentreStep / 2) + 2 * texel;
     const anchorOffFocus = (): number => {
       const { x, z } = shell.camera.framing.focus;
       return sun.target.position.distanceTo(new THREE.Vector3(x, 0, z));
     };
     // Opened on the sector center, not on the origin of its space.
     expect(shell.camera.framing.focus).toMatchObject({ x: 10, z: 10 });
-    expect(anchorOffFocus()).toBeLessThanOrEqual(2 * texel);
+    expect(anchorOffFocus()).toBeLessThanOrEqual(reach);
     const before = sun.target.position.clone();
-    document.querySelector('#somnio-editor-canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaX: 120, deltaY: 90, bubbles: true, cancelable: true }));
+    document.querySelector('#somnio-editor-canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaX: 600, deltaY: 450, bubbles: true, cancelable: true }));
     expect(sun.target.position.distanceTo(before)).toBeGreaterThan(1);
-    expect(anchorOffFocus()).toBeLessThanOrEqual(2 * texel);
+    expect(anchorOffFocus()).toBeLessThanOrEqual(reach);
   });
 });
 
