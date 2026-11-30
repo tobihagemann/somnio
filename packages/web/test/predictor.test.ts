@@ -701,6 +701,43 @@ describe('triggers', () => {
     expect(rig.sent.filter((message) => message.tag === 'useDoor')).toHaveLength(2);
   });
 
+  it('asks for a door the player stands in after the report held back, and once while its answer is pending', () => {
+    const rig = makeRig({ sector: walledDoor, entities: [self({ position: { x: 10, z: 11.6 } })] });
+    rig.predictor.runTick(0);
+    rig.session.entities.set('self', self({ position: { x: 10, z: 11.7 } }));
+    const [door] = rig.world.doors;
+
+    rig.predictor.useDoor(door!);
+    rig.predictor.useDoor(door!);
+
+    expect(rig.sent.slice(1)).toEqual([
+      { tag: 'move', payload: expect.objectContaining({ x: 10, z: 11.7 }) },
+      { tag: 'useDoor', payload: { sector: 'Meadow', doorId: 'exit' } },
+    ]);
+  });
+
+  it('asks for a door the player stands in with no report when none is held back', () => {
+    const rig = makeRig({ sector: walledDoor, entities: [self({ position: { x: 10, z: 11.6 } })] });
+    rig.predictor.runTick(0);
+
+    rig.predictor.useDoor(rig.world.doors[0]!);
+
+    expect(rig.sent.slice(1)).toEqual([{ tag: 'useDoor', payload: { sector: 'Meadow', doorId: 'exit' } }]);
+  });
+
+  it('asks again for a refused door a walk enters once rearmed', () => {
+    const rig = makeRig({ sector: walledDoor, entities: [self({ position: beforeDoor, facing: 30 })] });
+    rig.steer(south);
+    runTicks(rig, 4, 100);
+    rig.predictor.releaseDoor(false);
+
+    rig.predictor.rearmDoors();
+    rig.predictor.walkTo({ x: 9.5, z: 11.7 });
+    for (let time = 500; time <= 900; time += 100) rig.predictor.runTick(time);
+
+    expect(rig.sent.filter((message) => message.tag === 'useDoor')).toHaveLength(2);
+  });
+
   /**
    * A path that walks through a trigger can leave the player standing in it, by a stop, a
    * correction, or another walk. A steer from there asks for the door only toward the doorway, while

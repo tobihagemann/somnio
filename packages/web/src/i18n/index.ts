@@ -345,6 +345,7 @@ export const RENDERED_KEYS: readonly string[] = [
   '%1$@ of %2$@',
   'miss',
   'evaded',
+  'Opens at night',
   'Target',
   'Target, %@',
   'Target, %@, facing locked',

@@ -322,6 +322,11 @@ export function itemDesignLabelKey(design: ItemDesign): string {
   return isWardrobeBase(design.baseId) ? BASE_ITEMS[design.baseId].tierLabelKeys[design.tier] : BASE_ITEMS[design.baseId].labelKey;
 }
 
+/** An item's base, tier, and line as a frame or a chat line carries them, with the line only on a set piece. */
+export function designOf({ baseId, tier, line }: { baseId: string; tier: number; line?: Role | undefined }): { baseId: string; tier: number; line?: Role } {
+  return { baseId, tier, ...(line === undefined ? {} : { line }) };
+}
+
 /**
  * The catalog key of the display name of an item a frame names by its base, tier, and line, as
  * `itemDesignLabelKey` gives it. An unknown id, a tier outside 1 to 5 for armour and jewellery, or a

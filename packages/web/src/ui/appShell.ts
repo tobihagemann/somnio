@@ -579,7 +579,7 @@ export class AppShell {
       this.faceCursorUnder(event);
       // The chat's faded lines let the pointer through to the world, so resting on them is seen here.
       this.hud.revealChatAt(event.clientX, event.clientY);
-      // A pointer over a body, which a click selects or acts on, a drop, which a click picks up, or a fixture, which a click uses.
+      // A pointer over a body, which a click selects or acts on, a drop, which a click picks up, a fixture, which a click uses, or a door, which a click takes.
       const kind = this.pressTargetUnder(event)?.kind;
       this.canvas.style.cursor = kind === undefined || kind === 'ground' ? '' : 'pointer';
     });
@@ -644,7 +644,7 @@ export class AppShell {
 
   /**
    * A right press of a mouse: on a body it makes it the target without walking; on the ground, the
-   * player's own body's included, it clears the target. On a drop or a fixture it does nothing.
+   * player's own body's included, it clears the target. On a drop, a fixture, or a door it does nothing.
    */
   private pressSecondary(event: PointerEvent): void {
     if (this.controller.loadingCovered) return;
@@ -686,6 +686,11 @@ export class AppShell {
         return;
       case 'fixture':
         this.session.pressFixture(target.carrierId);
+        return;
+      case 'door':
+        // A finger or a pen takes the door as it lifts, so a slide steers and a second finger pinches instead.
+        if (event.pointerType === 'touch' || event.pointerType === 'pen') this.session.holdDoor(target.sector, target.doorId, performance.now());
+        else this.session.pressDoor(target.sector, target.doorId);
         return;
       case 'ground':
         this.session.pressGround(target.point, performance.now());
@@ -766,6 +771,11 @@ export class AppShell {
   /** Where on the page a fixture's model is drawn, in CSS pixels, for an agent that has to press it. */
   pagePointOfFixture(carrierId: string): { x: number; y: number } | undefined {
     return this.pagePointAt(this.scene?._viewportPointOfFixture(carrierId));
+  }
+
+  /** Where on the page a door's press region is drawn, in CSS pixels, for an agent that has to press it. */
+  pagePointOfDoor(sector: string, doorId: string): { x: number; y: number } | undefined {
+    return this.pagePointAt(this.scene?._viewportPointOfDoor(sector, doorId));
   }
 
   /** Where on the page a point of the space is drawn on the ground, in CSS pixels: the inverse of `groundUnder`, for an agent that has to tap there. */
@@ -1045,7 +1055,7 @@ export class AppShell {
    */
   private followPlace(nowMs: number): void {
     this.soundSector = this.soundLive ? (this.controller.world?.predictedSector ?? this.soundSector) : undefined;
-    const worldSeconds = this.controller.worldSecondsAt(nowMs);
+    const worldSeconds = this.controller.worldSecondsNow();
     const place = this.soundSector === undefined ? undefined : this.soundPlaces[this.soundSector];
     this.placeSound.update(place, worldSeconds === undefined || sunIsUp(hourOfDay(worldSeconds)), nowMs / 1000);
   }
@@ -1213,7 +1223,7 @@ export class AppShell {
   /** The world's time now, and the place the player stands in, for the HUD's clock. */
   private clock(): HUDClock {
     const sector = this.controller.world?.predictedSector;
-    return { worldSeconds: this.controller.worldSecondsAt(performance.now()), place: sector === undefined ? undefined : placeName(sector) };
+    return { worldSeconds: this.controller.worldSecondsNow(), place: sector === undefined ? undefined : placeName(sector) };
   }
 
   /** Keys 2 to 6 use the abilities on the belt's slots after slot 1. */

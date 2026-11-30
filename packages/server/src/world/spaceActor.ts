@@ -64,6 +64,7 @@ import {
   conditionOf,
   crumble,
   dayBounties,
+  designOf,
   dialogStepFits,
   distance,
   drivesOff,
@@ -699,7 +700,7 @@ type NPCDialogAction = { kind: 'wait' } | { kind: 'resetTargeting' } | { kind: '
 function outfitOf({ equipped }: Inventory): Outfit {
   return EQUIP_SLOTS.flatMap((slot) => {
     const item = equipped[slot];
-    return item === undefined ? [] : [{ slot, baseId: item.baseId, tier: item.tier, ...(item.line === undefined ? {} : { line: item.line }) }];
+    return item === undefined ? [] : [{ slot, ...designOf(item) }];
   });
 }
 
@@ -711,10 +712,8 @@ function withoutId({ id: _id, ...item }: ItemInstance): Item {
 /** What a drop's viewers are shown of it: an item's base, tier, rarity, and line, never its stat lines, or a trophy's kind. */
 function lootContentsMessage(contents: LootContents): LootContentsMessage {
   switch (contents.kind) {
-    case 'item': {
-      const { baseId, tier, rarity, line } = contents.item;
-      return { kind: 'item', baseId, tier, rarity, ...(line === undefined ? {} : { line }) };
-    }
+    case 'item':
+      return { kind: 'item', ...designOf(contents.item), rarity: contents.item.rarity };
     case 'trophy':
       return contents;
   }
@@ -3617,7 +3616,7 @@ export class SpaceActor {
     asked.player.soldToShop = soldToShopAfterSale(asked.player.soldToShop, sold);
     this.addCoins(asked.player, coins);
     this.sendInventory(asked.player, {
-      trade: { kind: 'sold', baseId: sold.baseId, tier: sold.tier, rarity: sold.rarity, ...(sold.line === undefined ? {} : { line: sold.line }), coins },
+      trade: { kind: 'sold', ...designOf(sold), rarity: sold.rarity, coins },
     });
   }
 
@@ -3634,7 +3633,7 @@ export class SpaceActor {
     this.addCoins(asked.player, -coins);
     asked.player.inventory = withItem(asked.player.inventory, item);
     this.sendInventory(asked.player, {
-      trade: { kind: 'boughtBack', baseId: item.baseId, tier: item.tier, rarity: item.rarity, ...(item.line === undefined ? {} : { line: item.line }), coins },
+      trade: { kind: 'boughtBack', ...designOf(item), rarity: item.rarity, coins },
     });
   }
 

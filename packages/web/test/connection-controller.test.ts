@@ -64,7 +64,7 @@ function lastSentEnvelope(rig: Rig): { tag: string; payload: Record<string, unkn
   return JSON.parse(rig.socket().sent.at(-1)!) as { tag: string; payload: Record<string, unknown> };
 }
 
-function makeRig(options: { storage?: SessionStorageLike; renderSurface?: WorldRenderSurface; locale?: Locale } = {}): Rig {
+function makeRig(options: { storage?: SessionStorageLike; renderSurface?: WorldRenderSurface; locale?: Locale; wallNow?: () => number } = {}): Rig {
   const { factory, latest } = fakeSocketFactory();
   const transport = new GameplayTransport(factory);
   const storage = options.storage ?? new MemoryStorage();
@@ -75,6 +75,7 @@ function makeRig(options: { storage?: SessionStorageLike; renderSurface?: WorldR
     registry: TEST_REGISTRY,
     ...(options.renderSurface === undefined ? {} : { renderSurface: options.renderSurface }),
     ...(options.locale === undefined ? {} : { locale: options.locale }),
+    ...(options.wallNow === undefined ? {} : { wallNow: options.wallNow }),
   });
   // Retries are driven explicitly in the retry test rather than through real timers.
   controller.scheduleResume = () => {};
@@ -175,9 +176,11 @@ describe('the character card', () => {
   const saibot = { id: 'saibot', name: 'Saibot', people: 'vigils', role: 'fighter' } as const;
   let rig: Rig;
   let outcomes: string[];
+  let wall: { ms: number };
 
   beforeEach(() => {
-    rig = makeRig();
+    wall = { ms: 1_700_000_000_000 };
+    rig = makeRig({ wallNow: () => wall.ms });
     outcomes = [];
     rig.controller.onCharacterOutcome = (request, result) => void outcomes.push(`${request} ${result}`);
     rig.controller.connect({ kind: 'login', credentials: { email: 'saibot@example.com', password: 'hunter2', rememberMe: false } });
@@ -213,15 +216,16 @@ describe('the character card', () => {
     try {
       rig.deliver({ tag: 'characters', payload: { characters: [saibot, ida] } });
       rig.controller.selectCharacter('ida');
-      expect(rig.controller.worldSecondsAt(1000)).toBeUndefined();
+      expect(rig.controller.worldSecondsNow()).toBeUndefined();
       rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'ida', people: 'umbrae', worldSeconds: 3600 } });
       expect(rig.controller.selfPeople).toBe('umbrae');
 
       // A people this client does not know is named nowhere.
       rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'EdariaInn', selfId: 'ida', people: 'somnia', worldSeconds: 3600 } });
       expect(rig.controller.selfPeople).toBeUndefined();
-      // Twenty-four world seconds to each wall second: a world hour every 150 s.
-      expect(rig.controller.worldSecondsAt(151_000)).toBe(7200);
+      // Twenty-four world seconds to each wall second: a world hour every 150 s. The page's own clock stands still meanwhile, as through a laptop's sleep.
+      wall.ms += 150_000;
+      expect(rig.controller.worldSecondsNow()).toBe(7200);
     } finally {
       now.mockRestore();
     }

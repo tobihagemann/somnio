@@ -37,7 +37,10 @@ import {
   buyBackOf,
   bountiesOf,
   bountyIdOf,
+  canStand,
+  designOf,
   distance,
+  doorContains,
   doorOpenAt,
   droppableItem,
   engageAction,
@@ -58,6 +61,8 @@ import {
   markerFor,
   objectiveLines,
   offeredBounty,
+  outsideMargins,
+  BODY_RADIUS,
   poolShare,
   quest,
   questComplete,
@@ -69,6 +74,7 @@ import {
   windedAfter,
   windedOnJoin,
   withinSpeakingDistance,
+  worldToModel,
 } from '@somnio/core';
 import type {
   AbilityId,
@@ -89,19 +95,22 @@ import type {
   QuestLog,
   QuestMarker,
   QuestOrBountyId,
+  ResolvedDoor,
   SetBonuses,
   SoundRegistry,
+  SpaceCollision,
 } from '@somnio/core';
 import { canvasWidthMeasurer, wrapSpeech } from '@/scene/speechBubbleText';
 import { wheelDeltaToZoomDelta } from '@/scene/cameraRig';
 import { committedNPCNames } from '@/splash/sectors';
 import { parseChatInput } from './chatCommand';
 import { abilityBody, drivenOff, engageKind } from './clientWorld';
-import type { ClientEntity } from './clientWorld';
+import type { ClientDoor, ClientEntity } from './clientWorld';
 import type { RaiseProgress } from './renderSurface';
 import { compassPoint } from './compass';
 import type { ConnectionController, GameplayMessage } from './connectionController';
-import { GameplayPredictor } from './predictor';
+import { GameplayPredictor, PATH_FOLLOWING, entityBlockers } from './predictor';
+import type { Arrival, EntityBlockers } from './predictor';
 import { RemoteInterpolation } from './remoteInterpolation';
 import { PlayerZoom } from './input';
 
@@ -244,6 +253,65 @@ export const TAP_SLOP_PX = 12;
 export const FINGER_HOLD_MS = 400;
 /** How far a body the player walks toward may move from where the walk heads before the walk is aimed at it again. */
 const FOLLOW_REAIM_METRES = 0.5;
+/** How far out from a doorway a press on the door walks the player, well inside its trigger, which then asks for the door. */
+const DOOR_PRESS_DEPTH = 0.45;
+/**
+ * How far inside the ends of a clear stretch across a door's trigger a press on the door walks the
+ * player, at most to the stretch's middle. A path's last leg comes at its goal from a nearby cell,
+ * and one that comes at a slant at a point on a body's margin dips into the margin, so the walk ends
+ * short of the point.
+ */
+const DOOR_PRESS_CLEARANCE = 0.05;
+
+/**
+ * Where a press on a door walks the player from `from`: `DOOR_PRESS_DEPTH` out from the doorway, or
+ * else a point that far out across the trigger where they can stand inside it, clear of every other
+ * body by the margin a path keeps (`outsideMargins`). A body standing in the middle would otherwise
+ * have the path's goal moved out of the trigger, and the walk end in front of the door.
+ *
+ * Each body near the line across closes the stretch of it within its margin. Each stretch left open
+ * offers its point nearest the middle, `DOOR_PRESS_CLEARANCE` inside its ends. The points are tried
+ * nearest the middle first, and of two as near, the one nearer the player first. The line ends a
+ * walk's arrival tolerance inside the trigger, so a walk that ends at any of the points has stepped
+ * in. With no such point it is the middle.
+ */
+function doorPressPoint(collision: SpaceCollision, door: ResolvedDoor, from: Point, { npcs, bodies }: EntityBlockers): Point {
+  const away = distance(door.doorway, door.arrival);
+  const out = { x: (door.arrival.x - door.doorway.x) / away, z: (door.arrival.z - door.doorway.z) / away };
+  const middle = { x: door.doorway.x + out.x * DOOR_PRESS_DEPTH, z: door.doorway.z + out.z * DOOR_PRESS_DEPTH };
+  const across = (metres: number): Point => ({ x: middle.x - out.z * metres, z: middle.z + out.x * metres });
+  const doorway = worldToModel(door.transform, door.doorway);
+  const arrival = worldToModel(door.transform, door.arrival);
+  const acrossX = Math.abs(arrival.x - doorway.x) < Math.abs(arrival.z - doorway.z);
+  const edge = (acrossX ? door.trigger.width : door.trigger.depth) / 2 - PATH_FOLLOWING.arrivalMetres;
+  const blockers = [...npcs, ...bodies];
+  const closed = blockers
+    .flatMap((body) => {
+      const offset = { x: body.x - middle.x, z: body.z - middle.z };
+      const along = offset.x * out.x + offset.z * out.z;
+      const reach = BODY_RADIUS + body.radius;
+      if (Math.abs(along) >= reach) return [];
+      const at = offset.z * out.x - offset.x * out.z;
+      const half = Math.sqrt(reach ** 2 - along ** 2);
+      return [{ low: at - half, high: at + half }];
+    })
+    .sort((a, b) => a.low - b.low);
+  const offsets: number[] = [];
+  let low = -edge;
+  for (const stretch of [...closed, { low: edge, high: edge }]) {
+    const high = Math.min(stretch.low, edge);
+    if (high > low) {
+      const clearance = Math.min(DOOR_PRESS_CLEARANCE, (high - low) / 2);
+      offsets.push(Math.min(Math.max(0, low + clearance), high - clearance));
+    }
+    low = Math.max(low, stretch.high);
+  }
+  offsets.sort((a, b) => Math.abs(a) - Math.abs(b) || distance(across(a), from) - distance(across(b), from));
+  return offsets.map(across).find((point) => canStand(collision, point, npcs) && outsideMargins(point, blockers)) ?? middle;
+}
+
+/** What a finger's or a pen's press still down rests on, other than the ground. */
+type HeldOn = { kind: 'entity'; entityId: string } | { kind: 'door'; sector: string; doorId: string };
 
 /** The body a press walks the player toward. */
 interface Approach {
@@ -353,10 +421,10 @@ export class GameplaySession {
   /**
    * A press still down: where on the ground it landed, where on the ground it points now, when it
    * began, and whether it steers. It points nowhere from a new space's `enterSpace` until the
-   * player stands there. A finger's or a pen's press on a body names the body instead of where it
-   * landed until it lifts, rests long enough to select it, or slides into a steer.
+   * player stands there. A finger's or a pen's press on a body or a door names it instead of where it
+   * landed until it lifts, rests long enough to select a body, or slides into a steer.
    */
-  private hold: { landed: Point | undefined; point: Point | undefined; startedAtMs: number; steering: boolean; entityId?: string } | undefined;
+  private hold: { landed: Point | undefined; point: Point | undefined; startedAtMs: number; steering: boolean; on?: HeldOn } | undefined;
   private approach: Approach | undefined;
   /** Whether the press ring lies at the destination of the walk a press let go of, until that walk ends. */
   private destinationMarked = false;
@@ -437,8 +505,9 @@ export class GameplaySession {
     this.controller.onSpaceEntered = () => {
       this.resetSpaceState();
       // A press held through a door steers on in the space it leads to. What it pointed at belongs
-      // to the space left, so it waits for the ground under the pointer there.
-      if (this.hold !== undefined) this.hold = { ...this.hold, point: undefined, steering: true };
+      // to the space left, so it waits for the ground under the pointer there. A door held belongs to the space left too, so that press is dropped.
+      if (this.hold?.on?.kind === 'door') this.hold = undefined;
+      else if (this.hold !== undefined) this.hold = { ...this.hold, point: undefined, steering: true };
       this.cursorFacing = undefined;
       if (this.waking) this.controller.appendChat({ kind: 'wokeWeakened' });
       this.waking = false;
@@ -533,9 +602,9 @@ export class GameplaySession {
   /** The per-tick body, run on each frame and, in a hidden tab, by its timer. Injected timestamp, so a test drives it directly. */
   runTick(timestampMs: number): void {
     const hold = this.hold;
-    if (hold?.entityId !== undefined) {
-      if (timestampMs - hold.startedAtMs >= FINGER_HOLD_MS) this.selectHeldEntity(hold.entityId);
-    } else if (hold !== undefined && timestampMs - hold.startedAtMs >= HOLD_TO_STEER_MS) hold.steering = true;
+    if (hold?.on?.kind === 'entity') {
+      if (timestampMs - hold.startedAtMs >= FINGER_HOLD_MS) this.selectHeldEntity(hold.on.entityId);
+    } else if (hold !== undefined && hold.on === undefined && timestampMs - hold.startedAtMs >= HOLD_TO_STEER_MS) hold.steering = true;
     if (this.hold?.steering === true && this.hold.point !== undefined) this.predictor.steerToward(this.hold.point);
     if (this.walkWaitsForChannel && !this.channelUnderWay) this.walkWaitsForChannel = false;
     const walkedOwn = this.walkingOwnApproach;
@@ -652,7 +721,7 @@ export class GameplaySession {
    */
   private advanceQueue(): void {
     if (this.queue.length === 0) return;
-    if (!this.acting || !this.predictor.arrivalsAct) {
+    if (!this.acting || this.predictor.doorPending) {
       this.clearQueue();
       return;
     }
@@ -698,7 +767,7 @@ export class GameplaySession {
    * can act on it.
    */
   private answerStrike(attackerId: string, targetId: string): void {
-    if (targetId !== this.controller.selfId || this.target !== undefined || !this.acting || !this.standingStill || !this.predictor.arrivalsAct) return;
+    if (targetId !== this.controller.selfId || this.target !== undefined || !this.acting || !this.standingStill || this.predictor.doorPending) return;
     const attacker = this.controller.entities.get(attackerId);
     if (attacker?.kind !== 'monster' || drivenOff(attacker)) return;
     this.engageBody(attackerId);
@@ -711,7 +780,16 @@ export class GameplaySession {
    */
   holdEntity(entityId: string, timestampMs: number): void {
     if (!this.acting || !this.controller.entities.has(entityId)) return;
-    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, entityId };
+    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, on: { kind: 'entity', entityId } };
+  }
+
+  /**
+   * A finger's or a pen's press on a door. It presses the door as it lifts, however long it rested,
+   * and walks nowhere until then. Sliding past `TAP_SLOP_PX` first, it steers as a press on the ground does.
+   */
+  holdDoor(sector: string, doorId: string, timestampMs: number): void {
+    if (!this.acting) return;
+    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, on: { kind: 'door', sector, doorId } };
   }
 
   /** A finger rested on a body long enough: it becomes the target, and the press then presses nothing. */
@@ -802,8 +880,8 @@ export class GameplaySession {
    * the walk heads. A walk that gave way to another, and a body gone from view, end the following,
    * and a nightmare driven off stops the walk where the player stands. The approach's own walk ending
    * of itself in that step (`walkedOwn`) ends the following too. It first acts where the walk ended
-   * within the act's range, as a walk round a counter does, unless `arrivalsAct` holds it back on the
-   * way through a door. Another walk ending never acts for it.
+   * within the act's range, as a walk round a counter does, unless a door's answer is pending
+   * (`doorPending`). Another walk ending never acts for it.
    */
   private followApproach(walkedOwn: boolean): void {
     const approach = this.approach;
@@ -814,7 +892,7 @@ export class GameplaySession {
       this.endApproach();
       return;
     }
-    if (walkedOwn && this.predictor.walk === undefined && this.predictor.arrivalsAct && body !== undefined && self !== undefined && this.acting)
+    if (walkedOwn && this.predictor.walk === undefined && !this.predictor.doorPending && body !== undefined && self !== undefined && this.acting)
       this.reachIn(approach, self.position, body.position);
     if (!this.walkingOwnApproach || body === undefined) {
       this.approach = undefined;
@@ -842,21 +920,21 @@ export class GameplaySession {
       this.interact(carrierId);
       return;
     }
-    this.walkToAct(fixture.position, SOMNIO_CONSTANTS.speakingDistance, () => this.interact(carrierId));
+    this.walkToAct(fixture.position, { within: SOMNIO_CONSTANTS.speakingDistance, act: () => this.interact(carrierId) });
   }
 
-  /** Walks the player within `within` of a point, running `act` there, with the press ring on the point until the walk ends. */
-  private walkToAct(point: Point, within: number, act: () => void): void {
+  /** Walks the player to a point, with the press ring on it until the walk ends, and acts as `arrive` says once within its range. */
+  private walkToAct(point: Point, arrive?: Arrival): void {
     this.liftDestinationMarker();
     this.walkWaitsForChannel = false;
-    this.predictor.walkTo(point, { within, act });
+    this.predictor.walkTo(point, arrive);
     this.markDestination(point);
   }
 
   /** Acts on a carrier the player stands at, from where they stand, and opens its panel when it has one. */
   private interact(carrierId: string): void {
     const carrier = this.carrierOf(carrierId);
-    if (carrier === undefined) return;
+    if (carrier === undefined || this.predictor.doorPending) return;
     this.predictor.flush();
     this.send({ tag: 'interact', payload: { carrierId } });
     if (this.hasPanel(carrier)) this.openServicePanel(carrier);
@@ -918,6 +996,30 @@ export class GameplaySession {
   }
 
   /**
+   * A press on a door. From inside its trigger it asks for the door at once. From anywhere else it
+   * walks the player to a point `DOOR_PRESS_DEPTH` out from the doorway, clear of the bodies there,
+   * and the walk asks for the door as it enters the trigger. A door refused before is asked for again.
+   */
+  pressDoor(sector: string, doorId: string): void {
+    const self = this.self;
+    const world = this.controller.world;
+    const door = this.doorOf(sector, doorId);
+    if (self === undefined || world === undefined || door === undefined || !this.acting || this.predictor.doorPending) return;
+    this.predictor.rearmDoors();
+    if (doorContains(door.resolved, self.position, 0)) {
+      this.predictor.useDoor(door);
+      return;
+    }
+    this.approach = undefined;
+    this.walkToAct(doorPressPoint(world.collision, door.resolved, self.position, entityBlockers(this.controller.entities.values(), self)));
+  }
+
+  /** The door of the sectors held, by its sector and id. */
+  private doorOf(sector: string, doorId: string): ClientDoor | undefined {
+    return this.controller.world?.doors.find((candidate) => candidate.sector === sector && candidate.doorId === doorId);
+  }
+
+  /**
    * A press on open ground at `point`. A tap walks to where it landed; held past `HOLD_TO_STEER_MS`,
    * or moved past `TAP_SLOP_PX`, the player steers toward the ground under the pointer.
    */
@@ -949,13 +1051,13 @@ export class GameplaySession {
     if (hold.steering) this.controller.renderSurface.showPressMarker(point);
   }
 
-  /** The press still down moved too far to be a tap, so the player steers from now on, a finger's press on a body as one on the ground. */
+  /** The press still down moved too far to be a tap, so the player steers from now on, a finger's press on a body or a door as one on the ground. */
   steer(): void {
     const hold = this.hold;
     if (hold === undefined) return;
-    if (hold.entityId !== undefined) {
+    if (hold.on !== undefined) {
       if (!this.acting) return;
-      delete hold.entityId;
+      delete hold.on;
       this.takeOverWalk();
       if (hold.point !== undefined) this.controller.renderSurface.showPressMarker(hold.point);
     }
@@ -969,15 +1071,16 @@ export class GameplaySession {
   pressLoot(lootId: string): void {
     const loot = this.loot.get(lootId);
     if (loot === undefined || !this.acting) return;
-    this.walkToAct({ x: loot.x, z: loot.z }, PICKUP_REACH, () => this.pickUp(lootId));
+    this.walkToAct({ x: loot.x, z: loot.z }, { within: PICKUP_REACH, act: () => this.pickUp(lootId) });
   }
 
-  /** Asks for a drop still lying there. A full bag, which the server would refuse an item for, is said in chat instead, and the drop stays. */
+  /** Asks for a drop still lying there. A full bag, which the server would refuse an item for, is said in chat and over the drop instead, and the drop stays. */
   private pickUp(lootId: string): void {
     const loot = this.loot.get(lootId);
     if (loot === undefined) return;
     if (loot.contents.kind === 'item' && !bagHasRoom(this.inventory)) {
       this.controller.appendChat({ kind: 'bagFull' });
+      this.controller.renderSurface.showRefusal({ kind: 'bagFull', lootId });
       this.onInterfaceSound?.('ui-error');
       return;
     }
@@ -988,15 +1091,20 @@ export class GameplaySession {
    * The press came up, with the pointer over `point` on the ground. A tap walks along a path to
    * where it landed, and a steer walks on to where it let go. The ring stays at that destination
    * until the walk ends. A finger's press on a body lifted within `FINGER_HOLD_MS` presses it, and
-   * one rested that long only selects it, though no frame has run since.
+   * one rested that long only selects it, though no frame has run since. One on a door presses it
+   * however long it rested.
    */
   release(point: Point | undefined): void {
     const hold = this.hold;
     if (hold === undefined) return;
     this.hold = undefined;
-    if (hold.entityId !== undefined) {
-      if (this.now() - hold.startedAtMs >= FINGER_HOLD_MS) this.selectEntity(hold.entityId);
-      else this.pressEntity(hold.entityId);
+    if (hold.on?.kind === 'entity') {
+      if (this.now() - hold.startedAtMs >= FINGER_HOLD_MS) this.selectEntity(hold.on.entityId);
+      else this.pressEntity(hold.on.entityId);
+      return;
+    }
+    if (hold.on?.kind === 'door') {
+      this.pressDoor(hold.on.sector, hold.on.doorId);
       return;
     }
     const destination = !this.acting ? undefined : hold.steering ? (point ?? hold.point) : hold.landed;
@@ -1021,9 +1129,9 @@ export class GameplaySession {
     this.controller.renderSurface.liftPressMarker();
   }
 
-  /** Whether a press on the ground is held, steering or about to, rather than a finger resting on a body. */
+  /** Whether a press on the ground is held, steering or about to, rather than a finger resting on a body or a door. */
   get groundPressHeld(): boolean {
-    return this.hold !== undefined && this.hold.entityId === undefined;
+    return this.hold !== undefined && this.hold.on === undefined;
   }
 
   /**
@@ -1043,8 +1151,8 @@ export class GameplaySession {
 
   /** The pointer was lost, or the world gave up the input: a held press and a steer stop, and a walk along a path goes on. */
   letGo(): void {
-    // A finger resting on a body drops no ring of its own, so the ring of the walk under way stays.
-    if (this.hold !== undefined && this.hold.entityId === undefined) this.controller.renderSurface.liftPressMarker();
+    // A finger resting on a body or a door drops no ring of its own, so the ring of the walk under way stays.
+    if (this.hold !== undefined && this.hold.on === undefined) this.controller.renderSurface.liftPressMarker();
     this.hold = undefined;
     if (this.predictor.walk?.kind === 'steer') this.predictor.stop();
   }
@@ -1243,7 +1351,7 @@ export class GameplaySession {
    * A new press ends that walk, and the walk it makes breaks the channel.
    */
   useAbility(abilityId: AbilityId): void {
-    if (this.abilityRefusal(abilityId) !== undefined) return;
+    if (this.abilityRefusal(abilityId) !== undefined || this.predictor.doorPending) return;
     this.predictor.flush();
     const channels = ability(abilityId).channelSeconds !== undefined;
     if (channels) this.walkWaitsForChannel = true;
@@ -1464,7 +1572,7 @@ export class GameplaySession {
    */
   dropItem(itemId: string, toward?: Point): void {
     const self = this.self;
-    if (this.controller.connectionState !== 'attached' || this.fallen || self === undefined) return;
+    if (this.controller.connectionState !== 'attached' || this.fallen || self === undefined || this.predictor.doorPending) return;
     if (droppableItem(this.inventory, itemId) === undefined) return;
     if (toward !== undefined && (toward.x !== self.position.x || toward.z !== self.position.z)) {
       self.facing = headingFromVector(toward.x - self.position.x, toward.z - self.position.z);
@@ -1489,6 +1597,7 @@ export class GameplaySession {
 
   /** Shares a quest held with the dreamers near. The server judges who is near from where the player stands, so the report the heartbeat holds back goes first. */
   shareQuest(questId: QuestOrBountyId): void {
+    if (this.predictor.doorPending) return;
     this.predictor.flush();
     this.send({ tag: 'shareQuest', payload: { questId } });
   }
@@ -1769,8 +1878,8 @@ export class GameplaySession {
     return { global: globalSeconds > 0 ? span(globalSeconds, GLOBAL_COOLDOWN_SECONDS, true) : undefined, abilities };
   }
 
-  private announceTrade({ kind, baseId, tier, line, coins }: TradeMessage): void {
-    this.controller.appendChat({ kind, baseId, tier, ...(line === undefined ? {} : { line }), coins });
+  private announceTrade(trade: TradeMessage): void {
+    this.controller.appendChat({ kind: trade.kind, ...designOf(trade), coins: trade.coins });
     this.onInterfaceSound?.('ui-coin');
   }
 
@@ -1785,13 +1894,15 @@ export class GameplaySession {
 
   /**
    * A door that opens only at night, refused while this client's clock has the sun up, is shut for
-   * the day, and the player is told so. Any other refusal says nothing: the player stood too far
-   * off, or lies fallen.
+   * the day, and the player is told so in chat and on the door. Any other refusal says nothing: the
+   * player stood too far off, or lies fallen.
    */
   private explainRefusedDoor(refused: DoorRefusedMessage): void {
-    const door = this.controller.world?.doors.find((candidate) => candidate.sector === refused.sector && candidate.doorId === refused.doorId);
-    const worldSeconds = this.controller.worldSecondsAt(this.now());
-    if (door !== undefined && worldSeconds !== undefined && !doorOpenAt(door, worldSeconds)) this.controller.appendChat({ kind: 'doorOpensAtNight' });
+    const door = this.doorOf(refused.sector, refused.doorId);
+    const worldSeconds = this.controller.worldSecondsNow();
+    if (door === undefined || worldSeconds === undefined || doorOpenAt(door, worldSeconds)) return;
+    this.controller.appendChat({ kind: 'doorOpensAtNight' });
+    this.controller.renderSurface.showRefusal({ kind: 'doorClosed', sector: door.sector, doorId: door.doorId });
   }
 
   /** The chat lines and the cues for what changed from one `lucidity` frame to the next: a teaching learned, or a rank gained in one held. */

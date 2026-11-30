@@ -1035,6 +1035,10 @@
     "en": "Only Mystics can wear this.",
     "de": "Nur Mystiker können das tragen."
   },
+  "Opens at night": {
+    "en": "Opens at night",
+    "de": "Öffnet bei Nacht"
+  },
   "Options": {
     "en": "Options",
     "de": "Optionen"

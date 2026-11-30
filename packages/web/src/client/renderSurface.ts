@@ -53,6 +53,9 @@ export interface RaiseProgress {
   pausedSeconds?: readonly number[];
 }
 
+/** What the client refused or saw refused, shown where the player looks: a drop its full bag cannot take, or a door shut for the day. */
+export type Refusal = { kind: 'bagFull'; lootId: string } | { kind: 'doorClosed'; sector: string; doorId: string };
+
 /** How a raise ended: the body rose, or the raise broke off. */
 export type RaiseOutcome = Exclude<RaisingState, 'holding'>;
 
@@ -131,6 +134,8 @@ export interface WorldRenderSurface {
   showLoot(loot: LootMessage): void;
   /** Takes a drop away: one picked up (`taken`) goes at once, and any other fades out where it lay unless motion is reduced. */
   removeLoot(lootId: string, taken: boolean): void;
+  /** A plate saying the refusal over its drop or at its doorway's top, held a moment and faded. A newer refusal of its kind moves it, and a new space starts with none. */
+  showRefusal(refusal: Refusal): void;
   /** Marks the target as `mark` says; `undefined` marks none. */
   showSelection(entityId: string | undefined, mark: TargetMark): void;
   /** Marks the nightmares lined up behind the target, in order: a faint ring under each, and a dotted trail from the target through them. An empty list marks none. */
@@ -175,6 +180,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   showSensed: () => {},
   showLoot: () => {},
   removeLoot: () => {},
+  showRefusal: () => {},
   showSelection: () => {},
   showQueue: () => {},
   showPressMarker: () => {},

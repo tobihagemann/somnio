@@ -67,7 +67,7 @@ const LOOT_PICK_METRES = 0.1;
 const LOOT_LABEL_GAP = 0.12;
 const LOOT_LABEL_BACKGROUND = 'rgb(24, 22, 30)';
 /** Drawn after every plaque, and through the world, as the target's plaque is. */
-const LOOT_LABEL_ORDER = 9;
+export const LOOT_LABEL_ORDER = 9;
 const GLOW_RADIUS = 0.4;
 const GLOW_OPACITY = 0.55;
 const BEAM_WIDTH = 0.42;
@@ -346,6 +346,16 @@ export class LootMarkers {
     return marker.plate.getWorldPosition(new THREE.Vector3());
   }
 
+  /**
+   * Where in the world a point `gap` metres up the screen from the highest point on screen of a drop's
+   * model stands, or from the drop's point while it has none; `undefined` for a drop not drawn.
+   */
+  topOf(lootId: string, gap: number): THREE.Vector3 | undefined {
+    const marker = this.markerOf(lootId);
+    if (marker === undefined) return undefined;
+    return marker.root.position.clone().addScaledVector(this.screenUp, this.screenReach(marker, 1) + gap);
+  }
+
   /** Compiles the name's, the glow's, and the beam's programs, so the first drop compiles nothing. */
   async compile(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'>, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
     if (this.markers.length === 0) this.markers.push(this.makeMarker());
@@ -594,17 +604,21 @@ export class LootMarkers {
 
   /** Stands the name's top edge `LOOT_LABEL_GAP` under the lowest point on screen of the drop's model, or of its point while it has none. */
   private placeLabel(marker: Marker): void {
-    let below = 0;
-    if (marker.model !== undefined) {
-      const { min, max } = marker.bounds;
-      const corner = new THREE.Vector3();
-      for (const x of [min.x, max.x]) {
-        for (const y of [min.y, max.y]) {
-          for (const z of [min.z, max.z]) below = Math.max(below, -corner.set(x, y, z).sub(marker.root.position).dot(this.screenUp));
-        }
+    marker.label.position.copy(this.screenUp).multiplyScalar(-(this.screenReach(marker, -1) + LOOT_LABEL_GAP));
+  }
+
+  /** How far up (`1`) or down (`-1`) the screen the drop's model reaches past the drop's point as it lies, and 0 while it has none. */
+  private screenReach(marker: Marker, way: 1 | -1): number {
+    let reach = 0;
+    if (marker.model === undefined) return reach;
+    const { min, max } = marker.bounds;
+    const corner = new THREE.Vector3();
+    for (const x of [min.x, max.x]) {
+      for (const y of [min.y, max.y]) {
+        for (const z of [min.z, max.z]) reach = Math.max(reach, way * corner.set(x, y, z).sub(marker.root.position).dot(this.screenUp));
       }
     }
-    marker.label.position.copy(this.screenUp).multiplyScalar(-(below + LOOT_LABEL_GAP));
+    return reach;
   }
 
   /** Lets the marker go, first ending any fade with every material it drew with put back, so the next drop draws whole. */

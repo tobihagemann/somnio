@@ -33,7 +33,8 @@ export const PATHFINDING = {
 } as const;
 
 const RADIUS = SOMNIO_CONSTANTS.playerRadius;
-const BODY_RADIUS = RADIUS + PATHFINDING.bodyMargin;
+/** How far a path keeps the walker's centre from a body's edge. */
+export const BODY_RADIUS = RADIUS + PATHFINDING.bodyMargin;
 const DIAGONAL = PATHFINDING.cell * Math.SQRT2;
 /**
  * How far beyond its margin a body can stand from a cell's centre and still meet a step out of it,
@@ -264,8 +265,8 @@ function outsideBodies(to: Point, bodies: readonly Body[], from: Point): Point {
   return goal;
 }
 
-/** Whether the point lies outside the margin round every body. */
-function outsideMargins(point: Point, bodies: readonly Body[]): boolean {
+/** Whether the point lies outside the margin round every body, where a path keeps its goal (`findPath`). */
+export function outsideMargins(point: Point, bodies: readonly Body[]): boolean {
   return bodies.every((body) => distance(point, body) >= BODY_RADIUS + body.radius);
 }
 

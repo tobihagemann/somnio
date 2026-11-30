@@ -17,7 +17,7 @@ import type { Body, EffectId, Heading, Point, ResolvedDoor } from '@somnio/core'
 import type { ConnectionState, OverlayKind } from './connectionController';
 import type { Gait, SomnioMessage } from '@somnio/protocol';
 import { drivenOff } from './clientWorld';
-import type { ClientEntity, ClientWorld } from './clientWorld';
+import type { ClientDoor, ClientEntity, ClientWorld } from './clientWorld';
 import type { RemoteInterpolation } from './remoteInterpolation';
 import type { WorldRenderSurface } from './renderSurface';
 
@@ -101,6 +101,10 @@ export type Walk =
 function headingToward(from: Point, to: Point | undefined): Heading | undefined {
   if (to === undefined || distance(from, to) <= FACING_DEADZONE_METRES) return undefined;
   return headingFromVector(to.x - from.x, to.z - from.z);
+}
+
+function doorKeyOf(door: ClientDoor): string {
+  return `${door.sector}/${door.doorId}`;
 }
 
 export interface EntityBlockers {
@@ -295,6 +299,24 @@ export class GameplayPredictor {
   }
 
   /**
+   * Asks for a door the player stands in, after the report the heartbeat is holding back, if one is.
+   * It asks nothing while a door's answer is pending.
+   */
+  useDoor(door: ClientDoor): void {
+    if (this.awaitingDoor) return;
+    this.flush();
+    this.askDoor(door);
+  }
+
+  /**
+   * Forgets the door last asked for, while no answer is pending, so a press on a refused door asks
+   * for it again. A steer leaning on it then asks once more, not every round trip.
+   */
+  rearmDoors(): void {
+    if (!this.awaitingDoor) this.touchedDoor = undefined;
+  }
+
+  /**
    * The server refused a move and answered with the last position it accepted. That replaces the
    * prediction outright, and it is what the next report is measured from. The walk ends there:
    * its path started from where the server says the player is not.
@@ -370,11 +392,12 @@ export class GameplayPredictor {
   }
 
   /**
-   * Whether a walk's end may act now. It may not while a door's answer is pending, since the player
-   * is on their way out of the space and reports nothing until it comes.
+   * Whether a door's answer is pending, from sending `useDoor` until `enterSpace` or `doorRefused`. The
+   * server moves the player as it takes the door, so a walk's end does not act meanwhile, and the
+   * session holds back the requests the space being entered would act on.
    */
-  get arrivalsAct(): boolean {
-    return !this.awaitingDoor;
+  get doorPending(): boolean {
+    return this.awaitingDoor;
   }
 
   /**
@@ -384,7 +407,7 @@ export class GameplayPredictor {
    */
   private arriveIfInRange(walk: Extract<Walk, { kind: 'path' }>, position: Point): void {
     const arrive = walk.arrive;
-    if (arrive === undefined || !this.arrivalsAct || (this.walking !== walk && this.walking !== undefined)) return;
+    if (arrive === undefined || this.doorPending || (this.walking !== walk && this.walking !== undefined)) return;
     if (distance(position, walk.destination) > arrive.within) return;
     walk.arrive = undefined;
     if (this.walking === walk) this.walking = undefined;
@@ -505,13 +528,10 @@ export class GameplayPredictor {
       const target = { x: position.x + direction.dx * length, z: position.z + direction.dz * length };
       const step = resolveMove(world.collision, position, target, self.radius, npcs, bodies);
       const door = world.doors.find((candidate) => doorContains(candidate.resolved, step.position, 0));
-      const doorKey = door === undefined ? undefined : `${door.sector}/${door.doorId}`;
+      const doorKey = door === undefined ? undefined : doorKeyOf(door);
       if (door === undefined) this.touchedDoor = undefined;
       else if (doorKey !== this.touchedDoor && this.headsThrough(door.resolved, position, step.position)) {
-        this.touchedDoor = doorKey;
-        this.awaitingDoor = true;
-        this.walking = undefined;
-        this.send({ tag: 'useDoor', payload: { sector: door.sector, doorId: door.doorId } });
+        this.askDoor(door);
         break;
       }
       if (step.position.x === position.x && step.position.z === position.z) break;
@@ -521,6 +541,14 @@ export class GameplayPredictor {
       position = step.position;
     }
     return position;
+  }
+
+  /** Asks for the door, ends the walk, and holds the player and their reports until the server answers. */
+  private askDoor(door: ClientDoor): void {
+    this.touchedDoor = doorKeyOf(door);
+    this.awaitingDoor = true;
+    this.walking = undefined;
+    this.send({ tag: 'useDoor', payload: { sector: door.sector, doorId: door.doorId } });
   }
 
   /**

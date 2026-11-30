@@ -138,6 +138,12 @@ export interface SomnioDebugAPI {
    * aimed at it; `screen` is `undefined` for one not drawn.
    */
   fixtures(): { id: string; service: string; x: number; z: number; screen: { x: number; y: number } | undefined }[];
+  /**
+   * The doors of the sectors held, each by its sector and id, with where on the page its press
+   * region is drawn, in CSS pixels, so a press can be aimed at it; `screen` is `undefined` for one
+   * not drawn or covered.
+   */
+  doors(): { sector: string; doorId: string; screen: { x: number; y: number } | undefined }[];
   /** Where on the page a point of the space is drawn on the ground, in CSS pixels, so a tap can be aimed at it. */
   groundScreenPoint(x: number, z: number): { x: number; y: number } | undefined;
   /** How many placed objects are still rendering a placeholder rather than a resolved model. */
@@ -275,6 +281,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         z: position.z,
         screen: shell.pagePointOfFixture(id),
       })),
+    doors: () => (shell.controller.world?.doors ?? []).map(({ sector, doorId }) => ({ sector, doorId, screen: shell.pagePointOfDoor(sector, doorId) })),
     groundScreenPoint: (x, z) => shell.pagePointOfGround({ x, z }),
     placeholderObjectCount: () => shell.scene?._placeholderObjectCount() ?? 0,
     chatHistory: () => shell.controller.chatHistory.map((line) => renderChatLine(line, catalogTables, currentLocale())),

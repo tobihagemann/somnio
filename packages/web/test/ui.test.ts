@@ -2877,6 +2877,78 @@ describe('the play field and the panels through the shell', () => {
     });
   });
 
+  describe('a door', () => {
+    const doorMeadow = outdoorSector(
+      'Meadow',
+      { x: 0, z: 0 },
+      {
+        placements: [{ id: 'house-1', modelId: 'building-house', x: 14, z: 8, yaw: 270, elevation: 0 }],
+        doors: [{ id: 'to-hall', placement: 'house-1', anchor: 'main', target: { sector: 'Hall', door: 'exit' } }],
+      },
+    );
+
+    it('does nothing on a right press, leaving the target as it is', () => {
+      const p = playing(doorMeadow);
+      const pointer = onCanvas(p);
+      p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 12, z: 10 }));
+      p.shell.session.selectEntity('monster:1');
+      const sentBefore = p.sent().length;
+
+      p.canvas.dispatchEvent(pointer('pointerdown', p.shell.pagePointOfDoor('Meadow', 'to-hall')!, { button: 2, buttons: 2, pointerType: 'mouse' }));
+
+      expect([p.shell.session.target, p.shell.session.predictor.walk, p.sent().length]).toEqual(['monster:1', undefined, sentBefore]);
+    });
+
+    it("walks to the door a mouse's left button presses as it goes down, and asks for it on the way", () => {
+      let clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const p = playing(doorMeadow);
+      const pointer = onCanvas(p);
+
+      p.canvas.dispatchEvent(pointer('pointerdown', p.shell.pagePointOfDoor('Meadow', 'to-hall')!, { pointerType: 'mouse' }));
+      expect(p.shell.session.predictor.walk).toMatchObject({ kind: 'path' });
+      for (; clock <= 5000 && !p.tags().includes('useDoor'); clock += 50) p.shell.session.runTick(clock);
+
+      expect(p.sent().filter((message) => message.tag === 'useDoor')).toEqual([{ tag: 'useDoor', payload: { sector: 'Meadow', doorId: 'to-hall' } }]);
+    });
+
+    it('presses the door a finger rests on only as it lifts, and asks for it on the way', () => {
+      let clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const p = playing(doorMeadow);
+      const pointer = onCanvas(p);
+      const finger = { pointerType: 'touch', pointerId: 1, isPrimary: true };
+      const door = p.shell.pagePointOfDoor('Meadow', 'to-hall')!;
+
+      p.canvas.dispatchEvent(pointer('pointerdown', door, finger));
+      for (; clock <= 2000; clock += 50) p.shell.session.runTick(clock);
+      expect([p.shell.session.predictor.walk, p.tags().includes('useDoor')]).toEqual([undefined, false]);
+      window.dispatchEvent(pointer('pointerup', door, finger));
+      expect(p.shell.session.predictor.walk).toMatchObject({ kind: 'path' });
+      for (; clock <= 6000 && !p.tags().includes('useDoor'); clock += 50) p.shell.session.runTick(clock);
+
+      expect(p.sent().filter((message) => message.tag === 'useDoor')).toEqual([{ tag: 'useDoor', payload: { sector: 'Meadow', doorId: 'to-hall' } }]);
+    });
+
+    it("rests a finger's press on the door, and a second finger landing walks nowhere and asks for no door", () => {
+      let clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const p = playing(doorMeadow);
+      const pointer = onCanvas(p);
+      const finger = (pointerId: number) => ({ pointerType: 'touch', pointerId, isPrimary: pointerId === 1 });
+      const door = p.shell.pagePointOfDoor('Meadow', 'to-hall')!;
+
+      p.canvas.dispatchEvent(pointer('pointerdown', door, finger(1)));
+      expect(p.shell.session.groundPressHeld).toBe(false);
+      p.canvas.dispatchEvent(pointer('pointerdown', { x: door.x + 30, y: door.y }, finger(2)));
+      window.dispatchEvent(pointer('pointerup', { x: door.x + 30, y: door.y }, finger(2)));
+      window.dispatchEvent(pointer('pointerup', door, finger(1)));
+      for (; clock <= 3000; clock += 50) p.shell.session.runTick(clock);
+
+      expect([p.shell.session.predictor.walk, p.tags().includes('useDoor')]).toEqual([undefined, false]);
+    });
+  });
+
   it("targets the body a mouse's right button presses without walking, facing it, and clears the target on the ground, under their own body too", () => {
     const p = playing();
     const pointer = onCanvas(p);

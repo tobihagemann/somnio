@@ -129,6 +129,8 @@ export interface ConnectionControllerOptions {
   resolveURL?: () => string;
   /** The language the page reads in, which NPCs speak to the player in; English unless given. */
   locale?: Locale;
+  /** The wall clock the world clock runs on from each `enterSpace`. */
+  wallNow?: () => number;
 }
 
 /**
@@ -234,6 +236,7 @@ export class ConnectionController {
   private readonly resolveURL: () => string;
   private readonly maxResumeRetries: number;
   private readonly locale: Locale;
+  private readonly wallNow: () => number;
   private credentials: LoginCredentials | undefined;
   /** Set between `register` being submitted and its `registerResult` arriving. */
   private pendingRegistration: RegistrationForm | undefined;
@@ -262,6 +265,7 @@ export class ConnectionController {
     this.resolveURL = options.resolveURL ?? (() => '/ws');
     this.maxResumeRetries = options.maxResumeRetries ?? 3;
     this.locale = options.locale ?? 'en';
+    this.wallNow = options.wallNow ?? (() => Date.now());
   }
 
   /**
@@ -847,7 +851,7 @@ export class ConnectionController {
     this.renderSurface.enterSpace(this.world);
     this.cover = 'armed';
     this.renderSurface.setClock(payload.worldSeconds);
-    this.worldClock = { worldSeconds: payload.worldSeconds, atMs: performance.now() };
+    this.worldClock = { worldSeconds: payload.worldSeconds, atMs: this.wallNow() };
     this.connectionState = 'attached';
     this.characters = undefined;
     this.characterRequest = undefined;
@@ -858,9 +862,9 @@ export class ConnectionController {
 
   onSpaceEntered: (() => void) | undefined;
 
-  /** The world's time at `nowMs` on the page's clock, run on from the last `enterSpace`; `undefined` before the first. */
-  worldSecondsAt(nowMs: number): number | undefined {
-    return this.worldClock === undefined ? undefined : worldSecondsAt(this.worldClock, nowMs);
+  /** The world's time now, run on the wall clock from the last `enterSpace`; `undefined` before the first. */
+  worldSecondsNow(): number | undefined {
+    return this.worldClock === undefined ? undefined : worldSecondsAt(this.worldClock, this.wallNow());
   }
 
   private handleSector({ sector, outdoorDoorIds }: SectorMessage): void {

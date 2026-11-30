@@ -20,7 +20,17 @@ import { MAX_SHAKE_METRES, STRIKE_AT } from '@/scene/combatEffects';
 import { ELITE_AURA_NAME, ELITE_AURA_POOL_SIZE, ELITE_TRAIT_COLORS } from '@/scene/eliteAuras';
 import { QUEST_MARKER_NAME, QUEST_MARKER_POOL_SIZE, QuestMarkers } from '@/scene/questMarkers';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
-import { LOOT_BEAM_NAME, LOOT_FADE_SECONDS, LOOT_GLOW_NAME, LOOT_MARKERS_NAME, LOOT_MARKER_POOL_SIZE, LootMarkers, RARITY_COLORS } from '@/scene/lootMarkers';
+import {
+  LOOT_BEAM_NAME,
+  LOOT_FADE_SECONDS,
+  LOOT_GLOW_NAME,
+  LOOT_LABEL_NAME,
+  LOOT_MARKERS_NAME,
+  LOOT_MARKER_POOL_SIZE,
+  LootMarkers,
+  RARITY_COLORS,
+} from '@/scene/lootMarkers';
+import { REFUSAL_PLATE, REFUSAL_PLATE_NAMES } from '@/scene/refusalPlates';
 import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT } from '@/scene/placement';
 import { GrassSpring } from '@/scene/grassSpring';
 import { rasterizeGround } from '@/scene/groundField';
@@ -44,13 +54,25 @@ import { paintBubbles } from '@/scene/bubbleLayer';
 import type { PlacedBubble } from '@/scene/bubbleLayer';
 import { tailTip } from '@/scene/bubbleLayout';
 import type { ScreenPoint } from '@/scene/bubbleLayout';
-import { PEOPLES, groundHeightAt, hourOfDay, parseModelRegistry } from '@somnio/core';
+import {
+  OUTDOOR_SPACE_ID,
+  PEOPLES,
+  SOMNIO_CONSTANTS,
+  bundledModelRegistry,
+  distance,
+  groundHeightAt,
+  hourOfDay,
+  outdoorDoorIds,
+  parseModelRegistry,
+  sectorView,
+} from '@somnio/core';
 import type { Point } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
 import type { LootMessage, Rarity, SectorView, SpeechKind } from '@somnio/protocol';
 import { ClientWorld } from '@/client';
-import type { ClientEntity, SpeechBubbleRequest, TargetMark } from '@/client';
+import type { ClientDoor, ClientEntity, SpeechBubbleRequest, TargetMark } from '@/client';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
 import { recordingRenderer } from './helpers/recordingRenderer';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
@@ -94,8 +116,14 @@ function resolvingAssets(): ModelAssets {
   };
 }
 
-function makeScene(assets: ModelAssets = emptyAssets(), now?: () => number, rasterizer?: GroundRasterizer, scatterer?: Scatterer): WorldScene {
-  return new WorldScene(assets, TEST_REGISTRY, 1, false, now, rasterizer, scatterer);
+function makeScene(
+  assets: ModelAssets = emptyAssets(),
+  now?: () => number,
+  rasterizer?: GroundRasterizer,
+  scatterer?: Scatterer,
+  wallNow?: () => number,
+): WorldScene {
+  return new WorldScene(assets, TEST_REGISTRY, 1, false, now, rasterizer, scatterer, wallNow);
 }
 
 function sector(overrides: Partial<SectorView> = {}): SectorView {
@@ -494,7 +522,13 @@ describe('sectors entering and leaving in play', () => {
       },
       prototypeMeshes: (id) => (id === 'box' ? [{ geometry: box(), material: new THREE.MeshBasicMaterial(), matrix: new THREE.Matrix4() }] : undefined),
     };
-    const scene = makeScene(assets, () => clock.ms, { rasterize: () => {} });
+    const scene = makeScene(
+      assets,
+      () => clock.ms,
+      { rasterize: () => {} },
+      undefined,
+      () => 0,
+    );
     scene.spreadSectors = true;
     if (standing !== undefined) {
       const entered = world();
@@ -1339,18 +1373,21 @@ describe('the world clock', () => {
   const captured = (renderer: RecordingRenderer): number[] => renderer.renders.map((render) => render.shadows[0]!.layers);
   const WHOLE = (1 << 4) | (1 << 9);
 
+  /** A scene whose world clock runs on `wallNow`, with the page's monotonic clock standing still. */
+  const clockedScene = (wallNow: () => number, assets: ModelAssets = emptyAssets()): WorldScene => makeScene(assets, () => 0, undefined, undefined, wallNow);
+
   /**
-   * A scene whose snapshots have settled at `seconds` of the world, with a page clock `ms` that runs
-   * the world on at its pace as it moves. `frame` advances the page clock and draws one frame.
+   * A scene whose snapshots have settled at `seconds` of the world, with a wall clock `ms` that runs
+   * the world on at its pace as it moves. `frame` advances the wall clock and draws one frame.
    */
   function settledAt(seconds: number): { scene: WorldScene; renderer: RecordingRenderer; frame: (ms: number) => void } {
-    const page = { ms: 0 };
-    const scene = makeScene(resolvingAssets(), () => page.ms);
+    const wall = { ms: 0 };
+    const scene = clockedScene(() => wall.ms, resolvingAssets());
     scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
     scene.setClock(seconds);
     const renderer = recordingRenderer();
     const frame = (ms: number): void => {
-      page.ms += ms;
+      wall.ms += ms;
       scene.tick(ms / 1000);
       scene.drawSunSnapshots(renderer);
     };
@@ -1408,18 +1445,18 @@ describe('the world clock', () => {
   });
 
   it('holds the light at noon until it is told the time', () => {
-    let nowMs = 0;
-    const scene = makeScene(emptyAssets(), () => nowMs);
+    let wallMs = 0;
+    const scene = clockedScene(() => wallMs);
     scene.addSector(sector());
 
-    nowMs += 3_600_000;
+    wallMs += 3_600_000;
     scene.tick(0.016);
 
     expect(sunIntensity(scene)).toBeCloseTo(sunState(12, undefined).sunIntensity, 12);
   });
 
   it('lights the scene for the time it is told', () => {
-    const scene = makeScene(emptyAssets(), () => 0);
+    const scene = clockedScene(() => 0);
     scene.addSector(sector());
 
     scene.setClock(at(7));
@@ -1432,26 +1469,40 @@ describe('the world clock', () => {
    * that only advanced with them would come back as far behind as the tab was away.
    */
   it('runs forward at twenty-four world seconds a second of wall time, however few frames it gets', () => {
-    let nowMs = 1000;
-    const scene = makeScene(emptyAssets(), () => nowMs);
+    let wallMs = 1000;
+    const scene = clockedScene(() => wallMs);
     scene.addSector(sector());
     scene.setClock(at(7));
 
     // Two and a half minutes of wall time is one world hour.
-    nowMs += 150 * 1000;
+    wallMs += 150 * 1000;
     scene.tick(0.016);
 
     expect(sunIntensity(scene)).toBeCloseTo(sunState(8, undefined).sunIntensity, 9);
     expect(sunIntensity(scene)).not.toBeCloseTo(sunState(7, undefined).sunIntensity, 3);
   });
 
+  /** A laptop's sleep pauses the page's monotonic clock while the wall clock runs on. */
+  it('runs on the wall clock while the page clock stands still', () => {
+    const wall = { ms: 1_700_000_000_000 };
+    const scene = clockedScene(() => wall.ms);
+    scene.addSector(sector());
+    scene.setClock(at(7));
+
+    wall.ms += 300 * 1000;
+    scene.tick(0.016);
+
+    expect(sunIntensity(scene)).toBeCloseTo(sunState(9, undefined).sunIntensity, 9);
+    expect(sunIntensity(scene)).not.toBeCloseTo(sunState(7, undefined).sunIntensity, 3);
+  });
+
   it('does not let the clock change an interior', () => {
-    let nowMs = 0;
-    const scene = makeScene(emptyAssets(), () => nowMs);
+    let wallMs = 0;
+    const scene = clockedScene(() => wallMs);
     scene.addSector(interiorSector('EdariaInn', { brightness: 80 }));
     scene.setClock(at(23));
 
-    nowMs += 3_600_000;
+    wallMs += 3_600_000;
     scene.tick(0.016);
 
     expect(sunIntensity(scene)).toBeCloseTo(sunState(12, 80).sunIntensity, 12);
@@ -1459,7 +1510,7 @@ describe('the world clock', () => {
 
   /** The whole state reaches the lights: where the sun stands and its tint, the hemisphere fill, and the backdrop. */
   it('points and tints the sun and sets the fill and the backdrop for a night hour, and again for an interior', () => {
-    const scene = makeScene(emptyAssets(), () => 0);
+    const scene = clockedScene(() => 0);
     scene.addSector(sector());
 
     scene.setClock(at(23));
@@ -1482,8 +1533,8 @@ describe('the world clock', () => {
 
   /** One sky-and-ground fill keyed to the clock, beside the sun and the rooms' fixed pool and door light. The backdrop is the scene's background rather than a mesh. */
   it('fills with the hemisphere and paints the backdrop by the clock', () => {
-    let nowMs = 0;
-    const scene = makeScene(emptyAssets(), () => nowMs);
+    let wallMs = 0;
+    const scene = clockedScene(() => wallMs);
     scene.addSector(sector());
 
     expect(lightTypes(scene)).toEqual(FIXED_LIGHTS);
@@ -1491,7 +1542,7 @@ describe('the world clock', () => {
 
     scene.setClock(at(12));
     const noon = (scene.scene.background as THREE.Color).clone();
-    nowMs += 10 * 15 * 60 * 1000;
+    wallMs += 10 * 15 * 60 * 1000;
     scene.tick(0.016);
     expect(scene.scene.background).toEqual(linearColor(sunState(22, undefined).backdropColor));
     expect(scene.scene.background).not.toEqual(noon);
@@ -1528,8 +1579,8 @@ describe('room lights', () => {
     ],
   });
 
-  function litScene(options: { assets?: ModelAssets; now?: () => number; reducedMotion?: boolean } = {}): WorldScene {
-    return new WorldScene(options.assets ?? emptyAssets(), registry, 1, options.reducedMotion ?? false, options.now);
+  function litScene(options: { assets?: ModelAssets; wallNow?: () => number; reducedMotion?: boolean } = {}): WorldScene {
+    return new WorldScene(options.assets ?? emptyAssets(), registry, 1, options.reducedMotion ?? false, undefined, undefined, undefined, options.wallNow);
   }
 
   /** A 10 m room lit by a candle, a lamp, and a torch, whose door gap is on the south wall at x 5. */
@@ -1664,7 +1715,7 @@ describe('room lights', () => {
   });
 
   it('lets the light of the hour in through the door, and draws its shadow only in a room', () => {
-    const scene = litScene({ now: () => 0 });
+    const scene = litScene({ wallNow: () => 0 });
     // A door outdoors resolves as well as a room's, and still lets no light in, whatever it is said to open to.
     scene.addSector(
       sector({
@@ -1725,7 +1776,7 @@ describe('room lights', () => {
   });
 
   it('lets no light of the hour into a room whose doors all lead to other rooms', () => {
-    const scene = litScene({ now: () => 0 });
+    const scene = litScene({ wallNow: () => 0 });
     scene.setClock(12 * 3600);
     scene.addSector(room('Chamber', { doors: [{ id: 'exit', placement: 'door-1', anchor: 'main', target: { sector: 'Crypt', door: 'to-chamber' } }] }));
 
@@ -2567,6 +2618,22 @@ describe('what a pointer is over, and the target', () => {
     return new THREE.Vector3(x, y, z).project(scene.camera);
   }
 
+  /** How far up the screen a mesh is drawn, lowest and highest, in viewport units. */
+  function screenSpan(scene: WorldScene, mesh: THREE.Mesh): [number, number] {
+    mesh.updateWorldMatrix(true, false);
+    const position = mesh.geometry.getAttribute('position');
+    const heights = Array.from({ length: position.count }, (_, index) => {
+      const vertex = new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld);
+      return viewportOf(scene, vertex.x, vertex.y, vertex.z).y;
+    });
+    return [Math.min(...heights), Math.max(...heights)];
+  }
+
+  /** The plate a refusal of `kind` shows, once one has been shown. */
+  function refusalPlate(scene: WorldScene, kind: keyof typeof REFUSAL_PLATE_NAMES): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | undefined {
+    return scene.scene.getObjectByName(REFUSAL_PLATE_NAMES[kind]) as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | undefined;
+  }
+
   it('picks the entity drawn under a point by its body from feet to head, and never the player', () => {
     const scene = makeScene();
     scene.placeEntity(player());
@@ -2801,17 +2868,6 @@ describe('what a pointer is over, and the target', () => {
       expect(scene.pressTargetAt(ground.x, ground.y)).toMatchObject({ kind: 'ground', point: { x: expect.closeTo(7, 5), z: expect.closeTo(13, 5) } });
     });
 
-    /** How far up the screen a mesh is drawn, lowest and highest, in viewport units. */
-    function screenSpan(scene: WorldScene, mesh: THREE.Mesh): [number, number] {
-      mesh.updateWorldMatrix(true, false);
-      const position = mesh.geometry.getAttribute('position');
-      const heights = Array.from({ length: position.count }, (_, index) => {
-        const vertex = new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld);
-        return viewportOf(scene, vertex.x, vertex.y, vertex.z).y;
-      });
-      return [Math.min(...heights), Math.max(...heights)];
-    }
-
     it('stands its name centred under its model on screen, its top edge clear of the model, whatever way the model lies', () => {
       const laid: THREE.Mesh[] = [];
       const scene = dropsAround(makeScene({ ...emptyAssets(), ground: () => laid[laid.push(lyingDagger()) - 1] }));
@@ -2829,6 +2885,66 @@ describe('what a pointer is over, and the target', () => {
         expect(plateTop, lootId).toBeLessThan(modelBottom);
         expect(scene.pressTargetAt(label.x, plateTop - 0.001)).toEqual({ kind: 'loot', lootId });
       }
+    });
+
+    it("stands a full bag's plate a gap clear above its model on screen, centred over it, a long model lying any way included", () => {
+      const laid: THREE.Mesh[] = [];
+      const longFlat = (): THREE.Mesh => new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.12).translate(0, 0.025, 0));
+      const scene = makeScene({ ...emptyAssets(), ground: () => laid[laid.push(longFlat()) - 1] });
+      scene.enterSpace(world());
+      scene.placeEntity(player());
+      const { x, z } = offsetDirection();
+      const toward = { x: x / Math.hypot(x, z), z: z / Math.hypot(x, z) };
+      const along: number[] = [];
+      for (const lootId of ['staff', 'open', 'hood', 'tunic', 'wimple', 'raincoat', 'cap', 'loot-1']) {
+        scene.showLoot(drop(lootId, 10, 12));
+        scene.showRefusal({ kind: 'bagFull', lootId });
+        const model = laid.at(-1)!;
+        const plate = refusalPlate(scene, 'bagFull')!;
+        const [, modelTop] = screenSpan(scene, model);
+        const [plateBottom] = screenSpan(scene, plate);
+        expect((plateBottom - modelTop) * scene.camera.top, lootId).toBeGreaterThanOrEqual(0.15 - 1e-6);
+        expect(scene.camera.top * (plateBottom - modelTop), lootId).toBeLessThan(0.15 + 1.2 / 2);
+        const foot = plate.parent!.getWorldPosition(new THREE.Vector3());
+        expect(viewportOf(scene, foot.x, foot.y, foot.z).x).toBeCloseTo(viewportOf(scene, 10, 0, 12).x, 6);
+        const yaw = model.parent!.rotation.y;
+        along.push(Math.abs(Math.cos(yaw) * toward.x - Math.sin(yaw) * toward.z));
+        scene.removeLoot(lootId, true);
+      }
+      // Among the yaws tried, one lays the model along the camera's ground direction and one across it.
+      expect(Math.max(...along)).toBeGreaterThan(0.9);
+      expect(Math.min(...along)).toBeLessThan(0.45);
+    });
+
+    it("stands a full bag's plate on the drop's point while its model is not loaded, and shows none for a drop not drawn", () => {
+      const scene = makeScene();
+      scene.enterSpace(world());
+      scene.placeEntity(player());
+      scene.showLoot(drop('bare', 10, 12));
+      scene.showRefusal({ kind: 'bagFull', lootId: 'gone' });
+      expect(refusalPlate(scene, 'bagFull')).toBeUndefined();
+      scene.showRefusal({ kind: 'bagFull', lootId: 'bare' });
+      const foot = refusalPlate(scene, 'bagFull')!.parent!.getWorldPosition(new THREE.Vector3());
+      const point = viewportOf(scene, 10, 0, 12);
+      const shown = viewportOf(scene, foot.x, foot.y, foot.z);
+      expect(shown.x).toBeCloseTo(point.x, 6);
+      expect((shown.y - point.y) * scene.camera.top).toBeCloseTo(0.15, 6);
+    });
+
+    it("takes a full bag's plate away once the scene's clock has run its hold", () => {
+      const clock = { now: 1000 };
+      const scene = makeScene(emptyAssets(), () => clock.now);
+      scene.enterSpace(world());
+      scene.placeEntity(player());
+      scene.showLoot(drop('bare', 10, 12));
+      scene.showRefusal({ kind: 'bagFull', lootId: 'bare' });
+
+      clock.now += REFUSAL_PLATE.holdSeconds * 1000 - 1;
+      scene.tick(MAX_TICK_DELTA);
+      expect(refusalPlate(scene, 'bagFull')!.parent!.visible).toBe(true);
+      clock.now += 1;
+      scene.tick(MAX_TICK_DELTA);
+      expect(refusalPlate(scene, 'bagFull')!.parent!.visible).toBe(false);
     });
 
     it('lies at a yaw of its own, the same each time it is drawn', () => {
@@ -3223,6 +3339,234 @@ describe('what a pointer is over, and the target', () => {
       scene.tick(1 / 60);
       expect(scene._viewportPointOfLoot('thrown', 'label')).toBeUndefined();
       expect(scene._viewportPointOfLoot('near-15', 'label')).toBeDefined();
+    });
+  });
+
+  describe('a door', () => {
+    const registry = bundledModelRegistry();
+    const committed = loadSectorFixtures().map(sectorView);
+    const rooms = committed.filter((each) => each.kind === 'interior');
+    /** Each space of the committed world: the outdoor sectors together, then each room alone. */
+    const spaces = [committed.filter((each) => each.kind === 'outdoor'), ...rooms.map((room) => [room])];
+    /** The doors whose way out faces the camera: every outdoor door, and the crypt's door to the burial chamber, in a wall the camera sees. */
+    const facingCamera = (door: ClientDoor): boolean =>
+      door.sector !== 'GraveyardCrypt' ? !rooms.some((room) => room.name === door.sector) : door.doorId === 'to-graveyardburialchamber';
+
+    /** A scene holding one space of the committed world, and the doors the client holds there. */
+    function committedSpace(sectors: readonly SectorView[], assets = emptyAssets()): { scene: WorldScene; entered: ClientWorld } {
+      const scene = new WorldScene(assets, registry, 1, false);
+      const entered = new ClientWorld(sectors[0]!.kind === 'outdoor' ? OUTDOOR_SPACE_ID : sectors[0]!.name, registry);
+      scene.enterSpace(entered);
+      for (const each of sectors) {
+        const outdoor = outdoorDoorIds(each, committed);
+        entered.addSector(each, outdoor);
+        scene.addSector(each, outdoor);
+      }
+      return { scene, entered };
+    }
+
+    /** Frames the camera on a door, the player standing where a body coming out of it does. */
+    function frameOn(scene: WorldScene, door: ClientDoor): void {
+      scene.placeEntity(player({ position: door.resolved.arrival }));
+    }
+
+    /** Where a point is drawn, given metres out from the doorway, across it to its right, and up from the ground it stands on. */
+    function doorPoint(scene: WorldScene, entered: ClientWorld, door: ClientDoor, out: number, across: number, up: number): THREE.Vector3 {
+      const { doorway, arrival } = door.resolved;
+      const away = distance(doorway, arrival);
+      const outward = { x: (arrival.x - doorway.x) / away, z: (arrival.z - doorway.z) / away };
+      const floor = groundHeightAt(entered.collision, doorway);
+      return viewportOf(scene, doorway.x + outward.x * out - outward.z * across, floor + up, doorway.z + outward.z * out + outward.x * across);
+    }
+
+    /** How wide a door's doorway is: its trigger's two sides, less the one that is its depth. */
+    const doorwayWidth = (door: ClientDoor): number => door.resolved.trigger.width + door.resolved.trigger.depth - SOMNIO_CONSTANTS.doorTriggerDepth;
+    const DEPTH = SOMNIO_CONSTANTS.doorTriggerDepth;
+
+    it('is pressed at the point it reports and at its widened edges, upright where its way out faces the camera and on the floor where it faces away', () => {
+      const facing: string[] = [];
+      for (const space of spaces) {
+        const { scene, entered } = committedSpace(space);
+        for (const door of entered.doors) {
+          frameOn(scene, door);
+          const picked = { kind: 'door', sector: door.sector, doorId: door.doorId };
+          const reported = scene._viewportPointOfDoor(door.sector, door.doorId);
+          expect(reported, `${door.sector}/${door.doorId}`).toBeDefined();
+          expect(scene.pressTargetAt(reported!.x, reported!.y)).toEqual(picked);
+          const edge = doorwayWidth(door) / 2 + 0.6 - 0.02;
+          for (const across of [-edge, edge]) {
+            const point = doorPoint(scene, entered, door, DEPTH / 2, across, 0);
+            expect(scene.pressTargetAt(point.x, point.y), `${door.sector}/${door.doorId} at ${across}`).toEqual(picked);
+          }
+          const toward = offsetDirection();
+          const { doorway, arrival } = door.resolved;
+          if ((arrival.x - doorway.x) * toward.x + (arrival.z - doorway.z) * toward.z > 0) facing.push(`${door.sector}/${door.doorId}`);
+        }
+      }
+      const doors = spaces.flatMap((space) => committedSpace(space).entered.doors);
+      expect(doors).toHaveLength(18);
+      expect(facing).toEqual(doors.filter(facingCamera).map((door) => `${door.sector}/${door.doorId}`));
+    });
+
+    it("is pressed inside the doorway's upright box where its way out faces the camera, a raised doorway's too, and not where it faces away", () => {
+      for (const [space, doorId, picked] of [
+        ['GraveyardCrypt', 'to-graveyardburialchamber', true],
+        ['outdoors', 'to-edarialibrary', true],
+        ['EdariaShop', 'exit', false],
+      ] as const) {
+        const { scene, entered } = committedSpace(space === 'outdoors' ? spaces[0]! : committed.filter((each) => each.name === space));
+        const door = entered.doors.find((candidate) => candidate.doorId === doorId)!;
+        frameOn(scene, door);
+        const inside = doorPoint(scene, entered, door, DEPTH / 2, 0, 1.5);
+        expect(scene.pressTargetAt(inside.x, inside.y)?.kind === 'door', doorId).toBe(picked);
+      }
+    });
+
+    it("leaves a room's floor past the trigger of an exit facing away to the ground", () => {
+      for (const room of rooms) {
+        const { scene, entered } = committedSpace([room]);
+        for (const door of entered.doors.filter((each) => !facingCamera(each))) {
+          frameOn(scene, door);
+          const floor = doorPoint(scene, entered, door, 1.5, 0, 0);
+          expect(scene.pressTargetAt(floor.x, floor.y), `${door.sector}/${door.doorId}`).toMatchObject({ kind: 'ground' });
+        }
+      }
+    });
+
+    it("leaves the shop's roof away from its doorway to the ground", () => {
+      const { scene, entered } = committedSpace(spaces[0]!);
+      const door = entered.doors.find((candidate) => candidate.doorId === 'to-edariashop')!;
+      frameOn(scene, door);
+      const roof = doorPoint(scene, entered, door, -3, 0, 4);
+      expect(scene.pressTargetAt(roof.x, roof.y)).toMatchObject({ kind: 'ground' });
+    });
+
+    it('is pressed after a body standing in its doorway, and then reports a point the body leaves exposed, if any', () => {
+      /** A body as tall as a dreamer's. */
+      const standing = (): THREE.Object3D => new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.4, 0.3).translate(0, 1.2, 0));
+      const { scene, entered } = committedSpace(spaces[0]!, { ...emptyAssets(), character: standing });
+      const door = entered.doors.find((candidate) => candidate.doorId === 'to-edariashop')!;
+      frameOn(scene, door);
+      const middle = scene._viewportPointOfDoor(door.sector, door.doorId)!;
+      const { doorway, arrival } = door.resolved;
+      scene.placeEntity(player({ id: 'bren', kind: 'peer', position: { x: (doorway.x * 3 + arrival.x) / 4, z: (doorway.z * 3 + arrival.z) / 4 } }));
+      expect(scene.pressTargetAt(middle.x, middle.y)).toEqual({ kind: 'entity', entityId: 'bren' });
+      const exposed = scene._viewportPointOfDoor(door.sector, door.doorId);
+      if (exposed !== undefined) expect(scene.pressTargetAt(exposed.x, exposed.y)).toEqual({ kind: 'door', sector: door.sector, doorId: door.doorId });
+      expect(exposed).not.toEqual(middle);
+    });
+
+    it("reports a point of the shop's door where only part of its doorway is in view, and is pressed there", () => {
+      const { scene, entered } = committedSpace(spaces[0]!);
+      const door = entered.doors.find((candidate) => candidate.doorId === 'to-edariashop')!;
+      scene.placeEntity(player({ position: { x: 28.3, z: 14.59 } }));
+      const middle = { foot: doorPoint(scene, entered, door, DEPTH / 2, 0, 0), halfway: doorPoint(scene, entered, door, DEPTH / 2, 0, 1.1) };
+      expect([middle.foot.y < 1, middle.halfway.y > 1]).toEqual([true, true]);
+
+      const reported = scene._viewportPointOfDoor(door.sector, door.doorId);
+      expect(reported).toBeDefined();
+      expect([Math.abs(reported!.x) <= 1, Math.abs(reported!.y) <= 1]).toEqual([true, true]);
+      expect(scene.pressTargetAt(reported!.x, reported!.y)).toEqual({ kind: 'door', sector: door.sector, doorId: door.doorId });
+    });
+
+    it.each([
+      { x: 24.8, z: 18.55 },
+      { x: 24.8, z: 18.91 },
+    ])(
+      "reports a point of the shop's door in a wide window where only the floor before its doorway is in view, the player at %o, and is pressed there",
+      (position) => {
+        const { scene, entered } = committedSpace(spaces[0]!);
+        const door = entered.doors.find((candidate) => candidate.doorId === 'to-edariashop')!;
+        scene.setViewportSize(1600, 900);
+        scene.placeEntity(player({ position }));
+        const doorwayFoot = doorPoint(scene, entered, door, 0, -doorwayWidth(door) / 2 - 0.6, 0);
+        const outerFoot = doorPoint(scene, entered, door, DEPTH - 0.03, -doorwayWidth(door) / 2 - 0.6, 0.02);
+        expect([doorwayFoot.y > 1, Math.abs(outerFoot.x) < 1 && Math.abs(outerFoot.y) < 1]).toEqual([true, true]);
+
+        const reported = scene._viewportPointOfDoor(door.sector, door.doorId);
+        expect(reported).toBeDefined();
+        expect([Math.abs(reported!.x) <= 1, Math.abs(reported!.y) <= 1]).toEqual([true, true]);
+        expect(scene.pressTargetAt(reported!.x, reported!.y)).toEqual({ kind: 'door', sector: door.sector, doorId: door.doorId });
+      },
+    );
+
+    it("stands a shut door's plate at its doorway's top, over the doorway's own raised ground", () => {
+      const { scene, entered } = committedSpace(spaces[0]!);
+      const door = entered.doors.find((candidate) => candidate.doorId === 'to-edarialibrary')!;
+      frameOn(scene, door);
+      const { doorway } = door.resolved;
+      const floor = groundHeightAt(entered.collision, doorway);
+      expect(floor).toBeGreaterThan(0.5);
+      scene.showRefusal({ kind: 'doorClosed', sector: door.sector, doorId: door.doorId });
+      const foot = refusalPlate(scene, 'doorClosed')!.parent!.getWorldPosition(new THREE.Vector3());
+      expect(foot.x).toBeCloseTo(doorway.x, 6);
+      expect(foot.y).toBeCloseTo(floor + 2.2, 6);
+      expect(foot.z).toBeCloseTo(doorway.z, 6);
+      scene.showRefusal({ kind: 'doorClosed', sector: door.sector, doorId: 'no-such-door' });
+      expect(refusalPlate(scene, 'doorClosed')!.parent!.getWorldPosition(new THREE.Vector3())).toEqual(foot);
+    });
+
+    describe('under a fixture or a drop', () => {
+      /** A door facing the camera at (5, 2), its trigger reaching 0.58 m south of it. */
+      const doorSector = sector({
+        placements: [{ id: 'door-1', modelId: 'door', x: 5, z: 2, yaw: 180, elevation: 0 }, placement('board-1', 'box', { x: 5.6, z: 2.3 })],
+        doors: [{ id: 'exit', placement: 'door-1', anchor: 'main', target: { sector: 'Hall', door: 'entry' } }],
+        fixtures: [{ id: 'fixture-1', placement: 'board-1', service: 'bountyBoard' }],
+      });
+      const DOOR = { kind: 'door', sector: 'EdariaSquare', doorId: 'exit' };
+
+      function doorScene(): WorldScene {
+        const scene = makeScene({
+          ...resolvingAssets(),
+          object: (id) => (id === 'box' ? new THREE.Mesh(new THREE.BoxGeometry(0.6, 1, 0.3).translate(0, 0.5, 0)) : undefined),
+          ground: () => new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.1).translate(0, 0.025, 0)),
+        });
+        const entered = world();
+        scene.enterSpace(entered);
+        entered.addSector(doorSector);
+        scene.addSector(doorSector);
+        scene.placeEntity(player({ position: { x: 5, z: 4 } }));
+        scene.showLoot({ lootId: 'dagger', x: 4.3, z: 2.05, contents: { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'rare' } });
+        // As a frame's render would before the press.
+        scene.scene.updateMatrixWorld();
+        return scene;
+      }
+
+      it.each([
+        ["a fixture's model", { x: 5.6, y: 0.5, z: 2.3 }, { kind: 'fixture', carrierId: 'fixture:EdariaSquare/fixture-1' }],
+        ["a drop's model", { x: 4.3, y: 0.02, z: 2.05 }, { kind: 'loot', lootId: 'dagger' }],
+      ])('is pressed after %s standing over it', (_label, at, winner) => {
+        const scene = doorScene();
+        const point = viewportOf(scene, at.x, at.y, at.z);
+        expect(scene.doorAt(point.x, point.y)).toEqual({ sector: DOOR.sector, doorId: DOOR.doorId });
+        expect(scene.pressTargetAt(point.x, point.y)).toEqual(winner);
+      });
+
+      it("is pressed after a drop's name standing over it", () => {
+        const scene = doorScene();
+        const label = scene._viewportPointOfLoot('dagger', 'label')!;
+        expect(scene.doorAt(label.x, label.y)).toEqual({ sector: DOOR.sector, doorId: DOOR.doorId });
+        expect(scene.pressTargetAt(label.x, label.y)).toEqual({ kind: 'loot', lootId: 'dagger' });
+      });
+
+      it("shows each refusal as one plate drawing through the world with the drop's name's settings, and neither after a door", () => {
+        const scene = doorScene();
+        scene.showRefusal({ kind: 'bagFull', lootId: 'dagger' });
+        scene.showRefusal({ kind: 'doorClosed', sector: DOOR.sector, doorId: DOOR.doorId });
+        const settings = ({ transparent, depthTest, depthWrite, toneMapped }: THREE.Material) => ({ transparent, depthTest, depthWrite, toneMapped });
+        const label = scene.scene.getObjectByName(LOOT_LABEL_NAME)!.children[0] as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+        for (const kind of ['bagFull', 'doorClosed'] as const) {
+          const plate = refusalPlate(scene, kind)!;
+          expect(plate.parent!.children, kind).toEqual([plate]);
+          expect(plate.children, kind).toEqual([]);
+          expect(plate.parent!.visible, kind).toBe(true);
+          expect(settings(plate.material), kind).toEqual(settings(label.material));
+          expect(plate.material.map, kind).not.toBeNull();
+        }
+
+        scene.enterSpace(world());
+        expect([refusalPlate(scene, 'bagFull')!.parent!.visible, refusalPlate(scene, 'doorClosed')!.parent!.visible]).toEqual([false, false]);
+      });
     });
   });
 
@@ -4676,14 +5020,15 @@ describe('overlay art keeps a readable size', () => {
   /** A landscape phone. */
   const PHONE = { width: 844, height: 390 };
 
-  /** How many times its size in metres the scene draws a plaque and a bubble. */
-  function magnifications(scene: WorldScene): { plaque: number; bubble: number } {
+  /** How many times its size in metres the scene draws a plaque, a bubble, and a shut door's plate. */
+  function magnifications(scene: WorldScene): { plaque: number; bubble: number; refusal: number } {
     let plate: THREE.Object3D | undefined;
     scene.scene.traverse((object) => {
       const material = (object as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
-      if ((object as THREE.Mesh).isMesh && material?.map?.image instanceof HTMLCanvasElement) plate = object;
+      if ((object as THREE.Mesh).isMesh && material?.map?.image instanceof HTMLCanvasElement && object.name !== REFUSAL_PLATE_NAMES.doorClosed) plate = object;
     });
-    return { plaque: plate!.parent!.scale.y, bubble: scene.camera.top / scene.placedBubbles().halfSize.y };
+    const refusal = scene.scene.getObjectByName(REFUSAL_PLATE_NAMES.doorClosed)!.parent!;
+    return { plaque: plate!.parent!.scale.y, bubble: scene.camera.top / scene.placedBubbles().halfSize.y, refusal: refusal.scale.y };
   }
 
   it('draws an overlay pixel across its smallest readable size on a phone at the farthest zoom', () => {
@@ -4698,19 +5043,27 @@ describe('overlay art keeps a readable size', () => {
     expect(overlayMagnification(scaleForZoomFactor(PLAYER_ZOOM.maxFactor), 1440)).toBe(1);
   });
 
-  it('magnifies the plaques and the bubbles alike, following the zoom and the window', () => {
+  it("magnifies the plaques, the bubbles, and a refusal's plate alike, following the zoom and the window", () => {
     const scene = makeScene();
+    const doored = sector({
+      placements: [{ id: 'door-1', modelId: 'door', x: 5, z: 2, yaw: 180, elevation: 0 }],
+      doors: [{ id: 'exit', placement: 'door-1', anchor: 'main', target: { sector: 'Hall', door: 'entry' } }],
+    });
+    scene.enterSpace(world());
+    scene.addSector(doored);
     scene.placeEntity(player());
+    scene.showRefusal({ kind: 'doorClosed', sector: doored.name, doorId: 'exit' });
     scene.setViewportSize(PHONE.width, PHONE.height);
     scene.applyZoomFactor(PLAYER_ZOOM.minFactor);
     const far = overlayMagnification(scene.camera.top, PHONE.height);
     expect(far).toBeGreaterThan(1);
     expect(magnifications(scene).plaque).toBeCloseTo(far, 9);
     expect(magnifications(scene).bubble).toBeCloseTo(far, 9);
+    expect(magnifications(scene).refusal).toBeCloseTo(far, 9);
 
     scene.setViewportSize(2560, 1440);
     scene.applyZoomFactor(PLAYER_ZOOM.maxFactor);
-    expect(magnifications(scene)).toEqual({ plaque: 1, bubble: 1 });
+    expect(magnifications(scene)).toEqual({ plaque: 1, bubble: 1, refusal: 1 });
   });
 });
 

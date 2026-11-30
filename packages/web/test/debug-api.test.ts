@@ -4,7 +4,7 @@ import { installDebugAPI, makeDebugAPI } from '@/debugApi';
 import { ClientWorld } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { carrying, inventoryFrame, item } from './helpers/inventory';
-import { clientEntity, outfit } from './helpers/worldFixture';
+import { clientEntity, enterSpaceFrame, entityFrame, outfit, sectorFrame } from './helpers/worldFixture';
 import { FakeAudioContext } from './helpers/fakeAudio';
 
 /**
@@ -94,6 +94,26 @@ describe('the debug API', () => {
     expect(api.servicePanel()).toBe('npc:EdariaHealerHall/sana');
     // No scene draws anything in this shell, so there is nowhere to point.
     expect(api.screenPoint('bren')).toBeUndefined();
+  });
+
+  it('lists each door of the held sectors with where on the page its press region is drawn', () => {
+    const app = shell();
+    vi.spyOn(container.querySelector('canvas')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+    const meadow = outdoorSector(
+      'Meadow',
+      { x: 0, z: 0 },
+      {
+        placements: [{ id: 'house-1', modelId: 'building-house', x: 14, z: 8, yaw: 270, elevation: 0 }],
+        doors: [{ id: 'to-hall', placement: 'house-1', anchor: 'main', target: { sector: 'Hall', door: 'exit' } }],
+      },
+    );
+    app.controller.dispatch(enterSpaceFrame());
+    app.controller.dispatch(sectorFrame(meadow));
+    app.controller.dispatch(entityFrame());
+
+    const [door] = makeDebugAPI(app).doors();
+    expect(door).toEqual({ sector: 'Meadow', doorId: 'to-hall', screen: app.pagePointOfDoor('Meadow', 'to-hall') });
+    expect(door!.screen).toEqual({ x: expect.any(Number), y: expect.any(Number) });
   });
 
   it('reports the quests as the last frame said, and the quest marker of each carrier in view', () => {

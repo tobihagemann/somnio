@@ -10,10 +10,11 @@ import {
   compassPoint,
   noopRenderSurface,
 } from '@/client';
-import type { ClientEntity, QuestNews, SpeechBubbleRequest, TargetMark } from '@/client';
+import type { ClientDoor, ClientEntity, QuestNews, SpeechBubbleRequest, TargetMark } from '@/client';
 import { GameplayTransport } from '@/transport';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, makeDoor, sectorFrame } from './helpers/worldFixture';
 import {
@@ -23,12 +24,15 @@ import {
   SOMNIO_CONSTANTS,
   SPEECH_PACE,
   bountyIdOf,
+  bundledModelRegistry,
   bundledSoundRegistry,
+  distance,
+  doorContains,
   fullPools,
   headingFromVector,
   reachDistance,
 } from '@somnio/core';
-import type { CueId, QuestMarker } from '@somnio/core';
+import type { CueId, ModelRegistry, Point, QuestMarker } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { RaisingState, SomnioMessage } from '@somnio/protocol';
 
@@ -83,7 +87,7 @@ interface Rig {
   selectionMarks: TargetMark[];
   /** Every `showQueue` call. */
   queues: (readonly string[])[];
-  /** Every `showBlow`, `showAbility`, `showEffects`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, and `updateCondition` call, by name. */
+  /** Every `showBlow`, `showAbility`, `showEffects`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, `showRefusal`, and `updateCondition` call, by name. */
   shown: unknown[][];
   /** Every `showQuestMarkers` call. */
   questMarkers: ReadonlyMap<string, QuestMarker>[];
@@ -95,9 +99,11 @@ interface Rig {
   pinsBubbles: boolean;
   /** The clock remote reports are stamped with. */
   now: number;
+  /** The wall clock the world clock runs on, in epoch milliseconds. */
+  wallNow: number;
 }
 
-function makeRig(options: { coarsePointer?: boolean } = {}): Rig {
+function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boolean; registry?: ModelRegistry } = {}): Rig {
   const { factory } = fakeSocketFactory();
   const sent: SomnioMessage[] = [];
   const positions: Rig['positions'] = [];
@@ -113,7 +119,8 @@ function makeRig(options: { coarsePointer?: boolean } = {}): Rig {
   const controller = new ConnectionController({
     transport: new GameplayTransport(factory),
     resolveURL: () => 'ws://test/ws',
-    registry: TEST_REGISTRY,
+    registry,
+    wallNow: () => rig.wallNow,
     renderSurface: {
       ...noopRenderSurface,
       updatePosition: (id, position) => positions.push({ id, x: position.x, z: position.z }),
@@ -131,6 +138,7 @@ function makeRig(options: { coarsePointer?: boolean } = {}): Rig {
       showQuestMarkers: (markers) => questMarkers.push(markers),
       showLoot: (...loot) => shown.push(['showLoot', ...loot]),
       removeLoot: (...loot) => shown.push(['removeLoot', ...loot]),
+      showRefusal: (...refusal) => shown.push(['showRefusal', ...refusal]),
       showAbility: (...ability) => shown.push(['showAbility', ...ability]),
       showEffects: (...effects) => shown.push(['showEffects', ...effects]),
       updateCondition: (...condition) => shown.push(['updateCondition', ...condition]),
@@ -158,6 +166,7 @@ function makeRig(options: { coarsePointer?: boolean } = {}): Rig {
     pressMarks,
     pinsBubbles: false,
     now: 0,
+    wallNow: 0,
   };
   rig.session = new GameplaySession({
     controller,
@@ -214,7 +223,7 @@ function waitingOnDoor(): Rig {
   tapGround(rig, { x: 9.5, z: 11.8 });
   tickUntil(rig, 0, 2000, () => rig.session.predictor.walk === undefined);
   expect(rig.sent.filter((message) => message.tag === 'useDoor')).toHaveLength(1);
-  expect(rig.session.predictor.arrivalsAct).toBe(false);
+  expect(rig.session.predictor.doorPending).toBe(true);
   return rig;
 }
 
@@ -696,6 +705,7 @@ describe('the door latch', () => {
   const meadow = outdoorSector('Meadow', { x: 0, z: 0 }, makeDoor('exit', { x: 10, z: 12 }, { sector: 'Hall', door: 'entry' }));
 
   const NOON = 12 * 3600;
+  const SUNSET = 22 * 3600;
 
   /** Joins the meadow at `worldSeconds`, walks south into the door's trigger, and stops there waiting for the server. */
   function waitAtDoor(sector = meadow, worldSeconds = 0): { rig: Rig; tick: () => void; framesAfter: (count: number) => SomnioMessage[] } {
@@ -751,7 +761,7 @@ describe('the door latch', () => {
     expect(frames.some((message) => message.tag === 'useDoor')).toBe(false);
   });
 
-  it('says a door that opens only at night is shut by day, once however long the player leans on it', () => {
+  it('says a door that opens only at night is shut by day, in chat and on the door, once however long the player leans on it', () => {
     const nightOnly = { ...meadow, doors: meadow.doors.map((door) => ({ ...door, nightOnly: true as const })) };
     const { rig, framesAfter } = waitAtDoor(nightOnly, NOON);
 
@@ -760,18 +770,23 @@ describe('the door latch', () => {
 
     expect(framesAfter(3).some((message) => message.tag === 'useDoor')).toBe(false);
     expect(rig.controller.chatHistory).toEqual([{ kind: 'doorOpensAtNight' }]);
+    expect(rig.shown.filter(([name]) => name === 'showRefusal')).toEqual([['showRefusal', { kind: 'doorClosed', sector: 'Meadow', doorId: 'exit' }]]);
   });
 
   it.each([
-    ['a door that opens only at night, refused at night', true, 0],
-    ['a door open at every hour, refused by day', false, NOON],
-  ])('says nothing of the night for %s', (_label, nightOnly, worldSeconds) => {
+    ['a door that opens only at night, refused at night', true, 0, 0],
+    ['a door open at every hour, refused by day', false, NOON, 0],
+    // A world day runs in a real hour, so the 5 s after a space entered at 21:59 carry its clock past sunset at 22:00.
+    ['a door that opens only at night, refused after the sun set since the space was entered', true, SUNSET - 60, 5000],
+  ])('says nothing of the night for %s', (_label, nightOnly, worldSeconds, laterMs) => {
     const sector = nightOnly ? { ...meadow, doors: meadow.doors.map((door) => ({ ...door, nightOnly: true as const })) } : meadow;
     const { rig } = waitAtDoor(sector, worldSeconds);
+    rig.wallNow += laterMs;
 
     rig.controller.dispatch({ tag: 'doorRefused', payload: { sector: 'Meadow', doorId: 'exit' } });
 
     expect(rig.controller.chatHistory).toEqual([]);
+    expect(rig.shown.filter(([name]) => name === 'showRefusal')).toEqual([]);
   });
 
   it('is released by enterSpace, and the door in the new space is armed', () => {
@@ -786,6 +801,292 @@ describe('the door latch', () => {
     const frames = framesAfter(5);
     expect(frames[0]).toMatchObject({ tag: 'move', payload: { x: 4.5, z: 5 } });
     expect(frames.filter((message) => message.tag === 'useDoor')).toEqual([{ tag: 'useDoor', payload: { sector: 'Hall', doorId: 'entry' } }]);
+  });
+});
+
+describe('requests while a door is pending', () => {
+  const GUARD = 'npc:Meadow/guard';
+  const BOARD = 'fixture:Meadow/fixture-1';
+  const door = makeDoor('exit', { x: 10, z: 12 }, { sector: 'Hall', door: 'entry' });
+  const requests = (rig: Rig): SomnioMessage[] =>
+    rig.sent.filter((message) => ['useAbility', 'dropItem', 'shareQuest', 'interact', 'target'].includes(message.tag));
+
+  /** A Fighter carrying a cap who tapped into a meadow door's trigger and waits for the answer, with the bounty board within speaking distance and a guard within reach. */
+  function waiting(): Rig {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(
+      sectorFrame(
+        outdoorSector(
+          'Meadow',
+          { x: 0, z: 0 },
+          {
+            placements: [...door.placements, { id: 'notice-board-1', modelId: 'box', x: 7.8, z: 11, yaw: 0, elevation: 0 }],
+            doors: door.doors,
+            fixtures: [{ id: 'fixture-1', placement: 'notice-board-1', service: 'bountyBoard' }],
+          },
+        ),
+      ),
+    );
+    rig.controller.dispatch(entityFrame({ x: 9.5, z: 11 }));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    rig.controller.dispatch(FIGHTER_KIT);
+    rig.controller.dispatch(inventoryFrame(carrying({ bag: [item('cap', 'cap-1')] })));
+    tapGround(rig, { x: 9.5, z: 11.8 });
+    tickUntil(rig, 0, 2000, () => rig.session.predictor.walk === undefined);
+    rig.controller.dispatch(entityFrame({ id: GUARD, kind: 'npc', name: 'Guard', x: 9.8, z: 10.8, service: 'fighterMaster' }));
+    expect(rig.sent.filter((message) => message.tag === 'useDoor')).toHaveLength(1);
+    return rig;
+  }
+
+  it('sends no ability, throw, or share, and starts no cooldown', () => {
+    const rig = waiting();
+
+    rig.session.useAbility('brace');
+    rig.session.dropItem('cap-1');
+    rig.session.shareQuest('restless-graves');
+
+    expect(requests(rig)).toEqual([]);
+    expect(rig.session.abilitySlots().map(({ cooldown }) => cooldown)).toEqual([undefined, undefined]);
+  });
+
+  it('uses no fixture and asks no NPC from within reach, opening no panel, though the press on the NPC still targets it', () => {
+    const rig = waiting();
+
+    rig.session.pressFixture(BOARD);
+    rig.session.pressEntity(GUARD);
+
+    expect(requests(rig)).toEqual([{ tag: 'target', payload: { targetId: GUARD } }]);
+    expect(rig.session.servicePanel).toBeUndefined();
+  });
+
+  it('sends each once the door is refused, and opens the NPC panel on a second press', () => {
+    const rig = waiting();
+    rig.session.useAbility('brace');
+    rig.session.dropItem('cap-1');
+    rig.session.shareQuest('restless-graves');
+    rig.session.pressFixture(BOARD);
+    rig.session.pressEntity(GUARD);
+    rig.sent.length = 0;
+
+    rig.controller.dispatch({ tag: 'doorRefused', payload: { sector: 'Meadow', doorId: 'exit' } });
+    rig.session.useAbility('brace');
+    rig.session.dropItem('cap-1');
+    rig.session.shareQuest('restless-graves');
+    rig.session.pressFixture(BOARD);
+    expect(rig.session.servicePanel?.id).toBe(BOARD);
+    rig.session.pressEntity(GUARD);
+
+    expect(requests(rig)).toEqual([
+      { tag: 'useAbility', payload: { abilityId: 'brace' } },
+      { tag: 'dropItem', payload: { itemId: 'cap-1', heading: expect.any(Number) } },
+      { tag: 'shareQuest', payload: { questId: 'restless-graves' } },
+      { tag: 'interact', payload: { carrierId: BOARD } },
+      { tag: 'interact', payload: { carrierId: GUARD } },
+    ]);
+    expect(rig.session.servicePanel?.id).toBe(GUARD);
+  });
+});
+
+describe('a press on a door', () => {
+  const registry = bundledModelRegistry();
+  const committed = loadSectorFixtures();
+  const SHOP = 'to-edariashop';
+  const LIBRARY = 'to-edarialibrary';
+
+  /** The player standing `metres` out from a door of a committed sector, `doorId` in `sectorName`, with full pools. */
+  function outFromDoor(sectorName: string, doorId: string, metres: number): { rig: Rig; door: ClientDoor; asked: () => SomnioMessage[] } {
+    const rig = makeRig({ registry });
+    const sector = committed.find((each) => each.name === sectorName)!;
+    rig.controller.dispatch(enterSpaceFrame(sector.kind === 'outdoor' ? 'outdoors' : sectorName));
+    rig.controller.dispatch(sectorFrame(sector));
+    const door = rig.controller.world!.doors.find((each) => each.doorId === doorId)!;
+    rig.controller.dispatch(entityFrame(outFrom(door, metres)));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    return { rig, door, asked: () => rig.sent.filter((message) => message.tag === 'useDoor') };
+  }
+
+  /** The point `metres` out from a door's doorway, toward where a body coming out of it stands; behind the doorway for a negative `metres`. */
+  function outFrom(door: ClientDoor, metres: number): Point {
+    const { doorway, arrival } = door.resolved;
+    const share = metres / distance(doorway, arrival);
+    return { x: doorway.x + (arrival.x - doorway.x) * share, z: doorway.z + (arrival.z - doorway.z) * share };
+  }
+
+  const self = (rig: Rig): Point => rig.controller.entities.get('self')!.position;
+  const walkDestination = (rig: Rig): Point | undefined => {
+    const walk = rig.session.predictor.walk;
+    return walk?.kind === 'path' ? walk.destination : undefined;
+  };
+
+  it('walks from the square to a point 0.45 m out from the doorway and asks for the door as the walk enters its trigger, and nothing more while its answer is pending', () => {
+    const { rig, door, asked } = outFromDoor('EdariaSquare', SHOP, 3);
+
+    rig.session.pressDoor('EdariaSquare', SHOP);
+    const destination = walkDestination(rig)!;
+    expect(distance(destination, outFrom(door, 0.45))).toBeLessThan(1e-9);
+    expect(rig.pressMarks).toEqual([['show', destination]]);
+    tickUntil(rig, 0, 4000, () => asked().length > 0);
+    rig.session.pressDoor('EdariaSquare', SHOP);
+
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaSquare', doorId: SHOP } }]);
+    expect(rig.session.predictor.walk).toBeUndefined();
+  });
+
+  it("asks for the shop's door from where a press on the ground 1.5 m behind its doorway left the player, outside its trigger", () => {
+    const { rig, door, asked } = outFromDoor('EdariaSquare', SHOP, 3);
+    tapGround(rig, outFrom(door, -1.5));
+    const time = tickUntil(rig, 0, 4000, () => rig.session.predictor.walk === undefined);
+    expect(asked()).toEqual([]);
+    expect(doorContains(door.resolved, self(rig), 0)).toBe(false);
+
+    rig.session.pressDoor('EdariaSquare', SHOP);
+    tickUntil(rig, time, time + 4000, () => asked().length > 0);
+
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('asks again on a press after a refusal, from where the refused walk left the player outside the trigger', () => {
+    const { rig, door, asked } = outFromDoor('EdariaSquare', SHOP, 3);
+    rig.session.pressDoor('EdariaSquare', SHOP);
+    const time = tickUntil(rig, 0, 4000, () => asked().length > 0);
+    rig.controller.dispatch({ tag: 'doorRefused', payload: { sector: 'EdariaSquare', doorId: SHOP } });
+    expect(doorContains(door.resolved, self(rig), 0)).toBe(false);
+
+    rig.session.pressDoor('EdariaSquare', SHOP);
+    tickUntil(rig, time, time + 4000, () => asked().length > 1);
+
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('asks at once on a press from inside the trigger, and again after a refusal', () => {
+    const { rig, asked } = outFromDoor('EdariaSquare', SHOP, 0.3);
+    rig.session.runTick(0);
+
+    rig.session.pressDoor('EdariaSquare', SHOP);
+    rig.controller.dispatch({ tag: 'doorRefused', payload: { sector: 'EdariaSquare', doorId: SHOP } });
+    rig.session.pressDoor('EdariaSquare', SHOP);
+
+    expect(asked()).toHaveLength(2);
+    expect(rig.session.predictor.walk).toBeUndefined();
+  });
+
+  it("walks to a clear point of the Fighter Hall's threshold while a body stands in its middle, and asks for the door", () => {
+    const { rig, door, asked } = outFromDoor('EdariaFighterHall', 'exit', 3);
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', ...outFrom(door, 0.45) }));
+
+    rig.session.pressDoor('EdariaFighterHall', 'exit');
+    const destination = walkDestination(rig)!;
+    expect(distance(destination, outFrom(door, 0.45))).toBeGreaterThan(0.5);
+    expect(doorContains(door.resolved, destination, 0)).toBe(true);
+    tickUntil(rig, 0, 4000, () => asked().length > 0);
+
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaFighterHall', doorId: 'exit' } }]);
+  });
+
+  it.each([
+    { x: 34.1, z: 6.5 },
+    { x: 34.4, z: 6.35 },
+  ])("walks into the library's trigger on the side nearer the player from %o while a body stands in its middle, and asks for the door", (from) => {
+    const { rig, door, asked } = outFromDoor('EdariaSquare', LIBRARY, 3);
+    rig.controller.dispatch(entityFrame(from));
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', ...outFrom(door, 0.45) }));
+
+    rig.session.pressDoor('EdariaSquare', LIBRARY);
+    tickUntil(rig, 0, 4000, () => asked().length > 0);
+
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaSquare', doorId: LIBRARY } }]);
+  });
+
+  it("walks to the clear ground at the edge of the Arena's exit while two bodies stand across its middle, and asks for the door", () => {
+    const { rig, asked } = outFromDoor('EdariaArena', 'exit', 3);
+    rig.controller.dispatch(entityFrame({ x: 9.04, z: 5.12 }));
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 9.79, z: 5.58 }));
+    rig.controller.dispatch(entityFrame({ id: 'alda', kind: 'player', name: 'Alda', x: 9.79, z: 4.86 }));
+
+    rig.session.pressDoor('EdariaArena', 'exit');
+    tickUntil(rig, 0, 4000, () => asked().length > 0);
+
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaArena', doorId: 'exit' } }]);
+  });
+
+  it("walks to the one clear stretch of the Arena's exit, between two of the three bodies standing across it, and asks for the door", () => {
+    const { rig, asked } = outFromDoor('EdariaArena', 'exit', 3);
+    rig.controller.dispatch(entityFrame({ x: 9.04, z: 6.06 }));
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 9.92, z: 5.415 }));
+    rig.controller.dispatch(entityFrame({ id: 'alda', kind: 'player', name: 'Alda', x: 9.5, z: 6.66 }));
+    rig.controller.dispatch(entityFrame({ id: 'cato', kind: 'player', name: 'Cato', x: 9.79, z: 4.26 }));
+
+    rig.session.pressDoor('EdariaArena', 'exit');
+    tickUntil(rig, 0, 4000, () => asked().length > 0);
+
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaArena', doorId: 'exit' } }]);
+  });
+
+  it("walks into the library's trigger clear of an NPC standing beside its middle, and asks for the door", () => {
+    const { rig, asked } = outFromDoor('EdariaSquare', LIBRARY, 3);
+    rig.controller.dispatch(entityFrame({ x: 35.9, z: 7.2 }));
+    rig.controller.dispatch(entityFrame({ id: 'npc:EdariaSquare/crier', kind: 'npc', name: 'Crier', x: 36.02, z: 6.35 }));
+
+    rig.session.pressDoor('EdariaSquare', LIBRARY);
+    tickUntil(rig, 0, 4000, () => asked().length > 0);
+
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaSquare', doorId: LIBRARY } }]);
+  });
+
+  describe('by a finger', () => {
+    /** The player 3 m out from the shop's door, the frame that first reports them sent, and a finger down on the door, resting over the ground 1 m out from it. */
+    function fingerOnDoor(): { rig: Rig; door: ClientDoor; under: Point } {
+      const { rig, door } = outFromDoor('EdariaSquare', SHOP, 3);
+      rig.session.runTick(0);
+      rig.sent.length = 0;
+      rig.session.holdDoor('EdariaSquare', SHOP, 0);
+      const under = outFrom(door, 1);
+      rig.session.moveHold(under);
+      return { rig, door, under };
+    }
+
+    it('walks nowhere and sends nothing while it rests, however long, and presses the door as it lifts', () => {
+      const { rig, door, under } = fingerOnDoor();
+      const before = self(rig);
+
+      for (let time = 50; time <= FINGER_HOLD_MS + HOLD_TO_STEER_MS; time += 50) rig.session.runTick(time);
+      expect([self(rig), rig.session.predictor.walk, rig.sent]).toEqual([before, undefined, []]);
+
+      rig.now = FINGER_HOLD_MS + HOLD_TO_STEER_MS;
+      rig.session.release(under);
+      expect(distance(walkDestination(rig)!, outFrom(door, 0.45))).toBeLessThan(1e-9);
+    });
+
+    it('walks nowhere and sends nothing once let go, as a second finger lets it go', () => {
+      const { rig, under } = fingerOnDoor();
+
+      rig.session.letGo();
+      rig.session.release(under);
+      for (let time = 50; time <= 500; time += 50) rig.session.runTick(time);
+
+      expect([rig.session.predictor.walk, rig.sent]).toEqual([undefined, []]);
+    });
+
+    it('steers once it slides past the tap slop', () => {
+      const { rig, under } = fingerOnDoor();
+
+      rig.session.steer();
+      rig.session.runTick(50);
+
+      expect(rig.session.predictor.walk).toEqual({ kind: 'steer', toward: under });
+    });
+
+    it('is dropped as a space is entered', () => {
+      const { rig, door, under } = fingerOnDoor();
+
+      rig.controller.dispatch(enterSpaceFrame());
+      rig.controller.dispatch(sectorFrame(committed.find((each) => each.name === 'EdariaSquare')!));
+      rig.controller.dispatch(entityFrame(outFrom(door, 3)));
+      rig.session.release(under);
+
+      expect(rig.session.predictor.walk).toBeUndefined();
+    });
   });
 });
 
@@ -825,11 +1126,11 @@ describe('a press held through a door', () => {
   it('steers on in the space it leads to, toward the ground under the pointer once the player stands there', () => {
     const { rig, ticks, at, doorsAsked } = nearDoor();
     rig.session.pressGround({ x: 9.5, z: 16 }, 0);
-    expect(rig.session.predictor.arrivalsAct).toBe(true);
+    expect(rig.session.predictor.doorPending).toBe(false);
     ticks(12);
     expect(doorsAsked()).toBe(1);
     // No walk's end acts while the door's answer is pending, a following walk's included.
-    expect(rig.session.predictor.arrivalsAct).toBe(false);
+    expect(rig.session.predictor.doorPending).toBe(true);
 
     rig.controller.dispatch(enterSpaceFrame('Hall'));
     rig.controller.dispatch(sectorFrame(hall));
@@ -1219,7 +1520,7 @@ describe('a drop', () => {
     expect(pickUps(rig)).toEqual([]);
   });
 
-  it('says a full bag is full on arriving, with the refusal cue, and asks for nothing', () => {
+  it('says a full bag is full on arriving, in chat and over the drop, with the refusal cue, and asks for nothing', () => {
     const rig = nearLoot();
     const cues: CueId[] = [];
     rig.session.onInterfaceSound = (cue) => cues.push(cue);
@@ -1230,6 +1531,7 @@ describe('a drop', () => {
 
     expect(pickUps(rig)).toEqual([]);
     expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'bagFull' });
+    expect(rig.shown.filter(([name]) => name === 'showRefusal')).toEqual([['showRefusal', { kind: 'bagFull', lootId: 'loot-1' }]]);
     expect(cues).toEqual(['ui-error']);
   });
 
@@ -1241,6 +1543,7 @@ describe('a drop', () => {
     rig.session.pressLoot('loot-2');
     tickUntil(rig, 0, 3000, () => pickUps(rig).length > 0);
     expect(pickUps(rig)).toEqual([{ tag: 'pickUp', payload: { lootId: 'loot-2' } }]);
+    expect(rig.shown.filter(([name]) => name === 'showRefusal')).toEqual([]);
   });
 
   it("dropped by a dreamer for anyone is drawn, walked to, and picked up as the player's own is", () => {

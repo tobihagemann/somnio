@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { drivenOff } from '@/client/clientWorld';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
-import type { AbilityShown, RaiseOutcome, RaiseProgress, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
+import type { AbilityShown, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
 import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
 import { HEARING_SILENT_METRES } from '@/audio/hearing';
 import type { VoiceHandle } from '@/audio/soundEngine';
@@ -22,6 +22,7 @@ import {
   headingRadians,
   hourOfDay,
   itemLabelKey,
+  modelToWorld,
   neighbourSectors,
   nightmareLabelKey,
   objectModel,
@@ -107,6 +108,7 @@ import { layoutBubbles, tailTip } from './bubbleLayout';
 import { EliteAuras } from './eliteAuras';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
+import { REFUSAL_PLATE, RefusalPlates } from './refusalPlates';
 import { BURST_ARC, LootMarkers, THROW_ARC } from './lootMarkers';
 import type { LootThrow } from './lootMarkers';
 import type { BubbleMode, BubbleRequest, ScreenDisc, ScreenPoint, ScreenRect, ScreenSize } from './bubbleLayout';
@@ -275,7 +277,11 @@ export interface PlacedMarkers {
 
 /** What a press on the play field lands on. */
 export type PressTarget =
-  { kind: 'loot'; lootId: string } | { kind: 'entity'; entityId: string } | { kind: 'fixture'; carrierId: string } | { kind: 'ground'; point: Point };
+  | { kind: 'loot'; lootId: string }
+  | { kind: 'entity'; entityId: string }
+  | { kind: 'fixture'; carrierId: string }
+  | { kind: 'door'; sector: string; doorId: string }
+  | { kind: 'ground'; point: Point };
 
 /** What the layout is asked about one bubble, and what its tail points at once it is placed. */
 interface BubbleEntry {
@@ -329,6 +335,8 @@ interface Emitter {
 
 interface DrawnSector {
   view: SectorView;
+  /** Its doors that resolve, by id. */
+  doors: { id: string; resolved: ResolvedDoor }[];
   /** The ids of its doors that open to the outdoors. */
   outdoorDoorIds: readonly string[];
   /** Stands at the sector's origin, so its records keep their sector-relative positions. */
@@ -399,6 +407,10 @@ const PLACEHOLDER_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x808080, r
 
 /** The heights up a fixture's bounds, as shares from its foot to its top, tried in turn for a point its model is drawn at. */
 const FIXTURE_POINT_SHARES = [0.5, 0.65, 0.8, 0.35, 0.2];
+/** How many points a side of the grid over a door's press region on screen at which `_viewportPointOfDoor` tries it. */
+const DOOR_POINT_GRID = 9;
+/** How far inside the viewport's edges, in normalized device coordinates, `_viewportPointOfDoor` keeps the points it tries. */
+const DOOR_POINT_INSET = 1e-3;
 
 /** Noon of the first day, for a scene with no clock. */
 const NOON_WORLD_SECONDS = 12 * 60 * 60;
@@ -573,6 +585,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly assets: ModelAssets;
   private readonly registry: ModelRegistry;
   private readonly now: () => number;
+  /** The wall clock the world clock and the sun run on, since a laptop's sleep can pause the page's monotonic clock. */
+  private readonly wallNow: () => number;
   private readonly sun = new SunSnapshots();
   /** The sky above and the ground's bounce below, so no side of anything drops to black. */
   private readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
@@ -728,6 +742,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly loot: LootMarkers;
   private readonly auras: EliteAuras;
   private readonly questMarkers: QuestMarkers;
+  /** The plates that say a refusal over its drop or at its doorway. They hang on the scene and go with each new space. */
+  private readonly refusals: RefusalPlates;
   /** The mark each carrier of a quest shows the player, an NPC or a fixture by its carrier id, as the session last said. */
   private questMarkerOf: ReadonlyMap<string, QuestMarker> = new Map();
   /** Scratch for measuring a fixture's model as drawn. */
@@ -745,11 +761,13 @@ export class WorldScene implements WorldRenderSurface {
     now: () => number = () => performance.now(),
     groundRasterizer: GroundRasterizer = defaultGroundRasterizer(),
     scatterer: Scatterer = defaultScatterer(),
+    wallNow: () => number = () => Date.now(),
   ) {
     this.assets = assets;
     this.registry = registry;
     this.reducedMotion = reducedMotion;
     this.now = now;
+    this.wallNow = wallNow;
     this.groundRasterizer = groundRasterizer;
     this.scatterer = scatterer;
     this.aspect = aspect;
@@ -768,6 +786,7 @@ export class WorldScene implements WorldRenderSurface {
     );
     this.auras = new EliteAuras(reducedMotion);
     this.questMarkers = new QuestMarkers(OVERLAY_ORIENTATION);
+    this.refusals = new RefusalPlates(OVERLAY_ORIENTATION, reducedMotion);
     this.effects = new CombatEffects(
       {
         body: (entityId) => this.entityStates.get(entityId),
@@ -800,6 +819,7 @@ export class WorldScene implements WorldRenderSurface {
       this.doorSpill.target,
       this.effects.root,
       this.loot.root,
+      this.refusals.root,
       this.spaceRoot,
     );
     // The portraits draw under the world's own lights, so their light count and programs are the world's.
@@ -846,6 +866,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const state of this.entityStates.values()) state.namePlaque?.scale.setScalar(this.overlayScale);
     this.loot.setOverlayScale(this.overlayScale);
     this.questMarkers.setOverlayScale(this.overlayScale);
+    this.refusals.setOverlayScale(this.overlayScale);
   }
 
   /**
@@ -986,6 +1007,7 @@ export class WorldScene implements WorldRenderSurface {
     this.loot.clear();
     this.auras.clear();
     this.questMarkers.clear();
+    this.refusals.clear();
     this.selection = undefined;
     this.queueRings.clear();
     this.trailLegs = [];
@@ -1042,7 +1064,19 @@ export class WorldScene implements WorldRenderSurface {
     const group = new THREE.Object3D();
     group.position.set(origin.x, 0, origin.z);
     this.spaceRoot.add(group);
-    const drawn: DrawnSector = { view: sector, outdoorDoorIds, group, placements: [], fixtures: [], extent: queued ? this.sectorExtent(sector) : undefined };
+    const doors = sector.doors.flatMap((door) => {
+      const resolved = resolveDoor(sector, door, this.registry);
+      return resolved === undefined ? [] : [{ id: door.id, resolved }];
+    });
+    const drawn: DrawnSector = {
+      view: sector,
+      doors,
+      outdoorDoorIds,
+      group,
+      placements: [],
+      fixtures: [],
+      extent: queued ? this.sectorExtent(sector) : undefined,
+    };
     this.sectors.set(sector.name, drawn);
     if (drawn.extent === undefined) this.buildRest(drawn);
     if (!this.grounds.has(sector.name)) {
@@ -1662,6 +1696,26 @@ export class WorldScene implements WorldRenderSurface {
     this.loot.remove(lootId, taken);
   }
 
+  /**
+   * A full bag's plate stands `REFUSAL_PLATE.gap` up the screen from the top of the drop's model as
+   * drawn, and a shut door's at its doorway's top (`doorwayTop`). A drop not drawn, or a door of no
+   * drawn sector, shows none.
+   */
+  showRefusal(refusal: Refusal): void {
+    switch (refusal.kind) {
+      case 'bagFull': {
+        const top = this.loot.topOf(refusal.lootId, REFUSAL_PLATE.gap);
+        if (top !== undefined) this.refusals.show(refusal.kind, top, this.now());
+        return;
+      }
+      case 'doorClosed': {
+        const door = this.drawnDoor(refusal.sector, refusal.doorId);
+        if (door !== undefined) this.refusals.show(refusal.kind, this.doorwayTop(door.doorway), this.now());
+        return;
+      }
+    }
+  }
+
   /** A hale nightmare has a plaque only while it is the target, so the plaques of the old target and the new are rebuilt. */
   showSelection(entityId: string | undefined, mark: TargetMark): void {
     const shown = this.selection?.mark;
@@ -1857,7 +1911,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * What a press at a point of the viewport, in normalized device coordinates, lands on: a drop's
-   * name first, then another body, a drop's model, a fixture's model, and the ground. A body is
+   * name first, then another body, a drop's model, a fixture's model, a door, and the ground. A body is
    * picked up to its feet, so it covers a drop's model under it, and the name under the model is
    * what a press reaches the drop by. The player's own body is no part of it: a press there lands on
    * what lies under it. `undefined` before a space is entered and over nothing.
@@ -1871,6 +1925,8 @@ export class WorldScene implements WorldRenderSurface {
     if (model !== undefined) return { kind: 'loot', lootId: model };
     const carrierId = this.fixtureAt(x, y);
     if (carrierId !== undefined) return { kind: 'fixture', carrierId };
+    const door = this.doorAt(x, y);
+    if (door !== undefined) return { kind: 'door', ...door };
     const ground = this.groundPointAt(x, y);
     return ground === undefined ? undefined : { kind: 'ground', point: { x: ground.x, z: ground.z } };
   }
@@ -1922,6 +1978,55 @@ export class WorldScene implements WorldRenderSurface {
       nearest = hit.distance;
     }
     return picked;
+  }
+
+  /**
+   * The door whose press region is drawn under a point of the viewport, in normalized device
+   * coordinates, the one the camera's ray enters first. A doorway is no mesh of its own, so the
+   * region stands in for it (`doorRegion`).
+   */
+  doorAt(x: number, y: number): { sector: string; doorId: string } | undefined {
+    const ray = this.rayAt(x, y);
+    const towardViewer = this.camera.getWorldDirection(new THREE.Vector3()).negate();
+    let picked: { sector: string; doorId: string } | undefined;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const drawn of this.sectors.values()) {
+      for (const door of drawn.doors) {
+        const region = this.doorRegion(door.resolved, towardViewer);
+        const origin = worldToModel(door.resolved.transform, { x: ray.origin.x, z: ray.origin.z });
+        const ahead = worldToModel(door.resolved.transform, { x: ray.origin.x + ray.direction.x, z: ray.origin.z + ray.direction.z });
+        const local = new THREE.Ray(
+          new THREE.Vector3(origin.x, ray.origin.y, origin.z),
+          new THREE.Vector3(ahead.x - origin.x, ray.direction.y, ahead.z - origin.z),
+        );
+        const along = local.intersectBox(region, new THREE.Vector3())?.distanceTo(local.origin);
+        if (along === undefined || along >= nearest) continue;
+        picked = { sector: drawn.view.name, doorId: door.id };
+        nearest = along;
+      }
+    }
+    return picked;
+  }
+
+  /**
+   * Where a press picks a door, in its placement's model space: the trigger, widened across by
+   * `DOOR_PICK_WIDEN` each side, on the doorway's own ground. A door whose way out faces the camera
+   * stands it up to `DOORWAY_TOP_HEIGHT`, so the doorway as drawn picks it. One facing away keeps
+   * it to the floor, since upright it would stand between the camera and the room's floor beyond.
+   */
+  private doorRegion(door: ResolvedDoor, towardViewer: THREE.Vector3): THREE.Box3 {
+    const out = { x: door.arrival.x - door.doorway.x, z: door.arrival.z - door.doorway.z };
+    const facesCamera = out.x * towardViewer.x + out.z * towardViewer.z > 0;
+    const doorway = worldToModel(door.transform, door.doorway);
+    const arrival = worldToModel(door.transform, door.arrival);
+    const acrossX = Math.abs(arrival.x - doorway.x) < Math.abs(arrival.z - doorway.z);
+    const widen = { x: acrossX ? DOOR_PICK_WIDEN : 0, z: acrossX ? 0 : DOOR_PICK_WIDEN };
+    const floor = this.groundHeight(door.doorway);
+    const { trigger } = door;
+    return new THREE.Box3(
+      new THREE.Vector3(trigger.x - widen.x, floor, trigger.z - widen.z),
+      new THREE.Vector3(trigger.x + trigger.width + widen.x, floor + (facesCamera ? DOORWAY_TOP_HEIGHT : 0), trigger.z + trigger.depth + widen.z),
+    );
   }
 
   /**
@@ -1987,7 +2092,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   setClock(worldSeconds: number): void {
-    this.clock = { worldSeconds, atMs: this.now() };
+    this.clock = { worldSeconds, atMs: this.wallNow() };
     this.relight();
   }
 
@@ -2067,7 +2172,7 @@ export class WorldScene implements WorldRenderSurface {
         const beyond = this.beyondWall(this.room, source, bubble.size, toScreen);
         return { bubble, request: { ...base, anchor: undefined, fixed: beyond?.centre, voice }, fromHead: false, wall: beyond?.wall };
       }
-      const doorway = toScreen(new THREE.Vector3(source.x, this.groundHeight(source) + DOORWAY_VOICE_HEIGHT, source.z));
+      const doorway = toScreen(this.doorwayTop(source));
       return { bubble, request: { ...base, anchor: { centre: doorway, radius: 0 }, voice }, fromHead: false, wall: undefined };
     });
     // Voices with no head on screen first: where they go is fixed by where the voice is.
@@ -2390,6 +2495,7 @@ export class WorldScene implements WorldRenderSurface {
     this.stepDeparting(dt, stalled);
     this.auras.tick(this.sceneClock);
     this.questMarkers.place((carrierId) => this.entityStates.get(carrierId)?.headHeight ?? this.fixtureTop(carrierId));
+    this.refusals.tick(this.now());
     this.effects.tick(dt);
     this.camera.position.sub(this.shake);
     this.effects.shakeOffset(this.camera, this.shake);
@@ -3132,13 +3238,10 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   private spillDoor(drawn: readonly DrawnSector[]): ResolvedDoor | undefined {
-    for (const { view, outdoorDoorIds } of drawn) {
+    for (const { view, doors, outdoorDoorIds } of drawn) {
       if (view.kind !== 'interior') continue;
-      for (const door of view.doors) {
-        if (!outdoorDoorIds.includes(door.id)) continue;
-        const resolved = resolveDoor(view, door, this.registry);
-        if (resolved !== undefined) return resolved;
-      }
+      const door = doors.find((candidate) => outdoorDoorIds.includes(candidate.id));
+      if (door !== undefined) return door.resolved;
     }
     return undefined;
   }
@@ -3165,7 +3268,7 @@ export class WorldScene implements WorldRenderSurface {
    * outruns the captures has the sun follow it instead (`outrunsSnapshots`).
    */
   private repositionSun(): void {
-    const atMs = this.now();
+    const atMs = this.wallNow();
     const worldSeconds = this.worldSeconds(atMs);
     this.sunReading = { worldSeconds, atMs };
     const drawn = this.drawnSunReading;
@@ -3191,7 +3294,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /** The world time at `atMs`, by default now; noon on a scene with no clock. */
-  private worldSeconds(atMs = this.now()): number {
+  private worldSeconds(atMs = this.wallNow()): number {
     return this.clock === undefined ? NOON_WORLD_SECONDS : worldSecondsAt(this.clock, atMs);
   }
 
@@ -3390,6 +3493,56 @@ export class WorldScene implements WorldRenderSurface {
     return undefined;
   }
 
+  /**
+   * Where a door's press region is drawn, in normalized device coordinates: the first point tried at
+   * which `pressTargetAt` picks the door. The points tried are the middle of the part of the region on
+   * screen, then a grid of `DOOR_POINT_GRID` points a side over that part, nearest the middle first.
+   * That part is the outline of the region's corners as drawn, cut to the viewport less
+   * `DOOR_POINT_INSET`.
+   * `undefined` for a door not drawn, one wholly off screen, or one covered at every point tried.
+   */
+  _viewportPointOfDoor(sector: string, doorId: string): ScreenPoint | undefined {
+    const door = this.drawnDoor(sector, doorId);
+    if (door === undefined) return undefined;
+    this.camera.updateMatrixWorld();
+    const region = this.doorRegion(door, this.camera.getWorldDirection(new THREE.Vector3()).negate());
+    const corners = [region.min.x, region.max.x].flatMap((x) =>
+      [region.min.y, region.max.y].flatMap((y) =>
+        [region.min.z, region.max.z].map((z) => {
+          const at = modelToWorld(door.transform, { x, z });
+          const point = new THREE.Vector3(at.x, y, at.z).project(this.camera);
+          return { x: point.x, y: point.y };
+        }),
+      ),
+    );
+    const shown = clippedToSquare(convexHull(corners), 1 - DOOR_POINT_INSET);
+    if (shown.length === 0) return undefined;
+    const xs = shown.map((point) => point.x);
+    const ys = shown.map((point) => point.y);
+    const middle = { x: xs.reduce((sum, x) => sum + x) / xs.length, y: ys.reduce((sum, y) => sum + y) / ys.length };
+    const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const { lerp } = THREE.MathUtils;
+    const shares = Array.from({ length: DOOR_POINT_GRID }, (_, index) => index / (DOOR_POINT_GRID - 1));
+    const grid = shares
+      .flatMap((across) => shares.map((up) => ({ x: lerp(left, right, across), y: lerp(bottom, top, up) })))
+      .filter((point) => withinConvex(shown, point))
+      .sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y));
+    return [middle, ...grid].find((point) => {
+      const picked = this.pressTargetAt(point.x, point.y);
+      return picked?.kind === 'door' && picked.sector === sector && picked.doorId === doorId;
+    });
+  }
+
+  /** A door of a drawn sector, resolved, by its sector and id. */
+  private drawnDoor(sector: string, doorId: string): ResolvedDoor | undefined {
+    return this.sectors.get(sector)?.doors.find((candidate) => candidate.id === doorId)?.resolved;
+  }
+
+  /** The top of the doorway at `doorway`, `DOORWAY_TOP_HEIGHT` over its own ground. */
+  private doorwayTop(doorway: Point): THREE.Vector3 {
+    return new THREE.Vector3(doorway.x, this.groundHeight(doorway) + DOORWAY_TOP_HEIGHT, doorway.z);
+  }
+
   /** Where a point of the space is drawn, on the ground a body there stands on, in normalized device coordinates. `groundPointAt` at that point picks it again. `undefined` before a space is entered. */
   _viewportPointOfGround(position: Point): { x: number; y: number } | undefined {
     if (this.ground === undefined) return undefined;
@@ -3424,6 +3577,51 @@ function groundHit(collision: SpaceCollision, ray: THREE.Ray): { x: number; z: n
 function pointOnRayAt(ray: THREE.Ray, height: number): Point {
   const along = (height - ray.origin.y) / ray.direction.y;
   return { x: ray.origin.x + ray.direction.x * along, z: ray.origin.z + ray.direction.z * along };
+}
+
+/** How far `b` turns left of the line from `origin` through `a`: positive to the left, negative to the right, 0 on it. */
+function turn(origin: ScreenPoint, a: ScreenPoint, b: ScreenPoint): number {
+  return (a.x - origin.x) * (b.y - origin.y) - (a.y - origin.y) * (b.x - origin.x);
+}
+
+/** The smallest convex outline round the points, its corners counter-clockwise. */
+function convexHull(points: readonly ScreenPoint[]): ScreenPoint[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const chain = (ordered: readonly ScreenPoint[]): ScreenPoint[] => {
+    const kept: ScreenPoint[] = [];
+    for (const point of ordered) {
+      while (kept.length >= 2 && turn(kept[kept.length - 2]!, kept[kept.length - 1]!, point) <= 0) kept.pop();
+      kept.push(point);
+    }
+    return kept.slice(0, -1);
+  };
+  return [...chain(sorted), ...chain(sorted.reverse())];
+}
+
+/** The part of a convex outline within `edge` of the origin on both axes, empty where none is. */
+function clippedToSquare(outline: readonly ScreenPoint[], edge: number): ScreenPoint[] {
+  const sides = [
+    (point: ScreenPoint) => edge + point.x,
+    (point: ScreenPoint) => edge - point.x,
+    (point: ScreenPoint) => edge + point.y,
+    (point: ScreenPoint) => edge - point.y,
+  ];
+  return sides.reduce<ScreenPoint[]>(
+    (kept, inside) =>
+      kept.flatMap((point, index) => {
+        const next = kept[(index + 1) % kept.length]!;
+        const [here, there] = [inside(point), inside(next)];
+        const share = here / (here - there);
+        const crossing = here * there < 0 ? [{ x: point.x + (next.x - point.x) * share, y: point.y + (next.y - point.y) * share }] : [];
+        return here >= 0 ? [point, ...crossing] : crossing;
+      }),
+    [...outline],
+  );
+}
+
+/** Whether a point lies inside a convex outline whose corners run counter-clockwise, or on its edge. */
+function withinConvex(outline: readonly ScreenPoint[], point: ScreenPoint): boolean {
+  return outline.every((corner, index) => turn(corner, outline[(index + 1) % outline.length]!, point) >= 0);
 }
 
 /**
@@ -3524,8 +3722,10 @@ const BUBBLE_GLIDE_SECONDS = 0.07;
 const HEAD_SHARE = 0.4;
 /** Plaque draw orders, a later one drawn over an earlier; the bands below full health take one each from `hurt` up, the least hurt first. */
 const PLAQUE_ORDER = { rest: 1, own: 2, hurt: 3, target: 8 } as const;
-/** How high over a doorway outdoors a voice through it hangs its bubble: on the building, above the door. */
-const DOORWAY_VOICE_HEIGHT = 2.2;
+/** How high a doorway stands as drawn, over its own ground. */
+const DOORWAY_TOP_HEIGHT = 2.2;
+/** How far past each side of a doorway a press still picks the door. */
+const DOOR_PICK_WIDEN = 0.6;
 /**
  * How high a room's full walls stand (`WALL_HEIGHT` in somnio-assets' `Pipeline/build_room_walls.py`),
  * so a bubble past any of its walls, the low front ones too, clears the top.
@@ -3673,19 +3873,13 @@ type OverlayPlate = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 function overlayQuad(art: RasterArt): { container: THREE.Object3D; plate: OverlayPlate; size: THREE.Vector2 } {
   const container = new THREE.Object3D();
   container.quaternion.copy(OVERLAY_ORIENTATION);
-  const { plate, size } = overlayPlate(art);
-  container.add(plate);
-  return { container, plate, size };
-}
-
-/** A plane as large as the art in metres, centred on its origin. */
-function overlayPlate(art: RasterArt): { plate: OverlayPlate; size: THREE.Vector2 } {
   const { texture, width, height } = overlayTexture(art);
   const size = new THREE.Vector2(width, height);
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(width, height), overlayMaterial(texture));
   // Every overlay quad allocates its own canvas texture, material, and geometry.
   markOwned(plate, { geometry: true, material: true });
-  return { plate, size };
+  container.add(plate);
+  return { container, plate, size };
 }
 
 /**
