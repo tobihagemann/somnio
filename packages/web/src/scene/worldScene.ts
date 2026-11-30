@@ -130,6 +130,7 @@ import { PORTRAIT, PORTRAIT_LAYERS, PORTRAIT_SLOTS, PortraitPass, bodyFraming, p
 import type { PortraitRenderer, PortraitShot, PortraitSlot, PortraitSubject } from './portraits';
 import { yawStep } from './yawSlew';
 import { guardDirectLights } from './lightGuard';
+import { smoothShadowEdges } from './shadowEdges';
 import { BAKED_OUTFIT, WARDROBE_STEP_MS, WardrobeMaterial, WardrobeTextures, bakeOutfit, isPrepared, preparePiece } from './wardrobe';
 import type { PreparedPiece } from './wardrobe';
 
@@ -447,6 +448,7 @@ const BODY_BOUNDS_MARGIN = 1.5;
 /** The renderer a world scene draws through. */
 export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   guardDirectLights();
+  smoothShadowEdges();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   configureWorldRenderer(renderer);
   return renderer;
@@ -454,10 +456,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRende
 
 /**
  * three.js does not shadow at all unless asked, and without shadows every prop and character
- * reads as floating. PCF, three's own default, softens each edge over a disc of `shadow.radius`
- * texels; the basic filter's hard edge reads as a cut-out. Tone mapping keeps a lit wall from
- * clipping to white, and the neutral curve keeps the painted colours' hue where a filmic one
- * would wash them toward grey.
+ * reads as floating. PCF, three's own default, softens each edge, here over a 3x3 grid of taps
+ * `shadow.radius` texels apart (`smoothShadowEdges`). The basic filter's hard edge reads as a
+ * cut-out. Tone mapping keeps a lit wall from clipping to white, and the neutral curve keeps the
+ * painted colours' hue where a filmic one would wash them toward grey.
  */
 export function configureWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'shadowMap' | 'toneMapping' | 'toneMappingExposure'>): void {
   renderer.shadowMap.enabled = true;
