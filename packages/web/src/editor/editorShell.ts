@@ -594,7 +594,7 @@ export class EditorShell implements EditorCommandTarget {
   }
 
   private installHostHandlers(): void {
-    watchViewport(() => this.handleResize());
+    watchViewport(this.container, () => this.handleResize());
     window.addEventListener('keydown', (event) => handleEditorKeydown(this, event));
     // Explicit `⌘S` saves are the only write path, so a mis-closed tab must prompt.
     window.addEventListener('beforeunload', (event) => {

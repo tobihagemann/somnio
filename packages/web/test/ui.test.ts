@@ -398,12 +398,44 @@ describe('field helpers', () => {
 });
 
 /**
+ * Stands in for the browser's `ResizeObserver`, which happy-dom stubs to report nothing, since the
+ * shell sizes the world from what its root's observer reports.
+ */
+class ReportingResizeObserver {
+  static readonly observing = new Set<ReportingResizeObserver>();
+  private readonly callback: ResizeObserverCallback;
+
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
+
+  observe(): void {
+    ReportingResizeObserver.observing.add(this);
+  }
+
+  report(): void {
+    this.callback([], this as unknown as ResizeObserver);
+  }
+}
+
+beforeEach(() => {
+  ReportingResizeObserver.observing.clear();
+  vi.stubGlobal('ResizeObserver', ReportingResizeObserver);
+});
+
+/** Reports every observed element's size, as the browser does once the page is laid out. */
+function reportSizes(): void {
+  for (const observer of ReportingResizeObserver.observing) observer.report();
+}
+
+/**
  * Lays the window out at `width` x `height` and tells the page, as turning a phone does. It goes
  * through happy-dom's own viewport, which its media queries read. Redefining `innerWidth` on the
  * global reaches none of them.
  */
 function layOut(width: number, height: number): void {
   (window as unknown as { happyDOM: { setViewport: (viewport: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height });
+  reportSizes();
 }
 
 describe('the app shell in a host that cannot render', () => {
@@ -874,6 +906,30 @@ describe('a phone held upright', () => {
   it('plays straight away on its side', () => {
     phone(844, 390);
     expect(turnCard()).toBeUndefined();
+  });
+
+  /**
+   * iOS Chrome turns the window before the page settles at its new height, and tells nothing once
+   * it does, so the world is framed by what the root reports. happy-dom lays nothing out, so the
+   * root's size is stood in for.
+   */
+  it('frames the world by the height the page settles at after the turn', () => {
+    const box = { width: 390, height: 844 };
+    Object.defineProperties(container, { clientWidth: { get: () => box.width }, clientHeight: { get: () => box.height } });
+    const shell = phone(390, 844);
+    const aspect = (): number => {
+      const { left, right, top, bottom } = shell.scene!.camera;
+      return (right - left) / (top - bottom);
+    };
+
+    // As an iPhone measured it mid-turn: the window is on its side already, the root not yet.
+    Object.assign(box, { width: 734, height: 665 });
+    layOut(734, 337);
+    expect(aspect()).toBeCloseTo(734 / 665);
+
+    box.height = 337;
+    reportSizes();
+    expect(aspect()).toBeCloseTo(734 / 337);
   });
 
   it.each([

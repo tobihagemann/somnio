@@ -6301,7 +6301,7 @@ describe('the device pixel ratio', () => {
     });
     const onChange = vi.fn();
 
-    watchViewport(onChange);
+    watchViewport(document.createElement('div'), onChange);
     vi.stubGlobal('devicePixelRatio', 2);
     queries.get('(resolution: 1dppx)')!.dispatchEvent(new Event('change'));
     vi.stubGlobal('devicePixelRatio', 1);

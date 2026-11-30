@@ -484,13 +484,15 @@ export function sizeWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'getPixelR
 }
 
 /**
- * Calls `onChange` whenever the window is resized or `devicePixelRatio` changes. A window moved to a
- * display with another scale fires no `resize`, so a media query for the current ratio is watched as
- * well. That query only notices leaving its own ratio, so each change re-arms the watch with a query
- * for the new one.
+ * Calls `onChange` whenever `root`, which fills the page, takes another size, or `devicePixelRatio`
+ * changes. `root` is observed rather than the window's `resize`, because iOS's WKWebView, as in iOS
+ * Chrome, fires `resize` on a turn while `root` still has its old height and fires nothing once it
+ * settles (WebKit bug 170595). A window moved to a display with another scale changes no size, so a
+ * media query for the current ratio is watched as well. That query only notices leaving its own
+ * ratio, so each change re-arms the watch with a query for the new one.
  */
-export function watchViewport(onChange: () => void): void {
-  window.addEventListener('resize', onChange);
+export function watchViewport(root: HTMLElement, onChange: () => void): void {
+  new ResizeObserver(() => onChange()).observe(root);
   watchPixelRatio(onChange);
 }
 

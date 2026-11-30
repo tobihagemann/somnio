@@ -497,7 +497,7 @@ export class AppShell {
   }
 
   private installHostHandlers(): void {
-    watchViewport(() => {
+    watchViewport(this.container, () => {
       this.handleResize();
       // Room for the windows beside a carrier's panel decides whether the shop's panel stands aside,
       // or the Character window opens beside it.
