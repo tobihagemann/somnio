@@ -35,14 +35,17 @@ the variable elsewhere to author a different directory:
 SOMNIO_EDITOR_SECTORS_DIR=/path/to/sectors npm run editor --workspace packages/web
 ```
 
-The `editor` script asks for 17669 and passes `--open` to launch a browser. When the browser
-client's Vite already holds 17669, the editor moves to the next free port, and 17669 keeps
-serving `editor.html` without the file API. To serve the editor beside a running client, or with
-agent-browser as the only browser, start Vite on a port of your own from `packages/web`. The
+The `editor` script asks for 17669 and passes `--open` to launch a browser. Vite refuses a
+second dev server from the same checkout ("Found another Vite dev process for this project ...
+Pass --bypass-lock to bypass this check."), so while this checkout's client Vite runs,
+`npm run editor` does not start. A Vite from another checkout holds no lock here, so the editor
+moves to the next free port instead. Either way 17669 keeps serving `editor.html` without the
+file API. To serve the editor beside a running client, or with agent-browser as the only
+browser, start Vite on a port of your own from `packages/web`, passing `--bypass-lock`. The
 variable has no default there, so name the staging directory:
 
 ```bash
-SOMNIO_EDITOR_SECTORS_DIR=../../sectors npx vite --port <port> --strictPort
+SOMNIO_EDITOR_SECTORS_DIR=../../sectors npx vite --port <port> --strictPort --bypass-lock
 ```
 
 Then open `http://localhost:<port>/editor.html` in Step 2 in place of the default port.
