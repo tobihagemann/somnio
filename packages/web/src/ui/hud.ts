@@ -1,7 +1,7 @@
 import { calendarFromWorldSeconds, heldQuest, hourOfDay, sunIsUp } from '@somnio/core';
 import type { AbilityId, AttackRefusal, Bounty, EngageAction, Inventory, QuestLog, QuestOrBountyId } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
-import type { Energy, EquipSlot, LucidityMessage, Role } from '@somnio/protocol';
+import type { Energy, EquipSlot, LucidityMessage, Posture, Role } from '@somnio/protocol';
 import type { AbilitySlotState, ChatLine, QuestNews } from '@/client';
 import { t } from '@/i18n';
 import type { CatalogLocale, CatalogTables } from '@/i18n';
@@ -12,6 +12,8 @@ import { cssColor } from '@/scene/overlayArt';
 import type { PageRect, PortraitSlot } from '@/scene/portraits';
 import { AbilitySlot, BalanceMeter, GazeLockButton, PoolGlobe, SlotOneButton, emptySlot, runButton, showStudyLine, studyLine } from './belt';
 import { ChatPane } from './chatPane';
+import { EmoteGrid, emoteChoices } from './emoteWheel';
+import type { EmoteChoice } from './emoteWheel';
 import { element, iconButton, isHidden, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import type { HUDGlyph } from './hudIcons';
@@ -40,6 +42,7 @@ import type { FramedEntity, OwnFrameState } from './unitFrames';
  * moves, and a banner each quest taken on, done, or turned in.
  *
  * The menu opens windows. A mouse may keep several open, the newest on top, and a finger one at a time.
+ * A finger's sheet also opens the Emotes window, which a mouse reaches on its wheel instead.
  */
 
 export interface HUDCallbacks {
@@ -69,6 +72,8 @@ export interface HUDCallbacks {
   onAbandonQuest: (questId: QuestOrBountyId) => void;
   /** The menu's Settings, which is the game menu. */
   onOpenSettings: () => void;
+  /** A tap on a choice in a finger's Emotes window. */
+  onEmote: (choice: EmoteChoice) => void;
   /** A window opened, after the HUD shows it, so the shell decides what that does to a carrier's panel. */
   onWindowOpened: (id: HUDWindowId) => void;
   /** A window closed, after the HUD hides it. */
@@ -92,13 +97,18 @@ export interface HUDOptions {
   wallNow?: () => number;
 }
 
-export type HUDWindowId = 'players' | 'character' | 'quests';
+export type HUDWindowId = 'players' | 'character' | 'quests' | 'emotes';
 
 /**
- * The keys that open and close each window, the first named in its menu button's tip: the
- * Character window on Diablo's C and I, the Players window on O, and the Quest log on L.
+ * The keys that open and close each window a key opens, the first named in its menu button's tip:
+ * the Character window on Diablo's C and I, the Players window on O, and the Quest log on L. The
+ * Emotes window has none, since only a finger's sheet opens it.
  */
-export const WINDOW_KEYS: Readonly<Record<HUDWindowId, readonly [string, ...string[]]>> = { players: ['o'], character: ['c', 'i'], quests: ['l'] };
+export const WINDOW_KEYS: Readonly<Record<Exclude<HUDWindowId, 'emotes'>, readonly [string, ...string[]]>> = {
+  players: ['o'],
+  character: ['c', 'i'],
+  quests: ['l'],
+};
 
 /** Where the world clock stands and where the player stands in it, for the plate at the top right. */
 export interface HUDClock {
@@ -226,6 +236,7 @@ export class GameHUD {
   private readonly players: PlayersList;
   private readonly character: CharacterWindow;
   private readonly quests: QuestLogList;
+  private readonly emotes: EmoteGrid;
   private readonly tracker: QuestTracker;
   private readonly questFeedback = new QuestFeedback();
   /** Under the target frame: what `standUnderTarget` puts there, then the quest line and the banner, which stand under it while it shows. */
@@ -305,13 +316,16 @@ export class GameHUD {
       (carrierId) => callbacks.carrierName(carrierId),
       () => this.openWindow('quests', true),
     );
+    this.emotes = new EmoteGrid((choice) => callbacks.onEmote(choice));
     this.windows = {
       players: new HUDWindow(t('Players'), () => this.closeWindow('players', true), this.players.nodes),
       character: this.character.window,
       quests: new HUDWindow(t('Quest log'), () => this.closeWindow('quests', true), this.quests.nodes, this.quests.count),
+      emotes: new HUDWindow(t('Emotes'), () => this.closeWindow('emotes', true), [this.emotes.root]),
     };
     this.windows.players.root.classList.add('hud-window--players');
     this.windows.quests.root.classList.add('hud-window--quests');
+    this.windows.emotes.root.classList.add('hud-window--emotes');
 
     let layout: HTMLElement[];
     if (this.coarse) {
@@ -332,6 +346,7 @@ export class GameHUD {
           sheetButton(t('Players'), HUD_ICONS.players, () => this.openWindow('players', true)),
           sheetButton(t('Character'), HUD_ICONS.character, () => this.openWindow('character', true)),
           sheetButton(t('Quest log'), HUD_ICONS.quests, () => this.openWindow('quests', true)),
+          sheetButton(t('Emotes'), HUD_ICONS.emotes, () => this.openWindow('emotes', true)),
           sheetButton(t('Settings'), HUD_ICONS.settings, () => this.openSettings()),
           this.study,
         ],
@@ -379,7 +394,7 @@ export class GameHUD {
         children: [this.slotOne.root, ...this.emptySlots, this.gazeLock.root, this.run],
       });
       const panel = element('div', { className: 'fantasy-panel hud-belt__panel', children: [this.balance.root, slots, this.study] });
-      const menuButton = (id: HUDWindowId, label: string, art: HUDGlyph): HTMLButtonElement => {
+      const menuButton = (id: keyof typeof WINDOW_KEYS, label: string, art: HUDGlyph): HTMLButtonElement => {
         const key = WINDOW_KEYS[id][0].toUpperCase();
         const node = setTip(
           iconButton(label, glyph(art), () => this.toggleWindow(id), { className: 'fantasy-button fantasy-button--compact hud-menu__item' }),
@@ -422,6 +437,7 @@ export class GameHUD {
       this.windows.players.root,
       this.windows.character.root,
       this.windows.quests.root,
+      this.windows.emotes.root,
       this.character.card.root,
       ...(this.coarse ? [this.chat.root] : []),
     );
@@ -435,6 +451,7 @@ export class GameHUD {
         this.windows.players.root,
         this.windows.character.root,
         this.windows.quests.root,
+        this.windows.emotes.root,
         this.character.card.root,
         this.character.notice,
         this.character.ghost,
@@ -471,6 +488,7 @@ export class GameHUD {
       this.windows.players.root,
       this.windows.character.root,
       this.windows.quests.root,
+      this.windows.emotes.root,
       this.character.card.root,
       ...(this.sheet === undefined ? [] : [this.sheet]),
     ];
@@ -641,6 +659,11 @@ export class GameHUD {
   /** Shows a tab of the Character window. */
   showCharacterTab(tab: CharacterTab): void {
     this.character.showTab(tab);
+  }
+
+  /** The choices in the Emotes window for how the player's own body stands, `undefined` standing with its hands drawn. */
+  renderEmotes(posture: Posture | undefined): void {
+    this.emotes.render(emoteChoices(posture));
   }
 
   /** `bounties` are the day's, `study` is the teaching the player studies, which a quest's practice goes toward, and `role` the player's, which a set piece it pays is of. */

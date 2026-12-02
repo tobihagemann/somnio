@@ -5,7 +5,7 @@ import { SOMNIO_CONSTANTS } from './constants.ts';
 import { EDGE_TOLERANCE, distance, distanceToRect, modelToWorld, rectContains, rectDistance, rectsOverlap, worldToModel } from './geometry.ts';
 import type { Point, Rect, Transform } from './geometry.ts';
 import { SECTOR_BORDER_SUPPORT_METRES, paddedRasterRect } from './ground.ts';
-import { heading, headingRadians } from './heading.ts';
+import { cardinalStep, heading } from './heading.ts';
 import type { Heading } from './heading.ts';
 import { objectModel } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
@@ -241,8 +241,7 @@ export function resolveDoor(sector: SectorView, door: Door, registry: ModelRegis
   const anchor = objectModel(registry, placement.modelId)?.doors.find((candidate) => candidate.id === door.anchor);
   if (anchor === undefined) return undefined;
   const transform = { ...sectorPointInSpace(sector, placement), yaw: placement.yaw };
-  const radians = headingRadians(anchor.facing);
-  const out = { x: Math.round(Math.sin(radians)), z: Math.round(Math.cos(radians)) };
+  const out = cardinalStep(anchor.facing);
   const depth = SOMNIO_CONSTANTS.doorTriggerDepth;
   const reach = { x: out.x * depth, z: out.z * depth };
   const across = { x: (Math.abs(out.z) * anchor.width) / 2, z: (Math.abs(out.x) * anchor.width) / 2 };

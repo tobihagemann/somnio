@@ -11,9 +11,17 @@ import type { Budgets } from './attemptLimiter.ts';
  *   what crossing a sector boundary back and forth sends everyone who sees it. A slower walk can
  *   bunch for longer within the allowance; the reports past the budget are dropped, and the
  *   allowance judges the next one accepted.
- * - `speech` lets the shipped client's lines through bunched by up to 8 s.
+ * - `speech` lets the shipped client's lines through bunched by up to 8 s. Every emote says a line,
+ *   so it spends this budget too.
+ * - `posture` paces standing up and taking a seat, which say no line, so they never spend what the
+ *   speech budget holds for the client's own pace.
+ * - `turn` paces a sitter's body turning on the spot. It is a budget of its own, so looking round
+ *   never holds back the `stand` that walks off. The client asks a turn each time the look passes a
+ *   quarter, so a look swept round once a second asks four a second. The refill holds that, and the
+ *   burst holds two quick sweeps. Each turn taken shows everyone who sees the sitter a `posture`. A
+ *   sitter's look itself rides `move`.
  * - `items` is one budget over every frame that can change what others see the dreamer hold or
- *   what lies on the ground, so interleaving them buys nothing.
+ *   what lies on the ground, sheathing and drawing included, so interleaving them buys nothing.
  * - `share` paces the quest offers a dreamer puts before everyone near them: four shares, then one
  *   every 5 s. It is a budget of its own, so sharing never spends what the speech budget holds for
  *   the client's own pace.
@@ -21,6 +29,8 @@ import type { Budgets } from './attemptLimiter.ts';
 export const FRAME_LIMITS = {
   move: { burst: 100, refillMs: 33 },
   speech: { burst: SPEECH_PACE.burst + 8 * SPEECH_PACE.perSecond, refillMs: 1000 / SPEECH_PACE.perSecond },
+  posture: { burst: 8, refillMs: 1000 },
+  turn: { burst: 8, refillMs: 250 },
   transfer: { burst: 8, refillMs: 1000 },
   items: { burst: 20, refillMs: 200 },
   share: { burst: 4, refillMs: 5000 },
@@ -37,7 +47,9 @@ export const FRAME_BUDGETS: Budgets<FrameKind> = { limits: FRAME_LIMITS, keyFiel
  * cooldown paces `useAbility`, an NPC's reading time and its skip floor `interact`, the swing and touch timers
  * `engage`, having to fall first `wake`, and a quest turned in only once the gift a trial's
  * `turnInQuest` hands. The budgeted `shareQuest` paces `answerQuestOffer`, since each answer
- * settles one offer a share made.
+ * settles one offer a share made. A `posture` that `engage`, `interact`, or `useAbility` sends by
+ * standing the dreamer up or drawing their hands is paced by the budgeted frame that posed them or
+ * sheathed their hands.
  */
 export const FRAME_KINDS: Record<ClientToServerTag, FrameKind | undefined> = {
   login: undefined,
@@ -47,6 +59,11 @@ export const FRAME_KINDS: Record<ClientToServerTag, FrameKind | undefined> = {
   deleteCharacter: undefined,
   move: 'move',
   clientSay: 'speech',
+  emote: 'speech',
+  stand: 'posture',
+  sheathe: 'items',
+  takeSeat: 'posture',
+  turn: 'turn',
   equip: 'items',
   unequip: 'items',
   moveItem: 'items',

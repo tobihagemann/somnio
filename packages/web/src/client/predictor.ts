@@ -15,7 +15,7 @@ import {
 } from '@somnio/core';
 import type { Body, EffectId, Heading, Point, ResolvedDoor } from '@somnio/core';
 import type { ConnectionState, OverlayKind } from './connectionController';
-import type { Gait, SomnioMessage } from '@somnio/protocol';
+import type { Gait, SeatRef, SomnioMessage } from '@somnio/protocol';
 import { drivenOff } from './clientWorld';
 import type { ClientDoor, ClientEntity, ClientWorld } from './clientWorld';
 import type { RemoteInterpolation } from './remoteInterpolation';
@@ -70,6 +70,11 @@ const PROGRESS_METRES = 1e-3;
 export interface Arrival {
   within: number;
   act: () => void;
+  /**
+   * The place a walk to a seat sits the player on as it arrives. Sitting down starts from a body
+   * standing, so such a walk arrives only once nothing holds the player still.
+   */
+  seat?: SeatRef;
 }
 
 /**
@@ -121,7 +126,7 @@ export interface EntityBlockers {
  * blocks the step, but one already overlapping the player is dropped so the player can always
  * walk free. Monsters chase on the server's tick and can lag onto the player, and a block there
  * would hold them in place. A fallen player still blocks; a nightmare driven off lies inert and
- * blocks nothing.
+ * blocks nothing, and neither does a seated dreamer, whose seat blocks round them.
  */
 export function entityBlockers(entities: Iterable<ClientEntity>, self: ClientEntity): EntityBlockers {
   const blockers: EntityBlockers = { npcs: [], bodies: [] };
@@ -132,7 +137,8 @@ export function entityBlockers(entities: Iterable<ClientEntity>, self: ClientEnt
       blockers.npcs.push(body);
       continue;
     }
-    if (drivenOff(entity) || (entity.kind === 'monster' && distance(self.position, body) < self.radius + body.radius)) continue;
+    if (drivenOff(entity) || entity.posture?.seat !== undefined || (entity.kind === 'monster' && distance(self.position, body) < self.radius + body.radius))
+      continue;
     blockers.bodies.push(body);
   }
   return blockers;
@@ -171,7 +177,7 @@ export interface PredictorOptions {
   fallen: () => boolean;
   /** Whether a swing is still slowing the player at `nowMs`. */
   slowed: (nowMs: number) => boolean;
-  /** Whether the player's own channel holds them still: the walk under way waits, kept as it is, until it lands or breaks. */
+  /** Whether the player is held still, by their own channel or by a pose drawn or standing up: the walk under way waits, kept as it is, until it lets go. */
   heldStill: () => boolean;
 }
 
@@ -191,6 +197,8 @@ export class GameplayPredictor {
   private lastTickMs: number | undefined;
   private lastReport: { position: Point; facing: Heading; gait: Gait } | undefined;
   private lastHeartbeatMs: number | undefined;
+  /** The placement revision of the last seat move the server made of the player that this client applied, which every report names. */
+  private placementRevision = 0;
   private walking: Walk | undefined;
   /** Set from sending `useDoor` until the server answers it. */
   private awaitingDoor = false;
@@ -281,7 +289,8 @@ export class GameplayPredictor {
 
   /**
    * Clears the tick clock and what was last reported. It leaves a pending door alone: a blur must
-   * not release a transfer the server is still answering.
+   * not release a transfer the server is still answering. The placement revision stays, since the
+   * player still stands where the server last placed them.
    */
   reset(): void {
     this.lastTickMs = undefined;
@@ -323,9 +332,32 @@ export class GameplayPredictor {
    */
   correct(position: Point): void {
     this.walking = undefined;
+    this.place(position);
+  }
+
+  /**
+   * Takes the placement revision the server last placed the player at, from `enterSpace` or their
+   * own `posture`, so every report from now on says it was measured from there.
+   */
+  adoptPlacement(placementRevision: number): void {
+    this.placementRevision = placementRevision;
+  }
+
+  /**
+   * Stands the player where the server has put them, as it seats them or stands them up off a seat.
+   * It is what the next report is measured from, and the walk under way goes on from there, a path
+   * searched afresh from where they now stand.
+   */
+  place(position: Point): void {
     const selfId = this.session.selfId;
     const entity = selfId === undefined ? undefined : this.session.entities.get(selfId);
     if (entity === undefined) return;
+    const walking = this.walking;
+    if (walking?.kind === 'path') {
+      walking.waypoints = [];
+      walking.searches = 0;
+      walking.searchAtMs = Number.NEGATIVE_INFINITY;
+    }
     this.session.entities.set(entity.id, { ...entity, position });
     if (this.lastReport !== undefined) this.lastReport = { ...this.lastReport, position };
     this.renderSurface.updatePosition(entity.id, position, entity.facing, undefined);
@@ -388,7 +420,7 @@ export class GameplayPredictor {
     // No report while a door is pending: the server answers `useDoor` by moving the player to
     // another space, and a trailing `move` would carry this space's coordinates into it.
     if (!this.awaitingDoor) this.reportIfChanged(selfEntity, nowMs);
-    if (walk?.kind === 'path') this.arriveIfInRange(walk, selfEntity.position);
+    if (walk?.kind === 'path') this.arriveIfInRange(walk, selfEntity.position, heldStill);
   }
 
   /**
@@ -403,11 +435,12 @@ export class GameplayPredictor {
   /**
    * Acts on the walk's arrival once the player stands in range, while the walk goes on or has just
    * ended of itself. A door asked for ends it without acting, and so does anything that ended it
-   * between ticks or replaced it.
+   * between ticks or replaced it. A walk to a seat waits while the player is held still.
    */
-  private arriveIfInRange(walk: Extract<Walk, { kind: 'path' }>, position: Point): void {
+  private arriveIfInRange(walk: Extract<Walk, { kind: 'path' }>, position: Point, heldStill: boolean): void {
     const arrive = walk.arrive;
     if (arrive === undefined || this.doorPending || (this.walking !== walk && this.walking !== undefined)) return;
+    if (arrive.seat !== undefined && heldStill) return;
     if (distance(position, walk.destination) > arrive.within) return;
     walk.arrive = undefined;
     if (this.walking === walk) this.walking = undefined;
@@ -596,6 +629,6 @@ export class GameplayPredictor {
 
   private report(position: Point, facing: Heading, gait: Gait): void {
     this.lastReport = { position, facing, gait };
-    this.send({ tag: 'move', payload: { x: position.x, z: position.z, facing, gait } });
+    this.send({ tag: 'move', payload: { x: position.x, z: position.z, facing, gait, placementRevision: this.placementRevision } });
   }
 }

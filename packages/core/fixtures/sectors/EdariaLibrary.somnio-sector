@@ -130,27 +130,27 @@
     {
       "id": "oval-rug-1",
       "modelId": "oval-rug",
-      "x": 5.65,
+      "x": 5.39,
       "z": 1.75
     },
     {
       "id": "armchair-1",
       "modelId": "armchair",
-      "x": 4.58,
+      "x": 3.96,
       "yaw": 90,
       "z": 1.75
     },
     {
       "id": "armchair-2",
       "modelId": "armchair",
-      "x": 6.72,
+      "x": 6.82,
       "yaw": 270,
       "z": 1.75
     },
     {
       "id": "low-table-1",
       "modelId": "low-table",
-      "x": 5.65,
+      "x": 5.39,
       "yaw": 90,
       "z": 1.75
     },
@@ -163,7 +163,7 @@
     {
       "id": "floor-lamp-2",
       "modelId": "floor-lamp",
-      "x": 3.75,
+      "x": 3.33,
       "z": 1.75
     },
     {

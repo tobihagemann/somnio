@@ -50,20 +50,23 @@
     {
       "id": "bench-1",
       "modelId": "bench",
-      "x": 2.56,
-      "z": 2.2
+      "x": 2.625,
+      "yaw": 180,
+      "z": 1.625
     },
     {
       "id": "stool-1",
       "modelId": "stool",
-      "x": 1.6,
-      "z": 1.6
+      "x": 2.55,
+      "yaw": 270,
+      "z": 3.875
     },
     {
       "id": "stool-2",
       "modelId": "stool",
-      "x": 3.52,
-      "z": 1.6
+      "x": 4.125,
+      "yaw": 270,
+      "z": 0.625
     },
     {
       "elevation": 0.95,
@@ -87,17 +90,17 @@
       "z": 0.648
     },
     {
-      "id": "stool-3",
-      "modelId": "stool",
+      "id": "side-table-1",
+      "modelId": "side-table",
       "x": 6.09,
-      "z": 0.2
+      "z": 0.35
     },
     {
-      "elevation": 0.216,
+      "elevation": 0.432,
       "id": "candle-1",
       "modelId": "candle",
       "x": 6.09,
-      "z": 0.2
+      "z": 0.35
     },
     {
       "id": "counter-1",
@@ -145,14 +148,16 @@
     {
       "id": "stool-4",
       "modelId": "stool",
-      "x": 2.5,
-      "z": 3.2
+      "x": 2.55,
+      "yaw": 270,
+      "z": 2.875
     },
     {
       "id": "stool-5",
       "modelId": "stool",
-      "x": 2.5,
-      "z": 4.5
+      "x": 2.55,
+      "yaw": 270,
+      "z": 4.875
     },
     {
       "elevation": 0.95,
@@ -222,43 +227,57 @@
     {
       "id": "long-table-1",
       "modelId": "long-table",
-      "x": 4.2,
-      "z": 5.8
+      "x": 5.25,
+      "z": 5.75
     },
     {
       "elevation": 0.432,
       "id": "candle-2",
       "modelId": "candle",
-      "x": 4.6,
-      "z": 5.8
+      "x": 5.25,
+      "z": 5.75
     },
     {
       "elevation": 0.432,
       "id": "mug-3",
       "modelId": "mug",
-      "x": 3.7,
+      "x": 4.7,
       "yaw": 200,
-      "z": 5.65
+      "z": 5.47
     },
     {
       "elevation": 0.432,
       "id": "mug-4",
       "modelId": "mug",
-      "x": 3.95,
+      "x": 5.8,
       "yaw": 60,
-      "z": 6
+      "z": 6.03
     },
     {
-      "id": "bench-2",
-      "modelId": "bench",
-      "x": 4.4,
-      "z": 5.05
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 4.675,
+      "z": 5.06
     },
     {
-      "id": "bench-3",
-      "modelId": "bench",
-      "x": 4.55,
-      "z": 6.55
+      "id": "chair-2",
+      "modelId": "chair",
+      "x": 5.825,
+      "z": 5.06
+    },
+    {
+      "id": "chair-3",
+      "modelId": "chair",
+      "x": 4.675,
+      "yaw": 180,
+      "z": 6.44
+    },
+    {
+      "id": "chair-4",
+      "modelId": "chair",
+      "x": 5.825,
+      "yaw": 180,
+      "z": 6.44
     },
     {
       "id": "chest-1",

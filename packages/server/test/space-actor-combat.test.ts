@@ -126,7 +126,7 @@ describe('attacking a nightmare', () => {
     clock.ms += 1000;
     space.step(0);
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(100);
-    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'walk' }, alice.entityId);
+    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'walk', placementRevision: 0 }, alice.entityId);
     space.step(0);
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(92);
     expect(blowsBy(await collectMessages(alice.outbox), alice.entityId)).toHaveLength(1);
@@ -452,7 +452,7 @@ describe('a nightmare striking', () => {
     steps(1);
     space.flushMoves();
     expect(space.isFallen(alice.entityId)).toBe(true);
-    space.handleMove({ x: 10, z: 11, facing: 0, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 10, z: 11, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(40);
     space.flushMoves();
     expect(characterOf(space, alice.entityId)).toMatchObject({ position: BESIDE_GHOST, energy: { healthCurrent: 0 } });
@@ -503,10 +503,10 @@ describe('a blow struck between two steps', () => {
 
   /** A Fighter who steps up to the Ghost from out of its reach, cleaves, and steps back out, all before the next step. */
   function cleaveAndStepBack(space: SpaceActor, entityId: string, sent: readonly SomnioMessage[]): void {
-    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'jog' }, entityId);
+    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'jog', placementRevision: 0 }, entityId);
     space.handleUseAbility('cleave', entityId);
     expect(payloads(sent, 'blow').filter((blow) => blow.attackerId === entityId)).toEqual([{ attackerId: entityId, targetId: GHOST, hit: true }]);
-    space.handleMove({ ...OUT_OF_REACH, facing: 180, gait: 'jog' }, entityId);
+    space.handleMove({ ...OUT_OF_REACH, facing: 180, gait: 'jog', placementRevision: 0 }, entityId);
   }
 
   const ghostBlows = (sent: readonly SomnioMessage[]) => payloads(sent, 'blow').filter((blow) => blow.attackerId === GHOST);
@@ -526,7 +526,7 @@ describe('a blow struck between two steps', () => {
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', { outbox, character: CLEAVER });
     space.step(0);
     expect(ghostBlows(sent)).toHaveLength(1);
-    space.handleMove({ ...OUT_OF_REACH, facing: 180, gait: 'jog' }, fighter.entityId);
+    space.handleMove({ ...OUT_OF_REACH, facing: 180, gait: 'jog', placementRevision: 0 }, fighter.entityId);
     clock.ms += 1000;
     cleaveAndStepBack(space, fighter.entityId, sent);
     space.step(0);
@@ -543,11 +543,11 @@ describe('a blow struck between two steps', () => {
       character: { lucidity: lucidity('mystic', { ward: 1, 'dream-bolt': 1 }) },
       inventory: wearing(WAND),
     });
-    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'jog' }, mystic.entityId);
+    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'jog', placementRevision: 0 }, mystic.entityId);
     space.handleTarget(GHOST, mystic.entityId);
     space.handleUseAbility('dream-bolt', mystic.entityId);
     expect(payloads(sent, 'ability')).toMatchObject([{ entityId: mystic.entityId, abilityId: 'dream-bolt', targetId: GHOST }]);
-    space.handleMove({ x: 10, z: 12.5, facing: 180, gait: 'jog' }, mystic.entityId);
+    space.handleMove({ x: 10, z: 12.5, facing: 180, gait: 'jog', placementRevision: 0 }, mystic.entityId);
     clock.ms += 50;
     space.step(0.05);
     expect(ghostBlows(sent)).toEqual([]);
@@ -639,7 +639,7 @@ describe('threat', () => {
     steps(1);
     space.handleEngage(false, fighter.entityId);
     // Outside the chamber too, still in its reach, and further from it than the nearer dreamer.
-    space.handleMove({ x: 9.3, z: 10.3, facing: 0, gait: 'walk' }, fighter.entityId);
+    space.handleMove({ x: 9.3, z: 10.3, facing: 0, gait: 'walk', placementRevision: 0 }, fighter.entityId);
     steps(40);
     expect(targetsOf(await collectMessages(nearer.outbox), GHOST)).toEqual([fighter.entityId, nearer.entityId]);
   });
@@ -709,16 +709,16 @@ describe('balance', () => {
     let z = 5;
     return () => {
       z += stride;
-      space.handleMove({ x: 5, z, facing: 0, gait }, entityId);
+      space.handleMove({ x: 5, z, facing: 0, gait, placementRevision: 0 }, entityId);
     };
   };
 
   it('drains by the distance run', () => {
     const { space } = arena({}, { ghost: false });
     const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice');
-    space.handleMove({ x: 5, z: 6.5, facing: 0, gait: 'run' }, alice.entityId);
+    space.handleMove({ x: 5, z: 6.5, facing: 0, gait: 'run', placementRevision: 0 }, alice.entityId);
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(95);
-    space.handleMove({ x: 5, z: 6.6, facing: 0, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 5, z: 6.6, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(95);
   });
 
@@ -755,7 +755,7 @@ describe('balance', () => {
     let facing = 0;
     steps(19, () => {
       facing += 10;
-      space.handleMove({ x: 5, z: 5, facing, gait: 'run' }, alice.entityId);
+      space.handleMove({ x: 5, z: 5, facing, gait: 'run', placementRevision: 0 }, alice.entityId);
     });
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(expected);
   });
@@ -771,7 +771,7 @@ describe('balance', () => {
     let x = BESIDE_GHOST.x;
     steps(runningSteps, () => {
       x += 0.001;
-      space.handleMove({ x, z: BESIDE_GHOST.z, facing: 180, gait: 'run' }, alice.entityId);
+      space.handleMove({ x, z: BESIDE_GHOST.z, facing: 180, gait: 'run', placementRevision: 0 }, alice.entityId);
     });
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(0);
     dice.hit = false;
@@ -780,7 +780,7 @@ describe('balance', () => {
     const standing = energyOf(space, alice.entityId).balanceCurrent;
     steps(19, () => {
       x += 0.001;
-      space.handleMove({ x, z: BESIDE_GHOST.z, facing: 0, gait: 'walk' }, alice.entityId);
+      space.handleMove({ x, z: BESIDE_GHOST.z, facing: 0, gait: 'walk', placementRevision: 0 }, alice.entityId);
     });
     expect(standing).toBeGreaterThan(0);
     expect(standing).toBeLessThan(15);
@@ -1096,7 +1096,7 @@ describe('the Necromancer', () => {
     [
       'stepping into a sector that sees it',
       (space: SpaceActor, carol: { entityId: string }) => {
-        space.handleMove({ x: 39.5, z: 10, facing: 270, gait: 'run' }, carol.entityId);
+        space.handleMove({ x: 39.5, z: 10, facing: 270, gait: 'run', placementRevision: 0 }, carol.entityId);
         return undefined;
       },
     ],
@@ -1158,7 +1158,7 @@ describe('the Necromancer', () => {
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     untilWail(steps);
     expect(payloads(watcher.sent, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, radius: 4, seconds: 2.5 }]);
-    space.handleMove({ x: 10, z: 5.5, facing: 180, gait: 'run' }, bob.entityId);
+    space.handleMove({ x: 10, z: 5.5, facing: 180, gait: 'run', placementRevision: 0 }, bob.entityId);
     steps(49);
     const before = [energyOf(space, alice.entityId).healthCurrent, energyOf(space, bob.entityId).healthCurrent];
     steps(1);
@@ -1180,7 +1180,7 @@ describe('the Necromancer', () => {
     engage(space, raised.entityId, healer.entityId);
     untilWail(steps);
     space.handleUseAbility('veil', veiled.entityId);
-    space.handleMove({ x: 10, z: 13.5, facing: 0, gait: 'walk' }, veiled.entityId);
+    space.handleMove({ x: 10, z: 13.5, facing: 0, gait: 'walk', placementRevision: 0 }, veiled.entityId);
     steps(49);
     expect(space.isFallen(raised.entityId)).toBe(false);
     space.handleEngage(false, healer.entityId);
@@ -1197,7 +1197,7 @@ describe('the Necromancer', () => {
     const aliceId = attachPlayer(space, BESIDE_BOSS, 'alice', { outbox: alice.outbox, character: TOUGH }).entityId;
     steps(80);
     // Inside the chamber and its aggro radius, so it chases her, but more than 4 m from it as its wail falls due.
-    space.handleMove({ x: 10, z: 15.5, facing: 0, gait: 'run' }, aliceId);
+    space.handleMove({ x: 10, z: 15.5, facing: 0, gait: 'run', placementRevision: 0 }, aliceId);
     steps(1);
     expect(payloads(alice.sent, 'telegraph')).toEqual([]);
     steps(20);
@@ -1305,9 +1305,9 @@ describe('the Necromancer', () => {
     steps(1);
     const minions = minionsIn(watcher.sent).map((minion) => minion.id);
     expect(minions).toHaveLength(2);
-    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice.entityId);
     steps(GIVE_UP_STEPS - 1);
-    space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run', placementRevision: 0 }, alice.entityId);
     // The wail, due 4 s into the fight, begins as Alice is back, however long she stood outside.
     steps(1);
     expect(payloads(watcher.sent, 'telegraph')).toHaveLength(1);
@@ -1321,9 +1321,9 @@ describe('the Necromancer', () => {
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
-    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice.entityId);
     steps(GIVE_UP_STEPS + 1);
-    space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run', placementRevision: 0 }, alice.entityId);
     // Whole, it rests the step after giving up, and its next fight begins the step after that.
     steps(81);
     expect(payloads(watcher.sent, 'telegraph')).toEqual([]);
@@ -1338,9 +1338,9 @@ describe('the Necromancer', () => {
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
     expect(minionsIn(watcher.sent)).toHaveLength(2);
-    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice.entityId);
     steps(GIVE_UP_STEPS + 1);
-    space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run', placementRevision: 0 }, alice.entityId);
     // Whole, it rests the step after giving up, and its next fight begins the step after that.
     steps(1);
     expect(minionsIn(watcher.sent)).toHaveLength(2);
@@ -1384,7 +1384,7 @@ describe('the Necromancer', () => {
     steps(1);
     const minions = minionsIn(watcher.sent).map((minion) => minion.id);
     expect(minions).toHaveLength(2);
-    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run' }, aliceId);
+    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, aliceId);
     steps(GIVE_UP_STEPS);
     expect(endsOf(watcher.sent, minions)).toEqual(minions.map(() => STANDING));
     steps(1);
@@ -1405,7 +1405,7 @@ describe('the Necromancer', () => {
     untilWail(steps);
     expect(payloads(watcher.sent, 'telegraph')).toHaveLength(1);
     const minions = minionsIn(watcher.sent).map((minion) => minion.id);
-    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run' }, alice.entityId);
+    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice.entityId);
     steps(GIVE_UP_STEPS);
     expect(endsOf(watcher.sent, minions)).toEqual(minions.map(() => STANDING));
     steps(1);
@@ -1421,9 +1421,9 @@ describe('the Necromancer', () => {
     steps(41);
     space.handleEngage(false, alice);
     expect(payloads(sent, 'vitals').at(-1)!.health).toBeLessThan(1);
-    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run' }, alice);
+    space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice);
     steps(GIVE_UP_STEPS + 1);
-    space.handleMove({ ...BESIDE_BOSS, facing: 0, gait: 'run' }, alice);
+    space.handleMove({ ...BESIDE_BOSS, facing: 0, gait: 'run', placementRevision: 0 }, alice);
     face(space, alice, LAIR_AT);
     space.handleEngage(true, alice);
     steps(1);
@@ -1445,7 +1445,7 @@ describe('the Necromancer', () => {
     const alice = attachPlayer(space, BESIDE_BOSS, 'alice', { outbox, character, inventory: wearing(CUDGEL) }).entityId;
     steps(1);
     // On the chamber's west edge, where the Necromancer and its minions come to her.
-    space.handleMove({ x: LAIR_AT.x - 6, z: LAIR_AT.z, facing: 270, gait: 'run' }, alice);
+    space.handleMove({ x: LAIR_AT.x - 6, z: LAIR_AT.z, facing: 270, gait: 'run', placementRevision: 0 }, alice);
     steps(79);
     const seer = attachPlayer(space, { x: 18, z: 18 }, 'seer');
     space.handOver(seer.entityId, false);
@@ -1456,7 +1456,7 @@ describe('the Necromancer', () => {
     steps(21);
     // Just out of the chamber, 1 cm past its west edge, level with the minion that reached her, so still in its reach.
     const out = { x: LAIR_AT.x - 6 - 0.01, z: minion.z };
-    space.handleMove({ ...out, facing: 90, gait: 'walk' }, alice);
+    space.handleMove({ ...out, facing: 90, gait: 'walk', placementRevision: 0 }, alice);
     expect(Math.hypot(minion.x - out.x, minion.z - out.z)).toBeLessThanOrEqual(reachDistance(minion.radius));
     const struckBy = (attackerId: string) => payloads(sent, 'blow').filter((blow) => blow.attackerId === attackerId);
     const before = struckBy(minion.id).length;
@@ -1570,7 +1570,7 @@ describe('the Necromancer', () => {
     // Its bounty of 14 split with Bob, who stands within the share radius.
     expect(payloads(alice.sent, 'inventory').at(-1)?.coins).toBe(7);
     const drop = payloads(alice.sent, 'loot')[0]!;
-    space.handleMove({ x: drop.x, z: drop.z, facing: 0, gait: 'walk' }, aliceId);
+    space.handleMove({ x: drop.x, z: drop.z, facing: 0, gait: 'walk', placementRevision: 0 }, aliceId);
     space.handlePickUp(drop.lootId, aliceId);
     expect(
       payloads(alice.sent, 'inventory')
@@ -1701,7 +1701,7 @@ describe('slot 1 at a dreamer', () => {
     steps(1);
     expect(space.isFallen(fighter.entityId)).toBe(true);
     dice.hit = false;
-    space.handleMove({ x: 10, z: 11.4, facing: 180, gait: 'jog' }, healer.entityId);
+    space.handleMove({ x: 10, z: 11.4, facing: 180, gait: 'jog', placementRevision: 0 }, healer.entityId);
     steps(1);
     const raisings = payloads(await collectMessages(fighter.outbox), 'raising');
     expect(raisings.map(({ state, healerIds }) => ({ state, healerIds }))).toEqual([{ state: 'holding', healerIds: [healer.entityId] }]);

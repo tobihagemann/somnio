@@ -2,8 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   "workspaces": {
     ".": {
-      // The standalone helper is run by hand and by the web test suite, never imported by src.
-      "entry": ["Scripts/glb-buffer-uris.mjs"],
+      // Standalone helpers `Scripts/bundle-web-assets.sh` runs, never imported by src.
+      "entry": ["Scripts/glb-buffer-uris.mjs", "Scripts/model-manifest.mjs"],
     },
     "packages/core": {
       // Composes the committed outdoor lands; run by hand, imported by nothing.

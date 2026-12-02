@@ -1,4 +1,4 @@
-import type { Sector } from '@somnio/core';
+import type { ModelRegistry, Sector } from '@somnio/core';
 import type { SessionRepository } from '@somnio/data';
 import { DEFAULT_CARD_DEADLINE_MS, DEFAULT_LOGIN_DEADLINE_MS } from '../../src/config.ts';
 import { AttemptLimiter, PRELOGIN_BUDGETS } from '../../src/connection/attemptLimiter.ts';
@@ -25,6 +25,8 @@ export interface StubDependencyOptions {
   outboxHighWatermark?: number;
   sessions?: SessionRepository;
   sectors?: readonly Sector[];
+  /** The registry of the router built when `worldRouter` is not given; the test registry unless given. */
+  registry?: ModelRegistry | undefined;
   characters?: StubCharacterRepository;
   accounts?: StubAccountRepository;
   /**
@@ -53,7 +55,7 @@ export function makeStubConnectionDependencies(options: StubDependencyOptions = 
   const logger = options.logger ?? testLogger();
   const characters = options.characters ?? new StubCharacterRepository();
   const wallNow = options.wallNow ?? (() => NOON_WALL_MS);
-  const worldRouter = options.worldRouter ?? WorldRouter.create(makeWorld(options.sectors), characters, logger, logger, options.now, wallNow);
+  const worldRouter = options.worldRouter ?? WorldRouter.create(makeWorld(options.sectors, options.registry), characters, logger, logger, options.now, wallNow);
   const worldClock = new WorldClockService(undefined, wallNow);
   return {
     accounts: options.accounts ?? new StubAccountRepository(),

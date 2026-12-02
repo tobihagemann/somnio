@@ -1387,6 +1387,102 @@
   color: var(--somnio-secondary-text);
 }
 
+/* ---------- The emotes: a mouse's wheel and a finger's window ---------- */
+
+/*
+ * The wheel round the player's body while E is held (`EmoteWheel`). `WHEEL` in `emoteWheel.ts`
+ * mirrors the spoke's and the hub's sizes. It takes no pointer, so the play field under it keeps the
+ * cursor.
+ */
+.hud-wheel {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.hud-wheel__ring {
+  position: absolute;
+  left: -150px;
+  top: -150px;
+  width: 300px;
+  height: 300px;
+  border: 2px dashed rgb(255 255 255 / 0.25);
+  border-radius: 50%;
+}
+
+.hud-wheel__hub,
+.hud-wheel__spoke {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--hud-line);
+  border-radius: 50%;
+  background: rgb(12 10 16 / 0.88);
+  text-align: center;
+}
+
+.hud-wheel__hub {
+  left: -46px;
+  top: -46px;
+  width: 92px;
+  height: 92px;
+  padding: 8px;
+  color: var(--somnio-ink-dim);
+  font-size: 12px;
+}
+
+.hud-wheel__spoke {
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  align-content: center;
+  gap: 2px;
+  color: var(--somnio-ink);
+  font-size: 11px;
+}
+
+.hud-wheel__spoke .hud-glyph {
+  width: 24px;
+  height: 24px;
+}
+
+.hud-wheel__spoke--lit {
+  border-color: var(--hud-lit-line);
+  background: var(--hud-lit-plate);
+  color: var(--hud-lit-line);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.6);
+}
+
+/* A finger's Emotes window: two choices to a row, each its glyph and its name, Stand up lit while the body holds a pose. */
+.hud-emotes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.hud-emotes .hud-emote {
+  grid-template-columns: 24px 1fr;
+  place-items: center start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 12px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.hud-emotes .hud-emote .hud-glyph {
+  width: 24px;
+  height: 24px;
+}
+
+.hud-emotes .hud-emote--stand {
+  background-image: linear-gradient(var(--hud-lit-plate), var(--hud-lit-plate));
+}
+
 /* ---------- The Character window ---------- */
 
 /* What draws an item takes its rarity's colour, which `paintRarityColors` gives the HUD from the loot markers'. */
@@ -2383,6 +2479,10 @@
   width: min(360px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
   max-height: none;
   padding: 16px 20px;
+}
+
+.hud--coarse .hud-window--emotes {
+  width: min(300px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
 }
 
 .hud--coarse .hud-window__close.fantasy-button {

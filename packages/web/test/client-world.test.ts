@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isClear, rasterizeWalkable } from '@somnio/core';
+import { bundledModelRegistry, isClear, rasterizeWalkable } from '@somnio/core';
+import type { SectorView } from '@somnio/protocol';
 import { ClientWorld } from '@/client';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
@@ -161,6 +162,25 @@ describe('sector data', () => {
     );
 
     expect(world.doors).toEqual([]);
+  });
+
+  it('holds the places to sit on of every held sector, in space coordinates, and finds a sector sent again afresh', () => {
+    const registry = bundledModelRegistry();
+    const chair = (x: number): SectorView['placements'] => [{ id: 'chair-1', modelId: 'chair', x, z: 10, yaw: 0, elevation: 0 }];
+    const world = new ClientWorld('outdoors', registry);
+    world.addSector(outdoorSector('South', { x: 0, z: 0 }, { placements: chair(5) }));
+    world.addSector(outdoorSector('Middle', { x: 0, z: -20 }, { placements: chair(5) }));
+    expect(world.seats.map(({ ref, point }) => [ref.sector, point])).toEqual([
+      ['South', { x: 5, z: 10.035 }],
+      ['Middle', { x: 5, z: -9.965 }],
+    ]);
+
+    world.addSector(outdoorSector('South', { x: 0, z: 0 }, { placements: chair(8) }));
+
+    expect(world.seats.map(({ ref, point }) => [ref.sector, point])).toEqual([
+      ['South', { x: 8, z: 10.035 }],
+      ['Middle', { x: 5, z: -9.965 }],
+    ]);
   });
 });
 

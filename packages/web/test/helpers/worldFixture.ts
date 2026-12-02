@@ -18,6 +18,7 @@ export function clientEntity(overrides: Partial<ClientEntity> = {}): ClientEntit
     service: undefined,
     people: undefined,
     outfit: undefined,
+    posture: undefined,
     rank: undefined,
     trait: undefined,
     ...overrides,
@@ -43,9 +44,9 @@ export function makeDoor(id: string, at: Point, target: Door['target']): Pick<Se
   };
 }
 
-/** The first frame of a join: the space, which entity in it is the local player, and their people. */
-export function enterSpaceFrame(spaceId = 'outdoors', worldSeconds = 0, people = 'vigils'): SomnioMessage {
-  return { tag: 'enterSpace', payload: { spaceId, selfId: 'self', people, worldSeconds } };
+/** The first frame of a join: the space, which entity in it is the local player, their people, and the placement revision their reports start from. */
+export function enterSpaceFrame(spaceId = 'outdoors', worldSeconds = 0, people = 'vigils', placementRevision = 0): SomnioMessage {
+  return { tag: 'enterSpace', payload: { spaceId, selfId: 'self', people, worldSeconds, placementRevision } };
 }
 
 export function sectorFrame(sector: Sector, outdoorDoorIds?: string[]): SomnioMessage {

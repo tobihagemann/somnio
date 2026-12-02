@@ -155,9 +155,141 @@
     "en": "%@ h",
     "de": "%@ h"
   },
-  "%@ is not a command. Write /w to whisper or /y to yell.": {
-    "en": "%@ is not a command. Write /w to whisper or /y to yell.",
-    "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien."
+  "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes.": {
+    "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes.",
+    "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten."
+  },
+  "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.": {
+    "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.",
+    "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten oder halte E gedrückt."
+  },
+  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.": {
+    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.",
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Halte E gedrückt, um eine zu wählen."
+  },
+  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.": {
+    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.",
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Öffne ≡ › Gesten."
+  },
+  "You wave.": {
+    "en": "You wave.",
+    "de": "Du winkst."
+  },
+  "You wave at %@.": {
+    "en": "You wave at %@.",
+    "de": "Du winkst %@ zu."
+  },
+  "You cheer.": {
+    "en": "You cheer.",
+    "de": "Du jubelst."
+  },
+  "You cheer for %@.": {
+    "en": "You cheer for %@.",
+    "de": "Du jubelst %@ zu."
+  },
+  "You sit down.": {
+    "en": "You sit down.",
+    "de": "Du setzt dich."
+  },
+  "You sit down across from %@.": {
+    "en": "You sit down across from %@.",
+    "de": "Du setzt dich %@ gegenüber."
+  },
+  "You lie down.": {
+    "en": "You lie down.",
+    "de": "Du legst dich hin."
+  },
+  "You lie down across from %@.": {
+    "en": "You lie down across from %@.",
+    "de": "Du legst dich %@ gegenüber hin."
+  },
+  "You do push-ups.": {
+    "en": "You do push-ups.",
+    "de": "Du machst Liegestütze."
+  },
+  "You do push-ups in front of %@.": {
+    "en": "You do push-ups in front of %@.",
+    "de": "Du machst Liegestütze vor %@."
+  },
+  "You do sit-ups.": {
+    "en": "You do sit-ups.",
+    "de": "Du machst Sit-ups."
+  },
+  "You do sit-ups in front of %@.": {
+    "en": "You do sit-ups in front of %@.",
+    "de": "Du machst Sit-ups vor %@."
+  },
+  "%@ waves.": {
+    "en": "%@ waves.",
+    "de": "%@ winkt."
+  },
+  "%1$@ waves at %2$@.": {
+    "en": "%1$@ waves at %2$@.",
+    "de": "%1$@ winkt %2$@ zu."
+  },
+  "%@ cheers.": {
+    "en": "%@ cheers.",
+    "de": "%@ jubelt."
+  },
+  "%1$@ cheers for %2$@.": {
+    "en": "%1$@ cheers for %2$@.",
+    "de": "%1$@ jubelt %2$@ zu."
+  },
+  "%@ sits down.": {
+    "en": "%@ sits down.",
+    "de": "%@ setzt sich."
+  },
+  "%1$@ sits down across from %2$@.": {
+    "en": "%1$@ sits down across from %2$@.",
+    "de": "%1$@ setzt sich %2$@ gegenüber."
+  },
+  "%@ lies down.": {
+    "en": "%@ lies down.",
+    "de": "%@ legt sich hin."
+  },
+  "%1$@ lies down across from %2$@.": {
+    "en": "%1$@ lies down across from %2$@.",
+    "de": "%1$@ legt sich %2$@ gegenüber hin."
+  },
+  "%@ does push-ups.": {
+    "en": "%@ does push-ups.",
+    "de": "%@ macht Liegestütze."
+  },
+  "%1$@ does push-ups in front of %2$@.": {
+    "en": "%1$@ does push-ups in front of %2$@.",
+    "de": "%1$@ macht Liegestütze vor %2$@."
+  },
+  "%@ does sit-ups.": {
+    "en": "%@ does sit-ups.",
+    "de": "%@ macht Sit-ups."
+  },
+  "%1$@ does sit-ups in front of %2$@.": {
+    "en": "%1$@ does sit-ups in front of %2$@.",
+    "de": "%1$@ macht Sit-ups vor %2$@."
+  },
+  "%@ waves at you.": {
+    "en": "%@ waves at you.",
+    "de": "%@ winkt dir zu."
+  },
+  "%@ cheers for you.": {
+    "en": "%@ cheers for you.",
+    "de": "%@ jubelt dir zu."
+  },
+  "%@ sits down across from you.": {
+    "en": "%@ sits down across from you.",
+    "de": "%@ setzt sich dir gegenüber."
+  },
+  "%@ lies down across from you.": {
+    "en": "%@ lies down across from you.",
+    "de": "%@ legt sich dir gegenüber hin."
+  },
+  "%@ does push-ups in front of you.": {
+    "en": "%@ does push-ups in front of you.",
+    "de": "%@ macht Liegestütze vor dir."
+  },
+  "%@ does sit-ups in front of you.": {
+    "en": "%@ does sit-ups in front of you.",
+    "de": "%@ macht Sit-ups vor dir."
   },
   "%@ left the game.": {
     "en": "%@ left the game.",
@@ -499,6 +631,10 @@
     "en": "Chat",
     "de": "Chat"
   },
+  "Cheer": {
+    "en": "Cheer",
+    "de": "Jubeln"
+  },
   "Chest": {
     "en": "Chest",
     "de": "Brust"
@@ -571,6 +707,10 @@
     "en": "Done",
     "de": "Erfüllt"
   },
+  "Draw": {
+    "en": "Draw",
+    "de": "Ziehen"
+  },
   "Drop": {
     "en": "Drop",
     "de": "Fallen lassen"
@@ -622,6 +762,10 @@
   "Email:": {
     "en": "Email:",
     "de": "E-Mail:"
+  },
+  "Emotes": {
+    "en": "Emotes",
+    "de": "Gesten"
   },
   "Empty slot": {
     "en": "Empty slot",
@@ -815,9 +959,17 @@
     "en": "Legs",
     "de": "Beine"
   },
+  "Let go of E to choose": {
+    "en": "Let go of E to choose",
+    "de": "Lass E los, um zu wählen"
+  },
   "Library": {
     "en": "Library",
     "de": "Bibliothek"
+  },
+  "Lie down": {
+    "en": "Lie down",
+    "de": "Hinlegen"
   },
   "Loading the world...": {
     "en": "Loading the world...",
@@ -1043,6 +1195,18 @@
     "en": "Opens at night",
     "de": "Öffnet bei Nacht"
   },
+  "Push-ups": {
+    "en": "Push-ups",
+    "de": "Liegestütze"
+  },
+  "Seat taken": {
+    "en": "Seat taken",
+    "de": "Platz belegt"
+  },
+  "No room here": {
+    "en": "No room here",
+    "de": "Kein Platz hier"
+  },
   "Options": {
     "en": "Options",
     "de": "Optionen"
@@ -1207,6 +1371,10 @@
     "en": "Share quest",
     "de": "Auftrag teilen"
   },
+  "Sheathe": {
+    "en": "Sheathe",
+    "de": "Wegstecken"
+  },
   "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.": {
     "en": "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.",
     "de": "Schirm den Träumer, den du als Ziel gewählt hast, oder dich selbst ab. Der Schild fängt den Schaden der nächsten Schläge ab, bis er bricht. Jeder Rang hält mehr aus."
@@ -1239,6 +1407,14 @@
     "en": "Sign Up",
     "de": "Registrieren"
   },
+  "Sit": {
+    "en": "Sit",
+    "de": "Sitzen"
+  },
+  "Sit-ups": {
+    "en": "Sit-ups",
+    "de": "Sit-ups"
+  },
   "Somnio": {
     "en": "Somnio",
     "de": "Somnio"
@@ -1270,6 +1446,10 @@
   "Stand still and pour a deep mend into the dreamer you target, or into yourself. Moving breaks it off. Each rank mends more, and sooner.": {
     "en": "Stand still and pour a deep mend into the dreamer you target, or into yourself. Moving breaks it off. Each rank mends more, and sooner.",
     "de": "Steh still und gieß eine tiefe Heilung in den Träumer, den du als Ziel gewählt hast, oder in dich selbst. Bewegung bricht sie ab. Jeder Rang heilt mehr und schneller."
+  },
+  "Stand up": {
+    "en": "Stand up",
+    "de": "Aufstehen"
   },
   "Stats": {
     "en": "Stats",
@@ -1510,6 +1690,10 @@
   "Watch out, nightmares about!": {
     "en": "Watch out, nightmares about!",
     "de": "Vorsicht, hier spuken Albträume!"
+  },
+  "Wave": {
+    "en": "Wave",
+    "de": "Winken"
   },
   "Weakened": {
     "en": "Weakened",

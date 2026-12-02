@@ -132,7 +132,7 @@ describe('the saves of throws to the ground', () => {
     await d.connection.dispatch({ tag: 'dropItem', payload: { itemId: CUDGEL.id, heading: 0 } });
     await d.connection.dispatch({ tag: 'dropItem', payload: { itemId: WAND.id, heading: 0 } });
     // A step after the second throw, so the disconnect's snapshot differs from the one pending.
-    await d.connection.dispatch({ tag: 'move', payload: { x: 10, z: 9.5, facing: 180, gait: 'walk' } });
+    await d.connection.dispatch({ tag: 'move', payload: { x: 10, z: 9.5, facing: 180, gait: 'walk', placementRevision: 0 } });
     expect(d.characters.writes).toHaveLength(1);
 
     const drained = d.connection.drainForShutdown();

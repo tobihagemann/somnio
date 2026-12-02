@@ -355,6 +355,24 @@ export function isClear(collision: SpaceCollision, point: Point, radius: number)
 }
 
 /**
+ * True when the strip within `halfWidth` of a line is clear (`isClear`): the line runs along the unit
+ * direction `ahead` from `from` to `to` past `at`, moved `aside` to its left. It is checked by circles
+ * at most `MOVE_SUBSTEP` apart, each as much wider than the strip as the circles together need to
+ * cover it, so nothing between two is missed.
+ */
+export function isStripClear(collision: SpaceCollision, at: Point, ahead: Point, from: number, to: number, halfWidth: number, aside = 0): boolean {
+  const left = { x: ahead.z, z: -ahead.x };
+  const count = Math.max(1, Math.ceil((to - from) / MOVE_SUBSTEP));
+  const spacing = (to - from) / count;
+  const covering = Math.hypot(halfWidth, spacing / 2);
+  for (let index = 0; index <= count; index += 1) {
+    const along = from + spacing * index;
+    if (!isClear(collision, { x: at.x + ahead.x * along + left.x * aside, z: at.z + ahead.z * along + left.z * aside }, covering)) return false;
+  }
+  return true;
+}
+
+/**
  * The height of the walk surface under the point, else 0. Where surfaces of two placements
  * overlap the higher one wins, so the result never depends on record order.
  */

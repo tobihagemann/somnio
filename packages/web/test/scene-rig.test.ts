@@ -13,7 +13,7 @@ import {
   worldMovement,
 } from '@/scene/cameraRig';
 import { yawStep } from '@/scene/yawSlew';
-import { CHARACTER_SCALE, easedHeight, placeholderFootprint, placementElevation } from '@/scene/placement';
+import { CHARACTER_SCALE, easedHeight, placeholderFootprint } from '@/scene/placement';
 import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
 
 describe('orthographic scale is a HALF-height', () => {
@@ -146,23 +146,6 @@ describe('yawStep takes the shortest arc', () => {
 describe('character scale', () => {
   it('is the one constant every character model gets', () => {
     expect(CHARACTER_SCALE).toBe(0.74);
-  });
-});
-
-describe('placement elevation', () => {
-  const placement = { id: 'p', modelId: 'rug', x: 1, z: 2, yaw: 0, elevation: 0.5 };
-
-  it('lifts a model that has no walk surfaces', () => {
-    expect(placementElevation(placement, objectModel(TEST_REGISTRY, 'rug'))).toBe(0.5);
-  });
-
-  /** Bodies walk on those surfaces and collision never lifts them, so the drawn model must not either. */
-  it('keeps a model with walk surfaces on the ground whatever its record says', () => {
-    expect(placementElevation({ ...placement, modelId: 'dais' }, objectModel(TEST_REGISTRY, 'dais'))).toBe(0);
-  });
-
-  it('lifts a model the registry does not know', () => {
-    expect(placementElevation({ ...placement, modelId: 'unmapped' }, undefined)).toBe(0.5);
   });
 });
 

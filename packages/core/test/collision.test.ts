@@ -10,6 +10,7 @@ import {
   groundHeightAt,
   isClear,
   isLegalMove,
+  isStripClear,
   npcBodies,
   resolveMove,
   walkSurfaceLedges,
@@ -88,6 +89,19 @@ describe('clear and blocked points', () => {
     expect(isClear(collision, modelToWorld(box, { x: 0.9, z: -0.45 }), 0.1)).toBe(false);
     // Inside the unrotated box, outside the rotated one.
     expect(isClear(collision, { x: 10.9, z: 10.4 }, 0.1)).toBe(true);
+  });
+});
+
+describe('a clear strip', () => {
+  it('moves the strip aside to the left of the way it runs', () => {
+    // One blocker from x 12 over z 8 to 12, another from z 12 over x 8 to 12; each strip runs 0.5 m long, 0.2 m to either side of its line.
+    const collision = field([], [blocker('east', 12, 8, 8, 4), blocker('south', 8, 12, 4, 8)]);
+    // Running south (+z) from (11.5, 10), its left is east, toward the blocker past x 12.
+    expect(isStripClear(collision, { x: 11.5, z: 10 }, { x: 0, z: 1 }, -0.25, 0.25, 0.2, 0.4)).toBe(false);
+    expect(isStripClear(collision, { x: 11.5, z: 10 }, { x: 0, z: 1 }, -0.25, 0.25, 0.2, -0.4)).toBe(true);
+    // Running west (-x) from (10, 11.5), its left is south, toward the blocker past z 12.
+    expect(isStripClear(collision, { x: 10, z: 11.5 }, { x: -1, z: 0 }, -0.25, 0.25, 0.2, 0.4)).toBe(false);
+    expect(isStripClear(collision, { x: 10, z: 11.5 }, { x: -1, z: 0 }, -0.25, 0.25, 0.2, -0.4)).toBe(true);
   });
 });
 

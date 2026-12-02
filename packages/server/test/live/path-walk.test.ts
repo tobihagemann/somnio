@@ -84,7 +84,7 @@ async function walkPath(client: TestClient, space: HeldSpace, from: Point, to: P
   let position = from;
   let reported = from;
   const report = (at: Point): void => {
-    client.send(encodeSomnioMessage({ tag: 'move', payload: { x: at.x, z: at.z, facing: 0, gait: 'run' } }));
+    client.send(encodeSomnioMessage({ tag: 'move', payload: { x: at.x, z: at.z, facing: 0, gait: 'run', placementRevision: 0 } }));
     reported = at;
   };
   for (const waypoint of path.waypoints) {
@@ -143,7 +143,7 @@ describe('a client walking found paths over a live socket', () => {
 
         expect((await settle(client)).filter((frame) => frame.tag === 'correction')).toEqual([]);
         // The control: a report the server refuses is answered, so the silence above is acceptance.
-        client.send(encodeSomnioMessage({ tag: 'move', payload: { x: at.x + 30, z: at.z, facing: 0, gait: 'run' } }));
+        client.send(encodeSomnioMessage({ tag: 'move', payload: { x: at.x + 30, z: at.z, facing: 0, gait: 'run', placementRevision: 0 } }));
         expect((await settle(client)).filter((frame) => frame.tag === 'correction')).toEqual([{ tag: 'correction', payload: at }]);
         await client.close();
       });

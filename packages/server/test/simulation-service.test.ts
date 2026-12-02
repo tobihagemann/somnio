@@ -35,7 +35,7 @@ describe('SimulationService', () => {
     const mover = join('mover', 5);
     const watcher = join('watcher', 15);
     const step = (x: number) => {
-      space.handleMove({ x, z: 11.2, facing: 90, gait: 'walk' }, mover.entityId);
+      space.handleMove({ x, z: 11.2, facing: 90, gait: 'walk', placementRevision: 0 }, mover.entityId);
       clock.ms += 50;
       service.runPass();
     };

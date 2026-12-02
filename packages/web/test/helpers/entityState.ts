@@ -1,0 +1,25 @@
+import type * as THREE from 'three';
+import type { Point } from '@somnio/core';
+import type { WorldScene } from '@/scene/worldScene';
+
+/** What a test reads of the scene's own state of an entity's body. */
+interface EntityState {
+  /** What the body hangs on, translation only, with the plaque and the rings. */
+  readonly node: THREE.Object3D;
+  /** Between the node and the model holder, moved by a blow's stagger and lift. */
+  readonly jolt: THREE.Object3D;
+  /** Carries the yaw and the model. */
+  readonly modelHolder: THREE.Object3D;
+  /** The mixer that plays the body, `undefined` for a placeholder. */
+  readonly mixer: THREE.AnimationMixer | undefined;
+  /** Where the entity stands on the ground plane. */
+  readonly position: Point;
+  readonly namePlaque: THREE.Object3D | undefined;
+}
+
+/** The scene's own state of an entity's body, read past its privacy. The entity must be in the scene. */
+export function entityStateOf(scene: WorldScene, entityId: string): EntityState {
+  const state = (scene as unknown as { entityStates: Map<string, EntityState> }).entityStates.get(entityId);
+  if (state === undefined) throw new Error(`no body in the scene for ${entityId}`);
+  return state;
+}

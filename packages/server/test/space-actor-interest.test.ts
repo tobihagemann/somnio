@@ -16,7 +16,7 @@ function line(overrides: { east?: Partial<Sector> } = {}, options: Partial<Space
     while (x !== toX) {
       x = toX > x ? Math.min(x + 1.5, toX) : Math.max(x - 1.5, toX);
       clock.ms += 1000;
-      space.handleMove({ x, z: 10, facing: 0, gait: 'jog' }, entityId);
+      space.handleMove({ x, z: 10, facing: 0, gait: 'jog', placementRevision: 0 }, entityId);
     }
   };
   return { clock, space, join, walk };

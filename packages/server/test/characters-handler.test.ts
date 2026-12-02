@@ -204,10 +204,10 @@ describe('a dreamer who comes back', () => {
   /** A second away refills 3.75 m of the allowance and 1.25 s of the pace credit, so a 3.7 m walk runs 2.45 m of it. */
   it('finds the allowance and the pace credit refilled by the time away, not whole', async () => {
     const r = await returner();
-    r.space.handleMove({ x: 12.5, z: 5, facing: 90, gait: 'walk' }, r.id);
+    r.space.handleMove({ x: 12.5, z: 5, facing: 90, gait: 'walk', placementRevision: 0 }, r.id);
     const back = await r.leaveFor(1000);
-    r.space.handleMove({ x: 16.2, z: 5, facing: 90, gait: 'walk' }, r.id);
-    r.space.handleMove({ x: 16.3, z: 5, facing: 90, gait: 'walk' }, r.id);
+    r.space.handleMove({ x: 16.2, z: 5, facing: 90, gait: 'walk', placementRevision: 0 }, r.id);
+    r.space.handleMove({ x: 16.3, z: 5, facing: 90, gait: 'walk', placementRevision: 0 }, r.id);
     expect(r.space.snapshotForPlayer(r.id)?.character.position).toEqual({ x: 16.2, z: 5 });
     expect(payloads(await collectMessages(back.outbox), 'correction')).toEqual([{ x: 16.2, z: 5 }]);
     expect(energyOf(r.space, r.id).balanceCurrent).toBe(92);

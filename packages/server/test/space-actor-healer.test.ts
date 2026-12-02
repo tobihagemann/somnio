@@ -94,13 +94,13 @@ describe('Deep mend', () => {
     const { space, steps } = field;
     const { alice, bob } = healerAndBob(field);
     space.handleUseAbility('deep-mend', alice.entityId);
-    space.handleMove({ ...ALICE_AT, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ ...ALICE_AT, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(CHANNEL_STEPS);
     expect(energyOf(space, bob.entityId).healthCurrent).toBe(85);
 
     steps(120);
     space.handleUseAbility('deep-mend', alice.entityId);
-    space.handleMove({ x: 5, z: 5.05, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 5, z: 5.05, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(CHANNEL_STEPS);
     expect(energyOf(space, bob.entityId).healthCurrent).toBeLessThan(100);
     expect(phases(await collectMessages(bob.outbox))).toEqual([
@@ -115,7 +115,7 @@ describe('Deep mend', () => {
     const field = arena({}, { ghost: false });
     const { alice, bob } = healerAndBob(field);
     field.space.handleUseAbility('deep-mend', alice.entityId);
-    field.space.handleMove({ x: 5, z: 18, facing: 0, gait: 'run' }, alice.entityId);
+    field.space.handleMove({ x: 5, z: 18, facing: 0, gait: 'run', placementRevision: 0 }, alice.entityId);
     field.steps(CHANNEL_STEPS);
     expect(characterOf(field.space, alice.entityId).position).toEqual(ALICE_AT);
     expect(energyOf(field.space, bob.entityId).healthCurrent).toBeLessThan(85);
@@ -305,7 +305,7 @@ describe('Deep mend', () => {
     // Between two steps, 20 ms after one, a small step breaks the channel, within the touch of Carol.
     clock.ms += 20;
     const breaking = await raiseNow(space);
-    space.handleMove({ x: 5, z: 5.05, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 5, z: 5.05, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     const [held, broken, ...rest] = payloads(await collectMessages(watcher.outbox), 'raising');
     expect(held!.pausedSeconds![0]).toBeGreaterThan(0);
     expect(rest).toEqual([]);

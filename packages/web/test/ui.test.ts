@@ -30,7 +30,7 @@ import {
   quest as questOf,
 } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
-import type { CharacterSummaryMessage, EntityMessage, LucidityMessage, Outfit, Service, SomnioMessage } from '@somnio/protocol';
+import type { CharacterSummaryMessage, EntityMessage, LucidityMessage, Outfit, Posture, Service, SomnioMessage } from '@somnio/protocol';
 import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
@@ -3410,7 +3410,7 @@ describe('the play field and the panels through the shell', () => {
       p.canvas.dispatchEvent(pointer('pointermove', open, mouse));
       throwCap();
       expect(p.sent().slice(-2)).toEqual([
-        { tag: 'move', payload: { x: 10, z: 10, facing: expect.closeTo(toGround, 6), gait: 'jog' } },
+        { tag: 'move', payload: { x: 10, z: 10, facing: expect.closeTo(toGround, 6), gait: 'jog', placementRevision: 0 } },
         { tag: 'dropItem', payload: { itemId: 'cap-1', heading: expect.closeTo(toGround, 6) } },
       ]);
 
@@ -3453,9 +3453,15 @@ describe('the play field and the panels through the shell', () => {
       const dropped = (toward: number): SomnioMessage => ({ tag: 'dropItem', payload: { itemId: 'cap-1', heading: expect.closeTo(toward, 6) } });
 
       dragCap(open);
-      expect(p.sent().slice(-2)).toEqual([{ tag: 'move', payload: { x: 10, z: 10, facing: expect.closeTo(toGround, 6), gait: 'jog' } }, dropped(toGround)]);
+      expect(p.sent().slice(-2)).toEqual([
+        { tag: 'move', payload: { x: 10, z: 10, facing: expect.closeTo(toGround, 6), gait: 'jog', placementRevision: 0 } },
+        dropped(toGround),
+      ]);
       dragCap(p.shell.pagePointOf('bren')!);
-      expect(p.sent().slice(-2)).toEqual([{ tag: 'move', payload: { x: 10, z: 10, facing: expect.closeTo(toBren, 6), gait: 'jog' } }, dropped(toBren)]);
+      expect(p.sent().slice(-2)).toEqual([
+        { tag: 'move', payload: { x: 10, z: 10, facing: expect.closeTo(toBren, 6), gait: 'jog', placementRevision: 0 } },
+        dropped(toBren),
+      ]);
       dragCap(p.shell.pagePointOf('self')!);
       expect(p.sent().slice(-2)).toEqual([dropped(toBren), dropped(toBren)]);
     });
@@ -3548,6 +3554,232 @@ describe('the play field and the panels through the shell', () => {
 
       expect([p.shell.session.facingFree, lock.getAttribute('aria-pressed')]).toEqual([true, 'false']);
       expect(self(p).facing).toBeCloseTo(heading({ x: 5, z: 5 }, groundUnder(p, at)), 6);
+    });
+  });
+
+  describe('the emotes, the seats, and sheathing', () => {
+    const mouse = { pointerType: 'mouse' };
+    let clock: number;
+
+    beforeEach(() => {
+      clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    });
+
+    /** A frame drawn 0.1 s after the last, through the shell's frame callback. */
+    const frame = (p: ReturnType<typeof playing>): void => {
+      clock += 100;
+      (p.shell as unknown as { onFrame(timestamp: number): void }).onFrame(clock);
+    };
+    const key = (type: 'keydown' | 'keyup', letter: string): boolean =>
+      window.dispatchEvent(new KeyboardEvent(type, { key: letter, code: `Key${letter.toUpperCase()}`, cancelable: true }));
+    const wheel = (): HTMLElement => container.querySelector<HTMLElement>('.hud-wheel')!;
+    const wheelOpen = (): boolean => !wheel().classList.contains('hidden');
+    const spokes = (): string[] => [...wheel().querySelectorAll('.hud-wheel__spoke')].map((node) => node.textContent ?? '');
+    /** Moves the pointer onto a spoke of the open wheel as the page draws it, or onto the wheel's middle. */
+    const pointAt = (label: string): void => {
+      const spoke = [...wheel().querySelectorAll<HTMLElement>('.hud-wheel__spoke')].find((node) => node.textContent === label);
+      const offset = (side: 'left' | 'top'): number => (spoke === undefined ? 0 : parseFloat(spoke.style[side]));
+      const clientX = parseFloat(wheel().style.left) + offset('left');
+      const clientY = parseFloat(wheel().style.top) + offset('top');
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse' }));
+    };
+    /** What the player asked of their body. */
+    const asked = (p: ReturnType<typeof playing>): SomnioMessage[] => p.sent().filter(({ tag }) => ['emote', 'stand', 'sheathe', 'takeSeat'].includes(tag));
+    const posture = (p: ReturnType<typeof playing>, next: Posture): void => p.deliver({ tag: 'posture', payload: { entityId: 'self', posture: next } });
+
+    describe('the wheel', () => {
+      it('opens round the player on E and does the emote the pointer points at as E comes up, and nothing over its middle or before the pointer moves', () => {
+        const p = playing();
+        onCanvas(p);
+        key('keydown', 'e');
+        expect(wheelOpen()).toBe(true);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+        pointAt('Cheer');
+        expect(wheel().querySelector('.hud-wheel__spoke--lit')?.textContent).toBe('Cheer');
+        key('keyup', 'e');
+        expect([wheelOpen(), asked(p)]).toEqual([false, [{ tag: 'emote', payload: { emoteId: 'cheer' } }]]);
+
+        key('keydown', 'e');
+        pointAt('Wave');
+        pointAt('middle');
+        key('keyup', 'e');
+        key('keydown', 'e');
+        key('keyup', 'e');
+        expect([wheelOpen(), asked(p)]).toEqual([false, [{ tag: 'emote', payload: { emoteId: 'cheer' } }]]);
+      });
+
+      it("follows how the body stands with every spoke in its place: Stand up in the pose held's, and Sheathe turning to Draw, while it is open too", () => {
+        const p = playing();
+        onCanvas(p);
+        posture(p, { pose: 'sitting', facing: 0 });
+        key('keydown', 'e');
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+        posture(p, { pose: 'sitting', facing: 0, sheathed: true });
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Draw']);
+        posture(p, { pose: 'pushups', sheathed: true });
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Stand up', 'Sit-ups', 'Draw']);
+        pointAt('Stand up');
+        key('keyup', 'e');
+        expect(asked(p)).toEqual([{ tag: 'stand', payload: {} }]);
+
+        key('keydown', 'e');
+        pointAt('Draw');
+        key('keyup', 'e');
+        expect(asked(p).at(-1)).toEqual({ tag: 'sheathe', payload: {} });
+      });
+
+      it.each([
+        ['Escape', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))],
+        ['a lost window focus', () => window.dispatchEvent(new Event('blur'))],
+        ['the chat taking the keyboard', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))],
+      ])('closes choosing nothing on %s before E comes up', (_, close) => {
+        const p = playing();
+        onCanvas(p);
+        p.shell.session.selectEntity('bren');
+        key('keydown', 'e');
+        pointAt('Wave');
+        close();
+        expect(wheelOpen()).toBe(false);
+        key('keyup', 'e');
+        expect(asked(p)).toEqual([]);
+        // Whatever closed the wheel took nothing else away: the target stays.
+        expect(p.shell.session.target).toBe('bren');
+      });
+
+      it('closes choosing nothing as the loading cover rises before E comes up', () => {
+        const p = playing();
+        onCanvas(p);
+        key('keydown', 'e');
+        pointAt('Wave');
+        const covered = vi.spyOn(p.shell.controller, 'loadingCovered', 'get').mockReturnValue(true);
+        p.shell.render();
+        expect(wheelOpen()).toBe(false);
+        covered.mockReturnValue(false);
+        key('keyup', 'e');
+        expect(asked(p)).toEqual([]);
+      });
+
+      it('holds a freed facing as it was while open, whatever the cursor does, and lets it follow again once closed', () => {
+        const p = playing();
+        const pointer = onCanvas(p);
+        const [first, second] = [
+          { x: 30, y: 20 },
+          { x: 170, y: 60 },
+        ];
+        key('keydown', 'f');
+        p.canvas.dispatchEvent(pointer('pointermove', first, mouse));
+        frame(p);
+        const facing = p.shell.controller.entities.get('self')!.facing;
+
+        key('keydown', 'e');
+        p.canvas.dispatchEvent(pointer('pointermove', second, mouse));
+        frame(p);
+        expect(p.shell.controller.entities.get('self')!.facing).toBe(facing);
+
+        key('keyup', 'e');
+        frame(p);
+        expect(p.shell.controller.entities.get('self')!.facing).not.toBe(facing);
+      });
+    });
+
+    it('sends a sheathe for each press of Z or Y, the key beside X on either keyboard', () => {
+      const p = playing();
+      key('keydown', 'z');
+      key('keydown', 'z');
+      key('keydown', 'y');
+      expect(asked(p)).toEqual([
+        { tag: 'sheathe', payload: {} },
+        { tag: 'sheathe', payload: {} },
+        { tag: 'sheathe', payload: {} },
+      ]);
+    });
+
+    it('sits on X, and stands on X while posed', () => {
+      const p = playing();
+      key('keydown', 'x');
+      posture(p, { pose: 'sitting', facing: 0 });
+      key('keydown', 'x');
+      expect(asked(p)).toEqual([
+        { tag: 'emote', payload: { emoteId: 'sit' } },
+        { tag: 'stand', payload: {} },
+      ]);
+    });
+
+    it('leaves a walk going on Z and on a wave from the wheel', () => {
+      const p = playing();
+      const pointer = onCanvas(p);
+      p.canvas.dispatchEvent(pointer('pointerdown', { x: 170, y: 60 }, mouse));
+      window.dispatchEvent(pointer('pointerup', { x: 170, y: 60 }, mouse));
+      const walk = p.shell.session.predictor.walk;
+      expect(walk).toMatchObject({ kind: 'path' });
+
+      key('keydown', 'z');
+      key('keydown', 'e');
+      pointAt('Wave');
+      key('keyup', 'e');
+      expect(asked(p)).toEqual([
+        { tag: 'sheathe', payload: {} },
+        { tag: 'emote', payload: { emoteId: 'wave' } },
+      ]);
+      expect(p.shell.session.predictor.walk).toBe(walk);
+    });
+
+    it('lets go of a press held on the ground before sitting on X, so the player steers no more', () => {
+      const p = playing();
+      const pointer = onCanvas(p);
+      p.canvas.dispatchEvent(pointer('pointerdown', { x: 170, y: 60 }, mouse));
+      clock += HOLD_TO_STEER_MS + 20;
+      p.shell.session.runTick(clock);
+      expect(p.shell.session.predictor.walk).toMatchObject({ kind: 'steer' });
+
+      key('keydown', 'x');
+      expect([p.shell.session.predictor.walk, p.shell.session.groundPressHeld]).toEqual([undefined, false]);
+      expect(asked(p)).toEqual([{ tag: 'emote', payload: { emoteId: 'sit' } }]);
+      clock += 100;
+      p.shell.session.runTick(clock);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+    });
+
+    describe('a seat', () => {
+      const chairMeadow = outdoorSector('Meadow', { x: 0, z: 0 }, { placements: [{ id: 'chair-1', modelId: 'chair', x: 14, z: 10, yaw: 0, elevation: 0 }] });
+      const CHAIR = { sector: 'Meadow', placementId: 'chair-1', place: 0 };
+
+      it('shows the pointing hand over a seat', () => {
+        const p = playing(chairMeadow);
+        const pointer = onCanvas(p);
+        p.canvas.dispatchEvent(pointer('pointermove', p.shell.pagePointOfSeat(CHAIR)!, { pointerType: 'mouse', buttons: 0 }));
+        expect(p.canvas.style.cursor).toBe('pointer');
+        p.canvas.dispatchEvent(pointer('pointermove', { x: 30, y: 20 }, { pointerType: 'mouse', buttons: 0 }));
+        expect(p.canvas.style.cursor).toBe('');
+      });
+
+      it('walks onto the place to sit on a left press, and does nothing on a right press', () => {
+        const p = playing(chairMeadow);
+        const pointer = onCanvas(p);
+        const seat = p.shell.controller.world!.seats.find(({ ref }) => ref.placementId === 'chair-1')!;
+        p.canvas.dispatchEvent(pointer('pointerdown', p.shell.pagePointOfSeat(CHAIR)!, { button: 2, buttons: 2, pointerType: 'mouse' }));
+        expect([p.shell.session.predictor.walk, p.sent()]).toEqual([undefined, []]);
+
+        p.canvas.dispatchEvent(pointer('pointerdown', p.shell.pagePointOfSeat(CHAIR)!, mouse));
+        window.dispatchEvent(pointer('pointerup', p.shell.pagePointOfSeat(CHAIR)!, mouse));
+        // The player stands west of the chair, so the walk heads for its west side.
+        const [east, west] = seat.entries;
+        expect(west!.point.x).toBeLessThan(east!.point.x);
+        expect(p.shell.session.predictor.walk).toMatchObject({ kind: 'path', destination: west!.point });
+      });
+    });
+
+    it("sends an emote from a finger's Emotes window, which the sheet opens", () => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      onTestFinished(() => {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+      });
+      const p = playing();
+      container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]')!.click();
+      [...container.querySelectorAll<HTMLButtonElement>('.hud-sheet button')].find((node) => node.textContent === 'Emotes')!.click();
+      p.press('Wave');
+      expect([asked(p), p.shell.hud.isWindowOpen('emotes')]).toEqual([[{ tag: 'emote', payload: { emoteId: 'wave' } }], true]);
     });
   });
 
@@ -4653,7 +4885,11 @@ describe('the play field and the panels through the shell', () => {
       await arrive(p.shell);
 
       // The frames report the player standing where they were placed: nothing pressed or typed under the cover went out.
-      expect([covering(), p.shell.hud.root.inert, p.sent()]).toEqual([false, false, [{ tag: 'move', payload: { x: 10, z: 10, facing: 0, gait: 'jog' } }]]);
+      expect([covering(), p.shell.hud.root.inert, p.sent()]).toEqual([
+        false,
+        false,
+        [{ tag: 'move', payload: { x: 10, z: 10, facing: 0, gait: 'jog', placementRevision: 0 } }],
+      ]);
       expect([p.shell.hud.isWindowOpen('character'), p.shell.hud.chatOpen, p.shell.hud.chatInput.value]).toEqual([true, true, 'hello']);
       expect(document.activeElement).toBe(p.shell.hud.chatInput);
 

@@ -1,5 +1,5 @@
-import type { QuestId, QuestOrBountyId, TeachingId } from '@somnio/core';
-import type { LootContentsMessage, QuestShareOutcome, Role, SpeechKind } from '@somnio/protocol';
+import type { EliteTraitId, QuestId, QuestOrBountyId, TeachingId } from '@somnio/core';
+import type { Emote, LootContentsMessage, QuestShareOutcome, Role, SpeechKind } from '@somnio/protocol';
 import type { CompassPoint } from './compass';
 
 /**
@@ -19,10 +19,15 @@ interface Spoken {
   direction?: CompassPoint;
 }
 
+/** Whom an emote was aimed at: a dreamer or an NPC by name, or a nightmare by its kind's name and an elite's trait. */
+export type EmoteTarget = { name: string } | { nightmare: string; trait?: EliteTraitId };
+
 export type ChatLine =
   | ({ kind: 'spokenByOwn' } & Spoken)
   | ({ kind: 'spokenByPeer' } & Spoken)
   | ({ kind: 'spokenByNPC' } & Spoken)
+  | { kind: 'emotedByOwn'; emoteId: Emote; target?: EmoteTarget }
+  | { kind: 'emotedByPeer'; name: string; emoteId: Emote; target?: EmoteTarget; targetIsYou: boolean }
   | { kind: 'adminBroadcast'; message: string }
   | { kind: 'connectionLost' }
   | { kind: 'serverUnreachable' }
@@ -30,7 +35,8 @@ export type ChatLine =
   | { kind: 'alreadyLoggedIn' }
   | { kind: 'throttled' }
   | { kind: 'errorCode'; code: string }
-  | { kind: 'unknownCommand'; command: string }
+  | { kind: 'unknownCommand'; command: string; finger: boolean }
+  | { kind: 'emoteList'; finger: boolean }
   | { kind: 'speakingTooFast' }
   | { kind: 'joined'; playerName: string }
   | { kind: 'left'; playerName: string }
@@ -80,8 +86,10 @@ export type ChatLineCategory = 'ownMessage' | 'peerMessage' | 'npcMessage' | 'ad
 export function chatLineCategory(line: ChatLine): ChatLineCategory {
   switch (line.kind) {
     case 'spokenByOwn':
+    case 'emotedByOwn':
       return 'ownMessage';
     case 'spokenByPeer':
+    case 'emotedByPeer':
       return 'peerMessage';
     case 'spokenByNPC':
       return 'npcMessage';
@@ -105,6 +113,7 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
       return 'joinLeave';
     case 'startupGreeting':
       return 'startupGreeting';
+    case 'emoteList':
     case 'purseBalance':
     case 'coinsGained':
     case 'bought':

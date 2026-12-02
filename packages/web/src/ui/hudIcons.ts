@@ -4,9 +4,10 @@ import { element } from './dom';
 /**
  * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Most are those icons, in
  * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
- * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-bolt, a fallen dreamer, and
- * the elites' traits) one is drawn here on a 24-unit grid instead. Each is a CSS mask (`.hud-glyph`
- * in `hud.css`), so it takes the ink of the control it sits on. Items are drawn as pictures, not
+ * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-bolt, a fallen dreamer, the
+ * elites' traits, the emotes, Stand up, Sheathe, and Draw) one is drawn here on a 24-unit grid
+ * instead. Each is a CSS mask (`.hud-glyph` in `hud.css`), so it takes the ink of the control it sits
+ * on. Items are drawn as pictures, not
  * glyphs (`itemIcons.ts`).
  */
 export interface HUDGlyph {
@@ -33,6 +34,14 @@ function drawn(shapes: string): HUDGlyph {
 function line(path: string, width = 2.8): string {
   return `<path d="${path}" fill="none" stroke-width="${width}"/>`;
 }
+
+/** A figure's head, a filled disc. */
+function head(cx: number, cy: number): string {
+  return `<circle cx="${cx}" cy="${cy}" r="2.5"/>`;
+}
+
+/** The weight of a figure's limbs, a little lighter than an icon's strokes so a whole body fits the square. */
+const LIMB = 2.2;
 
 export const HUD_ICONS = {
   /** A speech balloon with its tail on the lower left and three dots cut out. */
@@ -89,6 +98,29 @@ export const HUD_ICONS = {
   ),
   /** A dreamer lying fallen on the ground. */
   fallen: drawn('<path d="M7 12.5a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 1 1 5.5 0zM11 10h9a2.5 2.5 0 0 1 0 5h-9a2.5 2.5 0 0 1 0-5z"/>' + line('M2 19.5h20', 2.2)),
+  /** An open hand, its fingers spread, for the emotes. */
+  emotes: drawn(line('M8 4v8M5 14a7 7 0 0 0 14 0v-3M11 3v9M14 4v8M17 6v6', LIMB)),
+  /** A raised hand with two strokes of motion beside it. */
+  wave: drawn(
+    line('M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4a1.5 1.5 0 0 1 3 0v7M14 10V5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-12 4l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 14', LIMB) +
+      line('M3 5c1-2 2-3 4-3M20 3c1 1 1.6 2 1.8 3.5', 1.8),
+  ),
+  /** A figure with both arms thrown up. */
+  cheer: drawn(head(12, 4.5) + line('M12 8v7M12 15l-3 6M12 15l3 6M12 10 6 4M12 10l6-6', LIMB)),
+  /** A figure sitting on the ground, knees up. */
+  sit: drawn(head(9, 4.5) + line('M9 8v6h6v7M9 10l5 2M4 21h16', LIMB)),
+  /** A figure standing, arms at its sides. */
+  stand: drawn(head(12, 4) + line('M12 7v8M12 15l-3 6M12 15l3 6M12 10l-4 3M12 10l4 3', LIMB)),
+  /** A figure lying on the ground, asleep. */
+  lie: drawn(head(4.5, 14) + line('M7 15h13M12 15l2-3M2 19h20', LIMB) + line('M17 5h3l-3 4h3M13 8h2l-2 2.5h2', 1.6)),
+  /** A figure held straight over its hands. */
+  pushups: drawn(head(5, 9) + line('M7.5 10.5 21 15M9 11v6M21 15v2M2 19h20', LIMB)),
+  /** A figure curled up off the ground, knees bent. */
+  situps: drawn(head(8, 7) + line('M9 9.5 12 16h7l-3-4M12 16l-2-4M2 19h20', LIMB)),
+  /** A blade going down into its sheath. */
+  sheathe: drawn(line('M12 2v12M9 11l3 3 3-3M7 16h10M9 16v5h6v-5', LIMB)),
+  /** A blade coming up out of the hand. */
+  draw: drawn(line('M12 21V8M9 11l3-3 3 3M7 5h10M12 5V2', LIMB)),
 } as const satisfies Record<string, HUDGlyph>;
 
 /** Each ability's glyph on its belt slot. */

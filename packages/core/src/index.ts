@@ -10,6 +10,8 @@ export * from './hash.ts';
 export * from './modelRegistry.ts';
 export * from './soundRegistry.ts';
 export * from './world.ts';
+export * from './seats.ts';
+export * from './emotes.ts';
 export * from './collision.ts';
 export * from './pathfinding.ts';
 export * from './worldEntity.ts';

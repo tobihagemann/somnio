@@ -90,7 +90,7 @@ describe('NPC dialog', () => {
   }
 
   function moveTo(space: SpaceActor, point: Point, entityId: string): void {
-    space.handleMove({ ...point, facing: 0, gait: 'jog' }, entityId);
+    space.handleMove({ ...point, facing: 0, gait: 'jog', placementRevision: 0 }, entityId);
   }
 
   it('greets a dreamer who comes within speaking distance with its greeting, once', () => {
@@ -627,7 +627,7 @@ describe('monster aggro and chase', () => {
       const away = distance(at, to);
       const stride = Math.min(0.1, away);
       at = stride === away ? to : { x: at.x + ((to.x - at.x) * stride) / away, z: at.z + ((to.z - at.z) * stride) / away };
-      space.handleMove({ ...at, facing: headingFromVector(to.x - at.x, to.z - at.z), gait: 'jog' }, entityId);
+      space.handleMove({ ...at, facing: headingFromVector(to.x - at.x, to.z - at.z), gait: 'jog', placementRevision: 0 }, entityId);
       steps(1);
       space.flushMoves();
     }
@@ -641,7 +641,7 @@ describe('monster aggro and chase', () => {
     const monster = withMonster({}, 4, wanderRandom);
     const alice = attachPlayer(monster.space, { x: 12, z: 10 }, 'alice');
     monster.steps(10);
-    monster.space.handleMove({ ...lure, facing: 0, gait: 'jog' }, alice.entityId);
+    monster.space.handleMove({ ...lure, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     monster.steps(50);
     const chaseEnd = await monsterNow(monster.space);
     const giveUp = (): void => void monster.space.handOver(alice.entityId, false);
@@ -690,7 +690,7 @@ describe('monster aggro and chase', () => {
     steps(1);
     // 4.5 m jogged in one report, as a stalled connection sends what it held back.
     const away = { x: 16.5, z: 10 };
-    space.handleMove({ ...away, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ ...away, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     expect(characterOf(space, alice.entityId).position).toEqual(away);
     steps(10);
     const chasing = await monsterNow(space);
@@ -738,7 +738,7 @@ describe('monster aggro and chase', () => {
     const stop = moves.at(-1)!.x;
     expect(stop).toBeCloseTo(11.2 - (REACH - 0.01), 9);
     const bob = attachPlayer(space, { x: 9, z: 10 }, 'bob');
-    space.handleMove({ x: stop, z: 10, facing: 0, gait: 'jog' }, bob.entityId);
+    space.handleMove({ x: stop, z: 10, facing: 0, gait: 'jog', placementRevision: 0 }, bob.entityId);
     expect(space.snapshotForPlayer(bob.entityId)?.character.position).toEqual({ x: stop, z: 10 });
   });
 
@@ -810,7 +810,7 @@ describe('monster aggro and chase', () => {
     const homeward = await monsterNow(space);
     expect(homeward).toMatchObject({ z: 10, facing: WEST });
     expect(homeward.x).toBeLessThan(farthest);
-    space.handleMove({ x: homeward.x + 0.7, z: 10, facing: WEST, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: homeward.x + 0.7, z: 10, facing: WEST, gait: 'jog', placementRevision: 0 }, alice.entityId);
     space.handleUseAbility('cleave', alice.entityId);
     expect(payloads(watcher.sent, 'blow').filter((blow) => blow.attackerId === alice.entityId)).toEqual([
       { attackerId: alice.entityId, targetId: GHOST, hit: false, evaded: true },
@@ -932,7 +932,7 @@ describe('monster aggro and chase', () => {
     attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
     const alice = attachPlayer(space, { x: 12, z: 10 }, 'alice');
     steps(10);
-    space.handleMove({ x: 16, z: 10, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 16, z: 10, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(50);
     attachPlayer(space, HOME, 'fallen', FALLEN);
     space.handOver(alice.entityId, false);
@@ -1004,7 +1004,7 @@ describe('monster aggro and chase', () => {
     attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
     const alice = attachPlayer(space, { x: 12, z: 10.5 }, 'alice');
     steps(10);
-    space.handleMove({ x: 16, z: 11.5, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 16, z: 11.5, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(50);
     const boxed = await monsterNow(space);
     expect(rectContains(wideArea, boxed, EDGE_TOLERANCE)).toBe(false);
@@ -1074,7 +1074,7 @@ describe('monster aggro and chase', () => {
     attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
     const alice = attachPlayer(space, { x: 12, z: 10 }, 'alice');
     steps(10);
-    space.handleMove({ x: 16, z: 10, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 16, z: 10, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(50);
     attachPlayer(space, HOME, 'fallen', FALLEN);
     space.handOver(alice.entityId, false);
@@ -1105,7 +1105,7 @@ describe('monster aggro and chase', () => {
     attachPlayer(space, afar, 'watcher', { outbox: watcher.outbox });
     const alice = attachPlayer(space, { x: 12, z: 0 }, 'alice');
     steps(10);
-    space.handleMove({ x: 16, z: 0, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 16, z: 0, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(50);
     attachPlayer(space, atZero, 'fallen', FALLEN);
     space.handOver(alice.entityId, false);
@@ -1121,9 +1121,9 @@ describe('monster aggro and chase', () => {
     const { space, steps } = withMonster();
     const alice = attachPlayer(space, { x: 12.5, z: 12.5 }, 'alice');
     steps(20);
-    space.handleMove({ x: 15.5, z: 15.5, facing: 0, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 15.5, z: 15.5, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(30);
-    space.handleMove({ x: 18, z: 18, facing: 0, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 18, z: 18, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(40);
     attachPlayer(space, { x: 15.28, z: 15.28 }, 'fallen', FALLEN);
     space.handOver(alice.entityId, false);
@@ -1288,7 +1288,7 @@ describe('monster aggro and chase', () => {
     const spawned = await monstersSeen(attachPlayer(space, AFAR, 'spawned').outbox);
     const alice = attachPlayer(space, { x: 12.5, z: 10 }, 'alice');
     steps(1);
-    space.handleMove({ x: 16, z: 10, facing: 90, gait: 'jog' }, alice.entityId);
+    space.handleMove({ x: 16, z: 10, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(50);
     const lured = await monstersSeen(attachPlayer(space, AFAR, 'lured').outbox);
     expect(lured.map((monster) => inArea(monster, 1))).toEqual([false, false]);

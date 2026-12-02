@@ -84,7 +84,7 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
   });
 
   const facing = (stored.facing + 90) % 360;
-  joined.client.send(frame({ tag: 'move', payload: { ...stored.position, facing, gait: 'walk' } }));
+  joined.client.send(frame({ tag: 'move', payload: { ...stored.position, facing, gait: 'walk', placementRevision: 0 } }));
   await closeAndAwaitCleanup(joined, server);
   const after = await pollUntil(async () => {
     const row = await characters.findByName(stored.name);
@@ -101,7 +101,7 @@ it('a dreamer who left fallen joins fallen, and cannot move', async () => {
   const joined = await loginOverWire(server.url, stored.name);
   const self = joined.join.find((message) => message.tag === 'entity' && message.payload.id === joined.entityId);
   expect(self).toMatchObject({ payload: { condition: 'fallen', x: stored.position.x, z: stored.position.z } });
-  joined.client.send(frame({ tag: 'move', payload: { x: stored.position.x + 0.1, z: stored.position.z, facing: 0, gait: 'walk' } }));
+  joined.client.send(frame({ tag: 'move', payload: { x: stored.position.x + 0.1, z: stored.position.z, facing: 0, gait: 'walk', placementRevision: 0 } }));
   expect(await drainFrames(joined.client)).toEqual([{ tag: 'correction', payload: stored.position }]);
   await joined.client.close();
   await pollUntil(() => Promise.resolve(server.server.worldRouter.loggedInPlayerCount() === 0 ? true : undefined));

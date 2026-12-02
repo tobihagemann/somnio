@@ -295,7 +295,7 @@ describe('raising', () => {
     engage(space, target.entityId, healer.entityId);
     engage(space, target.entityId, other.entityId);
     steps(20);
-    space.handleMove({ x: 5.7, z: 4.7, facing: 0, gait: 'jog' }, other.entityId);
+    space.handleMove({ x: 5.7, z: 4.7, facing: 0, gait: 'jog', placementRevision: 0 }, other.entityId);
     const rest = stepsUntilRaised(field, target.entityId);
     const raisings = payloads(await collectMessages(target.outbox), 'raising');
     expect(raisings.map(({ state, healerIds }) => ({ state, healerIds }))).toEqual([
@@ -378,10 +378,10 @@ describe('raising', () => {
     const { healer, target } = pair(space);
     engage(space, target.entityId, healer.entityId);
     steps(60);
-    space.handleMove({ x: 5, z: 4.7, facing: 0, gait: 'jog' }, healer.entityId);
+    space.handleMove({ x: 5, z: 4.7, facing: 0, gait: 'jog', placementRevision: 0 }, healer.entityId);
     steps(1);
     // Back on the step after the break: the touch spent on taking hold is long past.
-    space.handleMove({ x: 5, z: 5, facing: 0, gait: 'jog' }, healer.entityId);
+    space.handleMove({ x: 5, z: 5, facing: 0, gait: 'jog', placementRevision: 0 }, healer.entityId);
     steps(1);
     const raising = { targetId: target.entityId, healerIds: [healer.entityId] };
     expect(payloads(await collectMessages(target.outbox), 'raising')).toEqual([
@@ -657,7 +657,7 @@ describe('raising', () => {
     // The step it begins in, then a second and a half.
     steps(31);
     const joining = attachPlayer(space, { x: 8, z: 8 }, 'joining');
-    space.handleMove({ x: 39, z: 10, facing: 0, gait: 'jog' }, crossing.entityId);
+    space.handleMove({ x: 39, z: 10, facing: 0, gait: 'jog', placementRevision: 0 }, crossing.entityId);
     for (const player of [joining, crossing]) {
       const messages = await collectMessages(player.outbox);
       const body = messages.findIndex((message) => message.tag === 'entity' && message.payload.id === target.entityId);

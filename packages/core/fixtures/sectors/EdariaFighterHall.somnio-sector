@@ -168,9 +168,8 @@
     {
       "id": "barrel-stack-1",
       "modelId": "barrel-stack",
-      "x": 7.4,
-      "yaw": 270,
-      "z": 5.6
+      "x": 6.38,
+      "z": 7.465
     },
     {
       "id": "barrel-1",
@@ -196,40 +195,40 @@
       "modelId": "archery-target",
       "x": 7,
       "yaw": 310,
-      "z": 1.95
+      "z": 1.8
     },
     {
       "id": "bench-1",
       "modelId": "bench",
-      "x": 0.25,
+      "x": 0.375,
       "yaw": 90,
-      "z": 5.4
+      "z": 3.875
     },
     {
       "id": "bench-2",
       "modelId": "bench",
-      "x": 0.25,
+      "x": 0.375,
       "yaw": 90,
-      "z": 6.3
+      "z": 6.375
     },
     {
       "id": "bench-3",
       "modelId": "bench",
-      "x": 7.43,
-      "yaw": 90,
-      "z": 3.4
+      "x": 7.305,
+      "yaw": 270,
+      "z": 3.375
     },
     {
       "id": "bench-4",
       "modelId": "bench",
-      "x": 7.43,
-      "yaw": 90,
-      "z": 4.3
+      "x": 7.305,
+      "yaw": 270,
+      "z": 5.875
     },
     {
       "id": "chest-2",
       "modelId": "chest",
-      "x": 6.95,
+      "x": 7.3,
       "yaw": 180,
       "z": 7.25
     },

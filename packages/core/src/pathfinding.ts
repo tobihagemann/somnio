@@ -10,9 +10,9 @@ import { sectorRect } from './sector.ts';
  * Paths a walker can follow, found on one grid of square cells anchored at the space's origin, so
  * the cells of neighbouring sectors line up and a path crosses a border on shared neighbours.
  *
- * Every part judges a step by one rule, `legWalkable`'s: the search over the grid's edges, the
- * string-pulling of its cells into legs, the goal's end point, and the retry without an edge a leg
- * found unwalkable. A part that judged by a looser rule would hand another a step it refuses. A
+ * Every part judges a step by one rule, `legWalkable`'s: the search over the grid's edges, the legs
+ * that join it to the start and the goal, the string-pulling of its cells into legs, and the retry
+ * without an edge a leg found unwalkable. A part that judged by a looser rule would hand another a step it refuses. A
  * search applies it over the collision cut into tiles, which answer every point as the whole
  * collision would.
  */
@@ -211,8 +211,9 @@ export function findPath(grid: PathGrid, from: Point, to: Point, bodies: readonl
   const window = searchWindow(grid.rasters, from, goal);
   const clear = tiledClearance(grid.collision);
   const leg = (a: Point, b: Point): boolean => walkable((point) => clear(point, RADIUS), a, b, near);
+  const standable = outsideMargins(goal, near) && clear(goal, RADIUS);
   for (let retries = 0; ; retries += 1) {
-    const search = searchCells(window, from, goal, near, excludedEdges, leg);
+    const search = searchCells(window, from, goal, standable, near, excludedEdges, leg);
     const pulled = pullString(from, search.nodes, leg);
     if (pulled.unwalkable === undefined || retries === PATHFINDING.maxRetries) {
       return {
@@ -227,8 +228,14 @@ export function findPath(grid: PathGrid, from: Point, to: Point, bodies: readonl
   }
 }
 
-/** How near the goal an expanded cell lies that a search tries to reach it from by a leg, where its own cell is not reached. */
+/** How near a goal a body can stand on an expanded cell must lie for the search to try a leg from it to the goal. */
 const GOAL_APPROACH = 1;
+/**
+ * How many rings of cells round the start's own a search may step out to for its first cell. A
+ * walker can stand where no cell centre within one cell of them is clear, as in the strip between
+ * two chairs tucked to a table, and only a leg out to the clear cells further off leaves it.
+ */
+const SEED_RINGS = 4;
 /** How far past the edge of a body's margin a goal inside it is moved, so rounding leaves it outside. */
 const GOAL_CLEARANCE = 1e-9;
 
@@ -299,6 +306,8 @@ interface SearchWindow extends Cell {
   columns: number;
   rows: number;
   cells: Uint8Array;
+  /** Whether a raster holds the start's own cell. */
+  startHeld: boolean;
 }
 
 function searchWindow(rasters: Iterable<WalkRaster>, from: Point, to: Point): SearchWindow {
@@ -308,7 +317,10 @@ function searchWindow(rasters: Iterable<WalkRaster>, from: Point, to: Point): Se
   const columns = firstCell(Math.max(from.x, to.x) + margin) - column;
   const rows = firstCell(Math.max(from.z, to.z) + margin) - row;
   const cells = new Uint8Array(columns * rows);
+  const start = { column: cellIndex(from.x), row: cellIndex(from.z) };
+  let startHeld = false;
   for (const raster of rasters) {
+    startHeld ||= rasterHolds(raster, start);
     const left = Math.max(column, raster.column);
     const right = Math.min(column + columns, raster.column + raster.columns);
     if (left >= right) continue;
@@ -317,33 +329,43 @@ function searchWindow(rasters: Iterable<WalkRaster>, from: Point, to: Point): Se
       cells.set(raster.cells.subarray(source + left, source + right), (at - row) * columns + left - column);
     }
   }
-  return { column, row, columns, rows, cells };
+  return { column, row, columns, rows, cells, startHeld };
+}
+
+function rasterHolds(raster: WalkRaster, { column, row }: Cell): boolean {
+  return column >= raster.column && column < raster.column + raster.columns && row >= raster.row && row < raster.row + raster.rows;
 }
 
 /**
  * A* from the start point over the window's cells. The start steps by `leg` to its own cell and the
- * eight round it. A cell steps to a neighbour where its raster's edge bit allows and `leg`'s rule
- * leaves the step clear of the bodies. A diagonal step also needs both cells beside it clear. The
- * nodes run from the first cell to the goal's cell, or where that cell is not reached to the
- * expanded cell nearest the goal. They end at the goal itself where its cell is clear in the raster,
- * it lies outside every body's margin, and `leg` reaches it: from the goal's cell where that was
- * reached, and otherwise from whichever of the start, the expanded cell nearest it, and the
- * expanded cells within `GOAL_APPROACH` of it lies nearest it with a `leg` to it. So a goal whose
- * cell a body's disk covers is still reached. So is one in the notch where two disks meet: a leg
- * reaches it only from outside both, and from the start where no cell near it lies outside them.
+ * eight round it. Where none of those takes it, it tries the next ring of cells out, and so on to
+ * `SEED_RINGS`, but only while a raster holds the start's own cell, so a start in a sector with no
+ * raster yet still waits for it. A cell steps to a neighbour where its raster's edge bit allows and `leg`'s rule
+ * leaves the step clear of the bodies. A diagonal step also needs both cells beside it clear.
+ *
+ * A goal a body can stand on, clear at the full radius and outside every body's margin, is a node of
+ * its own, joined by a `leg` to every expanded cell within `GOAL_APPROACH` of it, and to the start
+ * once the start has stepped to some cell, and the search ends as it expands that node. So a goal is reached wherever a leg comes to it,
+ * though the centre of its cell lies in what blocks, as in the strip between two chairs tucked to a
+ * table, or a body's disk covers its cell, or it lies in the notch where two disks meet, which a leg
+ * reaches only from outside both. A goal a body cannot stand on ends the search at its own cell
+ * instead, where that cell is clear. Where neither is reached, the nodes run to the expanded cell
+ * nearest the goal.
  */
 function searchCells(
   window: SearchWindow,
   from: Point,
   to: Point,
+  standable: boolean,
   bodies: readonly Body[],
   excludedEdges: ReadonlySet<string>,
   leg: (a: Point, b: Point) => boolean,
 ): { nodes: PathNode[]; reached: boolean; capped: boolean; expansions: number } {
   const { columns, rows, cells } = window;
   const start = -1;
-  const cost = new Float64Array(columns * rows).fill(Infinity);
-  const parent = new Int32Array(columns * rows);
+  const arrival = columns * rows;
+  const cost = new Float64Array(columns * rows + 1).fill(Infinity);
+  const parent = new Int32Array(columns * rows + 1);
   const closed = new Uint8Array(columns * rows);
   const open = new CellHeap();
   const cellAt = (index: number): Cell => ({ column: window.column + (index % columns), row: window.row + Math.floor(index / columns) });
@@ -362,17 +384,27 @@ function searchCells(
   const excluded = (a: number, b: number): boolean => excludedEdges.size > 0 && excludedEdges.has(edgeKey(cellAt(a), cellAt(b)));
 
   const fromCell = (cellIndex(from.z) - window.row) * columns + cellIndex(from.x) - window.column;
-  for (let row = -1; row <= 1; row += 1) {
-    for (let column = -1; column <= 1; column += 1) {
-      const index = fromCell + row * columns + column;
-      if ((cells[index]! & CLEAR) === 0 || excluded(fromCell, index)) continue;
-      const centre = centreOf(index);
-      if (!leg(from, centre)) continue;
-      cost[index] = distance(from, centre);
-      parent[index] = start;
-      open.push(index, cost[index] + heuristic(index));
+  for (let ring = 1; ring <= (window.startHeld ? SEED_RINGS : 1) && open.size === 0; ring += 1) {
+    for (let row = -ring; row <= ring; row += 1) {
+      for (let column = -ring; column <= ring; column += 1) {
+        if (ring > 1 && Math.max(Math.abs(row), Math.abs(column)) < ring) continue;
+        const index = fromCell + row * columns + column;
+        if ((cells[index]! & CLEAR) === 0 || excluded(fromCell, index)) continue;
+        const centre = centreOf(index);
+        if (!leg(from, centre)) continue;
+        cost[index] = distance(from, centre);
+        parent[index] = start;
+        open.push(index, cost[index] + heuristic(index));
+      }
     }
   }
+  const approach = (index: number, point: Point, through: number): void => {
+    if (through >= cost[arrival]! || !leg(point, to)) return;
+    cost[arrival] = through;
+    parent[arrival] = index;
+    open.push(arrival, through);
+  };
+  if (standable && open.size > 0) approach(start, from, distance(from, to));
 
   let best = start;
   let bestDistance = distance(from, to);
@@ -381,6 +413,10 @@ function searchCells(
   let capped = false;
   while (open.size > 0) {
     const index = open.pop();
+    if (index === arrival) {
+      reached = true;
+      break;
+    }
     if (closed[index] === 1) continue;
     if (expansions === PATHFINDING.maxExpansions) {
       capped = true;
@@ -394,10 +430,11 @@ function searchCells(
       best = index;
       bestDistance = away;
     }
-    if (index === goal) {
+    if (!standable && index === goal) {
       reached = true;
       break;
     }
+    if (standable && away <= GOAL_APPROACH) approach(index, centre, cost[index]! + away);
     const column = index % columns;
     const row = Math.floor(index / columns);
     const bodiesInReach = bodies.filter((body) => distance(centre, body) <= BODY_CLEARANCE + body.radius + STEP_REACH);
@@ -417,34 +454,13 @@ function searchCells(
     }
   }
 
-  const pointOf = (index: number): Point => (index === start ? from : centreOf(index));
-  let end = reached ? goal : best;
-  let arrives = false;
-  if (expansions > 0 && (cells[goal]! & CLEAR) !== 0 && outsideMargins(to, bodies)) {
-    const approaches = reached ? [goal] : best === start ? [start] : [start, best];
-    if (!reached) {
-      const span = Math.ceil(GOAL_APPROACH / PATHFINDING.cell);
-      for (let row = Math.max(0, goalRow - span); row <= Math.min(rows - 1, goalRow + span); row += 1) {
-        for (let column = Math.max(0, goalColumn - span); column <= Math.min(columns - 1, goalColumn + span); column += 1) {
-          const index = row * columns + column;
-          if (closed[index] === 1 && index !== best && distance(centreOf(index), to) <= GOAL_APPROACH) approaches.push(index);
-        }
-      }
-      approaches.sort((a, b) => distance(pointOf(a), to) - distance(pointOf(b), to));
-    }
-    const approach = approaches.find((index) => leg(pointOf(index), to));
-    if (approach !== undefined) {
-      end = approach;
-      arrives = true;
-    }
-  }
+  const arrives = reached && standable;
   const nodes: PathNode[] = [];
-  for (let index = end; index !== start; index = parent[index]!) nodes.push({ ...cellAt(index), point: centreOf(index) });
-  nodes.reverse();
-  if (arrives) {
-    nodes.push({ ...cellAt(goal), point: to });
-    reached = true;
+  for (let index = arrives ? parent[arrival]! : reached ? goal : best; index !== start; index = parent[index]!) {
+    nodes.push({ ...cellAt(index), point: centreOf(index) });
   }
+  nodes.reverse();
+  if (arrives) nodes.push({ ...cellAt(goal), point: to });
   return { nodes, reached, capped, expansions };
 }
 

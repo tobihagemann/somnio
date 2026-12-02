@@ -3,7 +3,7 @@ import type { Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import type { CharacterRequest, OverlayKind } from '@/client';
 import { assertNever } from '@somnio/protocol';
-import type { CharacterResult, CharacterSummaryMessage, RegisterResult } from '@somnio/protocol';
+import type { CharacterResult, CharacterSummaryMessage, RegisterResult, SeatRef } from '@somnio/protocol';
 import { GameplayTransport, browserSocketFactory, resolveGameplayURL } from '@/transport';
 import type { GameplaySocketFactory } from '@/transport';
 import type * as THREE from 'three';
@@ -30,6 +30,8 @@ import { FrameStats } from './frameStats';
 import type { FramePart } from './frameStats';
 import { GameHUD, WINDOW_KEYS } from './hud';
 import { GAZE_LOCK_KEY, RUN_KEY } from './belt';
+import { EMOTE_WHEEL_KEY, EmoteWheel, SHEATHE_KEYS, SIT_KEY, emoteChoices } from './emoteWheel';
+import type { EmoteChoice } from './emoteWheel';
 import type { HUDClock, HUDWindowId } from './hud';
 import { BlockingNotices, Overlays } from './overlays';
 import { ServicePanel } from './servicePanel';
@@ -51,7 +53,7 @@ const MUTE_KEY = 'm';
 
 /** The window a plain key opens and closes, if any. */
 function windowOnKey(key: string): HUDWindowId | undefined {
-  return (Object.keys(WINDOW_KEYS) as HUDWindowId[]).find((id) => WINDOW_KEYS[id].includes(key));
+  return (Object.keys(WINDOW_KEYS) as (keyof typeof WINDOW_KEYS)[]).find((id) => WINDOW_KEYS[id].includes(key));
 }
 
 /**
@@ -177,6 +179,8 @@ export class AppShell {
   private readonly loadingCover: LoadingCover;
   private readonly questOfferPrompt: QuestOfferPrompt;
   private readonly sensedMarkers = new SensedMarkers();
+  /** The emotes round the player's body while E is held. */
+  private readonly emoteWheel: EmoteWheel;
   readonly overlays: Overlays;
   readonly notices: BlockingNotices;
   /** What the last frames cost, for `window.somnio.frameStats()`. */
@@ -306,7 +310,10 @@ export class AppShell {
           this.render();
           return taken;
         },
-        onChatFocusChange: (focused) => this.controller.setChatInputFocused(focused),
+        onChatFocusChange: (focused) => {
+          this.controller.setChatInputFocused(focused);
+          if (focused) this.closeEmoteWheel(false);
+        },
         onTellPurse: () => {
           this.session.tellPurse();
           this.render();
@@ -327,6 +334,7 @@ export class AppShell {
         onShareQuest: (questId) => this.session.shareQuest(questId),
         onAbandonQuest: (questId) => this.session.abandonQuest(questId),
         onOpenSettings: () => this.present({ kind: 'gameMenu' }),
+        onEmote: (choice) => this.chooseEmote(choice),
         onWindowOpened: (id) => this.windowOpened(id),
         onWindowClosed: () => this.render(),
         onPlayerToggledWindow: (_id, open) => this.sound.play(open ? 'ui-open' : 'ui-close'),
@@ -406,6 +414,7 @@ export class AppShell {
     });
 
     this.notices = new BlockingNotices();
+    this.emoteWheel = new EmoteWheel();
 
     this.splashDip = element('div', { className: 'splash-dip' });
     this.splashVeil = element('div', { className: 'splash-veil', children: [this.splashDip] });
@@ -424,6 +433,7 @@ export class AppShell {
       this.sensedMarkers.root,
       this.splashVeil,
       this.hud.root,
+      this.emoteWheel.root,
       this.servicePanel.root,
       this.fallenNotice.root,
       this.loadingCover.root,
@@ -529,11 +539,7 @@ export class AppShell {
         this.toggleMute();
         return;
       }
-      // Only while the world has the keyboard: under an overlay or in the chat field, R and 1 are typed.
-      // Nor behind a blocking notice, such as the turn-sideways card, or while the models load under the
-      // loading notice, as a resumed player may already be placed.
-      if (event.repeat || this.scene?.warming === true || this.notices.standing || !this.session.predictor.gateIsOpen() || this.controller.isChatInputFocused)
-        return;
+      if (event.repeat || !this.worldHasKeys) return;
       // Enter opens the chat, unless a control has the keyboard and takes Enter itself, as a focused button or an item row does.
       if (event.key === 'Enter') {
         const onControl = event.target instanceof Element && event.target.closest('button, input, select, textarea, [tabindex]') !== null;
@@ -548,15 +554,24 @@ export class AppShell {
       if (event.code === 'Digit1') this.session.toggleEngage();
       else if (key === GAZE_LOCK_KEY) this.session.toggleGazeLock();
       else if (key === RUN_KEY) this.session.toggleRun();
+      else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
+      else if (key === SIT_KEY) this.session.sitOrStand();
+      else if (SHEATHE_KEYS.includes(key)) this.session.toggleSheathe();
       else if (windowId !== undefined) this.hud.toggleWindow(windowId);
       else this.useAbilityOnKey(event.code);
     });
+    // Letting go of E does the emote the pointer points at, if the world still has the keyboard.
+    window.addEventListener('keyup', (event) => {
+      if (event.key.toLowerCase() === EMOTE_WHEEL_KEY) this.closeEmoteWheel(this.worldHasKeys);
+    });
+    window.addEventListener('pointermove', (event) => this.emoteWheel.pointAt(event.clientX, event.clientY));
 
     // A `pointerup` missed while hidden would leave a press held and the character steering on
     // return, so a hidden tab lets go of every press. A path walks on, ticked by a timer, since
     // `requestAnimationFrame` does not fire in a hidden tab.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
+        this.closeEmoteWheel(false);
         this.forgetDownPointers();
         this.session.handleVisibilityLoss();
         this.startHiddenTicks();
@@ -571,6 +586,7 @@ export class AppShell {
     // A page loaded in a hidden tab, as a remembered session can be, starts quiet as a hide would leave it.
     if (document.visibilityState === 'hidden') this.hideSound();
     window.addEventListener('blur', () => {
+      this.closeEmoteWheel(false);
       this.forgetDownPointers();
       this.session.handleVisibilityLoss();
     });
@@ -579,7 +595,7 @@ export class AppShell {
       this.faceCursorUnder(event);
       // The chat's faded lines let the pointer through to the world, so resting on them is seen here.
       this.hud.revealChatAt(event.clientX, event.clientY);
-      // A pointer over a body, which a click selects or acts on, a drop, which a click picks up, a fixture, which a click uses, or a door, which a click takes.
+      // A pointer over a body, which a click selects or acts on, a drop, which a click picks up, a fixture, which a click uses, a seat, which a click sits on, or a door, which a click takes.
       const kind = this.pressTargetUnder(event)?.kind;
       this.canvas.style.cursor = kind === undefined || kind === 'ground' ? '' : 'pointer';
     });
@@ -644,7 +660,7 @@ export class AppShell {
 
   /**
    * A right press of a mouse: on a body it makes it the target without walking; on the ground, the
-   * player's own body's included, it clears the target. On a drop, a fixture, or a door it does nothing.
+   * player's own body's included, it clears the target. On a drop, a fixture, a seat, or a door it does nothing.
    */
   private pressSecondary(event: PointerEvent): void {
     if (this.controller.loadingCovered) return;
@@ -686,6 +702,9 @@ export class AppShell {
         return;
       case 'fixture':
         this.session.pressFixture(target.carrierId);
+        return;
+      case 'seat':
+        this.session.pressSeat(target.seat);
         return;
       case 'door':
         // A finger or a pen takes the door as it lifts, so a slide steers and a second finger pinches instead.
@@ -773,6 +792,11 @@ export class AppShell {
     return this.pagePointAt(this.scene?._viewportPointOfFixture(carrierId));
   }
 
+  /** Where on the page a place to sit is drawn, in CSS pixels, for an agent that has to press it. */
+  pagePointOfSeat(seat: SeatRef): { x: number; y: number } | undefined {
+    return this.pagePointAt(this.scene?._viewportPointOfSeat(seat));
+  }
+
   /** Where on the page a door's press region is drawn, in CSS pixels, for an agent that has to press it. */
   pagePointOfDoor(sector: string, doorId: string): { x: number; y: number } | undefined {
     return this.pagePointAt(this.scene?._viewportPointOfDoor(sector, doorId));
@@ -845,6 +869,11 @@ export class AppShell {
    * the login form, and About and Options have to land on whatever they were opened from.
    */
   private handleEscape(): void {
+    // The wheel E holds open closes first, choosing nothing.
+    if (this.emoteWheel.isOpen) {
+      this.closeEmoteWheel(false);
+      return;
+    }
     // Chat comes first and returns immediately: with the field focused, Esc closes it and hands the
     // keyboard back to the world rather than opening the game menu on top of it.
     if (this.controller.isChatInputFocused) {
@@ -1226,6 +1255,43 @@ export class AppShell {
     return { worldSeconds: this.controller.worldSecondsNow(), place: sector === undefined ? undefined : placeName(sector) };
   }
 
+  /**
+   * Whether the world has the keyboard, which the belt's keys and the emote keys need. It does not
+   * under an overlay or the loading cover (`gateIsOpen`), or while the chat field has focus, where
+   * those keys are typed. Nor does it behind a blocking notice, such as the turn-sideways card, or
+   * while the models load under the loading notice, since a resumed player may already be placed then.
+   */
+  private get worldHasKeys(): boolean {
+    return this.scene?.warming !== true && !this.notices.standing && this.session.predictor.gateIsOpen() && !this.controller.isChatInputFocused;
+  }
+
+  /** Opens the emotes round the player's body as it is drawn, their facing held as it is until the wheel closes. */
+  private openEmoteWheel(): void {
+    const selfId = this.controller.selfId;
+    const at = selfId === undefined ? undefined : this.pagePointOf(selfId);
+    if (at === undefined || this.emoteWheel.isOpen) return;
+    this.session.holdFacing(true);
+    this.emoteWheel.open(at, emoteChoices(this.session.ownPosture));
+  }
+
+  /**
+   * Closes the wheel, doing the emote it points at when `choose` says so. The facing is let go only
+   * after the emote is asked for, so the report it sends carries the facing held.
+   */
+  private closeEmoteWheel(choose: boolean): void {
+    if (!this.emoteWheel.isOpen) return;
+    const choice = this.emoteWheel.close();
+    if (choose && choice !== undefined) this.chooseEmote(choice);
+    this.session.holdFacing(false);
+  }
+
+  /** Does what a choice on the wheel or in a finger's Emotes window names. */
+  private chooseEmote(choice: EmoteChoice): void {
+    if (choice === 'stand') this.session.standUp();
+    else if (choice === 'sheathe' || choice === 'draw') this.session.toggleSheathe();
+    else this.session.emote(choice);
+  }
+
   /** Keys 2 to 6 use the abilities on the belt's slots after slot 1. */
   private useAbilityOnKey(code: string): void {
     const key = /^Digit([2-6])$/.exec(code)?.[1];
@@ -1313,6 +1379,9 @@ export class AppShell {
       this.session.letGo();
     }
     this.loadingCover.render(covered, performance.now(), this.nothingOverWorld);
+    // The wheel follows how the player's own body stands, and closes, choosing nothing, once the world loses the keyboard.
+    if (this.worldHasKeys) this.emoteWheel.render(emoteChoices(this.session.ownPosture));
+    else this.closeEmoteWheel(false);
     this.overlays.setLogOutOtherBrowsersShown(inWorld && this.controller.offersLogOutOtherBrowsers);
     // The last failure says why on the login card, and a silent resume's retry under the wordmark.
     const sessionStatus = this.controller.sessionStatus;
@@ -1378,6 +1447,7 @@ export class AppShell {
     this.hud.renderPlayers(this.controller.players, { own: this.controller.selfDisplayName, target: target?.name });
     this.hud.renderCharacter(this.session.inventory, this.session.lucidity, shop ? this.session.tradeLocked() : undefined);
     this.hud.renderQuests(this.session.quests, this.session.bounties, this.session.lucidity.study, this.session.lucidity.role);
+    this.hud.renderEmotes(this.session.ownPosture);
     this.hud.tick(performance.now(), this.clock());
   }
 }

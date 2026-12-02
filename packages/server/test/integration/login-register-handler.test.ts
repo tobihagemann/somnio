@@ -100,7 +100,7 @@ describe('login handler over Postgres', () => {
     const { connection, messages } = await play(name);
     expect(messages).toContainEqual({
       tag: 'enterSpace',
-      payload: { spaceId: STARTER_SECTOR, selfId: expect.any(String), people: 'lumina', worldSeconds: worldSecondsAtWallTime(WALL_MS) },
+      payload: { spaceId: STARTER_SECTOR, selfId: expect.any(String), people: 'lumina', worldSeconds: worldSecondsAtWallTime(WALL_MS), placementRevision: 0 },
     });
     if (connection.state.kind === 'attached') dependencies.worldRouter.unregister(connection.state.accountId);
   });

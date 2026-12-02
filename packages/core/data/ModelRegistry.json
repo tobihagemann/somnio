@@ -21,7 +21,23 @@
           "Cheering",
           "Ranged_Magic_Shoot",
           "Ranged_Magic_Spellcasting",
-          "Ranged_Magic_Spellcasting_Long"
+          "Ranged_Magic_Spellcasting_Long",
+          "Waving",
+          "Sit_Floor_Down",
+          "Sit_Floor_Idle",
+          "Sit_Floor_StandUp",
+          "Sit_Chair_Down",
+          "Sit_Chair_Idle",
+          "Sit_Chair_StandUp",
+          "Lie_Down",
+          "Lie_Idle",
+          "Lie_StandUp",
+          "Push_Ups",
+          "Sit_Ups",
+          "Sheathe",
+          "Draw",
+          "Sit_Shuffle_Left",
+          "Sit_Shuffle_Right"
         ],
         "stem": "Dreamer"
       }
@@ -47,7 +63,23 @@
           "Cheering",
           "Ranged_Magic_Shoot",
           "Ranged_Magic_Spellcasting",
-          "Ranged_Magic_Spellcasting_Long"
+          "Ranged_Magic_Spellcasting_Long",
+          "Waving",
+          "Sit_Floor_Down",
+          "Sit_Floor_Idle",
+          "Sit_Floor_StandUp",
+          "Sit_Chair_Down",
+          "Sit_Chair_Idle",
+          "Sit_Chair_StandUp",
+          "Lie_Down",
+          "Lie_Idle",
+          "Lie_StandUp",
+          "Push_Ups",
+          "Sit_Ups",
+          "Sheathe",
+          "Draw",
+          "Sit_Shuffle_Left",
+          "Sit_Shuffle_Right"
         ],
         "stem": "DreamerVigils"
       }
@@ -73,7 +105,23 @@
           "Cheering",
           "Ranged_Magic_Shoot",
           "Ranged_Magic_Spellcasting",
-          "Ranged_Magic_Spellcasting_Long"
+          "Ranged_Magic_Spellcasting_Long",
+          "Waving",
+          "Sit_Floor_Down",
+          "Sit_Floor_Idle",
+          "Sit_Floor_StandUp",
+          "Sit_Chair_Down",
+          "Sit_Chair_Idle",
+          "Sit_Chair_StandUp",
+          "Lie_Down",
+          "Lie_Idle",
+          "Lie_StandUp",
+          "Push_Ups",
+          "Sit_Ups",
+          "Sheathe",
+          "Draw",
+          "Sit_Shuffle_Left",
+          "Sit_Shuffle_Right"
         ],
         "stem": "DreamerSopors"
       }
@@ -99,7 +147,23 @@
           "Cheering",
           "Ranged_Magic_Shoot",
           "Ranged_Magic_Spellcasting",
-          "Ranged_Magic_Spellcasting_Long"
+          "Ranged_Magic_Spellcasting_Long",
+          "Waving",
+          "Sit_Floor_Down",
+          "Sit_Floor_Idle",
+          "Sit_Floor_StandUp",
+          "Sit_Chair_Down",
+          "Sit_Chair_Idle",
+          "Sit_Chair_StandUp",
+          "Lie_Down",
+          "Lie_Idle",
+          "Lie_StandUp",
+          "Push_Ups",
+          "Sit_Ups",
+          "Sheathe",
+          "Draw",
+          "Sit_Shuffle_Left",
+          "Sit_Shuffle_Right"
         ],
         "stem": "DreamerUmbrae"
       }
@@ -125,7 +189,23 @@
           "Cheering",
           "Ranged_Magic_Shoot",
           "Ranged_Magic_Spellcasting",
-          "Ranged_Magic_Spellcasting_Long"
+          "Ranged_Magic_Spellcasting_Long",
+          "Waving",
+          "Sit_Floor_Down",
+          "Sit_Floor_Idle",
+          "Sit_Floor_StandUp",
+          "Sit_Chair_Down",
+          "Sit_Chair_Idle",
+          "Sit_Chair_StandUp",
+          "Lie_Down",
+          "Lie_Idle",
+          "Lie_StandUp",
+          "Push_Ups",
+          "Sit_Ups",
+          "Sheathe",
+          "Draw",
+          "Sit_Shuffle_Left",
+          "Sit_Shuffle_Right"
         ],
         "stem": "DreamerLumina"
       }
@@ -520,7 +600,20 @@
       "model": {
         "expectedClips": [],
         "stem": "Chair"
-      }
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "left",
+            "right"
+          ],
+          "x": 0,
+          "y": 0.216,
+          "z": 0.035
+        }
+      ]
     },
     {
       "footprint": {
@@ -1072,7 +1165,41 @@
       "model": {
         "expectedClips": [],
         "stem": "Bench"
-      }
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            2,
+            3
+          ],
+          "x": -0.18,
+          "y": 0.216,
+          "z": 0
+        },
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            1,
+            2
+          ],
+          "x": 0.18,
+          "y": 0.216,
+          "z": 0
+        }
+      ]
     },
     {
       "footprint": {
@@ -1105,7 +1232,26 @@
       "model": {
         "expectedClips": [],
         "stem": "Stool"
-      }
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            1,
+            2,
+            3
+          ],
+          "x": 0,
+          "y": 0.216,
+          "z": 0
+        }
+      ]
     },
     {
       "footprint": {
@@ -1324,7 +1470,18 @@
       "model": {
         "expectedClips": [],
         "stem": "Armchair"
-      }
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front"
+          ],
+          "x": 0,
+          "y": 0.216,
+          "z": 0.065
+        }
+      ]
     },
     {
       "footprint": {

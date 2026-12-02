@@ -19,6 +19,8 @@ import type {
   DoorRefusedMessage,
   DropItemMessage,
   EffectsMessage,
+  EmotedMessage,
+  EmoteMessage,
   EmptyMessage,
   Energy,
   EngageMessage,
@@ -47,6 +49,7 @@ import type {
   OtherSessionsRevokedMessage,
   OutfitMessage,
   PickUpMessage,
+  PostureMessage,
   RaisingMessage,
   RedeemSessionMessage,
   RegisterMessage,
@@ -60,9 +63,12 @@ import type {
   SessionRevokedMessage,
   SessionTokenMessage,
   ShareQuestMessage,
+  StandMessage,
   StudyMessage,
+  TakeSeatMessage,
   TargetMessage,
   TelegraphMessage,
+  TurnMessage,
   UnequipMessage,
   UseAbilityMessage,
   UseDoorMessage,
@@ -83,6 +89,11 @@ export type SomnioMessage =
   | { tag: 'deleteCharacter'; payload: DeleteCharacterMessage }
   | { tag: 'move'; payload: MoveMessage }
   | { tag: 'clientSay'; payload: ClientSayMessage }
+  | { tag: 'emote'; payload: EmoteMessage }
+  | { tag: 'stand'; payload: StandMessage }
+  | { tag: 'sheathe'; payload: EmptyMessage }
+  | { tag: 'takeSeat'; payload: TakeSeatMessage }
+  | { tag: 'turn'; payload: TurnMessage }
   | { tag: 'equip'; payload: EquipMessage }
   | { tag: 'unequip'; payload: UnequipMessage }
   | { tag: 'moveItem'; payload: MoveItemMessage }
@@ -131,6 +142,8 @@ export type SomnioMessage =
   | { tag: 'bountiesRanOut'; payload: BountiesRanOutMessage }
   | { tag: 'condition'; payload: ConditionMessage }
   | { tag: 'outfit'; payload: OutfitMessage }
+  | { tag: 'posture'; payload: PostureMessage }
+  | { tag: 'emoted'; payload: EmotedMessage }
   | { tag: 'vitals'; payload: VitalsMessage }
   | { tag: 'effects'; payload: EffectsMessage }
   | { tag: 'blow'; payload: BlowMessage }

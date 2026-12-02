@@ -1,3 +1,5 @@
+import type { Point } from './geometry.ts';
+
 /**
  * The heading model. Continuous facing in degrees
  * normalized into `[0, 360)`: zero faces south (+Z, toward the 3/4 camera) and increasing
@@ -47,6 +49,12 @@ export function headingFromVector(dx: number, dz: number): Heading {
 /** The yaw about +Y for this heading, in radians. */
 export function headingRadians(value: Heading): number {
   return (value * Math.PI) / 180;
+}
+
+/** The unit step on the ground along a cardinal heading: one of `x` and `z` is ±1 and the other 0. */
+export function cardinalStep(value: Heading): Point {
+  const radians = headingRadians(value);
+  return { x: Math.round(Math.sin(radians)), z: Math.round(Math.cos(radians)) };
 }
 
 /**

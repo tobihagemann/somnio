@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell, element } from '@/ui';
 import { installDebugAPI, makeDebugAPI } from '@/debugApi';
 import { ClientWorld } from '@/client';
+import type { PlacedSeat, Point } from '@somnio/core';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { carrying, inventoryFrame, item } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, outfit, sectorFrame } from './helpers/worldFixture';
@@ -79,7 +80,7 @@ describe('the debug API', () => {
     const app = shell();
     const energy = { healthCurrent: 40, healthMax: 100, balanceCurrent: 0, balanceMax: 100, spiritCurrent: 70, spiritMax: 110 };
     const lucidity = { role: 'healer' as const, ranks: [{ teachingId: 'touch', rank: 1, practice: 2.5 }], study: 'touch' };
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     app.controller.dispatch({ tag: 'energy', payload: energy });
     app.controller.dispatch({ tag: 'lucidity', payload: lucidity });
     const inventory = inventoryFrame(carrying({ coins: 12, worn: [item('moonstone')], bag: [item('cap')] }));
@@ -116,9 +117,41 @@ describe('the debug API', () => {
     expect(door!.screen).toEqual({ x: expect.any(Number), y: expect.any(Number) });
   });
 
+  it('lists each place to sit on of the held sectors, who sits on it, and where on the page a press picks it, and reports a posture', () => {
+    const app = shell();
+    vi.spyOn(container.querySelector('canvas')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+    const meadow = outdoorSector(
+      'Meadow',
+      { x: 0, z: 0 },
+      {
+        placements: [
+          { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 },
+          { id: 'chair-2', modelId: 'chair', x: 14, z: 12, yaw: 90, elevation: 0 },
+        ],
+      },
+    );
+    app.controller.dispatch(enterSpaceFrame());
+    app.controller.dispatch(sectorFrame(meadow));
+    app.controller.dispatch(entityFrame());
+    const [first, second] = app.controller.world!.seats;
+    const seated = { pose: 'seated' as const, seat: first!.ref, sheathed: true as const };
+    app.controller.dispatch(entityFrame({ id: 'peer', name: 'Mira', x: first!.point.x, z: first!.point.z, posture: seated }));
+
+    const api = makeDebugAPI(app);
+    const entries = (seat: PlacedSeat): Point[] => seat.entries.map(({ point }) => point);
+    expect(api.seats()).toEqual([
+      { ...first!.ref, x: 12, z: 10.035, facing: 0, entries: entries(first!), turns: [], takenBy: 'peer', screen: app.pagePointOfSeat(first!.ref) },
+      { ...second!.ref, x: 14.035, z: 12, facing: 90, entries: entries(second!), turns: [], takenBy: undefined, screen: app.pagePointOfSeat(second!.ref) },
+    ]);
+    expect(entries(first!)).toHaveLength(5);
+    expect(api.seats()[1]!.screen).toEqual({ x: expect.any(Number), y: expect.any(Number) });
+    expect(api.entities().find(({ id }) => id === 'peer')?.posture).toEqual(seated);
+    expect(api.entities().find(({ id }) => id === 'self')).not.toHaveProperty('posture');
+  });
+
   it('reports the quests as the last frame said, and the quest marker of each carrier in view', () => {
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     const world = new ClientWorld('outdoors', TEST_REGISTRY);
     world.addSector(
       outdoorSector(
@@ -201,7 +234,7 @@ describe('the debug API', () => {
 
   it('reports the target, its vitals, the gaze lock, Run, and slot 1 with its action', () => {
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     app.controller.entities.set('monster:1', clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost' }));
     const api = makeDebugAPI(app);
     expect(api.target()).toBeUndefined();
@@ -225,7 +258,7 @@ describe('the debug API', () => {
 
   it("reports the belt's abilities with the cooldown each waits on, and the effects of the player and the target in seconds", () => {
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     app.controller.entities.set('self', clientEntity());
     app.controller.entities.set('monster:1', clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 12, z: 30 } }));
     const energy = { healthCurrent: 100, healthMax: 100, balanceCurrent: 100, balanceMax: 100, spiritCurrent: 100, spiritMax: 100 };
@@ -255,7 +288,7 @@ describe('the debug API', () => {
     // The page's clock stands still, so the seconds left are exact however slowly the test runs.
     vi.spyOn(performance, 'now').mockReturnValue(1000);
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     app.controller.entities.set('self', clientEntity());
     const api = makeDebugAPI(app);
     expect(api.channel('self')).toBeUndefined();
@@ -270,7 +303,7 @@ describe('the debug API', () => {
   it('reports a raise under way with its Healers and the seconds it has left, until it ends', () => {
     vi.spyOn(performance, 'now').mockReturnValue(1000);
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     app.controller.entities.set('self', clientEntity({ condition: 'fallen' }));
     app.controller.entities.set('healer', clientEntity({ id: 'healer', kind: 'peer', name: 'Lumi' }));
     const api = makeDebugAPI(app);
@@ -285,7 +318,7 @@ describe('the debug API', () => {
 
   it('reports where each fallen dreamer lies, as the server last told a Mystic who senses them', () => {
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     const api = makeDebugAPI(app);
     expect(api.sensed()).toEqual([]);
     app.controller.dispatch({ tag: 'sensed', payload: { bearings: [{ name: 'Mira', x: 30, z: 10 }] } });
@@ -295,7 +328,7 @@ describe('the debug API', () => {
   it('reports a telegraph in view with the seconds left before it strikes, until it strikes or its caster is driven off or leaves view', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     const boss = clientEntity({ id: 'monster:1', kind: 'monster', name: 'Necromancer', rank: 'boss' });
     app.controller.entities.set('monster:1', boss);
     const api = makeDebugAPI(app);
@@ -326,7 +359,7 @@ describe('the debug API', () => {
 
   it('reports the gaze lock and the queue as a left press on a nightmare takes the lock, a Shift press lines another up, and the lock toggle lets go', () => {
     const app = shell();
-    app.controller.dispatch({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'self', people: 'vigils', worldSeconds: 0 } });
+    app.controller.dispatch(enterSpaceFrame());
     app.controller.entities.set('self', clientEntity());
     app.controller.entities.set('monster:1', clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 12, z: 10 } }));
     app.controller.entities.set('monster:2', clientEntity({ id: 'monster:2', kind: 'monster', name: 'Ghost', position: { x: 14, z: 10 } }));

@@ -1,8 +1,9 @@
-import { ROLES } from '@somnio/protocol';
-import type { Role } from '@somnio/protocol';
+import { ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
+import type { Placement, Role } from '@somnio/protocol';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
-import { rectsOverlap } from './geometry.ts';
+import { rectContains, rectsOverlap } from './geometry.ts';
 import type { Rect, Size } from './geometry.ts';
+import { cardinalStep } from './heading.ts';
 import { BASE_ITEMS, SET_TIERS, TIERS, isBaseItemId, isBraceletSlot, isSetTier, isTier, isWardrobeBase, slotsFor } from './items.ts';
 import type { BaseItemId, BraceletSlot, EquipSlot, Tier } from './items.ts';
 import { isRole } from './lucidity.ts';
@@ -50,6 +51,31 @@ export interface DoorAnchor {
   width: number;
 }
 
+/** The sides of a seat model as its sitter sees them: the way they look, behind them, and at their left and their right. */
+export const SEAT_SIDES = ['front', 'back', 'left', 'right'] as const;
+export type SeatSide = (typeof SEAT_SIDES)[number];
+
+/**
+ * One place to sit on a model: the point a sitter's hips come over, the height of the sitting surface
+ * above the model's ground, the way a sitter looks, and the sides of the model's footprint a sitter
+ * comes in over, which nothing on the model stands in the way of.
+ */
+export interface SeatAnchor {
+  x: number;
+  z: number;
+  y: number;
+  /** 0, 90, 180, or 270, the same for every place of the model. */
+  facing: number;
+  /** The sides a sitter comes in over and goes out over, the same for every place of the model. */
+  open: SeatSide[];
+  /**
+   * The quarter turns a sitter's body may take on the place, counted from `facing` toward the
+   * sitter's left (heading up), each from 1 to 3 at most once; none for a seat that never turns. A
+   * place of two never turns toward the other, where the legs have no room.
+   */
+  turns: number[];
+}
+
 /** The kinds of flame a prop carries, which the client lights each by its own values. */
 export const LIGHT_KINDS = ['candle', 'hearth', 'lamp', 'torch'] as const;
 export type LightKind = (typeof LIGHT_KINDS)[number];
@@ -71,6 +97,8 @@ export interface ObjectModelRule {
   colliders: Rect[];
   walkSurfaces: WalkSurface[];
   doors: DoorAnchor[];
+  /** The places a dreamer sits on, side by side across their one facing; every placement of the model carries them. */
+  seats?: SeatAnchor[];
   /** The flame the model carries, which lights a room it stands in; every placement of the model carries it. */
   light?: PropLight;
 }
@@ -151,7 +179,10 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
  * people, at a positive scale on every axis, hand and ground models of known items, trophy models of
  * known nightmare kinds, a wardrobe that is absent, empty, or whole, whose every piece resolves and
  * whose tier-1 drops are the ground models, positive sizes, cardinal door facings, walk surfaces of
- * one model that do not overlap, and lights of a known kind not below the ground.
+ * one model that do not overlap, valid seats, and lights of a known kind not below the ground. A
+ * model's seats are one or two places, each inside the footprint, not below the ground, open on at
+ * least one side, and turning only by quarters from 1 to 3. Two places share one cardinal facing and
+ * their open sides, stand side by side across that facing, and never turn toward each other.
  */
 export function parseModelRegistry(raw: unknown): ModelRegistry {
   const root = requireRecord(raw, 'registry');
@@ -192,6 +223,7 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
           : requireArray(record['colliders'], `${path}.colliders`).map((rect, rectIndex) => parseRect(rect, `${path}.colliders[${rectIndex}]`)),
       walkSurfaces: parseWalkSurfaces(record['walkSurfaces'], `${path}.walkSurfaces`),
       doors: parseDoorAnchors(record['doors'], `${path}.doors`),
+      ...(record['seats'] === undefined ? {} : { seats: parseSeatAnchors(record['seats'], `${path}.seats`, footprint) }),
       ...(record['light'] === undefined ? {} : { light: parsePropLight(record['light'], `${path}.light`) }),
     };
   });
@@ -245,6 +277,14 @@ export function trophyModelStem(registry: ModelRegistry, monsterKind: string): s
 
 export function objectModel(registry: ModelRegistry, id: string): ObjectModelRule | undefined {
   return registry.objectModels.find((rule) => rule.id === id);
+}
+
+/**
+ * How high a placement stands. A model with walk surfaces stands on the ground whatever its record
+ * says: bodies walk on those surfaces, and collision never lifts them.
+ */
+export function placementElevation(placement: Placement, rule: ObjectModelRule | undefined): number {
+  return rule !== undefined && rule.walkSurfaces.length > 0 ? 0 : placement.elevation;
 }
 
 export function modelForObjectId(registry: ModelRegistry, id: string): ModelEntry | undefined {
@@ -459,15 +499,11 @@ function parseDoorAnchors(raw: unknown, path: string): DoorAnchor[] {
   const doors = requireArray(raw, path).map((element, index) => {
     const doorPath = `${path}[${index}]`;
     const record = requireRecord(element, doorPath);
-    const facing = requireNumber(record['facing'], `${doorPath}.facing`);
-    if (![0, 90, 180, 270].includes(facing)) {
-      throw new ModelRegistryError(`${doorPath}.facing: expected 0, 90, 180, or 270`);
-    }
     return {
       id: requireNonEmptyString(record['id'], `${doorPath}.id`),
       x: requireNumber(record['x'], `${doorPath}.x`),
       z: requireNumber(record['z'], `${doorPath}.z`),
-      facing,
+      facing: requireCardinal(record['facing'], `${doorPath}.facing`),
       width: requirePositiveNumber(record['width'], `${doorPath}.width`),
     };
   });
@@ -476,6 +512,67 @@ function parseDoorAnchors(raw: unknown, path: string): DoorAnchor[] {
     path,
   );
   return doors;
+}
+
+/** The places must share a facing and their open sides, and stand apart across the facing, so each has an end of the model of its own to stand at. */
+function parseSeatAnchors(raw: unknown, path: string, footprint: Size): SeatAnchor[] {
+  const elements = requireArray(raw, path);
+  if (elements.length === 0 || elements.length > SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces) {
+    throw new ModelRegistryError(`${path}: expected from 1 to ${SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces} places`);
+  }
+  const bounds = { x: -footprint.width / 2, z: -footprint.depth / 2, ...footprint };
+  const seats = elements.map((element, index) => {
+    const seatPath = `${path}[${index}]`;
+    const record = requireRecord(element, seatPath);
+    const seat = {
+      x: requireNumber(record['x'], `${seatPath}.x`),
+      z: requireNumber(record['z'], `${seatPath}.z`),
+      y: requireNumber(record['y'], `${seatPath}.y`),
+      facing: requireCardinal(record['facing'], `${seatPath}.facing`),
+      open: parseSeatSides(record['open'], `${seatPath}.open`),
+      turns: record['turns'] === undefined ? [] : parseSeatTurns(record['turns'], `${seatPath}.turns`),
+    };
+    if (seat.y < 0) throw new ModelRegistryError(`${seatPath}.y: expected a number not below the ground`);
+    if (!rectContains(bounds, seat)) throw new ModelRegistryError(`${seatPath}: expected a point inside the footprint`);
+    return seat;
+  });
+  const [first, second] = seats;
+  if (first !== undefined && second !== undefined) {
+    if (second.facing !== first.facing) throw new ModelRegistryError(`${path}[1].facing: expected the facing of ${path}[0]`);
+    if (second.open.length !== first.open.length || second.open.some((side) => !first.open.includes(side))) {
+      throw new ModelRegistryError(`${path}[1].open: expected the open sides of ${path}[0]`);
+    }
+    const across = first.facing % 180 === 0 ? 'x' : 'z';
+    if (second[across] === first[across]) throw new ModelRegistryError(`${path}[1]: expected beside ${path}[0], across its facing`);
+    seats.forEach((seat, index) => {
+      const other = seats[1 - index]!;
+      const inward = seat.turns.find((quarters) => {
+        const toward = cardinalStep(seat.facing + quarters * 90);
+        return toward.x * (other.x - seat.x) + toward.z * (other.z - seat.z) > 0;
+      });
+      if (inward !== undefined) throw new ModelRegistryError(`${path}[${index}].turns: expected no turn toward the other place, got ${inward}`);
+    });
+  }
+  return seats;
+}
+
+/** Each quarter turn from 1 to 3, at most once. */
+function parseSeatTurns(raw: unknown, path: string): number[] {
+  const turns = requireArray(raw, path).map((value, index) => {
+    const quarters = requireNumber(value, `${path}[${index}]`);
+    if (![1, 2, 3].includes(quarters)) throw new ModelRegistryError(`${path}[${index}]: expected 1, 2, or 3`);
+    return quarters;
+  });
+  if (new Set(turns).size !== turns.length) throw new ModelRegistryError(`${path}: expected each turn at most once`);
+  return turns;
+}
+
+/** At least one side, each at most once. */
+function parseSeatSides(raw: unknown, path: string): SeatSide[] {
+  const sides = requireArray(raw, path).map((side, index) => requireOneOf(side, SEAT_SIDES, `${path}[${index}]`));
+  if (sides.length === 0) throw new ModelRegistryError(`${path}: expected at least one side`);
+  if (new Set(sides).size !== sides.length) throw new ModelRegistryError(`${path}: expected each side at most once`);
+  return sides;
 }
 
 function parsePropLight(raw: unknown, path: string): PropLight {
@@ -518,6 +615,12 @@ function requirePositiveNumber(value: unknown, path: string): number {
   const number = requireNumber(value, path);
   if (number <= 0) throw new ModelRegistryError(`${path}: expected a positive number`);
   return number;
+}
+
+function requireCardinal(value: unknown, path: string): number {
+  const facing = requireNumber(value, path);
+  if (![0, 90, 180, 270].includes(facing)) throw new ModelRegistryError(`${path}: expected 0, 90, 180, or 270`);
+  return facing;
 }
 
 /**

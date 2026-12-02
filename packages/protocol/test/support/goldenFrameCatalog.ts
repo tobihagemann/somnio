@@ -25,6 +25,7 @@ const MOONSTONE_ID = '0190a1b2-c3d5-7a1b-9c2d-3e4f5a6b7c8d';
 const CAP_ID = '0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e';
 const BRACELET_ID = '0190a1b2-c3d7-7c3d-8e4f-5a6b7c8d9eaf';
 const LOOT_ID = 'loot-12';
+const BENCH_SEAT = { sector: 'EdariaFighterHall', placementId: 'bench-1', place: 1 } as const;
 const BOUNTY_ID = 'bounty:168000:Graveyard:skeleton-warrior:collect';
 const BOUNTY = {
   day: 168000,
@@ -137,9 +138,15 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'createCharacter', message: { tag: 'createCharacter', payload: { name: 'Saibot', people: 'vigils' } } },
   { name: 'selectCharacter', message: { tag: 'selectCharacter', payload: { characterId: PLAYER_ID } } },
   { name: 'deleteCharacter', message: { tag: 'deleteCharacter', payload: { characterId: OTHER_PLAYER_ID } } },
-  { name: 'move', message: { tag: 'move', payload: { x: 10.25, z: 20.5, facing: 137.5, gait: 'jog' } } },
+  { name: 'move', message: { tag: 'move', payload: { x: 10.25, z: 20.5, facing: 137.5, gait: 'jog', placementRevision: 4 } } },
   { name: 'clientSay', message: { tag: 'clientSay', payload: { text: 'Hallo Welt', kind: 'say' } } },
   { name: 'clientSay-yell', message: { tag: 'clientSay', payload: { text: 'Hilfe!', kind: 'yell' } } },
+  { name: 'emote', message: { tag: 'emote', payload: { emoteId: 'wave' } } },
+  { name: 'stand', message: { tag: 'stand', payload: {} } },
+  { name: 'stand-onto-entry', message: { tag: 'stand', payload: { entry: 3 } } },
+  { name: 'sheathe', message: { tag: 'sheathe', payload: {} } },
+  { name: 'takeSeat', message: { tag: 'takeSeat', payload: { seat: BENCH_SEAT } } },
+  { name: 'turn', message: { tag: 'turn', payload: { quarters: 3 } } },
   { name: 'equip', message: { tag: 'equip', payload: { itemId: SWORD_ID } } },
   { name: 'equip-into-slot', message: { tag: 'equip', payload: { itemId: BRACELET_ID, slot: 'bracelet2' } } },
   { name: 'unequip', message: { tag: 'unequip', payload: { slot: 'offHand' } } },
@@ -192,7 +199,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'characterResult', message: { tag: 'characterResult', payload: { result: 'nameExists' } } },
   {
     name: 'enterSpace',
-    message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: PLAYER_ID, people: 'umbrae', worldSeconds: 14_515_243_200.5 } },
+    message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: PLAYER_ID, people: 'umbrae', worldSeconds: 14_515_243_200.5, placementRevision: 3 } },
   },
   { name: 'sector', message: { tag: 'sector', payload: { sector: outdoorSector } } },
   { name: 'sector-interior', message: { tag: 'sector', payload: { sector: interiorSector, outdoorDoorIds: ['exit'] } } },
@@ -236,6 +243,26 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
           { slot: 'chest', baseId: 'tunic', tier: 2 },
           { slot: 'bracelet2', baseId: 'bracelet', tier: 5 },
         ],
+      },
+    },
+  },
+  {
+    name: 'entity-player-seated',
+    message: {
+      tag: 'entity',
+      payload: {
+        id: OTHER_PLAYER_ID,
+        kind: 'player',
+        people: 'umbrae',
+        name: 'Alice',
+        radius: 0.3,
+        x: 3.5,
+        z: 4.25,
+        facing: 180,
+        gait: 'walk',
+        condition: 'hale',
+        outfit: [{ slot: 'mainHand', baseId: 'sword', tier: 1 }],
+        posture: { pose: 'seated', seat: BENCH_SEAT, turn: 1, sheathed: true },
       },
     },
   },
@@ -633,6 +660,41 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   { name: 'outfit-empty', message: { tag: 'outfit', payload: { entityId: OTHER_PLAYER_ID, outfit: [] } } },
+  { name: 'posture', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'lying' } } } },
+  { name: 'posture-seated', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'seated', seat: BENCH_SEAT } } } },
+  {
+    name: 'posture-seated-turned',
+    message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'seated', seat: BENCH_SEAT, turn: 3 } } },
+  },
+  { name: 'posture-sitting-turned', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'sitting', facing: 135, turn: 1 } } } },
+  { name: 'posture-sheathed', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { sheathed: true } } } },
+  { name: 'posture-standing', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: {} } } },
+  { name: 'posture-left-seat', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'sitting', facing: 270 }, exit: 5 } } },
+  {
+    name: 'posture-own-seated',
+    message: { tag: 'posture', payload: { entityId: PLAYER_ID, posture: { pose: 'seated', seat: BENCH_SEAT }, entry: 5, placementRevision: 6 } },
+  },
+  { name: 'posture-own-left-seat', message: { tag: 'posture', payload: { entityId: PLAYER_ID, posture: {}, exit: 2, placementRevision: 7 } } },
+  {
+    name: 'emoted',
+    message: {
+      tag: 'emoted',
+      payload: { entityId: OTHER_PLAYER_ID, emoteId: 'wave', line: { name: 'Aurel', target: { id: PLAYER_ID, kind: 'player', name: 'Mira' } } },
+    },
+  },
+  {
+    name: 'emoted-at-an-elite',
+    message: {
+      tag: 'emoted',
+      payload: {
+        entityId: OTHER_PLAYER_ID,
+        emoteId: 'cheer',
+        line: { name: 'Aurel', target: { id: 'monster:7', kind: 'monster', name: 'Ghost', trait: 'stony' } },
+      },
+    },
+  },
+  { name: 'emoted-untargeted', message: { tag: 'emoted', payload: { entityId: OTHER_PLAYER_ID, emoteId: 'pushups', line: { name: 'Aurel' } } } },
+  { name: 'emoted-out-of-earshot', message: { tag: 'emoted', payload: { entityId: OTHER_PLAYER_ID, emoteId: 'wave' } } },
   { name: 'vitals', message: { tag: 'vitals', payload: { entityId: 'monster:7', health: 0.42 } } },
   { name: 'effects', message: { tag: 'effects', payload: { entityId: PLAYER_ID, effects: [{ effectId: 'braced', seconds: 3.25 }] } } },
   {

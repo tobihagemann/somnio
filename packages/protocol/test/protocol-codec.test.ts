@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHARACTER_RESULTS,
   CONDITIONS,
+  EMOTES,
   ENTITY_KINDS,
   EQUIP_SLOTS,
   GAITS,
@@ -11,6 +12,7 @@ import {
   LOGIN_RESULTS,
   LOOT_KINDS,
   NIGHTMARE_RANKS,
+  POSES,
   RAISING_STATES,
   RARITIES,
   ABILITY_PHASES,
@@ -119,7 +121,7 @@ describe('tag discrimination', () => {
 
 describe('runtime validation the erased types cannot do', () => {
   const energy = { healthCurrent: 100, healthMax: 100, balanceCurrent: 50, balanceMax: 100, spiritCurrent: 25, spiritMax: 50 };
-  const move = { x: 10.25, z: 20.5, facing: 137.5, gait: 'jog' };
+  const move = { x: 10.25, z: 20.5, facing: 137.5, gait: 'jog', placementRevision: 3 };
   const entity = {
     id: 'monster:7',
     kind: 'monster',
@@ -138,6 +140,8 @@ describe('runtime validation the erased types cannot do', () => {
   const inventory = { coins: 100, equipped: [], bag: [bagged] };
   const loot = { lootId: 'loot-1', x: 1, z: 2, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'uncommon' } };
   const outfitPiece = { slot: 'chest', baseId: 'tunic', tier: 3 };
+  const seat = { sector: 'EdariaFighterHall', placementId: 'bench-1', place: 0 };
+  const emoteTarget = { id: 'monster:7', kind: 'monster', name: 'Ghost' };
   const character = { id: 'c', name: 'Saibot', people: 'vigils' };
   const say = { entityId: 'a', name: 'Alice', kind: 'say', text: 'hallo', clarity: 1, x: 0, z: 0 };
   const raising = { targetId: 'b', healerIds: ['a'], state: 'holding', progress: 0, seconds: 6 };
@@ -186,6 +190,11 @@ describe('runtime validation the erased types cannot do', () => {
     ],
     ['an unknown gait', 'move', { ...move, gait: 'sprint' }, /unknown value "sprint"/],
     ['a coordinate past the metre cap', 'move', { ...move, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 }, /x: exceeds 10000 metres/],
+    ['a move without its placement revision', 'move', { ...move, placementRevision: undefined }, /placementRevision: expected Int32, got nothing/],
+    ['a negative placement revision on a move', 'move', { ...move, placementRevision: -1 }, /placementRevision: expected a non-negative number, got -1/],
+    ['a fractional placement revision on a move', 'move', { ...move, placementRevision: 1.5 }, /placementRevision: expected Int32, got fractional 1.5/],
+    ['a placement revision past Int32 on a move', 'move', { ...move, placementRevision: 2_147_483_648 }, /placementRevision: Int32 out of range: 2147483648/],
+    ['a placement revision of no number on a move', 'move', { ...move, placementRevision: '3' }, /placementRevision: expected Int32, got string/],
     ['a negative coordinate past the metre cap', 'correction', { x: 0, z: -10_000.5 }, /z: exceeds 10000 metres/],
     ['an item id outside the id alphabet on an equip', 'equip', { itemId: 'Sword 1' }, /itemId: expected an id/],
     ['a ring slot, which is no equip slot, on an equip', 'equip', { itemId: 'bracelet-1', slot: 'ring1' }, /slot: unknown value "ring1"/],
@@ -205,19 +214,46 @@ describe('runtime validation the erased types cannot do', () => {
     ['an empty sector name on useDoor', 'useDoor', { sector: '', doorId: 'main' }, /sector: expected a non-empty string/],
     ['an over-cap sector name on doorRefused', 'doorRefused', { sector: overCapSectorName, doorId: 'main' }, /sector: exceeds 247 UTF-8 bytes/],
     ['an empty sector name on doorRefused', 'doorRefused', { sector: '', doorId: 'main' }, /sector: expected a non-empty string/],
-    ['an over-cap space id', 'enterSpace', { spaceId: overCapSectorName, selfId: 'a', people: 'vigils', worldSeconds: 0 }, /spaceId: exceeds 247 UTF-8 bytes/],
-    ['an empty space id', 'enterSpace', { spaceId: '', selfId: 'a', people: 'vigils', worldSeconds: 0 }, /spaceId: expected a non-empty string/],
+    [
+      'an over-cap space id',
+      'enterSpace',
+      { spaceId: overCapSectorName, selfId: 'a', people: 'vigils', worldSeconds: 0, placementRevision: 0 },
+      /spaceId: exceeds 247 UTF-8 bytes/,
+    ],
+    [
+      'an empty space id',
+      'enterSpace',
+      { spaceId: '', selfId: 'a', people: 'vigils', worldSeconds: 0, placementRevision: 0 },
+      /spaceId: expected a non-empty string/,
+    ],
     [
       'a negative world time',
       'enterSpace',
-      { spaceId: 'outdoors', selfId: 'a', people: 'vigils', worldSeconds: -1 },
+      { spaceId: 'outdoors', selfId: 'a', people: 'vigils', worldSeconds: -1, placementRevision: 0 },
       /worldSeconds: expected a non-negative number/,
     ],
-    ['a join without its people', 'enterSpace', { spaceId: 'outdoors', selfId: 'a', worldSeconds: 0 }, /people: expected a string, got nothing/],
+    [
+      'a join without its placement revision',
+      'enterSpace',
+      { spaceId: 'outdoors', selfId: 'a', people: 'vigils', worldSeconds: 0 },
+      /placementRevision: expected Int32, got nothing/,
+    ],
+    [
+      'a negative placement revision on a join',
+      'enterSpace',
+      { spaceId: 'outdoors', selfId: 'a', people: 'vigils', worldSeconds: 0, placementRevision: -2 },
+      /placementRevision: expected a non-negative number, got -2/,
+    ],
+    [
+      'a join without its people',
+      'enterSpace',
+      { spaceId: 'outdoors', selfId: 'a', worldSeconds: 0, placementRevision: 0 },
+      /people: expected a string, got nothing/,
+    ],
     [
       'a join whose people is outside the id alphabet',
       'enterSpace',
-      { spaceId: 'outdoors', selfId: 'a', people: 'Vigils', worldSeconds: 0 },
+      { spaceId: 'outdoors', selfId: 'a', people: 'Vigils', worldSeconds: 0, placementRevision: 0 },
       /people: expected an id/,
     ],
     ['an unknown entity kind', 'entity', { ...entity, kind: 'ghost' }, /unknown value "ghost"/],
@@ -441,6 +477,110 @@ describe('runtime validation the erased types cannot do', () => {
       /outdoorDoorIds: exceeds \d+ ids/,
     ],
     ['an unknown condition', 'condition', { entityId: 'monster:7', condition: 'dying' }, /unknown value "dying"/],
+    ['an unknown emote', 'emote', { emoteId: 'dance' }, /emoteId: unknown value "dance"/],
+    ['a seat entry past the ring', 'stand', { entry: 8 }, /entry: expected a seat entry from 0 to 7, got 8/],
+    ['a seat entry below 0', 'stand', { entry: -1 }, /entry: expected a seat entry from 0 to 7, got -1/],
+    ['a fractional seat entry', 'stand', { entry: 1.5 }, /entry/],
+    ['a seat place past the seat', 'takeSeat', { seat: { ...seat, place: 2 } }, /seat\.place: expected a seat place from 0 to 1, got 2/],
+    ['a seat place below 0', 'takeSeat', { seat: { ...seat, place: -1 } }, /seat\.place: expected a seat place from 0 to 1, got -1/],
+    ['a seat placement outside the id alphabet', 'takeSeat', { seat: { ...seat, placementId: 'Bench 1' } }, /placementId: expected an id/],
+    ['an over-cap seat sector', 'takeSeat', { seat: { ...seat, sector: overCapSectorName } }, /seat\.sector: exceeds 247 UTF-8 bytes/],
+    ['a seat taken without its seat', 'takeSeat', {}, /seat: expected an object/],
+    ['a turn past a whole turn', 'turn', { quarters: 4 }, /quarters: expected a quarter turn from 0 to 3, got 4/],
+    ['a turn below 0', 'turn', { quarters: -1 }, /quarters: expected a quarter turn from 0 to 3, got -1/],
+    ['a fractional turn', 'turn', { quarters: 0.5 }, /quarters/],
+    ['an unknown pose', 'posture', { entityId: 'a', posture: { pose: 'kneeling' } }, /pose: unknown value "kneeling"/],
+    ['a seated pose without its seat', 'posture', { entityId: 'a', posture: { pose: 'seated' } }, /posture\.seat: expected the seat of a seated pose/],
+    ['a seat on another pose', 'posture', { entityId: 'a', posture: { pose: 'lying', seat } }, /posture\.seat: expected no seat outside the seated pose/],
+    ['a seat without a pose', 'entity', { ...entity, posture: { seat } }, /posture\.seat: expected no seat outside the seated pose/],
+    ['a floor sit without its facing', 'posture', { entityId: 'a', posture: { pose: 'sitting' } }, /posture\.facing: expected the facing of a floor sit/],
+    [
+      'a facing on another pose',
+      'posture',
+      { entityId: 'a', posture: { pose: 'seated', seat, facing: 90 } },
+      /posture\.facing: expected no facing outside the sitting pose/,
+    ],
+    ['a floor sit facing no number', 'posture', { entityId: 'a', posture: { pose: 'sitting', facing: 'south' } }, /posture\.facing: expected a finite number/],
+    [
+      'a turn of a lying body',
+      'posture',
+      { entityId: 'a', posture: { pose: 'lying', turn: 1 } },
+      /posture\.turn: expected no turn outside a sitting or seated pose/,
+    ],
+    ['a turn of a standing body', 'entity', { ...entity, posture: { turn: 2 } }, /posture\.turn: expected no turn outside a sitting or seated pose/],
+    [
+      'a turn sent as none',
+      'posture',
+      { entityId: 'a', posture: { pose: 'seated', seat, turn: 0 } },
+      /posture\.turn: expected a turn of 1 or more, or nothing/,
+    ],
+    [
+      'a turn past a whole turn on a seat',
+      'posture',
+      { entityId: 'a', posture: { pose: 'seated', seat, turn: 4 } },
+      /posture\.turn: expected a quarter turn from 0 to 3, got 4/,
+    ],
+    ['hands sheathed by false', 'posture', { entityId: 'a', posture: { sheathed: false } }, /posture\.sheathed: expected true or nothing/],
+    ['a posture change without its posture', 'posture', { entityId: 'a' }, /posture: expected an object/],
+    ['a seat exit past the ring', 'posture', { entityId: 'a', posture: {}, exit: 8 }, /exit: expected a seat entry from 0 to 7, got 8/],
+    ['a seat exit while seated', 'posture', { entityId: 'a', posture: { pose: 'seated', seat }, exit: 0 }, /exit: expected no exit while seated/],
+    [
+      'a seat entry past the ring',
+      'posture',
+      { entityId: 'a', posture: { pose: 'seated', seat }, entry: 8, placementRevision: 1 },
+      /entry: expected a seat entry from 0 to 7, got 8/,
+    ],
+    ['a seat entry off a seat', 'posture', { entityId: 'a', posture: {}, entry: 0, placementRevision: 1 }, /entry: expected no entry off a seat/],
+    [
+      'a seat entry without its placement revision',
+      'posture',
+      { entityId: 'a', posture: { pose: 'seated', seat }, entry: 0 },
+      /entry: expected the entry and the placement revision of a seated frame together/,
+    ],
+    [
+      'a seated placement revision without its entry',
+      'posture',
+      { entityId: 'a', posture: { pose: 'seated', seat }, placementRevision: 1 },
+      /entry: expected the entry and the placement revision of a seated frame together/,
+    ],
+    [
+      'a negative placement revision on a posture',
+      'posture',
+      { entityId: 'a', posture: {}, exit: 0, placementRevision: -1 },
+      /placementRevision: expected a non-negative number, got -1/,
+    ],
+    [
+      'a placement revision of no number on a posture',
+      'posture',
+      { entityId: 'a', posture: {}, exit: 0, placementRevision: true },
+      /placementRevision: expected Int32, got boolean/,
+    ],
+    [
+      'a placement revision off a seat without its exit',
+      'posture',
+      { entityId: 'a', posture: {}, placementRevision: 1 },
+      /exit: expected the exit of a frame off a seat that carries a placement revision/,
+    ],
+    [
+      'a placement revision on a floor pose without its exit',
+      'posture',
+      { entityId: 'a', posture: { pose: 'lying' }, placementRevision: 1 },
+      /exit: expected the exit of a frame off a seat that carries a placement revision/,
+    ],
+    ['an unknown emote emoted', 'emoted', { entityId: 'a', emoteId: 'bow' }, /emoteId: unknown value "bow"/],
+    ['an emote line without its name', 'emoted', { entityId: 'a', emoteId: 'wave', line: {} }, /line\.name: expected a string, got nothing/],
+    [
+      'an emote target of an unknown kind',
+      'emoted',
+      { entityId: 'a', emoteId: 'wave', line: { name: 'Aurel', target: { ...emoteTarget, kind: 'ghost' } } },
+      /target\.kind: unknown value "ghost"/,
+    ],
+    [
+      'an emote target trait outside the id alphabet',
+      'emoted',
+      { entityId: 'a', emoteId: 'wave', line: { name: 'Aurel', target: { ...emoteTarget, trait: 'Stony' } } },
+      /target\.trait: expected an id/,
+    ],
     ['an unknown role', 'lucidity', { ...lucidity, role: 'bard' }, /unknown value "bard"/],
     ['a quest id outside the id alphabet', 'acceptQuest', { carrierId: 'npc:a/b', questId: 'Fighter Trial' }, /questId: expected an id/],
     ['a quest to give up without its id', 'abandonQuest', {}, /questId/],
@@ -645,9 +785,18 @@ describe('runtime validation the erased types cannot do', () => {
     expect(() => decodeSomnioMessage(frame('interact', { carrierId: `fixture:${atCapSectorName}/${atCapId}` }))).not.toThrow();
     expect(() => decodeSomnioMessage(frame('useDoor', { sector: atCapSectorName, doorId: atCapId }))).not.toThrow();
     expect(() => decodeSomnioMessage(frame('doorRefused', { sector: atCapSectorName, doorId: atCapId }))).not.toThrow();
-    expect(() => decodeSomnioMessage(frame('enterSpace', { spaceId: atCapSectorName, selfId: 'a', people: 'vigils', worldSeconds: 0 }))).not.toThrow();
+    expect(() =>
+      decodeSomnioMessage(frame('enterSpace', { spaceId: atCapSectorName, selfId: 'a', people: 'vigils', worldSeconds: 0, placementRevision: 0 })),
+    ).not.toThrow();
     expect(() => decodeSomnioMessage(frame('move', { ...move, x: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres }))).not.toThrow();
-    expect(() => decodeSomnioMessage(frame('enterSpace', { spaceId: 'outdoors', selfId: 'a', people: 'vigils', worldSeconds: 0 }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('move', { ...move, placementRevision: 0 }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('move', { ...move, placementRevision: 2_147_483_647 }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('posture', { entityId: 'a', posture: { pose: 'seated', seat }, entry: 7, placementRevision: 0 }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('posture', { entityId: 'a', posture: {}, exit: 7, placementRevision: 2_147_483_647 }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('posture', { entityId: 'a', posture: { pose: 'lying' }, exit: 0 }))).not.toThrow();
+    expect(() =>
+      decodeSomnioMessage(frame('enterSpace', { spaceId: 'outdoors', selfId: 'a', people: 'vigils', worldSeconds: 0, placementRevision: 0 })),
+    ).not.toThrow();
     expect(() => decodeSomnioMessage(frame('inventory', { ...inventory, coins: 0, bag: [{ place: 0, item: { ...item, baseId: atCapId } }] }))).not.toThrow();
     const atCapBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => ({
       place: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1 - index,
@@ -761,6 +910,13 @@ describe('round trips', () => {
     expect('outfit' in decoded.payload).toBe(false);
     expect('rank' in decoded.payload).toBe(false);
     expect('trait' in decoded.payload).toBe(false);
+    expect('posture' in decoded.payload).toBe(false);
+  });
+
+  /** A standing dreamer with drawn hands is told by keys left out, so a frame sending them as null must decode without them. */
+  it('posture decodes a standing, drawn dreamer without pose, seat, facing, turn, or sheathed keys', () => {
+    const decoded = decodeSomnioMessage(frame('posture', { entityId: 'a', posture: { pose: null, seat: null, facing: null, turn: null, sheathed: null } }));
+    expect(decoded).toEqual({ tag: 'posture', payload: { entityId: 'a', posture: {} } });
   });
 
   /** A verb with nothing to say still has to carry an object, and whatever a client puts in it is dropped. */
@@ -813,14 +969,14 @@ describe('round trips', () => {
   it('enterSpace round-trips a fractional world time near year 500 exactly', () => {
     const message: SomnioMessage = {
       tag: 'enterSpace',
-      payload: { spaceId: 'EdariaLibrary', selfId: 'a', people: 'vigils', worldSeconds: 500 * 12 * 28 * 86_400 + 0.125 },
+      payload: { spaceId: 'EdariaLibrary', selfId: 'a', people: 'vigils', worldSeconds: 500 * 12 * 28 * 86_400 + 0.125, placementRevision: 7 },
     };
     expect(roundTrip(message)).toEqual(message);
   });
 
   /** A resume straight into the world learns the player's own people from `enterSpace` alone. */
   it.each(['vigils', 'sopors', 'umbrae', 'lumina'])('enterSpace round-trips the people %s', (people) => {
-    const message: SomnioMessage = { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'a', people, worldSeconds: 0 } };
+    const message: SomnioMessage = { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'a', people, worldSeconds: 0, placementRevision: 0 } };
     expect(roundTrip(message)).toEqual(message);
   });
 });
@@ -867,6 +1023,14 @@ describe('string literal sets', () => {
 
   it('pins Gait', () => {
     expect(GAITS).toEqual(['walk', 'jog', 'run']);
+  });
+
+  it('pins Emote', () => {
+    expect(EMOTES).toEqual(['wave', 'cheer', 'sit', 'lie', 'pushups', 'situps']);
+  });
+
+  it('pins Pose', () => {
+    expect(POSES).toEqual(['sitting', 'lying', 'pushups', 'situps', 'seated']);
   });
 
   it('pins GroundShapeKind', () => {
@@ -960,7 +1124,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(29);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(30);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -991,6 +1155,7 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxRaiseHealers).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems).toBe(24);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces).toBe(2);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxQuestObjectives).toBe(8);
@@ -1071,6 +1236,16 @@ describe('inbound field byte caps', () => {
     const kept = decodeSomnioMessage(frame('entity', { ...base, name: atCap }));
     if (kept.tag !== 'entity') throw new Error('expected an entity frame');
     expect(kept.payload.name).toBe(atCap);
+  });
+
+  /** An emoter's and their target's names are entity names by another route, bounded the same way, and cut on a code-point boundary. */
+  it('truncates an over-cap emoter and target name on an emoted instead of rejecting the frame', () => {
+    const cap = SOMNIO_PROTOCOL_CONSTANTS.maxIdentifierUTF8Bytes;
+    const overCap = 'ä'.repeat(cap);
+    const target = { id: 'a', kind: 'player', name: overCap };
+    const decoded = decodeSomnioMessage(frame('emoted', { entityId: 'b', emoteId: 'wave', line: { name: overCap, target } }));
+    if (decoded.tag !== 'emoted') throw new Error('expected an emoted frame');
+    expect([decoded.payload.line?.name, decoded.payload.line?.target?.name]).toEqual(['ä'.repeat(cap / 2), 'ä'.repeat(cap / 2)]);
   });
 
   /**

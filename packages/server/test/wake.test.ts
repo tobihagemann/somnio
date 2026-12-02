@@ -62,7 +62,10 @@ describe('handleWake', () => {
       'cooldowns',
       'entity',
     ]);
-    expect(arrival[0]).toEqual({ tag: 'enterSpace', payload: { spaceId: INN, selfId: w.entityId, people: 'sopors', worldSeconds: WORLD_SECONDS } });
+    expect(arrival[0]).toEqual({
+      tag: 'enterSpace',
+      payload: { spaceId: INN, selfId: w.entityId, people: 'sopors', worldSeconds: WORLD_SECONDS, placementRevision: 1 },
+    });
     expect(arrival[2]).toMatchObject({ payload: { id: w.entityId, condition: 'failing' } });
   });
 
@@ -92,7 +95,7 @@ describe('handleWake', () => {
     const w = attached(FALLEN);
     expect(await w.connection.dispatch({ tag: 'wake', payload: {} })).toEqual({ kind: 'keepOpen' });
     expect(w.connection.state).toMatchObject({ kind: 'attached', spaceId: INN });
-    await w.connection.dispatch({ tag: 'move', payload: { x: 3, z: 4.5, facing: 0, gait: 'walk' } });
+    await w.connection.dispatch({ tag: 'move', payload: { x: 3, z: 4.5, facing: 0, gait: 'walk', placementRevision: 1 } });
     expect(w.snapshotIn(INN)).toMatchObject({ position: { x: 3, z: 4.5 } });
   });
 });

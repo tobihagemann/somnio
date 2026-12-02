@@ -182,7 +182,7 @@ describe('Brace', () => {
     const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: BRACER });
     const bob = attachPlayer(space, { x: 15, z: 15 }, 'bob');
     space.handleUseAbility('brace', alice.entityId);
-    space.handleMove({ x: 5, z: 7, facing: 0, gait: 'run' }, alice.entityId);
+    space.handleMove({ x: 5, z: 7, facing: 0, gait: 'run', placementRevision: 0 }, alice.entityId);
     space.flushMoves();
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(85);
     expect(entityMoves(await collectMessages(bob.outbox))).toEqual([{ id: alice.entityId, x: 5, z: 7, facing: 0, gait: 'jog' }]);
@@ -253,24 +253,38 @@ describe('Lunge', () => {
   const CONTACT: Point = { x: GHOST_AT.x, z: GHOST_AT.z - 0.6 };
   const LUNGE_FROM: Point = { x: GHOST_AT.x, z: CONTACT.z - ABILITIES.lunge.range };
 
-  /** Reports a straight line from where the dreamer stands to `to` at `metresPerSecond`, every 100 ms, as their client does. */
-  function travel(space: SpaceActor, clock: { ms: number }, entityId: string, to: Point, metresPerSecond: number, gait: 'run' | 'jog'): void {
+  /**
+   * Reports a straight line from where the dreamer stands to `to` at `metresPerSecond`, every 100 ms,
+   * as their client does, at the placement revision their client last applied.
+   */
+  function travel(
+    space: SpaceActor,
+    clock: { ms: number },
+    entityId: string,
+    to: Point,
+    metresPerSecond: number,
+    gait: 'run' | 'jog',
+    placementRevision = 0,
+  ): void {
     const from = characterOf(space, entityId).position;
     const length = distance(from, to);
     const reports = Math.ceil(length / ((metresPerSecond * STEP_MS) / 1000));
     for (let index = 1; index <= reports; index += 1) {
       clock.ms += STEP_MS;
       const along = index / reports;
-      space.handleMove({ x: from.x + (to.x - from.x) * along, z: from.z + (to.z - from.z) * along, facing: headingFromCardinal('south'), gait }, entityId);
+      space.handleMove(
+        { x: from.x + (to.x - from.x) * along, z: from.z + (to.z - from.z) * along, facing: headingFromCardinal('south'), gait, placementRevision },
+        entityId,
+      );
       space.step(STEP_MS / 1000);
     }
   }
 
   /** Lunges at the Ghost and leaps to contact with it at the leap's own speed, the whole of Lunge's reach. */
-  function lungeAtGhost(space: SpaceActor, clock: { ms: number }, entityId: string): void {
+  function lungeAtGhost(space: SpaceActor, clock: { ms: number }, entityId: string, placementRevision = 0): void {
     space.handleTarget(GHOST, entityId);
     space.handleUseAbility('lunge', entityId);
-    travel(space, clock, entityId, CONTACT, ABILITIES.lunge.does.metresPerSecond, 'jog');
+    travel(space, clock, entityId, CONTACT, ABILITIES.lunge.does.metresPerSecond, 'jog', placementRevision);
   }
 
   it('leaps right after a sustained run with no correction', async () => {
@@ -292,7 +306,7 @@ describe('Lunge', () => {
     // The door's arrival: out of the space and back into it, as a transfer detaches and attaches.
     const { checkpoint, transient } = space.handOver(fighter.entityId, false)!;
     space.attach({ ...checkpoint.character, position: LUNGE_FROM }, checkpoint.inventory, fighter.outbox, 0, 'en', transient);
-    lungeAtGhost(space, clock, fighter.entityId);
+    lungeAtGhost(space, clock, fighter.entityId, transient.placementRevision);
     const messages = await collectMessages(fighter.outbox);
     expect(payloads(messages, 'ability')).toHaveLength(1);
     expect(payloads(messages, 'correction')).toEqual([]);

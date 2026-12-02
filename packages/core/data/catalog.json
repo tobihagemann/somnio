@@ -770,5 +770,81 @@
   "Wolf's fang": {
     "en": "Wolf's fang",
     "de": "Wolfszahn"
+  },
+  "the Boar": {
+    "en": "the Boar",
+    "de": "dem Keiler"
+  },
+  "the Bogey": {
+    "en": "the Bogey",
+    "de": "dem Waldschrat"
+  },
+  "the Ghost": {
+    "en": "the Ghost",
+    "de": "dem Gespenst"
+  },
+  "the Necromancer": {
+    "en": "the Necromancer",
+    "de": "dem Nekromanten"
+  },
+  "the Shielded Boar": {
+    "en": "the Shielded Boar",
+    "de": "dem Schildbewehrten Keiler"
+  },
+  "the Shielded Bogey": {
+    "en": "the Shielded Bogey",
+    "de": "dem Schildbewehrten Waldschrat"
+  },
+  "the Shielded Ghost": {
+    "en": "the Shielded Ghost",
+    "de": "dem Schildbewehrten Gespenst"
+  },
+  "the Shielded Skeleton": {
+    "en": "the Shielded Skeleton",
+    "de": "dem Schildbewehrten Skelett"
+  },
+  "the Shielded Skeleton Warrior": {
+    "en": "the Shielded Skeleton Warrior",
+    "de": "dem Schildbewehrten Skelettkrieger"
+  },
+  "the Shielded Wolf": {
+    "en": "the Shielded Wolf",
+    "de": "dem Schildbewehrten Wolf"
+  },
+  "the Skeleton": {
+    "en": "the Skeleton",
+    "de": "dem Skelett"
+  },
+  "the Skeleton Warrior": {
+    "en": "the Skeleton Warrior",
+    "de": "dem Skelettkrieger"
+  },
+  "the Stony Boar": {
+    "en": "the Stony Boar",
+    "de": "dem Steinernen Keiler"
+  },
+  "the Stony Bogey": {
+    "en": "the Stony Bogey",
+    "de": "dem Steinernen Waldschrat"
+  },
+  "the Stony Ghost": {
+    "en": "the Stony Ghost",
+    "de": "dem Steinernen Gespenst"
+  },
+  "the Stony Skeleton": {
+    "en": "the Stony Skeleton",
+    "de": "dem Steinernen Skelett"
+  },
+  "the Stony Skeleton Warrior": {
+    "en": "the Stony Skeleton Warrior",
+    "de": "dem Steinernen Skelettkrieger"
+  },
+  "the Stony Wolf": {
+    "en": "the Stony Wolf",
+    "de": "dem Steinernen Wolf"
+  },
+  "the Wolf": {
+    "en": "the Wolf",
+    "de": "dem Wolf"
   }
 }

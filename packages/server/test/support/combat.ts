@@ -1,5 +1,5 @@
 import { COMBAT, ELITE_TRAIT_IDS, NO_LUCIDITY, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromVector, monsterKind } from '@somnio/core';
-import type { Character, EliteTraitId, Inventory, ItemInstance, Lucidity, NeutralInstance, Point, Sector, TeachingId } from '@somnio/core';
+import type { Character, EliteTraitId, Inventory, ItemInstance, Lucidity, ModelRegistry, NeutralInstance, Point, Sector, TeachingId } from '@somnio/core';
 import type { Energy, Role, SomnioMessage } from '@somnio/protocol';
 import { carrying, common } from '../../../core/test/support/items.ts';
 import { ranks } from '../../../core/test/support/ranks.ts';
@@ -64,11 +64,12 @@ export const STRIKER: Partial<Character> = { lucidity: lucidity('fighter', { str
  * set and misses otherwise. With `ghost`, a Ghost already stands at `GHOST_AT`. With `ground`, its
  * spawn area reaches that many metres each way, and every wander lands where it stands. With `drops`,
  * every dreamer who shares a nightmare driven off finds a common dagger where it stood, once for
- * each of its rank's rolls. With `elite`, the Ghost is an elite carrying that trait.
+ * each of its rank's rolls. With `elite`, the Ghost is an elite carrying that trait. With
+ * `registry`, the world's models are that registry's.
  */
 export function arena(
   overrides: Partial<Sector> = {},
-  options: { ghost?: boolean; ground?: number; sectors?: Sector[]; drops?: boolean; elite?: EliteTraitId } = {},
+  options: { ghost?: boolean; ground?: number; sectors?: Sector[]; drops?: boolean; elite?: EliteTraitId; registry?: ModelRegistry } = {},
 ) {
   const dice = { hit: true };
   const ghost = options.ghost ?? true;
@@ -78,7 +79,7 @@ export function arena(
   };
   const sector = makeSector('TestSector', { ...(ghost ? { monsterSpawns: [spawn] } : {}), ...overrides });
   const lands = landsAtCentre(options.ground ?? 0);
-  const { clock, wall, space } = makeClockedSpace(makeWorld([sector, ...(options.sectors ?? [])]), OUTDOOR_SPACE_ID, {
+  const { clock, wall, space } = makeClockedSpace(makeWorld([sector, ...(options.sectors ?? [])], options.registry), OUTDOOR_SPACE_ID, {
     random: { nextUInt32: () => (dice.hit ? lands.nextUInt32() : 0xffff_ffff) },
     ...(options.drops === true ? { lootRandom: { nextUInt32: () => 0 } } : {}),
     ...(options.elite === undefined ? {} : { eliteRandom: traitRoll(options.elite) }),
@@ -122,7 +123,7 @@ function traitRoll(trait: EliteTraitId): { nextUInt32: () => number } {
 /** Turns the dreamer on the spot toward `point`, as their client reports a turn. */
 export function face(space: SpaceActor, entityId: string, point: Point): void {
   const at = characterOf(space, entityId).position;
-  space.handleMove({ x: at.x, z: at.z, facing: headingFromVector(point.x - at.x, point.z - at.z), gait: 'walk' }, entityId);
+  space.handleMove({ x: at.x, z: at.z, facing: headingFromVector(point.x - at.x, point.z - at.z), gait: 'walk', placementRevision: 0 }, entityId);
 }
 
 /** Steps the space `count` times a swing apart, so an engaged striker whose next swing is due now swings `count` times. */

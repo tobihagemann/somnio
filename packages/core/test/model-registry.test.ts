@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BODY_REGIONS,
   LIGHT_KINDS,
+  SEAT_SIDES,
   ModelRegistryError,
   PLACEHOLDER_REGISTRY,
   allModelEntries,
@@ -16,6 +17,7 @@ import {
   parseModelRegistry,
   peopleBody,
   peopleScale,
+  placementElevation,
   trophyModelStem,
   wardrobeRow,
   wornStem,
@@ -25,6 +27,7 @@ import { MONSTER_KIND_IDS, MONSTER_KINDS } from '../src/monsterKinds.ts';
 import { PEOPLES } from '../src/people.ts';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import { loadSectorFixtures } from './support/sectorFixture.ts';
+import { TEST_REGISTRY } from './support/worldFixture.ts';
 
 /**
  * Parses the committed registry: one file describes the pack for the browser, the editor, the
@@ -234,6 +237,24 @@ describe('the committed registry parses', () => {
     ]);
   });
 
+  it('seats the chair, the armchair, and the stool once and the bench twice, each looking forward, the stool turning every way, each place of the bench to its own end and to the back, and nothing else', () => {
+    const seated = registry.objectModels.flatMap((rule) => (rule.seats === undefined ? [] : [[rule.id, rule.seats]]));
+    const allRound = ['front', 'back', 'left', 'right'];
+    expect(Object.fromEntries(seated)).toEqual({
+      chair: [{ x: 0, z: 0.035, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] }],
+      armchair: [{ x: 0, z: 0.065, y: 0.216, facing: 0, open: ['front'], turns: [] }],
+      stool: [{ x: 0, z: 0, y: 0.216, facing: 0, open: allRound, turns: [1, 2, 3] }],
+      bench: [
+        { x: -0.18, z: 0, y: 0.216, facing: 0, open: allRound, turns: [2, 3] },
+        { x: 0.18, z: 0, y: 0.216, facing: 0, open: allRound, turns: [1, 2] },
+      ],
+    });
+  });
+
+  it('names the sides of a seat as its sitter sees them', () => {
+    expect(SEAT_SIDES).toEqual(['front', 'back', 'left', 'right']);
+  });
+
   it('lights the hearth, the lamps, the candles, and the torches, each by its kind', () => {
     expect(LIGHT_KINDS).toEqual(['candle', 'hearth', 'lamp', 'torch']);
     const lit = registry.objectModels.flatMap((rule) => (rule.light === undefined ? [] : [[rule.id, rule.light.kind]]));
@@ -297,6 +318,14 @@ describe('structural invariants the JSON shape cannot express', () => {
       },
     ],
   };
+
+  /** The valid registry with a bench of a 0.8 by 0.4 m footprint seating `seats`. */
+  function withBench(seats: unknown[]): unknown {
+    return {
+      ...valid,
+      objectModels: [...valid.objectModels, { id: 'bench', model: { stem: 'Bench', expectedClips: [] }, footprint: { width: 0.8, depth: 0.4 }, seats }],
+    };
+  }
 
   function broken(mutate: (registry: typeof valid) => void): typeof valid {
     const copy = structuredClone(valid);
@@ -433,9 +462,80 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(() => parseModelRegistry(broken(mutate))).toThrow(message);
   });
 
-  it('reads absent walk surfaces and doors as none', () => {
+  it('seats one or two places side by side across their facing, on the footprint edge and the floor included, each open on the same sides in any order and turning its own ways', () => {
+    const seats = [
+      { x: -0.4, z: 0, y: 0, facing: 90, open: ['front', 'left'], turns: [1, 2] },
+      { x: 0.2, z: 0.2, y: 0.25, facing: 90, open: ['left', 'front'], turns: [] },
+    ];
+    expect(parseModelRegistry(withBench(seats)).objectModels[1]!.seats).toEqual(seats);
+    expect(parseModelRegistry(withBench([{ x: 0, z: 0, y: 0.2, facing: 180, open: ['back'] }])).objectModels[1]!.seats).toHaveLength(1);
+  });
+
+  it.each([
+    ['no places', [], /seats: expected from 1 to 2 places/],
+    [
+      'three places',
+      [
+        { x: -0.3, z: 0, y: 0.2, facing: 0, open: ['front'] },
+        { x: 0, z: 0, y: 0.2, facing: 0, open: ['front'] },
+        { x: 0.3, z: 0, y: 0.2, facing: 0, open: ['front'] },
+      ],
+      /seats: expected from 1 to 2 places/,
+    ],
+    ['a place facing off the axes', [{ x: 0, z: 0, y: 0.2, facing: 45, open: ['front'] }], /seats\[0\]\.facing: expected 0, 90, 180, or 270/],
+    ['a place below the ground', [{ x: 0, z: 0, y: -0.01, facing: 0, open: ['front'] }], /seats\[0\]\.y: expected a number not below the ground/],
+    ['a place outside the footprint', [{ x: 0, z: 0.21, y: 0.2, facing: 0, open: ['front'] }], /seats\[0\]: expected a point inside the footprint/],
+    [
+      'two places facing different ways',
+      [
+        { x: -0.2, z: 0, y: 0.2, facing: 0, open: ['front'] },
+        { x: 0.2, z: 0, y: 0.2, facing: 180, open: ['front'] },
+      ],
+      /seats\[1\]\.facing: expected the facing of .*seats\[0\]/,
+    ],
+    ['a place open on no side', [{ x: 0, z: 0, y: 0.2, facing: 0, open: [] }], /seats\[0\]\.open: expected at least one side/],
+    ['a place open on a side twice', [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['front', 'front'] }], /seats\[0\]\.open: expected each side at most once/],
+    ['a place open on an unknown side', [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['top'] }], /seats\[0\]\.open\[0\]: expected one of front, back, left, right/],
+    ['a place without open sides', [{ x: 0, z: 0, y: 0.2, facing: 0 }], /seats\[0\]\.open: expected an array/],
+    ['a place turning a whole turn', [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['front'], turns: [4] }], /seats\[0\]\.turns\[0\]: expected 1, 2, or 3/],
+    ['a place turning by none', [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['front'], turns: [0] }], /seats\[0\]\.turns\[0\]: expected 1, 2, or 3/],
+    [
+      'a place turning one way twice',
+      [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['front'], turns: [1, 1] }],
+      /seats\[0\]\.turns: expected each turn at most once/,
+    ],
+    [
+      'a place turning toward the other place',
+      [
+        { x: -0.2, z: 0, y: 0.2, facing: 0, open: ['front'], turns: [2, 3] },
+        { x: 0.2, z: 0, y: 0.2, facing: 0, open: ['front'], turns: [2, 3] },
+      ],
+      /seats\[1\]\.turns: expected no turn toward the other place, got 3/,
+    ],
+    [
+      'two places open on different sides',
+      [
+        { x: -0.2, z: 0, y: 0.2, facing: 0, open: ['front'] },
+        { x: 0.2, z: 0, y: 0.2, facing: 0, open: ['front', 'back'] },
+      ],
+      /seats\[1\]\.open: expected the open sides of .*seats\[0\]/,
+    ],
+    [
+      'two places one behind the other',
+      [
+        { x: 0.1, z: -0.1, y: 0.2, facing: 90, open: ['front'] },
+        { x: 0.3, z: -0.1, y: 0.2, facing: 90, open: ['front'] },
+      ],
+      /seats\[1\]: expected beside .*seats\[0\], across its facing/,
+    ],
+  ])('rejects a seat of %s', (_name, seats, message) => {
+    expect(() => parseModelRegistry(withBench(seats))).toThrow(message);
+  });
+
+  it('reads absent walk surfaces, doors, and seats as none', () => {
     const bare = { ...valid, objectModels: [{ id: 'crate', model: { stem: 'Crate', expectedClips: [] }, footprint: { width: 1, depth: 1 } }] };
     expect(parseModelRegistry(bare).objectModels[0]).toMatchObject({ walkSurfaces: [], doors: [] });
+    expect(parseModelRegistry(bare).objectModels[0]).not.toHaveProperty('seats');
   });
 
   it('reads absent hand, ground, and trophy models and an absent or empty wardrobe as none', () => {
@@ -459,5 +559,22 @@ describe('missingClips', () => {
     expect(missingClips(['Idle', 'Walking_A'], ['Idle'])).toEqual(['Walking_A']);
     expect(missingClips(['Idle'], ['Idle', 'Extra'])).toEqual([]);
     expect(missingClips([], ['Idle'])).toEqual([]);
+  });
+});
+
+describe('placement elevation', () => {
+  const placement = { id: 'p', modelId: 'rug', x: 1, z: 2, yaw: 0, elevation: 0.5 };
+
+  it('lifts a model that has no walk surfaces', () => {
+    expect(placementElevation(placement, objectModel(TEST_REGISTRY, 'rug'))).toBe(0.5);
+  });
+
+  /** Bodies walk on those surfaces and collision never lifts them, so the drawn model must not either. */
+  it('keeps a model with walk surfaces on the ground whatever its record says', () => {
+    expect(placementElevation({ ...placement, modelId: 'dais' }, objectModel(TEST_REGISTRY, 'dais'))).toBe(0);
+  });
+
+  it('lifts a model the registry does not know', () => {
+    expect(placementElevation({ ...placement, modelId: 'unmapped' }, undefined)).toBe(0.5);
   });
 });

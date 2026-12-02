@@ -7,6 +7,7 @@ import type {
   CarrierQuestMessage,
   ClientSayMessage,
   DropItemMessage,
+  EmoteMessage,
   EngageMessage,
   EquipMessage,
   InteractMessage,
@@ -15,8 +16,11 @@ import type {
   PickUpMessage,
   SellMessage,
   ShareQuestMessage,
+  StandMessage,
   StudyMessage,
+  TakeSeatMessage,
   TargetMessage,
+  TurnMessage,
   UnequipMessage,
   UseAbilityMessage,
   UseDoorMessage,
@@ -46,6 +50,26 @@ export function handleMove(message: MoveMessage, entityId: string, spaceId: stri
 export function handleSay(message: ClientSayMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
   if (utf8ByteLength(message.text) > SOMNIO_PROTOCOL_CONSTANTS.maxSayUTF8Bytes) return;
   dependencies.worldRouter.say(spaceId, entityId, message);
+}
+
+export function handleEmote(message: EmoteMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleEmote(message.emoteId, entityId);
+}
+
+export function handleStand(message: StandMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleStand(message.entry, entityId);
+}
+
+export function handleSheathe(entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleSheathe(entityId);
+}
+
+export function handleTakeSeat(message: TakeSeatMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleTakeSeat(message.seat, entityId);
+}
+
+export function handleTurn(message: TurnMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleTurn(message.quarters, entityId);
 }
 
 export function handleEquip(message: EquipMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
@@ -172,7 +196,7 @@ export function handleUseDoor(
 ): TransferOutcome | typeof TRANSFER_LOST | undefined {
   const world = dependencies.worldRouter.world;
   const oldSpace = dependencies.worldRouter.space(spaceId);
-  const position = oldSpace?.snapshotForPlayer(entityId)?.character.position;
+  const position = oldSpace?.positionOf(entityId);
   if (oldSpace === undefined || position === undefined) return undefined;
   const source = doorIn(world, spaceId, message.sector, message.doorId);
   if (

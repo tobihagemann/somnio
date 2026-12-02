@@ -389,7 +389,7 @@ describe('a quest offer', () => {
     expect([alice, bob].map((holder) => questsOf(world.space, holder).active[0]!.progress)).toEqual([[bounty.count], [bounty.count]]);
 
     world.clock.ms += 2000;
-    world.space.handleMove({ x: 10, z: 11.6, facing: 0, gait: 'jog' }, alice.entityId);
+    world.space.handleMove({ x: 10, z: 11.6, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     const inventoryOf = (holder: Dreamer): Inventory => world.space.snapshotForPlayer(holder.entityId)!.inventory;
     const before = [alice, bob].map(inventoryOf);
     for (const holder of [alice, bob]) world.space.handleTurnInQuest(BOARD, questId, holder.entityId);

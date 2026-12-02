@@ -29,6 +29,14 @@ function bundleScript(): string {
   return readFileSync(resolve(REPO_ROOT, 'Scripts/bundle-web-assets.sh'), 'utf8');
 }
 
+/** The scripts the web image's `COPY Scripts/` line carries into its build. */
+function copiedIntoWebImage(): string[] {
+  const dockerfile = readFileSync(resolve(WEB_ROOT, 'Dockerfile'), 'utf8');
+  const copied = /\nCOPY ((?:Scripts\/\S+ )+)Scripts\/\n/.exec(dockerfile)?.[1];
+  expect(copied).toBeDefined();
+  return copied!.trim().split(' ');
+}
+
 function bundledFiles(): string[] {
   const list = /\nUI_FILES=\(\n([^)]*)\)/.exec(bundleScript())?.[1];
   expect(list).toBeDefined();
@@ -91,9 +99,18 @@ describe('the audio pack', () => {
   });
 
   it('is checked inside the web image build, whose `COPY Scripts/` line carries the checker', () => {
-    const dockerfile = readFileSync(resolve(WEB_ROOT, 'Dockerfile'), 'utf8');
-    const copied = /\nCOPY ((?:Scripts\/\S+ )+)Scripts\/\n/.exec(dockerfile)?.[1];
-    expect(copied).toBeDefined();
-    expect(copied!.trim().split(' ')).toContain('Scripts/check-audio-pack.mjs');
+    expect(copiedIntoWebImage()).toContain('Scripts/check-audio-pack.mjs');
+  });
+});
+
+// The models' `manifest.json`, which the client asks for each model under its hash by, is written by
+// `Scripts/model-manifest.mjs` from the bundle script, in dev and inside the web image build.
+describe('the model manifest', () => {
+  it('is written by the bundle script over the models it copied', () => {
+    expect(bundleScript()).toMatch(/\bnode "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)\/model-manifest\.mjs" "\$\{DEST\}\/Models"/);
+  });
+
+  it('is written inside the web image build, whose `COPY Scripts/` line carries the writer', () => {
+    expect(copiedIntoWebImage()).toContain('Scripts/model-manifest.mjs');
   });
 });

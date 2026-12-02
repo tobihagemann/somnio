@@ -153,16 +153,16 @@
     {
       "id": "bench-1",
       "modelId": "bench",
-      "x": 8.8,
+      "x": 8.86,
       "yaw": 270,
-      "z": 2.3
+      "z": 2.355
     },
     {
       "id": "bench-2",
       "modelId": "bench",
-      "x": 8.8,
+      "x": 8.86,
       "yaw": 270,
-      "z": 8
+      "z": 7.855
     },
     {
       "id": "standing-torch-1",

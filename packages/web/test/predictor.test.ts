@@ -325,6 +325,21 @@ describe('a path', () => {
     expectLegalReports(rig, START);
   });
 
+  it('walks on straight from where the server places the player past a wall, searching the path again from there', () => {
+    const wall = { id: 'wall', x: 8, z: 11, width: 4, depth: 0.5 };
+    const rig = makeRig({ sector: { blockers: [wall] } });
+    const destination = { x: 10, z: 13 };
+    rig.predictor.walkTo(destination);
+    runTicks(rig, 1, 100);
+
+    rig.predictor.place({ x: 10, z: 12.5 });
+    const ended = tickUntilWalkEnds(rig, 50);
+
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    // 0.5 m at 2 m/s, a quarter of a second after the tick that placed them.
+    expect(ended).toBe(350);
+  });
+
   /** The fallen peer stands on a cell corner, so the cell under each tap has its centre within the margin round them. */
   it.each([
     { metres: 0.55, side: 'east', tap: { x: 12.55, z: 10 } },
@@ -557,12 +572,18 @@ describe('collision resolution', () => {
     expect(blockers.bodies.map((body) => body.radius)).toEqual([0.3, 0.4]);
   });
 
-  it('keeps a fallen peer solid, and drops a nightmare lying driven off', () => {
+  it('keeps a fallen peer solid, and drops a nightmare lying driven off and a seated peer, whose seat blocks round them', () => {
     const player = self();
     const fallen = clientEntity({ id: 'peer', kind: 'peer', position: { x: 12, z: 10 }, condition: 'fallen' });
     const drivenOff = clientEntity({ id: 'monster:1', kind: 'monster', position: { x: 14, z: 10 }, condition: 'fallen' });
+    const seated = clientEntity({
+      id: 'sitter',
+      kind: 'peer',
+      position: { x: 10, z: 12 },
+      posture: { pose: 'seated', seat: { sector: 'Meadow', placementId: 'chair-1', place: 0 } },
+    });
 
-    const blockers = entityBlockers([player, fallen, drivenOff], player);
+    const blockers = entityBlockers([player, fallen, drivenOff, seated], player);
 
     expect(blockers.bodies).toEqual([{ x: 12, z: 10, radius: 0.3 }]);
   });
@@ -907,15 +928,17 @@ describe('emission gates', () => {
     expect(POSITION_HEARTBEAT_INTERVAL_MS).toBe(100);
   });
 
-  it('reports metres, the facing, and the gait', () => {
+  it('reports metres, the facing, the gait, and the placement revision last adopted, which a reset keeps', () => {
     const rig = makeRig();
+    rig.predictor.adoptPlacement(3);
+    rig.predictor.reset();
     rig.steer(UP_SCREEN);
 
     runTicks(rig, 1, 100);
 
     const report = rig.sent.at(-1);
     if (report?.tag !== 'move') throw new Error('expected a move');
-    expect(report.payload).toEqual({ x: rig.self().position.x, z: rig.self().position.z, facing: rig.self().facing, gait: 'jog' });
+    expect(report.payload).toEqual({ x: rig.self().position.x, z: rig.self().position.z, facing: rig.self().facing, gait: 'jog', placementRevision: 3 });
     expectAt(report.payload, along(UP_SCREEN, 0.2));
     expect(report.payload.facing).toBeCloseTo(215, 9);
   });
@@ -1022,7 +1045,7 @@ describe('a flush', () => {
 
     const last = rig.sent.at(-2);
     if (last?.tag !== 'move') throw new Error('expected a move ahead of the request');
-    expect(last.payload).toEqual({ x: rig.self().position.x, z: rig.self().position.z, facing: rig.self().facing, gait: 'jog' });
+    expect(last.payload).toEqual({ x: rig.self().position.x, z: rig.self().position.z, facing: rig.self().facing, gait: 'jog', placementRevision: 0 });
     expectLegalReports(rig, START);
   });
 

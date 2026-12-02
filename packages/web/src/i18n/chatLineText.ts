@@ -1,10 +1,10 @@
 import { chatVerb } from '@/client/chatLine';
-import type { ChatLine } from '@/client/chatLine';
+import type { ChatLine, EmoteTarget } from '@/client/chatLine';
 import type { CompassPoint } from '@/client/compass';
-import { abilityTeaching, isQuestId, itemLabelKey, quest, roleLabelKey, teaching, trophyLabelKey } from '@somnio/core';
+import { abilityTeaching, isQuestId, itemLabelKey, nightmareTargetKey, quest, roleLabelKey, teaching, trophyLabelKey } from '@somnio/core';
 import type { AbilityId, QuestOrBountyId } from '@somnio/core';
 import { bountyIdParts } from '@somnio/protocol';
-import type { LootContentsMessage, Role } from '@somnio/protocol';
+import type { Emote, LootContentsMessage, Role } from '@somnio/protocol';
 import { lookupIn } from '@somnio/core/catalog';
 import type { CatalogLocale, CatalogTables } from '@somnio/core/catalog';
 import { bountyTitleIn } from './placeNames';
@@ -26,6 +26,10 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
     case 'spokenByPeer':
     case 'spokenByNPC':
       return renderSpoken(line, lookup);
+    case 'emotedByOwn':
+      return ownEmote(line.emoteId, emoteTargetName(line.target, lookup), lookup);
+    case 'emotedByPeer':
+      return line.targetIsYou ? emoteAtYou(line.emoteId, line.name, lookup) : peerEmote(line.emoteId, line.name, emoteTargetName(line.target, lookup), lookup);
     case 'adminBroadcast':
       return lookup('Broadcast message: %@', line.message);
     case 'connectionLost':
@@ -41,7 +45,13 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
     case 'errorCode':
       return lookup('Error %@ occurred.', line.code);
     case 'unknownCommand':
-      return lookup('%@ is not a command. Write /w to whisper or /y to yell.', line.command);
+      return line.finger
+        ? lookup('%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes.', line.command)
+        : lookup('%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.', line.command);
+    case 'emoteList':
+      return line.finger
+        ? lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.')
+        : lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.');
     case 'speakingTooFast':
       return lookup("You're speaking too fast.");
     case 'joined':
@@ -157,6 +167,72 @@ function renderShareAnswer({ name, questId, outcome }: ShareAnswerLine, lookup: 
 /** A quest's title in the lookup's locale: a bounty's names the land it is set in. */
 function questName(questId: QuestOrBountyId, lookup: Lookup): string {
   return isQuestId(questId) ? lookup(quest(questId).labelKey) : bountyTitleIn(bountyIdParts(questId)!.land, lookup);
+}
+
+/**
+ * Whom an emote was aimed at, as the line names them: a dreamer or an NPC by name, and a nightmare
+ * in its definite form. A nightmare this build does not know is named by nothing, so its line reads
+ * as one aimed at no one.
+ */
+function emoteTargetName(target: EmoteTarget | undefined, lookup: Lookup): string | undefined {
+  if (target === undefined) return undefined;
+  if ('name' in target) return target.name;
+  const key = nightmareTargetKey(target.nightmare, target.trait);
+  return key === undefined ? undefined : lookup(key);
+}
+
+/** The player's own emote, aimed at `at` or at no one. */
+function ownEmote(emoteId: Emote, at: string | undefined, lookup: Lookup): string {
+  switch (emoteId) {
+    case 'wave':
+      return at === undefined ? lookup('You wave.') : lookup('You wave at %@.', at);
+    case 'cheer':
+      return at === undefined ? lookup('You cheer.') : lookup('You cheer for %@.', at);
+    case 'sit':
+      return at === undefined ? lookup('You sit down.') : lookup('You sit down across from %@.', at);
+    case 'lie':
+      return at === undefined ? lookup('You lie down.') : lookup('You lie down across from %@.', at);
+    case 'pushups':
+      return at === undefined ? lookup('You do push-ups.') : lookup('You do push-ups in front of %@.', at);
+    case 'situps':
+      return at === undefined ? lookup('You do sit-ups.') : lookup('You do sit-ups in front of %@.', at);
+  }
+}
+
+/** Another dreamer's emote, aimed at `at` or at no one. */
+function peerEmote(emoteId: Emote, name: string, at: string | undefined, lookup: Lookup): string {
+  switch (emoteId) {
+    case 'wave':
+      return at === undefined ? lookup('%@ waves.', name) : lookup('%1$@ waves at %2$@.', name, at);
+    case 'cheer':
+      return at === undefined ? lookup('%@ cheers.', name) : lookup('%1$@ cheers for %2$@.', name, at);
+    case 'sit':
+      return at === undefined ? lookup('%@ sits down.', name) : lookup('%1$@ sits down across from %2$@.', name, at);
+    case 'lie':
+      return at === undefined ? lookup('%@ lies down.', name) : lookup('%1$@ lies down across from %2$@.', name, at);
+    case 'pushups':
+      return at === undefined ? lookup('%@ does push-ups.', name) : lookup('%1$@ does push-ups in front of %2$@.', name, at);
+    case 'situps':
+      return at === undefined ? lookup('%@ does sit-ups.', name) : lookup('%1$@ does sit-ups in front of %2$@.', name, at);
+  }
+}
+
+/** Another dreamer's emote aimed at the player. */
+function emoteAtYou(emoteId: Emote, name: string, lookup: Lookup): string {
+  switch (emoteId) {
+    case 'wave':
+      return lookup('%@ waves at you.', name);
+    case 'cheer':
+      return lookup('%@ cheers for you.', name);
+    case 'sit':
+      return lookup('%@ sits down across from you.', name);
+    case 'lie':
+      return lookup('%@ lies down across from you.', name);
+    case 'pushups':
+      return lookup('%@ does push-ups in front of you.', name);
+    case 'situps':
+      return lookup('%@ does sit-ups in front of you.', name);
+  }
 }
 
 /** A whisper and a yell keep their verb whatever the punctuation; a line said plainly takes its verb from it. */

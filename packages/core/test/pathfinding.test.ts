@@ -12,6 +12,7 @@ import { PATHFINDING, findPath, legWalkable, rasterizeWalkable, walkRasterInputs
 import type { FoundPath, PathGrid } from '../src/pathfinding.ts';
 import { sectorRect } from '../src/sector.ts';
 import type { Sector } from '../src/sector.ts';
+import { placedSeats } from '../src/seats.ts';
 import { buildWorld, resolveDoor } from '../src/world.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
@@ -92,6 +93,9 @@ describe('known routes through the committed world', () => {
     { name: 'from the Library door to the well', space: 'outdoors', from: libraryDoor.arrival, to: { x: 20.5, z: 22.5 } },
     { name: 'from the square through the north gate into the North Meadow', space: 'outdoors', from: { x: 20.5, z: 23 }, to: { x: 20, z: -10 } },
     { name: 'across the inn round its table', space: 'EdariaInn', from: { x: 6.4, z: 2 }, to: { x: 1.75, z: 7.2 } },
+    // Each of these strips lies between two chairs tucked to the long table, too narrow for any cell centre within a cell of it.
+    { name: 'out from between the north chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 5.25, z: 5.01 }, to: { x: 3.4, z: 1.6 } },
+    { name: 'out from between the south chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 5.25, z: 6.49 }, to: { x: 3.4, z: 1.6 } },
     { name: 'round the townhall', space: 'outdoors', from: { x: 31.5, z: 2 }, to: { x: 38, z: 9.5 } },
   ];
 
@@ -104,6 +108,21 @@ describe('known routes through the committed world', () => {
     expect(path.reached).toBe(true);
     expect(path.waypoints.at(-1)).toEqual(to);
     expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+  });
+
+  it("steps from between two chairs tucked to the inn's long table onto the nearer chair's entry there, though its cell centre lies in what blocks", () => {
+    const space = committed('EdariaInn');
+    const from = { x: 5.25, z: 5.01 };
+    const chair = placedSeats(space.sectors[0]!, BUNDLED).find((seat) => seat.ref.placementId === 'chair-2')!;
+    const entry = chair.entries.reduce((nearest, candidate) => (distance(candidate.point, from) < distance(nearest.point, from) ? candidate : nearest)).point;
+    expect(distance(entry, from)).toBeLessThan(0.1);
+    expect(isClear(space.collision, centreOfCell(entry), RADIUS)).toBe(false);
+
+    const path = search(space, from, entry);
+
+    expect(path.reached).toBe(true);
+    expect(path.waypoints).toEqual([entry]);
+    expect(distance(walk(space, from, path), entry)).toBeLessThan(1e-9);
   });
 
   it('crosses the border between the square and the North Meadow on cells that line up', () => {
@@ -148,9 +167,12 @@ describe('known routes through the committed world', () => {
 
 /**
  * Whether each goal is reachable, judged apart from the search: a flood fill from the start over the
- * same graph (the start to the nine cells round it, a cell to its eight neighbours, a diagonal only
- * between clear cells) with every edge judged by `legWalkable` itself rather than by the rasters,
- * inside the same window.
+ * same graph, with every edge judged by `legWalkable` itself rather than by the rasters, inside the
+ * same window. The start steps to the nine cells round it. Where none of those takes it and a raster
+ * holds its own cell, it steps to the next ring out, up to `SEED_RINGS`. A cell steps to its eight
+ * neighbours, a diagonal only between clear cells. A goal a body can stand on is reached where
+ * `legWalkable` takes a leg to it from a reachable cell within `GOAL_APPROACH` of it, or from the
+ * start once any cell is reachable. Any other goal is reached where its own cell is reachable.
  */
 class FloodFill {
   private readonly space: Space;
@@ -176,9 +198,13 @@ class FloodFill {
     };
     const startColumn = Math.floor(from.x / CELL);
     const startRow = Math.floor(from.z / CELL);
-    for (let row = startRow - 1; row <= startRow + 1; row += 1) {
-      for (let column = startColumn - 1; column <= startColumn + 1; column += 1) {
-        if (this.clearCell(column, row) && legWalkable(this.space.collision, from, cellCentre(column, row), this.space.npcs)) enter(column, row);
+    const rings = this.heldCell(startColumn, startRow) ? SEED_RINGS : 1;
+    for (let ring = 1; ring <= rings && queue.length === 0; ring += 1) {
+      for (let row = startRow - ring; row <= startRow + ring; row += 1) {
+        for (let column = startColumn - ring; column <= startColumn + ring; column += 1) {
+          if (ring > 1 && Math.max(Math.abs(row - startRow), Math.abs(column - startColumn)) < ring) continue;
+          if (this.clearCell(column, row) && legWalkable(this.space.collision, from, cellCentre(column, row), this.space.npcs)) enter(column, row);
+        }
       }
     }
     while (queue.length > 0) {
@@ -196,13 +222,19 @@ class FloodFill {
     return reachable;
   }
 
-  /** Whether the cell is one a raster holds, its centre in a sector's rect, and a body is clear there. */
+  /** Whether the cell is one a raster holds, its centre in a sector's rect. */
+  private heldCell(column: number, row: number): boolean {
+    const centre = cellCentre(column, row);
+    return this.space.sectors.some((sector) => inHalfOpen(sectorRect(sector), centre));
+  }
+
+  /** Whether the cell is one a raster holds and a body is clear there. */
   clearCell(column: number, row: number): boolean {
     const key = `${column},${row}`;
     let clear = this.clearCells.get(key);
     if (clear === undefined) {
       const centre = cellCentre(column, row);
-      clear = this.space.sectors.some((sector) => inHalfOpen(sectorRect(sector), centre)) && isClear(this.tile(centre), centre, RADIUS);
+      clear = this.heldCell(column, row) && isClear(this.tile(centre), centre, RADIUS);
       this.clearCells.set(key, clear);
     }
     return clear;
@@ -234,6 +266,12 @@ class FloodFill {
     return tile;
   }
 }
+
+/** How near the goal a reachable cell must lie for the search to try a leg from it, as `GOAL_APPROACH` in the search. */
+const GOAL_APPROACH = 1;
+
+/** How many rings of cells round the start's own the search steps out to for its first cell, where a raster holds the start's cell. */
+const SEED_RINGS = 4;
 
 const NEIGHBOURS = [
   [1, 0],
@@ -301,12 +339,14 @@ describe('the search against a flood fill over the same edge rule', () => {
       const space = committed(spaceId);
       const flood = new FloodFill(space);
       const random = seededSequence(hashString(`pathfinding ${spaceId}`));
+      // Every seat's entries start a query first, since some lie where no cell centre round them is clear, as between two chairs tucked to a table.
+      const entries = space.sectors.flatMap((sector) => placedSeats(sector, BUNDLED).flatMap((seat) => seat.entries.map(({ point }) => point)));
       let queries = 0;
       let reached = 0;
       while (queries < QUERIES_PER_SPACE) {
         const sector = space.sectors[Math.floor(random() * space.sectors.length)]!;
         const rect = sectorRect(sector);
-        const from = { x: rect.x + random() * rect.width, z: rect.z + random() * rect.depth };
+        const from = entries.shift() ?? { x: rect.x + random() * rect.width, z: rect.z + random() * rect.depth };
         if (!canStand(space.collision, from, space.npcs)) continue;
         const angle = random() * 2 * Math.PI;
         const reach = random() * Math.min(14, Math.max(rect.width, rect.depth));
@@ -320,24 +360,25 @@ describe('the search against a flood fill over the same edge rule', () => {
 
         const goal = expectedGoal(to, space.npcs, from);
         const reachable = flood.reachable(from, goal);
-        const column = Math.floor(goal.x / CELL);
-        const row = Math.floor(goal.z / CELL);
         const end = path.waypoints.at(-1) ?? from;
-        const goalCentre = reachable.get(`${column},${row}`);
+        const centres = [...reachable.values()];
+        const nearest = Math.min(distance(from, goal), ...centres.map((centre) => distance(centre, goal)));
         const outside = space.npcs.every((npc) => distance(goal, npc) >= RADIUS + PATHFINDING.bodyMargin + npc.radius - 1e-6);
-        if (goalCentre !== undefined) {
-          reached += 1;
-          expect(path.reached).toBe(true);
-          const standable = outside && legWalkable(space.collision, goalCentre, goal, space.npcs);
-          expectNear(end, standable ? goal : goalCentre);
-        } else if (path.reached) {
-          // The goal's cell is out of reach, but a leg from the cell the search ended at reaches the goal.
-          expect(outside && flood.clearCell(column, row)).toBe(true);
-          expectNear(end, goal);
+        if (outside && isClear(space.collision, goal, RADIUS)) {
+          const approaches = [...(reachable.size > 0 ? [from] : []), ...centres.filter((centre) => distance(centre, goal) <= GOAL_APPROACH)];
+          const arrives = approaches.some((approach) => legWalkable(space.collision, approach, goal, space.npcs));
+          expect(path.reached).toBe(arrives);
+          if (arrives) {
+            reached += 1;
+            expectNear(end, goal);
+          } else expect(distance(end, goal)).toBeCloseTo(nearest, 9);
         } else {
-          const nearest = Math.min(distance(from, goal), ...[...reachable.values()].map((centre) => distance(centre, goal)));
-          expect(distance(end, goal)).toBeCloseTo(nearest, 9);
-          expect(outside && flood.clearCell(column, row) && legWalkable(space.collision, end, goal, space.npcs)).toBe(false);
+          const goalCentre = reachable.get(`${Math.floor(goal.x / CELL)},${Math.floor(goal.z / CELL)}`);
+          expect(path.reached).toBe(goalCentre !== undefined);
+          if (goalCentre !== undefined) {
+            reached += 1;
+            expectNear(end, goalCentre);
+          } else expect(distance(end, goal)).toBeCloseTo(nearest, 9);
         }
       }
       expect(reached).toBeGreaterThan(0);
@@ -391,6 +432,33 @@ describe('the edge rule', () => {
     expect(path.reached).toBe(true);
     expect(path.retries).toBe(0);
     expect(path.waypoints.at(-1)).toEqual(centreOfCell(to));
+  });
+
+  it('ends a tap a body can stand on beside a wall at the tap itself, though the centre of its cell lies in the wall', () => {
+    const space = field([blocker('wall', 10.4, 5, 1, 10)]);
+    const to = { x: 10.05, z: 8.1 };
+    expect(canStand(space.collision, to, [])).toBe(true);
+    expect(isClear(space.collision, centreOfCell(to), RADIUS)).toBe(false);
+    const from = { x: 5, z: 8.1 };
+
+    const path = search(space, from, to);
+
+    expect(path.reached).toBe(true);
+    expect(path.waypoints).toEqual([to]);
+    expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+  });
+
+  it('ends a tap no body can stand on, whose cell centre lies in the wall too, at the reachable cell nearest it', () => {
+    const space = field([blocker('wall', 10.4, 5, 1, 10)]);
+    const to = { x: 10.3, z: 8.1 };
+    expect(isClear(space.collision, to, RADIUS) || isClear(space.collision, centreOfCell(to), RADIUS)).toBe(false);
+    const from = { x: 5, z: 8.1 };
+
+    const path = search(space, from, to);
+
+    expect(path.reached).toBe(false);
+    expect(path.waypoints.at(-1)).toEqual({ x: 9.875, z: 8.125 });
+    expect(distance(walk(space, from, path), { x: 9.875, z: 8.125 })).toBeLessThan(1e-9);
   });
 
   it('takes one straight leg between any two points of an open room', () => {

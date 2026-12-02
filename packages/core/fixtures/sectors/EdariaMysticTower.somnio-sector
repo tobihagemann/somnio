@@ -152,40 +152,42 @@
     {
       "id": "oval-rug-1",
       "modelId": "oval-rug",
-      "x": 2,
+      "x": 2.315,
       "z": 2.9
     },
     {
       "id": "round-table-1",
       "modelId": "round-table",
-      "x": 2,
+      "x": 2.315,
       "z": 2.9
     },
     {
       "elevation": 0.432,
       "id": "lantern-1",
       "modelId": "lantern",
-      "x": 2,
+      "x": 2.315,
       "z": 2.9
     },
     {
       "id": "stool-1",
       "modelId": "stool",
-      "x": 2,
-      "z": 2.25
+      "x": 1.625,
+      "yaw": 90,
+      "z": 2.75
     },
     {
       "id": "stool-2",
       "modelId": "stool",
-      "x": 2,
-      "z": 3.55
+      "x": 3.005,
+      "yaw": 270,
+      "z": 3.05
     },
     {
       "id": "bench-1",
       "modelId": "bench",
-      "x": 4.93,
-      "yaw": 90,
-      "z": 3.2
+      "x": 4.74,
+      "yaw": 270,
+      "z": 3.125
     },
     {
       "id": "door-1",

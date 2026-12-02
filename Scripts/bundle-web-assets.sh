@@ -211,12 +211,14 @@ for file in "${UI_FILES[@]}"; do
   fi
 done
 
-# Both checks below run on Node, verified up front rather than discovered mid-check: without it the
-# failure is a run of `node: command not found` lines against a gate that reported nothing wrong.
+# The checks and the model manifest below run on Node, verified up front rather than discovered
+# mid-check: without it the failure is a run of `node: command not found` lines against a gate that
+# reported nothing wrong.
 if ! command -v node > /dev/null 2>&1; then
   echo "ERROR: Web asset bundling: 'node' is not on PATH." >&2
   echo "       Scripts/check-audio-pack.mjs and Scripts/glb-buffer-uris.mjs verify the pack, and" >&2
-  echo "       without them it would ship unverified. Install the Node version in .nvmrc." >&2
+  echo "       without them it would ship unverified, and Scripts/model-manifest.mjs writes its" >&2
+  echo "       model manifest. Install the Node version in .nvmrc." >&2
   exit 1
 fi
 
@@ -256,6 +258,12 @@ if [[ -d "${DEST}/Models" ]]; then
     echo "ERROR: Web asset bundling: ${missing} model(s) reference a file the pack does not carry." >&2
     exit 1
   fi
+fi
+
+# The model manifest: each model's stem to a short hash of its bytes, which the client asks for each
+# model under.
+if [[ -d "${DEST}/Models" ]]; then
+  node "$(dirname "${BASH_SOURCE[0]}")/model-manifest.mjs" "${DEST}/Models"
 fi
 
 summary=()

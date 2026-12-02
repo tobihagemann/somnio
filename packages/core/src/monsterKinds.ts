@@ -309,3 +309,13 @@ export function nightmareLabelKey(kindName: string, trait: EliteTraitId | undefi
   const names: Partial<Record<MonsterKindId, string>> = eliteTrait(trait).names;
   return names[kindId] ?? kindName;
 }
+
+/**
+ * The catalog key a nightmare is named by as whom a line is aimed at, in its definite form ("the
+ * Ghost", "dem Gespenst"): one whole key per label `nightmareLabelKey` gives, since German declines
+ * the article and the adjective. `undefined` for a kind this build does not know.
+ */
+export function nightmareTargetKey(kindName: string, trait: EliteTraitId | undefined): string | undefined {
+  if (!MONSTER_KIND_IDS.some((id) => MONSTER_KINDS[id].name === kindName)) return undefined;
+  return `the ${nightmareLabelKey(kindName, trait)}`;
+}

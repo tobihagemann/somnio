@@ -4,7 +4,7 @@ import { coreCatalog, catalogViolations, lookupIn } from '../src/catalog.ts';
 import { AFFIXES } from '../src/affixes.ts';
 import { BASE_ITEMS, baseItem, isBaseItemId, itemLabelKey, newItemId, commonInstance } from '../src/items.ts';
 import { TEACHINGS, roleLabelKey } from '../src/lucidity.ts';
-import { ELITE_TRAITS, MONSTER_KINDS } from '../src/monsterKinds.ts';
+import { ELITE_TRAITS, ELITE_TRAIT_IDS, MONSTER_KINDS, nightmareTargetKey } from '../src/monsterKinds.ts';
 import { PEOPLES, peopleLabelKey } from '../src/people.ts';
 import { BOUNTY_KINDS, BOUNTY_LABEL_KEY } from '../src/bounties.ts';
 import { QUESTS, TROPHIES } from '../src/quests.ts';
@@ -204,6 +204,25 @@ const CORE_KEYS = [
   'Wheat-ear pendant',
   'Wolf',
   "Wolf's fang",
+  'the Boar',
+  'the Bogey',
+  'the Ghost',
+  'the Necromancer',
+  'the Shielded Boar',
+  'the Shielded Bogey',
+  'the Shielded Ghost',
+  'the Shielded Skeleton',
+  'the Shielded Skeleton Warrior',
+  'the Shielded Wolf',
+  'the Skeleton',
+  'the Skeleton Warrior',
+  'the Stony Boar',
+  'the Stony Bogey',
+  'the Stony Ghost',
+  'the Stony Skeleton',
+  'the Stony Skeleton Warrior',
+  'the Stony Wolf',
+  'the Wolf',
 ];
 
 describe('items', () => {
@@ -297,6 +316,8 @@ describe('core catalog', () => {
       ...Object.values(TEACHINGS).map((teaching) => teaching.labelKey),
       ...Object.values(MONSTER_KINDS).map((kind) => kind.name),
       ...Object.values(ELITE_TRAITS).flatMap((trait) => Object.values(trait.names)),
+      ...Object.values(MONSTER_KINDS).map((kind) => `the ${kind.name}`),
+      ...Object.values(ELITE_TRAITS).flatMap((trait) => Object.values(trait.names).map((name) => `the ${name}`)),
       ...Object.values(QUESTS).flatMap((quest) => [quest.labelKey, ...quest.objectives.map((objective) => objective.labelKey)]),
       BOUNTY_LABEL_KEY,
       ...Object.values(BOUNTY_KINDS).flatMap((lines) => Object.values(lines)),
@@ -306,6 +327,16 @@ describe('core catalog', () => {
     ];
     // Several entries share a key, such as the Healers' and the Mystics' Spirit deepening, the masters' hand-offs to Memor, or the hidden places the Mystics' trial says by one line.
     expect([...new Set(labels)].sort()).toEqual(CORE_KEYS);
+  });
+
+  it('names every nightmare, each elite by its trait, as whom a line is aimed at, in German in the dative', () => {
+    for (const { name } of Object.values(MONSTER_KINDS)) {
+      for (const trait of [undefined, ...ELITE_TRAIT_IDS]) {
+        const key = nightmareTargetKey(name, trait);
+        expect(key === undefined ? undefined : coreCatalog.de[key], `${name} ${trait ?? ''}`).toMatch(/^dem /);
+      }
+    }
+    expect(nightmareTargetKey('Stony Ghost', undefined)).toBeUndefined();
   });
 });
 

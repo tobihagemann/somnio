@@ -66,9 +66,9 @@
     {
       "id": "bench-1",
       "modelId": "bench",
-      "x": 0.19,
+      "x": 0.375,
       "yaw": 90,
-      "z": 2.95
+      "z": 3.625
     },
     {
       "elevation": 0.7,
@@ -127,9 +127,9 @@
     {
       "id": "chest-1",
       "modelId": "chest",
-      "x": 0.31,
-      "yaw": 90,
-      "z": 4
+      "x": 4.81,
+      "yaw": 270,
+      "z": 3.4
     },
     {
       "id": "crate-stack-1",

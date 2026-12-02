@@ -121,7 +121,7 @@ describe('gameplay end to end', () => {
     const listener = await joinFreshPlayer(server.url, 'peer-a');
     const mover = await joinFreshPlayer(server.url, 'peer-b');
     const target = stepFrom(selfPosition(mover));
-    mover.client.send(frame({ tag: 'move', payload: { ...target, facing: headingFromCardinal('east'), gait: 'walk' } }));
+    mover.client.send(frame({ tag: 'move', payload: { ...target, facing: headingFromCardinal('east'), gait: 'walk', placementRevision: 0 } }));
     const { target: observed } = await listener.client.until('moves');
     expect(observed).toEqual({ tag: 'moves', payload: { moves: [{ id: mover.entityId, ...target, facing: headingFromCardinal('east'), gait: 'walk' }] } });
     // Nothing the mover received since its join is its own move echoed back, or a correction.
@@ -176,7 +176,7 @@ describe('gameplay end to end', () => {
     expect(doorContains(townhallDoor, start, SOMNIO_CONSTANTS.doorUseSlack)).toBe(false);
     const cheat = await joinFreshPlayerAt(server, 'cheat', { space: OUTDOOR_SPACE_ID, position: start });
     expect(selfPosition(cheat)).toEqual(start);
-    cheat.client.send(frame({ tag: 'move', payload: { ...target, facing: 0, gait: 'run' } }));
+    cheat.client.send(frame({ tag: 'move', payload: { ...target, facing: 0, gait: 'run', placementRevision: 0 } }));
     cheat.client.send(frame({ tag: 'useDoor', payload: { sector: 'EdariaSquare', doorId: 'to-edarialibrary' } }));
     // Nightmares moving in the Autumn Wood next door are in view too, so only the answers to the two requests are read.
     const answers = (await drainFrames(cheat.client)).filter((message) => message.tag === 'correction' || message.tag === 'doorRefused');

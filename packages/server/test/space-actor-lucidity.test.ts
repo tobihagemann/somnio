@@ -160,7 +160,10 @@ function walkStraight(world: Town, entityId: string, to: Point): void {
     if (away === 0) return;
     const stride = Math.min(1, 5 / away);
     world.clock.ms += 2000;
-    world.space.handleMove({ x: from.x + (to.x - from.x) * stride, z: from.z + (to.z - from.z) * stride, facing: 0, gait: 'jog' }, entityId);
+    world.space.handleMove(
+      { x: from.x + (to.x - from.x) * stride, z: from.z + (to.z - from.z) * stride, facing: 0, gait: 'jog', placementRevision: 0 },
+      entityId,
+    );
   }
   throw new Error(`could not walk to (${to.x}, ${to.z})`);
 }
@@ -646,7 +649,7 @@ describe('a quest', () => {
     });
     expect(progressOf(space, alice.entityId, 'newcomer-errand')).toEqual([1, 1, 1, 1, 0]);
     clock.ms += 2000;
-    space.handleMove({ ...arrival, facing: 180, gait: 'jog' }, alice.entityId);
+    space.handleMove({ ...arrival, facing: 180, gait: 'jog', placementRevision: 0 }, alice.entityId);
     expect(characterOf(space, alice.entityId).position).toEqual(arrival);
     expect(progressOf(space, alice.entityId, 'newcomer-errand')).toEqual([1, 1, 1, 1, 1]);
   });

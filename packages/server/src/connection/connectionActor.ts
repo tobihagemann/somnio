@@ -11,6 +11,7 @@ import {
   handleBuy,
   handleBuyBack,
   handleDropItem,
+  handleEmote,
   handleEngage,
   handleInteract,
   handleEquip,
@@ -20,8 +21,12 @@ import {
   handleSay,
   handleSell,
   handleShareQuest,
+  handleSheathe,
+  handleStand,
   handleStudy,
+  handleTakeSeat,
   handleTarget,
+  handleTurn,
   handleTurnInQuest,
   handleUnequip,
   handleUseAbility,
@@ -335,6 +340,11 @@ export class ConnectionActor {
         case 'deleteCharacter':
         case 'move':
         case 'clientSay':
+        case 'emote':
+        case 'stand':
+        case 'sheathe':
+        case 'takeSeat':
+        case 'turn':
         case 'equip':
         case 'unequip':
         case 'moveItem':
@@ -382,6 +392,8 @@ export class ConnectionActor {
         case 'bountiesRanOut':
         case 'condition':
         case 'outfit':
+        case 'posture':
+        case 'emoted':
         case 'vitals':
         case 'effects':
         case 'blow':
@@ -423,6 +435,11 @@ export class ConnectionActor {
         case 'redeemSession':
         case 'move':
         case 'clientSay':
+        case 'emote':
+        case 'stand':
+        case 'sheathe':
+        case 'takeSeat':
+        case 'turn':
         case 'equip':
         case 'unequip':
         case 'moveItem':
@@ -468,6 +485,8 @@ export class ConnectionActor {
         case 'bountiesRanOut':
         case 'condition':
         case 'outfit':
+        case 'posture':
+        case 'emoted':
         case 'vitals':
         case 'effects':
         case 'blow':
@@ -493,6 +512,21 @@ export class ConnectionActor {
         return { kind: 'keepOpen' };
       case 'clientSay':
         handleSay(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'emote':
+        handleEmote(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'stand':
+        handleStand(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'sheathe':
+        handleSheathe(state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'takeSeat':
+        handleTakeSeat(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'turn':
+        handleTurn(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       case 'equip':
         handleEquip(message.payload, state.entityId, state.spaceId, this.dependencies);
@@ -591,6 +625,8 @@ export class ConnectionActor {
       case 'bountiesRanOut':
       case 'condition':
       case 'outfit':
+      case 'posture':
+      case 'emoted':
       case 'vitals':
       case 'effects':
       case 'blow':

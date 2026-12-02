@@ -1,6 +1,6 @@
 import type { Door, Locale, Service } from '@somnio/protocol';
 import { NO_LUCIDITY, NO_QUESTS, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal } from '@somnio/core';
-import type { Character, DialogStep, Inventory, MonsterSpawn, Point, Sector, SectorNPC } from '@somnio/core';
+import type { Character, DialogStep, Inventory, ModelRegistry, MonsterSpawn, ObjectModelRule, Point, Sector, SectorNPC } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../../core/test/support/worldFixture.ts';
 import { ConnectionOutbox } from '../../src/connection/outbox.ts';
@@ -26,15 +26,70 @@ export function makeSectorLine(overrides: { west?: Partial<Sector>; middle?: Par
 }
 
 /**
- * The served world over `sectors` and the test registry. Every world needs the starter sector, so
- * one is added (a 10 x 10 m interior with its spawn in the middle) unless `sectors` brings its own.
+ * The served world over `sectors` and `registry`, the test registry unless given. Every world needs
+ * the starter sector, so one is added (a 10 x 10 m interior with its spawn in the middle) unless
+ * `sectors` brings its own.
  */
-export function makeWorld(sectors: readonly Sector[] = []): LoadedWorld {
+export function makeWorld(sectors: readonly Sector[] = [], registry: ModelRegistry = TEST_REGISTRY): LoadedWorld {
   const all = sectors.some((sector) => sector.name === STARTER_SECTOR)
     ? sectors
     : [...sectors, interiorSector(STARTER_SECTOR, { spawn: { x: 5, z: 5, facing: headingFromCardinal('south') } })];
-  return loadWorld(new Map(all.map((sector) => [sector.name, sector])), TEST_REGISTRY);
+  return loadWorld(new Map(all.map((sector) => [sector.name, sector])), registry);
 }
+
+const prop = (stem: string) => ({ stem, expectedClips: [] });
+
+/**
+ * The test registry with four seats, each looking south at yaw 0. A chair has one place, closed
+ * behind and never turning. A stool has one, open all round and turning every way. A bench has two,
+ * open all round, each turning to its own end and to the back. These three block as their footprints
+ * do. A cushion has one place, open all round, never turning, and blocking nothing.
+ */
+export const SEATED_REGISTRY: ModelRegistry = {
+  ...TEST_REGISTRY,
+  objectModels: [
+    ...TEST_REGISTRY.objectModels,
+    {
+      id: 'chair',
+      model: prop('Chair'),
+      footprint: { width: 0.4, depth: 0.4 },
+      colliders: [{ x: -0.2, z: -0.2, width: 0.4, depth: 0.4 }],
+      walkSurfaces: [],
+      doors: [],
+      seats: [{ x: 0, z: 0.05, y: 0.2, facing: 0, open: ['front', 'left', 'right'], turns: [] }],
+    },
+    {
+      id: 'stool',
+      model: prop('Stool'),
+      footprint: { width: 0.3, depth: 0.3 },
+      colliders: [{ x: -0.15, z: -0.15, width: 0.3, depth: 0.3 }],
+      walkSurfaces: [],
+      doors: [],
+      seats: [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['front', 'back', 'left', 'right'], turns: [1, 2, 3] }],
+    },
+    {
+      id: 'bench',
+      model: prop('Bench'),
+      footprint: { width: 0.8, depth: 0.4 },
+      colliders: [{ x: -0.4, z: -0.2, width: 0.8, depth: 0.4 }],
+      walkSurfaces: [],
+      doors: [],
+      seats: [
+        { x: -0.2, z: 0, y: 0.2, facing: 0, open: ['front', 'back', 'left', 'right'], turns: [2, 3] },
+        { x: 0.2, z: 0, y: 0.2, facing: 0, open: ['front', 'back', 'left', 'right'], turns: [1, 2] },
+      ],
+    },
+    {
+      id: 'cushion',
+      model: prop('Cushion'),
+      footprint: { width: 0.4, depth: 0.4 },
+      colliders: [],
+      walkSurfaces: [],
+      doors: [],
+      seats: [{ x: 0, z: 0, y: 0.1, facing: 0, open: ['front', 'back', 'left', 'right'], turns: [] }],
+    },
+  ] satisfies ObjectModelRule[],
+};
 
 /**
  * A door on a `door` placement of its own at `at`, opening north: its trigger is the 0.58 m of

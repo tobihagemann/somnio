@@ -12,6 +12,7 @@ import {
   EDGE_TOLERANCE,
   MONSTER_KINDS,
   MONSTER_KIND_IDS,
+  angularDistance,
   clamp,
   closestOnRect,
   closestOnSegment,
@@ -19,22 +20,30 @@ import {
   distanceToRect,
   fixtureCarrierId,
   groundHeightAt,
+  heading,
   headingRadians,
   hourOfDay,
   itemLabelKey,
+  looksAround,
   modelToWorld,
   neighbourSectors,
   nightmareLabelKey,
   objectModel,
   paddedRasterRect,
   peopleScale,
+  placementElevation,
   rectContains,
   relativeDirection,
   resolveDoor,
+  samePlacement,
+  reposed,
+  sameSeat,
   sectorAt,
   sectorOrigin,
   sectorRect,
+  seatOf,
   trophyLabelKey,
+  turnedFacing,
   wardrobeRow,
   wornStem,
   worldSecondsAt,
@@ -51,6 +60,7 @@ import type {
   ModelRegistry,
   MonsterKindId,
   People,
+  PlacedSeat,
   Point,
   QuestMarker,
   Rect,
@@ -60,9 +70,10 @@ import type {
   WardrobeRow,
   WorldClockReading,
 } from '@somnio/core';
-import { CONDITIONS, HANDS, sameOutfit } from '@somnio/protocol';
+import { CONDITIONS, HANDS, POSES, sameOutfit } from '@somnio/protocol';
 import type {
   Condition,
+  Emote,
   EquipSlot,
   Gait,
   Hand,
@@ -70,13 +81,41 @@ import type {
   Outfit,
   OutfitPiece,
   Placement,
+  Pose,
+  Posture,
+  SeatRef,
   SectorView,
   SensedBearingMessage,
   TelegraphMessage,
   ThrownFromMessage,
 } from '@somnio/protocol';
 import { t } from '@/i18n';
-import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA, MOTION_GRACE_WINDOW, movementPose, resolveClipName, resolveOneShotClipName } from './animation';
+import {
+  BODY_TURN_SECONDS,
+  CLIP_TRANSITION_DURATION,
+  DRAW_CLIP,
+  DRAW_CONTACT_SECONDS,
+  HEAD_LOOK,
+  LYING_LIFT,
+  MAX_TICK_DELTA,
+  MOTION_GRACE_WINDOW,
+  POSE_CHANGE_SECONDS,
+  POSE_CLIPS,
+  POSE_CUT_SECONDS,
+  POSE_RELEASE_SECONDS,
+  POSE_TRAVEL,
+  SEATED_CLIP,
+  SEAT_SHUFFLE_CLIPS,
+  SEAT_SHUFFLE_TRAVEL,
+  SEAT_SLIDE_SECONDS,
+  SHEATHE_BONES,
+  SHEATHE_CLIP,
+  SHEATHE_CONTACT_SECONDS,
+  movementPose,
+  resolveClipName,
+  resolveOneShotClipName,
+  turnsOver,
+} from './animation';
 import type { AnimationPose, OneShot } from './animation';
 import { ORTHO_RIG, applyFrustum, cameraPosition, clampedScale, frustumBounds, scaleForZoomFactor } from './cameraRig';
 import {
@@ -125,7 +164,7 @@ import {
   speechBubbleFrameSize,
 } from './overlayArt';
 import type { RasterArt } from './overlayArt';
-import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT, easedHeight, placeholderFootprint, placementElevation } from './placement';
+import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT, easedHeight, placeholderFootprint } from './placement';
 import { PROP_LIGHT_COLOR, PROP_LIGHT_DECAY, PROP_LIGHT_DISTANCE, PROP_LIGHT_POOL_SIZE, PROP_LIGHT_PRESETS, flameFlicker, flamePhase } from './propLights';
 import { SKINNED_DEPTH_MATERIAL, prototypeMeshesOf } from './modelAssets';
 import type { ModelAssets, PrototypeMesh } from './modelAssets';
@@ -152,6 +191,8 @@ interface EntityRenderState {
   /** Carries the yaw and the swappable model, so a post-prewarm swap never moves the overlays. */
   modelHolder: THREE.Object3D;
   mixer: THREE.AnimationMixer | undefined;
+  /** How the body's clips and its upper-body layers weigh, which the scene keeps rather than three's fades (`blendTo`). */
+  clips: BodyClips;
   action: THREE.AnimationAction | undefined;
   kind: ClientEntity['kind'];
   characterModelId: string;
@@ -163,8 +204,10 @@ interface EntityRenderState {
   radius: number;
   facing: Heading;
   gait: Gait;
-  /** Where the entity stands on the ground plane; the node's height eases after it. */
+  /** Where the entity stands on the ground plane; the node is drawn there, moved by its pose. */
   position: Point;
+  /** The ground height under the entity as drawn, easing after the ground it stands on; the node stands its pose's lift above it. */
+  drawnGround: number;
   travelHeading: Heading | undefined;
   currentYaw: number;
   lastMotionTime: number;
@@ -180,6 +223,12 @@ interface EntityRenderState {
   bodyReach: number;
   /** The model's head bone, which a fallen body's head is followed down by; `undefined` for a model without one. */
   headBone: THREE.Object3D | undefined;
+  /** The model's chest bone, which takes a share of a sitter's head turn; `undefined` for a model without one. */
+  chestBone: THREE.Object3D | undefined;
+  /** How far a sitter's head is turned from their body, in radians, easing toward the way they look (`turnHead`). */
+  headLook: number;
+  /** The turn the last frame laid over each bone of the head's turn, taken back before the clips move on. */
+  headTurns: { bone: THREE.Object3D; turn: THREE.Quaternion }[];
   /** The bones that brush grass: the feet and toes on the ground, and the lower legs wading through it. */
   grassBones: { bone: THREE.Object3D; foot: boolean }[];
   /** How far above the node the head bone stands in the idle pose; always positive where `headBone` is set. */
@@ -196,6 +245,11 @@ interface EntityRenderState {
   namePlaque: THREE.Object3D | undefined;
   /** The plaque's own mesh, which carries its draw order. */
   namePlaquePlate: THREE.Mesh | undefined;
+  /**
+   * The movement pose the body's own clips rise into, or the one last asked for where the model has
+   * no clip for it, and `undefined` while they rise into any other clip. Only `fadeTo` and `cutTo` change what rises, and each sets it, so `applyPose` never takes a
+   * pose for drawn while another clip rises in its place.
+   */
   pose: AnimationPose | undefined;
   condition: Condition;
   /** A clip playing once over the looping pose; `held` keeps its last frame until the entity stands again. */
@@ -206,12 +260,89 @@ interface EntityRenderState {
   outfit: Outfit | undefined;
   heldProps: Partial<Record<Hand, THREE.Object3D>>;
   /**
+   * `SHEATHE_CLIP` or `DRAW_CLIP` layered over the upper body while it plays, forward, or backward
+   * toward its start where the hands asked for changed back before its contact (`turnHands`).
+   */
+  sheathing: THREE.AnimationAction | undefined;
+  /** A wave or a cheer under way, with what the hands hold put away first where it was drawn, and drawn again after (`gesture`). */
+  emoteSequence: EmoteSequence | undefined;
+  /** How a dreamer's body stands, as the last frame said; `undefined` standing with drawn hands. */
+  posture: Posture | undefined;
+  /** The pose the body is drawn in, and how far along it; `undefined` while it is drawn standing. */
+  posing: Posing | undefined;
+  /** Where the pose draws the body across the ground and how far up off it, easing toward where the pose puts it (`postureShiftTarget`). Named apart from `pose`, the looping clip. */
+  postureShift: PostureShift;
+  /** The way the body was drawn facing as its pose or its turn last changed, and how it eases from there to the way it is drawn facing now (`turnBody`). */
+  bodyTurn: BodyTurn | undefined;
+  /**
    * The one mesh a dreamer's body is drawn as, under its model, the parts it was joined from, the
    * ranges of its vertices the head wears, and how far that stands above the head, in metres, once
    * measured (`WorldScene.headRise`); `undefined` while the model's own meshes draw it.
    */
   dressed:
     { mesh: THREE.SkinnedMesh; parts: readonly PreparedPiece[]; onHead: readonly [start: number, end: number][]; headRise: number | undefined } | undefined;
+}
+
+/**
+ * Where a pose draws a body: the point across the ground its hips come over, in the space's
+ * coordinates, how far ahead of that point the root stands along the way the body is drawn facing,
+ * and how far up off the ground, in metres. The point is held in the space rather than off the
+ * body's position, so the server moving the position onto a seat or off it never makes the body
+ * drawn jump. The root is set off the point along the body's drawn way, so the body turns about its
+ * hips.
+ */
+interface ShiftValue {
+  x: number;
+  z: number;
+  ahead: number;
+  lift: number;
+}
+
+/**
+ * A posture shift easing from where the body was drawn as its target last changed toward where the
+ * pose puts it, between the shares of its time `window` names. One that rides a clip,
+ * a way down, a way up, a shuffle, or a fall, runs on that clip's own time, so it resumes with the clip
+ * and ends no later than it does, and holds while a hit-pause holds the clip. Any other runs over
+ * `seconds` of the scene's clock from `startsAt`.
+ */
+type PostureShift = { from: ShiftValue; window: readonly [number, number] } & (
+  { clip: THREE.AnimationAction } | { clip?: undefined; startsAt: number; seconds: number }
+);
+
+/**
+ * A body easing round from the way it was drawn facing, `from`, over `seconds` of the scene's clock
+ * from `startsAt`, by `delta` degrees to the way it was to face as it began, and by however far that
+ * way has moved since, setting out at the `spin` it was turning at then, in degrees a second.
+ */
+interface BodyTurn {
+  from: Heading;
+  delta: number;
+  spin: number;
+  startsAt: number;
+  seconds: number;
+}
+
+/**
+ * A pose being drawn: the seat a seated one sits on, the way the body sits facing before its turn
+ * (a seat's, or the way a floor sitter sat down facing), and the quarter turns from it. Its way down,
+ * a shuffle, and its way up each play a clip once. Held, it plays a loop, and released, it fades into
+ * standing until `endsAt`. A body that stands up, by its way up or its release, only to turn over into the
+ * posture's pose, face-up to face-down or back (`turnsOver` in `animation.ts`), takes that pose once
+ * it stands (`overturning`).
+ */
+type Posing = { pose: Pose; seat: PlacedSeat | undefined; way: Heading | undefined; turn: number } & (
+  | { phase: 'down' | 'idle' | 'shuffle'; action: THREE.AnimationAction }
+  | { phase: 'standUp'; action: THREE.AnimationAction; overturning: boolean }
+  | { phase: 'release'; endsAt: number; overturning: boolean }
+);
+
+/** An emote that plays once over the body. */
+type Gesture = Extract<Emote, 'wave' | 'cheer'>;
+
+/** A gesture under way: the hands put away before it plays where they held something drawn, then the gesture before they are drawn again. */
+interface EmoteSequence {
+  emote: Gesture;
+  phase: 'sheathe' | 'gesture';
 }
 
 /** A body waiting to be dressed in what it wore as it was queued (`WorldScene.dressBody`). */
@@ -233,6 +364,7 @@ interface DressingStep {
 interface DepartingBody {
   node: THREE.Object3D;
   mixer: THREE.AnimationMixer | undefined;
+  clips: BodyClips;
   startedAt: number;
   seconds: number;
   /** Takes it `k` of the way out: 0 as it was, 1 gone. */
@@ -280,6 +412,7 @@ export type PressTarget =
   | { kind: 'loot'; lootId: string }
   | { kind: 'entity'; entityId: string }
   | { kind: 'fixture'; carrierId: string }
+  | { kind: 'seat'; seat: SeatRef }
   | { kind: 'door'; sector: string; doorId: string }
   | { kind: 'ground'; point: Point };
 
@@ -344,6 +477,8 @@ interface DrawnSector {
   /** The view's placements built so far, in record order. Those past them wait to be built. */
   placements: PlacedModel[];
   fixtures: DrawnFixture[];
+  /** Its placements of a model with places to sit, as built. */
+  seats: DrawnSeat[];
   /** How far a sector queued to be built can show, in the space; `undefined` for one built at once. */
   extent: SectorExtent | undefined;
 }
@@ -383,6 +518,12 @@ interface DrawnFixture {
   carrierId: string;
   node: THREE.Object3D;
   anchor: THREE.Object3D;
+}
+
+/** A placement of a model with places to sit, as drawn, which a press picks a place of. */
+interface DrawnSeat {
+  placementId: string;
+  node: THREE.Object3D;
 }
 
 /**
@@ -658,6 +799,8 @@ export class WorldScene implements WorldRenderSurface {
   /** The clock the wind sways the grass by. */
   private readonly wind = { value: 0 };
   private readonly entityStates = new Map<string, EntityRenderState>();
+  /** By each model's `SHEATHE_CLIP` and `DRAW_CLIP`, the clip cut to the upper body that plays it (`upperBodyLayer`), made once per model, since every body of a model shares its clips. */
+  private readonly upperBodyLayers = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
   /** Every image a dressed body draws, a layer each, kept for the scene's life. */
   private readonly wardrobeTextures = new WardrobeTextures();
   /** The one material every dressed body draws with, never disposed. */
@@ -707,6 +850,8 @@ export class WorldScene implements WorldRenderSurface {
   private pressMarkers: PressMarker[] = [];
   private readonly raycaster = new THREE.Raycaster();
   private ground: (() => SpaceCollision) | undefined;
+  /** The places to sit on in the space entered, which a seated body is drawn on and a press picks; none before a space is entered. */
+  private seats: () => readonly PlacedSeat[] = () => [];
   /** The world clock as last told, and when; `undefined` holds the light at noon. */
   private clock: WorldClockReading | undefined;
   /** The floor of the room being built, which a voice from its door is shown just beyond; `undefined` outdoors. */
@@ -742,11 +887,11 @@ export class WorldScene implements WorldRenderSurface {
   private readonly loot: LootMarkers;
   private readonly auras: EliteAuras;
   private readonly questMarkers: QuestMarkers;
-  /** The plates that say a refusal over its drop or at its doorway. They hang on the scene and go with each new space. */
+  /** The plates that say a refusal where the player looks (`RefusalPlates`). They hang on the scene and go with each new space. */
   private readonly refusals: RefusalPlates;
   /** The mark each carrier of a quest shows the player, an NPC or a fixture by its carrier id, as the session last said. */
   private questMarkerOf: ReadonlyMap<string, QuestMarker> = new Map();
-  /** Scratch for measuring a fixture's model as drawn. */
+  /** Scratch for measuring a fixture's or a seat's model as drawn. */
   private readonly fixtureBounds = new THREE.Box3();
   /** Where the screen shake puts the camera off where the rig placed it. */
   private readonly shake = new THREE.Vector3();
@@ -966,6 +1111,7 @@ export class WorldScene implements WorldRenderSurface {
   enterSpace(world: ClientWorld): void {
     this.startSpace(true);
     this.ground = () => world.collision;
+    this.seats = () => world.seats;
   }
 
   private startSpace(hold: boolean): void {
@@ -1075,6 +1221,7 @@ export class WorldScene implements WorldRenderSurface {
       group,
       placements: [],
       fixtures: [],
+      seats: [],
       extent: queued ? this.sectorExtent(sector) : undefined,
     };
     this.sectors.set(sector.name, drawn);
@@ -1397,7 +1544,7 @@ export class WorldScene implements WorldRenderSurface {
       for (const hand of HANDS) {
         const prop = state.heldProps[hand];
         const baseId = heldBase(state.outfit, hand);
-        if (prop === undefined || baseId === undefined) continue;
+        if (prop?.visible !== true || baseId === undefined) continue;
         const contact = grassContact(prop, measuredReach(this.heldReaches, baseId, prop));
         if (contact !== undefined) contacts.push(contact);
       }
@@ -1427,6 +1574,7 @@ export class WorldScene implements WorldRenderSurface {
         jolt,
         modelHolder,
         mixer: undefined,
+        clips: bodyClipLayers(),
         action: undefined,
         kind: entity.kind,
         characterModelId: entity.characterModelId,
@@ -1437,6 +1585,7 @@ export class WorldScene implements WorldRenderSurface {
         facing: entity.facing,
         gait: entity.gait,
         position: entity.position,
+        drawnGround: this.groundHeight(entity.position),
         travelHeading: undefined,
         currentYaw: headingRadians(entity.facing),
         lastMotionTime: Number.NEGATIVE_INFINITY,
@@ -1445,6 +1594,9 @@ export class WorldScene implements WorldRenderSurface {
         headHeight: 0,
         bodyReach: 0,
         headBone: undefined,
+        chestBone: undefined,
+        headLook: 0,
+        headTurns: [],
         grassBones: [],
         headBoneRest: 0,
         headBoneUp: new THREE.Vector3(0, 1, 0),
@@ -1457,6 +1609,12 @@ export class WorldScene implements WorldRenderSurface {
         fallsAt: undefined,
         outfit: entity.outfit,
         heldProps: {},
+        sheathing: undefined,
+        emoteSequence: undefined,
+        posture: entity.posture,
+        posing: undefined,
+        postureShift: STILL,
+        bodyTurn: undefined,
         dressed: undefined,
       };
       this.entityStates.set(entity.id, state);
@@ -1486,6 +1644,7 @@ export class WorldScene implements WorldRenderSurface {
     this.questMarkers.show(entity.id, state.node, this.questMarkerOf.get(entity.id));
     if (state.condition !== entity.condition) this.updateCondition(entity.id, entity.condition);
     this.updateOutfit(entity.id, entity.outfit);
+    this.updatePosture(entity.id, entity.posture);
 
     state.facing = entity.facing;
     state.gait = entity.gait;
@@ -1494,7 +1653,8 @@ export class WorldScene implements WorldRenderSurface {
       state.position = entity.position;
     }
     // A placement stands at its ground height at once; only later steps are eased.
-    state.node.position.set(entity.position.x, this.groundHeight(entity.position), entity.position.z);
+    state.drawnGround = this.groundHeight(entity.position);
+    this.placeNode(state);
     state.modelHolder.rotation.y = state.currentYaw;
 
     if (entity.kind === 'player') {
@@ -1517,8 +1677,7 @@ export class WorldScene implements WorldRenderSurface {
     // Only overwrite on a real travel step: a stationary tick passes `undefined` so the last
     // direction persists across the grace window and the clip does not drop mid-glide.
     if (travel !== undefined) state.travelHeading = travel;
-    state.node.position.x = position.x;
-    state.node.position.z = position.z;
+    this.placeNode(state);
     if (entityId === this.cameraFollowId) this.focusCamera(state.node.position);
   }
 
@@ -1566,6 +1725,49 @@ export class WorldScene implements WorldRenderSurface {
     if (handsChanged) this.hangHeldProps(state);
     if (wornChanged) this.dressBody(state);
     this.refreshPortraitLayers(entityId, state);
+  }
+
+  /**
+   * A change of pose or seat takes the body into it or out of it (`takePose`), a change of the hands
+   * alone puts them away or draws them again (`sheatheHands`), and a change of a sitter's turn alone
+   * eases the body round from where it is drawn facing (`turnBody`).
+   */
+  updatePosture(entityId: string, posture: Posture | undefined): void {
+    const state = this.entityStates.get(entityId);
+    if (state === undefined) return;
+    const previous = state.posture;
+    state.posture = posture;
+    if ((previous?.sheathed === true) !== (posture?.sheathed === true)) this.sheatheHands(state, posture?.sheathed === true);
+    this.showHands(state);
+    if (!reposed(previous, posture)) {
+      const posing = state.posing;
+      const turn = posture?.turn ?? 0;
+      if (posing === undefined || posing.phase === 'standUp' || posing.phase === 'release' || posing.turn === turn) return;
+      posing.turn = turn;
+      this.turnBody(state, BODY_TURN_SECONDS);
+      return;
+    }
+    this.takePose(state, posture);
+  }
+
+  drawnPosed(entityId: string): boolean {
+    const state = this.entityStates.get(entityId);
+    return state !== undefined && (state.posture?.pose !== undefined || state.posing !== undefined);
+  }
+
+  gesturing(entityId: string): boolean {
+    return this.entityStates.get(entityId)?.emoteSequence !== undefined;
+  }
+
+  /**
+   * A wave or a cheer plays once over the body, cutting a way up out of a pose, with the hands put
+   * away first and drawn again after where they hold something drawn (`gesture`). A stalled tab plays
+   * neither.
+   */
+  showEmote(entityId: string, emoteId: Emote): void {
+    const state = this.entityStates.get(entityId);
+    if (state === undefined || this.effects.stalled(this.now())) return;
+    if (emoteId === 'wave' || emoteId === 'cheer') this.gesture(state, emoteId);
   }
 
   /**
@@ -1651,16 +1853,23 @@ export class WorldScene implements WorldRenderSurface {
    * plays the throw cut short so it lets go within `THROW_WINDUP_SECONDS`, or bursting from the body
    * of the nightmare that stood there as the blow that drove it off lands (`burstIn`). An item that
    * leaves a hand drawn holding it is handed to the throw: it stays on the hand through the wind-up,
-   * whatever the hands are shown holding meanwhile, and goes from it as the drop flies.
+   * whatever the hands are shown holding meanwhile, and goes from it as the drop flies. A hand drawn
+   * empty, sheathed or posed as the drop comes, stays empty, though the throw ends the pose: the
+   * item shows only once it leaves the hand.
    */
   private throwFrom(from: ThrownFromMessage, baseId: string | undefined): LootThrow {
     const thrower = from.entityId === undefined ? undefined : this.entityStates.get(from.entityId);
+    const drawnEmpty = thrower !== undefined && this.handsHidden(thrower);
     const clip = thrower === undefined ? undefined : this.playOneShot(thrower, 'throw', THROW_WINDUP_SECONDS);
     const hand = thrower?.modelHolder.getObjectByName(HAND_BONES[from.hand ?? 'mainHand']);
     const nightmare = from.entityId === undefined;
     const ground = new THREE.Vector3(from.x, this.groundHeight(from) + (nightmare ? BURST_FROM_HEIGHT : THROWN_FROM_HEIGHT), from.z);
-    const prop =
-      thrower === undefined || from.hand === undefined || baseId === undefined || this.reducedMotion ? undefined : this.handOver(thrower, from.hand, baseId);
+    const taken =
+      thrower === undefined || from.hand === undefined || baseId === undefined || (this.reducedMotion && !drawnEmpty)
+        ? undefined
+        : this.handOver(thrower, from.hand, baseId);
+    if (drawnEmpty) taken?.removeFromParent();
+    const prop = drawnEmpty ? undefined : taken;
     return {
       releaseIn: nightmare ? this.burstIn(from) : Math.min(strikeDelay(clip), THROW_WINDUP_SECONDS),
       from: () => hand?.getWorldPosition(new THREE.Vector3()) ?? ground,
@@ -1698,8 +1907,10 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * A full bag's plate stands `REFUSAL_PLATE.gap` up the screen from the top of the drop's model as
-   * drawn, and a shut door's at its doorway's top (`doorwayTop`). A drop not drawn, or a door of no
-   * drawn sector, shows none.
+   * drawn, a shut door's at its doorway's top (`doorwayTop`), a taken place's `REFUSAL_PLATE.gap`
+   * over the top of its seat's model, at the place's point, and a pose with no room that gap over the
+   * top of the body's head as drawn (`headPoint`). A drop not drawn, a door or a seat of no drawn
+   * sector, or a body not drawn shows none.
    */
   showRefusal(refusal: Refusal): void {
     switch (refusal.kind) {
@@ -1711,6 +1922,21 @@ export class WorldScene implements WorldRenderSurface {
       case 'doorClosed': {
         const door = this.drawnDoor(refusal.sector, refusal.doorId);
         if (door !== undefined) this.refusals.show(refusal.kind, this.doorwayTop(door.doorway), this.now());
+        return;
+      }
+      case 'seatTaken': {
+        const seat = this.seatOf(refusal.seat);
+        const node = this.sectors.get(refusal.seat.sector)?.seats.find(({ placementId }) => placementId === refusal.seat.placementId)?.node;
+        if (seat === undefined || node === undefined) return;
+        const top = this.fixtureBounds.setFromObject(node).max.y;
+        this.refusals.show(refusal.kind, new THREE.Vector3(seat.point.x, top + REFUSAL_PLATE.gap, seat.point.z), this.now());
+        return;
+      }
+      case 'noRoom': {
+        const state = this.entityStates.get(refusal.entityId);
+        if (state === undefined) return;
+        const top = this.headPoint(state);
+        this.refusals.show(refusal.kind, top.setY(top.y + REFUSAL_PLATE.gap), this.now());
         return;
       }
     }
@@ -1911,10 +2137,10 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * What a press at a point of the viewport, in normalized device coordinates, lands on: a drop's
-   * name first, then another body, a drop's model, a fixture's model, a door, and the ground. A body is
-   * picked up to its feet, so it covers a drop's model under it, and the name under the model is
-   * what a press reaches the drop by. The player's own body is no part of it: a press there lands on
-   * what lies under it. `undefined` before a space is entered and over nothing.
+   * name first, then another body, a drop's model, a fixture's model, a seat's model, a door, and
+   * the ground. A body is picked up to its feet, so it covers a drop's model under it, and the name
+   * under the model is what a press reaches the drop by. The player's own body is no part of it: a
+   * press there lands on what lies under it. `undefined` before a space is entered and over nothing.
    */
   pressTargetAt(x: number, y: number): PressTarget | undefined {
     const label = this.loot.labelAt(this.raycasterAt(x, y));
@@ -1925,6 +2151,8 @@ export class WorldScene implements WorldRenderSurface {
     if (model !== undefined) return { kind: 'loot', lootId: model };
     const carrierId = this.fixtureAt(x, y);
     if (carrierId !== undefined) return { kind: 'fixture', carrierId };
+    const seat = this.seatAt(x, y);
+    if (seat !== undefined) return { kind: 'seat', seat };
     const door = this.doorAt(x, y);
     if (door !== undefined) return { kind: 'door', ...door };
     const ground = this.groundPointAt(x, y);
@@ -1943,8 +2171,10 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * The body a ray enters first, other than `skipped` and a nightmare driven off: a capsule from its
    * feet to its head as drawn, as far out as its model reaches and never narrower than its radius,
-   * wider under a finger. Bodies overlap, so they are ranked by where the ray enters each rather
-   * than where it passes nearest its middle. `undefined` where the ray passes every body by.
+   * wider under a finger. A body drawn posed reaches `POSED_BODY_REACH` alone, under a finger too, so
+   * a press on the free place of a bench beside a sitter picks the place. Bodies overlap, so they are
+   * ranked by where the ray enters each rather than where it passes nearest its middle. `undefined`
+   * where the ray passes every body by.
    */
   private nearestBodyAt(ray: THREE.Ray, skipped?: string): { id: string; state: EntityRenderState } | undefined {
     let picked: { id: string; state: EntityRenderState } | undefined;
@@ -1952,7 +2182,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const [id, state] of this.entityStates) {
       if (id === skipped || drivenOff(state)) continue;
       const drawn = Math.max(state.radius, state.bodyReach);
-      const reach = this.coarsePointer ? Math.max(drawn, COARSE_PICK_METRES) : drawn;
+      const reach = state.posing !== undefined ? POSED_BODY_REACH : this.coarsePointer ? Math.max(drawn, COARSE_PICK_METRES) : drawn;
       const along = capsuleEntry(ray, state.node.position, this.headPoint(state), reach);
       if (along === undefined || along >= nearest) continue;
       picked = { id, state };
@@ -1978,6 +2208,31 @@ export class WorldScene implements WorldRenderSurface {
       nearest = hit.distance;
     }
     return picked;
+  }
+
+  /**
+   * The place of a seat whose model is drawn under a point of the viewport, in normalized device
+   * coordinates: of the seat placement whose meshes the camera's ray meets first, as drawn, the
+   * place whose point is nearest where it meets them.
+   */
+  seatAt(x: number, y: number): SeatRef | undefined {
+    const raycaster = this.raycasterAt(x, y);
+    let met: { sector: string; placementId: string; point: THREE.Vector3 } | undefined;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const drawn of this.sectors.values()) {
+      for (const seat of drawn.seats) {
+        const hit = raycaster.intersectObject(seat.node, true)[0];
+        if (hit === undefined || hit.distance >= nearest) continue;
+        met = { sector: drawn.view.name, placementId: seat.placementId, point: hit.point };
+        nearest = hit.distance;
+      }
+    }
+    if (met === undefined) return undefined;
+    const { point } = met;
+    const places = this.seats().filter(({ ref }) => samePlacement(ref, met));
+    let picked: PlacedSeat | undefined;
+    for (const place of places) if (picked === undefined || distance(place.point, point) < distance(picked.point, point)) picked = place;
+    return picked?.ref;
   }
 
   /**
@@ -2278,14 +2533,15 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * The top of the head as drawn. Standing, it is `headHeight` over the feet. While a fall holds the
-   * body down, it follows the head bone, raised by the part of `headHeight` above that bone. That
-   * part shrinks in the proportion the bone has come down by, so the point starts where the standing
-   * head is and never jumps.
+   * body down, or a pose holds it, it follows the head bone, raised by the part of `headHeight` above
+   * that bone. That part shrinks in the proportion the bone has come down by, so the point starts
+   * where the standing head is and never jumps.
    */
   private headPoint(state: EntityRenderState): THREE.Vector3 {
     const feet = state.node.position;
     const bone = state.headBone;
-    if (state.oneShot?.held !== true || bone === undefined) return new THREE.Vector3(feet.x, feet.y + state.headHeight, feet.z);
+    const followsBone = state.oneShot?.held === true || state.posing !== undefined;
+    if (!followsBone || bone === undefined) return new THREE.Vector3(feet.x, feet.y + state.headHeight, feet.z);
     // The mixer sets only local transforms, so the bone's world matrix is stale until asked for.
     bone.updateWorldMatrix(true, false);
     const point = bone.getWorldPosition(new THREE.Vector3());
@@ -2387,7 +2643,7 @@ export class WorldScene implements WorldRenderSurface {
       return;
     }
     disposeSubtree(state.namePlaque);
-    this.departing.push({ node: state.node, mixer: state.mixer, startedAt: this.sceneClock, seconds, ...departure(state) });
+    this.departing.push({ node: state.node, mixer: state.mixer, clips: state.clips, startedAt: this.sceneClock, seconds, ...departure(state) });
   }
 
   /** Drops what the scene holds of an entity but its body, and returns its state for the caller to dispose of, sink, or fade. */
@@ -2413,7 +2669,7 @@ export class WorldScene implements WorldRenderSurface {
         return false;
       }
       body.step(k);
-      body.mixer?.update(dt);
+      if (body.mixer !== undefined) stepClips(body.mixer, body.clips, dt);
       return true;
     });
   }
@@ -2424,6 +2680,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const marker of this.pressMarkers) disposeSubtree(marker.mesh);
     this.pressMarkers = [];
     this.ground = undefined;
+    this.seats = () => [];
     this.relight();
     this.focusCamera(new THREE.Vector3());
   }
@@ -2453,36 +2710,41 @@ export class WorldScene implements WorldRenderSurface {
     for (const [id, state] of this.entityStates) {
       // The simulation's height is discrete, a tread at a time; the rendered one eases after it.
       const ground = this.groundHeight(state.position);
-      if (state.node.position.y !== ground) {
-        state.node.position.y = easedHeight(state.node.position.y, ground, dt);
-        if (id === this.cameraFollowId) this.focusCamera(state.node.position);
-      }
+      if (state.drawnGround !== ground) state.drawnGround = easedHeight(state.drawnGround, ground, dt);
       if (state.pendingMotion) {
         state.lastMotionTime = this.sceneClock;
         state.pendingMotion = false;
       }
       const isMoving = this.sceneClock - state.lastMotionTime < MOTION_GRACE_WINDOW;
 
-      const targetYaw = headingRadians(state.facing);
-      if (state.currentYaw !== targetYaw) {
-        state.currentYaw = yawStep(state.currentYaw, targetYaw, dt);
-        state.modelHolder.rotation.y = state.currentYaw;
-      }
-
       // A stall drops the blow the fall waits for, so the fall goes on without it.
       if (state.fallsAt !== undefined && (stalled || this.sceneClock >= state.fallsAt)) {
         state.fallsAt = undefined;
         this.playOneShot(state, 'fallen');
       }
+      const posed = this.stepPosing(state);
+      // After stepPosing, whose phase picks the way the body faces, and before placeNode, which sets a posed body off its hips along it.
+      const targetYaw = headingRadians(this.drawnFacing(state));
+      if (state.currentYaw !== targetYaw) {
+        state.currentYaw = yawStep(state.currentYaw, targetYaw, dt);
+        state.modelHolder.rotation.y = state.currentYaw;
+      }
+
       const direction = state.travelHeading === undefined ? 'forward' : relativeDirection(state.travelHeading, state.facing);
-      if (!this.oneShotIsPlaying(state)) this.applyPose(isMoving ? movementPose(state.kind, state.gait, direction) : 'idle', state);
+      if (!posed && !this.oneShotIsPlaying(state)) this.applyPose(isMoving ? movementPose(state.kind, state.gait, direction) : 'idle', state);
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
       if (!this.effects.frozen(id)) {
         const action = state.action;
         const from = action?.time ?? 0;
-        state.mixer?.update(dt);
+        this.unturnHead(state);
+        if (state.mixer !== undefined) stepClips(state.mixer, state.clips, dt);
+        this.turnHead(state, dt);
         if (footstepEar !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, footstepEar);
       }
+      // After the clips move on, since a shift that rides a clip follows the time they move it to.
+      if (this.placeNode(state) && id === this.cameraFollowId) this.focusCamera(state.node.position);
+      if (state.sheathing !== undefined) this.stepSheathing(state, state.sheathing);
+      if (state.emoteSequence !== undefined) this.stepEmoteSequence(state, state.emoteSequence);
     }
     // After the bodies and the focus have moved, so what the view could show is built as it will render.
     const started = this.now();
@@ -2549,16 +2811,23 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Plays a one-shot over the looping pose, and answers the clip played. A model that carries none
-   * of its clips keeps its pose, and nothing interrupts a held fall.
+   * of its clips keeps its pose, and nothing interrupts a held fall. A one-shot cuts a wave's or a
+   * cheer's sequence and a sheathe or a draw under way (`cutSheathing`). It also ends a pose drawn,
+   * its way up included. The pose's shift eases away over `POSE_CUT_SECONDS`, or, for a fall, over
+   * the fall's own clip, which takes the body from where it is.
    */
   private playOneShot(state: EntityRenderState, oneShot: OneShot, landsIn?: number): THREE.AnimationClip | undefined {
     if (state.oneShot?.held === true) return undefined;
     const next = this.oneShotAction(state, oneShot);
     if (next === undefined) return undefined;
-    this.fadeTo(state, next);
+    this.cutSheathing(state);
     const clip = next.getClip();
-    if (landsIn !== undefined) next.time = Math.max(0, strikeDelay(clip) - landsIn);
-    state.oneShot = { action: next, held: oneShot === 'fallen' };
+    const playing = this.fadeTo(state, next, CLIP_TRANSITION_DURATION, landsIn === undefined ? 0 : Math.max(0, strikeDelay(clip) - landsIn));
+    if (state.posing !== undefined) {
+      const fall = oneShot === 'fallen';
+      this.setPosing(state, undefined, fall ? clip.duration : POSE_CUT_SECONDS, WHOLE_CLIP, fall ? playing : undefined);
+    }
+    state.oneShot = { action: playing, held: oneShot === 'fallen' };
     return clip;
   }
 
@@ -2577,12 +2846,7 @@ export class WorldScene implements WorldRenderSurface {
   /** The action that plays a one-shot once and holds its last frame, or `undefined` for a model that carries none of its clips. */
   private oneShotAction(state: EntityRenderState, oneShot: OneShot): THREE.AnimationAction | undefined {
     if (state.mixer === undefined) return undefined;
-    const clips = this.assets.clipsFor(state.modelHolder.children[0] ?? state.modelHolder);
-    const name = resolveOneShotClipName(
-      oneShot,
-      clips.map((clip) => clip.name),
-    );
-    const clip = clips.find((candidate) => candidate.name === name);
+    const clip = this.bodyClip(state, (names) => resolveOneShotClipName(oneShot, names));
     if (clip === undefined) return undefined;
     const action = state.mixer.clipAction(clip);
     action.setLoop(THREE.LoopOnce, 1);
@@ -2590,19 +2854,37 @@ export class WorldScene implements WorldRenderSurface {
     return action;
   }
 
-  /** Starts an action from its beginning, fading over from the one the entity was playing. */
-  private fadeTo(state: EntityRenderState, next: THREE.AnimationAction): void {
-    next.reset();
-    if (state.action !== undefined && state.action !== next) next.crossFadeFrom(state.action, CLIP_TRANSITION_DURATION, false);
-    next.play();
-    state.action = next;
+  /**
+   * Hands the body's clips over to `next` over `seconds` (`blendTo`), so they weigh whole throughout.
+   * Where `time` is given, `next` starts there, as a one-shot starts over. Answers the action that
+   * plays it: `next`, or a copy of it where `next` is still drawn and a `time` is given. `pose` names
+   * the movement pose `next` plays, and is left out for any other clip (`EntityRenderState.pose`).
+   */
+  private fadeTo(
+    state: EntityRenderState,
+    next: THREE.AnimationAction,
+    seconds = CLIP_TRANSITION_DURATION,
+    time?: number,
+    pose?: AnimationPose,
+  ): THREE.AnimationAction {
+    state.action = blendTo(state.clips, 'body', next, seconds, time);
+    state.pose = pose;
+    return state.action;
   }
 
-  /** Starts an action from its beginning in place of the one the entity was playing, with no fade. */
+  /**
+   * Starts an action from its beginning, whole, in place of every clip of the body's own layer, with
+   * no fade. Only for a pose never seen (`layFallen`, `layPosed`), so nothing drawn jumps.
+   */
   private cutTo(state: EntityRenderState, next: THREE.AnimationAction): void {
-    if (state.action !== next) state.action?.stop();
-    next.reset().play();
+    const layer = state.clips.body;
+    for (const { action } of [...layer.falling, ...(layer.rising === undefined ? [] : [layer.rising])]) if (action !== next) letGoOf(action);
+    restart(next).play();
+    const at = next.getMixer().time;
+    layer.falling = [];
+    layer.rising = { action: next, from: 1, startsAt: at, endsAt: at };
     state.action = next;
+    state.pose = undefined;
   }
 
   /** Whether a one-shot still owns the entity's animation. One that has run out hands back to the looping pose. */
@@ -2613,31 +2895,625 @@ export class WorldScene implements WorldRenderSurface {
     return false;
   }
 
-  /** Forgets the pose last applied, so the next tick fades the looping pose back in from the one-shot's last frame. */
+  /** Lets the looping pose back in: the next tick fades it in from the one-shot's last frame, since the one-shot's clip rising left no pose named (`fadeTo`). */
   private endOneShot(state: EntityRenderState): void {
     state.oneShot = undefined;
-    state.pose = undefined;
   }
 
-  private applyPose(pose: AnimationPose, state: EntityRenderState): void {
+  private applyPose(pose: AnimationPose, state: EntityRenderState, fadeSeconds = CLIP_TRANSITION_DURATION): void {
     if (state.pose === pose || state.mixer === undefined) return;
     // Recorded before the lookup. A model whose clip library has
     // no name for this pose returns below without ever reaching the assignment otherwise, so the
-    // guard above never latches and `clipsFor` plus `resolveClipName` re-run every frame for as
-    // long as that entity holds the pose.
+    // guard above never latches and `bodyClip` re-runs every frame for as long as that entity holds
+    // the pose.
     state.pose = pose;
-    const clips = this.assets.clipsFor(state.modelHolder.children[0] ?? state.modelHolder);
-    const name = resolveClipName(
-      pose,
-      clips.map((clip) => clip.name),
-    );
-    if (name === undefined) return;
-    const clip = clips.find((candidate) => candidate.name === name);
+    const clip = this.bodyClip(state, (names) => resolveClipName(pose, names));
     if (clip === undefined) return;
     const next = state.mixer.clipAction(clip);
     // Clips are cadence-tuned as authored, so they loop verbatim with no rate scaling.
     next.setLoop(THREE.LoopRepeat, Infinity);
-    this.fadeTo(state, next);
+    this.fadeTo(state, next, fadeSeconds, undefined, pose);
+  }
+
+  /**
+   * Takes the body into the posture's pose, or out of the pose it holds. Into a pose, it fades into
+   * the pose's way down, or into its loop where it has none: from standing over the usual crossfade,
+   * and from another pose over `POSE_CHANGE_SECONDS`. A seated body put on another place of its seat
+   * shuffles there (`shuffleTo`). Out of a pose, it plays the way up or the release (`leavePose`).
+   * The shift rides the way down or up along the hips' travel (`POSE_TRAVEL`, `setPosing`).
+   *
+   * A fallen body takes no pose, and one that fell while posed holds the pose until its fall takes it
+   * from there. A pose taken cuts a wave's or a cheer's sequence and a sheathe or a draw under way. A
+   * pose that lies the other way up from a clip the body draws is never blended with it: the body
+   * stands up first and takes the new pose from standing (`overturn`).
+   */
+  private takePose(state: EntityRenderState, posture: Posture | undefined): void {
+    const posing = state.posing;
+    if (posture?.pose === undefined) {
+      if (posing === undefined || state.condition === 'fallen') return;
+      if (posing.phase === 'standUp' || posing.phase === 'release') posing.overturning = false;
+      else this.leavePose(state, posing, false);
+      return;
+    }
+    if (state.condition === 'fallen') return;
+    const pose = posture.pose;
+    this.cutSheathing(state);
+    if (pose === 'seated' && posing?.seat !== undefined && posing.phase !== 'standUp' && posing.phase !== 'release') {
+      const slidTo = this.seatOf(posture.seat);
+      if (slidTo !== undefined && samePlacement(slidTo.ref, posing.seat.ref)) {
+        this.shuffleTo(state, posing, posing.seat, slidTo);
+        return;
+      }
+    }
+    const clips = POSE_CLIPS[pose];
+    const idle = this.poseAction(state, clips.idle, true);
+    if (idle === undefined) {
+      if (posing !== undefined) this.setPosing(state, undefined, POSE_CUT_SECONDS, WHOLE_CLIP);
+      return;
+    }
+    const over = this.drawnOverturned(state, pose);
+    if (over !== undefined) {
+      this.overturn(state, over);
+      return;
+    }
+    const down = this.poseAction(state, clips.down, false);
+    const next = down ?? idle;
+    const fade = posing === undefined ? CLIP_TRANSITION_DURATION : POSE_CHANGE_SECONDS;
+    const rising = this.fadeTo(state, next, fade);
+    state.oneShot = undefined;
+    const sitting = this.sittingOf(pose, posture);
+    if (down === undefined) this.setPosing(state, { ...sitting, phase: 'idle', action: rising }, fade, WHOLE_CLIP);
+    else this.setPosing(state, { ...sitting, phase: 'down', action: rising }, fade, travelOf(pose).down, rising);
+  }
+
+  /**
+   * Plays the way up of the pose the body holds, or, for a pose with none, fades it into standing over
+   * `POSE_RELEASE_SECONDS`, `overturning` where the body only stands up to turn over into the
+   * posture's pose.
+   */
+  private leavePose(state: EntityRenderState, posing: Extract<Posing, { phase: 'down' | 'idle' | 'shuffle' }>, overturning: boolean): void {
+    const { pose: was, seat, way, turn } = posing;
+    const standUp = this.poseAction(state, POSE_CLIPS[was].standUp, false);
+    if (standUp !== undefined) {
+      const rising = this.fadeTo(state, standUp);
+      this.setPosing(
+        state,
+        { pose: was, seat, way, turn, phase: 'standUp', action: rising, overturning },
+        CLIP_TRANSITION_DURATION,
+        travelOf(was).standUp,
+        rising,
+      );
+      return;
+    }
+    const endsAt = this.sceneClock + POSE_RELEASE_SECONDS;
+    this.setPosing(state, { pose: was, seat, way, turn, phase: 'release', endsAt, overturning }, POSE_RELEASE_SECONDS, WHOLE_CLIP);
+    this.applyPose('idle', state, POSE_RELEASE_SECONDS);
+  }
+
+  /**
+   * Stands the body up to turn it over into the posture's pose, since a clip of `over`, which lies the
+   * other way up, is still drawn: by the way up or the release of the pose it holds, or by the one
+   * under way. A body drawn in no pose, as a cut leaves it with `over`'s clips still falling, waits in
+   * a release of `over` for them to fall, its clips playing on as they are. `stepPosing` takes the
+   * posture's pose once the body stands and nothing of the other way up is drawn.
+   */
+  private overturn(state: EntityRenderState, over: Pose): void {
+    const posing = state.posing;
+    if (posing === undefined) {
+      state.posing = { pose: over, seat: undefined, way: undefined, turn: 0, phase: 'release', endsAt: this.sceneClock, overturning: true };
+      return;
+    }
+    if (posing.phase === 'standUp' || posing.phase === 'release') posing.overturning = true;
+    else this.leavePose(state, posing, true);
+  }
+
+  /**
+   * A pose that lies the other way up from `pose` (`turnsOver`) whose clip the body draws, or
+   * `undefined` for none: its way down, its loop, or its way up short of its end, which stands. A clip
+   * counts only while it weighs anything (`drawnIn`), so one taken up and taken over between two
+   * ticks, or during a hit-pause, does not.
+   */
+  private drawnOverturned(state: EntityRenderState, pose: Pose): Pose | undefined {
+    const mixer = state.mixer;
+    if (mixer === undefined) return undefined;
+    const weights = layerWeights(state.clips.body, mixer.time);
+    for (const action of weights.keys()) {
+      if (!drawnIn(weights, action)) continue;
+      const drawn = poseDrawnBy(action);
+      if (drawn !== undefined && turnsOver(drawn, pose)) return drawn;
+    }
+    return undefined;
+  }
+
+  /** The pose drawn for a posture, the seat a seated one sits on, and the way the body sits facing before the posture's turn. */
+  private sittingOf(pose: Pose, posture: Posture): Pick<Posing, 'pose' | 'seat' | 'way' | 'turn'> {
+    const seat = pose === 'seated' ? this.seatOf(posture.seat) : undefined;
+    const way = seat?.facing ?? (pose === 'sitting' ? posture.facing : undefined);
+    return { pose, seat, way, turn: posture.turn ?? 0 };
+  }
+
+  /**
+   * Slides a seated body to another place of its seat, playing the shuffle to its own left or right
+   * in place of its sitting loop, the slide eased while the clip has the hips off the seat
+   * (`SEAT_SHUFFLE_TRAVEL`). A body without the clip slides over `SEAT_SLIDE_SECONDS`, its loop
+   * playing on.
+   */
+  private shuffleTo(state: EntityRenderState, posing: Posing, from: PlacedSeat, to: PlacedSeat): void {
+    const shuffle = this.poseAction(state, SEAT_SHUFFLE_CLIPS[shuffleSide(from, to)], false);
+    if (shuffle === undefined) {
+      this.setPosing(state, { ...posing, seat: to, way: to.facing, turn: 0 }, SEAT_SLIDE_SECONDS, WHOLE_CLIP);
+      return;
+    }
+    const rising = this.fadeTo(state, shuffle);
+    this.setPosing(
+      state,
+      { pose: posing.pose, seat: to, way: to.facing, turn: 0, phase: 'shuffle', action: rising },
+      CLIP_TRANSITION_DURATION,
+      SEAT_SHUFFLE_TRAVEL,
+      rising,
+    );
+  }
+
+  /**
+   * Puts a body that held a pose before its model was put in straight into the pose's loop, at the
+   * pose's full shift and facing the way the pose faces it (`posedFacing`), so it is never seen going
+   * down or turning. It cuts
+   * from the pose it was measured in, since that pose was never seen.
+   */
+  private layPosed(state: EntityRenderState, posture: Posture): void {
+    const pose = posture.pose;
+    const idle = pose === undefined ? undefined : this.poseAction(state, POSE_CLIPS[pose].idle, true);
+    if (pose === undefined || idle === undefined) return;
+    this.cutTo(state, idle);
+    state.posing = { ...this.sittingOf(pose, posture), phase: 'idle', action: idle };
+    state.postureShift = { from: this.postureShiftTarget(state), startsAt: this.sceneClock, seconds: 0, window: WHOLE_CLIP };
+    state.bodyTurn = undefined;
+    state.currentYaw = headingRadians(this.drawnFacing(state));
+    state.modelHolder.rotation.y = state.currentYaw;
+    this.showHands(state);
+  }
+
+  /**
+   * Moves a pose on: from its way down or a shuffle into its loop, and out of its way up or its fade into
+   * standing, into the posture's pose where the body stood up to turn over, once nothing of the other
+   * way up is drawn. Answers whether the pose holds the body's clips, so its movement pose waits.
+   */
+  private stepPosing(state: EntityRenderState): boolean {
+    const posing = state.posing;
+    if (posing === undefined) return false;
+    switch (posing.phase) {
+      case 'down':
+      case 'shuffle': {
+        if (posing.action.isRunning()) return true;
+        const idle = this.poseAction(state, POSE_CLIPS[posing.pose].idle, true)!;
+        this.fadeTo(state, idle);
+        state.posing = { ...posing, phase: 'idle', action: idle };
+        return true;
+      }
+      case 'idle':
+        return true;
+      case 'standUp':
+        // Held at its end, which stands, while the other way up still falls.
+        if (posing.action.isRunning() || this.overturnWaits(state, posing)) return true;
+        this.setPosing(state, undefined, 0, WHOLE_CLIP);
+        return this.turnOver(state, posing);
+      case 'release':
+        if (this.sceneClock < posing.endsAt || this.overturnWaits(state, posing)) return false;
+        // A release draws the body standing, as no pose does, so the shift eases on as it is: the
+        // release's own, or the cut's that a release waiting to turn over was put under.
+        state.posing = undefined;
+        this.showHands(state);
+        return this.turnOver(state, posing);
+    }
+  }
+
+  /** Whether a body standing up to turn over still draws a clip of the other way up from the posture's pose. */
+  private overturnWaits(state: EntityRenderState, posing: Extract<Posing, { phase: 'standUp' | 'release' }>): boolean {
+    const pose = state.posture?.pose;
+    return posing.overturning && pose !== undefined && this.drawnOverturned(state, pose) !== undefined;
+  }
+
+  /**
+   * Takes the posture's pose from standing where the body stood up to turn over into it, and answers,
+   * as `stepPosing` does, whether the pose now holds the body's clips.
+   */
+  private turnOver(state: EntityRenderState, posing: Extract<Posing, { phase: 'standUp' | 'release' }>): boolean {
+    if (!posing.overturning) return false;
+    this.takePose(state, state.posture);
+    return state.posing !== undefined && this.stepPosing(state);
+  }
+
+  /**
+   * Sets the pose drawn, and starts the shift easing from where the body is drawn now toward where
+   * the new pose puts it, within `window`. The shift is read here, after the caller's fade. That is
+   * safe because a fade sets no drawn clip back, and a clip set back takes its shift off first
+   * (`dismount`).
+   *
+   * With a `clip`, the shift rides the clip's own time, and `window` names shares of it. It starts
+   * from where the clip stands, which is past the window's start where the clip was taken up mid-way,
+   * and ends by the clip's end. Without a clip, or with one at its end, it runs over `seconds` of the
+   * scene's clock.
+   *
+   * The body turns to the way the new pose faces it (`turnBody`): into a pose over
+   * `BODY_TURN_SECONDS`, and out of one over the time left, but never less than `BODY_TURN_SECONDS`.
+   * A pose that ends with no time left has turned the body already. The hands follow.
+   */
+  private setPosing(
+    state: EntityRenderState,
+    posing: Posing | undefined,
+    seconds: number,
+    window: readonly [number, number],
+    clip?: THREE.AnimationAction,
+  ): void {
+    const from = this.postureShiftNow(state);
+    state.posing = posing;
+    const left = clip === undefined ? 0 : clip.getClip().duration - clip.time;
+    if (clip !== undefined && left > 0) {
+      const start = Math.max(window[0], clipShare(clip));
+      state.postureShift = { from, clip, window: [start, start < window[1] ? window[1] : 1] };
+      ride(clip, () => this.dismount(state, clip));
+    } else {
+      state.postureShift = { from, startsAt: this.sceneClock, seconds, window: clip === undefined ? window : WHOLE_CLIP };
+    }
+    const over = left > 0 ? left : seconds;
+    const leaving = posing === undefined || posing.phase === 'standUp' || posing.phase === 'release';
+    if (over > 0) this.turnBody(state, leaving ? Math.max(over, BODY_TURN_SECONDS) : BODY_TURN_SECONDS);
+    this.showHands(state);
+  }
+
+  /**
+   * Takes the shift off `clip` as three sets the clip back, letting it go or starting it over, while
+   * the clip still stands where it was drawn: from where the body is drawn then, the shift eases the
+   * rest of its way on the scene's clock over what was left of its window, or stands where the pose
+   * puts the body once the clip is past it. So no shift reads a clip set back, and none outlasts the
+   * clip it rode.
+   */
+  private dismount(state: EntityRenderState, clip: THREE.AnimationAction): void {
+    const shift = state.postureShift;
+    if (shift.clip !== clip) return;
+    const left = (shift.window[1] - clipShare(clip)) * clip.getClip().duration;
+    state.postureShift = left > 0 ? { from: this.postureShiftNow(state), startsAt: this.sceneClock, seconds: left, window: WHOLE_CLIP } : STILL;
+  }
+
+  /** Where the pose draws the body now, on its way toward where the pose puts it. */
+  private postureShiftNow(state: EntityRenderState): ShiftValue {
+    const shift = state.postureShift;
+    const { from, window } = shift;
+    const target = this.postureShiftTarget(state);
+    const eased = THREE.MathUtils.smoothstep(shiftProgress(shift, this.sceneClock), window[0], window[1]);
+    if (eased >= 1) return target;
+    const between = (key: keyof ShiftValue): number => from[key] + (target[key] - from[key]) * eased;
+    return { x: between('x'), z: between('z'), ahead: between('ahead'), lift: between('lift') };
+  }
+
+  /**
+   * Where the pose drawn puts the body. A seated body's hips come over the seat's point, where a
+   * sitter stands, and its root stands as far ahead of them as the clip sets the hips behind it, so a
+   * body turning on its seat turns about the point. It is lifted off its eased ground to the seat's
+   * height, a height in the space rather than over the ground, less where its buttocks meet the seat
+   * (`SEATED_CLIP`, scaled as the body is). A lying body stands at its position, up by its people's
+   * `LYING_LIFT`. Every other pose, and a pose's way up or release, draws it at its position on the
+   * ground.
+   */
+  private postureShiftTarget(state: EntityRenderState): ShiftValue {
+    const posing = state.posing;
+    const standing = { x: state.position.x, z: state.position.z, ahead: 0, lift: 0 };
+    if (posing === undefined || posing.phase === 'standUp' || posing.phase === 'release') return standing;
+    switch (posing.pose) {
+      case 'lying':
+        return state.people === undefined ? standing : { ...standing, lift: LYING_LIFT[state.people] };
+      case 'seated': {
+        const seat = posing.seat;
+        if (seat === undefined) return standing;
+        const scale = state.modelHolder.scale;
+        return {
+          x: seat.point.x,
+          z: seat.point.z,
+          ahead: SEATED_CLIP.hipsBehind * scale.z,
+          lift: seat.height - SEATED_CLIP.contactHeight * scale.y - state.drawnGround,
+        };
+      }
+      case 'sitting':
+      case 'pushups':
+      case 'situps':
+        return standing;
+    }
+  }
+
+  /** Stands the node where the body is drawn: where its pose puts it, ahead along the way the body is drawn turned, on its eased ground. Answers whether it moved. */
+  private placeNode(state: EntityRenderState): boolean {
+    const drawn = this.postureShiftNow(state);
+    const x = drawn.x + Math.sin(state.currentYaw) * drawn.ahead;
+    const y = state.drawnGround + drawn.lift;
+    const z = drawn.z + Math.cos(state.currentYaw) * drawn.ahead;
+    const node = state.node.position;
+    if (node.x === x && node.y === y && node.z === z) return false;
+    node.set(x, y, z);
+    return true;
+  }
+
+  /**
+   * The way the body is drawn facing: eased from where it faced as its pose or its turn last changed
+   * (`turnBody`) toward the way its pose faces it (`posedFacing`), and once there, that way.
+   */
+  private drawnFacing(state: EntityRenderState): Heading {
+    const target = this.posedFacing(state);
+    const turn = state.bodyTurn;
+    const k = turn === undefined ? 1 : (this.sceneClock - turn.startsAt) / turn.seconds;
+    if (turn === undefined || k >= 1) return target;
+    const delta = turn.delta + angularDistance(heading(turn.from + turn.delta), target);
+    // A cubic Hermite from the spin it set out at to rest: a turn taken over mid-way carries on smoothly.
+    return heading(turn.from + delta * THREE.MathUtils.smoothstep(k, 0, 1) + turn.spin * turn.seconds * k * (1 - k) ** 2);
+  }
+
+  /**
+   * The way the pose faces the body. From its way down until its way up, a seated body faces the way
+   * its seat looks and a floor sitter the way they sat down, each turned by the posture's quarter
+   * turns. Any other body faces the entity's facing, which for a sitter is only the way they look.
+   */
+  private posedFacing(state: EntityRenderState): Heading {
+    const posing = state.posing;
+    if (posing === undefined || posing.phase === 'standUp' || posing.phase === 'release' || posing.way === undefined) return state.facing;
+    return turnedFacing(posing.way, posing.turn);
+  }
+
+  /**
+   * Starts the body easing round over `seconds` from the way it is drawn facing now to the way its
+   * pose faces it, following that way as it moves meanwhile, and coming to rest there. It sets out at
+   * rest, or at the spin of a turn still under way, which it takes over. A half turn goes round the
+   * side the entity looks to.
+   */
+  private turnBody(state: EntityRenderState, seconds: number): void {
+    const from = heading(THREE.MathUtils.radToDeg(state.currentYaw));
+    const delta = angularDistance(from, this.posedFacing(state));
+    const halfTurnLeft = delta === -180 && angularDistance(from, state.facing) > 0;
+    state.bodyTurn = { from, delta: halfTurnLeft ? 180 : delta, spin: this.bodySpin(state), startsAt: this.sceneClock, seconds };
+  }
+
+  /** How fast the body's turn under way turns it now, toward the way it set out to face, in degrees a second; `0` with none. */
+  private bodySpin(state: EntityRenderState): number {
+    const turn = state.bodyTurn;
+    const k = turn === undefined ? 1 : (this.sceneClock - turn.startsAt) / turn.seconds;
+    if (turn === undefined || k >= 1) return 0;
+    return (turn.delta * 6 * k * (1 - k)) / turn.seconds + turn.spin * (1 - k) * (1 - 3 * k);
+  }
+
+  /**
+   * Takes back the head's and the chest's turn the last frame laid over the clips, before the mixer
+   * moves them on, so a bone no clip keys never carries it twice.
+   */
+  private unturnHead(state: EntityRenderState): void {
+    for (const { bone, turn } of state.headTurns) bone.quaternion.premultiply(turn.invert());
+    state.headTurns = [];
+  }
+
+  /**
+   * Turns a sitter's head toward the way they look, eased (`HEAD_LOOK`), as far as a neck turns from
+   * the way the body is drawn facing, with the chest taking a share. It turns from their way down
+   * through their way up, so the head comes round with the body as it turns to stand. Each turn is about the space's
+   * up, taken into the bone's parent's own axes, laid over whatever the clips put the bone in. Any
+   * other body eases the head back to the body.
+   */
+  private turnHead(state: EntityRenderState, dt: number): void {
+    const posing = state.posing;
+    const looking = posing !== undefined && looksAround(posing.pose);
+    const limit = THREE.MathUtils.degToRad(HEAD_LOOK.limitDegrees);
+    const target = looking ? clamp(THREE.MathUtils.degToRad(angularDistance(this.drawnFacing(state), state.facing)), -limit, limit) : 0;
+    state.headLook = target + (state.headLook - target) * Math.exp(-dt / HEAD_LOOK.easeSeconds);
+    if (target === 0 && Math.abs(state.headLook) < 1e-4) state.headLook = 0;
+    const head = state.headBone;
+    if (head === undefined || state.headLook === 0) return;
+    const chest = state.chestBone;
+    const shares =
+      chest === undefined
+        ? [{ bone: head, share: 1 }]
+        : [
+            { bone: chest, share: 1 - HEAD_LOOK.headShare },
+            { bone: head, share: HEAD_LOOK.headShare },
+          ];
+    for (const { bone, share } of shares) {
+      const parent = bone.parent;
+      if (parent === null) continue;
+      parent.updateWorldMatrix(true, false);
+      const up = new THREE.Vector3(0, 1, 0).transformDirection(parent.matrixWorld.clone().invert());
+      const turn = new THREE.Quaternion().setFromAxisAngle(up, state.headLook * share);
+      bone.quaternion.premultiply(turn);
+      state.headTurns.push({ bone, turn });
+    }
+  }
+
+  /** The action of one of a pose's clips on the body, looping or played once and held; `undefined` for a body without a mixer or without the clip. */
+  private poseAction(state: EntityRenderState, clipName: string | undefined, loop: boolean): THREE.AnimationAction | undefined {
+    if (state.mixer === undefined || clipName === undefined) return undefined;
+    const clip = this.bodyClip(state, () => clipName);
+    if (clip === undefined) return undefined;
+    const action = state.mixer.clipAction(clip);
+    if (loop) {
+      action.setLoop(THREE.LoopRepeat, Infinity);
+    } else {
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+    }
+    return action;
+  }
+
+  /** The clip of the body's model that `name` picks from the names of those it carries; `undefined` for one it does not carry. */
+  private bodyClip(state: EntityRenderState, name: (available: readonly string[]) => string | undefined): THREE.AnimationClip | undefined {
+    const clips = this.bodyClips(state);
+    const picked = name(clips.map((clip) => clip.name));
+    return picked === undefined ? undefined : clips.find((clip) => clip.name === picked);
+  }
+
+  private bodyClips(state: EntityRenderState): THREE.AnimationClip[] {
+    return this.assets.clipsFor(state.modelHolder.children[0] ?? state.modelHolder);
+  }
+
+  /** The place to sit on a reference names, in the space entered; `undefined` for none, or for a place no held sector has. */
+  private seatOf(ref: SeatRef | undefined): PlacedSeat | undefined {
+    return seatOf(this.seats(), ref);
+  }
+
+  /**
+   * Whether the hands are drawn empty: sheathed, held in a pose, drawn posed until the body stands, or
+   * put away for a wave or a cheer. While a sheathe plays they are put away from its contact on, and
+   * while a draw plays they come back at its contact.
+   */
+  private handsHidden(state: EntityRenderState): boolean {
+    const layer = state.sheathing;
+    const away = layer === undefined ? state.posture?.sheathed === true || state.emoteSequence !== undefined : layerHidesHands(layer);
+    return away || state.posture?.pose !== undefined || state.posing !== undefined;
+  }
+
+  /**
+   * Plays `SHEATHE_CLIP` over the upper body as the hands are put away, or `DRAW_CLIP` as they are
+   * drawn again, whatever the legs are doing, or turns one under way toward the hands asked for
+   * (`turnHands`). A body posed or standing up out of a pose, fallen, or playing a one-shot plays
+   * none, nor does any under reduced motion or in a stalled tab, so its hands change at once. A wave
+   * or a cheer under way plays none over it and keeps the hands away, since it ends on the hands the
+   * posture holds.
+   */
+  private sheatheHands(state: EntityRenderState, sheathed: boolean): void {
+    if (state.emoteSequence !== undefined) return;
+    if (state.sheathing !== undefined) {
+      this.turnHands(state, state.sheathing, sheathed);
+      return;
+    }
+    const still =
+      state.posture?.pose !== undefined || state.posing !== undefined || state.condition === 'fallen' || this.oneShotIsPlaying(state) || this.reducedMotion;
+    if (!still && !this.effects.stalled(this.now())) this.playHandsLayer(state, sheathed ? SHEATHE_CLIP : DRAW_CLIP);
+  }
+
+  /**
+   * Turns the clip under way toward the hands asked for, unless it already ends there. Before its
+   * contact it turns round where it stands and plays back to its start, so the hands never change.
+   * Past it, the other clip takes over, crossfading over `CLIP_TRANSITION_DURATION`. It starts short
+   * of its own contact by the share this clip is past its contact, so the hand heads back to the belt
+   * and the hands change only at that clip's contact. A body without the other clip has its hands change at once.
+   */
+  private turnHands(state: EntityRenderState, layer: THREE.AnimationAction, sheathed: boolean): void {
+    const sheathes = layer.getClip().name === SHEATHE_CLIP;
+    const endsSheathed = sheathes === layer.timeScale > 0;
+    if (endsSheathed === sheathed) return;
+    const contact = sheathes ? SHEATHE_CONTACT_SECONDS : DRAW_CONTACT_SECONDS;
+    if (layer.time < contact) {
+      layer.timeScale = -layer.timeScale;
+      return;
+    }
+    const next = this.handsLayerAction(state, sheathes ? DRAW_CLIP : SHEATHE_CLIP);
+    if (next === undefined) {
+      this.cutSheathing(state);
+      return;
+    }
+    const past = (layer.time - contact) / (layer.getClip().duration - contact);
+    state.sheathing = blendTo(state.clips, 'hands', next, CLIP_TRANSITION_DURATION, (sheathes ? DRAW_CONTACT_SECONDS : SHEATHE_CONTACT_SECONDS) * (1 - past));
+  }
+
+  /**
+   * Starts `SHEATHE_CLIP` or `DRAW_CLIP` over the upper body from its start, where the body has it,
+   * rising over `CLIP_TRANSITION_DURATION` from nothing (`blendTo`).
+   */
+  private playHandsLayer(state: EntityRenderState, clipName: string): void {
+    const action = this.handsLayerAction(state, clipName);
+    if (action === undefined) return;
+    state.sheathing = blendTo(state.clips, 'hands', action, CLIP_TRANSITION_DURATION, 0);
+  }
+
+  /**
+   * The action that layers `SHEATHE_CLIP` or `DRAW_CLIP` over the upper body once (`upperBodyLayer`),
+   * or `undefined` for a model without the clip. `blendTo` sets it playing forward and weighs it.
+   */
+  private handsLayerAction(state: EntityRenderState, clipName: string): THREE.AnimationAction | undefined {
+    if (state.mixer === undefined) return undefined;
+    const clip = this.bodyClip(state, () => clipName);
+    if (clip === undefined) return undefined;
+    let layer = this.upperBodyLayers.get(clip);
+    if (layer === undefined) {
+      layer = upperBodyLayer(clip);
+      this.upperBodyLayers.set(clip, layer);
+    }
+    const action = state.mixer.clipAction(layer);
+    action.setLoop(THREE.LoopOnce, 1);
+    return action;
+  }
+
+  /**
+   * Shows or empties the hands as a sheathe or a draw passes its contact. Once it has played out,
+   * which three plays no more, it settles the clips at once, so the hands' layer no longer has it
+   * rising, and it is let go as any other action is (`settleClips`).
+   */
+  private stepSheathing(state: EntityRenderState, sheathing: THREE.AnimationAction): void {
+    if (!sheathing.isRunning()) {
+      settleClips(state.clips, sheathing.getMixer().time);
+      state.sheathing = undefined;
+    }
+    this.showHands(state);
+  }
+
+  /**
+   * Cuts a wave's or a cheer's sequence and a sheathe or a draw under way, fading the clips out from
+   * where they weigh with the one that cuts them (`blendTo`), and the hands follow the posture at once.
+   */
+  private cutSheathing(state: EntityRenderState): void {
+    state.emoteSequence = undefined;
+    blendTo(state.clips, 'hands', undefined, CLIP_TRANSITION_DURATION);
+    state.sheathing = undefined;
+    this.showHands(state);
+  }
+
+  /**
+   * Plays a wave or a cheer. A dreamer whose hands hold something drawn puts it away first, waves or
+   * cheers with them empty, and draws it again after (`stepEmoteSequence`), so nothing they hold
+   * passes through their head. Hands empty, sheathed, or already drawn empty, by a pose or a draw
+   * short of its contact, go straight to the gesture. Under reduced motion, or while a one-shot plays,
+   * the hands empty at once. A model without the gesture's clip plays nothing.
+   */
+  private gesture(state: EntityRenderState, emote: Gesture): void {
+    if (this.oneShotAction(state, emote) === undefined) return;
+    if (handPieces(state.outfit).length === 0 || state.posture?.sheathed === true) {
+      this.startGesture(state, emote);
+      return;
+    }
+    if (state.emoteSequence?.phase === 'sheathe') {
+      state.emoteSequence = { emote, phase: 'sheathe' };
+      return;
+    }
+    if (this.reducedMotion || this.oneShotIsPlaying(state) || this.handsHidden(state)) {
+      this.startGesture(state, emote);
+      return;
+    }
+    state.emoteSequence = { emote, phase: 'sheathe' };
+    if (state.sheathing === undefined) this.playHandsLayer(state, SHEATHE_CLIP);
+    else this.turnHands(state, state.sheathing, true);
+    if (state.sheathing === undefined) this.startGesture(state, emote);
+  }
+
+  /** Plays a wave's or a cheer's clip with the hands drawn empty, until the sequence draws them again. */
+  private startGesture(state: EntityRenderState, emote: Gesture): void {
+    state.emoteSequence = this.playOneShot(state, emote) === undefined ? undefined : { emote, phase: 'gesture' };
+    this.showHands(state);
+  }
+
+  /**
+   * Moves a wave's or a cheer's sequence on: from putting the hands away into the gesture once the
+   * sheathe has played, and from the gesture to drawing them again once it has. The hands end as the
+   * posture holds them, however it changed meanwhile, drawn by `DRAW_CLIP` where they are drawn,
+   * hold something, and the body may play it.
+   */
+  private stepEmoteSequence(state: EntityRenderState, sequence: EmoteSequence): void {
+    if (sequence.phase === 'sheathe') {
+      if (state.sheathing === undefined) this.startGesture(state, sequence.emote);
+      return;
+    }
+    if (this.oneShotIsPlaying(state)) return;
+    state.emoteSequence = undefined;
+    if (state.posture?.sheathed !== true && handPieces(state.outfit).length > 0) this.sheatheHands(state, false);
+    this.showHands(state);
+  }
+
+  /** Shows what the hands hold, or draws them empty. */
+  private showHands(state: EntityRenderState): void {
+    const shown = !this.handsHidden(state);
+    for (const prop of Object.values(state.heldProps)) prop.visible = shown;
   }
 
   /**
@@ -2682,12 +3558,16 @@ export class WorldScene implements WorldRenderSurface {
     state.namePlaquePlate = plate;
   }
 
-  /** Finds the model's head bone and how high it stands over the feet. The model must stand in its idle pose, the one `headHeight` is measured in. A bone at or below the feet is not kept. */
+  /** Finds the model's head bone and how high it stands over the feet, and its chest bone. The model must stand in its idle pose, the one `headHeight` is measured in. A head bone at or below the feet is not kept. */
   private findHeadBone(state: EntityRenderState, model: THREE.Object3D): void {
     let bone: THREE.Object3D | undefined;
+    let chest: THREE.Object3D | undefined;
     model.traverse((object) => {
-      if (bone === undefined && (object as THREE.Bone).isBone && object.name.toLowerCase() === 'head') bone = object;
+      if (!(object as THREE.Bone).isBone) return;
+      if (bone === undefined && object.name.toLowerCase() === 'head') bone = object;
+      if (chest === undefined && object.name.toLowerCase() === 'chest') chest = object;
     });
+    state.chestBone = chest;
     const rest = bone === undefined ? 0 : bone.getWorldPosition(new THREE.Vector3()).y - state.node.position.y;
     state.headBone = rest > 0 ? bone : undefined;
     state.headBoneRest = rest;
@@ -2702,8 +3582,14 @@ export class WorldScene implements WorldRenderSurface {
     for (const child of [...state.modelHolder.children]) disposeSubtree(child);
     state.dressed = undefined;
     state.pose = undefined;
+    state.clips = bodyClipLayers();
     state.action = undefined;
     state.oneShot = undefined;
+    state.sheathing = undefined;
+    state.emoteSequence = undefined;
+    state.posing = undefined;
+    state.postureShift = STILL;
+    state.headTurns = [];
     const model = this.assets.character(state.characterModelId);
     if (model === undefined) {
       state.modelHolder.scale.setScalar(1);
@@ -2715,6 +3601,7 @@ export class WorldScene implements WorldRenderSurface {
       state.headHeight = this.measureBody(state).headHeight;
       state.bodyReach = 0;
       state.headBone = undefined;
+      state.chestBone = undefined;
       state.standingSkin = undefined;
       state.grassBones = [];
       return;
@@ -2731,7 +3618,7 @@ export class WorldScene implements WorldRenderSurface {
     state.isPlaceholder = false;
     // Posed first: until a clip plays, a model's bones rest wherever its file left them, which need not be a pose at all.
     this.applyPose('idle', state);
-    state.mixer.update(0);
+    stepClips(state.mixer, state.clips, 0);
     ({ headHeight: state.headHeight, bodyReach: state.bodyReach } = this.measureBody(state));
     state.standingSkin = standingSkin(state.node, bodyMeshes(model)[0]?.skeleton);
     this.findHeadBone(state, model);
@@ -2743,12 +3630,14 @@ export class WorldScene implements WorldRenderSurface {
     this.hangHeldProps(state);
     // A fall still waiting for its blow plays from the start once the blow lands (`fallsAt`).
     if (state.condition === 'fallen' && state.fallsAt === undefined) this.layFallen(state);
+    else if (state.condition !== 'fallen' && state.posture !== undefined) this.layPosed(state, state.posture);
     this.dressBody(state);
   }
 
   /**
-   * Replaces the models hung on the hands' bones with those for what they hold now. A hand whose
-   * item has no model, and a body without the bone (a placeholder, a nightmare), draws nothing there.
+   * Replaces the models hung on the hands' bones with those for what they hold now, drawn empty while
+   * the hands are hidden (`handsHidden`). A hand whose item has no model, and a body without the bone (a placeholder,
+   * a nightmare), draws nothing there.
    */
   private hangHeldProps(state: EntityRenderState): void {
     for (const prop of Object.values(state.heldProps)) prop.removeFromParent();
@@ -2766,6 +3655,7 @@ export class WorldScene implements WorldRenderSurface {
       bone.add(prop);
       state.heldProps[hand] = prop;
     }
+    this.showHands(state);
   }
 
   /**
@@ -3005,8 +3895,9 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Builds the sector's next placement in record order and attaches it, with an anchor at its foot for
-   * each fixture it carries, marked as the session last asked. Once its last placement is built, the
-   * flicker of all the sector's flames is spread over their beats.
+   * each fixture it carries, marked as the session last asked, and pickable as a seat for a model with
+   * places to sit. Once its last placement is built, the flicker of all the sector's flames is spread
+   * over their beats.
    */
   private buildStep(drawn: DrawnSector): void {
     const placed = this.buildPlacement(drawn.view.placements[drawn.placements.length]!, drawn.view.kind, staticShadowLayer(drawn.placements.length));
@@ -3021,6 +3912,11 @@ export class WorldScene implements WorldRenderSurface {
       const carrierId = fixtureCarrierId(drawn.view.name, fixture.id);
       drawn.fixtures.push({ carrierId, node: placed.node, anchor });
       this.questMarkers.show(carrierId, anchor, this.questMarkerOf.get(carrierId));
+    }
+    if (objectModel(this.registry, placed.placement.modelId)?.seats !== undefined) {
+      // A placement never moves once built, and a press may come before the render that would place it.
+      placed.node.updateWorldMatrix(true, true);
+      drawn.seats.push({ placementId: placed.placement.id, node: placed.node });
     }
     if (this.unbuilt(drawn)) return;
     const emitters = drawn.placements.flatMap((each) => each.emitter ?? []);
@@ -3491,6 +4387,20 @@ export class WorldScene implements WorldRenderSurface {
       if (this.fixtureAt(point.x, point.y) === carrierId) return { x: point.x, y: point.y };
     }
     return undefined;
+  }
+
+  /**
+   * Where a place to sit is drawn, in normalized device coordinates: its point at the sitting height,
+   * which `pressTargetAt` picks it at. `undefined` for a place not drawn, or one something else covers
+   * there, such as a body.
+   */
+  _viewportPointOfSeat(ref: SeatRef): { x: number; y: number } | undefined {
+    const seat = this.seatOf(ref);
+    if (seat === undefined) return undefined;
+    this.camera.updateMatrixWorld();
+    const point = new THREE.Vector3(seat.point.x, seat.height, seat.point.z).project(this.camera);
+    const picked = this.pressTargetAt(point.x, point.y);
+    return picked?.kind === 'seat' && sameSeat(picked.seat, ref) ? { x: point.x, y: point.y } : undefined;
   }
 
   /**
@@ -4070,6 +4980,39 @@ const FLOWER_STEM_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x5f8f3a, r
 /** The bone each hand's model hangs from at identity, the rig's `handslot.r` and `handslot.l` as `GLTFLoader` names them (see `GRASS_BONES`). */
 const HAND_BONES: Record<Hand, string> = { mainHand: 'handslotr', offHand: 'handslotl' };
 
+/** Eased over the whole of its time. */
+const WHOLE_CLIP = [0, 1] as const;
+
+/** A posture shift at rest where the pose puts the body, which a shift of no time never eases from. */
+const STILL: PostureShift = { from: { x: 0, z: 0, ahead: 0, lift: 0 }, startsAt: 0, seconds: 0, window: WHOLE_CLIP };
+
+/**
+ * How far across the ground a body drawn posed is picked, in place of how far its model reaches
+ * standing: the seated width across the hips and thighs, at most ±0.157 m on a Sopors.
+ */
+const POSED_BODY_REACH = 0.16;
+
+/** Where in a pose's way down and way up its shift eases: along the hips' travel for a seated or a lying pose, and over the whole clip for any other. */
+function travelOf(pose: Pose): { down: readonly [number, number]; standUp: readonly [number, number] } {
+  return pose === 'seated' || pose === 'lying' ? POSE_TRAVEL[pose] : { down: WHOLE_CLIP, standUp: WHOLE_CLIP };
+}
+
+/** The pose whose way down or loop an action plays, or whose way up short of its end, where the body stands; `undefined` for any other clip. */
+function poseDrawnBy(action: THREE.AnimationAction): Pose | undefined {
+  const clip = action.getClip();
+  return POSES.find((pose) => {
+    const { down, idle, standUp } = POSE_CLIPS[pose];
+    return clip.name === down || clip.name === idle || (clip.name === standUp && action.time < clip.duration);
+  });
+}
+
+/** Which way a body seated on `from` shuffles to sit on `to`, to its own left or its right as it looks the seat's way. */
+function shuffleSide(from: PlacedSeat, to: PlacedSeat): keyof typeof SEAT_SHUFFLE_CLIPS {
+  const radians = headingRadians(to.facing);
+  const leftward = (to.point.x - from.point.x) * Math.cos(radians) - (to.point.z - from.point.z) * Math.sin(radians);
+  return leftward > 0 ? 'left' : 'right';
+}
+
 function heldBase(outfit: Outfit | undefined, hand: Hand): string | undefined {
   return outfit?.find((piece) => piece.slot === hand)?.baseId;
 }
@@ -4081,6 +5024,300 @@ function handPieces(outfit: Outfit | undefined): OutfitPiece[] {
 /** What the body wears of an outfit: every piece but those in the hands. */
 function wornPieces(outfit: Outfit | undefined): OutfitPiece[] {
   return (outfit ?? []).filter((piece) => !isHand(piece.slot));
+}
+
+/**
+ * An action of a layer on its way between a weight and nothing or whole, on its mixer's clock: a
+ * falling one from `from`, the weight it was drawn at as it began to fall at `startsAt`, to nothing at
+ * `endsAt`, its own deadline, and a rising one from `from`, the weight it was drawn at as it began to
+ * rise, toward whole.
+ */
+interface Fade {
+  readonly action: THREE.AnimationAction;
+  readonly from: number;
+  readonly startsAt: number;
+  readonly endsAt: number;
+}
+
+/**
+ * How one layer of a body's clips weighs, the body's own or its upper-body layers, kept by the scene
+ * rather than by three's fades: the one action rising, and every action falling, each on its own
+ * deadline. Every action the layer draws is in it, a copy of a clip (`undrawnCopy`) as one of its
+ * own. The weights it gives reach the actions only as the mixer moves on (`stepClips`).
+ */
+interface ClipLayer {
+  /**
+   * Whether the layer adds to the clips under it, as the upper-body layers do, so its actions may
+   * weigh less than whole together; the body's own clips stand in for its rest pose and weigh
+   * exactly whole.
+   */
+  readonly additive: boolean;
+  rising: Fade | undefined;
+  falling: Fade[];
+}
+
+/** The layers of a body's clips: its own, and the upper-body layers `SHEATHE_CLIP` and `DRAW_CLIP` play on. */
+interface BodyClips {
+  readonly body: ClipLayer;
+  readonly hands: ClipLayer;
+}
+
+function bodyClipLayers(): BodyClips {
+  return { body: { additive: false, rising: undefined, falling: [] }, hands: { additive: true, rising: undefined, falling: [] } };
+}
+
+/**
+ * Hands the layer `key` of a body's clips over to `next` over `seconds`, or fades the whole layer out
+ * where `next` is `undefined`. Every change of what a body plays goes through here but a cut into a pose
+ * never seen (`cutTo`). It writes no bone, changing only the layer's weights (`ClipLayer`) and which
+ * actions play, and keeps what is drawn continuous:
+ *
+ * - Each action moves from the weight it is drawn at now, read off the layer, however soon after
+ *   another change this one comes. The action rising until now begins to fall from there to nothing
+ *   over `seconds`, and every action already falling keeps its own deadline, which no later change
+ *   moves, so a burst of changes never holds a falling action drawn.
+ * - `next` rises from the weight it is drawn at, nothing where it was drawn nowhere. On the body's own
+ *   layer it weighs exactly what the falling ones leave free, so the layer weighs whole at every
+ *   frame, as three draws a body whose clips weigh less partly in its rest pose, and is whole once the
+ *   last falls. On an upper-body layer, which adds to the clips under it, it rises evenly to whole over
+ *   `seconds`, held under what the falling ones leave free, since its pose is its weight times how far
+ *   its frame lies from its first, and one drawn nowhere and started mid-clip would jump by the weight
+ *   it took up at once.
+ * - No action drawn moves in time. `next` starts at `time` where given, as a one-shot starts over and a
+ *   hands clip takes over from the other; a clip still drawn is never set back for it, but plays on as
+ *   it falls, and a copy of it drawn nowhere starts at `time` and rises (`undrawnCopy`). Without a time,
+ *   `next` plays on from where it is while it is drawn, so a pose taken again on its way out goes on
+ *   from there, and starts from its beginning while it weighs nothing.
+ * - No bone is written here, so a body a hit-pause holds keeps its pose through any number of changes
+ *   until the pause ends, and since the layer runs on its mixer's clock, its fades hold with it.
+ *
+ * Answers the action that rises, `next` or its copy. An action that has fallen to nothing is let go
+ * once the body's clips settle (`settleClips`).
+ */
+function blendTo(clips: BodyClips, key: keyof BodyClips, next: THREE.AnimationAction, seconds: number, time?: number): THREE.AnimationAction;
+function blendTo(clips: BodyClips, key: keyof BodyClips, next: undefined, seconds: number): undefined;
+function blendTo(
+  clips: BodyClips,
+  key: keyof BodyClips,
+  next: THREE.AnimationAction | undefined,
+  seconds: number,
+  time?: number,
+): THREE.AnimationAction | undefined {
+  const layer = clips[key];
+  const mixer = (next ?? layer.rising?.action ?? layer.falling[0]?.action)?.getMixer();
+  if (mixer === undefined) return undefined;
+  const at = mixer.time;
+  const weights = settleClips(clips, at);
+  const drawn = next !== undefined && drawnIn(weights, next);
+  const incoming = next === undefined || time === undefined || !drawn ? next : undrawnCopy(next, (action) => drawnIn(weights, action));
+  const rising = layer.rising;
+  if (rising !== undefined && rising.action !== incoming)
+    layer.falling.push({ action: rising.action, from: weights.get(rising.action) ?? 0, startsAt: at, endsAt: at + seconds });
+  layer.rising = undefined;
+  if (incoming === undefined) return undefined;
+  layer.falling = layer.falling.filter(({ action }) => action !== incoming);
+  if (incoming !== next || !drawn) {
+    // Drawn nowhere until its mixer moves on (`stepClips`), however three left its weight.
+    restart(incoming).setEffectiveWeight(0);
+    incoming.timeScale = 1;
+    incoming.time = time ?? 0;
+  }
+  layer.rising = { action: incoming, from: incoming === next && drawn ? weights.get(next)! : 0, startsAt: at, endsAt: at + seconds };
+  incoming.play();
+  return incoming;
+}
+
+/**
+ * Weighs each layer of a body's clips as it stands once its mixer has moved on by `seconds`, then
+ * moves the mixer on, which draws them. The one place the scene's weights reach the actions, so a
+ * body a hit-pause holds, whose mixer does not move, has nothing of a change drawn until it does.
+ */
+function stepClips(mixer: THREE.AnimationMixer, clips: BodyClips, seconds: number): void {
+  const at = mixer.time + seconds * mixer.timeScale;
+  for (const [action, weight] of settleClips(clips, at)) action.setEffectiveWeight(weight);
+  mixer.update(seconds);
+}
+
+/**
+ * Answers what every action of a body's clips weighs at `at`, and lets go of those that weigh nothing
+ * once none falling is drawn. Until then, an action that has fallen to nothing, or that three no
+ * longer plays (a sheathe played out), is held at no weight, still scheduled on its mixer. Letting it
+ * go sooner would turn the bones the rest draw. three's mixer blends a bone's turns in the order of
+ * its list of actions, which matters once three or more are drawn, and stopping one moves the last
+ * action into its place. Once none falls drawn, each layer draws one
+ * action at most, which blends alone. A held action is drawn nowhere, so `undrawnCopy` takes it up
+ * again before it makes another copy.
+ */
+function settleClips(clips: BodyClips, at: number): Map<THREE.AnimationAction, number> {
+  const layers = [clips.body, clips.hands];
+  const weights = new Map(layers.flatMap((layer) => [...layerWeights(layer, at)]));
+  for (const layer of layers) {
+    const rising = layer.rising;
+    if (rising === undefined || plays(rising.action)) continue;
+    layer.falling.push({ action: rising.action, from: 0, startsAt: at, endsAt: at });
+    layer.rising = undefined;
+  }
+  if (layers.some((layer) => layer.falling.some(({ action }) => drawnIn(weights, action)))) return weights;
+  for (const layer of layers) {
+    for (const { action } of layer.falling) {
+      letGoOf(action);
+      weights.delete(action);
+    }
+    layer.falling = [];
+  }
+  return weights;
+}
+
+/** What each action of a layer weighs at `at` on its mixer's clock (`blendTo`). */
+function layerWeights(layer: ClipLayer, at: number): Map<THREE.AnimationAction, number> {
+  const weights = new Map<THREE.AnimationAction, number>();
+  let falling = 0;
+  for (const fade of layer.falling) {
+    const weight = plays(fade.action) ? fade.from * (1 - fadeShare(fade, at)) : 0;
+    weights.set(fade.action, weight);
+    falling += weight;
+  }
+  const rising = layer.rising;
+  if (rising !== undefined) weights.set(rising.action, risingWeight(layer, rising, at, Math.max(0, 1 - falling)));
+  return weights;
+}
+
+/**
+ * What the action rising in a layer weighs at `at`, given what the falling ones leave `free`: on the
+ * body's own layer all of it, and on an upper-body layer as far as it has risen evenly from where it
+ * began, held under that; nothing once three no longer plays it.
+ */
+function risingWeight(layer: ClipLayer, rising: Fade, at: number, free: number): number {
+  if (!plays(rising.action)) return 0;
+  if (!layer.additive) return free;
+  return Math.min(rising.from + (1 - rising.from) * fadeShare(rising, at), free);
+}
+
+/**
+ * Whether an action is drawn, as `weights` weigh it: while it weighs anything at all. One taken up in
+ * a frame no tick has drawn yet weighs nothing, so it is not, and neither is one held after falling to
+ * nothing (`settleClips`). Every question of what a body draws asks this.
+ */
+function drawnIn(weights: ReadonlyMap<THREE.AnimationAction, number>, action: THREE.AnimationAction): boolean {
+  return (weights.get(action) ?? 0) > 0;
+}
+
+/** How far through its fade an action is at `at`: 0 as it began, 1 from its deadline on. */
+function fadeShare(fade: Fade, at: number): number {
+  return at >= fade.endsAt ? 1 : Math.max(0, (at - fade.startsAt) / (fade.endsAt - fade.startsAt));
+}
+
+/** Whether three still plays an action: neither stopped nor, for one that does not hold its last frame, played out. */
+function plays(action: THREE.AnimationAction): boolean {
+  return action.enabled && action.isScheduled();
+}
+
+/**
+ * What rides each action: the posture shift riding its clip's time (`WorldScene.setPosing`), told as
+ * the action is set back, by `restart` or `letGoOf`, the only two that set one back, while the action
+ * still stands where it was drawn.
+ */
+const riders = new WeakMap<THREE.AnimationAction, () => void>();
+
+/** Has `rider` told as `action` is set back, in place of whatever rode it before. */
+function ride(action: THREE.AnimationAction, rider: () => void): void {
+  riders.set(action, rider);
+}
+
+/** Tells what rides an action that it is about to be set back, and lets it off. */
+function unride(action: THREE.AnimationAction): void {
+  const rider = riders.get(action);
+  riders.delete(action);
+  rider?.();
+}
+
+/** Sets an action back to its start, to play from there, telling what rides it first. */
+function restart(action: THREE.AnimationAction): THREE.AnimationAction {
+  unride(action);
+  return action.reset();
+}
+
+/** Stops an action, weighing nothing, telling what rides it first. The one place an action is stopped. */
+function letGoOf(action: THREE.AnimationAction): void {
+  unride(action);
+  action.setEffectiveWeight(0);
+  action.stop();
+}
+
+/**
+ * The copies made of each clip, under the clip. three's mixer keeps one action per clip, so a clip
+ * drawn twice at once, as one start falls under the next, plays as a copy: a clip of its own sharing
+ * the original's tracks, bound by the mixer as any other.
+ */
+const clipCopies = new WeakMap<THREE.AnimationClip, THREE.AnimationClip[]>();
+
+/**
+ * The action of a copy of `action`'s clip that its mixer draws nowhere, set to loop and hold as
+ * `action` does. The copies are searched in the order they were made, each given an action on this
+ * mixer only as the search reaches it, and a copy is made only once every one is drawn, so one held at
+ * no weight until the clips settle (`settleClips`) is taken up again before the copies grow. Since each
+ * action that begins to fall is drawn no more than its crossfade after (`blendTo`), restarts at least
+ * `gap` apart draw at most `ceil(seconds / gap) + 1` of a clip at once, the clip and as many copies
+ * less one.
+ */
+function undrawnCopy(action: THREE.AnimationAction, drawn: (action: THREE.AnimationAction) => boolean): THREE.AnimationAction {
+  const mixer = action.getMixer();
+  const clip = action.getClip();
+  let copies = clipCopies.get(clip);
+  if (copies === undefined) {
+    copies = [];
+    clipCopies.set(clip, copies);
+  }
+  let copy: THREE.AnimationAction | undefined;
+  for (const each of copies) {
+    const existing = mixer.existingAction(each);
+    if (existing !== null && drawn(existing)) continue;
+    copy = existing ?? mixer.clipAction(each);
+    break;
+  }
+  if (copy === undefined) {
+    const made = new THREE.AnimationClip(clip.name, clip.duration, clip.tracks, clip.blendMode);
+    copies.push(made);
+    copy = mixer.clipAction(made);
+  }
+  copy.setLoop(action.loop, action.repetitions);
+  copy.clampWhenFinished = action.clampWhenFinished;
+  return copy;
+}
+
+/** How far a posture shift has come through its time: its clip's share where it rides one, else its share of its seconds on the scene's `clock`, whole where it has none. */
+function shiftProgress(shift: PostureShift, clock: number): number {
+  if (shift.clip !== undefined) return clipShare(shift.clip);
+  if (shift.seconds <= 0) return 1;
+  return clamp((clock - shift.startsAt) / shift.seconds, 0, 1);
+}
+
+/** How far through its clip an action is, from 0 at its start to 1 at its end. */
+function clipShare(action: THREE.AnimationAction): number {
+  return clamp(action.time / action.getClip().duration, 0, 1);
+}
+
+/** Whether a sheathe or a draw under way has the hands drawn empty: a sheathe from its contact on, and a draw until its contact. */
+function layerHidesHands(layer: THREE.AnimationAction): boolean {
+  return layer.getClip().name === DRAW_CLIP ? layer.time < DRAW_CONTACT_SECONDS : layer.time >= SHEATHE_CONTACT_SECONDS;
+}
+
+/**
+ * A model's `SHEATHE_CLIP` or `DRAW_CLIP` cut to the bones they move (`SHEATHE_BONES`) and made
+ * additive against its first frame, `Idle`'s, so it adds to whatever the body plays only how far the
+ * upper body moves from there: the legs keep their walk or their run, and a body standing still
+ * takes the clip's own pose.
+ */
+function upperBodyLayer(clip: THREE.AnimationClip): THREE.AnimationClip {
+  const tracks = clip.tracks.filter((track) => SHEATHE_BONES.includes(THREE.PropertyBinding.parseTrackName(track.name).nodeName));
+  // Made additive in place, so on copies of the body's own tracks.
+  return THREE.AnimationUtils.makeClipAdditive(
+    new THREE.AnimationClip(
+      clip.name,
+      clip.duration,
+      tracks.map((track) => track.clone()),
+    ),
+  );
 }
 
 /** Each bone of `skeleton` as it skins a vertex now, relative to `node`: the bone's world matrix times its inverse bind, over the node's. */

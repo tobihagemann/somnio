@@ -80,7 +80,7 @@ function walkTo(space: SpaceActor, clock: { ms: number }, entityId: string, toX:
   while (x !== toX) {
     x = toX > x ? Math.min(x + 1.5, toX) : Math.max(x - 1.5, toX);
     clock.ms += 1000;
-    space.handleMove({ x, z, facing: 0, gait: 'jog' }, entityId);
+    space.handleMove({ x, z, facing: 0, gait: 'jog', placementRevision: 0 }, entityId);
   }
 }
 
@@ -93,7 +93,7 @@ const SCATTERED = {
   striker: { x: GHOST_AT.x, z: GHOST_AT.z - SCATTER_DISTANCE.min },
 };
 /** North of the Ghost, within reach of the striker's drop. */
-const BY_STRIKERS_DROP = { x: 10, z: 9.4, facing: 180, gait: 'jog' } as const;
+const BY_STRIKERS_DROP = { x: 10, z: 9.4, facing: 180, gait: 'jog', placementRevision: 0 } as const;
 
 describe('a drop', () => {
   it('scatters from where the nightmare was driven off for each dreamer sharing it, fanned out on headings of their own, sent to that dreamer alone', () => {
@@ -132,7 +132,7 @@ describe('a drop', () => {
     expect([gone(near), pickedUp(near), gone(striker), pickedUp(striker)]).toEqual([[], [], [], []]);
 
     // Within reach, and with a cap worn out of the bag.
-    space.handleMove({ x: 10, z: 10.9, facing: 0, gait: 'jog' }, near.entityId);
+    space.handleMove({ x: 10, z: 10.9, facing: 0, gait: 'jog', placementRevision: 0 }, near.entityId);
     space.handlePickUp(lootOf(near), near.entityId);
     space.handleEquip(FULL_BAG[0]!.id, undefined, striker.entityId);
     space.handlePickUp(lootOf(striker), striker.entityId);

@@ -23,7 +23,7 @@ describe('SpaceActor.attach', () => {
     expect(messages.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'lucidity', 'quests', 'cooldowns']);
     expect(messages[0]).toEqual({
       tag: 'enterSpace',
-      payload: { spaceId: OUTDOOR_SPACE_ID, selfId: alice.character.id, people: 'lumina', worldSeconds: 1234.5 },
+      payload: { spaceId: OUTDOOR_SPACE_ID, selfId: alice.character.id, people: 'lumina', worldSeconds: 1234.5, placementRevision: 0 },
     });
     expect(messages[2]).toEqual({
       tag: 'entity',

@@ -9,8 +9,9 @@ import {
   chatLineCategory,
   compassPoint,
   noopRenderSurface,
+  parseChatInput,
 } from '@/client';
-import type { ClientDoor, ClientEntity, QuestNews, SpeechBubbleRequest, TargetMark } from '@/client';
+import type { ClientDoor, ClientEntity, QuestNews, Refusal, SpeechBubbleRequest, TargetMark } from '@/client';
 import { GameplayTransport } from '@/transport';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -21,6 +22,7 @@ import {
   NO_STATS,
   PICKUP_REACH,
   QUEST_OFFER_SECONDS,
+  SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
   SPEECH_PACE,
   bountyIdOf,
@@ -28,13 +30,17 @@ import {
   bundledSoundRegistry,
   distance,
   doorContains,
+  entryNearest,
   fullPools,
   headingFromVector,
   reachDistance,
+  samePlacement,
+  sameSeat,
+  seatOf,
 } from '@somnio/core';
-import type { CueId, ModelRegistry, Point, QuestMarker } from '@somnio/core';
+import type { CueId, ModelRegistry, PlacedSeat, Point, QuestMarker } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { RaisingState, SomnioMessage } from '@somnio/protocol';
+import type { Posture, RaisingState, SomnioMessage } from '@somnio/protocol';
 
 /**
  * The gameplay half of the client.
@@ -87,7 +93,7 @@ interface Rig {
   selectionMarks: TargetMark[];
   /** Every `showQueue` call. */
   queues: (readonly string[])[];
-  /** Every `showBlow`, `showAbility`, `showEffects`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, `showRefusal`, and `updateCondition` call, by name. */
+  /** Every `showBlow`, `showAbility`, `showEffects`, `showEmote`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, `showRefusal`, and `updateCondition` call, by name. */
   shown: unknown[][];
   /** Every `showQuestMarkers` call. */
   questMarkers: ReadonlyMap<string, QuestMarker>[];
@@ -95,6 +101,10 @@ interface Rig {
   bubbles: SpeechBubbleRequest[];
   /** Every `showPressMarker` and `liftPressMarker` call, by name. */
   pressMarks: [string, { x: number; z: number }?][];
+  /** Whether the scene says it still draws the player's own body posed or standing up out of a pose. */
+  drawnPosed: boolean;
+  /** Whether the scene says the player's own body plays a wave or a cheer. */
+  drawnGesturing: boolean;
   /** What the scene answers a bubble with: whether it pinned it at the edge. */
   pinsBubbles: boolean;
   /** The clock remote reports are stamped with. */
@@ -141,6 +151,9 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
       showRefusal: (...refusal) => shown.push(['showRefusal', ...refusal]),
       showAbility: (...ability) => shown.push(['showAbility', ...ability]),
       showEffects: (...effects) => shown.push(['showEffects', ...effects]),
+      showEmote: (...emote) => shown.push(['showEmote', ...emote]),
+      drawnPosed: (id) => id === 'self' && rig.drawnPosed,
+      gesturing: (id) => id === 'self' && rig.drawnGesturing,
       updateCondition: (...condition) => shown.push(['updateCondition', ...condition]),
       showPressMarker: (point) => pressMarks.push(['show', point]),
       liftPressMarker: () => pressMarks.push(['lift']),
@@ -164,6 +177,8 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
     questMarkers,
     bubbles,
     pressMarks,
+    drawnPosed: false,
+    drawnGesturing: false,
     pinsBubbles: false,
     now: 0,
     wallNow: 0,
@@ -802,6 +817,20 @@ describe('the door latch', () => {
     expect(frames[0]).toMatchObject({ tag: 'move', payload: { x: 4.5, z: 5 } });
     expect(frames.filter((message) => message.tag === 'useDoor')).toEqual([{ tag: 'useDoor', payload: { sector: 'Hall', doorId: 'entry' } }]);
   });
+
+  it('reports in the new space from the placement revision its enterSpace names', () => {
+    const { rig, framesAfter } = waitAtDoor();
+    const hall = interiorSector('Hall', makeDoor('entry', { x: 5, z: 6 }, { sector: 'Meadow', door: 'exit' }));
+
+    rig.controller.dispatch(enterSpaceFrame('Hall', 0, 'vigils', 1));
+    rig.controller.dispatch(sectorFrame(hall));
+    rig.controller.dispatch(entityFrame({ x: 4.5, z: 5, facing: 30 }));
+    steerDown(rig);
+
+    const reports = framesAfter(5).flatMap((message) => (message.tag === 'move' ? [message.payload.placementRevision] : []));
+    expect(reports.length).toBeGreaterThan(0);
+    expect(new Set(reports)).toEqual(new Set([1]));
+  });
 });
 
 describe('requests while a door is pending', () => {
@@ -1250,7 +1279,7 @@ describe('outbound chat', () => {
     rig.session.submitChat(input);
 
     expect(rig.sent).toEqual([]);
-    expect(rig.controller.chatHistory).toEqual([{ kind: 'unknownCommand', command: '/x' }]);
+    expect(rig.controller.chatHistory).toEqual([{ kind: 'unknownCommand', command: '/x', finger: false }]);
   });
 
   it.each(['/w', '/w   ', '/'])('sends nothing, and says nothing, for %j', (input) => {
@@ -1394,7 +1423,7 @@ describe('the Bag', () => {
     rig.session.dropItem('cap-2');
 
     expect(rig.sent.filter((message) => message.tag === 'move' || message.tag === 'dropItem')).toEqual([
-      { tag: 'move', payload: { x: 10, z: 10, facing: 90, gait: 'jog' } },
+      { tag: 'move', payload: { x: 10, z: 10, facing: 90, gait: 'jog', placementRevision: 0 } },
       { tag: 'dropItem', payload: { itemId: 'cap-1', heading: 90 } },
       { tag: 'dropItem', payload: { itemId: 'cap-2', heading: 90 } },
     ]);
@@ -1867,6 +1896,22 @@ describe('winded and fallen', () => {
     rig.controller.dispatch(raisingFrame('self', ['healer'], 'holding'));
     rig.controller.dispatch(enterSpaceFrame());
     expect(rig.session.raiseOf('self')).toBeUndefined();
+  });
+
+  it('shows the scene every emote, near enough to hear its line or not', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'peer', kind: 'player' }));
+    rig.shown.length = 0;
+
+    rig.controller.dispatch({ tag: 'emoted', payload: { entityId: 'peer', emoteId: 'wave', line: { name: 'Mira' } } });
+    rig.controller.dispatch({ tag: 'emoted', payload: { entityId: 'peer', emoteId: 'cheer' } });
+
+    expect(rig.shown).toEqual([
+      ['showEmote', 'peer', 'wave'],
+      ['showEmote', 'peer', 'cheer'],
+    ]);
   });
 
   it('shows the scene every blow, every raise as it stands and how it ends, every mend, every notice, and every change of condition', () => {
@@ -4745,6 +4790,1201 @@ describe('effects', () => {
 
     rig.controller.dispatch(enterSpaceFrame());
     expect(rig.session.effectsOf('self')).toEqual([]);
+  });
+});
+
+describe('the chat input', () => {
+  it.each([
+    ['/wave', 'wave'],
+    ['/winken', 'wave'],
+    ['/cheer', 'cheer'],
+    ['/jubeln', 'cheer'],
+    ['/sit', 'sit'],
+    ['/sitzen', 'sit'],
+    ['/lie', 'lie'],
+    ['/sleep', 'lie'],
+    ['/liegen', 'lie'],
+    ['/schlafen', 'lie'],
+    ['/pushups', 'pushups'],
+    ['/Liegestütze', 'pushups'],
+    ['/situps', 'situps'],
+    ['/wave at Mira', 'wave'],
+  ] as const)('reads %j as the emote %s, whatever follows it', (input, emote) => {
+    expect(parseChatInput(input)).toEqual({ emote });
+  });
+
+  it.each(['/stand', '/aufstehen now'])('reads %j as standing up', (input) => {
+    expect(parseChatInput(input)).toEqual({ stand: true });
+  });
+
+  it.each(['/emotes', '/gesten'])('reads %j as the list of emotes', (input) => {
+    expect(parseChatInput(input)).toEqual({ listEmotes: true });
+  });
+});
+
+describe('emotes, sheathing, and seats', () => {
+  /** The tags of what the player asked the server, every report of where they stand left out. */
+  const tags = (rig: Rig): string[] => rig.sent.flatMap(({ tag }) => (tag === 'move' ? [] : [tag]));
+  const at = (rig: Rig): Point => rig.controller.entities.get('self')!.position;
+  const facing = (rig: Rig): number => rig.controller.entities.get('self')!.facing;
+  /** The placement revision of each rig's last seat move of the player, counted as the server counts it. */
+  const placements = new WeakMap<Rig, number>();
+  /** Where each rig's player sat down from, as the server keeps it: the point of the entry they came to their seat from, which a slide keeps. */
+  const satFrom = new WeakMap<Rig, Point>();
+  /**
+   * A posture frame, a frame leaving a seat naming the index of the entry the server stood the dreamer
+   * up onto. The player's own frame that changes their seat carries what the server's does: the next
+   * placement revision and, seated, the entry they count as having come from, the one of their place
+   * nearest where they sat down from. Sitting down, they sat down from the entry `entry` names, or else
+   * the one nearest where they stand. Sliding along a bench, they keep where they sat down from.
+   */
+  const pose = (rig: Rig, entityId: string, posture: Posture, exit?: number, entry?: number): void => {
+    const self = rig.controller.entities.get('self');
+    const seatMove: { placementRevision?: number; entry?: number } = {};
+    if (entityId === 'self' && self !== undefined && !sameSeat(self.posture?.seat, posture.seat)) {
+      seatMove.placementRevision = (placements.get(rig) ?? 0) + 1;
+      placements.set(rig, seatMove.placementRevision);
+      const seat = seatOf(rig.controller.world?.seats ?? [], posture.seat);
+      if (seat === undefined) satFrom.delete(rig);
+      else {
+        const slides = self.posture?.seat !== undefined && samePlacement(self.posture.seat, seat.ref);
+        const from = (slides ? satFrom.get(rig) : undefined) ?? (entry === undefined ? entryNearest(seat, self.position) : seat.entries[entry]!).point;
+        satFrom.set(rig, from);
+        seatMove.entry = seat.entries.indexOf(entryNearest(seat, from));
+      }
+    }
+    rig.controller.dispatch({ tag: 'posture', payload: { entityId, posture, ...(exit === undefined ? {} : { exit }), ...seatMove } });
+  };
+  const ticks = (rig: Rig, fromMs: number, toMs: number): void => {
+    for (let time = fromMs; time <= toMs; time += 50) rig.session.runTick(time);
+  };
+
+  /**
+   * A player at (10, 10) with full pools in a meadow with a chair at (12, 10) and a bench at (10.1, 14),
+   * both looking south, a bench at (0.4, 3) whose west place the meadow's edge closes on every side
+   * but its far end, and Bren standing at (4, 10). The chair's first two entries lie east and west of
+   * it, the west one nearer the player.
+   */
+  function meadowOfSeats(): { rig: Rig; chair: PlacedSeat; bench: PlacedSeat[]; edgeBench: PlacedSeat[]; cues: CueId[] } {
+    const rig = makeRig({ registry: bundledModelRegistry() });
+    const cues: CueId[] = [];
+    rig.session.onInterfaceSound = (cue) => cues.push(cue);
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(
+      sectorFrame(
+        outdoorSector(
+          'Meadow',
+          { x: 0, z: 0 },
+          {
+            placements: [
+              { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 },
+              { id: 'bench-1', modelId: 'bench', x: 10.1, z: 14, yaw: 0, elevation: 0 },
+              { id: 'bench-2', modelId: 'bench', x: 0.4, z: 3, yaw: 0, elevation: 0 },
+            ],
+          },
+        ),
+      ),
+    );
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 4, z: 10 }));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    const seats = rig.controller.world!.seats;
+    const placed = (placementId: string): PlacedSeat[] => seats.filter(({ ref }) => ref.placementId === placementId);
+    return { rig, chair: placed('chair-1')[0]!, bench: placed('bench-1'), edgeBench: placed('bench-2'), cues };
+  }
+
+  /** The player with full pools in the committed Inn, by its east wall, and the first place of its seat `placementId`. */
+  function innSeat(placementId: string): { rig: Rig; seat: PlacedSeat } {
+    const rig = makeRig({ registry: bundledModelRegistry() });
+    const inn = loadSectorFixtures().find(({ name }) => name === 'EdariaInn')!;
+    rig.controller.dispatch(enterSpaceFrame('EdariaInn'));
+    rig.controller.dispatch(sectorFrame(inn));
+    rig.controller.dispatch(entityFrame({ x: 6.4, z: 2 }));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    return { rig, seat: rig.controller.world!.seats.find(({ ref }) => ref.placementId === placementId)! };
+  }
+
+  /** The player seated on `seat` from its entry at `from`, its first unless said, as the server sat them. */
+  function seatedOn(rig: Rig, seat: PlacedSeat, from = seat.entries[0]!.point): void {
+    rig.controller.dispatch(entityFrame({ x: from.x, z: from.z, facing: 0 }));
+    pose(rig, 'self', { pose: 'seated', seat: seat.ref });
+  }
+
+  const seatTaken = (rig: Rig): unknown[][] => rig.shown.filter(([name, refusal]) => name === 'showRefusal' && (refusal as Refusal).kind === 'seatTaken');
+
+  describe('an emote', () => {
+    it("writes the player's own line only from the server's `emoted`, with no bubble", () => {
+      const { rig } = meadowOfSeats();
+      rig.session.select('bren');
+
+      rig.session.emote('wave');
+      expect(rig.sent.at(-1)).toEqual({ tag: 'emote', payload: { emoteId: 'wave' } });
+      expect(rig.controller.chatHistory).toEqual([]);
+
+      rig.controller.dispatch({
+        tag: 'emoted',
+        payload: { entityId: 'self', emoteId: 'wave', line: { name: 'Tester', target: { id: 'bren', kind: 'player', name: 'Bren' } } },
+      });
+      expect(rig.controller.chatHistory).toEqual([{ kind: 'emotedByOwn', emoteId: 'wave', target: { name: 'Bren' } }]);
+      expect(rig.bubbles).toEqual([]);
+    });
+
+    it("writes another's line when it carries one: aimed at the player, at a nightmare by its kind and a trait this build knows, and at no one", () => {
+      const { rig } = meadowOfSeats();
+      const target = (id: string, kind: 'player' | 'monster', name: string, trait?: string) => ({ id, kind, name, ...(trait === undefined ? {} : { trait }) });
+
+      rig.controller.dispatch({
+        tag: 'emoted',
+        payload: { entityId: 'bren', emoteId: 'cheer', line: { name: 'Bren', target: target('self', 'player', 'Tester') } },
+      });
+      rig.controller.dispatch({
+        tag: 'emoted',
+        payload: { entityId: 'bren', emoteId: 'sit', line: { name: 'Bren', target: target('m', 'monster', 'Ghost', 'stony') } },
+      });
+      rig.controller.dispatch({
+        tag: 'emoted',
+        payload: { entityId: 'bren', emoteId: 'lie', line: { name: 'Bren', target: target('m', 'monster', 'Ghost', 'glassy') } },
+      });
+      rig.controller.dispatch({ tag: 'emoted', payload: { entityId: 'bren', emoteId: 'wave', line: { name: 'Bren' } } });
+      rig.controller.dispatch({ tag: 'emoted', payload: { entityId: 'bren', emoteId: 'wave' } });
+
+      expect(rig.controller.chatHistory).toEqual([
+        { kind: 'emotedByPeer', name: 'Bren', emoteId: 'cheer', target: { name: 'Tester' }, targetIsYou: true },
+        { kind: 'emotedByPeer', name: 'Bren', emoteId: 'sit', target: { nightmare: 'Ghost', trait: 'stony' }, targetIsYou: false },
+        { kind: 'emotedByPeer', name: 'Bren', emoteId: 'lie', target: { nightmare: 'Ghost' }, targetIsYou: false },
+        { kind: 'emotedByPeer', name: 'Bren', emoteId: 'wave', targetIsYou: false },
+      ]);
+      expect(rig.shown.filter(([name]) => name === 'showEmote')).toHaveLength(5);
+      expect(rig.bubbles).toEqual([]);
+    });
+
+    it('sends nothing past the speaking pace and says so, typed or not, and the field keeps a typed one', () => {
+      const { rig } = meadowOfSeats();
+
+      for (let line = 0; line < SPEECH_PACE.burst; line++) rig.session.emote('wave');
+      expect(rig.session.submitChat('/winken')).toBe(false);
+      rig.session.emote('cheer');
+
+      expect(rig.sent.filter(({ tag }) => tag === 'emote')).toHaveLength(SPEECH_PACE.burst);
+      expect(rig.controller.chatHistory).toEqual([{ kind: 'speakingTooFast' }, { kind: 'speakingTooFast' }]);
+    });
+
+    it('lists the emotes in chat, naming E on a mouse and the menu on a finger, and names `/emotes` for a command it does not know', () => {
+      for (const coarsePointer of [false, true]) {
+        const rig = makeRig({ coarsePointer });
+        attach(rig, [clientEntity()]);
+
+        rig.session.submitChat('/gesten');
+        rig.session.submitChat('/tanz');
+
+        expect(rig.controller.chatHistory).toEqual([
+          { kind: 'emoteList', finger: coarsePointer },
+          { kind: 'unknownCommand', command: '/tanz', finger: coarsePointer },
+        ]);
+        expect(rig.sent).toEqual([]);
+      }
+    });
+
+    it('stops and settles a walk before a pose, sending the held-back report first, and leaves it going for a wave', () => {
+      const { rig } = meadowOfSeats();
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 0, 300);
+      rig.session.runTick(325);
+
+      rig.session.emote('wave');
+      expect(rig.sent.slice(-2)).toEqual([
+        { tag: 'move', payload: expect.objectContaining(at(rig)) },
+        { tag: 'emote', payload: { emoteId: 'wave' } },
+      ]);
+      expect(rig.session.predictor.walk?.kind).toBe('path');
+
+      rig.session.runTick(350);
+      rig.session.runTick(375);
+      rig.session.emote('sit');
+      expect(rig.sent.slice(-2)).toEqual([
+        { tag: 'move', payload: expect.objectContaining(at(rig)) },
+        { tag: 'emote', payload: { emoteId: 'sit' } },
+      ]);
+      expect(rig.session.predictor.walk).toBeUndefined();
+    });
+
+    it.each([
+      ['steers', 300],
+      ['is not yet steering', 100],
+    ])('lets go of a held press that %s before X sits the player down, so letting go walks nowhere', (_, heldMs) => {
+      const { rig } = meadowOfSeats();
+      rig.session.pressGround({ x: 10, z: 4 }, 0);
+      ticks(rig, 0, heldMs);
+
+      rig.session.sitOrStand();
+      expect(rig.session.groundPressHeld).toBe(false);
+      rig.session.release({ x: 10, z: 4 });
+      ticks(rig, heldMs + 50, 1000);
+
+      expect(rig.sent.at(-1)).toEqual({ tag: 'emote', payload: { emoteId: 'sit' } });
+      expect(rig.session.predictor.walk).toBeUndefined();
+    });
+
+    it('sends nothing for X or a seat far off during a leap, which carries on to its end', () => {
+      const { rig, chair } = meadowOfSeats();
+      rig.session.predictor.leapAt({ x: 10, z: 4, radius: 0.3 }, 3, 6);
+
+      rig.session.sitOrStand();
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 2000);
+
+      expect(tags(rig).filter((tag) => tag === 'emote' || tag === 'takeSeat')).toEqual([]);
+      expect(at(rig).z).toBeLessThan(8);
+    });
+  });
+
+  describe('a pose whose body stretches along the floor', () => {
+    /** The moves and the emotes the player sent, each move by its facing. */
+    const asked = (rig: Rig): unknown[] => rig.sent.map((message) => (message.tag === 'move' ? { facing: message.payload.facing } : message));
+    const noRoom = (rig: Rig): unknown[][] => rig.shown.filter(([name, refusal]) => name === 'showRefusal' && (refusal as Refusal).kind === 'noRoom');
+
+    /** The player 0.3 m off the meadow's east edge, facing west, so a body lying down would have its head through the edge. */
+    function backToTheWall(): { rig: Rig; cues: CueId[] } {
+      const { rig, cues } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ x: 19.7, z: 10, facing: 270 }));
+      rig.sent.length = 0;
+      return { rig, cues };
+    }
+
+    it('turns the player before lying down where their head would lie through what stands behind them, reporting the turn first', () => {
+      const { rig } = backToTheWall();
+
+      rig.session.emote('lie');
+
+      const turned = facing(rig);
+      expect(turned).not.toBe(270);
+      expect(asked(rig)).toEqual([{ facing: turned }, { tag: 'emote', payload: { emoteId: 'lie' } }]);
+    });
+
+    it('lies down the way the player faces where the body fits', () => {
+      const { rig } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ facing: 270 }));
+      rig.sent.length = 0;
+
+      rig.session.emote('lie');
+
+      expect(asked(rig)).toEqual([{ facing: 270 }, { tag: 'emote', payload: { emoteId: 'lie' } }]);
+    });
+
+    it('stands a posed player up before the turn, which a posed body would keep the server from taking', () => {
+      const { rig } = backToTheWall();
+      pose(rig, 'self', { pose: 'sitting', facing: 0 });
+
+      rig.session.emote('lie');
+
+      expect(asked(rig)).toEqual([{ tag: 'stand', payload: {} }, { facing: facing(rig) }, { tag: 'emote', payload: { emoteId: 'lie' } }]);
+    });
+
+    it('holds the turn through the cursor and the target until the posture comes, or until it would have come', () => {
+      const { rig } = backToTheWall();
+      rig.session.select('bren');
+      rig.session.emote('lie');
+      const turned = facing(rig);
+
+      ticks(rig, 0, 300);
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: 10, z: 10 });
+      ticks(rig, 350, 600);
+      expect(facing(rig)).toBeCloseTo(turned, 6);
+
+      // A pose the server refused sends no posture, so the hold gives way on its own.
+      rig.now = 1500;
+      rig.session.runTick(650);
+      expect(facing(rig)).toBeCloseTo(270, 6);
+    });
+
+    it('turns the player the same way when the emote wheel holds their facing, letting go after the emote as the wheel does', () => {
+      const { rig } = backToTheWall();
+
+      rig.session.holdFacing(true);
+      rig.session.emote('lie');
+      rig.session.holdFacing(false);
+      const turned = facing(rig);
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: 10, z: 10 });
+      ticks(rig, 0, 300);
+
+      expect(turned).not.toBe(270);
+      expect(asked(rig)).toEqual([{ facing: turned }, { tag: 'emote', payload: { emoteId: 'lie' } }]);
+      expect(facing(rig)).toBeCloseTo(turned, 6);
+    });
+
+    it('sends nothing where the body fits no way, spends no pace, and says so over the player with the error cue, a floor sit fitting still', () => {
+      const rig = makeRig();
+      const cues: CueId[] = [];
+      rig.session.onInterfaceSound = (cue) => cues.push(cue);
+      rig.controller.dispatch(enterSpaceFrame());
+      // A pocket 0.62 m square between four blockers, which holds the player standing but no body stretched out.
+      const blockers = [
+        { id: 'west', x: 8, z: 8, width: 1.69, depth: 4 },
+        { id: 'east', x: 10.31, z: 8, width: 1.69, depth: 4 },
+        { id: 'north', x: 9.69, z: 8, width: 0.62, depth: 1.69 },
+        { id: 'south', x: 9.69, z: 10.31, width: 0.62, depth: 1.69 },
+      ];
+      rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers })));
+      rig.controller.dispatch(entityFrame());
+      rig.controller.dispatch({ tag: 'energy', payload: FULL });
+
+      for (let line = 0; line < SPEECH_PACE.burst; line++) rig.session.emote('lie');
+      expect(rig.session.submitChat('/pushups')).toBe(true);
+      rig.session.emote('situps');
+      expect(rig.sent).toEqual([]);
+      expect(noRoom(rig)).toEqual(Array.from({ length: SPEECH_PACE.burst + 2 }, () => ['showRefusal', { kind: 'noRoom', entityId: 'self' }]));
+      expect(cues).toEqual(Array.from({ length: SPEECH_PACE.burst + 2 }, () => 'ui-error'));
+      expect(rig.controller.chatHistory).toEqual([]);
+
+      rig.session.emote('sit');
+      expect(rig.sent.at(-1)).toEqual({ tag: 'emote', payload: { emoteId: 'sit' } });
+    });
+
+    it("lies down from a seat where the floor at the seat's exit has room, as the server stands the player onto it first", () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair);
+      rig.sent.length = 0;
+
+      rig.session.emote('lie');
+
+      expect(noRoom(rig)).toEqual([]);
+      expect(tags(rig)).toEqual(['emote']);
+    });
+
+    it("refuses a pose from a seat whose exit has no room for the body, wherever the seat's other entries lie", () => {
+      const rig = makeRig({ registry: bundledModelRegistry() });
+      rig.controller.dispatch(enterSpaceFrame());
+      // A chair at (12, 10) looking south, its east entry at (12.51, 10.035) walled in 0.32 m off on its other three sides.
+      const blockers = [
+        { id: 'north', x: 12.17, z: 9.615, width: 0.76, depth: 0.1 },
+        { id: 'south', x: 12.17, z: 10.355, width: 0.76, depth: 0.1 },
+        { id: 'east', x: 12.83, z: 9.615, width: 0.1, depth: 0.84 },
+      ];
+      const placements = [{ id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 }];
+      rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements, blockers })));
+      rig.controller.dispatch(entityFrame());
+      rig.controller.dispatch({ tag: 'energy', payload: FULL });
+      const [chair] = rig.controller.world!.seats;
+      expect(chair!.entries[0]!.point.x).toBeCloseTo(12.51, 6);
+      expect(chair!.entries.some(({ point }) => point.x < 12)).toBe(true);
+      seatedOn(rig, chair!);
+      rig.sent.length = 0;
+
+      rig.session.emote('lie');
+
+      expect(noRoom(rig)).toEqual([['showRefusal', { kind: 'noRoom', entityId: 'self' }]]);
+      expect(rig.sent).toEqual([]);
+    });
+
+    it('judges the room at the exit of the entry the seated frame names, not of the entry nearest where the player stood as it came', () => {
+      const rig = makeRig({ registry: bundledModelRegistry() });
+      rig.controller.dispatch(enterSpaceFrame());
+      // A chair at (12, 10) looking south, its east entry at (12.51, 10.035) walled in 0.32 m off on its other three sides, and its west entry open.
+      const blockers = [
+        { id: 'north', x: 12.17, z: 9.615, width: 0.76, depth: 0.1 },
+        { id: 'south', x: 12.17, z: 10.355, width: 0.76, depth: 0.1 },
+        { id: 'east', x: 12.83, z: 9.615, width: 0.1, depth: 0.84 },
+      ];
+      const placements = [{ id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 }];
+      rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements, blockers })));
+      rig.controller.dispatch({ tag: 'energy', payload: FULL });
+      const [chair] = rig.controller.world!.seats;
+      const [east, west] = chair!.entries;
+      expect(east!.point.x).toBeCloseTo(12.51, 6);
+      expect(west!.point.x).toBeLessThan(12);
+      // The server sat the player down from the east entry, and they had walked onto the west one as its frame came.
+      rig.controller.dispatch(entityFrame({ x: west!.point.x, z: west!.point.z, facing: 0 }));
+      expect(entryNearest(chair!, at(rig))).toBe(west);
+      pose(rig, 'self', { pose: 'seated', seat: chair!.ref }, undefined, 0);
+      rig.sent.length = 0;
+
+      rig.session.emote('lie');
+
+      expect(noRoom(rig)).toEqual([['showRefusal', { kind: 'noRoom', entityId: 'self' }]]);
+      expect(rig.sent).toEqual([]);
+    });
+
+    it('judges the room at the exit of the turn last sent, before its posture comes and after', () => {
+      const rig = makeRig({ registry: bundledModelRegistry() });
+      rig.controller.dispatch(enterSpaceFrame());
+      // A stool at (12, 10) looking south, its east entry (12.51, 10) walled in 0.32 m off on its other three sides.
+      const blockers = [
+        { id: 'north', x: 12.17, z: 9.58, width: 0.76, depth: 0.1 },
+        { id: 'south', x: 12.17, z: 10.32, width: 0.76, depth: 0.1 },
+        { id: 'east', x: 12.83, z: 9.58, width: 0.1, depth: 0.84 },
+      ];
+      const placements = [{ id: 'stool-1', modelId: 'stool', x: 12, z: 10, yaw: 0, elevation: 0 }];
+      rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements, blockers })));
+      rig.controller.dispatch(entityFrame());
+      rig.controller.dispatch({ tag: 'energy', payload: FULL });
+      const [stool] = rig.controller.world!.seats;
+      const west = stool!.entries.find(({ point }) => point.x < 12 && point.z === 10)!.point;
+      seatedOn(rig, stool!, west);
+      // Turned a quarter to their left, the sitter faces the walled east entry, which the server stands them onto.
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: 15, z: 10 });
+      ticks(rig, 0, 100);
+      expect(rig.sent.filter(({ tag }) => tag === 'turn')).toEqual([{ tag: 'turn', payload: { quarters: 1 } }]);
+      rig.sent.length = 0;
+
+      rig.session.emote('lie');
+      expect(noRoom(rig)).toHaveLength(1);
+      expect(rig.sent).toEqual([]);
+
+      pose(rig, 'self', { pose: 'seated', seat: stool!.ref, turn: 1 });
+      rig.session.emote('lie');
+      expect(noRoom(rig)).toHaveLength(2);
+      expect(rig.sent).toEqual([]);
+    });
+  });
+
+  describe('a fallen player', () => {
+    it('emotes nothing, sheathes nothing, and sits nowhere', () => {
+      const { rig, chair } = meadowOfSeats();
+      rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } });
+      rig.sent.length = 0;
+
+      rig.session.emote('wave');
+      rig.session.sitOrStand();
+      rig.session.toggleSheathe();
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 3000);
+
+      expect(rig.sent).toEqual([]);
+    });
+  });
+
+  describe('sheathing', () => {
+    it('sends a `sheathe` for each ask, whatever the answers, and leaves the walk going', () => {
+      const { rig } = meadowOfSeats();
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 0, 200);
+
+      rig.session.toggleSheathe();
+      rig.session.toggleSheathe();
+
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([
+        { tag: 'sheathe', payload: {} },
+        { tag: 'sheathe', payload: {} },
+      ]);
+      expect(rig.session.predictor.walk?.kind).toBe('path');
+    });
+
+    it('sends nothing while the scene draws the player waving or cheering, and sends again once it is done', () => {
+      const { rig } = meadowOfSeats();
+      rig.drawnGesturing = true;
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([]);
+
+      rig.drawnGesturing = false;
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([{ tag: 'sheathe', payload: {} }]);
+    });
+  });
+
+  describe('a posed body', () => {
+    it('sends `stand` in place of the first step of a walk, and the walk waits through the stand-up the scene draws', () => {
+      const { rig } = meadowOfSeats();
+      pose(rig, 'self', { pose: 'sitting', facing: 0 });
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 0, 500);
+      expect(tags(rig)).toEqual(['stand']);
+      expect(at(rig)).toEqual({ x: 10, z: 10 });
+
+      pose(rig, 'self', {});
+      ticks(rig, 550, 1000);
+      expect(at(rig)).toEqual({ x: 10, z: 10 });
+
+      rig.drawnPosed = false;
+      ticks(rig, 1050, 1500);
+      expect(at(rig).z).toBeLessThan(10);
+      expect(tags(rig).filter((tag) => tag === 'stand')).toHaveLength(1);
+    });
+
+    it('sends `stand` again when no posture frame answers it in 1.5 s', () => {
+      const { rig } = meadowOfSeats();
+      pose(rig, 'self', { pose: 'lying' });
+      rig.sent.length = 0;
+      tapGround(rig, { x: 10, z: 4 });
+
+      ticks(rig, 0, 200);
+      rig.now = 1400;
+      ticks(rig, 250, 400);
+      expect(tags(rig)).toEqual(['stand']);
+      rig.now = 1500;
+      ticks(rig, 450, 500);
+      expect(tags(rig)).toEqual(['stand', 'stand']);
+    });
+
+    it('sends `stand` once though a posture answering an earlier turn comes before its answer', () => {
+      const { rig, bench } = meadowOfSeats();
+      const [west] = bench;
+      seatedOn(rig, west!);
+      rig.sent.length = 0;
+      tapGround(rig, { x: 6, z: 16 });
+      ticks(rig, 0, 200);
+      expect(tags(rig)).toEqual(['stand']);
+
+      pose(rig, 'self', { pose: 'seated', seat: west!.ref, turn: 3 });
+      ticks(rig, 250, 600);
+      expect(tags(rig).filter((tag) => tag === 'stand')).toEqual(['stand']);
+    });
+
+    it('holds a walk pressed during the stand-up after X until the scene has drawn it', () => {
+      const { rig } = meadowOfSeats();
+      pose(rig, 'self', { pose: 'sitting', facing: 0 });
+      rig.drawnPosed = true;
+
+      rig.session.sitOrStand();
+      expect(rig.sent.at(-1)).toEqual({ tag: 'stand', payload: {} });
+      pose(rig, 'self', {});
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 0, 500);
+      expect(at(rig)).toEqual({ x: 10, z: 10 });
+
+      rig.drawnPosed = false;
+      ticks(rig, 550, 1000);
+      expect(at(rig).z).toBeLessThan(10);
+      expect(tags(rig).filter((tag) => tag === 'stand')).toHaveLength(1);
+    });
+
+    it('holds a walk pressed right after the server ended the pose, as a wail does, and sends no `stand` of its own', () => {
+      const { rig } = meadowOfSeats();
+      pose(rig, 'self', { pose: 'lying' });
+      rig.drawnPosed = true;
+      pose(rig, 'self', {});
+      rig.sent.length = 0;
+
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 0, 500);
+      expect(at(rig)).toEqual({ x: 10, z: 10 });
+
+      rig.drawnPosed = false;
+      ticks(rig, 550, 1000);
+      expect(at(rig).z).toBeLessThan(10);
+      expect(tags(rig)).not.toContain('stand');
+    });
+
+    it("sends `stand` before slot 1's walk up to a nightmare takes a step", () => {
+      const { rig } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ghost', x: 16, z: 10 }));
+      pose(rig, 'self', { pose: 'pushups' });
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      rig.session.pressEntity('monster:1');
+      ticks(rig, 0, 300);
+
+      expect(tags(rig)).toEqual(['target', 'engage', 'stand']);
+      expect(at(rig)).toEqual({ x: 10, z: 10 });
+    });
+
+    it('sends no `stand` and holds nothing for X standing up or `/stand` while upright', () => {
+      const { rig } = meadowOfSeats();
+      rig.session.standUp();
+      rig.session.submitChat('/aufstehen');
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 0, 500);
+
+      expect(tags(rig)).not.toContain('stand');
+      expect(at(rig).z).toBeLessThan(10);
+    });
+
+    it("turns the player to the seat's way on their own seated frame, then looks at their target while the facing is held, and at the cursor once it is freed", () => {
+      const { rig, chair } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ x: chair.entries[0]!.point.x, z: chair.entries[0]!.point.z, facing: 270 }));
+      rig.drawnPosed = true;
+
+      pose(rig, 'self', { pose: 'seated', seat: chair.ref });
+      expect(facing(rig)).toBe(chair.facing);
+
+      rig.session.select('bren');
+      rig.controller.dispatch({ tag: 'moves', payload: { moves: [{ id: 'bren', x: 4, z: 16, facing: 0, gait: 'jog' }] } });
+      ticks(rig, 0, 600);
+      expect(facing(rig)).toBeCloseTo(headingFromVector(4 - chair.point.x, 16 - chair.point.z), 6);
+
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: chair.point.x - 5, z: chair.point.z - 5 });
+      ticks(rig, 650, 1000);
+      expect(facing(rig)).toBeCloseTo(225, 6);
+      expect(rig.sent.findLast(({ tag }) => tag === 'move')).toEqual({
+        tag: 'move',
+        payload: { ...chair.point, facing: facing(rig), gait: 'jog', placementRevision: 1 },
+      });
+      expect(at(rig)).toEqual(chair.point);
+    });
+
+    /** Points the freed cursor `metres` from the player's own place along the heading `toward`. */
+    const lookToward = (rig: Rig, toward: number, metres = 3): void => {
+      const radians = (toward * Math.PI) / 180;
+      rig.session.faceCursorAt({ x: at(rig).x + Math.sin(radians) * metres, z: at(rig).z + Math.cos(radians) * metres });
+    };
+    const turnsSent = (rig: Rig): unknown[] => rig.sent.flatMap((message) => (message.tag === 'turn' ? [message.payload.quarters] : []));
+
+    it("turns a sitter's body a quarter toward their look only once it passes the neck's reach by the margin, and back only past it the other way", () => {
+      const { rig, bench } = meadowOfSeats();
+      const [west] = bench;
+      expect(west!.turns).toEqual([2, 3]);
+      seatedOn(rig, west!);
+      rig.session.toggleGazeLock();
+
+      lookToward(rig, 276);
+      ticks(rig, 0, 200);
+      expect(turnsSent(rig)).toEqual([]);
+      lookToward(rig, 274);
+      ticks(rig, 250, 600);
+      expect(turnsSent(rig)).toEqual([3]);
+
+      lookToward(rig, 300);
+      ticks(rig, 650, 800);
+      expect(turnsSent(rig)).toEqual([3]);
+      pose(rig, 'self', { pose: 'seated', seat: west!.ref, turn: 3 });
+      lookToward(rig, 354);
+      ticks(rig, 850, 1000);
+      expect(turnsSent(rig)).toEqual([3]);
+      lookToward(rig, 356);
+      ticks(rig, 1050, 1200);
+      expect(turnsSent(rig)).toEqual([3, 0]);
+    });
+
+    it('asks a turn once though the posture answering an earlier turn comes after it was asked', () => {
+      const { rig, bench } = meadowOfSeats();
+      const [west] = bench;
+      seatedOn(rig, west!);
+      rig.session.toggleGazeLock();
+      lookToward(rig, 270);
+      ticks(rig, 0, 200);
+      lookToward(rig, 180);
+      ticks(rig, 250, 400);
+      expect(turnsSent(rig)).toEqual([3, 2]);
+
+      pose(rig, 'self', { pose: 'seated', seat: west!.ref, turn: 3 });
+      ticks(rig, 450, 800);
+      expect(turnsSent(rig)).toEqual([3, 2]);
+    });
+
+    it('asks a turn afresh on a new pose, which starts the body unturned, though the turn asked before it was never answered', () => {
+      const { rig, bench } = meadowOfSeats();
+      const [west] = bench;
+      seatedOn(rig, west!);
+      rig.session.toggleGazeLock();
+      lookToward(rig, 270);
+      ticks(rig, 0, 200);
+      expect(turnsSent(rig)).toEqual([3]);
+
+      pose(rig, 'self', { pose: 'sitting', facing: 0 }, 0);
+      lookToward(rig, 270);
+      ticks(rig, 250, 400);
+      expect(turnsSent(rig)).toEqual([3, 3]);
+    });
+
+    it("never turns a bench's place toward the other place, past which it would turn to face the back, nor a chair, whose sitter's head alone follows the look", () => {
+      const { rig, bench, chair } = meadowOfSeats();
+      seatedOn(rig, bench[0]!);
+      rig.session.toggleGazeLock();
+      lookToward(rig, 88);
+      ticks(rig, 0, 500);
+      expect(turnsSent(rig)).toEqual([]);
+
+      pose(rig, 'self', {});
+      seatedOn(rig, chair);
+      for (const toward of [100, 180, 260]) {
+        lookToward(rig, toward);
+        ticks(rig, 550, 1000);
+      }
+      expect(turnsSent(rig)).toEqual([]);
+      expect(facing(rig)).toBeCloseTo(260, 6);
+    });
+
+    it('turns a floor sitter from the way they sat down facing, and a held facing toward their target', () => {
+      const { rig } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ x: 10, z: 10, facing: 0 }));
+      pose(rig, 'self', { pose: 'sitting', facing: 0 });
+      rig.session.select('bren');
+      ticks(rig, 0, 300);
+      expect(facing(rig)).toBeCloseTo(270, 6);
+      expect(turnsSent(rig)).toEqual([3]);
+    });
+
+    it('holds the facing as it was while asked to, whatever the target or the cursor, and lets it follow them again after', () => {
+      const { rig } = meadowOfSeats();
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: 10, z: 20 });
+      ticks(rig, 0, 100);
+      expect(facing(rig)).toBeCloseTo(0, 6);
+
+      rig.session.holdFacing(true);
+      rig.session.faceCursorAt({ x: 20, z: 10 });
+      tapGround(rig, { x: 10, z: 4 });
+      ticks(rig, 150, 600);
+      expect(facing(rig)).toBeCloseTo(0, 6);
+
+      rig.session.holdFacing(false);
+      rig.session.runTick(650);
+      // It faces the cursor to the east again, from wherever the walk has brought the player.
+      expect(facing(rig)).toBeGreaterThan(80);
+    });
+  });
+
+  describe('a press on a seat', () => {
+    /** The placement revision each report of where the player stands named. */
+    const revisions = (rig: Rig): number[] => rig.sent.flatMap((message) => (message.tag === 'move' ? [message.payload.placementRevision] : []));
+
+    it('sits the player at once from an entry, and from further off walks onto the entry with the shorter path, the ring under the place', () => {
+      const { rig, chair } = meadowOfSeats();
+      const [east, west] = chair.entries;
+      rig.controller.dispatch(entityFrame({ x: east!.point.x + 0.04, z: east!.point.z }));
+      rig.session.pressSeat(chair.ref);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: chair.ref } });
+
+      const far = meadowOfSeats();
+      far.rig.session.pressSeat(far.chair.ref);
+      expect(tags(far.rig)).not.toContain('takeSeat');
+      expect(far.rig.pressMarks.at(-1)).toEqual(['show', far.chair.point]);
+      ticks(far.rig, 0, 3000);
+      expect(distance(at(far.rig), west!.point)).toBeLessThanOrEqual(SEAT_TOLERANCE);
+      expect(far.rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: far.chair.ref } });
+      expect(far.rig.sent.filter(({ tag }) => tag === 'takeSeat')).toHaveLength(1);
+    });
+
+    it('comes to a chair from its other side for a player beyond it', () => {
+      const { rig, chair } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ x: 14, z: 10 }));
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 3000);
+      expect(distance(at(rig), chair.entries[0]!.point)).toBeLessThanOrEqual(SEAT_TOLERANCE);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: chair.ref } });
+    });
+
+    it("comes to a bench's place from the far end while the place between is free, and round its own half once it is held", () => {
+      const free = meadowOfSeats();
+      const [west, east] = free.bench;
+      free.rig.controller.dispatch(entityFrame({ x: 8, z: 14 }));
+      free.rig.session.pressSeat(east!.ref);
+      ticks(free.rig, 0, 3000);
+      expect(distance(at(free.rig), east!.entries.at(-1)!.point)).toBeLessThanOrEqual(SEAT_TOLERANCE);
+      expect(free.rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+
+      const held = meadowOfSeats();
+      held.rig.controller.dispatch(entityFrame({ x: 8, z: 14 }));
+      pose(held.rig, 'bren', { pose: 'seated', seat: west!.ref });
+      held.rig.session.pressSeat(east!.ref);
+      ticks(held.rig, 0, 4000);
+      const reached = east!.entries.filter((entry) => distance(at(held.rig), entry.point) <= SEAT_TOLERANCE);
+      expect(reached.map(({ passes }) => passes)).toEqual([[]]);
+      expect(held.rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+    });
+
+    it('walks round a body standing on the nearest entry to the next', () => {
+      const { rig, chair } = meadowOfSeats();
+      const west = chair.entries[1]!.point;
+      rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: west.x, z: west.z }));
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 5000);
+      expect(chair.entries.some(({ point }) => point !== west && distance(at(rig), point) <= SEAT_TOLERANCE)).toBe(true);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: chair.ref } });
+    });
+
+    it('comes to a chair tucked to a table from behind it into the strip between it and the next, never over its back', () => {
+      // The side toward the next chair is clear back from level with the seat, in a strip too narrow for any clear cell centre.
+      const { rig, seat } = innSeat('chair-2');
+      rig.controller.dispatch(entityFrame({ x: 5.25, z: 4.7 }));
+      rig.session.pressSeat(seat.ref);
+      ticks(rig, 0, 3000);
+      expect(seatTaken(rig)).toEqual([]);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: seat.ref } });
+      const side = seat.entries.find(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)!;
+      expect(side.point.x).toBeLessThan(seat.point.x - 0.3);
+    });
+
+    it.each(['chair-1', 'chair-2'])(
+      'steps from the strip between two chairs tucked to the table onto the side of %s toward the other, and sits there',
+      (placementId) => {
+        const { rig, seat } = innSeat(placementId);
+        const from = { x: 5.25, z: 5.01 };
+        rig.controller.dispatch(entityFrame(from));
+        rig.session.pressSeat(seat.ref);
+        ticks(rig, 0, 1000);
+        expect(seatTaken(rig)).toEqual([]);
+        expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: seat.ref } });
+        const side = seat.entries.find(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)!;
+        expect(distance(side.point, from)).toBeLessThan(0.1);
+      },
+    );
+
+    it("walks out from between two chairs tucked to the Inn's long table to its hearth bench, and sits there with no plate", () => {
+      // No clear cell centre lies within a cell of where the player stands, between the south chairs.
+      const { rig, seat } = innSeat('bench-1');
+      rig.controller.dispatch(entityFrame({ x: 5.25, z: 6.49 }));
+      rig.session.pressSeat(seat.ref);
+      ticks(rig, 0, 8000);
+      expect(seatTaken(rig)).toEqual([]);
+      expect(seat.entries.some(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)).toBe(true);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: seat.ref } });
+    });
+
+    it('stands the player on the place as the server seats them, facing its way, and back on the side they came from as it stands them up', () => {
+      const { rig, chair } = meadowOfSeats();
+      const west = chair.entries[1]!.point;
+      seatedOn(rig, chair, { x: west.x - 0.03, z: west.z });
+      expect(at(rig)).toEqual(chair.point);
+      expect(facing(rig)).toBe(chair.facing);
+      ticks(rig, 0, 500);
+      expect(rig.sent.flatMap((message) => (message.tag === 'move' ? [{ x: message.payload.x, z: message.payload.z }] : []))).toEqual([chair.point]);
+
+      pose(rig, 'self', {}, 1);
+      expect(at(rig)).toEqual(west);
+    });
+
+    it("stands a player up off a bar stool and holds the next stool's `takeSeat` until the scene has drawn them standing on its entry", () => {
+      const { rig, seat } = innSeat('stool-4');
+      const next = rig.controller.world!.seats.find(({ ref }) => ref.placementId === 'stool-1')!;
+      seatedOn(rig, seat, seat.entries[0]!.point);
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      rig.session.pressSeat(next.ref);
+      ticks(rig, 0, 200);
+      const [stand] = rig.sent.filter((message) => message.tag === 'stand');
+      expect(stand?.tag === 'stand' ? stand.payload.entry : undefined).toBeDefined();
+      const exit = stand?.tag === 'stand' ? stand.payload.entry! : 0;
+      pose(rig, 'self', {}, exit);
+      ticks(rig, 250, 1000);
+      expect(tags(rig)).toEqual(['stand']);
+
+      rig.drawnPosed = false;
+      ticks(rig, 1050, 3000);
+      expect(tags(rig)).toEqual(['stand', 'takeSeat']);
+      expect(next.entries.some(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)).toBe(true);
+    });
+
+    it("holds the next stool's `takeSeat`, pressed during the stand-up onto its entry, until the scene has drawn the player standing", () => {
+      const { rig, seat } = innSeat('stool-4');
+      const next = rig.controller.world!.seats.find(({ ref }) => ref.placementId === 'stool-1')!;
+      const shared = seat.entries.findIndex(({ point }) => next.entries.some((entry) => distance(entry.point, point) <= SEAT_TOLERANCE));
+      seatedOn(rig, seat, seat.entries[shared]!.point);
+      rig.drawnPosed = true;
+      rig.session.sitOrStand();
+      pose(rig, 'self', {}, shared);
+      rig.sent.length = 0;
+
+      rig.session.pressSeat(next.ref);
+      ticks(rig, 0, 1000);
+      expect(tags(rig)).toEqual([]);
+
+      rig.drawnPosed = false;
+      ticks(rig, 1050, 1500);
+      expect(tags(rig)).toEqual(['takeSeat']);
+    });
+
+    it('seats the player who walked off its entry before the seat came, then stands them up toward where they walk, reporting each placement the server made', () => {
+      const { rig, chair } = meadowOfSeats();
+      const west = chair.entries[1]!.point;
+      const destination = { x: 10, z: 12 };
+      rig.controller.dispatch(entityFrame({ x: west.x, z: west.z, facing: 0 }));
+      rig.session.pressSeat(chair.ref);
+      tapGround(rig, destination);
+      ticks(rig, 0, 300);
+      expect(distance(at(rig), west)).toBeGreaterThan(SEAT_TOLERANCE);
+      expect(new Set(revisions(rig))).toEqual(new Set([0]));
+      rig.sent.length = 0;
+
+      pose(rig, 'self', { pose: 'seated', seat: chair.ref }, undefined, 1);
+      expect(at(rig)).toEqual(chair.point);
+      rig.drawnPosed = true;
+      ticks(rig, 350, 600);
+      const [stand] = rig.sent.filter((message) => message.tag === 'stand');
+      const exit = stand?.tag === 'stand' ? stand.payload.entry : undefined;
+      expect(exit).toBeDefined();
+      expect(at(rig)).toEqual(chair.point);
+      expect(new Set(revisions(rig))).toEqual(new Set([1]));
+      rig.sent.length = 0;
+
+      pose(rig, 'self', {}, exit);
+      expect(at(rig)).toEqual(chair.entries[exit!]!.point);
+      rig.drawnPosed = false;
+      ticks(rig, 650, 4000);
+      expect(distance(at(rig), destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+      expect(new Set(revisions(rig))).toEqual(new Set([2]));
+    });
+
+    it('takes the placement revision and the entry of a seated frame for the seat the client already shows the player on, moving them nowhere', () => {
+      const { rig, chair } = meadowOfSeats();
+      const west = chair.entries.findIndex(({ point }) => point.x < chair.point.x);
+      const look = 40;
+      // Their own `entity` frame shows them seated already, looking round as the server stored it.
+      rig.controller.dispatch(entityFrame({ x: chair.point.x, z: chair.point.z, facing: look, posture: { pose: 'seated', seat: chair.ref } }));
+      rig.drawnPosed = true;
+
+      rig.controller.dispatch({ tag: 'posture', payload: { entityId: 'self', posture: { pose: 'seated', seat: chair.ref }, entry: 0, placementRevision: 1 } });
+      expect(at(rig)).toEqual(chair.point);
+      expect(facing(rig)).toBe(look);
+      ticks(rig, 0, 300);
+      expect(new Set(rig.sent.flatMap((message) => (message.tag === 'move' ? [message.payload.facing] : [])))).toEqual(new Set([look]));
+      expect(new Set(revisions(rig))).toEqual(new Set([1]));
+      rig.sent.length = 0;
+
+      // Counted as having come from the frame's entry, they stand up toward where they walk.
+      const destination = { x: 9, z: 10 };
+      tapGround(rig, destination);
+      ticks(rig, 350, 600);
+      expect(rig.sent.filter(({ tag }) => tag === 'stand')).toEqual([{ tag: 'stand', payload: { entry: west } }]);
+      expect(at(rig)).toEqual(chair.point);
+
+      rig.controller.dispatch({ tag: 'posture', payload: { entityId: 'self', posture: {}, exit: west, placementRevision: 2 } });
+      expect(at(rig)).toEqual(chair.entries[west]!.point);
+      rig.drawnPosed = false;
+      rig.sent.length = 0;
+      ticks(rig, 650, 3000);
+      expect(distance(at(rig), destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+      expect(new Set(revisions(rig))).toEqual(new Set([2]));
+    });
+
+    it('slides the player to the free other place of their bench without standing or walking, and up off its own end', () => {
+      const { rig, bench } = meadowOfSeats();
+      const [west, east] = bench;
+      seatedOn(rig, west!);
+      rig.sent.length = 0;
+
+      rig.session.pressSeat(east!.ref);
+      expect(tags(rig)).toEqual(['takeSeat']);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+      expect(rig.session.predictor.walk).toBeUndefined();
+
+      pose(rig, 'self', { pose: 'seated', seat: east!.ref });
+      expect(at(rig)).toEqual(east!.point);
+      pose(rig, 'self', {}, 0);
+      expect(at(rig)).toEqual(east!.entries[0]!.point);
+    });
+
+    it.each([
+      ['east', 0, { x: 14, z: 10 }],
+      ['west', 1, { x: 10, z: 10 }],
+    ])('stands a seated player up to walk onto the entry nearest where they walk, to the %s, naming it in their `stand`', (_side, entry, toward) => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair, chair.entries[2]!.point);
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      tapGround(rig, toward);
+      ticks(rig, 0, 200);
+      expect(rig.sent.filter(({ tag }) => tag === 'stand')).toEqual([{ tag: 'stand', payload: { entry } }]);
+
+      pose(rig, 'self', {}, entry);
+      expect(at(rig)).toEqual(chair.entries[entry]!.point);
+    });
+
+    it('stands up onto the entry the frame names, not the one their `stand` named, where a strike stood them up first', () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair, chair.entries[2]!.point);
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      tapGround(rig, { x: 14, z: 10 });
+      ticks(rig, 0, 200);
+      expect(rig.sent.filter(({ tag }) => tag === 'stand')).toEqual([{ tag: 'stand', payload: { entry: 0 } }]);
+
+      pose(rig, 'self', {}, 2);
+      expect(at(rig)).toEqual(chair.entries[2]!.point);
+    });
+
+    it("names no entry of a bench's place past the other place while another body sits there", () => {
+      const { rig, bench } = meadowOfSeats();
+      const [west, east] = bench;
+      seatedOn(rig, west!);
+      pose(rig, 'bren', { pose: 'seated', seat: east!.ref });
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      tapGround(rig, { x: 13, z: 14 });
+      ticks(rig, 0, 200);
+      const [stand] = rig.sent.filter((message) => message.tag === 'stand');
+      expect(stand?.tag === 'stand' ? west!.entries[stand.payload.entry!]!.passes : undefined).toEqual([]);
+    });
+
+    it('stands a seated player up on X naming no entry, onto the entry they sat down from', () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair, chair.entries[2]!.point);
+
+      rig.session.sitOrStand();
+      expect(rig.sent.at(-1)).toEqual({ tag: 'stand', payload: {} });
+      pose(rig, 'self', {}, 2);
+      expect(at(rig)).toEqual(chair.entries[2]!.point);
+    });
+
+    it('says no line for taking a seat or standing up', () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair);
+      pose(rig, 'self', {});
+      pose(rig, 'bren', { pose: 'seated', seat: chair.ref });
+
+      expect(rig.controller.chatHistory).toEqual([]);
+      expect(rig.bubbles).toEqual([]);
+    });
+
+    it("does nothing on the player's own place", () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair);
+      rig.sent.length = 0;
+
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 500);
+
+      expect(tags(rig)).toEqual([]);
+      expect(seatTaken(rig)).toEqual([]);
+    });
+
+    it('shows a place another body holds as taken, with the error cue, and stops the walk under way where the player stands', () => {
+      const { rig, chair, bench, cues } = meadowOfSeats();
+      pose(rig, 'bren', { pose: 'seated', seat: bench[0]!.ref });
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 200);
+      const stoppedAt = { ...at(rig) };
+
+      rig.session.pressSeat(bench[0]!.ref);
+      ticks(rig, 250, 3000);
+
+      expect(seatTaken(rig)).toEqual([['showRefusal', { kind: 'seatTaken', seat: bench[0]!.ref }]]);
+      expect(cues).toEqual(['ui-error']);
+      expect(at(rig)).toEqual(stoppedAt);
+      expect(tags(rig)).not.toContain('takeSeat');
+    });
+
+    it('shows a place taken whose every entry passes a place another body holds', () => {
+      const { rig, edgeBench, cues } = meadowOfSeats();
+      const [west, east] = edgeBench;
+      expect(west!.entries.map(({ passes }) => passes)).toEqual([[1]]);
+      pose(rig, 'bren', { pose: 'seated', seat: east!.ref });
+
+      rig.session.pressSeat(west!.ref);
+      ticks(rig, 0, 1000);
+
+      expect(seatTaken(rig)).toEqual([['showRefusal', { kind: 'seatTaken', seat: west!.ref }]]);
+      expect(cues).toEqual(['ui-error']);
+      expect(rig.session.predictor.walk).toBeUndefined();
+    });
+
+    it('stops the walk to a place and shows it taken as another body sits on it first', () => {
+      const { rig, chair, cues } = meadowOfSeats();
+      rig.session.pressSeat(chair.ref);
+      ticks(rig, 0, 100);
+
+      rig.controller.dispatch({ tag: 'posture', payload: { entityId: 'bren', posture: { pose: 'seated', seat: chair.ref } } });
+      ticks(rig, 150, 3000);
+
+      expect(seatTaken(rig)).toEqual([['showRefusal', { kind: 'seatTaken', seat: chair.ref }]]);
+      expect(cues).toEqual(['ui-error']);
+      expect(rig.session.predictor.walk).toBeUndefined();
+      expect(tags(rig)).not.toContain('takeSeat');
+    });
+
+    it('walks on round to another entry of a place from the far end as another body sits on the place between', () => {
+      const { rig, bench, cues } = meadowOfSeats();
+      const [west, east] = bench;
+      rig.controller.dispatch(entityFrame({ x: 8, z: 14 }));
+      rig.session.pressSeat(east!.ref);
+      ticks(rig, 0, 100);
+
+      pose(rig, 'bren', { pose: 'seated', seat: west!.ref });
+      ticks(rig, 150, 5000);
+
+      expect(seatTaken(rig)).toEqual([]);
+      expect(cues).toEqual([]);
+      const reached = east!.entries.filter((entry) => distance(at(rig), entry.point) <= SEAT_TOLERANCE);
+      expect(reached.map(({ passes }) => passes)).toEqual([[]]);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+    });
+
+    it('walks on round to another entry of a place as another body sits on the place between while its `takeSeat` from the far end is on its way', () => {
+      const { rig, bench, cues } = meadowOfSeats();
+      const [west, east] = bench;
+      const farEnd = east!.entries.find(({ passes }) => passes.length > 0)!.point;
+      rig.controller.dispatch(entityFrame({ x: farEnd.x, z: farEnd.z }));
+      rig.session.pressSeat(east!.ref);
+      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+
+      pose(rig, 'bren', { pose: 'seated', seat: west!.ref });
+      ticks(rig, 0, 5000);
+
+      expect(seatTaken(rig)).toEqual([]);
+      expect(cues).toEqual([]);
+      const reached = east!.entries.filter((entry) => distance(at(rig), entry.point) <= SEAT_TOLERANCE);
+      expect(reached.map(({ passes }) => passes)).toEqual([[]]);
+      expect(tags(rig)).toEqual(['takeSeat', 'takeSeat']);
+    });
+
+    it('stops the walk to a place from the far end and shows it taken as another body sits on the place between, where no other entry reaches it', () => {
+      const { rig, edgeBench, cues } = meadowOfSeats();
+      const [west, east] = edgeBench;
+      rig.controller.dispatch(entityFrame({ x: 4, z: 3 }));
+      rig.session.pressSeat(west!.ref);
+      ticks(rig, 0, 100);
+
+      pose(rig, 'bren', { pose: 'seated', seat: east!.ref });
+      ticks(rig, 150, 3000);
+
+      expect(seatTaken(rig)).toEqual([['showRefusal', { kind: 'seatTaken', seat: west!.ref }]]);
+      expect(cues).toEqual(['ui-error']);
+      expect(rig.session.predictor.walk).toBeUndefined();
+      expect(tags(rig)).not.toContain('takeSeat');
+    });
+
+    it('shows a place taken when another body sits on it while its `takeSeat` is on its way, and not once the player sat', () => {
+      const { rig, chair, bench } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ x: chair.entries[0]!.point.x, z: chair.entries[0]!.point.z }));
+      rig.session.pressSeat(chair.ref);
+      pose(rig, 'bren', { pose: 'seated', seat: chair.ref });
+      expect(seatTaken(rig)).toHaveLength(1);
+
+      const sat = meadowOfSeats();
+      const entry = sat.bench[1]!.entries[0]!.point;
+      sat.rig.controller.dispatch(entityFrame({ x: entry.x, z: entry.z }));
+      sat.rig.session.pressSeat(sat.bench[1]!.ref);
+      pose(sat.rig, 'self', { pose: 'seated', seat: sat.bench[1]!.ref });
+      pose(sat.rig, 'self', {});
+      pose(sat.rig, 'bren', { pose: 'seated', seat: sat.bench[1]!.ref });
+      expect(seatTaken(sat.rig)).toEqual([]);
+      expect(bench).toHaveLength(2);
+    });
+
+    it('walks as near a place no path reaches as it can and shows nothing, nor for a walk a correction ended', () => {
+      const rig = makeRig({ registry: bundledModelRegistry() });
+      const cues: CueId[] = [];
+      rig.session.onInterfaceSound = (cue) => cues.push(cue);
+      rig.controller.dispatch(enterSpaceFrame());
+      // A pen of walls 1.5 m round a chair at (12, 10), with no way in.
+      const walls = [
+        { id: 'north', x: 10.5, z: 8.5, width: 3, depth: 0.1 },
+        { id: 'south', x: 10.5, z: 11.4, width: 3, depth: 0.1 },
+        { id: 'west', x: 10.5, z: 8.5, width: 0.1, depth: 3 },
+        { id: 'east', x: 13.4, z: 8.5, width: 0.1, depth: 3 },
+      ];
+      const chairAt = { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 };
+      rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements: [chairAt], blockers: walls })));
+      rig.controller.dispatch(entityFrame({ x: 8, z: 10 }));
+      rig.controller.dispatch({ tag: 'energy', payload: FULL });
+      const [penned] = rig.controller.world!.seats;
+      rig.session.pressSeat(penned!.ref);
+      ticks(rig, 0, 5000);
+      expect(rig.session.predictor.walk).toBeUndefined();
+      expect(at(rig).x).toBeGreaterThan(9.5);
+      expect(seatTaken(rig)).toEqual([]);
+      expect(cues).toEqual([]);
+      expect(tags(rig)).not.toContain('takeSeat');
+
+      const corrected = meadowOfSeats();
+      corrected.rig.session.pressSeat(corrected.chair.ref);
+      ticks(corrected.rig, 0, 100);
+      corrected.rig.controller.dispatch({ tag: 'correction', payload: { x: 10, z: 10 } });
+      ticks(corrected.rig, 150, 1000);
+      pose(corrected.rig, 'bren', { pose: 'seated', seat: corrected.chair.ref });
+      expect(seatTaken(corrected.rig)).toEqual([]);
+    });
   });
 });
 

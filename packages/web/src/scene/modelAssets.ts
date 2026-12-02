@@ -71,6 +71,8 @@ export class HttpModelAssets implements ModelAssets {
   /** Negative cache: a stem whose fetch already failed is not retried on the next prewarm. */
   private readonly misses = new Set<string>();
   private readonly clipsByRoot = new WeakMap<THREE.Object3D, THREE.AnimationClip[]>();
+  /** Each model's content hash by stem, read from the pack's manifest on the first load. */
+  private hashes: Promise<ReadonlyMap<string, string>> | undefined;
   /** Each worn piece asked for: what every `wear` for it answers, the newest attempt at loading it counted from 0, and how that attempt settles the answer. */
   private readonly worn = new Map<
     string,
@@ -145,14 +147,15 @@ export class HttpModelAssets implements ModelAssets {
    * three's loader joins a request for a URL already in flight.
    */
   private loadWear(stem: string, attempt: number): void {
-    const url = `${this.baseURL}/Models/${stem}.glb${attempt === 0 ? '' : `?retry=${attempt}`}`;
-    void this.loader.loadAsync(url).then(
-      (gltf) => this.settleWear(stem, attempt, gltf.scene),
-      () => {
-        console.warn(`worn piece "${stem}" unavailable; its wearer keeps the base clothes`);
-        this.settleWear(stem, attempt, undefined);
-      },
-    );
+    void this.modelURL(stem, attempt)
+      .then((url) => this.loader.loadAsync(url))
+      .then(
+        (gltf) => this.settleWear(stem, attempt, gltf.scene),
+        () => {
+          console.warn(`worn piece "${stem}" unavailable; its wearer keeps the base clothes`);
+          this.settleWear(stem, attempt, undefined);
+        },
+      );
   }
 
   private settleWear(stem: string, attempt: number, model: THREE.Object3D | undefined): void {
@@ -191,7 +194,7 @@ export class HttpModelAssets implements ModelAssets {
 
   private async loadPrototype(stem: string, expectedClips: readonly string[]): Promise<Prototype | undefined> {
     try {
-      const gltf = await this.loader.loadAsync(`${this.baseURL}/Models/${stem}.glb`);
+      const gltf = await this.loader.loadAsync(await this.modelURL(stem));
       const clips = gltf.animations;
       // Same clip-presence contract the asset pipeline's gate (`glb_clip_presence.py`) enforces:
       // the glTF exporter can drop an action without an error, and the symptom is a character
@@ -210,6 +213,37 @@ export class HttpModelAssets implements ModelAssets {
       console.warn(`model "${stem}" unavailable; rendering a placeholder`);
       return undefined;
     }
+  }
+
+  /**
+   * Where the model `stem` is asked for: under the content hash the pack's manifest names for it, so a
+   * browser asks for a model again only once it has changed, and a retry under a URL of its own.
+   */
+  private async modelURL(stem: string, retry = 0): Promise<string> {
+    this.hashes ??= readModelHashes(`${this.baseURL}/Models/manifest.json`);
+    const hash = (await this.hashes).get(stem);
+    const query = new URLSearchParams();
+    if (hash !== undefined) query.set('h', hash);
+    if (retry > 0) query.set('retry', String(retry));
+    const search = query.toString();
+    return `${this.baseURL}/Models/${stem}.glb${search === '' ? '' : `?${search}`}`;
+  }
+}
+
+/**
+ * The pack's model manifest, each model's stem to its content hash. Read past the browser's cache,
+ * since a stale one would ask for last week's models. None where it is missing or unreadable, which
+ * leaves every model under its plain URL.
+ */
+async function readModelHashes(url: string): Promise<ReadonlyMap<string, string>> {
+  try {
+    const response = await fetch(url, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const entries = Object.entries((await response.json()) as Record<string, unknown>);
+    return new Map(entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  } catch (error) {
+    console.warn(`model manifest unreadable (${String(error)}); models load under their plain URLs`);
+    return new Map();
   }
 }
 

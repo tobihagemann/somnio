@@ -87,41 +87,62 @@
     {
       "id": "stool-1",
       "modelId": "stool",
-      "x": 0.2,
-      "z": 2.35
+      "x": 1,
+      "yaw": 180,
+      "z": 2.29
     },
     {
       "id": "stool-2",
       "modelId": "stool",
-      "x": 0.2,
-      "z": 4.25
+      "x": 1,
+      "yaw": 180,
+      "z": 4.19
     },
     {
       "id": "stool-3",
       "modelId": "stool",
-      "x": 0.2,
-      "z": 6.15
+      "x": 1,
+      "yaw": 180,
+      "z": 6.09
     },
     {
-      "elevation": 0.216,
+      "id": "side-table-1",
+      "modelId": "side-table",
+      "x": 0.33,
+      "z": 2.55
+    },
+    {
+      "elevation": 0.432,
       "id": "candle-1",
       "modelId": "candle",
-      "x": 0.2,
-      "z": 2.35
+      "x": 0.33,
+      "z": 2.55
     },
     {
-      "elevation": 0.216,
+      "id": "side-table-2",
+      "modelId": "side-table",
+      "x": 0.33,
+      "z": 4.45
+    },
+    {
+      "elevation": 0.432,
       "id": "candle-2",
       "modelId": "candle",
-      "x": 0.2,
-      "z": 4.25
+      "x": 0.33,
+      "z": 4.45
     },
     {
-      "elevation": 0.216,
+      "id": "side-table-3",
+      "modelId": "side-table",
+      "x": 0.33,
+      "z": 6.35
+    },
+    {
+      "elevation": 0.432,
       "id": "candle-3",
       "modelId": "candle",
-      "x": 0.2,
-      "z": 6.15
+      "x": 0.33,
+      "z": 6.35
     },
     {
       "elevation": 0.95,
@@ -215,28 +236,42 @@
     {
       "id": "stool-4",
       "modelId": "stool",
-      "x": 7.48,
-      "z": 2.95
+      "x": 6.68,
+      "yaw": 180,
+      "z": 2.89
     },
     {
-      "elevation": 0.216,
+      "id": "side-table-4",
+      "modelId": "side-table",
+      "x": 7.35,
+      "z": 3.155
+    },
+    {
+      "elevation": 0.432,
       "id": "candle-4",
       "modelId": "candle",
-      "x": 7.48,
-      "z": 2.95
+      "x": 7.35,
+      "z": 3.155
     },
     {
       "id": "stool-5",
       "modelId": "stool",
-      "x": 7.48,
-      "z": 4.85
+      "x": 6.68,
+      "yaw": 180,
+      "z": 4.79
     },
     {
-      "elevation": 0.216,
+      "id": "side-table-5",
+      "modelId": "side-table",
+      "x": 7.35,
+      "z": 5.055
+    },
+    {
+      "elevation": 0.432,
       "id": "candle-5",
       "modelId": "candle",
-      "x": 7.48,
-      "z": 4.85
+      "x": 7.35,
+      "z": 5.055
     },
     {
       "id": "chest-1",

@@ -72,6 +72,14 @@ export type Role = (typeof ROLES)[number];
 export const CONDITIONS = ['hale', 'grazed', 'wounded', 'hurt', 'failing', 'fallen'] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
+/** What a dreamer does for others to see, each saying a line to those near enough to hear a say. */
+export const EMOTES = ['wave', 'cheer', 'sit', 'lie', 'pushups', 'situps'] as const;
+export type Emote = (typeof EMOTES)[number];
+
+/** What a dreamer's body holds until they stand: a pose an emote began, or a seat they took. */
+export const POSES = ['sitting', 'lying', 'pushups', 'situps', 'seated'] as const;
+export type Pose = (typeof POSES)[number];
+
 export const RAISING_STATES = ['holding', 'broken', 'done'] as const;
 export type RaisingState = (typeof RAISING_STATES)[number];
 
@@ -149,11 +157,33 @@ export interface MoveMessage {
   /** Continuous heading in degrees `[0, 360)` (0 = south, 90 = east). */
   facing: number;
   gait: Gait;
+  /** The last placement revision the client applied, from `enterSpace` or its own `posture`, which tells the server where the report was measured from. */
+  placementRevision: number;
 }
 
 export interface ClientSayMessage {
   text: string;
   kind: SpeechKind;
+}
+
+/** Plays an emote. It names no target: the server takes the dreamer's own. */
+export interface EmoteMessage {
+  emoteId: Emote;
+}
+
+/** Ends a pose. A seated dreamer stands up onto `entry`, an index into their place's entries, while it is reached, and else onto their seat's exit. */
+export interface StandMessage {
+  entry?: number;
+}
+
+/** Sits on a place of a seat, from an entry of it, or slides to it from the seat's other place. */
+export interface TakeSeatMessage {
+  seat: SeatRef;
+}
+
+/** Turns a sitter's body on the spot to `quarters` quarter turns from the way they sat, from 0 below `seatTurns`, while their legs have room there. */
+export interface TurnMessage {
+  quarters: number;
 }
 
 /**
@@ -316,12 +346,14 @@ export interface CharacterResultMessage {
 /**
  * The first frame of every join. `worldSeconds` is the world clock at that moment; the client
  * extrapolates from it, so no later frame carries the time. `people` is the joining character's.
+ * `placementRevision` is the placement revision the joining dreamer's moves start from.
  */
 export interface EnterSpaceMessage {
   spaceId: string;
   selfId: string;
   people: string;
   worldSeconds: number;
+  placementRevision: number;
 }
 
 /**
@@ -332,6 +364,26 @@ export interface EnterSpaceMessage {
 export interface SectorMessage {
   sector: SectorView;
   outdoorDoorIds?: string[];
+}
+
+/** One place of a seat: a placement in a sector, and which of its places, from 0 below `maxSeatPlaces`. */
+export interface SeatRef {
+  sector: string;
+  placementId: string;
+  place: number;
+}
+
+/**
+ * How a dreamer's body stands: the pose it holds, the seat it holds exactly when the pose is `seated`,
+ * the way a floor sit sat down facing exactly when the pose is `sitting`, the quarter turns a sitter's
+ * body has taken from the seat's way or that facing, and whether its hands are sheathed.
+ */
+export interface Posture {
+  pose?: Pose;
+  seat?: SeatRef;
+  facing?: number;
+  turn?: number;
+  sheathed?: true;
 }
 
 /** A player carries its `people`, which its body follows, and every other kind its `characterModelId`. */
@@ -352,6 +404,8 @@ export interface EntityMessage {
   service?: Service;
   /** Present on a dreamer. */
   outfit?: Outfit;
+  /** Present on a dreamer posed or sheathed. */
+  posture?: Posture;
   /** Present on a nightmare above its kind's ordinary run. */
   rank?: NightmareRank;
   /** The trait an elite carries, by id. */
@@ -612,6 +666,42 @@ export interface OutfitMessage {
   outfit: Outfit;
 }
 
+/**
+ * How a dreamer's body stands, sent when it changes. A frame that takes them off a seat carries
+ * `exit`, the index among their place's entries of the entry the server stood them up onto. The
+ * dreamer's own frame that seats them, slides them, or takes them off a seat also carries the
+ * `placementRevision` that move made. A seated one of those also carries `entry`, the index of the
+ * entry they count as having come from, from which their exit is found.
+ */
+export interface PostureMessage {
+  entityId: string;
+  posture: Posture;
+  exit?: number;
+  entry?: number;
+  placementRevision?: number;
+}
+
+/** Whom an emote was aimed at. A nightmare's `name` is its kind's name, and `trait` an elite's trait id, as its `entity` carries them. */
+export interface EmoteTargetMessage {
+  id: string;
+  kind: EntityKind;
+  name: string;
+  trait?: string;
+}
+
+/** What an emote says in chat: the emoter's name, and whom they aimed it at. */
+export interface EmoteLineMessage {
+  name: string;
+  target?: EmoteTargetMessage;
+}
+
+/** A dreamer emoted. `line` is present only for a listener near enough to hear a say. */
+export interface EmotedMessage {
+  entityId: string;
+  emoteId: Emote;
+  line?: EmoteLineMessage;
+}
+
 /** The health of the dreamer's target, as a share of its maximum. Sent to that dreamer alone. */
 export interface VitalsMessage {
   entityId: string;
@@ -809,6 +899,7 @@ export function decodeMoveMessage(container: Record<string, unknown>, path: stri
     z: requireMetres(container, 'z', path),
     facing: requireFloat(container, 'facing', path),
     gait: requireStringEnum(container, 'gait', path, GAITS),
+    placementRevision: requireNonNegative(requireInt32(container, 'placementRevision', path), `${path}.placementRevision`),
   };
 }
 
@@ -818,6 +909,30 @@ export function decodeMoveMessage(container: Record<string, unknown>, path: stri
  */
 export function decodeClientSayMessage(container: Record<string, unknown>, path: string): ClientSayMessage {
   return { text: requireString(container, 'text', path), kind: requireStringEnum(container, 'kind', path, SPEECH_KINDS) };
+}
+
+export function decodeEmoteMessage(container: Record<string, unknown>, path: string): EmoteMessage {
+  return { emoteId: requireStringEnum(container, 'emoteId', path, EMOTES) };
+}
+
+export function decodeStandMessage(container: Record<string, unknown>, path: string): StandMessage {
+  return isAbsent(container, 'entry') ? {} : { entry: requirePlace(container, 'entry', path, SOMNIO_PROTOCOL_CONSTANTS.maxSeatEntries, 'seat entry') };
+}
+
+export function decodeTakeSeatMessage(container: Record<string, unknown>, path: string): TakeSeatMessage {
+  return { seat: decodeSeatRef(requireNested(container, 'seat', path), `${path}.seat`) };
+}
+
+export function decodeTurnMessage(container: Record<string, unknown>, path: string): TurnMessage {
+  return { quarters: requirePlace(container, 'quarters', path, SOMNIO_PROTOCOL_CONSTANTS.seatTurns, 'quarter turn') };
+}
+
+function decodeSeatRef(container: Record<string, unknown>, path: string): SeatRef {
+  return {
+    sector: requireBoundedString(container, 'sector', path, PROTOCOL_BYTE_CAPS.sectorName),
+    placementId: requireId(container, 'placementId', path),
+    place: requirePlace(container, 'place', path, SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces, 'seat place'),
+  };
 }
 
 export function decodeEquipMessage(container: Record<string, unknown>, path: string): EquipMessage {
@@ -832,7 +947,7 @@ export function decodeUnequipMessage(container: Record<string, unknown>, path: s
 }
 
 export function decodeMoveItemMessage(container: Record<string, unknown>, path: string): MoveItemMessage {
-  return { itemId: requireId(container, 'itemId', path), place: requireBagPlace(container, 'place', path) };
+  return { itemId: requireId(container, 'itemId', path), place: requirePlace(container, 'place', path, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, 'bag place') };
 }
 
 export function decodeDropItemMessage(container: Record<string, unknown>, path: string): DropItemMessage {
@@ -1004,6 +1119,7 @@ export function decodeEnterSpaceMessage(container: Record<string, unknown>, path
     selfId: requireEntityId(container, 'selfId', path),
     people: requireId(container, 'people', path),
     worldSeconds,
+    placementRevision: requireNonNegative(requireInt32(container, 'placementRevision', path), `${path}.placementRevision`),
   };
 }
 
@@ -1043,9 +1159,40 @@ export function decodeEntityMessage(container: Record<string, unknown>, path: st
     condition: requireStringEnum(container, 'condition', path, CONDITIONS),
     ...(isAbsent(container, 'service') ? {} : { service: requireStringEnum(container, 'service', path, SERVICES) }),
     ...(isAbsent(container, 'outfit') ? {} : { outfit: decodeOutfit(container, 'outfit', path) }),
+    ...(isAbsent(container, 'posture') ? {} : { posture: decodePosture(requireNested(container, 'posture', path), `${path}.posture`) }),
     ...(isAbsent(container, 'rank') ? {} : { rank: requireStringEnum(container, 'rank', path, NIGHTMARE_RANKS) }),
     ...(isAbsent(container, 'trait') ? {} : { trait: requireId(container, 'trait', path) }),
     ...(isAbsent(container, 'summonedBy') ? {} : { summonedBy: requireEntityId(container, 'summonedBy', path) }),
+  };
+}
+
+/**
+ * A seat is held exactly in the `seated` pose, and a facing exactly in the `sitting` one, so either
+ * without the other is refused. A turn is told only of a sitter, on a seat or the floor, and a turn of
+ * none by leaving it out. Drawn hands are told by leaving `sheathed` out.
+ */
+function decodePosture(container: Record<string, unknown>, path: string): Posture {
+  const pose = isAbsent(container, 'pose') ? undefined : requireStringEnum(container, 'pose', path, POSES);
+  const seated = pose === 'seated';
+  const sitting = pose === 'sitting';
+  if (seated === isAbsent(container, 'seat')) {
+    throw new WireDecodingError(`${path}.seat`, seated ? 'expected the seat of a seated pose' : 'expected no seat outside the seated pose');
+  }
+  if (sitting === isAbsent(container, 'facing')) {
+    throw new WireDecodingError(`${path}.facing`, sitting ? 'expected the facing of a floor sit' : 'expected no facing outside the sitting pose');
+  }
+  const turn = isAbsent(container, 'turn') ? undefined : requirePlace(container, 'turn', path, SOMNIO_PROTOCOL_CONSTANTS.seatTurns, 'quarter turn');
+  if (turn === 0) throw new WireDecodingError(`${path}.turn`, 'expected a turn of 1 or more, or nothing');
+  if (turn !== undefined && !seated && !sitting) throw new WireDecodingError(`${path}.turn`, 'expected no turn outside a sitting or seated pose');
+  if (!isAbsent(container, 'sheathed') && !requireBool(container, 'sheathed', path)) {
+    throw new WireDecodingError(`${path}.sheathed`, 'expected true or nothing');
+  }
+  return {
+    ...(pose === undefined ? {} : { pose }),
+    ...(seated ? { seat: decodeSeatRef(requireNested(container, 'seat', path), `${path}.seat`) } : {}),
+    ...(sitting ? { facing: requireFloat(container, 'facing', path) } : {}),
+    ...(turn === undefined ? {} : { turn }),
+    ...(isAbsent(container, 'sheathed') ? {} : { sheathed: true }),
   };
 }
 
@@ -1165,16 +1312,16 @@ function decodeEquippedItemMessage(container: Record<string, unknown>, path: str
 
 function decodeBaggedItemMessage(container: Record<string, unknown>, path: string): BaggedItemMessage {
   return {
-    place: requireBagPlace(container, 'place', path),
+    place: requirePlace(container, 'place', path, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, 'bag place'),
     item: decodeItemMessage(requireNested(container, 'item', path), `${path}.item`),
   };
 }
 
-/** A place in the bag: a whole number from 0 to one less than `maxBagItems`. */
-function requireBagPlace(container: Record<string, unknown>, key: string, path: string): number {
+/** A whole number from 0 to one less than `count`, which `noun` names in the refusal. */
+function requirePlace(container: Record<string, unknown>, key: string, path: string, count: number, noun: string): number {
   const place = requireInt32(container, key, path);
-  if (place < 0 || place >= SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) {
-    throw new WireDecodingError(`${path}.${key}`, `expected a bag place from 0 to ${SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1}, got ${place}`);
+  if (place < 0 || place >= count) {
+    throw new WireDecodingError(`${path}.${key}`, `expected a ${noun} from 0 to ${count - 1}, got ${place}`);
   }
   return place;
 }
@@ -1396,6 +1543,62 @@ export function decodeOutfitMessage(container: Record<string, unknown>, path: st
   return {
     entityId: requireEntityId(container, 'entityId', path),
     outfit: decodeOutfit(container, 'outfit', path),
+  };
+}
+
+/**
+ * An exit is where a frame leaving a seat stood the dreamer, so one beside a seat still held is
+ * refused. An entry is where a seated dreamer counts as having come from, so one without a seat is
+ * refused. A frame carrying the revision of a seat move says where that move put the dreamer: a
+ * seated frame carries the entry and the revision both or neither, and one off a seat carries its
+ * revision only with the exit, so the client never adopts the revision of a move it cannot place.
+ */
+export function decodePostureMessage(container: Record<string, unknown>, path: string): PostureMessage {
+  const entityId = requireEntityId(container, 'entityId', path);
+  const posture = decodePosture(requireNested(container, 'posture', path), `${path}.posture`);
+  const seated = posture.seat !== undefined;
+  const numbered = !isAbsent(container, 'placementRevision');
+  if (!isAbsent(container, 'exit') && seated) throw new WireDecodingError(`${path}.exit`, 'expected no exit while seated');
+  if (!isAbsent(container, 'entry') && !seated) throw new WireDecodingError(`${path}.entry`, 'expected no entry off a seat');
+  if (seated && isAbsent(container, 'entry') === numbered) {
+    throw new WireDecodingError(`${path}.entry`, 'expected the entry and the placement revision of a seated frame together');
+  }
+  if (!seated && numbered && isAbsent(container, 'exit')) {
+    throw new WireDecodingError(`${path}.exit`, 'expected the exit of a frame off a seat that carries a placement revision');
+  }
+  const seatEntry = (key: string): number => requirePlace(container, key, path, SOMNIO_PROTOCOL_CONSTANTS.maxSeatEntries, 'seat entry');
+  return {
+    entityId,
+    posture,
+    ...(isAbsent(container, 'exit') ? {} : { exit: seatEntry('exit') }),
+    ...(isAbsent(container, 'entry') ? {} : { entry: seatEntry('entry') }),
+    ...(numbered ? { placementRevision: requireNonNegative(requireInt32(container, 'placementRevision', path), `${path}.placementRevision`) } : {}),
+  };
+}
+
+/** Names are truncated as `decodeEntityMessage` truncates them, for the same reasons. */
+export function decodeEmotedMessage(container: Record<string, unknown>, path: string): EmotedMessage {
+  return {
+    entityId: requireEntityId(container, 'entityId', path),
+    emoteId: requireStringEnum(container, 'emoteId', path, EMOTES),
+    ...(isAbsent(container, 'line') ? {} : { line: decodeEmoteLineMessage(requireNested(container, 'line', path), `${path}.line`) }),
+  };
+}
+
+function decodeEmoteLineMessage(container: Record<string, unknown>, path: string): EmoteLineMessage {
+  return {
+    name: truncateToUTF8Bytes(requireString(container, 'name', path), PROTOCOL_BYTE_CAPS.identifier),
+    ...(isAbsent(container, 'target') ? {} : { target: decodeEmoteTargetMessage(requireNested(container, 'target', path), `${path}.target`) }),
+  };
+}
+
+/** The trait decodes as an id, as on `entity`: the traits are core's, so the client checks it. */
+function decodeEmoteTargetMessage(container: Record<string, unknown>, path: string): EmoteTargetMessage {
+  return {
+    id: requireEntityId(container, 'id', path),
+    kind: requireStringEnum(container, 'kind', path, ENTITY_KINDS),
+    name: truncateToUTF8Bytes(requireString(container, 'name', path), PROTOCOL_BYTE_CAPS.identifier),
+    ...(isAbsent(container, 'trait') ? {} : { trait: requireId(container, 'trait', path) }),
   };
 }
 

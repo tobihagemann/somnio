@@ -217,11 +217,11 @@ describe('the character card', () => {
       rig.deliver({ tag: 'characters', payload: { characters: [saibot, ida] } });
       rig.controller.selectCharacter('ida');
       expect(rig.controller.worldSecondsNow()).toBeUndefined();
-      rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'ida', people: 'umbrae', worldSeconds: 3600 } });
+      rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'ida', people: 'umbrae', worldSeconds: 3600, placementRevision: 0 } });
       expect(rig.controller.selfPeople).toBe('umbrae');
 
       // A people this client does not know is named nowhere.
-      rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'EdariaInn', selfId: 'ida', people: 'somnia', worldSeconds: 3600 } });
+      rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'EdariaInn', selfId: 'ida', people: 'somnia', worldSeconds: 3600, placementRevision: 0 } });
       expect(rig.controller.selfPeople).toBeUndefined();
       // Twenty-four world seconds to each wall second: a world hour every 150 s. The page's own clock stands still meanwhile, as through a laptop's sleep.
       wall.ms += 150_000;
@@ -1191,6 +1191,54 @@ describe('what a dreamer wears', () => {
 
     rig.deliver(peer({ people: 'somnia' }));
     expect(rig.controller.entities.get('peer')).toMatchObject({ people: undefined, characterModelId: '' });
+  });
+});
+
+describe('how a dreamer stands', () => {
+  function joined(renderSurface: Partial<WorldRenderSurface> = {}): Rig {
+    const rig = makeRig({ renderSurface: { ...noopRenderSurface, ...renderSurface } });
+    rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });
+    rig.socket().open();
+    rig.deliver(hello());
+    rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    rig.deliver(enterSpaceFrame());
+    return rig;
+  }
+
+  it('keeps the posture a peer joined with, draws each change, and tells the owner what it was and is', () => {
+    const drawn: unknown[] = [];
+    const told: unknown[] = [];
+    const rig = joined({ updatePosture: (entityId, posture) => drawn.push([entityId, posture]) });
+    rig.controller.onPostureChanged = (entityId, previous, next) => told.push([entityId, previous, next]);
+    const gameplay: string[] = [];
+    rig.controller.onGameplayMessage = (message) => gameplay.push(message.tag);
+    rig.deliver(peer({ posture: { pose: 'sitting', facing: 0 } }));
+    expect(rig.controller.entities.get('peer')?.posture).toEqual({ pose: 'sitting', facing: 0 });
+
+    rig.deliver({ tag: 'posture', payload: { entityId: 'peer', posture: { sheathed: true } } });
+
+    expect(rig.controller.entities.get('peer')?.posture).toEqual({ sheathed: true });
+    expect(drawn).toEqual([['peer', { sheathed: true }]]);
+    expect(told).toEqual([['peer', { pose: 'sitting', facing: 0 }, { sheathed: true }]]);
+
+    // One sent empty, a dreamer standing with drawn hands, is kept as none.
+    rig.deliver({ tag: 'posture', payload: { entityId: 'peer', posture: {} } });
+    expect(rig.controller.entities.get('peer')?.posture).toBeUndefined();
+    expect(drawn.at(-1)).toStrictEqual(['peer', undefined]);
+    expect(told.at(-1)).toStrictEqual(['peer', { sheathed: true }, undefined]);
+    // The frame is the controller's; an emote goes on to the session.
+    rig.deliver({ tag: 'emoted', payload: { entityId: 'peer', emoteId: 'wave' } });
+    expect(gameplay).toEqual(['emoted']);
+  });
+
+  it('ignores the posture of a body not in view', () => {
+    const drawn: unknown[] = [];
+    const rig = joined({ updatePosture: (entityId) => drawn.push(entityId) });
+    rig.controller.onPostureChanged = (entityId) => drawn.push(entityId);
+
+    rig.deliver({ tag: 'posture', payload: { entityId: 'peer', posture: { pose: 'lying' } } });
+
+    expect(drawn).toEqual([]);
   });
 });
 

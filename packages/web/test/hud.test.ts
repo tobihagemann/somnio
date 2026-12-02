@@ -71,6 +71,7 @@ function recording() {
     onShareQuest: record('onShareQuest'),
     onAbandonQuest: record('onAbandonQuest'),
     onOpenSettings: record('onOpenSettings'),
+    onEmote: record('onEmote'),
     onWindowOpened: record('onWindowOpened'),
     onWindowClosed: record('onWindowClosed'),
     onPlayerToggledWindow: record('onPlayerToggledWindow'),
@@ -2347,7 +2348,7 @@ describe("a finger's HUD", () => {
     expect(hud.occluders).not.toContain(empty);
   });
 
-  it('opens a sheet from ≡ with Players, Character, the Quest log, Settings, and the study line, and shows one window at a time in its place', () => {
+  it('opens a sheet from ≡ with Players, Character, the Quest log, Emotes, Settings, and the study line, and shows one window at a time in its place', () => {
     const { hud, $, button, named } = makeHUD(true);
     const sheet = $('.hud-sheet');
     hud.renderLucidity({ role: 'healer', ranks: [{ teachingId: 'touch', rank: 2, practice: 20 }], study: 'touch' });
@@ -2356,7 +2357,7 @@ describe("a finger's HUD", () => {
     button('Menu').click();
     expect(sheet.classList.contains('hidden')).toBe(false);
     expect(button('Menu').getAttribute('aria-expanded')).toBe('true');
-    expect([...sheet.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['Players', 'Character', 'Quest log', 'Settings']);
+    expect([...sheet.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['Players', 'Character', 'Quest log', 'Emotes', 'Settings']);
     expect(sheet.querySelector('.hud-study')?.textContent).toBe('Studying Touch · 40%');
 
     const press = (label: string) => [...sheet.querySelectorAll('button')].find((node) => node.textContent === label)!.click();
@@ -2371,9 +2372,40 @@ describe("a finger's HUD", () => {
     press('Quest log');
     expect([hud.isWindowOpen('character'), hud.isWindowOpen('quests')]).toEqual([false, true]);
     button('Menu').click();
+    press('Emotes');
+    expect([hud.isWindowOpen('quests'), hud.isWindowOpen('emotes')]).toEqual([false, true]);
+    button('Menu').click();
     press('Settings');
     expect(named('onOpenSettings')).toEqual([[]]);
     expect(sheet.classList.contains('hidden')).toBe(true);
+  });
+
+  it('offers the emotes in a window of two columns that follows how the body stands, and keeps it open on a tap', () => {
+    const { hud, $, button, named } = makeHUD(true);
+    hud.renderEmotes(undefined);
+    hud.openWindow('emotes', true);
+    const window = $('.hud-window--emotes');
+    const choices = (): string[] => [...window.querySelectorAll('.hud-emote')].map((node) => node.textContent ?? '');
+    expect([window.classList.contains('hidden'), window.getAttribute('aria-label')]).toEqual([false, 'Emotes']);
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+    expect(hud.occluders).toContain(window);
+
+    const shown = [...window.querySelectorAll('.hud-emote')];
+    hud.renderEmotes(undefined);
+    expectSameElements([...window.querySelectorAll('.hud-emote')], shown);
+    [...window.querySelectorAll<HTMLButtonElement>('.hud-emote')].find((node) => node.textContent === 'Wave')!.click();
+    expect([named('onEmote'), hud.isWindowOpen('emotes')]).toEqual([[['wave']], true]);
+
+    // Each tile keeps its place: Stand up takes the pose held's, and Sheathe turns to Draw.
+    hud.renderEmotes({ pose: 'lying', sheathed: true });
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Stand up', 'Push-ups', 'Sit-ups', 'Draw']);
+    expect(window.querySelector('.hud-emote--stand')?.textContent).toBe('Stand up');
+    // A seat is no pose an emote takes, so Stand up takes Sit's place.
+    hud.renderEmotes({ pose: 'seated', seat: { sector: 'Inn', placementId: 'chair-1', place: 0 } });
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+
+    button('Close Emotes').click();
+    expect(hud.isWindowOpen('emotes')).toBe(false);
   });
 
   it("closes its window as a carrier's panel opens, and tells of a window opening while the panel is open", () => {

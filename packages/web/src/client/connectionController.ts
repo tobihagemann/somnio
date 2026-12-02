@@ -9,6 +9,8 @@ import type {
   Locale,
   LoginResult,
   Outfit,
+  Posture,
+  PostureMessage,
   RegisterResult,
   SectorMessage,
   SomnioMessage,
@@ -71,9 +73,13 @@ export type GameplayMessage = Extract<
       | 'sensed'
       | 'telegraph'
       | 'notice'
+      | 'emoted'
       | 'adminSay';
   }
 >;
+
+/** How a `posture` frame says the server moved a dreamer on or off a seat (see `PostureMessage`). */
+export type SeatMove = Omit<PostureMessage, 'entityId' | 'posture'>;
 
 export type ConnectionState = 'disconnected' | 'awaitingHello' | 'awaitingLoginResult' | 'awaitingEnterSpace' | 'attached';
 
@@ -629,6 +635,9 @@ export class ConnectionController {
       case 'outfit':
         this.handleOutfit(message.payload.entityId, message.payload.outfit);
         return;
+      case 'posture':
+        this.handlePosture(message.payload);
+        return;
       case 'moves':
       case 'correction':
       case 'doorRefused':
@@ -653,6 +662,7 @@ export class ConnectionController {
       case 'sensed':
       case 'telegraph':
       case 'notice':
+      case 'emoted':
       case 'adminSay':
         this.onGameplayMessage?.(message);
         return;
@@ -857,10 +867,11 @@ export class ConnectionController {
     this.characterRequest = undefined;
     this.sessionStatus = undefined;
     this.presentedOverlay = undefined;
-    this.onSpaceEntered?.();
+    this.onSpaceEntered?.(payload.placementRevision);
   }
 
-  onSpaceEntered: (() => void) | undefined;
+  /** Fires as a join begins, with the placement revision the player's reports start from. */
+  onSpaceEntered: ((placementRevision: number) => void) | undefined;
 
   /** The world's time now, run on the wall clock from the last `enterSpace`; `undefined` before the first. */
   worldSecondsNow(): number | undefined {
@@ -921,6 +932,7 @@ export class ConnectionController {
       condition: payload.condition,
       service: payload.service,
       outfit: payload.outfit,
+      posture: payload.posture,
       rank: payload.rank,
       trait: payload.trait !== undefined && isEliteTraitId(payload.trait) ? payload.trait : undefined,
     };
@@ -982,6 +994,25 @@ export class ConnectionController {
     this.entities.set(entityId, { ...entity, outfit });
     this.renderSurface.updateOutfit(entityId, outfit);
   }
+
+  /** How a dreamer's body stands, sent when it changes: one sent empty is kept as none, as an `entity` frame leaves it out for a dreamer standing with drawn hands. */
+  private handlePosture({ entityId, posture: sent, ...seatMove }: PostureMessage): void {
+    const entity = this.entities.get(entityId);
+    if (entity === undefined) return;
+    const posture = Object.keys(sent).length === 0 ? undefined : sent;
+    this.entities.set(entityId, { ...entity, posture });
+    this.renderSurface.updatePosture(entityId, posture);
+    this.onPostureChanged?.(entityId, entity.posture, posture, seatMove);
+  }
+
+  /**
+   * Fires when anyone's posture changes, with what it was, what it is now, and how the server moved
+   * them on or off a seat: for a frame leaving one the index of the entry it stood them up onto, and
+   * for the player's own the placement revision and the entry they count as having come from. So the
+   * owner can follow the player's own and see a place taken. The frame is the controller's, so it
+   * never reaches `onGameplayMessage`.
+   */
+  onPostureChanged: ((entityId: string, previous: Posture | undefined, next: Posture | undefined, seatMove: SeatMove) => void) | undefined;
 
   /**
    * Fires when the player's own condition changes, so the owner can act on a fall at once. A

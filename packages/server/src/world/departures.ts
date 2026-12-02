@@ -32,7 +32,8 @@ export class Departures {
    * What the dreamer left with, run on by the time away: every timer and effect is that much
    * shorter, and one run out is gone. A heal over time keeps when it next gives health, counted
    * from the return, so no tick that fell due while away is paid. The allowance and the pace credit
-   * refill on arrival by `awaySeconds`.
+   * refill on arrival by `awaySeconds`. Their hands come back drawn. Their placement revision starts
+   * at 0, since no report from the old connection reaches the new one.
    */
   takeReturning(characterId: string): PlayerTransient {
     const departure = this.byCharacter.get(characterId);
@@ -51,6 +52,8 @@ export class Departures {
       allowance: transient.allowance,
       paceCredit: transient.paceCredit,
       awaySeconds: away,
+      sheathed: false,
+      placementRevision: 0,
     };
   }
 }

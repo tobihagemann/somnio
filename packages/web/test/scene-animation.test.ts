@@ -2,8 +2,18 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ABILITIES, PEOPLES, bundledModelRegistry, modelForCharacter, peopleBody } from '@somnio/core';
 import type { AbilityId } from '@somnio/core';
-import { GAITS } from '@somnio/protocol';
-import { CLIP_PREFERENCES, ONE_SHOT_CLIPS, movementPose, resolveClipName, resolveOneShotClipName } from '@/scene/animation';
+import { GAITS, POSES } from '@somnio/protocol';
+import {
+  CLIP_PREFERENCES,
+  DRAW_CLIP,
+  ONE_SHOT_CLIPS,
+  POSE_CLIPS,
+  SEAT_SHUFFLE_CLIPS,
+  SHEATHE_CLIP,
+  movementPose,
+  resolveClipName,
+  resolveOneShotClipName,
+} from '@/scene/animation';
 import { worldMovement } from '@/scene/cameraRig';
 import { doorLightState, sunState } from '@/scene/dayNightSun';
 import { BUBBLE_TEXT_WIDTH, wrapSpeech } from '@/scene/speechBubbleText';
@@ -98,6 +108,22 @@ describe('one-shot clips', () => {
     }
   });
 
+  it.each(['wave', 'cheer'] as const)("resolves the %s emote on every people's body, as the registry expects of it", (oneShot) => {
+    const registry = bundledModelRegistry();
+    for (const people of PEOPLES) {
+      const clips = modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips ?? [];
+      expect(resolveOneShotClipName(oneShot, clips), people).toBeDefined();
+    }
+  });
+
+  /** Not one-shots, since they play over the upper body alone, but events with no fallback all the same. */
+  it.each([SHEATHE_CLIP, DRAW_CLIP])("finds %s on every people's body, as the registry expects of it", (clip) => {
+    const registry = bundledModelRegistry();
+    for (const people of PEOPLES) {
+      expect(modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips, people).toContain(clip);
+    }
+  });
+
   it.each(['wail', 'summon'] as const)("resolves the Necromancer's %s, as the registry expects of it", (oneShot) => {
     const clips = modelForCharacter(bundledModelRegistry(), 'necromancer')?.expectedClips ?? [];
     expect(resolveOneShotClipName(oneShot, clips)).toBeDefined();
@@ -106,6 +132,28 @@ describe('one-shot clips', () => {
   /** An event has no fallback: a model without the clip keeps the pose it is looping. */
   it.each(Object.keys(ONE_SHOT_CLIPS) as (keyof typeof ONE_SHOT_CLIPS)[])('resolves nothing for %s on a model that carries only looping clips', (oneShot) => {
     expect(resolveOneShotClipName(oneShot, ['Idle', 'Walking_A', 'Flying_Idle'])).toBeUndefined();
+  });
+});
+
+describe('pose clips', () => {
+  /** A pose has to reach its clips by name on every body a dreamer can be drawn in, since a pose has no fallback. */
+  it.each(POSES)("finds every clip of %s on every people's body, as the registry expects of it", (pose) => {
+    const registry = bundledModelRegistry();
+    const { down, idle, standUp } = POSE_CLIPS[pose];
+    for (const people of PEOPLES) {
+      const expected = modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips ?? [];
+      expect(
+        [down, idle, standUp].filter((name) => name !== undefined && !expected.includes(name)),
+        people,
+      ).toEqual([]);
+    }
+  });
+
+  it.each(Object.values(SEAT_SHUFFLE_CLIPS))("finds the seated shuffle %s on every people's body, as the registry expects of it", (clip) => {
+    const registry = bundledModelRegistry();
+    for (const people of PEOPLES) {
+      expect(modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips, people).toContain(clip);
+    }
   });
 });
 

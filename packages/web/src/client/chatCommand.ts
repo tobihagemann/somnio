@@ -1,4 +1,4 @@
-import type { SpeechKind } from '@somnio/protocol';
+import type { Emote, SpeechKind } from '@somnio/protocol';
 
 /** The commands that pick how a line is spoken, for that line only. `/s` says it as a line with no command would. */
 const SPEECH_COMMANDS = new Map<string, SpeechKind>([
@@ -13,18 +13,45 @@ const SPEECH_COMMANDS = new Map<string, SpeechKind>([
   ['schreien', 'yell'],
 ]);
 
-export type ChatInput = { kind: SpeechKind; text: string } | { unknownCommand: string };
+/** The commands that emote, in both languages. */
+const EMOTE_COMMANDS = new Map<string, Emote>([
+  ['wave', 'wave'],
+  ['winken', 'wave'],
+  ['cheer', 'cheer'],
+  ['jubeln', 'cheer'],
+  ['sit', 'sit'],
+  ['sitzen', 'sit'],
+  ['lie', 'lie'],
+  ['sleep', 'lie'],
+  ['liegen', 'lie'],
+  ['schlafen', 'lie'],
+  ['pushups', 'pushups'],
+  ['liegestütze', 'pushups'],
+  ['situps', 'situps'],
+]);
+
+const STAND_COMMANDS = new Set(['stand', 'aufstehen']);
+const LIST_EMOTES_COMMANDS = new Set(['emotes', 'gesten']);
+
+export type ChatInput = { kind: SpeechKind; text: string } | { emote: Emote } | { stand: true } | { listEmotes: true } | { unknownCommand: string };
 
 /**
- * What the chat field asks for: a line said plainly, or as the kind its leading command
- * names. `undefined` sends nothing: a blank line, a `/` with no command right after it, or a known command with no text.
+ * What the chat field asks for: a line said plainly, or as the kind its leading command names, an
+ * emote, standing up, or the list of emotes. An emote command, `/stand`, and `/emotes` ignore what
+ * follows them. `undefined` sends nothing: a blank line, a `/` with no command right after it, or a
+ * speech command with no text.
  */
 export function parseChatInput(raw: string): ChatInput | undefined {
   const line = raw.trim();
   if (!line.startsWith('/')) return line === '' ? undefined : { kind: 'say', text: line };
   const [, command = '', text = ''] = /^\/(\S*)\s*(.*)$/s.exec(line) ?? [];
   if (command === '') return undefined;
-  const kind = SPEECH_COMMANDS.get(command.toLowerCase());
+  const name = command.toLowerCase();
+  const emote = EMOTE_COMMANDS.get(name);
+  if (emote !== undefined) return { emote };
+  if (STAND_COMMANDS.has(name)) return { stand: true };
+  if (LIST_EMOTES_COMMANDS.has(name)) return { listEmotes: true };
+  const kind = SPEECH_COMMANDS.get(name);
   if (kind === undefined) return { unknownCommand: `/${command}` };
   return text === '' ? undefined : { kind, text };
 }

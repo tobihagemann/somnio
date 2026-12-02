@@ -1,4 +1,4 @@
-import { buildSpaceCollision, findPath, neighbourSectors, placedFixtures, resolveDoor, sectorAt, walkRasterInputs } from '@somnio/core';
+import { buildSpaceCollision, findPath, neighbourSectors, placedFixtures, placedSeats, resolveDoor, sectorAt, walkRasterInputs } from '@somnio/core';
 import type {
   AbilityBody,
   Body,
@@ -8,13 +8,14 @@ import type {
   ModelRegistry,
   People,
   PlacedFixture,
+  PlacedSeat,
   Point,
   ResolvedDoor,
   SpaceCollision,
   WalkRaster,
   WorldEntity,
 } from '@somnio/core';
-import type { Condition, NightmareRank, Outfit, SectorView, Service } from '@somnio/protocol';
+import type { Condition, NightmareRank, Outfit, Posture, SectorView, Service } from '@somnio/protocol';
 import type { WorldRenderSurface } from './renderSurface';
 import { defaultWalkRasterizer } from './walkRasterizer';
 import type { WalkRasterizer } from './walkRasterizer';
@@ -29,6 +30,8 @@ export interface ClientEntity extends WorldEntity {
   people: People | undefined;
   /** What a dreamer wears and holds. */
   outfit: Outfit | undefined;
+  /** How a dreamer's body stands: posed, seated, or sheathed; `undefined` standing with drawn hands. */
+  posture: Posture | undefined;
   /** Set on a nightmare above its kind's ordinary run. */
   rank: NightmareRank | undefined;
   /** The trait an elite carries, when this build knows it. */
@@ -75,6 +78,8 @@ export class ClientWorld {
   doors: ClientDoor[] = [];
   /** The fixtures of the held sectors, each where its placement stands. */
   fixtures: PlacedFixture[] = [];
+  /** Each place to sit on in the held sectors, with where a dreamer stands to sit on it. */
+  seats: PlacedSeat[] = [];
   /** The sector the predicted position was last found in. */
   predictedSector: string | undefined;
 
@@ -82,6 +87,8 @@ export class ClientWorld {
   private readonly sectors: SectorView[] = [];
   /** The ids of each held sector's doors that open to the outdoors, as its frame named them. */
   private readonly outdoorDoorIds = new Map<string, readonly string[]>();
+  /** Each held sector's seats, found once per frame of it, since finding them builds the sector's collision alone. */
+  private readonly sectorSeats = new Map<string, PlacedSeat[]>();
   private readonly drawn = new Set<string>();
   private readonly walkRasterizer: WalkRasterizer;
   /** Each sector's walk raster, kept until the raster for its current inputs replaces it. */
@@ -110,6 +117,8 @@ export class ClientWorld {
       }),
     );
     this.fixtures = this.sectors.flatMap(placedFixtures);
+    this.sectorSeats.set(sector.name, placedSeats(sector, this.registry));
+    this.seats = this.sectors.flatMap((held) => this.sectorSeats.get(held.name) ?? []);
     // A sector edge with no held neighbour blocks, so the sectors touching this one walk differently now too.
     this.rasterizeWalkable(sector);
     for (const neighbour of neighbourSectors({ id: this.spaceId, sectors: this.sectors }, sector.name)) this.rasterizeWalkable(neighbour);

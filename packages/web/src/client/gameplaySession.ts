@@ -4,6 +4,9 @@ import type {
   Condition,
   CooldownsMessage,
   DoorRefusedMessage,
+  Emote,
+  EmotedMessage,
+  EmoteTargetMessage,
   Energy,
   EntityMove,
   EquipSlot,
@@ -11,8 +14,11 @@ import type {
   LootMessage,
   LucidityMessage,
   QuestOfferMessage,
+  Pose,
+  Posture,
   RaisingMessage,
   SayMessage,
+  SeatRef,
   SensedBearingMessage,
   Service,
   SomnioMessage,
@@ -22,9 +28,11 @@ import type {
 import {
   BODY_CLEARANCE,
   COMBAT,
+  EMOTE_POSES,
   GLOBAL_COOLDOWN_SECONDS,
   PICKUP_REACH,
   QUEST_OFFER_SECONDS,
+  SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
   SpeechPace,
   abilitiesTaught,
@@ -33,6 +41,7 @@ import {
   abilityCooldownSeconds,
   abilityRefusal,
   abilityRank,
+  angularDistance,
   attackRefusal,
   bagHasRoom,
   buyBackOf,
@@ -45,17 +54,22 @@ import {
   doorOpenAt,
   droppableItem,
   engageAction,
+  entryAt,
+  floorSitTurns,
   gaitAllowed,
   handAllows,
   heading,
   heldQuest,
   headingFromVector,
+  headingRadians,
   inventoryOf,
   isAbilityId,
   isBountyId,
   isEffectId,
+  isEliteTraitId,
   isQuestId,
   isTeachingId,
+  looksAround,
   moveItem,
   NO_INVENTORY,
   NO_QUESTS,
@@ -67,10 +81,17 @@ import {
   quest,
   questComplete,
   reachDistance,
+  reachedFrom,
   questsOf,
+  reposed,
+  sameSeat,
+  samePlacement,
+  seatExit,
+  seatOf,
   setBonusesOf,
   speechReadSeconds,
   turnInGrant,
+  turnedFacing,
   windedAfter,
   windedOnJoin,
   withinSpeakingDistance,
@@ -81,14 +102,17 @@ import type {
   AbilityRefusal,
   ActiveQuest,
   AttackRefusal,
+  Body,
   Bounty,
   BountyId,
   CueId,
   EffectId,
   EngageAction,
+  Heading,
   Inventory,
   ItemInstance,
   ObjectiveLine,
+  PlacedSeat,
   Point,
   QuestCarrier,
   QuestId,
@@ -96,21 +120,25 @@ import type {
   QuestMarker,
   QuestOrBountyId,
   ResolvedDoor,
+  SeatEntry,
   SetBonuses,
   SoundRegistry,
   SpaceCollision,
 } from '@somnio/core';
 import { canvasWidthMeasurer, wrapSpeech } from '@/scene/speechBubbleText';
 import { wheelDeltaToZoomDelta } from '@/scene/cameraRig';
+import { HEAD_LOOK, POSE_FOOTPRINTS } from '@/scene/animation';
 import { committedNPCNames } from '@/splash/sectors';
 import { parseChatInput } from './chatCommand';
 import { abilityBody, drivenOff, engageKind } from './clientWorld';
 import type { ClientDoor, ClientEntity } from './clientWorld';
+import type { EmoteTarget } from './chatLine';
 import type { RaiseProgress } from './renderSurface';
 import { compassPoint } from './compass';
-import type { ConnectionController, GameplayMessage } from './connectionController';
+import { facingWithRoom } from './poseRoom';
+import type { ConnectionController, GameplayMessage, SeatMove } from './connectionController';
 import { GameplayPredictor, PATH_FOLLOWING, entityBlockers } from './predictor';
-import type { Arrival, EntityBlockers } from './predictor';
+import type { Arrival, EntityBlockers, Walk } from './predictor';
 import { RemoteInterpolation } from './remoteInterpolation';
 import { PlayerZoom } from './input';
 
@@ -325,12 +353,26 @@ interface Approach {
   actWithin: number;
 }
 
+/** A place the player is on their way to sit on, and the other places of its seat their way to it passes. */
+interface PendingSeat {
+  ref: SeatRef;
+  passes: readonly number[];
+}
+
 /** How long the shop's trades wait for an answer. A refused trade gets none, so the lock gives way on its own. */
 const TRADE_ANSWER_TIMEOUT_MS = 1500;
 /** How long they stay locked after the answer, so a double click trades once. */
 const TRADE_SETTLE_MS = 500;
 /** How long an ability use waits for the server's `cooldowns` answer. A refused use gets none, so the wait gives way on its own. */
 const ABILITY_ANSWER_TIMEOUT_MS = 1000;
+/** How long a `stand` waits for the posture frame that answers it before a walk held on a pose sends another, so a lost one never strands the walk. */
+const STAND_RESEND_MS = 1500;
+/** How long the facing a pose was asked at holds while its posture frame has not come. A refused pose gets none, so the hold gives way on its own. */
+const POSE_ANSWER_TIMEOUT_MS = 1500;
+/** How far past the neck's reach (`HEAD_LOOK`) a sitter looks before their body turns, so a look held at the edge never turns it back and forth. */
+const TURN_HYSTERESIS_DEGREES = 15;
+/** How long a `turn` counts as the body's while its posture frame has not come. A refused turn gets none, so it gives way on its own. */
+const TURN_ANSWER_TIMEOUT_MS = 1500;
 
 export interface GameplaySessionOptions {
   controller: ConnectionController;
@@ -428,6 +470,22 @@ export class GameplaySession {
   private approach: Approach | undefined;
   /** Whether the press ring lies at the destination of the walk a press let go of, until that walk ends. */
   private destinationMarked = false;
+  /**
+   * The place a `takeSeat` was sent for, with the other places of its seat the entry it was sent from
+   * passes, until the next posture frame that seats anyone on it, the player's own included, a new
+   * press, or a new space.
+   */
+  private seatInFlight: PendingSeat | undefined;
+  /** The entry of their place the seated player counts as having come from, as their own posture names it, which their exit is found from. */
+  private seatEntry: Point | undefined;
+  /** When `stand` was last sent, until the player's own posture next holds no pose. */
+  private standSentAtMs: number | undefined;
+  /** The heading the player's facing holds, whatever the cursor or the target, while the emote wheel is open. */
+  private heldFacing: Heading | undefined;
+  /** The facing a pose was last asked at, and when, until the player's own posture next changes. */
+  private poseAsked: { facing: Heading; atMs: number } | undefined;
+  /** The turn last asked of a sitter's body, and when, until the player's own posture shows it or starts a new pose or seat. */
+  private turnAsked: { quarters: number; atMs: number } | undefined;
   private slowedUntilMs = 0;
   /** When the shop's trades give way, or 0 once the tick has redrawn them free. */
   private tradeLockedUntilMs = 0;
@@ -496,14 +554,15 @@ export class GameplaySession {
       effects: () => this.ownEffects,
       fallen: () => this.fallen,
       slowed: (nowMs) => nowMs < this.slowedUntilMs,
-      heldStill: () => this.walkWaitsForChannel,
+      heldStill: () => this.walkWaitsForChannel || this.posedOrDrawnPosed,
     });
 
     this.controller.onGameplayMessage = (message) => this.dispatch(message);
     // Chat focus lets go of a held press here, so a stale hold cannot resume when focus returns.
     this.controller.onGateClosed = () => this.letGo();
-    this.controller.onSpaceEntered = () => {
+    this.controller.onSpaceEntered = (placementRevision) => {
       this.resetSpaceState();
+      this.predictor.adoptPlacement(placementRevision);
       // A press held through a door steers on in the space it leads to. What it pointed at belongs
       // to the space left, so it waits for the ground under the pointer there. A door held belongs to the space left too, so that press is dropped.
       if (this.hold?.on?.kind === 'door') this.hold = undefined;
@@ -539,6 +598,7 @@ export class GameplaySession {
       if (entityId === this.controller.selfId) this.onStateChanged?.();
     };
     this.controller.onSelfConditionChanged = (condition) => this.handleOwnCondition(condition);
+    this.controller.onPostureChanged = (entityId, previous, next, seatMove) => this.handlePostureChanged(entityId, previous, next, seatMove);
     this.controller.onSectorArrived = () => this.showQuestMarkers();
     this.controller.onTeardown = () => {
       this.letGo();
@@ -596,6 +656,12 @@ export class GameplaySession {
     this.awaitingUseUntilMs = 0;
     this.awaitingChannelUntilMs = 0;
     this.walkWaitsForChannel = false;
+    this.seatInFlight = undefined;
+    this.seatEntry = undefined;
+    this.standSentAtMs = undefined;
+    this.heldFacing = undefined;
+    this.poseAsked = undefined;
+    this.turnAsked = undefined;
     this.markTarget();
   }
 
@@ -610,6 +676,8 @@ export class GameplaySession {
     const walkedOwn = this.walkingOwnApproach;
     this.predictor.runTick(timestampMs);
     this.followApproach(walkedOwn);
+    this.turnToLook();
+    this.standToWalk();
     // However the walk a press let go of ends, its ring goes with it.
     if (this.predictor.walk === undefined) this.liftDestinationMarker();
     this.closeServicePanelBeyondSpeakingDistance();
@@ -656,6 +724,7 @@ export class GameplaySession {
   pressEntity(entityId: string): void {
     const entity = this.controller.entities.get(entityId);
     if (this.self === undefined || entity === undefined || !this.acting) return;
+    this.seatInFlight = undefined;
     if (this.target !== undefined && entityId !== this.target) this.clearQueue();
     this.select(entityId);
     if (entity.kind === 'npc') {
@@ -780,6 +849,7 @@ export class GameplaySession {
    */
   holdEntity(entityId: string, timestampMs: number): void {
     if (!this.acting || !this.controller.entities.has(entityId)) return;
+    this.seatInFlight = undefined;
     this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, on: { kind: 'entity', entityId } };
   }
 
@@ -789,6 +859,7 @@ export class GameplaySession {
    */
   holdDoor(sector: string, doorId: string, timestampMs: number): void {
     if (!this.acting) return;
+    this.seatInFlight = undefined;
     this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, on: { kind: 'door', sector, doorId } };
   }
 
@@ -800,7 +871,9 @@ export class GameplaySession {
 
   /** Makes an entity in view the target, without walking: a mouse's right press on its body, or a finger or a pen resting on it. */
   selectEntity(entityId: string): void {
-    if (this.acting && this.controller.entities.has(entityId)) this.select(entityId);
+    if (!this.acting || !this.controller.entities.has(entityId)) return;
+    this.seatInFlight = undefined;
+    this.select(entityId);
   }
 
   /**
@@ -916,6 +989,7 @@ export class GameplaySession {
     const self = this.self;
     const fixture = this.carrierOf(carrierId);
     if (self === undefined || fixture === undefined || !this.acting) return;
+    this.seatInFlight = undefined;
     if (withinSpeakingDistance(self.position, fixture.position)) {
       this.interact(carrierId);
       return;
@@ -923,12 +997,134 @@ export class GameplaySession {
     this.walkToAct(fixture.position, { within: SOMNIO_CONSTANTS.speakingDistance, act: () => this.interact(carrierId) });
   }
 
-  /** Walks the player to a point, with the press ring on it until the walk ends, and acts as `arrive` says once within its range. */
-  private walkToAct(point: Point, arrive?: Arrival): void {
+  /**
+   * Walks the player to a point, with the press ring on `marked`, the point itself unless said, until
+   * the walk ends, and acts as `arrive` says once within its range.
+   */
+  private walkToAct(point: Point, arrive?: Arrival, marked = point): void {
     this.liftDestinationMarker();
     this.walkWaitsForChannel = false;
     this.predictor.walkTo(point, arrive);
-    this.markDestination(point);
+    this.markDestination(marked);
+  }
+
+  /**
+   * A press on a place to sit. The player's own place does nothing, and so does any place while they
+   * cannot act, during a leap, or while a door's answer is pending. A place another body holds, or one
+   * whose every entry passes a place another body holds, is refused where the player stands: the walk
+   * under way stops, and the place shows it is taken. Seated on another place of the same seat, the
+   * player slides to it. Drawn standing within `SEAT_TOLERANCE` of an entry that reaches the place,
+   * they sit at once. Otherwise they walk onto the entry that reaches it with the shortest path, the
+   * press ring under the place, and sit once they arrive standing there. Where no path reaches an
+   * entry, they walk as near the nearest as they can and sit nowhere, as a walk to ground out of reach
+   * ends.
+   */
+  pressSeat(ref: SeatRef): void {
+    const self = this.self;
+    const seat = this.seatOf(ref);
+    if (self === undefined || seat === undefined || !this.acting || this.leaping || this.predictor.doorPending) return;
+    this.seatInFlight = undefined;
+    const sitting = self.posture?.seat;
+    if (sameSeat(sitting, ref)) return;
+    const entries = seat.entries.filter((entry) => this.reaches(entry, ref));
+    if (this.seatHeld(ref) || entries.length === 0) {
+      this.stopWalk();
+      this.refuseSeat(ref);
+      return;
+    }
+    const standingAt = entryAt(seat, self.position);
+    const slides = sitting !== undefined && samePlacement(sitting, ref) && this.seatEntry !== undefined;
+    if (slides || (!this.posedOrDrawnPosed && standingAt !== undefined && entries.includes(standingAt))) {
+      this.takeSeat(ref, slides ? undefined : standingAt);
+      return;
+    }
+    const { npcs, bodies } = entityBlockers(this.controller.entities.values(), self);
+    const ways = entries.map((entry) => {
+      const from = this.exitToward(entry.point)?.point ?? self.position;
+      return { entry, path: this.walkLength(from, entry.point, [...npcs, ...bodies]), straight: distance(from, entry.point) };
+    });
+    const { entry } = ways.reduce((best, way) => (way.path < best.path || (way.path === best.path && way.straight < best.straight) ? way : best));
+    this.approach = undefined;
+    this.walkToAct(entry.point, { within: SEAT_TOLERANCE, act: () => this.takeSeat(ref, entry), seat: ref }, seat.point);
+  }
+
+  /** The place to sit on a reference names, in the sectors held. */
+  private seatOf(ref: SeatRef | undefined): PlacedSeat | undefined {
+    return seatOf(this.controller.world?.seats ?? [], ref);
+  }
+
+  /**
+   * The entry of the player's own place they stand up onto to walk toward a point: of those every
+   * place they pass is free of other bodies, the nearest the point. `undefined` while they sit
+   * nowhere the client put them.
+   */
+  private exitToward(toward: Point): { index: number; point: Point } | undefined {
+    const seat = this.seatOf(this.ownPosture?.seat);
+    if (seat === undefined || this.seatEntry === undefined) return undefined;
+    let nearest: { index: number; point: Point } | undefined;
+    seat.entries.forEach((entry, index) => {
+      if (!this.reaches(entry, seat.ref)) return;
+      if (nearest === undefined || distance(entry.point, toward) < distance(nearest.point, toward)) nearest = { index, point: entry.point };
+    });
+    return nearest;
+  }
+
+  /** How far a walk to an entry goes round the bodies, or infinitely far where its path ends beyond `SEAT_TOLERANCE` of it. */
+  private walkLength(from: Point, to: Point, bodies: readonly Body[]): number {
+    const waypoints = this.controller.world?.findPath(from, to, bodies, new Set()).waypoints;
+    if (waypoints === undefined || distance(waypoints.at(-1) ?? from, to) > SEAT_TOLERANCE) return Number.POSITIVE_INFINITY;
+    let length = 0;
+    let at = from;
+    for (const point of waypoints) {
+      length += distance(at, point);
+      at = point;
+    }
+    return length;
+  }
+
+  /** Whether a dreamer comes to the place from the entry: every other place of its seat the entry passes is free of other bodies. */
+  private reaches(entry: SeatEntry, ref: SeatRef): boolean {
+    return reachedFrom(entry, (place) => this.seatHeld({ ...ref, place }));
+  }
+
+  /** Whether another body sits on the place, as its posture last said. */
+  private seatHeld(ref: SeatRef): boolean {
+    return [...this.controller.entities.values()].some((entity) => entity.id !== this.controller.selfId && sameSeat(entity.posture?.seat, ref));
+  }
+
+  /**
+   * Asks to sit on the place from where the player stands, still, on the entry they come to it from,
+   * or none for a slide along their seat. The server seats them there, or says nothing.
+   */
+  private takeSeat(ref: SeatRef, from: SeatEntry | undefined): void {
+    this.settleMovement();
+    this.send({ tag: 'takeSeat', payload: { seat: ref } });
+    this.seatInFlight = { ref, passes: from?.passes ?? [] };
+  }
+
+  /** A place the player cannot sit on reads as taken, over the seat, with the error cue. */
+  private refuseSeat(ref: SeatRef): void {
+    this.controller.renderSurface.showRefusal({ kind: 'seatTaken', seat: ref });
+    this.onInterfaceSound?.('ui-error');
+  }
+
+  /** The walk under way to a place to sit, while it still sits the player on it as it arrives. */
+  private get seatWalk(): Extract<Walk, { kind: 'path' }> | undefined {
+    const walk = this.predictor.walk;
+    return walk?.kind === 'path' && walk.arrive?.seat !== undefined ? walk : undefined;
+  }
+
+  /**
+   * The place the player is on their way to sit on, with the other places of its seat their way to it
+   * passes: the one their walk sits them on as it arrives, past those its entry passes, else the one
+   * a `takeSeat` was sent for.
+   */
+  private get pendingSeat(): PendingSeat | undefined {
+    const walk = this.seatWalk;
+    const ref = walk?.arrive?.seat;
+    if (walk === undefined || ref === undefined) return this.seatInFlight;
+    const entry = this.seatOf(ref)?.entries.find(({ point }) => distance(point, walk.destination) === 0);
+    return { ref, passes: entry?.passes ?? [] };
   }
 
   /** Acts on a carrier the player stands at, from where they stand, and opens its panel when it has one. */
@@ -1005,6 +1201,7 @@ export class GameplaySession {
     const world = this.controller.world;
     const door = this.doorOf(sector, doorId);
     if (self === undefined || world === undefined || door === undefined || !this.acting || this.predictor.doorPending) return;
+    this.seatInFlight = undefined;
     this.predictor.rearmDoors();
     if (doorContains(door.resolved, self.position, 0)) {
       this.predictor.useDoor(door);
@@ -1025,6 +1222,7 @@ export class GameplaySession {
    */
   pressGround(point: Point, timestampMs: number): void {
     if (!this.acting) return;
+    this.seatInFlight = undefined;
     this.takeOverWalk();
     this.hold = { landed: point, point, startedAtMs: timestampMs, steering: false };
     this.controller.renderSurface.showPressMarker(point);
@@ -1071,6 +1269,7 @@ export class GameplaySession {
   pressLoot(lootId: string): void {
     const loot = this.loot.get(lootId);
     if (loot === undefined || !this.acting) return;
+    this.seatInFlight = undefined;
     this.walkToAct({ x: loot.x, z: loot.z }, { within: PICKUP_REACH, act: () => this.pickUp(lootId) });
   }
 
@@ -1155,6 +1354,153 @@ export class GameplaySession {
     if (this.hold !== undefined && this.hold.on === undefined) this.controller.renderSurface.liftPressMarker();
     this.hold = undefined;
     if (this.predictor.walk?.kind === 'steer') this.predictor.stop();
+  }
+
+  /**
+   * Stands the player still where they are, for a request the server judges there: every held press
+   * let go, the walk under way stopped, and the report the heartbeat holds back sent.
+   */
+  private settleMovement(): void {
+    this.letGo();
+    this.stopWalk();
+    this.predictor.flush();
+  }
+
+  /** Whether the player leaps, an ability's walk that runs on whatever else asks. */
+  private get leaping(): boolean {
+    return this.predictor.walk?.kind === 'leap';
+  }
+
+  /** How the player's own body stands, as their own posture last said: `undefined` standing with drawn hands. */
+  get ownPosture(): Posture | undefined {
+    return this.self?.posture;
+  }
+
+  /** Whether the player's own body holds a pose. */
+  private get posed(): boolean {
+    return this.ownPosture?.pose !== undefined;
+  }
+
+  /** Whether the player's own body holds a pose, or the scene still draws it posed or standing up out of one, which holds every walk still. */
+  private get posedOrDrawnPosed(): boolean {
+    const selfId = this.controller.selfId;
+    return this.posed || (selfId !== undefined && this.controller.renderSurface.drawnPosed(selfId));
+  }
+
+  /**
+   * A posed body never walks. The first tick a walk would move it sends `stand` instead, whatever
+   * started the walk, and the walk waits through the stand-up. A seated player's names the entry of
+   * their place they step off onto, the one nearest where the walk heads (`exitToward`). Without a
+   * posture frame that stands them in `STAND_RESEND_MS`, it sends `stand` again, so a lost one never
+   * strands the walk.
+   */
+  private standToWalk(): void {
+    const walk = this.predictor.walk;
+    if (!this.posed || walk === undefined || walk.kind === 'leap' || !this.acting) return;
+    if (this.standSentAtMs !== undefined && this.now() - this.standSentAtMs < STAND_RESEND_MS) return;
+    this.sendStand(this.exitToward(walk.kind === 'path' ? walk.destination : walk.toward));
+  }
+
+  /**
+   * Stands the player up, a seated one onto `exit` where given and the server finds it reached, and
+   * else onto their seat's exit. The posture frame that answers says which (`settleSeat`).
+   */
+  private sendStand(exit?: { index: number }): void {
+    this.send({ tag: 'stand', payload: exit === undefined ? {} : { entry: exit.index } });
+    this.standSentAtMs = this.now();
+  }
+
+  /**
+   * Emotes. The server plays it and says its line in chat. Every emote says a line, so it spends the
+   * speaking pace, and past the pace the chat says the player speaks too fast and nothing is sent:
+   * `false` tells a chat field to keep the line.
+   *
+   * An emote that holds a pose first turns the player where the pose's body would not fit the way they
+   * face (`roomToPose`), standing them up before that turn while they hold a pose. It then settles
+   * movement, so the report carries the facing the pose is asked at. Where the body fits no way,
+   * nothing is sent and no pace is spent, and the player is told so over their head. A wave and a cheer
+   * only send the report the heartbeat holds back, so the walk goes on. Nothing is sent while a door's
+   * answer is pending, nor a pose during a leap.
+   */
+  emote(emoteId: Emote): boolean {
+    const pose = EMOTE_POSES[emoteId];
+    const self = this.self;
+    if (!this.acting || self === undefined || this.predictor.doorPending || (pose !== undefined && this.leaping)) return true;
+    const facing = pose === undefined ? self.facing : this.roomToPose(pose, self);
+    if (facing === undefined) {
+      this.refusePose(self);
+      return true;
+    }
+    if (!this.speechPace.spend(this.now())) {
+      this.controller.appendChat({ kind: 'speakingTooFast' });
+      return false;
+    }
+    if (pose === undefined) this.predictor.flush();
+    else {
+      if (facing !== self.facing) {
+        if (this.posed) this.sendStand();
+        this.face(facing);
+      }
+      this.settleMovement();
+      this.poseAsked = { facing, atMs: this.now() };
+    }
+    this.send({ tag: 'emote', payload: { emoteId } });
+    return true;
+  }
+
+  /**
+   * The way the player's body takes the pose: their facing, or for a body that stretches past where
+   * they stand (`POSE_FOOTPRINTS`) the nearest turn of it at which the body lies clear of the space's
+   * static world (`facingWithRoom`), other bodies left out, since a pose blocks nothing; `undefined`
+   * where it fits no way. A pose already held keeps the facing.
+   */
+  private roomToPose(pose: Pose, self: ClientEntity): Heading | undefined {
+    const footprint = self.people === undefined ? undefined : POSE_FOOTPRINTS[pose]?.[self.people];
+    const world = this.controller.world;
+    if (footprint === undefined || world === undefined || self.posture?.pose === pose) return self.facing;
+    return facingWithRoom(world.collision, this.poseFrom(self), self.facing, footprint);
+  }
+
+  /** Where the player's body takes a pose: seated where the client put them, on their seat's exit, which the server stands them onto first (`seatExit`), else where they stand. */
+  private poseFrom(self: ClientEntity): Point {
+    const seat = this.seatOf(self.posture?.seat);
+    return seat === undefined || this.seatEntry === undefined ? self.position : seatExit(seat, this.seatEntry, this.bodyTurn(self.posture)).point;
+  }
+
+  /** A pose with no room for the player's body reads so over their head, with the error cue. */
+  private refusePose(self: ClientEntity): void {
+    this.controller.renderSurface.showRefusal({ kind: 'noRoom', entityId: self.id });
+    this.onInterfaceSound?.('ui-error');
+  }
+
+  /** Stands the player up out of their pose, with no line. Upright, it does nothing. */
+  standUp(): void {
+    if (this.acting && this.posed) this.sendStand();
+  }
+
+  /** Stands the player up while posed, and otherwise sits them on the floor as `/sit` does. */
+  sitOrStand(): void {
+    if (this.posed) this.standUp();
+    else this.emote('sit');
+  }
+
+  /**
+   * Puts away what the hands hold, or draws it again. The server flips the hands from however they are
+   * as it arrives, so two asks flip them twice. Nothing is sent while the player's own body plays a
+   * wave or a cheer, which ends on the hands as they were.
+   */
+  toggleSheathe(): void {
+    const selfId = this.controller.selfId;
+    if (!this.acting || (selfId !== undefined && this.controller.renderSurface.gesturing(selfId))) return;
+    this.send({ tag: 'sheathe', payload: {} });
+  }
+
+  /**
+   * Holds the player's facing as it is, whatever the cursor or the target, so an emote chosen now
+   * plays the way they face; `false` lets it follow them again.
+   */
+  holdFacing(held: boolean): void {
+    this.heldFacing = held ? this.self?.facing : undefined;
   }
 
   /** Run on or off. It holds across spaces until the session ends. */
@@ -1469,13 +1815,71 @@ export class GameplaySession {
   }
 
   /**
-   * What the player faces: their target where it is drawn while the gaze is locked on it, and the
-   * cursor on a fine pointer while the facing is free. Otherwise nothing, so they face the way they
-   * walk and keep their facing while they stand. A finger has no cursor, so a freed finger faces the walk.
+   * What the player faces. A body holding a pose other than a sit faces nothing, so it never turns on
+   * the spot. While the emote wheel holds the facing, they face that way, and while they wait for a
+   * pose they asked for, the way it was asked at (`poseFacing`). Otherwise they face their target where
+   * it is drawn while the gaze is locked on it, and the cursor on a fine pointer while the facing is
+   * free. Failing those they face nothing, so they face the way they walk and keep their facing while
+   * they stand. A freed finger has no cursor, so it faces the walk. A sitter's facing is their look,
+   * which their head follows and their body turns toward (`turnToLook`).
    */
   private lookAt(): Point | undefined {
+    if (this.posed && !looksAround(this.ownPosture?.pose)) return undefined;
+    const self = this.self;
+    const held = this.heldFacing ?? this.poseFacing;
+    if (held !== undefined && self !== undefined) {
+      const radians = headingRadians(held);
+      return { x: self.position.x + Math.sin(radians), z: self.position.z + Math.cos(radians) };
+    }
     if (this.gazeLocked) return this.target === undefined ? undefined : this.controller.entities.get(this.target)?.position;
     return this.facesCursor ? this.cursorFacing : undefined;
+  }
+
+  /**
+   * Turns a sitter's body by quarter turns toward what they look at, once the look lies past the
+   * neck's reach by `TURN_HYSTERESIS_DEGREES`. It asks for the turn their place or a floor sit gives
+   * their legs room for (`PlacedSeat.turns`, `floorSitTurns`) whose way lies nearest the look, and only
+   * where that lies nearer than the way the body faces. The turn asked counts as the body's until its
+   * posture frame comes or `TURN_ANSWER_TIMEOUT_MS` passes, so a sweep of the cursor asks once. A chair
+   * and an armchair never turn, so the head alone follows.
+   */
+  private turnToLook(): void {
+    const self = this.self;
+    const posture = self?.posture;
+    if (self === undefined || posture === undefined || !this.acting || !looksAround(posture.pose)) return;
+    const seat = posture.pose === 'seated' ? this.seatOf(posture.seat) : undefined;
+    const base = seat?.facing ?? posture.facing;
+    const world = this.controller.world;
+    if (base === undefined || world === undefined) return;
+    const turned = this.bodyTurn(posture);
+    const away = (quarters: number): number => Math.abs(angularDistance(turnedFacing(base, quarters), self.facing));
+    if (away(turned) <= HEAD_LOOK.limitDegrees + TURN_HYSTERESIS_DEGREES) return;
+    const turns = seat?.turns ?? floorSitTurns(world.collision, self.position, base);
+    const nearest = [0, ...turns].reduce((best, quarters) => (away(quarters) < away(best) ? quarters : best), turned);
+    if (nearest === turned) return;
+    this.send({ tag: 'turn', payload: { quarters: nearest } });
+    this.turnAsked = { quarters: nearest, atMs: this.now() };
+  }
+
+  /**
+   * The quarters the player's body is turned on their seat or the floor: the turn last asked for
+   * until its posture frame comes or `TURN_ANSWER_TIMEOUT_MS` passes, since the server may hold it
+   * already, else the posture's.
+   */
+  private bodyTurn(posture: Posture | undefined): number {
+    const asked = this.turnAsked;
+    return asked !== undefined && this.now() - asked.atMs < TURN_ANSWER_TIMEOUT_MS ? asked.quarters : (posture?.turn ?? 0);
+  }
+
+  /**
+   * The facing a pose was asked at, held until the posture frame that answers it, so the body poses
+   * the way its report said, which the server holds while it is posed. A walk lets it go, and so does
+   * `POSE_ANSWER_TIMEOUT_MS` with no answer.
+   */
+  private get poseFacing(): Heading | undefined {
+    const asked = this.poseAsked;
+    if (asked === undefined || this.predictor.walk !== undefined || this.now() - asked.atMs >= POSE_ANSWER_TIMEOUT_MS) return undefined;
+    return asked.facing;
   }
 
   /**
@@ -1500,7 +1904,9 @@ export class GameplaySession {
    * **UTF-8 bytes**, not code units: the server rejects on byte length, so a string of 200 emoji
    * passes a `.length <= 256` check and is then refused. An unknown command sends nothing and is answered in chat.
    *
-   * A line past `SPEECH_PACE` is not sent either: chat says
+   * An emote command emotes, `/stand` stands the player up, and `/emotes` lists the emotes in chat.
+   *
+   * A line past `SPEECH_PACE` is not sent either, an emote's included: chat says
    * the player speaks too fast, and `false` tells the field to keep the line. Every other line is
    * taken, `true`.
    */
@@ -1510,9 +1916,18 @@ export class GameplaySession {
     const input = parseChatInput(rawText);
     if (input === undefined) return true;
     if ('unknownCommand' in input) {
-      this.controller.appendChat({ kind: 'unknownCommand', command: input.unknownCommand });
+      this.controller.appendChat({ kind: 'unknownCommand', command: input.unknownCommand, finger: this.coarsePointer });
       return true;
     }
+    if ('listEmotes' in input) {
+      this.controller.appendChat({ kind: 'emoteList', finger: this.coarsePointer });
+      return true;
+    }
+    if ('stand' in input) {
+      this.standUp();
+      return true;
+    }
+    if ('emote' in input) return this.emote(input.emote);
     if (!this.speechPace.spend(this.now())) {
       this.controller.appendChat({ kind: 'speakingTooFast' });
       return false;
@@ -1795,6 +2210,9 @@ export class GameplaySession {
       case 'notice':
         this.controller.renderSurface.showNotice(message.payload.monsterId);
         return;
+      case 'emoted':
+        this.handleEmoted(message.payload);
+        return;
       case 'vitals': {
         const { entityId, health } = message.payload;
         if (entityId !== this.target) return;
@@ -2004,6 +2422,82 @@ export class GameplaySession {
     return this.controller.entities.get(carrierId)?.name ?? committedNPCNames().get(carrierId) ?? carrierId;
   }
 
+  /**
+   * An emote. The scene plays a wave or a cheer, since a pose is drawn from its posture. This frame is
+   * the only source of an emote's chat line, the player's own included. One without a line, from
+   * another dreamer too far off to hear, only plays.
+   */
+  private handleEmoted({ entityId, emoteId, line }: EmotedMessage): void {
+    this.controller.renderSurface.showEmote(entityId, emoteId);
+    const selfId = this.controller.selfId;
+    const target = line?.target === undefined ? {} : { target: emoteTarget(line.target) };
+    if (entityId === selfId) this.controller.appendChat({ kind: 'emotedByOwn', emoteId, ...target });
+    else if (line !== undefined)
+      this.controller.appendChat({ kind: 'emotedByPeer', name: line.name, emoteId, ...target, targetIsYou: line.target?.id === selfId });
+  }
+
+  /**
+   * A body's posture changed. The player's own frame moves them as the server did (`settleSeat`):
+   * onto the seat's point, facing its way, or off it onto the entry the frame names. It answers a
+   * `stand` only once it holds no pose, and a turn only once it shows that turn or starts a new pose or
+   * seat. So a late answer to an earlier turn neither sends the stand again nor asks the turn again.
+   *
+   * Another body taking the place the player is on their way to sit on, or one their walk to it passes,
+   * presses the place again for them (`pressSeat`). Where another entry still reaches it, they walk
+   * there instead, and otherwise the walk stops and the place reads as taken. Anyone taking the place a
+   * `takeSeat` was sent for ends the wait on it.
+   */
+  private handlePostureChanged(entityId: string, previous: Posture | undefined, next: Posture | undefined, seatMove: SeatMove): void {
+    const selfId = this.controller.selfId;
+    if (entityId === selfId) {
+      if (next?.pose === undefined) this.standSentAtMs = undefined;
+      this.poseAsked = undefined;
+      if (reposed(previous, next) || (next?.turn ?? 0) === this.turnAsked?.quarters) this.turnAsked = undefined;
+      this.settleSeat(previous?.seat, next?.seat, seatMove);
+      this.onStateChanged?.();
+    } else if (next?.seat !== undefined && !sameSeat(previous?.seat, next.seat)) {
+      const pending = this.pendingSeat;
+      if (pending !== undefined && blocksPendingSeat(next.seat, pending)) this.pressSeat(pending.ref);
+    }
+    if (next?.seat !== undefined && sameSeat(next.seat, this.seatInFlight?.ref)) this.seatInFlight = undefined;
+  }
+
+  /**
+   * Moves the player as the server moved them on their own posture's change of seat, whatever they
+   * did meanwhile. It first takes the frame's placement revision, so the next report is judged from
+   * where the server put them.
+   *
+   * Seated, or slid along their seat, they stand on the place's point facing its way, which the server
+   * stored but never sends them, and count as having come from the frame's `entry`, which their exit is
+   * found from. Leaving the seat, they stand on the entry the frame's `exit` names, whichever their
+   * `stand` named. A walk under way goes on from where they now stand (`GameplayPredictor.place`). A
+   * frame for the seat the client already shows them on, as after their own `entity` frame showed it,
+   * moves them nowhere, but its revision and its entry still count.
+   */
+  private settleSeat(was: SeatRef | undefined, now: SeatRef | undefined, { exit, entry, placementRevision }: SeatMove): void {
+    if (placementRevision === undefined) return;
+    this.predictor.adoptPlacement(placementRevision);
+    const seat = this.seatOf(now);
+    this.seatEntry = entry === undefined ? undefined : seat?.entries[entry]?.point;
+    if (sameSeat(was, now)) return;
+    if (now !== undefined) {
+      if (seat === undefined) return;
+      this.predictor.place(seat.point);
+      this.face(seat.facing);
+      return;
+    }
+    const stoodOnto = exit === undefined ? undefined : this.seatOf(was)?.entries[exit];
+    if (stoodOnto !== undefined) this.predictor.place(stoodOnto.point);
+  }
+
+  /** Turns the player's own body on the spot, for the next report to carry. */
+  private face(facing: Heading): void {
+    const self = this.self;
+    if (self === undefined) return;
+    this.controller.entities.set(self.id, { ...self, facing });
+    this.controller.renderSurface.updatePosition(self.id, self.position, facing, undefined);
+  }
+
   /** The scene shows every raise as it stands, and each unit frame shows the raise on whom it frames. */
   private handleRaising(raising: RaisingMessage): void {
     if (raising.state === 'holding') this.controller.renderSurface.showRaising(raising.targetId, raiseProgress(raising));
@@ -2087,4 +2581,15 @@ export class GameplaySession {
       ...(direction === undefined ? {} : { direction }),
     });
   }
+}
+
+/** Whom an emote's line names: a nightmare by its kind's name and the elite's trait this build knows, and anyone else by name. */
+function emoteTarget({ kind, name, trait }: EmoteTargetMessage): EmoteTarget {
+  if (kind !== 'monster') return { name };
+  return { nightmare: name, ...(trait !== undefined && isEliteTraitId(trait) ? { trait } : {}) };
+}
+
+/** Whether a place another body just took is the place the player is on their way to sit on, or one their walk to it passes. */
+function blocksPendingSeat(taken: SeatRef, pending: PendingSeat): boolean {
+  return sameSeat(taken, pending.ref) || (samePlacement(taken, pending.ref) && pending.passes.includes(taken.place));
 }

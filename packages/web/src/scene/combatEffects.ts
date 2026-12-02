@@ -32,7 +32,7 @@ import {
   reachDistance,
 } from '@somnio/core';
 import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading } from '@somnio/core';
-import type { Condition, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
+import type { Condition, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import { abilityBody } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
@@ -76,6 +76,8 @@ export interface EffectBody {
   radius: number;
   facing: Heading;
   headHeight: number;
+  /** How a dreamer's body stands; a blow on one held in a pose plays no flinch. */
+  posture?: Posture | undefined;
 }
 
 /** The word over a body a blow missed: one mesh whose material the effects fade. */
@@ -258,8 +260,12 @@ const MISS_FADE_SECONDS = 0.35;
 export const RAISE_RING_RADII = 2;
 /** The width of the rings drawn flat on the ground: the selection ring, the lock's reticle, the press marker, and a raise's ring. */
 export const GROUND_RING_WIDTH = 0.08;
-/** How far above a body's feet every ring on the ground under it lies. */
-export const GROUND_RING_LIFT = 0.03;
+/**
+ * How far above the ground every mark drawn on it lies: the rings under a body, the press ring, a
+ * telegraph's circle, and a drop's glow. It clears the top of every flat floor covering, a rug's and
+ * a door mat's 4.3 cm, so a mark over one is drawn on it while a body, a prop, or a wall still hides it.
+ */
+export const GROUND_RING_LIFT = 0.06;
 /** The share of its brightness the rest of a raise's ring shows at, so how far it has gone reads from the start. */
 const RAISE_TRACK = 0.25;
 /** How high on a body the light of a mend gathers, and how far it rises. */
@@ -726,13 +732,16 @@ export class CombatEffects {
    * One swing or strike. A Cleave's blows land as its sweep passes each body. Any other blow plays
    * the attacker's swing and lands when the clip's blade or fist does, and a dreamer's also draws its
    * arc. With no clip to time it by, it lands at once. One that misses shows `word` over the target.
+   * Whether a hit flinches is decided as the blow comes: a body held in a pose then plays none, since
+   * the way up out of it, which has begun by the time the blow lands, answers it.
    */
   blow(attackerId: string, targetId: string, hit: boolean, word: MissWordKind): void {
     if (this.stalled(this.host.now())) return;
     const cleaveDelay = this.cleaveDelay(attackerId, targetId);
     const hits = hit ? targetId : undefined;
+    const flinches = this.host.body(targetId)?.posture?.pose === undefined;
     if (cleaveDelay !== undefined) {
-      this.after(cleaveDelay, () => this.land(attackerId, targetId, hit, word, CLEAVE_LANDING), hits);
+      this.after(cleaveDelay, () => this.land(attackerId, targetId, hit, word, CLEAVE_LANDING, flinches), hits);
       return;
     }
     const strikeIn = strikeDelay(this.host.playOneShot(attackerId, 'swing'));
@@ -743,7 +752,7 @@ export class CombatEffects {
       const heading = headingBetween(attacker, target);
       this.after(strikeIn - Math.min(strikeIn, ARC_SHAPES.swing.sweep * 0.7), () => this.showArc('swing', attackerId, heading));
     }
-    this.after(strikeIn, () => this.land(attackerId, targetId, hit, word, attacker?.kind === 'monster' ? STRIKE_LANDING : SWING_LANDING), hits);
+    this.after(strikeIn, () => this.land(attackerId, targetId, hit, word, attacker?.kind === 'monster' ? STRIKE_LANDING : SWING_LANDING, flinches), hits);
   }
 
   /**
@@ -1281,7 +1290,7 @@ export class CombatEffects {
    * cracks the shell a last time, shatters it, and lands on the body. Each way it comes out sounds
    * as it lands, the last hit on its way to a fallen body as the one that fells it.
    */
-  private land(attackerId: string, targetId: string, hit: boolean, word: MissWordKind, landing: Landing): void {
+  private land(attackerId: string, targetId: string, hit: boolean, word: MissWordKind, landing: Landing, flinches: boolean): void {
     const target = this.host.body(targetId);
     if (target === undefined) return;
     let broke = false;
@@ -1332,7 +1341,7 @@ export class CombatEffects {
     }
     sound('hit');
     this.showSparks(target.node.position, heading, landing.sparkScale);
-    this.hitBody(targetId, heading, landing, [attackerId, targetId], namesPlayer);
+    this.hitBody(targetId, heading, landing, [attackerId, targetId], namesPlayer, flinches);
   }
 
   /** A blow a brace or a ward takes in the body's place: it sparks off them, and only the striker pauses. */
@@ -1342,9 +1351,9 @@ export class CombatEffects {
     if (namesPlayer) this.addShake(SHIELDED_LANDING.shakeMetres);
   }
 
-  /** What lands on the body: it flinches, flashes, and staggers by `landing`, the bodies `frozen` hold, and the camera shakes when it names the player. */
-  private hitBody(targetId: string, heading: Heading, landing: Landing, frozen: readonly string[], namesPlayer: boolean): void {
-    this.host.playOneShot(targetId, 'flinch');
+  /** What lands on the body: it flinches unless told not to, flashes, and staggers by `landing`, the bodies `frozen` hold, and the camera shakes when it names the player. */
+  private hitBody(targetId: string, heading: Heading, landing: Landing, frozen: readonly string[], namesPlayer: boolean, flinches = true): void {
+    if (flinches) this.host.playOneShot(targetId, 'flinch');
     this.jolt(targetId).flash = { start: this.clock, seconds: landing.flashSeconds };
     this.knock(targetId, heading, landing.knockMetres);
     this.freeze(frozen, landing.pauseMs);

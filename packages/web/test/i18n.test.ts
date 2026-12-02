@@ -17,9 +17,9 @@ import {
   webCatalog,
 } from '@/i18n';
 import { COMPASS_POINTS } from '@/client';
-import type { ChatLine } from '@/client';
-import { QUEST_SHARE_OUTCOMES } from '@somnio/protocol';
-import type { QuestShareOutcome } from '@somnio/protocol';
+import type { ChatLine, EmoteTarget } from '@/client';
+import { EMOTES, QUEST_SHARE_OUTCOMES } from '@somnio/protocol';
+import type { Emote, QuestShareOutcome } from '@somnio/protocol';
 import type { BountyId, QuestOrBountyId } from '@somnio/core';
 
 /**
@@ -194,7 +194,17 @@ describe('renderChatLine', () => {
     { kind: 'alreadyLoggedIn' },
     { kind: 'throttled' },
     { kind: 'errorCode', code: 'client_only_tag' },
-    { kind: 'unknownCommand', command: '/tanz' },
+    { kind: 'unknownCommand', command: '/tanz', finger: false },
+    { kind: 'unknownCommand', command: '/tanz', finger: true },
+    { kind: 'emoteList', finger: false },
+    { kind: 'emoteList', finger: true },
+    ...EMOTES.flatMap((emoteId): ChatLine[] => [
+      { kind: 'emotedByOwn', emoteId },
+      { kind: 'emotedByOwn', emoteId, target: { name: 'Mira' } },
+      { kind: 'emotedByPeer', name: 'Aurel', emoteId, targetIsYou: false },
+      { kind: 'emotedByPeer', name: 'Aurel', emoteId, target: { name: 'Mira' }, targetIsYou: false },
+      { kind: 'emotedByPeer', name: 'Aurel', emoteId, target: { name: 'Mira' }, targetIsYou: true },
+    ]),
     { kind: 'joined', playerName: 'Peer' },
     { kind: 'left', playerName: 'Peer' },
     { kind: 'startupGreeting' },
@@ -376,13 +386,119 @@ describe('renderChatLine', () => {
       'Alice sagt aus dem Nordosten, "Hier drüben."',
     ],
     [
-      { kind: 'unknownCommand', command: '/tanz' },
-      '/tanz is not a command. Write /w to whisper or /y to yell.',
-      '/tanz ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien.',
+      { kind: 'unknownCommand', command: '/tanz', finger: false },
+      '/tanz is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.',
+      '/tanz ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten oder halte E gedrückt.',
+    ],
+    [
+      { kind: 'unknownCommand', command: '/tanz', finger: true },
+      '/tanz is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes.',
+      '/tanz ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten.',
+    ],
+    [
+      { kind: 'emoteList', finger: false },
+      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Halte E gedrückt, um eine zu wählen.',
+    ],
+    [
+      { kind: 'emoteList', finger: true },
+      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Öffne ≡ › Gesten.',
     ],
   ])('renders %j in both locales', (line, english, german) => {
     expect(renderChatLine(line, catalogTables, 'en')).toBe(english);
     expect(renderChatLine(line, catalogTables, 'de')).toBe(german);
+  });
+});
+
+describe('an emote line', () => {
+  /** Each emote's five forms in English and German: the player's own, aimed and not, another's, aimed and not, and another's aimed at the player. */
+  it.each<[Emote, string[], string[]]>([
+    [
+      'wave',
+      ['You wave.', 'You wave at Mira.', 'Aurel waves.', 'Aurel waves at Mira.', 'Aurel waves at you.'],
+      ['Du winkst.', 'Du winkst Mira zu.', 'Aurel winkt.', 'Aurel winkt Mira zu.', 'Aurel winkt dir zu.'],
+    ],
+    [
+      'cheer',
+      ['You cheer.', 'You cheer for Mira.', 'Aurel cheers.', 'Aurel cheers for Mira.', 'Aurel cheers for you.'],
+      ['Du jubelst.', 'Du jubelst Mira zu.', 'Aurel jubelt.', 'Aurel jubelt Mira zu.', 'Aurel jubelt dir zu.'],
+    ],
+    [
+      'sit',
+      ['You sit down.', 'You sit down across from Mira.', 'Aurel sits down.', 'Aurel sits down across from Mira.', 'Aurel sits down across from you.'],
+      ['Du setzt dich.', 'Du setzt dich Mira gegenüber.', 'Aurel setzt sich.', 'Aurel setzt sich Mira gegenüber.', 'Aurel setzt sich dir gegenüber.'],
+    ],
+    [
+      'lie',
+      ['You lie down.', 'You lie down across from Mira.', 'Aurel lies down.', 'Aurel lies down across from Mira.', 'Aurel lies down across from you.'],
+      [
+        'Du legst dich hin.',
+        'Du legst dich Mira gegenüber hin.',
+        'Aurel legt sich hin.',
+        'Aurel legt sich Mira gegenüber hin.',
+        'Aurel legt sich dir gegenüber hin.',
+      ],
+    ],
+    [
+      'pushups',
+      [
+        'You do push-ups.',
+        'You do push-ups in front of Mira.',
+        'Aurel does push-ups.',
+        'Aurel does push-ups in front of Mira.',
+        'Aurel does push-ups in front of you.',
+      ],
+      [
+        'Du machst Liegestütze.',
+        'Du machst Liegestütze vor Mira.',
+        'Aurel macht Liegestütze.',
+        'Aurel macht Liegestütze vor Mira.',
+        'Aurel macht Liegestütze vor dir.',
+      ],
+    ],
+    [
+      'situps',
+      [
+        'You do sit-ups.',
+        'You do sit-ups in front of Mira.',
+        'Aurel does sit-ups.',
+        'Aurel does sit-ups in front of Mira.',
+        'Aurel does sit-ups in front of you.',
+      ],
+      ['Du machst Sit-ups.', 'Du machst Sit-ups vor Mira.', 'Aurel macht Sit-ups.', 'Aurel macht Sit-ups vor Mira.', 'Aurel macht Sit-ups vor dir.'],
+    ],
+  ])('says %s in each form and both languages', (emoteId, english, german) => {
+    const lines: ChatLine[] = [
+      { kind: 'emotedByOwn', emoteId },
+      { kind: 'emotedByOwn', emoteId, target: { name: 'Mira' } },
+      { kind: 'emotedByPeer', name: 'Aurel', emoteId, targetIsYou: false },
+      { kind: 'emotedByPeer', name: 'Aurel', emoteId, target: { name: 'Mira' }, targetIsYou: false },
+      { kind: 'emotedByPeer', name: 'Aurel', emoteId, target: { name: 'Mira' }, targetIsYou: true },
+    ];
+    expect(lines.map((line) => renderChatLine(line, catalogTables, 'en'))).toEqual(english);
+    expect(lines.map((line) => renderChatLine(line, catalogTables, 'de'))).toEqual(german);
+  });
+
+  it('names a nightmare in its definite form, an elite by its trait, in German in the dative', () => {
+    const at = (target: EmoteTarget, emoteId: Emote, locale: 'en' | 'de'): string =>
+      renderChatLine({ kind: 'emotedByPeer', name: 'Aurel', emoteId, target, targetIsYou: false }, catalogTables, locale);
+
+    expect(at({ nightmare: 'Ghost' }, 'wave', 'en')).toBe('Aurel waves at the Ghost.');
+    expect(at({ nightmare: 'Ghost' }, 'wave', 'de')).toBe('Aurel winkt dem Gespenst zu.');
+    expect(at({ nightmare: 'Ghost', trait: 'stony' }, 'cheer', 'en')).toBe('Aurel cheers for the Stony Ghost.');
+    expect(at({ nightmare: 'Ghost', trait: 'stony' }, 'cheer', 'de')).toBe('Aurel jubelt dem Steinernen Gespenst zu.');
+    expect(at({ nightmare: 'Necromancer' }, 'pushups', 'de')).toBe('Aurel macht Liegestütze vor dem Nekromanten.');
+    expect(renderChatLine({ kind: 'emotedByOwn', emoteId: 'sit', target: { nightmare: 'Wolf', trait: 'shielded' } }, catalogTables, 'de')).toBe(
+      'Du setzt dich dem Schildbewehrten Wolf gegenüber.',
+    );
+  });
+
+  it('says a line aimed at a nightmare this build does not know as one aimed at no one', () => {
+    expect(
+      renderChatLine({ kind: 'emotedByPeer', name: 'Aurel', emoteId: 'wave', target: { nightmare: 'Wyrm' }, targetIsYou: false }, catalogTables, 'en'),
+    ).toBe('Aurel waves.');
+    expect(renderChatLine({ kind: 'emotedByOwn', emoteId: 'lie', target: { nightmare: 'Wyrm' } }, catalogTables, 'de')).toBe('Du legst dich hin.');
   });
 });
 

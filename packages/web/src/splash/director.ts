@@ -219,6 +219,7 @@ export class SplashDirector {
       service: undefined,
       people: actor.people,
       outfit: actor.outfit,
+      posture: undefined,
       rank: undefined,
       trait: undefined,
     });

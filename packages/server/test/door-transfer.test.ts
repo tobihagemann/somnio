@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, headingFromCardinal, monsterKind, worldSecondsAtWallTime } from '@somnio/core';
-import type { Character, Point, Sector } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, headingFromCardinal, monsterKind, placedSeats, worldSecondsAtWallTime } from '@somnio/core';
+import type { Character, ModelRegistry, Point, Sector } from '@somnio/core';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import { TRANSFER_LOST, handleUseDoor } from '../src/handlers/gameplay.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { MOONSTONE, characterOf, energyOf, engage, face, lucidity, payloads, wearing, wounded } from './support/combat.ts';
 import { collectMessages } from './support/frames.ts';
-import { attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
+import { SEATED_REGISTRY, attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 import { StubCharacterRepository } from './support/stubRepositories.ts';
 
@@ -32,8 +32,9 @@ function attachedAt(
   character: Partial<Character> = {},
   wallMs = NOON_WALL_MS,
   now?: () => number,
+  registry?: ModelRegistry,
 ) {
-  const dependencies = makeStubConnectionDependencies({ sectors, characters, wallNow: () => wallMs, now });
+  const dependencies = makeStubConnectionDependencies({ sectors, characters, wallNow: () => wallMs, now, registry });
   const connection = new ConnectionActor(dependencies);
   const { entityId } = attachPlayer(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, at, 'walker', {
     outbox: connection.outbox,
@@ -59,7 +60,10 @@ describe('handleUseDoor', () => {
     w.useDoor('Town', 'inside');
     const arrival = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
     expect(arrival.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'lucidity', 'quests', 'cooldowns']);
-    expect(arrival[0]).toEqual({ tag: 'enterSpace', payload: { spaceId: 'Hall', selfId: w.entityId, people: PEOPLE, worldSeconds: WORLD_SECONDS } });
+    expect(arrival[0]).toEqual({
+      tag: 'enterSpace',
+      payload: { spaceId: 'Hall', selfId: w.entityId, people: PEOPLE, worldSeconds: WORLD_SECONDS, placementRevision: 1 },
+    });
   });
 
   it('accepts a player within the slack around the trigger and refuses one beyond it', () => {
@@ -68,6 +72,21 @@ describe('handleUseDoor', () => {
     expect(within.useDoor('Town', 'inside')).toMatchObject({ spaceId: 'Hall' });
     const beyond = attachedAt(town(), { x: 10, z: 8 });
     expect(beyond.useDoor('Town', 'inside')).toBeUndefined();
+  });
+
+  it.each([
+    ['refuses a dreamer seated outside the slack, though their exit lies within it', true, undefined],
+    ['accepts a dreamer standing on that exit', false, { spaceId: 'Hall' }],
+  ])('%s', (_label, seated, outcome) => {
+    // A chair north of the door, looking at it: its point lies 0.37 m beyond the slack, and its front entry, where its sitter came from, 0.13 m within it.
+    const [square, hall] = town();
+    const chair = { id: 'chair-1', modelId: 'chair', x: 10, z: 8, yaw: 0, elevation: 0 };
+    const sectors = [{ ...square!, placements: [...square!.placements, chair] }, hall!];
+    const [seat] = placedSeats(sectors[0]!, SEATED_REGISTRY);
+    const front = seat!.entries.find(({ point }) => point.x === 10)!.point;
+    const w = attachedAt(sectors, front, undefined, {}, NOON_WALL_MS, undefined, SEATED_REGISTRY);
+    if (seated) w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!.handleTakeSeat(seat!.ref, w.entityId);
+    expect(w.useDoor('Town', 'inside')).toEqual(outcome);
   });
 
   it.each([
@@ -115,7 +134,7 @@ describe('handleUseDoor', () => {
     const persistCheckpoint = vi.spyOn(characters, 'persistCheckpoint');
     const w = attachedAt(town(), { x: 10, z: 9.7 }, characters);
     expect(await w.connection.dispatch({ tag: 'useDoor', payload: { sector: 'Town', doorId: 'inside' } })).toEqual({ kind: 'keepOpen' });
-    await w.connection.dispatch({ tag: 'move', payload: { x: 5, z: 8, facing: 180, gait: 'walk' } });
+    await w.connection.dispatch({ tag: 'move', payload: { x: 5, z: 8, facing: 180, gait: 'walk', placementRevision: 1 } });
     expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 8 } });
     await w.connection.drainForShutdown();
     expect(persistCheckpoint.mock.calls).toEqual([[expect.objectContaining({ id: w.entityId, space: 'Hall', position: { x: 5, z: 8 } }), wearing()]]);
@@ -135,7 +154,7 @@ describe('handleUseDoor', () => {
     // The restoring `enterSpace` is what releases the client's wait for the transfer.
     const restore = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
     expect(restore.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'lucidity', 'quests', 'cooldowns']);
-    expect(restore[0]).toMatchObject({ payload: { spaceId: OUTDOOR_SPACE_ID, people: PEOPLE } });
+    expect(restore[0]).toMatchObject({ payload: { spaceId: OUTDOOR_SPACE_ID, people: PEOPLE, placementRevision: 1 } });
   });
 
   describe('with an ability used half a second before', () => {
@@ -278,24 +297,24 @@ describe('handleUseDoor', () => {
     it('refills neither the allowance nor the pace credit on arrival', () => {
       const w = onOneClock(town(), { x: 10, z: 3 });
       // 6.7 m walked to the door leaves 0.8 m of allowance and 0.8 s of pace credit.
-      w.town.handleMove({ x: 10, z: 9.7, facing: 180, gait: 'walk' }, w.entityId);
+      w.town.handleMove({ x: 10, z: 9.7, facing: 180, gait: 'walk', placementRevision: 0 }, w.entityId);
       w.useDoor('Town', 'inside');
-      w.hall.handleMove({ x: 5, z: 7, facing: 0, gait: 'walk' }, w.entityId);
+      w.hall.handleMove({ x: 5, z: 7, facing: 0, gait: 'walk', placementRevision: 1 }, w.entityId);
       expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 8.2 } });
       // 2 s refill the allowance to its cap and the credit to 3.3 s, so 6.1 m walked runs 2.8 m of them.
       w.clock.ms += 2000;
-      w.hall.handleMove({ x: 5, z: 2.1, facing: 0, gait: 'walk' }, w.entityId);
+      w.hall.handleMove({ x: 5, z: 2.1, facing: 0, gait: 'walk', placementRevision: 1 }, w.entityId);
       expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 2.1 } });
       expect(energyOf(w.hall, w.entityId).balanceCurrent).toBe(91);
     });
 
     it('counts the rest taken before the door into the allowance and the pace credit', () => {
       const w = onOneClock(town(), { x: 10, z: 3 });
-      w.town.handleMove({ x: 10, z: 9.7, facing: 180, gait: 'walk' }, w.entityId);
+      w.town.handleMove({ x: 10, z: 9.7, facing: 180, gait: 'walk', placementRevision: 0 }, w.entityId);
       // 2 s at the door refill the allowance to its cap and the credit to 3.3 s, which 3 m walked on arrival fits.
       w.clock.ms += 2000;
       w.useDoor('Town', 'inside');
-      w.hall.handleMove({ x: 5, z: 5.2, facing: 0, gait: 'walk' }, w.entityId);
+      w.hall.handleMove({ x: 5, z: 5.2, facing: 0, gait: 'walk', placementRevision: 1 }, w.entityId);
       expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 5.2 } });
       expect(energyOf(w.hall, w.entityId).balanceCurrent).toBe(100);
     });

@@ -1,8 +1,19 @@
 import { renderChatLine } from '@/i18n';
 import { catalogTables, currentLocale } from '@/i18n';
-import { inventoryMessage, questsMessage } from '@somnio/core';
+import { inventoryMessage, questsMessage, sameSeat } from '@somnio/core';
 import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, QuestMarker } from '@somnio/core';
-import type { Energy, InventoryMessage, LootContentsMessage, LucidityMessage, NightmareRank, Outfit, QuestsMessage, TelegraphKind } from '@somnio/protocol';
+import type {
+  Energy,
+  InventoryMessage,
+  LootContentsMessage,
+  LucidityMessage,
+  NightmareRank,
+  Outfit,
+  Posture,
+  QuestsMessage,
+  SeatRef,
+  TelegraphKind,
+} from '@somnio/protocol';
 import type { AppShell } from '@/ui/appShell';
 import type { FrameStatsSummary } from '@/ui/frameStats';
 import type { SoundEngineState } from '@/audio/soundEngine';
@@ -36,8 +47,10 @@ export interface SomnioDebugAPI {
   sectorName(): string | undefined;
   /**
    * `people` is a dreamer's people, and `outfit` what they wear and hold, each piece by slot, base
-   * id, tier, and a set piece's line; both absent for anything but a dreamer. `rank` is an elite's or a boss's, and
-   * `trait` an elite's; absent for any other entity.
+   * id, tier, and a set piece's line; both absent for anything but a dreamer. `posture` is a
+   * dreamer's pose, seat, the way a floor sit sat down facing, the quarter turns a sitter's body has
+   * taken, and sheathed hands, absent while they stand with their hands drawn. `rank`
+   * is an elite's or a boss's, and `trait` an elite's; absent for any other entity.
    */
   entities(): {
     id: string;
@@ -48,6 +61,7 @@ export interface SomnioDebugAPI {
     condition: string;
     people?: People;
     outfit?: Outfit;
+    posture?: Posture;
     rank?: NightmareRank;
     trait?: EliteTraitId;
   }[];
@@ -145,6 +159,21 @@ export interface SomnioDebugAPI {
    */
   fixtures(): { id: string; service: string; x: number; z: number; screen: { x: number; y: number } | undefined }[];
   /**
+   * The places to sit on in the sectors held, each by its seat, its place, and its sector. Each gives
+   * its point, the way a sitter looks in degrees, the entries a dreamer stands at to sit on it, the
+   * quarter turns its sitter's body may take, and the id of the dreamer sitting on it. `screen` is
+   * where on the page a press picks it, in CSS pixels, and `undefined` for one not drawn or covered.
+   */
+  seats(): (SeatRef & {
+    x: number;
+    z: number;
+    facing: number;
+    entries: Point[];
+    turns: number[];
+    takenBy: string | undefined;
+    screen: { x: number; y: number } | undefined;
+  })[];
+  /**
    * The doors of the sectors held, each by its sector and id, with where on the page its press
    * region is drawn, in CSS pixels, so a press can be aimed at it; `screen` is `undefined` for one
    * not drawn or covered.
@@ -207,6 +236,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         condition: entity.condition,
         ...(entity.people === undefined ? {} : { people: entity.people }),
         ...(entity.outfit === undefined ? {} : { outfit: entity.outfit.map((piece) => ({ ...piece })) }),
+        ...(entity.posture === undefined ? {} : { posture: structuredClone(entity.posture) }),
         ...(entity.rank === undefined ? {} : { rank: entity.rank }),
         ...(entity.trait === undefined ? {} : { trait: entity.trait }),
       })),
@@ -288,6 +318,19 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         z: position.z,
         screen: shell.pagePointOfFixture(id),
       })),
+    seats: () => {
+      const sitters = [...shell.controller.entities.values()].flatMap(({ id, posture }) => (posture?.seat === undefined ? [] : [{ id, seat: posture.seat }]));
+      return (shell.controller.world?.seats ?? []).map(({ ref, point, facing, entries, turns }) => ({
+        ...ref,
+        x: point.x,
+        z: point.z,
+        facing,
+        entries: entries.map(({ point: entry }) => ({ ...entry })),
+        turns: [...turns],
+        takenBy: sitters.find(({ seat }) => sameSeat(seat, ref))?.id,
+        screen: shell.pagePointOfSeat(ref),
+      }));
+    },
     doors: () => (shell.controller.world?.doors ?? []).map(({ sector, doorId }) => ({ sector, doorId, screen: shell.pagePointOfDoor(sector, doorId) })),
     groundScreenPoint: (x, z) => shell.pagePointOfGround({ x, z }),
     placeholderObjectCount: () => shell.scene?._placeholderObjectCount() ?? 0,

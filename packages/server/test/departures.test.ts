@@ -23,6 +23,18 @@ describe('Departures', () => {
     });
   });
 
+  it('gives a returning dreamer who left sheathed their hands drawn', () => {
+    const { departures } = ledger();
+    departures.leave('dreamer', { ...NO_TRANSIENT, sheathed: true, swingSeconds: 1 });
+    expect(departures.takeReturning('dreamer').sheathed).toBe(false);
+  });
+
+  it('starts a returning dreamer at placement revision 0, since a new connection reports from it', () => {
+    const { departures } = ledger();
+    departures.leave('dreamer', { ...NO_TRANSIENT, placementRevision: 5, swingSeconds: 1 });
+    expect(departures.takeReturning('dreamer').placementRevision).toBe(0);
+  });
+
   it('forgets, at a later departure, a dreamer who would come back as a first join would', () => {
     const { clock, departures } = ledger();
     departures.leave('settled', { ...NO_TRANSIENT, swingSeconds: 1 });

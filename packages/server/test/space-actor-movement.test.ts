@@ -28,7 +28,7 @@ function field(overrides: Partial<Sector> = {}, logger = testLogger()) {
 }
 
 function move(x: number, z: number, facing = 0, gait: Gait = 'jog') {
-  return { x, z, facing, gait };
+  return { x, z, facing, gait, placementRevision: 0 };
 }
 
 function positionOf(space: SpaceActor, entityId: string): Point | undefined {

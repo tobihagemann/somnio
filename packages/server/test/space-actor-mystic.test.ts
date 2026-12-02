@@ -249,7 +249,7 @@ describe('Bind', () => {
     const field = arena({}, { ground: 4 });
     const bob = attachPlayer(field.space, { x: 13.5, z: 10 }, 'bob');
     field.steps(10);
-    field.space.handleMove({ x: 16, z: 10, facing: 0, gait: 'jog' }, bob.entityId);
+    field.space.handleMove({ x: 16, z: 10, facing: 0, gait: 'jog', placementRevision: 0 }, bob.entityId);
     field.steps(40);
     // Out of its area, with a body across the straight step home.
     const chaseEnd = await ghostNow(field.space);
@@ -579,7 +579,7 @@ describe('Veil', () => {
     attackGhost(field.space, bob.entityId);
     field.steps(1);
     field.space.handleEngage(false, bob.entityId);
-    field.space.handleMove({ x: 10, z: 15.5, facing: 0, gait: 'jog' }, bob.entityId);
+    field.space.handleMove({ x: 10, z: 15.5, facing: 0, gait: 'jog', placementRevision: 0 }, bob.entityId);
     field.steps(40);
     expect(rectContains(GROUND_4, await ghostNow(field.space), EDGE_TOLERANCE)).toBe(false);
     // Within a Veil's reach of Bob, joining as the Veil goes up.

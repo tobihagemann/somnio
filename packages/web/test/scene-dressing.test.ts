@@ -14,6 +14,7 @@ import type { PortraitSubject } from '@/scene/portraits';
 import type * as Wardrobe from '@/scene/wardrobe';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { clientEntity, outfit } from './helpers/worldFixture';
+import { entityStateOf } from './helpers/entityState';
 import { recordingCompiler } from './helpers/programVariants';
 
 /**
@@ -409,7 +410,7 @@ describe('dressing a body', () => {
   it('frames the portraits to a hat as it stands in the idle pose, however the body lies, moves, or is posed, and again for each bake', async () => {
     const { scene, models, load } = dressingScene();
     const subject = (): PortraitSubject => (scene as unknown as { portraitSubjectOf(id: string): PortraitSubject }).portraitSubjectOf('self');
-    const node = (): THREE.Object3D => (scene as unknown as { entityStates: Map<string, { node: THREE.Object3D }> }).entityStates.get('self')!.node;
+    const node = (): THREE.Object3D => entityStateOf(scene, 'self').node;
     // A body that comes into view fallen, its head bowed to the ground as a fall leaves it.
     scene.placeEntity(dreamer('self', [{ slot: 'head', baseId: 'cap', tier: 2 }], { condition: 'fallen' }));
     const bare = subject().height;
@@ -471,8 +472,7 @@ describe('dressing a body', () => {
   it("frames a standing Sopor's head straight up however the body has turned since it was put in, its people's uneven scale and all", () => {
     const { scene } = dressingScene({ headTurn: 0.7 });
     const subject = (): PortraitSubject => (scene as unknown as { portraitSubjectOf(id: string): PortraitSubject }).portraitSubjectOf('self');
-    const holder = (): THREE.Object3D =>
-      (scene as unknown as { entityStates: Map<string, { modelHolder: THREE.Object3D }> }).entityStates.get('self')!.modelHolder;
+    const holder = (): THREE.Object3D => entityStateOf(scene, 'self').modelHolder;
     scene.placeEntity(dreamer('self', [], { people: 'sopors' }));
     expect(holder().scale.x).not.toBeCloseTo(holder().scale.y, 2);
 

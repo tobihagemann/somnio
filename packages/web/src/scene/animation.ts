@@ -1,5 +1,5 @@
-import type { AbilityId, RelativeDirection, WorldEntityKind } from '@somnio/core';
-import type { Gait } from '@somnio/protocol';
+import type { AbilityId, People, RelativeDirection, WorldEntityKind } from '@somnio/core';
+import type { Emote, Gait, Pose } from '@somnio/protocol';
 
 /** Pose selection and clip preference lists. */
 export type AnimationPose = 'idle' | 'sneaking' | 'walking' | 'running' | 'backpedal' | 'strafeLeft' | 'strafeRight';
@@ -56,14 +56,14 @@ export function resolveClipName(pose: AnimationPose, available: readonly string[
 /**
  * Clips that play once, over whatever pose is looping: the fall, which then holds its last frame
  * for as long as the entity lies fallen, a blow given or taken, an item thrown to the ground, an
- * ability used, and a boss's wail and its call to its minions, after which the entity returns to
- * its looping pose.
+ * ability used, a wave or a cheer, and a boss's wail and its call to its minions, after which the
+ * entity returns to its looping pose.
  *
  * A table of its own rather than more poses: a pose is what an entity is doing and has to reach a
  * clip on every model, while a one-shot is an event and has no fallback. A model with none of its
  * clips keeps its looping pose.
  */
-export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | AbilityId;
+export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | Extract<Emote, 'wave' | 'cheer'> | AbilityId;
 
 export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   fallen: ['Death_A', 'Death'],
@@ -72,6 +72,8 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   throw: ['Throw'],
   wail: ['Ranged_Magic_Spellcasting_Long'],
   summon: ['Ranged_Magic_Summon'],
+  wave: ['Waving'],
+  cheer: ['Cheering'],
   cleave: ['Melee_1H_Attack_Slice_Horizontal'],
   challenge: ['Ranged_Magic_Raise'],
   brace: ['Melee_Block'],
@@ -91,6 +93,186 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
 export function resolveOneShotClipName(oneShot: OneShot, available: readonly string[]): string | undefined {
   return ONE_SHOT_CLIPS[oneShot].find((name) => available.includes(name));
 }
+
+/**
+ * The clips a dreamer puts away what the hands hold by, and draws it again by, each played forward.
+ * Each starts and ends on `Idle`'s first frame, and plays over the upper body alone, layered on
+ * whatever the legs are doing, so neither is a one-shot.
+ */
+export const SHEATHE_CLIP = 'Sheathe';
+export const DRAW_CLIP = 'Draw';
+
+/**
+ * The bones `SHEATHE_CLIP` and `DRAW_CLIP` move, as `GLTFLoader` names them, the dots of `upperarm.l`
+ * and the like stripped. The clips key every bone, but the hips, the legs, the feet, the root, and the
+ * IK bones hold `Idle`'s first frame throughout.
+ */
+export const SHEATHE_BONES: readonly string[] = ['spine', 'chest', 'head', 'upperarml', 'upperarmr', 'lowerarml', 'lowerarmr', 'handl', 'handr'];
+
+/**
+ * Seconds into `SHEATHE_CLIP` at which the main hand's grip reaches the left belt, the blade down
+ * along the left thigh and the off hand's shield or focus lowered to the side: where the hand models
+ * go. Frame 8 of the clip's 17 at 24 fps (`SHEATHE_CONTACT_FRAME` in
+ * `somnio-assets/Pipeline/authored_clips.py`).
+ */
+export const SHEATHE_CONTACT_SECONDS = 8 / 24;
+
+/**
+ * Seconds into `DRAW_CLIP` at which the main hand grips at the left belt, every bone as at
+ * `SHEATHE_CLIP`'s contact: where the hand models come back. Frame 5 of the clip's 15 at 24 fps,
+ * `DRAW_CONTACT_FRAME` in `somnio-assets/Pipeline/authored_clips.py`.
+ */
+export const DRAW_CONTACT_SECONDS = 5 / 24;
+
+/**
+ * The clips a body holds a pose by: the way down into it, the loop it holds, and the way back up to
+ * standing. Each way down ends on its loop's first frame, and each way up starts there and ends on
+ * the standing `Idle`. Push-ups and sit-ups are a loop alone, since the rig has neither way for them.
+ */
+export interface PoseClips {
+  down?: string;
+  idle: string;
+  standUp?: string;
+}
+
+export const POSE_CLIPS: Record<Pose, PoseClips> = {
+  sitting: { down: 'Sit_Floor_Down', idle: 'Sit_Floor_Idle', standUp: 'Sit_Floor_StandUp' },
+  seated: { down: 'Sit_Chair_Down', idle: 'Sit_Chair_Idle', standUp: 'Sit_Chair_StandUp' },
+  lying: { down: 'Lie_Down', idle: 'Lie_Idle', standUp: 'Lie_StandUp' },
+  pushups: { idle: 'Push_Ups' },
+  situps: { idle: 'Sit_Ups' },
+};
+
+/**
+ * Which way up each pose holds the body: on its back, on its front, or upright. three blends a body's
+ * clips by accumulating each bone's turn along the shorter way. A face-up and a face-down body are
+ * turned about half round from each other at the hips, so as the clips move, that shorter way swaps
+ * sides and the hips flip in a frame. A change between the two therefore stands the body up in
+ * between rather than blending them (`WorldScene.overturn`).
+ */
+const POSE_LIES: Record<Pose, 'faceUp' | 'faceDown' | 'upright'> = {
+  sitting: 'upright',
+  seated: 'upright',
+  lying: 'faceUp',
+  pushups: 'faceDown',
+  situps: 'faceUp',
+};
+
+/** Whether going between two poses turns the body over, face-up to face-down or back, so the two are never drawn at once. */
+export function turnsOver(from: Pose, to: Pose): boolean {
+  const [was, is] = [POSE_LIES[from], POSE_LIES[to]];
+  return was !== 'upright' && is !== 'upright' && was !== is;
+}
+
+/**
+ * Where a seated body's hips and seat are in `Sit_Chair_Idle`, in model units before
+ * `CHARACTER_SCALE` and the people's scale, measured off the published bodies loaded with three's
+ * `GLTFLoader` and posed by an `AnimationMixer` at the loop's first frame. `hipsBehind` is how far
+ * behind the root the `hips` bone stands, the same on every body and across the loop.
+ * `contactHeight` is the lowest height of any vertex whose heaviest weight is an upper leg bone, which
+ * is where the buttocks meet a seat: the same on every people's body, and 0.1562 to 0.1596 across the
+ * loop.
+ */
+export const SEATED_CLIP = { hipsBehind: 0.1715, contactHeight: 0.1562 } as const;
+
+/**
+ * How far a lying body is lifted, in metres, so no part of it passes under the floor: the depth of its
+ * lowest skinned vertex, the face, at `Lie_Down`'s last frame and through the whole of `Lie_Idle`,
+ * sampled every 1/240 s on the published bodies at `CHARACTER_SCALE` and the people's scale.
+ */
+export const LYING_LIFT: Record<People, number> = { vigils: 0.0398, sopors: 0.0469, umbrae: 0.0953, lumina: 0.0395 };
+
+/**
+ * Where a posed body lies across the floor, in metres from its root, turned with the body: within
+ * `radius` of an axis along its facing, from `behind` behind the root to `ahead` in front of it (a
+ * negative `ahead` ending behind it), `aside` to its left.
+ */
+export interface PoseFootprint {
+  behind: number;
+  ahead: number;
+  aside: number;
+  radius: number;
+}
+
+/**
+ * The footprints of the poses whose bodies stretch past where a dreamer stands, which the client turns
+ * a body to fit before it poses (`facingWithRoom`). Each is the capsule of least area that holds every
+ * skinned vertex of the published body at `CHARACTER_SCALE` and the people's scale, at the last frame
+ * of the pose's way down where it has one and through its whole loop sampled every 1/240 s, loaded
+ * with three's `GLTFLoader` and posed by an `AnimationMixer`. Lying, the head reaches 0.46 to 0.6 m
+ * behind the root. At push-ups it reaches 0.49 to 0.6 m ahead, and at sit-ups 0.44 to 0.57 m behind.
+ * The floor sit reaches at most 0.28 m from the root, within the 0.3 m of a dreamer standing, so it
+ * has none.
+ */
+export const POSE_FOOTPRINTS: Partial<Record<Pose, Record<People, PoseFootprint>>> = {
+  lying: {
+    vigils: { behind: 0.3171, ahead: -0.018, aside: 0.1075, radius: 0.2052 },
+    sopors: { behind: 0.3726, ahead: -0.0143, aside: 0.1025, radius: 0.2266 },
+    umbrae: { behind: 0.2589, ahead: -0.035, aside: 0.0575, radius: 0.2049 },
+    lumina: { behind: 0.2961, ahead: -0.0283, aside: 0.04, radius: 0.2164 },
+  },
+  pushups: {
+    vigils: { behind: 0.0525, ahead: 0.3713, aside: 0, radius: 0.1753 },
+    sopors: { behind: 0.0375, ahead: 0.3777, aside: 0, radius: 0.2226 },
+    umbrae: { behind: 0.0488, ahead: 0.3465, aside: -0.0025, radius: 0.1557 },
+    lumina: { behind: 0.0242, ahead: 0.3082, aside: 0, radius: 0.1939 },
+  },
+  situps: {
+    vigils: { behind: 0.3063, ahead: 0.1222, aside: 0, radius: 0.1827 },
+    sopors: { behind: 0.3337, ahead: 0.0555, aside: 0, radius: 0.232 },
+    umbrae: { behind: 0.2948, ahead: 0.127, aside: -0.0025, radius: 0.1578 },
+    lumina: { behind: 0.318, ahead: 0.0433, aside: 0, radius: 0.2014 },
+  },
+};
+
+/**
+ * Where in a way down or a way up a body moves onto or off its seat, and onto or off its lift, as
+ * shares of the clip between which it eases: where the `hips` bone of the published clips travels.
+ * In `Sit_Chair_Down` the hips go back over the seat from 0.2 to 0.75 of the clip, and in
+ * `Sit_Chair_StandUp` forward off it from 0.05 to 0.6. `Lie_Down` takes the body to the floor from
+ * 0.05 to 0.25, and `Lie_StandUp` off it from 0.55 to 0.85.
+ */
+export const POSE_TRAVEL: Record<'seated' | 'lying', { down: readonly [number, number]; standUp: readonly [number, number] }> = {
+  seated: { down: [0.2, 0.75], standUp: [0.05, 0.6] },
+  lying: { down: [0.05, 0.25], standUp: [0.55, 0.85] },
+};
+
+/** How long a body takes to fade from one pose straight into another's way down, or into push-ups' or sit-ups' loop. */
+export const POSE_CHANGE_SECONDS = 0.3;
+
+/** How long push-ups and sit-ups take to fade into standing, since the rig has no way up for them. */
+export const POSE_RELEASE_SECONDS = 0.25;
+
+/** How long a pose's offset and lift take to ease away when a one-shot cuts the pose, its way up included, or a body without the pose's loop is asked to take it. */
+export const POSE_CUT_SECONDS = 0.2;
+
+/**
+ * The clips a seated body shuffles along its seat to its own left or right by, in place of its
+ * sitting loop. Each starts and ends on `Sit_Chair_Idle`'s first frame and moves the body nowhere:
+ * the scene slides it, mostly within `SEAT_SHUFFLE_TRAVEL`.
+ */
+export const SEAT_SHUFFLE_CLIPS = { left: 'Sit_Shuffle_Left', right: 'Sit_Shuffle_Right' } as const;
+
+/**
+ * Where in a shuffle the hips are off the seat, as shares of the clip between which the slide eases:
+ * from frame 4 of its 12, where they lift, to frame 9, where they set down (`SHUFFLE_LIFT_FRAME` and
+ * `SHUFFLE_LAND_FRAME` in `somnio-assets/Pipeline/authored_clips.py`).
+ */
+export const SEAT_SHUFFLE_TRAVEL = [4 / 12, 9 / 12] as const;
+
+/** How long a seated body takes to slide to another place of its seat: a shuffle's length, 12 frames at 24 fps, which a body without the clips slides over with its sitting loop playing on. */
+export const SEAT_SLIDE_SECONDS = 0.5;
+
+/**
+ * How a sitter's head follows what they look at, layered over the sitting clips: turned from the way
+ * the body faces by at most `limitDegrees` either way, a neck's natural reach, the head taking
+ * `headShare` of the turn and the chest the rest, and eased toward it with a time constant of
+ * `easeSeconds`. The rig has no neck bone.
+ */
+export const HEAD_LOOK = { limitDegrees: 70, headShare: 0.7, easeSeconds: 0.12 } as const;
+
+/** How long a sitter's body takes to turn on the spot to another way, eased in and out about its hips, and the least a body takes to come round as it leaves a pose. */
+export const BODY_TURN_SECONDS = 0.5;
 
 /** An entity counts as moving for this long after its last position change. */
 export const MOTION_GRACE_WINDOW = 0.15;

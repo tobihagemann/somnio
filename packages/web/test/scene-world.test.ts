@@ -2264,7 +2264,7 @@ describe('the model pack', () => {
     });
     await assets.prewarm();
 
-    expect(requested).toEqual([expect.stringContaining('/assets/Models/GroundGhostlyWisp.glb')]);
+    expect(requested).toEqual([expect.stringContaining('/assets/Models/manifest.json'), expect.stringContaining('/assets/Models/GroundGhostlyWisp.glb')]);
     const meshes: THREE.Mesh[] = [];
     assets.trophy('ghost')!.traverse((object) => {
       if ((object as THREE.Mesh).isMesh) meshes.push(object as THREE.Mesh);
@@ -2298,14 +2298,85 @@ describe('the model pack', () => {
     expect([assets.ground('tunic', 3), assets.ground('tunic', 1), assets.ground('dagger', 3)].map((model) => model !== undefined)).toEqual([true, false, true]);
   });
 
+  /** A model is asked for under its content hash, so a browser fetches it again after a deploy only where it changed. */
+  it("asks for every model under the hash the pack's manifest names for it, read past the browser's cache", async () => {
+    const requested: { url: string; cache: RequestCache | undefined }[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      requested.push({ url, cache: init?.cache });
+      if (url.endsWith('/manifest.json')) return Promise.resolve(Response.json({ Hero: 'a1', Sword: 'b2', GroundDagger: 'c3', WearCapT1Vigils: 'd4' }));
+      return Promise.resolve(new Response(skinnedGLB()));
+    });
+    const assets = new HttpModelAssets({
+      ...TEST_REGISTRY,
+      characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: [] } }],
+      handModels: [{ id: 'sword', stem: 'Sword' }],
+      groundModels: [
+        { id: 'dagger', stem: 'GroundDagger' },
+        { id: 'tunic', stem: 'GroundTunic' },
+      ],
+      trophyModels: [],
+      objectModels: [],
+    });
+
+    await assets.prewarm();
+    await assets.wear('WearCapT1Vigils');
+    assets.retryWear(['WearCapT1Vigils']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(requested[0]).toEqual({ url: '/assets/Models/manifest.json', cache: 'no-cache' });
+    expect(requested.slice(1).map(({ url }) => new URL(url).pathname + new URL(url).search)).toEqual([
+      '/assets/Models/Hero.glb?h=a1',
+      '/assets/Models/Sword.glb?h=b2',
+      '/assets/Models/GroundDagger.glb?h=c3',
+      // A model the manifest does not name keeps its plain URL.
+      '/assets/Models/GroundTunic.glb',
+      '/assets/Models/WearCapT1Vigils.glb?h=d4',
+      '/assets/Models/WearCapT1Vigils.glb?h=d4&retry=1',
+    ]);
+  });
+
+  it('asks for every model under its plain URL where the manifest is missing or unreadable', async () => {
+    for (const manifest of [new Response(null, { status: 404 }), new Response('<!doctype html>')]) {
+      const requested: string[] = [];
+      vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        requested.push(url);
+        return Promise.resolve(url.endsWith('/manifest.json') ? manifest : new Response(skinnedGLB()));
+      });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const assets = new HttpModelAssets({
+        ...TEST_REGISTRY,
+        characterModels: [],
+        handModels: [{ id: 'sword', stem: 'Sword' }],
+        groundModels: [],
+        trophyModels: [],
+        objectModels: [],
+      });
+
+      await assets.prewarm();
+      await assets.wear('WearCapT1Vigils');
+
+      expect(requested).toEqual([
+        '/assets/Models/manifest.json',
+        expect.stringMatching(/\/assets\/Models\/Sword\.glb$/),
+        expect.stringMatching(/\/assets\/Models\/WearCapT1Vigils\.glb$/),
+      ]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('model manifest unreadable'));
+    }
+  });
+
   it("loads a worn piece again under a URL of its own on a retry, and answers every wait for it with the newer load's model, however late the first comes", async () => {
     const requested: string[] = [];
     let answerFirst!: () => void;
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-      requested.push(String(input instanceof Request ? input.url : input));
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith('/manifest.json')) return Promise.resolve(new Response(null, { status: 404 }));
+      requested.push(url);
       if (requested.length > 1) return Promise.resolve(new Response(skinnedGLB()));
       return new Promise<Response>((resolve) => (answerFirst = () => resolve(new Response(skinnedGLB()))));
     });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const assets = new HttpModelAssets(TEST_REGISTRY);
 
     const first = assets.wear('WearCapT1Vigils');
@@ -2325,7 +2396,8 @@ describe('the model pack', () => {
 
   it("answers a wait with the retry's model when the first request fails while the retry is still on its way", async () => {
     const answers: (() => void)[] = [];
-    vi.stubGlobal('fetch', () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      if (String(input instanceof Request ? input.url : input).endsWith('/manifest.json')) return Promise.resolve(new Response(null, { status: 404 }));
       const failing = answers.length === 0;
       return new Promise<Response>((resolve) => answers.push(() => resolve(failing ? new Response('', { status: 404 }) : new Response(skinnedGLB()))));
     });
@@ -2334,6 +2406,7 @@ describe('the model pack', () => {
 
     const wait = assets.wear('WearCapT1Vigils');
     assets.retryWear(['WearCapT1Vigils']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     answers[0]!();
     await new Promise((resolve) => setTimeout(resolve, 0));
     answers[1]!();
@@ -3646,7 +3719,8 @@ describe('the queue behind the target', () => {
   /** A dot of the trail is a flat octagon 0.05 m in radius, drawn as six triangles. */
   const DOT_VERTICES = 18;
   const DOT_RADIUS = 0.05;
-  const LIFT = 0.03;
+  /** Clear of the 4.3 cm top of a rug or a door mat. */
+  const LIFT = 0.06;
 
   const colorOf = (mesh: THREE.Mesh): number => (mesh.material as THREE.MeshBasicMaterial).color.getHex();
 
@@ -3896,7 +3970,8 @@ describe('the queue behind the target', () => {
 describe('the ring a press on the ground drops', () => {
   const ON_DAIS = { x: 5, z: 5 };
   const ON_FLOOR = { x: 12, z: 12 };
-  const LIFT = 0.03;
+  /** Clear of the 4.3 cm top of a rug or a door mat. */
+  const LIFT = 0.06;
 
   /** A scene over `daisSector` on a clock the test moves, and its press rings. */
   function pressing(reducedMotion = false): { scene: WorldScene; clock: { ms: number }; markers: () => THREE.Mesh[] } {

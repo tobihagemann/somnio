@@ -3,10 +3,13 @@ import type { AbilityId, EffectId, Heading, Point, QuestMarker } from '@somnio/c
 import type {
   AbilityPhase,
   Condition,
+  Emote,
   Gait,
   LootMessage,
   Outfit,
+  Posture,
   RaisingState,
+  SeatRef,
   SectorView,
   SensedBearingMessage,
   SpeechKind,
@@ -53,8 +56,16 @@ export interface RaiseProgress {
   pausedSeconds?: readonly number[];
 }
 
-/** What the client refused or saw refused, shown where the player looks: a drop its full bag cannot take, or a door shut for the day. */
-export type Refusal = { kind: 'bagFull'; lootId: string } | { kind: 'doorClosed'; sector: string; doorId: string };
+/**
+ * What the client refused or saw refused, shown where the player looks: a drop its full bag cannot
+ * take, a door shut for the day, a place to sit that another dreamer holds or blocks every way to,
+ * or a pose with no room for the player's body on the floor.
+ */
+export type Refusal =
+  | { kind: 'bagFull'; lootId: string }
+  | { kind: 'doorClosed'; sector: string; doorId: string }
+  | { kind: 'seatTaken'; seat: SeatRef }
+  | { kind: 'noRoom'; entityId: string };
 
 /** How a raise ended: the body rose, or the raise broke off. */
 export type RaiseOutcome = Exclude<RaisingState, 'holding'>;
@@ -95,6 +106,15 @@ export interface WorldRenderSurface {
   /** What a dreamer wears, drawn on their body, and holds, drawn in their hands. */
   updateOutfit(entityId: string, outfit: Outfit | undefined): void;
   /**
+   * How a dreamer's body stands, `undefined` standing with drawn hands. It goes down into a pose or
+   * onto its seat, and stands up out of one. Sheathed or posed, its hands are drawn empty.
+   */
+  updatePosture(entityId: string, posture: Posture | undefined): void;
+  /** Whether the body is drawn posed, or on its way up out of a pose. A posed body that draws no pose counts as posed. */
+  drawnPosed(entityId: string): boolean;
+  /** Whether the body plays a wave or a cheer, from the sheathe before it through the gesture. */
+  gesturing(entityId: string): boolean;
+  /**
    * Whether the local player is drawn in all they wear in the space on screen: placed there, with
    * every worn piece loaded or failed and their last join run. A placeholder body has nothing to wear,
    * and a body that wears nothing counts as dressed before its first bake, which only dresses it bare.
@@ -113,6 +133,8 @@ export interface WorldRenderSurface {
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void;
   /** Every effect an entity holds, with the seconds each has left; told only of the player's own and their target's. */
   showEffects(entityId: string, effects: readonly { effectId: EffectId; seconds?: number }[]): void;
+  /** An emote the body plays once, a wave or a cheer; one that holds a pose is drawn by its posture instead. */
+  showEmote(entityId: string, emoteId: Emote): void;
   /** A raise under way on a fallen entity; `undefined` ends it, with `outcome` when the server ended it. */
   showRaising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void;
   /** A mend landing on an entity: a ring swells from its feet and fades. */
@@ -166,11 +188,15 @@ export const noopRenderSurface: WorldRenderSurface = {
   updateGait: () => {},
   updateCondition: () => {},
   updateOutfit: () => {},
+  updatePosture: () => {},
+  drawnPosed: () => false,
+  gesturing: () => false,
   // Nothing is drawn, so nothing waits to be dressed.
   ownBodyDressed: () => true,
   showBlow: () => {},
   showAbility: () => {},
   showEffects: () => {},
+  showEmote: () => {},
   showRaising: () => {},
   showMend: () => {},
   showTelegraph: () => {},

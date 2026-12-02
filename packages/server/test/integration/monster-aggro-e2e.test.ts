@@ -142,7 +142,7 @@ describe('monster aggro end to end', () => {
     const pace = 0.05 * gaitMetresPerSecond('jog');
     expect(pace).toBeLessThan(0.05 * WOLF.chaseMetresPerSecond);
     for (let away = 3 + pace; away <= WOLF.leashMetres + 2; away += pace) {
-      space.handleMove({ ...toward(monster, step, away), facing: step * 22.5, gait: 'jog' }, leader.entityId);
+      space.handleMove({ ...toward(monster, step, away), facing: step * 22.5, gait: 'jog', placementRevision: 0 }, leader.entityId);
       tick();
     }
     // Home lies no farther than its leash and a stride, which it runs back over, with a second to spare.

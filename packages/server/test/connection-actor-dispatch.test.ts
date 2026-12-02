@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OUTDOOR_SPACE_ID } from '@somnio/core';
-import type { Character, Inventory, Sector } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, SPEECH_PACE, SpeechPace, placedSeats } from '@somnio/core';
+import type { Character, Inventory, ModelRegistry, PlacedSeat, Sector } from '@somnio/core';
 import type { SomnioMessage } from '@somnio/protocol';
 import { AttemptLimiter } from '../src/connection/attemptLimiter.ts';
 import { CLOSE_PROTOCOL_ERROR, ConnectionActor } from '../src/connection/connectionActor.ts';
@@ -12,10 +12,10 @@ import { common } from '../../core/test/support/items.ts';
 import { COINS, CUDGEL, GHOST, MOONSTONE, RESPAWN_MS, WAND, carrying, energy, lucidity, payloads, wearing } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { testLogger } from './support/logger.ts';
-import { attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
+import { SEATED_REGISTRY, attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
 import { makeStubConnectionDependencies } from './support/stubDependencies.ts';
 
-const move = { x: 10, z: 20, facing: 1, gait: 'run' } as const;
+const move = { x: 10, z: 20, facing: 1, gait: 'run', placementRevision: 0 } as const;
 const moves = { moves: [{ id: 'peer', ...move }] };
 const leave = { entityId: 'peer', leftGame: true };
 const entity = {
@@ -181,7 +181,7 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'choosing characterResult', message: { tag: 'characterResult', payload: { result: 'ok' } }, state: 'authenticated' },
   {
     label: 'choosing enterSpace',
-    message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'player', people: 'vigils', worldSeconds: 0 } },
+    message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'player', people: 'vigils', worldSeconds: 0, placementRevision: 0 } },
     state: 'authenticated',
   },
 ];
@@ -408,10 +408,10 @@ describe('an attached connection', () => {
  * space's, which the test advances. Past the budget a frame is dropped, and nobody else hears of it.
  */
 describe('the frame budgets of an attached account', () => {
-  function budgeted(sectors: Sector[]) {
+  function budgeted(sectors: Sector[], registry?: ModelRegistry) {
     const clock = { ms: 0 };
     const frameLimiter = new AttemptLimiter({ enabled: true, logger: testLogger(), budgets: FRAME_BUDGETS, now: () => clock.ms });
-    const dependencies = makeStubConnectionDependencies({ sectors, frameLimiter, now: () => clock.ms });
+    const dependencies = makeStubConnectionDependencies({ sectors, registry, frameLimiter, now: () => clock.ms });
     const worldRouter = dependencies.worldRouter;
     const space = worldRouter.space(OUTDOOR_SPACE_ID)!;
     /** A connection attached as a dreamer at `at`, for `accountId` or a fresh account. */
@@ -444,6 +444,25 @@ describe('the frame budgets of an attached account', () => {
     expect(payloads(await collectMessages(listenerOutbox), 'serverSay')).toHaveLength(FRAME_LIMITS.speech.burst);
   });
 
+  it('lets every line and emote the client paces through among standing up and taking a seat, which spend none of the speech budget', async () => {
+    const b = budgeted([makeSector('Field')]);
+    const speaker = b.connect({ x: 5, z: 5 });
+    const listener = recordingOutbox();
+    attachPlayer(b.space, { x: 6, z: 5 }, 'listener', { outbox: listener.outbox });
+    const seat: SomnioMessage = { tag: 'takeSeat', payload: { seat: { sector: 'Field', placementId: 'chair-1', place: 0 } } };
+    const pace = new SpeechPace(0);
+    const paced = [...Array<number>(SPEECH_PACE.burst).fill(0), ...Array.from({ length: 20 }, (_, second) => (second + 1) * 1000)].filter((at) =>
+      pace.spend(at),
+    );
+    for (const [index, at] of paced.entries()) {
+      b.clock.ms = at;
+      const said: SomnioMessage = index % 2 === 0 ? say(`line ${index}`) : { tag: 'emote', payload: { emoteId: 'wave' } };
+      await dispatchAll(speaker.connection, [said, { tag: 'stand', payload: {} }, seat]);
+    }
+    expect(payloads(listener.sent, 'serverSay')).toHaveLength(Math.ceil(paced.length / 2));
+    expect(payloads(listener.sent, 'emoted')).toHaveLength(Math.floor(paced.length / 2));
+  });
+
   it('answers a door past the budget doorRefused, and moves no one', async () => {
     const town = [
       makeSector('Town', makeDoor('inside', { x: 10, z: 10 }, { sector: 'Hall', door: 'exit' })),
@@ -469,12 +488,49 @@ describe('the frame budgets of an attached account', () => {
     const wear: SomnioMessage = { tag: 'equip', payload: { itemId: CUDGEL.id } };
     const putAway: SomnioMessage = { tag: 'unequip', payload: { slot: 'mainHand' } };
     const shuffle: SomnioMessage = { tag: 'moveItem', payload: { itemId: CUDGEL.id, place: 3 } };
+    const sheathe: SomnioMessage = { tag: 'sheathe', payload: {} };
     await dispatchAll(
       dreamer.connection,
-      Array.from({ length: 30 }, (_, frame) => [wear, shuffle, putAway][frame % 3]!),
+      Array.from({ length: 40 }, (_, frame) => [wear, shuffle, putAway, sheathe][frame % 4]!),
     );
-    // Of the 20 admitted, every third shuffles the bag, which no viewer is shown.
-    expect(payloads(viewer.sent, 'outfit')).toHaveLength(14);
+    // Of the 20 admitted, each wear and each shuffle of the worn cudgel back into the bag changes the hands, and each sheathe the posture.
+    expect(payloads(viewer.sent, 'outfit')).toHaveLength(10);
+    expect(payloads(viewer.sent, 'posture')).toHaveLength(5);
+  });
+
+  it('shows a viewer no turn past the turn budget, which leaves the stand after it its own', async () => {
+    const b = budgeted([makeSector('Field')]);
+    const dreamer = b.connect({ x: 5, z: 5 });
+    const viewer = recordingOutbox();
+    attachPlayer(b.space, { x: 6, z: 5 }, 'viewer', { outbox: viewer.outbox });
+    const turn = (quarters: number): SomnioMessage => ({ tag: 'turn', payload: { quarters } });
+    await dispatchAll(dreamer.connection, [{ tag: 'emote', payload: { emoteId: 'sit' } }]);
+    await dispatchAll(dreamer.connection, [...Array.from({ length: 30 }, (_, frame) => turn(frame % 2 === 0 ? 1 : 0)), { tag: 'stand', payload: {} }]);
+    const turned = Array.from({ length: FRAME_LIMITS.turn.burst }, (_, frame) => ({ pose: 'sitting', turn: frame % 2 === 0 ? 1 : undefined }));
+    expect(payloads(viewer.sent, 'posture').map(({ posture }) => ({ pose: posture.pose, turn: posture.turn }))).toEqual([
+      { pose: 'sitting', turn: undefined },
+      ...turned,
+      { pose: undefined, turn: undefined },
+    ]);
+  });
+
+  it('shows a viewer no stand-up or sitting down past the posture budget, which leaves the turn after it its own', async () => {
+    const field = makeSector('Field', { placements: [{ id: 'stool-1', modelId: 'stool', x: 5, z: 5, yaw: 0, elevation: 0 }] });
+    const [stool] = placedSeats(field, SEATED_REGISTRY) as [PlacedSeat];
+    const b = budgeted([field], SEATED_REGISTRY);
+    const sitter = b.connect(stool.entries[0]!.point);
+    const viewer = recordingOutbox();
+    attachPlayer(b.space, { x: 7, z: 5 }, 'viewer', { outbox: viewer.outbox });
+    b.space.handleTakeSeat(stool.ref, sitter.entityId);
+    const sat = viewer.sent.length;
+    const takeSeat: SomnioMessage = { tag: 'takeSeat', payload: { seat: stool.ref } };
+    await dispatchAll(sitter.connection, [
+      ...Array.from({ length: 30 }, (_, frame): SomnioMessage => (frame % 2 === 0 ? { tag: 'stand', payload: {} } : takeSeat)),
+      { tag: 'turn', payload: { quarters: 1 } },
+    ]);
+    const shown = payloads(viewer.sent.slice(sat), 'posture').filter(({ entityId }) => entityId === sitter.entityId);
+    const swapped = Array.from({ length: FRAME_LIMITS.posture.burst }, (_, frame) => (frame % 2 === 0 ? {} : { pose: 'seated', seat: stool.ref }));
+    expect(shown.map(({ posture }) => posture)).toEqual([...swapped, { pose: 'seated', seat: stool.ref, turn: 1 }]);
   });
 
   it('spends one budget across the bag and the ground, so past it no throw or pick-up reaches a viewer', async () => {
@@ -501,7 +557,7 @@ describe('the frame budgets of an attached account', () => {
       dreamer.connection,
       Array.from(
         { length: FRAME_LIMITS.move.burst + 1 },
-        (_, step) => ({ tag: 'move', payload: { x: 5 + 0.01 * (step + 1), z: 5, facing: 90, gait: 'jog' } }) as const,
+        (_, step) => ({ tag: 'move', payload: { x: 5 + 0.01 * (step + 1), z: 5, facing: 90, gait: 'jog', placementRevision: 0 } }) as const,
       ),
     );
     expect(b.space.snapshotForPlayer(dreamer.entityId)?.character.position).toEqual({ x: 5 + 0.01 * FRAME_LIMITS.move.burst, z: 5 });
@@ -520,9 +576,9 @@ describe('the frame budgets of an attached account', () => {
     const reports: SomnioMessage[] = [];
     let at = { x: 2, z: 10 };
     for (let report = 1; report <= 74; report += 1) {
-      if (report === 38) reports.push({ tag: 'move', payload: { x: at.x + 0.05, z: at.z, facing: 90, gait: 'walk' } });
+      if (report === 38) reports.push({ tag: 'move', payload: { x: at.x + 0.05, z: at.z, facing: 90, gait: 'walk', placementRevision: 0 } });
       at = report <= 37 ? { x: at.x + 0.1, z: at.z } : report === 38 ? { x: at.x + 0.05, z: at.z - 0.05 } : { x: at.x, z: at.z - 0.1 };
-      reports.push({ tag: 'move', payload: { ...at, facing: report <= 37 ? 90 : 180, gait: 'walk' } });
+      reports.push({ tag: 'move', payload: { ...at, facing: report <= 37 ? 90 : 180, gait: 'walk', placementRevision: 0 } });
     }
     await dispatchAll(dreamer.connection, reports);
     expect(b.space.snapshotForPlayer(dreamer.entityId)?.character.position).toEqual(at);
@@ -539,7 +595,10 @@ describe('the frame budgets of an attached account', () => {
     const joined = viewer.sent.length;
     await dispatchAll(
       dreamer.connection,
-      Array.from({ length: 1000 }, (_, step) => ({ tag: 'move', payload: { x: step % 2 === 0 ? 40.01 : 39.99, z: 10, facing: 90, gait: 'jog' } }) as const),
+      Array.from(
+        { length: 1000 },
+        (_, step) => ({ tag: 'move', payload: { x: step % 2 === 0 ? 40.01 : 39.99, z: 10, facing: 90, gait: 'jog', placementRevision: 0 } }) as const,
+      ),
     );
     const shown = viewer.sent
       .slice(joined)
