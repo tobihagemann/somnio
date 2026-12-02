@@ -5,7 +5,7 @@ import { SENSED_MARKER_PIXELS } from '@/scene/worldScene';
 import type { PlacedMarkers } from '@/scene/worldScene';
 import { HUD_ICONS, glyph } from './hudIcons';
 import { element, setHidden } from './dom';
-import { paintEffectColors } from './hud';
+import { paintHudPalette } from './hud';
 
 /** One marker's elements, and the name and direction it last showed, so a frame that changes neither writes no text. */
 interface Marker {
@@ -27,7 +27,7 @@ export class SensedMarkers {
 
   constructor() {
     this.root = element('div', { className: 'hud-sensed hidden', attributes: { role: 'group', 'aria-label': t('Fallen dreamers') } });
-    paintEffectColors(this.root);
+    paintHudPalette(this.root);
   }
 
   /** Lays the markers over the canvas at `canvas`, named by their direction from `from`, the player; `undefined` shows none. */

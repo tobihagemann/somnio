@@ -1485,7 +1485,7 @@
 
 /* ---------- The Character window ---------- */
 
-/* What draws an item takes its rarity's colour, which `paintRarityColors` gives the HUD from the loot markers'. */
+/* What draws an item takes its rarity's colour, which `paintHudPalette` gives the HUD from the loot markers'. */
 .hud-rarity--common {
   --hud-rarity: var(--hud-rarity-common);
 }

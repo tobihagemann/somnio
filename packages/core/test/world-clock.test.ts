@@ -60,8 +60,8 @@ describe('world clock', () => {
   it.each([
     [5.99, false],
     [6, true],
-    [21.99, true],
-    [22, false],
+    [19.99, true],
+    [20, false],
     [0, false],
   ])('has the sun up at hour %s: %s', (hour, up) => {
     expect(sunIsUp(hour)).toBe(up);

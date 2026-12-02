@@ -62,9 +62,9 @@ export function hourOfDay(worldSeconds: number): number {
   return secondOfDay / 3600;
 }
 
-/** The hour the sun rises and the hour it sets. The sky, the HUD's clock, and a door that opens only at night all follow them. */
+/** The hour the sun rises and the hour it sets. The sky with its dawn and dusk, the HUD's clock, and a door that opens only at night all follow them. */
 export const DAY_START_HOUR = 6;
-export const DAY_END_HOUR = 22;
+export const DAY_END_HOUR = 20;
 
 /** Whether the sun is up at a fractional hour of the day in `[0, 24)`, from the day's start hour up to its end hour. */
 export function sunIsUp(hourOfDay: number): boolean {

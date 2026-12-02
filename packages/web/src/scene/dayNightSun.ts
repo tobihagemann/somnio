@@ -18,6 +18,8 @@ const DAY_NIGHT = {
   sweepRadians: (240 * Math.PI) / 180,
   /** How long, in hours, the sun takes to fade out before a day/night switch and back in after it. */
   twilightHours: 0.5,
+  /** How long, in hours, dawn and dusk each run, with the twilight light at their middle. */
+  turnHours: 2,
 } as const;
 
 /**
@@ -101,18 +103,15 @@ const INTERIOR: LightAnchor = { sun: 1.26, sunColor: 0xffdfba, sky: 0xf3dfc6, gr
 /** Keys the hour table, so the outdoor light and the light through a room's door each give the day's three lights values of their own. */
 type DayLight = 'night' | 'twilight' | 'noon';
 
-/**
- * The hours of the day's lights: night held flat to 5, dawn at 7, full day from 10 to 18, dusk at
- * 19, and night again from 22. Every value is interpolated linearly between neighbouring hours.
- */
+/** The hours of the day's lights, from the hours the sun is up. Every value is interpolated linearly between neighbouring hours. */
 const DAY_HOURS: readonly (readonly [hour: number, light: DayLight])[] = [
   [0, 'night'],
-  [5, 'night'],
-  [7, 'twilight'],
-  [10, 'noon'],
-  [18, 'noon'],
-  [19, 'twilight'],
-  [22, 'night'],
+  [DAY_START_HOUR, 'night'],
+  [DAY_START_HOUR + DAY_NIGHT.turnHours / 2, 'twilight'],
+  [DAY_START_HOUR + DAY_NIGHT.turnHours, 'noon'],
+  [DAY_END_HOUR - DAY_NIGHT.turnHours, 'noon'],
+  [DAY_END_HOUR - DAY_NIGHT.turnHours / 2, 'twilight'],
+  [DAY_END_HOUR, 'night'],
   [24, 'night'],
 ];
 
@@ -157,6 +156,39 @@ const SUNRISE_BEARING = Math.atan2(TOWARD_CAMERA.dz, TOWARD_CAMERA.dx);
 const INDOOR_DIRECTION = normalize({ x: -0.4, y: 1, z: 0.28 });
 /** The dim outdoor "moon". */
 const NIGHT_DIRECTION = normalize({ x: -0.2, y: 1, z: 0.3 });
+
+/** A directional light as the renderer draws it: how high it stands is the `y` of its unit direction toward the light. */
+interface DrawnSun {
+  intensity: number;
+  color: LinearColor;
+  height: number;
+}
+
+/** The light open ground takes under full night, from the moon and the sky's fill. */
+const NIGHT_GROUND_LIGHT = groundLight(NIGHT.hemisphere, linearColor(NIGHT.sky), [
+  { intensity: NIGHT.sun, color: linearColor(NIGHT.sunColor), height: NIGHT_DIRECTION.y },
+]);
+
+/**
+ * The hemisphere fill's intensity that lights open ground at least as brightly as full night does,
+ * given the suns as drawn: `base` raised just enough to make up the shortfall, or `base` where there
+ * is none. It matches luminance rather than each channel, since warm dusk light falls short of
+ * night's blue and a per-channel match would lift it until dusk read as afternoon.
+ */
+export function nightFloorHemisphere(base: number, skyColor: LinearColor, suns: readonly DrawnSun[]): number {
+  const shortfall = NIGHT_GROUND_LIGHT - groundLight(base, skyColor, suns);
+  return shortfall > 0 ? base + shortfall / luminance(skyColor) : base;
+}
+
+/** The luminance of the light falling on level ground: each sun by how high it stands, and the sky's fill whole. */
+function groundLight(hemisphere: number, skyColor: LinearColor, suns: readonly DrawnSun[]): number {
+  return suns.reduce((light, sun) => light + sun.intensity * Math.max(0, sun.height) * luminance(sun.color), hemisphere * luminance(skyColor));
+}
+
+/** Linear Rec. 709 luminance. */
+function luminance(color: LinearColor): number {
+  return 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+}
 
 /**
  * The light for a fractional hour of the day in `[0, 24)`. `brightness` is an interior sector's

@@ -102,8 +102,8 @@ describe('handleUseDoor', () => {
 
   /** The world clock stands still in the stub, so the hour of the join is the hour of the request. */
   it.each([
-    ['refuses by day', 21.9, undefined],
-    ['opens at night', 22, { spaceId: 'Hall' }],
+    ['refuses by day', 19.9, undefined],
+    ['opens at night', 20, { spaceId: 'Hall' }],
   ])('%s a door that opens only at night', async (_label, hour, outcome) => {
     const [square, hall] = town();
     const nightOnly = { ...square!, doors: square!.doors.map((door) => ({ ...door, nightOnly: true as const })) };

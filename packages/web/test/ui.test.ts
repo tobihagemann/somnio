@@ -1844,8 +1844,12 @@ describe('the service panel', () => {
       expect(p.quest('newcomer-errand')).toContain('Read the bounty board on the square. 0 of 1');
       expect(p.quest('newcomer-errand')).toContain('Meet Pugnax and Sana in their halls. 0 of 2');
       expect(p.quest('newcomer-errand')).toContain("Find the Mystics' tower on the square. 0 of 1");
-      // The panel stands outside the HUD, so it paints the markers' grey its met lines are struck through in.
-      expect(p.panel.root.style.getPropertyValue('--hud-quest-grey')).not.toBe('');
+      // The panel stands outside the HUD, so it paints the HUD's colours itself, among them the markers' grey its met lines are struck through in.
+      expect(['--hud-dream', '--hud-rarity-uncommon', '--hud-quest-grey'].map((name) => p.panel.root.style.getPropertyValue(name))).toEqual([
+        '#c4a8ff',
+        '#7aea4b',
+        '#b8b8b8',
+      ]);
       expect(p.buttons()).toEqual(['Close']);
       p.holding(libus(), { ranks: [] }, 'newcomer-errand', [1, 1, 1, 1, 1]);
       expect(p.quest('newcomer-errand')).toContain('You did what Libus asked.');

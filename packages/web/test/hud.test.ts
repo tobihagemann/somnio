@@ -613,11 +613,15 @@ describe("a mouse's HUD", () => {
     expect(time()).toBe('☀14:05');
     expect($('.hud-clock__glyph').getAttribute('aria-hidden')).toBe('true');
     expect($('.hud-clock__place').textContent).toBe('Edaria Square');
-    // The sun is up from 6 to 22, as the world's light has it.
+    // The sun is up from 6 to 20, as the world's light has it.
     hud.tick(clock, { worldSeconds: day + 5 * 3600 + 59 * 60, place: undefined });
     expect(time()).toBe('☾05:59');
     hud.tick(clock, { worldSeconds: day + 6 * 3600, place: undefined });
     expect(time()).toBe('☀06:00');
+    hud.tick(clock, { worldSeconds: day + 19 * 3600 + 59 * 60, place: undefined });
+    expect(time()).toBe('☀19:59');
+    hud.tick(clock, { worldSeconds: day + 20 * 3600, place: undefined });
+    expect(time()).toBe('☾20:00');
   });
 
   it('opens the Players and Character windows from the menu, Players beside Character, lit while open, and closes each with the ✕ on its corner', () => {
@@ -2661,9 +2665,13 @@ describe("the HUD's tip", () => {
     }
   });
 
-  it('takes the colours the world draws its effects in, on the HUD and on the sensed markers', () => {
+  it('takes the colours the world draws its effects, drops, and quest markers in, on the HUD and on the sensed markers', () => {
     for (const root of [makeHUD().hud.root, new SensedMarkers().root]) {
-      expect(['--hud-moonlight', '--hud-raise', '--hud-dream'].map((name) => root.style.getPropertyValue(name))).toEqual(['#d8e6ff', '#ffd27a', '#c4a8ff']);
+      expect(
+        ['--hud-moonlight', '--hud-raise', '--hud-dream', '--hud-rarity-uncommon', '--hud-quest-gold', '--hud-quest-grey'].map((name) =>
+          root.style.getPropertyValue(name),
+        ),
+      ).toEqual(['#d8e6ff', '#ffd27a', '#c4a8ff', '#7aea4b', '#ffcf40', '#b8b8b8']);
     }
   });
 

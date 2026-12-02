@@ -720,7 +720,7 @@ describe('the door latch', () => {
   const meadow = outdoorSector('Meadow', { x: 0, z: 0 }, makeDoor('exit', { x: 10, z: 12 }, { sector: 'Hall', door: 'entry' }));
 
   const NOON = 12 * 3600;
-  const SUNSET = 22 * 3600;
+  const SUNSET = 20 * 3600;
 
   /** Joins the meadow at `worldSeconds`, walks south into the door's trigger, and stops there waiting for the server. */
   function waitAtDoor(sector = meadow, worldSeconds = 0): { rig: Rig; tick: () => void; framesAfter: (count: number) => SomnioMessage[] } {
@@ -791,7 +791,7 @@ describe('the door latch', () => {
   it.each([
     ['a door that opens only at night, refused at night', true, 0, 0],
     ['a door open at every hour, refused by day', false, NOON, 0],
-    // A world day runs in a real hour, so the 5 s after a space entered at 21:59 carry its clock past sunset at 22:00.
+    // A world day runs in a real hour, so the 5 s after a space entered at 19:59 carry its clock past sunset at 20:00.
     ['a door that opens only at night, refused after the sun set since the space was entered', true, SUNSET - 60, 5000],
   ])('says nothing of the night for %s', (_label, nightOnly, worldSeconds, laterMs) => {
     const sector = nightOnly ? { ...meadow, doors: meadow.doors.map((door) => ({ ...door, nightOnly: true as const })) } : meadow;

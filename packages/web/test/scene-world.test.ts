@@ -14,7 +14,7 @@ import { HttpModelAssets, prototypeMeshesOf } from '@/scene/modelAssets';
 import type { ModelAssets } from '@/scene/modelAssets';
 import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection, scaleForZoomFactor } from '@/scene/cameraRig';
 import { SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
-import { PROP_LIGHT_POOL_SIZE, PROP_LIGHT_PRESETS } from '@/scene/propLights';
+import { PROP_LIGHT_PRESETS } from '@/scene/propLights';
 import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA } from '@/scene/animation';
 import { MAX_SHAKE_METRES, STRIKE_AT } from '@/scene/combatEffects';
 import { ELITE_AURA_NAME, ELITE_AURA_POOL_SIZE, ELITE_TRAIT_COLORS } from '@/scene/eliteAuras';
@@ -75,6 +75,8 @@ import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/su
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
 import { recordingRenderer } from './helpers/recordingRenderer';
+import { NIGHT_GROUND_LIGHT, drawnDirection, luminance } from './helpers/groundLight';
+import { FIXED_LIGHTS } from './helpers/fixedLights';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
 import { recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
@@ -1531,6 +1533,79 @@ describe('the world clock', () => {
     expect(scene.scene.background).toEqual(linearColor(interior.backdropColor));
   });
 
+  /** The light open ground takes from the suns and the fill as drawn, as luminance. */
+  const groundLight = (scene: WorldScene): number =>
+    sunLights(scene).reduce(
+      (light, sun) => light + sun.intensity * Math.max(0, drawnDirection(sun).y) * luminance(sun.color),
+      hemisphere(scene).intensity * luminance(hemisphere(scene).color),
+    );
+
+  const expectNoDarkerThanNight = (scene: WorldScene): void => expect(groundLight(scene)).toBeGreaterThanOrEqual(NIGHT_GROUND_LIGHT - 1e-9);
+
+  /**
+   * The suns as drawn, not the hour, decide the floor: across a switch half the light can go to a sun
+   * on the horizon, a capture under way can draw both suns from directions the clock has left, and a
+   * time-lapse draws the first sun alone.
+   */
+  it('never lights open ground outdoors darker than full night, however the suns are split and aimed', () => {
+    const minutes = (from: number, to: number): number[] => Array.from({ length: (to - from) * 60 + 1 }, (_, minute) => at(from) + minute * 60);
+    const instants = [at(6) - 48, at(6) + 48, at(20) - 48, at(20) + 48];
+    const swept = settledAt(at(17));
+    for (const seconds of [...minutes(17, 21), ...minutes(4, 9), ...instants]) {
+      // Settled as `settledAt` settles, its eight frames running the clock on to `seconds`.
+      swept.scene.setClock(seconds - 3.2);
+      for (let settling = 0; settling < 8; settling += 1) {
+        swept.frame(1000 / 60);
+        expectNoDarkerThanNight(swept.scene);
+      }
+    }
+
+    // Settled at 06:01:35.8, the next frame passes the 06:01:36 tick and captures half its next snapshot,
+    // and a frame just short of a span later finds both snapshots held from where the clock has left.
+    const delayed = settledAt(at(6) + 95.8 - 3.2);
+    delayed.frame(400 / 24);
+    expectNoDarkerThanNight(delayed.scene);
+    delayed.frame(3995.8);
+    const [first, second] = sunLights(delayed.scene);
+    const wanted = (seconds: number): THREE.Vector3 => {
+      const { direction } = sunState(hourOfDay(seconds), undefined);
+      return new THREE.Vector3(direction.x, direction.y, direction.z);
+    };
+    expect(drawnDirection(first!).y).toBeLessThan(wanted(at(6) + 192).y);
+    expect(drawnDirection(second!).y).toBeLessThan(wanted(at(6) + 288).y);
+    expectNoDarkerThanNight(delayed.scene);
+
+    // A time-lapse frame outrunning the snapshots draws the sinking sun alone, at 19:59:12 as it is drawn.
+    const lapse = settledAt(at(19.5));
+    for (const shot of [at(20) - 48 - 1 / 6 - 6750 / 144, at(20) - 48 - 1 / 6]) {
+      lapse.scene.setClock(shot);
+      lapse.frame(1000 / 144);
+    }
+    expect(captured(lapse.renderer).at(-1)).toBe(WHOLE);
+    expect(sunLights(lapse.scene)[1]!.intensity).toBe(0);
+    expectNoDarkerThanNight(lapse.scene);
+  });
+
+  /** At 07:00 and 19:00 the low sun and the twilight sky already light open ground above full night (about 0.65 against 0.572). */
+  it('leaves the fill at its own where the suns as drawn already light open ground above full night', () => {
+    for (const hour of [7, 19]) {
+      const { scene } = settledAt(at(hour));
+      expect(groundLight(scene)).toBeGreaterThan(NIGHT_GROUND_LIGHT);
+      expect(hemisphere(scene).intensity).toBeCloseTo(sunState(hourOfDay(at(hour) + 3.2), undefined).hemisphereIntensity, 9);
+    }
+  });
+
+  it("keeps a room's fill at its own, however dim", () => {
+    const scene = clockedScene(() => 0);
+    scene.addSector(interiorSector('EdariaInn', { brightness: 20 }));
+    scene.setClock(at(20));
+    scene.tick(0.016);
+    scene.drawSunSnapshots(recordingRenderer());
+
+    expect(groundLight(scene)).toBeLessThan(NIGHT_GROUND_LIGHT);
+    expect(hemisphere(scene).intensity).toBe(sunState(20, 20).hemisphereIntensity);
+  });
+
   /** One sky-and-ground fill keyed to the clock, beside the sun and the rooms' fixed pool and door light. The backdrop is the scene's background rather than a mesh. */
   it('fills with the hemisphere and paints the backdrop by the clock', () => {
     let wallMs = 0;
@@ -1548,9 +1623,6 @@ describe('the world clock', () => {
     expect(scene.scene.background).not.toEqual(noon);
   });
 });
-
-/** The scene's lights, which never change in number or kind: a change would compile every program again. */
-const FIXED_LIGHTS = ['DirectionalLight', 'DirectionalLight', 'HemisphereLight', ...Array<string>(PROP_LIGHT_POOL_SIZE).fill('PointLight'), 'SpotLight'].sort();
 
 function lightTypes(scene: WorldScene): string[] {
   return scene.scene.children

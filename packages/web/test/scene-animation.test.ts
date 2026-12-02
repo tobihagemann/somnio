@@ -15,8 +15,9 @@ import {
   resolveOneShotClipName,
 } from '@/scene/animation';
 import { worldMovement } from '@/scene/cameraRig';
-import { doorLightState, sunState } from '@/scene/dayNightSun';
+import { doorLightState, nightFloorHemisphere, sunState } from '@/scene/dayNightSun';
 import { BUBBLE_TEXT_WIDTH, wrapSpeech } from '@/scene/speechBubbleText';
+import { NIGHT_GROUND_LIGHT, luminance } from './helpers/groundLight';
 
 describe('movementPose', () => {
   it.each([
@@ -160,22 +161,22 @@ describe('pose clips', () => {
 /** The plan of the outdoor light: each value's anchors by hour, read with linear interpolation between them. */
 const SUN_ANCHORS = [
   [0, 0.9],
-  [5, 0.9],
+  [6, 0.9],
   [7, 1.8],
-  [10, 3],
+  [8, 3],
   [18, 3],
   [19, 1.8],
-  [22, 0.9],
+  [20, 0.9],
   [24, 0.9],
 ] as const;
 const HEMISPHERE_ANCHORS = [
   [0, 0.8],
-  [5, 0.8],
+  [6, 0.8],
   [7, 0.7],
-  [10, 0.9],
+  [8, 0.9],
   [18, 0.9],
   [19, 0.7],
-  [22, 0.8],
+  [20, 0.8],
   [24, 0.8],
 ] as const;
 
@@ -200,8 +201,8 @@ function expectColor(actual: { r: number; g: number; b: number }, expected: { r:
 
 describe('outdoor light', () => {
   it.each([
-    ['noon', [10, 12.5, 17.99, 18], 0xfff4e0, 0xdce9ff, 0x74654b, 0x7a8a79],
-    ['night', [0, 3, 5, 22.5, 23.99], 0xa9bcff, 0x5a70b0, 0x2c2c3c, 0x1b2233],
+    ['noon', [8, 12.5, 17.99, 18], 0xfff4e0, 0xdce9ff, 0x74654b, 0x7a8a79],
+    ['night', [0, 3, 20.5, 23.99], 0xa9bcff, 0x5a70b0, 0x2c2c3c, 0x1b2233],
     ['dawn', [7], 0xffa860, 0xffc9a0, 0x5a4636, 0x6b5a58],
     ['dusk', [19], 0xffa860, 0xffc9a0, 0x5a4636, 0x6b5a58],
   ])('holds the %s colours at their anchor hours', (_name, hours, sunColor, sky, ground, backdrop) => {
@@ -219,7 +220,7 @@ describe('outdoor light', () => {
     for (let hour = 0; hour < 24; hour += 0.1) {
       const state = sunState(hour, undefined);
       expect(state.hemisphereIntensity).toBeCloseTo(anchored(HEMISPHERE_ANCHORS, hour), 9);
-      if (Math.min(Math.abs(hour - 6), Math.abs(hour - 22)) >= 0.5) expect(state.sunIntensity).toBeCloseTo(anchored(SUN_ANCHORS, hour), 9);
+      if (Math.min(Math.abs(hour - 6), Math.abs(hour - 20)) >= 0.5) expect(state.sunIntensity).toBeCloseTo(anchored(SUN_ANCHORS, hour), 9);
     }
   });
 
@@ -259,21 +260,21 @@ describe('sun state', () => {
     expect(midnight.intensity).toBe(2);
     expectColor(midnight.color, linear(0x8fa6e0));
     expect(doorLightState(19).intensity).toBe(6);
-    expect(doorLightState(20.5).intensity).toBeCloseTo(4, 9);
+    expect(doorLightState(19.5).intensity).toBeCloseTo(4, 9);
   });
 
   it('holds the sun on or above the horizon through the whole day arc', () => {
     // Elevation is `sin(progress * pi)`, so it is exactly 0 at sunrise — the sun sits *on* the
     // horizon at 06:00 and climbs from there.
     expect(sunState(6, undefined).direction.y).toBe(0);
-    for (let hour = 6.25; hour < 22; hour += 0.25) {
+    for (let hour = 6.25; hour < 20; hour += 0.25) {
       expect(sunState(hour, undefined).direction.y).toBeGreaterThan(0);
     }
   });
 
   /** Peak elevation stays below 90 degrees so shadows always have a direction to fall in. */
   it('never puts the sun directly overhead', () => {
-    for (let hour = 6; hour < 22; hour += 0.25) {
+    for (let hour = 6; hour < 20; hour += 0.25) {
       expect(sunState(hour, undefined).direction.y).toBeLessThan(0.95);
     }
   });
@@ -285,15 +286,15 @@ describe('sun state', () => {
       return (Math.atan2(direction.z, direction.x) * 180) / Math.PI;
     };
     const turned = (from: number, to: number): number => (((bearing(to) - bearing(from)) % 360) + 360) % 360;
-    for (let hour = 7; hour < 21; hour += 1) expect(turned(hour, hour + 1)).toBeCloseTo(15, 9);
+    for (let hour = 7; hour < 19; hour += 1) expect(turned(hour, hour + 1)).toBeCloseTo(240 / 14, 9);
     // The daylight part of the splash reel's time-lapse shot, from four to the day's end.
-    expect(turned(16, 21.75)).toBeGreaterThan(80);
+    expect(turned(16, 19.75)).toBeGreaterThan(60);
   });
 
   /** Where the camera stands, the ground behind a caster is hidden for as far as the caster is tall. */
   it('keeps the high sun off the camera side, where its short shadows would fall out of sight', () => {
     const toCamera = worldMovement(0, 1);
-    for (let hour = 6.25; hour < 22; hour += 0.25) {
+    for (let hour = 6.25; hour < 20; hour += 0.25) {
       const { direction } = sunState(hour, undefined);
       if (direction.y < Math.sin((30 * Math.PI) / 180)) continue;
       const along = (direction.x * toCamera.dx + direction.z * toCamera.dz) / Math.hypot(direction.x, direction.z);
@@ -304,7 +305,7 @@ describe('sun state', () => {
   /** At its highest the sun stands to the camera's left, so round midday shadows fall across the screen. */
   it('throws the shadows round midday to one side of their casters as the camera sees them', () => {
     const right = worldMovement(1, 0);
-    for (let hour = 13; hour <= 15; hour += 0.25) {
+    for (let hour = 12; hour <= 14; hour += 0.25) {
       const { direction } = sunState(hour, undefined);
       expect(Math.abs(direction.x * right.dx + direction.z * right.dz) / direction.y).toBeGreaterThan(0.4);
     }
@@ -326,13 +327,13 @@ describe('the day/night switches', () => {
   const SECOND = 1 / 3600;
 
   /**
-   * Direction jumps at 06:00 and 22:00: the moon stands high, the sun low. The directional light is
+   * Direction jumps at 06:00 and 20:00: the moon stands high, the sun low. The directional light is
    * faded out across the switch so the jump happens while it contributes nothing, and the
    * hemisphere fill, which has no jump, carries the scene.
    */
   it.each([
     ['dawn', 6],
-    ['dusk', 22],
+    ['dusk', 20],
   ])('has the directional light off on both sides of %s, where its direction jumps', (_name, hour) => {
     const before = sunState(hour - SECOND, undefined);
     const after = sunState(hour + SECOND, undefined);
@@ -351,12 +352,35 @@ describe('the day/night switches', () => {
     [5.75, 0.5],
     [6.25, 0.5],
     [6.5, 1],
-    [21.5, 1],
-    [21.75, 0.5],
-    [22.25, 0.5],
-    [22.5, 1],
+    [19.5, 1],
+    [19.75, 0.5],
+    [20.25, 0.5],
+    [20.5, 1],
   ])('fades the directional light linearly over the half hour either side: %s is at %s', (hour, factor) => {
     expect(sunState(hour, undefined).sunIntensity).toBeCloseTo(anchored(SUN_ANCHORS, hour) * factor, 6);
+  });
+});
+
+describe('the night floor', () => {
+  const nightSky = linear(0x5a70b0);
+  const dusk = { sun: linear(0xffa860), sky: linear(0xffc9a0) };
+
+  it("raises the fill to full night's worth under two dark suns at the horizon", () => {
+    const suns = [0, 1].map(() => ({ intensity: 0, color: linear(0xa9bcff), height: 0 }));
+    const lifted = nightFloorHemisphere(0.5, nightSky, suns);
+    expect(lifted).toBeGreaterThan(0.5);
+    expect(lifted * luminance(nightSky)).toBeCloseTo(NIGHT_GROUND_LIGHT, 12);
+  });
+
+  it('leaves the fill alone under a noon sun', () => {
+    const noonSun = { intensity: 3, color: linear(0xfff4e0), height: Math.sin((55 * Math.PI) / 180) };
+    expect(nightFloorHemisphere(0.9, linear(0xdce9ff), [noonSun, { ...noonSun, intensity: 0 }])).toBe(0.9);
+  });
+
+  it('credits only the sun that stands above the horizon', () => {
+    const risen = { intensity: 0.4, color: dusk.sun, height: 0.3 };
+    const lifted = nightFloorHemisphere(0.2, dusk.sky, [{ intensity: 1.5, color: dusk.sun, height: 0 }, risen]);
+    expect(lifted * luminance(dusk.sky) + 0.4 * 0.3 * luminance(dusk.sun)).toBeCloseTo(NIGHT_GROUND_LIGHT, 12);
   });
 });
 

@@ -130,7 +130,7 @@ import {
   strikeDelay,
 } from './combatEffects';
 import type { CombatSound } from './combatEffects';
-import { SUN_SHADOW, doorLightState, sunState } from './dayNightSun';
+import { SUN_SHADOW, doorLightState, nightFloorHemisphere, sunState } from './dayNightSun';
 import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCentre, snapshotTimes } from './sunSnapshots';
 import { groundFieldKey, rasterizeGround } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
@@ -757,6 +757,8 @@ export class WorldScene implements WorldRenderSurface {
   /** Retained so `repositionSun` can re-centre the shadows without recomputing the day/night state. */
   private sunIntensity = 0;
   private readonly sunColor = new THREE.Color();
+  /** The hemisphere fill's intensity by the light table, before the night floor lifts it (`floorFill`). */
+  private hemisphereBase = 0;
   /** Holds every sector group and entity of the space on screen. */
   private spaceRoot = new THREE.Object3D();
   /** The outgoing space, parked on screen during a held swap. */
@@ -871,6 +873,22 @@ export class WorldScene implements WorldRenderSurface {
   private readonly shadowCentre = new THREE.Vector3();
   private readonly earlierSun = new THREE.Vector3();
   private readonly laterSun = new THREE.Vector3();
+  // Scratch vectors.
+  private readonly sunPosition = new THREE.Vector3();
+  private readonly sunTargetPosition = new THREE.Vector3();
+  /** The world's lights as the portrait pass found them, which it puts back after (`drawPortraits`). */
+  private readonly worldLights = {
+    key: 0,
+    keyColor: new THREE.Color(),
+    keyPosition: new THREE.Vector3(),
+    keyShadow: 0,
+    second: 0,
+    fill: 0,
+    sky: new THREE.Color(),
+    ground: new THREE.Color(),
+    props: new Array<number>(PROP_LIGHT_POOL_SIZE).fill(0),
+    doorSpill: 0,
+  };
   private zoomFactor = 1;
   /** The scale a splash shot is framed at, which outranks the zoom until the player lands. */
   private shotScale: number | undefined;
@@ -967,7 +985,7 @@ export class WorldScene implements WorldRenderSurface {
       this.refusals.root,
       this.spaceRoot,
     );
-    // The portraits draw under the world's own lights, so their light count and programs are the world's.
+    // The portraits draw under the world's own lights, retuned for the pass, so their light count and programs are the world's.
     for (const light of [...this.sun.suns, this.fill, ...this.propLights, this.doorSpill]) {
       for (const slot of PORTRAIT_SLOTS) light.layers.enable(PORTRAIT_LAYERS[slot]);
     }
@@ -4196,11 +4214,32 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Captures what the sun's snapshots have due, if anything: half of one, or every one whole after a
-   * change no frame may show. Run before each render of the world.
+   * change no frame may show, then lifts the fill for the suns as they now stand (`floorFill`). Run
+   * before each render of the world.
    */
   drawSunSnapshots(renderer: THREE.WebGLRenderer): void {
     this.sun.capture(renderer, this.scene);
     this.drawnSunReading = this.sunReading;
+    this.floorFill();
+  }
+
+  /**
+   * Lifts the hemisphere fill outdoors wherever the two suns, as the snapshots last split and aimed
+   * them, would leave open ground darker than full night, as across a day/night switch and under a
+   * low sun. It reads the suns as drawn rather than the hour, since a capture under way, or a clock
+   * that outruns the snapshots, draws them other than the hour says. A room keeps the table's fill.
+   */
+  private floorFill(): void {
+    if (this.litBrightness !== undefined) {
+      this.fill.intensity = this.hemisphereBase;
+      return;
+    }
+    const suns = this.sun.suns.map((sun) => {
+      this.sunPosition.setFromMatrixPosition(sun.matrixWorld);
+      const direction = this.sunPosition.sub(this.sunTargetPosition.setFromMatrixPosition(sun.target.matrixWorld)).normalize();
+      return { intensity: sun.intensity, color: sun.color, height: direction.y };
+    });
+    this.fill.intensity = nightFloorHemisphere(this.hemisphereBase, this.fill.color, suns);
   }
 
   /**
@@ -4220,7 +4259,8 @@ export class WorldScene implements WorldRenderSurface {
     this.sunIntensity = state.sunIntensity;
     this.sunColor.setRGB(state.sunColor.r, state.sunColor.g, state.sunColor.b);
     this.repositionSun();
-    this.fill.intensity = state.hemisphereIntensity;
+    this.hemisphereBase = state.hemisphereIntensity;
+    this.fill.intensity = this.hemisphereBase;
     this.fill.color.setRGB(state.skyColor.r, state.skyColor.g, state.skyColor.b);
     this.fill.groundColor.setRGB(state.groundColor.r, state.groundColor.g, state.groundColor.b);
     const door = doorLightState(hour);
@@ -4266,8 +4306,11 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Draws each portrait in its place on the canvas, after the world, the Character window's body
-   * turned `bodyTurn` radians round from its usual view. The hemisphere fill is lifted to a floor for
-   * them alone, a uniform and not a light, so a body in a dim room still reads.
+   * turned `bodyTurn` radians round from its usual view. The portraits are lit by a light of their
+   * own, the same at every hour and in every place. `lightPortraits` retunes the world's lights for
+   * the pass and `restoreWorldLights` puts them back as found, the fill's night floor included. No
+   * light is added or removed and every change is a uniform, so the light count and the programs stay
+   * the world's.
    */
   drawPortraits(renderer: PortraitRenderer, views: readonly Omit<PortraitShot, 'framing'>[], bodyTurn = 0): void {
     if (views.length === 0) return;
@@ -4277,10 +4320,65 @@ export class WorldScene implements WorldRenderSurface {
       const framing = subject === undefined ? undefined : view.slot === 'body' ? bodyFraming(subject, bodyTurn) : portraitFraming(subject);
       return { ...view, framing };
     });
-    const fill = this.fill.intensity;
-    this.fill.intensity = Math.max(fill, PORTRAIT.fillFloor);
-    this.portraitPass.draw(renderer, this.scene, shots);
-    this.fill.intensity = fill;
+    this.lightPortraits();
+    this.portraitPass.draw(renderer, this.scene, shots, ({ key }) => this.aimPortraitKey(key));
+    this.restoreWorldLights();
+  }
+
+  /** Records the world's lights in `worldLights` and retunes them to the portrait light. */
+  private lightPortraits(): void {
+    const [key, second] = this.sun.suns;
+    const saved = this.worldLights;
+    saved.key = key.intensity;
+    saved.keyColor.copy(key.color);
+    saved.keyPosition.copy(key.position);
+    saved.keyShadow = key.shadow.intensity;
+    saved.second = second.intensity;
+    saved.fill = this.fill.intensity;
+    saved.sky.copy(this.fill.color);
+    saved.ground.copy(this.fill.groundColor);
+    this.propLights.forEach((light, index) => {
+      saved.props[index] = light.intensity;
+      light.intensity = 0;
+    });
+    saved.doorSpill = this.doorSpill.intensity;
+    key.intensity = PORTRAIT.keyIntensity;
+    key.color.setHex(PORTRAIT.keyColor);
+    // Off, so the world's shadow falls on no subject. Its strength is a uniform (`shadowIntensity`), so this compiles nothing.
+    key.shadow.intensity = 0;
+    second.intensity = 0;
+    this.fill.intensity = PORTRAIT.fillIntensity;
+    this.fill.color.setHex(PORTRAIT.fillSky);
+    this.fill.groundColor.setHex(PORTRAIT.fillGround);
+    this.doorSpill.intensity = 0;
+  }
+
+  /** Points the key to shine from `direction`, a portrait framing's `key`, by moving it round its target, which stays where the sun's snapshot put it. */
+  private aimPortraitKey(direction: { x: number; y: number; z: number }): void {
+    const [key] = this.sun.suns;
+    this.sunTargetPosition.setFromMatrixPosition(key.target.matrixWorld);
+    key.position.set(direction.x, direction.y, direction.z).multiplyScalar(SUN_SHADOW.distance).add(this.sunTargetPosition);
+    // The pass turns the scene's own update off.
+    key.updateMatrixWorld();
+  }
+
+  /** Puts the world's lights back as `lightPortraits` found them. */
+  private restoreWorldLights(): void {
+    const [key, second] = this.sun.suns;
+    const saved = this.worldLights;
+    key.intensity = saved.key;
+    key.color.copy(saved.keyColor);
+    key.position.copy(saved.keyPosition);
+    key.updateMatrixWorld();
+    key.shadow.intensity = saved.keyShadow;
+    second.intensity = saved.second;
+    this.fill.intensity = saved.fill;
+    this.fill.color.copy(saved.sky);
+    this.fill.groundColor.copy(saved.ground);
+    this.propLights.forEach((light, index) => {
+      light.intensity = saved.props[index]!;
+    });
+    this.doorSpill.intensity = saved.doorSpill;
   }
 
   private portraitSubjectOf(entityId: string | undefined): PortraitSubject | undefined {

@@ -3,9 +3,9 @@
  * canvas, where the in-world body itself is drawn again, after the world, through a camera of its
  * own. The body is not a copy, so whatever it does in the world the portrait shows in the same frame.
  *
- * Each portrait has a layer, which its subject's model and the scene's lights carry, so its camera
- * draws that body, with what its hands hold, under the world's own lights and nothing else: no
- * plaque, ring, ground, or placed prop.
+ * Each portrait has a layer, which its subject's model and the scene's lights carry. Its camera draws
+ * that body, with what its hands hold, under the world's own lights retuned for the pass, and nothing
+ * else: no plaque, ring, ground, or placed prop.
  * The body's materials see the same lights, so they keep the programs the world compiled for them.
  */
 import * as THREE from 'three';
@@ -45,14 +45,23 @@ export const PORTRAIT = {
   distance: 3,
   /** The least standing height framed by, so a body measured at nothing is not framed at a point. */
   minHeight: 0.3,
-  /** The least the hemisphere fill lights a portrait with, so a body in a dim room or at night still reads. */
-  fillFloor: 1.1,
   /**
-   * The backdrop, light behind the head and dark at the rim. Light enough that a dark body, such as
-   * a Ghost, reads as a silhouette against it, where more fill would only wash out a pale one.
+   * The portrait's key light, `keyBearingDegrees` round from the body's front (signed as `sideDegrees`
+   * is) and `keyElevationDegrees` above. That puts it at the body's front-right, the viewer's left in
+   * the circles and in the Character window at rest. It turns with the body and not with a camera, so
+   * the Character window's turn walks round a body whose light stays put.
    */
-  backdropCentre: 0x6e6680,
-  backdropRim: 0x1c1824,
+  keyBearingDegrees: -70,
+  keyElevationDegrees: 40,
+  keyColor: 0xfff4e0,
+  keyIntensity: 2.6,
+  /** The hemisphere fill the portraits are lit with, the same at every hour and in every place. */
+  fillSky: 0xdce9ff,
+  fillGround: 0x74654b,
+  fillIntensity: 1.1,
+  /** The backdrop, light behind the head and dark at the rim, mid-toned so a dark body such as a Ghost, lit by the key, reads against it. */
+  backdropCentre: 0x897f9f,
+  backdropRim: 0x25202f,
 } as const;
 
 interface Vector {
@@ -78,6 +87,15 @@ export interface PortraitFraming {
   eye: Vector;
   focus: Vector;
   halfHeight: number;
+  /** The unit direction toward the portrait's key light, fixed to the body. */
+  key: Vector;
+}
+
+/** The unit direction toward the key light for a body turned `yaw`, whatever the camera. */
+function keyDirection(yaw: number): Vector {
+  const bearing = yaw + THREE.MathUtils.degToRad(PORTRAIT.keyBearingDegrees);
+  const elevation = THREE.MathUtils.degToRad(PORTRAIT.keyElevationDegrees);
+  return { x: Math.sin(bearing) * Math.cos(elevation), y: Math.sin(elevation), z: Math.cos(bearing) * Math.cos(elevation) };
 }
 
 /**
@@ -104,6 +122,7 @@ export function portraitFraming(subject: PortraitSubject): PortraitFraming {
     eye: { x: focus.x + Math.sin(bearing) * across, y: focus.y + Math.sin(elevation) * PORTRAIT.distance, z: focus.z + Math.cos(bearing) * across },
     focus,
     halfHeight: shown.across / 2,
+    key: keyDirection(subject.yaw),
   };
 }
 
@@ -134,6 +153,7 @@ export function bodyFraming(subject: PortraitSubject, turn: number): PortraitFra
     eye: { x: focus.x + Math.sin(bearing) * across, y: focus.y + Math.sin(elevation) * PORTRAIT.distance, z: focus.z + Math.cos(bearing) * across },
     focus,
     halfHeight: ((1 + BODY_VIEW.headroom + BODY_VIEW.footroom) * height) / 2,
+    key: keyDirection(subject.yaw),
   };
 }
 
@@ -232,7 +252,8 @@ export class PortraitPass {
     this.fill.add(square);
   }
 
-  draw(renderer: PortraitRenderer, scene: THREE.Scene, shots: readonly PortraitShot[]): void {
+  /** `lightShot` is called with each shot's framing just before its body is drawn. */
+  draw(renderer: PortraitRenderer, scene: THREE.Scene, shots: readonly PortraitShot[], lightShot: (framing: PortraitFraming) => void): void {
     if (shots.length === 0) return;
     const saved = {
       autoClear: renderer.autoClear,
@@ -257,6 +278,7 @@ export class PortraitPass {
       if (framing === undefined) continue;
       const camera = this.cameras[slot];
       aim(camera, framing, width / height);
+      lightShot(framing);
       renderer.render(scene, camera);
     }
     renderer.setScissorTest(false);

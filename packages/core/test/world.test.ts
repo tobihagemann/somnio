@@ -274,8 +274,8 @@ describe('doorContains', () => {
 describe('doorOpenAt', () => {
   const HOUR = 3600;
 
-  it('opens a door at every hour, and a nightOnly door from the sun going down to its rising', () => {
-    const hours = [0, 5.5, 6, 12, 21.5, 22, 23.5];
+  it('opens a door at every hour, and a nightOnly door from the sun going down at 20:00 to its rising', () => {
+    const hours = [0, 5.5, 6, 12, 19.5, 20, 23.5];
     expect(hours.map((hour) => doorOpenAt(TOWN_DOOR, hour * HOUR))).toEqual([true, true, true, true, true, true, true]);
     expect(hours.map((hour) => doorOpenAt({ ...TOWN_DOOR, nightOnly: true }, hour * HOUR))).toEqual([true, true, false, false, false, true, true]);
   });

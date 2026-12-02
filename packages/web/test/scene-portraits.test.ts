@@ -5,7 +5,11 @@ import type { ModelAssets } from '@/scene/modelAssets';
 import { BODY_VIEW, PORTRAIT, PORTRAIT_LAYERS, bodyFraming, portraitFraming, portraitViewport, setPortraitLayer, visiblePart } from '@/scene/portraits';
 import type { DeviceRect, PortraitRenderer, PortraitSlot } from '@/scene/portraits';
 import { CHARACTER_SCALE } from '@/scene/placement';
-import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
+import { sunState } from '@/scene/dayNightSun';
+import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { FIXED_LIGHTS } from './helpers/fixedLights';
+import { drawnDirection } from './helpers/groundLight';
+import { recordingRenderer } from './helpers/recordingRenderer';
 import { clientEntity, outfit } from './helpers/worldFixture';
 
 /** A body with the rig's two hand bones, as the pack's characters carry them. */
@@ -195,19 +199,6 @@ describe('portrait layers', () => {
     expect(drawnOn(scene, 0)).toEqual([8, 8]);
   });
 
-  it("lights every portrait with the world's own lights, and nothing else of the world", () => {
-    const scene = makeScene();
-    const lights: THREE.Light[] = [];
-    // The world's lights are those its camera sees; the sun's capture light lights nothing.
-    scene.scene.traverse((object) => {
-      if ((object as THREE.Light).isLight && object.layers.isEnabled(0)) lights.push(object as THREE.Light);
-    });
-    expect(lights.length).toBeGreaterThan(0);
-    for (const layer of Object.values(PORTRAIT_LAYERS)) expect(lights.every((light) => light.layers.isEnabled(layer))).toBe(true);
-    scene.placeEntity(clientEntity({ id: 'a', kind: 'peer', position: { x: 2, z: 5 } }));
-    expect(drawnOn(scene, PORTRAIT_LAYERS.own)).toEqual([]);
-  });
-
   it('keeps the layer on a subject that leaves and comes back, and on a model put in after the prewarm', async () => {
     let resolves = false;
     const scene = makeScene(() => resolves);
@@ -247,12 +238,34 @@ describe('what a portrait shows in hand', () => {
 });
 
 describe('drawing portraits', () => {
-  /** Stands in for the renderer, and records what each render was drawn with. */
   /** A portrait drawn in the whole of where it is framed, as a frame's circle is. */
   const whole = (slot: PortraitSlot, viewport: DeviceRect) => ({ slot, viewport, scissor: viewport });
 
+  /** The world's lights as they stand: both suns, the first's shadow, the fill, the prop lights, and the door spill. */
+  function lightsOf(scene: WorldScene) {
+    const lights = scene.scene.children;
+    const suns = lights.filter((light) => light instanceof THREE.DirectionalLight);
+    const fill = lights.find((light) => light instanceof THREE.HemisphereLight)!;
+    return {
+      suns: suns.map((sun) => ({ intensity: sun.intensity, color: sun.color.clone(), direction: drawnDirection(sun) })),
+      keyShadow: suns[0]!.shadow.intensity,
+      fill: { intensity: fill.intensity, sky: fill.color.clone(), ground: fill.groundColor.clone() },
+      props: lights.filter((light) => light instanceof THREE.PointLight).map((light) => light.intensity),
+      doorSpill: lights.find((light) => light instanceof THREE.SpotLight)!.intensity,
+    };
+  }
+
+  /** The lights a camera draws with, by id: those shown and on any of its layers, as three collects them. */
+  function litFor(drawn: THREE.Scene, camera: THREE.Camera): number[] {
+    const ids: number[] = [];
+    drawn.traverseVisible((object) => {
+      if ((object as THREE.Light).isLight && object.layers.test(camera.layers)) ids.push(object.id);
+    });
+    return ids.sort((a, b) => a - b);
+  }
+
+  /** Stands in for the renderer, and records what each render was drawn with. */
   function fakeRenderer(scene: WorldScene) {
-    const fill = scene.scene.children.find((object) => object instanceof THREE.HemisphereLight)!;
     const calls: unknown[][] = [];
     const renderer = {
       autoClear: true,
@@ -278,20 +291,27 @@ describe('drawing portraits', () => {
             matrices: drawn.matrixWorldAutoUpdate,
             shadows: renderer.shadowMap.autoUpdate,
             autoClear: renderer.autoClear,
-            fill: fill.intensity,
+            lights: drawn === scene.scene ? lightsOf(scene) : undefined,
+            lit: litFor(drawn, camera),
           },
         ]),
     };
-    return { renderer, calls, fill };
+    return { renderer, calls };
   }
+
+  /** What each render of the world through a portrait's camera was drawn with. */
+  const worldRenders = (calls: unknown[][]) =>
+    calls
+      .filter(([name]) => name === 'render')
+      .map(([, drawn]) => drawn as { world: boolean; lights: ReturnType<typeof lightsOf>; lit: number[] })
+      .filter((drawn) => drawn.world);
 
   it('draws the body in the circle after the backdrop, without drawing the shadow maps again, and puts the renderer back as it was', () => {
     const scene = makeScene();
     scene.placeEntity(clientEntity({ id: 'm', kind: 'monster', name: 'Ghost', position: { x: 6, z: 9 } }));
     scene.setPortraitSubject('target', 'm');
-    const { renderer, calls, fill } = fakeRenderer(scene);
+    const { renderer, calls } = fakeRenderer(scene);
     const background = scene.scene.background;
-    fill.intensity = 0.1;
 
     scene.drawPortraits(renderer as unknown as PortraitRenderer, [whole('target', { x: 100, y: 600, width: 104, height: 104 })]);
 
@@ -303,7 +323,6 @@ describe('drawing portraits', () => {
       matrices: false,
       shadows: false,
       autoClear: false,
-      fill: PORTRAIT.fillFloor,
     });
     const eye = renders[1]!['camera'] as THREE.Vector3;
     expect(Math.hypot(eye.x - 6, eye.z - 9)).toBeLessThan(PORTRAIT.distance);
@@ -323,13 +342,134 @@ describe('drawing portraits', () => {
       ['viewport', 0, 0, 640, 360],
       ['scissor', 0, 0, 640, 360],
     ]);
-    expect([renderer.autoClear, renderer.shadowMap.autoUpdate, scene.scene.background, scene.scene.matrixWorldAutoUpdate, fill.intensity]).toEqual([
+    expect([renderer.autoClear, renderer.shadowMap.autoUpdate, scene.scene.background, scene.scene.matrixWorldAutoUpdate]).toEqual([
       true,
       true,
       background,
       true,
-      0.1,
     ]);
+  });
+
+  it("lights every portrait with the world's own lights, and draws nothing else of the world", () => {
+    const scene = makeScene();
+    scene.placeEntity(clientEntity({ id: 'a', kind: 'peer', position: { x: 2, z: 5 } }));
+    scene.placeEntity(clientEntity({ id: 'b', kind: 'monster', name: 'Ghost', position: { x: 8, z: 5 } }));
+    expect(drawnOn(scene, PORTRAIT_LAYERS.own)).toEqual([]);
+    scene.setPortraitSubject('own', 'a');
+    scene.setPortraitSubject('body', 'a');
+    scene.setPortraitSubject('target', 'b');
+    // The world's lights are those its camera sees; the sun's capture light lights nothing.
+    const world: THREE.Light[] = [];
+    scene.scene.traverseVisible((object) => {
+      if ((object as THREE.Light).isLight && object.layers.isEnabled(0)) world.push(object as THREE.Light);
+    });
+    expect(world.map((light) => light.type).sort()).toEqual(FIXED_LIGHTS);
+    const { renderer, calls } = fakeRenderer(scene);
+
+    scene.drawPortraits(renderer as unknown as PortraitRenderer, [
+      whole('own', { x: 0, y: 0, width: 80, height: 80 }),
+      whole('target', { x: 100, y: 0, width: 80, height: 80 }),
+      whole('body', { x: 200, y: 0, width: 160, height: 240 }),
+    ]);
+
+    const renders = worldRenders(calls);
+    expect(renders).toHaveLength(3);
+    for (const drawn of renders) expect(drawn.lit).toEqual(world.map((light) => light.id).sort((a, b) => a - b));
+  });
+
+  /**
+   * The way the key shines from onto a body by its facing, worked out by hand: 70° from the body's
+   * front toward its right, 40° up. Facing east (90), that is from the south-south-east; facing 200,
+   * from the north-east.
+   */
+  const KEY_FROM: Record<number, THREE.Vector3> = {
+    90: new THREE.Vector3(0.2620026, 0.6427876, 0.7198463),
+    200: new THREE.Vector3(0.5868241, 0.6427876, -0.4924039),
+  };
+
+  function expectPortraitLight(lights: ReturnType<typeof lightsOf>, facing: number): void {
+    const [key, second] = lights.suns;
+    expect(key!.intensity).toBe(PORTRAIT.keyIntensity);
+    expect(key!.color).toEqual(new THREE.Color(PORTRAIT.keyColor));
+    expect(key!.direction.distanceTo(KEY_FROM[facing]!)).toBeLessThan(1e-6);
+    expect([second!.intensity, lights.keyShadow, lights.doorSpill, ...lights.props]).toEqual(Array<number>(3 + lights.props.length).fill(0));
+    expect(lights.fill).toEqual({ intensity: PORTRAIT.fillIntensity, sky: new THREE.Color(PORTRAIT.fillSky), ground: new THREE.Color(PORTRAIT.fillGround) });
+  }
+
+  /** A scene whose world clock stands still. */
+  const clockedScene = (): WorldScene =>
+    new WorldScene(
+      assets(() => false),
+      TEST_REGISTRY,
+      1,
+      false,
+      () => 0,
+      undefined,
+      undefined,
+      () => 0,
+    );
+
+  it("lights each body by the portrait's own light at its front-right, whatever the slot, the turn, the hour, or the place, and puts the world's lights back", () => {
+    for (const room of [false, true]) {
+      for (const hour of [12, 23]) {
+        const scene = clockedScene();
+        scene.addSector(room ? interiorSector('EdariaInn') : outdoorSector('Meadow', { x: 0, z: 0 }));
+        scene.placeEntity(clientEntity({ id: 'self', kind: 'player', position: { x: 3, z: 4 }, facing: 90 }));
+        scene.placeEntity(clientEntity({ id: 'm', kind: 'monster', name: 'Ghost', position: { x: 6, z: 7 }, facing: 200 }));
+        scene.setPortraitSubject('own', 'self');
+        scene.setPortraitSubject('body', 'self');
+        scene.setPortraitSubject('target', 'm');
+        scene.setClock(hour * 3600);
+        // The sun's target stands at the snapshot's centre, well away from the bodies.
+        scene.anchorSunShadow({ x: 40, z: -25 });
+        const [first, second] = scene.scene.children.filter((light) => light instanceof THREE.DirectionalLight);
+        const target = first!.target.getWorldPosition(new THREE.Vector3());
+        expect(Math.hypot(target.x, target.z)).toBeGreaterThan(30);
+        // Every light that would compete with the portrait light is on.
+        second!.intensity = 0.7;
+        scene.scene.children
+          .filter((light) => light instanceof THREE.PointLight)
+          .forEach((light, index) => {
+            light.intensity = 0.4 + index / 10;
+          });
+        scene.scene.children.find((light) => light instanceof THREE.SpotLight)!.intensity = 1.3;
+        const before = lightsOf(scene);
+        expect([before.suns[1]!.intensity, before.keyShadow, before.doorSpill, ...before.props].every((intensity) => intensity > 0)).toBe(true);
+        const { renderer, calls } = fakeRenderer(scene);
+        const body = { slot: 'body' as const, viewport: { x: 200, y: 0, width: 160, height: 240 }, scissor: { x: 200, y: 0, width: 160, height: 240 } };
+
+        scene.drawPortraits(renderer as unknown as PortraitRenderer, [
+          whole('own', { x: 0, y: 0, width: 80, height: 80 }),
+          whole('target', { x: 100, y: 0, width: 80, height: 80 }),
+          body,
+        ]);
+        expect(lightsOf(scene)).toEqual(before);
+        scene.drawPortraits(renderer as unknown as PortraitRenderer, [body], Math.PI / 2);
+        expect(lightsOf(scene)).toEqual(before);
+
+        // Own, target, and the body at rest and turned a quarter, which the key does not follow.
+        const renders = worldRenders(calls);
+        expect(renders).toHaveLength(4);
+        [90, 200, 90, 90].forEach((facing, index) => expectPortraitLight(renders[index]!.lights, facing));
+      }
+    }
+  });
+
+  it('puts the fill back with the night floor the world was drawn with', () => {
+    const scene = clockedScene();
+    scene.addSector(outdoorSector('Meadow', { x: 0, z: 0 }));
+    scene.placeEntity(clientEntity({ id: 'self', kind: 'player', position: { x: 3, z: 4 } }));
+    scene.setPortraitSubject('own', 'self');
+    scene.setClock(20 * 3600);
+    scene.drawSunSnapshots(recordingRenderer());
+    const before = lightsOf(scene);
+    expect(before.fill.intensity).toBeGreaterThan(sunState(20, undefined).hemisphereIntensity);
+    const { renderer, calls } = fakeRenderer(scene);
+
+    scene.drawPortraits(renderer as unknown as PortraitRenderer, [whole('own', { x: 0, y: 0, width: 80, height: 80 })]);
+
+    expect(worldRenders(calls)[0]!.lights.fill.intensity).toBe(PORTRAIT.fillIntensity);
+    expect(lightsOf(scene)).toEqual(before);
   });
 
   it("draws the Character window's body on its own layer over a backdrop filling its rect, turned as the window says, framed to the rect", () => {

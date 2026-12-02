@@ -190,21 +190,28 @@ function twoDigits(value: number): string {
 }
 
 /** Gives the node the colours the world draws its effects in, as `--hud-*` properties, so a bar or a marker in one never drifts from the scene's. */
-export function paintEffectColors(node: HTMLElement): void {
+function paintEffectColors(node: HTMLElement): void {
   node.style.setProperty('--hud-moonlight', cssColor(MOONLIGHT));
   node.style.setProperty('--hud-raise', cssColor(RAISE_COLOR));
   node.style.setProperty('--hud-dream', cssColor(DREAM_COLOR));
 }
 
 /** Gives the node each rarity's colour as `--hud-rarity-*`, the colour a drop of it is drawn in on the ground. */
-export function paintRarityColors(node: HTMLElement): void {
+function paintRarityColors(node: HTMLElement): void {
   for (const rarity of RARITIES) node.style.setProperty(`--hud-rarity-${rarity}`, cssColor(RARITY_COLORS[rarity]));
 }
 
 /** Gives the node the gold and the grey a carrier's quest marker is drawn in, as `--hud-quest-*`, so a quest said under it reads as the markers do. */
-export function paintQuestColors(node: HTMLElement): void {
+function paintQuestColors(node: HTMLElement): void {
   node.style.setProperty('--hud-quest-gold', cssColor(QUEST_MARKER_GOLD));
   node.style.setProperty('--hud-quest-grey', cssColor(QUEST_MARKER_GREY));
+}
+
+/** Gives the node every `--hud-*` colour the HUD borrows from the world, so a part standing outside the HUD's root draws in the same palette. */
+export function paintHudPalette(node: HTMLElement): void {
+  paintEffectColors(node);
+  paintRarityColors(node);
+  paintQuestColors(node);
 }
 
 export class GameHUD {
@@ -462,9 +469,7 @@ export class GameHUD {
     this.root.style.setProperty('--hud-thumb-width', `${THUMB.width}px`);
     this.root.style.setProperty('--hud-thumb-height', `${THUMB.height}px`);
     this.root.style.setProperty('--hud-thumb-arc-top', `${THUMB_ARC_TOP}px`);
-    paintEffectColors(this.root);
-    paintRarityColors(this.root);
-    paintQuestColors(this.root);
+    paintHudPalette(this.root);
     // A control pressed with the pointer hands the keyboard straight back to the world, so Enter
     // opens the chat rather than pressing the control again. A keyboard press keeps it.
     this.root.addEventListener(
