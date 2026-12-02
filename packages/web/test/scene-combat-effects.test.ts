@@ -15,6 +15,7 @@ import type { CombatSound, MissWord } from '@/scene/combatEffects';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
+import { ROPE_NAME } from '@/scene/ropes';
 import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
 import { offsetDirection } from '@/scene/cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METRES_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
@@ -2890,6 +2891,26 @@ describe('the pools and the programs', () => {
     });
     expect(auras).toHaveLength(2);
     expect(uncompiled(...auras)).toEqual([]);
+    expect(lights()).toBe(before);
+  });
+
+  it('compiles the program a rope draws in the prewarm, and adds no light', async () => {
+    const { scene } = combatScene();
+    const { compileAsync, uncompiled } = recordingCompiler();
+    const lights = (): number => scene.scene.children.filter((child) => (child as THREE.Light).isLight).length;
+    const before = lights();
+    await scene.prewarm({ compileAsync });
+
+    place(scene, 'self', { x: 10, z: 10 });
+    place(scene, 'peer', { x: 11, z: 10 }, { condition: 'fallen' });
+    scene.showHold('peer', 'self');
+    scene.tick(0.01);
+    const ropes: THREE.Object3D[] = [];
+    scene.scene.traverse((object) => {
+      if (object.name === ROPE_NAME) ropes.push(object);
+    });
+    expect(ropes).toHaveLength(1);
+    expect(uncompiled(...ropes)).toEqual([]);
     expect(lights()).toBe(before);
   });
 

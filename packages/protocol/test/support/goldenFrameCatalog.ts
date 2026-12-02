@@ -147,6 +147,10 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'sheathe', message: { tag: 'sheathe', payload: {} } },
   { name: 'takeSeat', message: { tag: 'takeSeat', payload: { seat: BENCH_SEAT } } },
   { name: 'turn', message: { tag: 'turn', payload: { quarters: 3 } } },
+  { name: 'swap', message: { tag: 'swap', payload: { targetId: OTHER_PLAYER_ID } } },
+  { name: 'push', message: { tag: 'push', payload: { targetId: FALLEN_PLAYER_ID } } },
+  { name: 'drag', message: { tag: 'drag', payload: { on: true, targetId: FALLEN_PLAYER_ID } } },
+  { name: 'drag-let-go', message: { tag: 'drag', payload: { on: false } } },
   { name: 'equip', message: { tag: 'equip', payload: { itemId: SWORD_ID } } },
   { name: 'equip-into-slot', message: { tag: 'equip', payload: { itemId: BRACELET_ID, slot: 'bracelet2' } } },
   { name: 'unequip', message: { tag: 'unequip', payload: { slot: 'offHand' } } },
@@ -695,6 +699,18 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   },
   { name: 'emoted-untargeted', message: { tag: 'emoted', payload: { entityId: OTHER_PLAYER_ID, emoteId: 'pushups', line: { name: 'Aurel' } } } },
   { name: 'emoted-out-of-earshot', message: { tag: 'emoted', payload: { entityId: OTHER_PLAYER_ID, emoteId: 'wave' } } },
+  {
+    name: 'moved-swap',
+    message: {
+      tag: 'moved',
+      payload: { move: 'swap', actorId: PLAYER_ID, targetId: OTHER_PLAYER_ID, actorTo: { x: 12.5, z: 8.25 }, targetTo: { x: 11.75, z: 8.5 } },
+    },
+  },
+  { name: 'moved-push', message: { tag: 'moved', payload: { move: 'push', actorId: OTHER_PLAYER_ID, targetId: PLAYER_ID, targetTo: { x: 13.25, z: 9 } } } },
+  { name: 'held', message: { tag: 'held', payload: { targetId: FALLEN_PLAYER_ID, holderId: OTHER_PLAYER_ID } } },
+  { name: 'held-taken', message: { tag: 'held', payload: { targetId: FALLEN_PLAYER_ID, holderId: OTHER_PLAYER_ID, taken: true } } },
+  { name: 'held-let-go', message: { tag: 'held', payload: { targetId: FALLEN_PLAYER_ID } } },
+  { name: 'placed', message: { tag: 'placed', payload: { x: 11.75, z: 8.5, facing: 292.5, placementRevision: 8 } } },
   { name: 'vitals', message: { tag: 'vitals', payload: { entityId: 'monster:7', health: 0.42 } } },
   { name: 'effects', message: { tag: 'effects', payload: { entityId: PLAYER_ID, effects: [{ effectId: 'braced', seconds: 3.25 }] } } },
   {
@@ -753,6 +769,11 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'ability-channel-broken', message: { tag: 'ability', payload: { entityId: PLAYER_ID, abilityId: 'deep-mend', phase: 'broken' } } },
   { name: 'cooldowns', message: { tag: 'cooldowns', payload: { globalSeconds: 0.5, cooldowns: [{ abilityId: 'brace', seconds: 14.5 }] } } },
   { name: 'cooldowns-none', message: { tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [] } } },
+  {
+    name: 'cooldowns-with-moves',
+    message: { tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [], moves: { swapSeconds: 7.5, pushSeconds: 2.25 } } },
+  },
+  { name: 'cooldowns-push-only', message: { tag: 'cooldowns', payload: { globalSeconds: 0.5, cooldowns: [], moves: { pushSeconds: 4 } } } },
   {
     name: 'raising',
     message: {

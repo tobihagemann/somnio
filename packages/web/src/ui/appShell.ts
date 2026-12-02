@@ -1,4 +1,4 @@
-import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, sunIsUp } from '@somnio/core';
+import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, isMoveKind, sunIsUp } from '@somnio/core';
 import type { Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import type { CharacterRequest, OverlayKind } from '@/client';
@@ -31,7 +31,7 @@ import type { FramePart } from './frameStats';
 import { GameHUD, WINDOW_KEYS } from './hud';
 import { GAZE_LOCK_KEY, RUN_KEY } from './belt';
 import { EMOTE_WHEEL_KEY, EmoteWheel, SHEATHE_KEYS, SIT_KEY, emoteChoices } from './emoteWheel';
-import type { EmoteChoice } from './emoteWheel';
+import type { EmoteChoice, EmotePlace } from './emoteWheel';
 import type { HUDClock, HUDWindowId } from './hud';
 import { BlockingNotices, Overlays } from './overlays';
 import { ServicePanel } from './servicePanel';
@@ -179,7 +179,7 @@ export class AppShell {
   private readonly loadingCover: LoadingCover;
   private readonly questOfferPrompt: QuestOfferPrompt;
   private readonly sensedMarkers = new SensedMarkers();
-  /** The emotes round the player's body while E is held. */
+  /** The emotes and the moves on the target, round the cursor while E is held. */
   private readonly emoteWheel: EmoteWheel;
   readonly overlays: Overlays;
   readonly notices: BlockingNotices;
@@ -244,6 +244,8 @@ export class AppShell {
   private pinchSpan: number | undefined;
   /** Where on the page the cursor was last over the play field. */
   private cursorPoint: PagePoint | undefined;
+  /** Where on the page any pointer was last seen, where E opens the wheel. */
+  private lastPointer: { x: number; y: number } | undefined;
 
   constructor(options: AppShellOptions) {
     setLocale(resolveLocale());
@@ -564,7 +566,10 @@ export class AppShell {
     window.addEventListener('keyup', (event) => {
       if (event.key.toLowerCase() === EMOTE_WHEEL_KEY) this.closeEmoteWheel(this.worldHasKeys);
     });
-    window.addEventListener('pointermove', (event) => this.emoteWheel.pointAt(event.clientX, event.clientY));
+    window.addEventListener('pointermove', (event) => {
+      this.lastPointer = { x: event.clientX, y: event.clientY };
+      this.emoteWheel.pointAt(event.clientX, event.clientY);
+    });
 
     // A `pointerup` missed while hidden would leave a press held and the character steering on
     // return, so a hidden tab lets go of every press. A path walks on, ticked by a timer, since
@@ -1163,6 +1168,7 @@ export class AppShell {
     this.hud.openBodyHole(portraitRects.find(({ slot }) => slot === 'body')!.shown);
     this.scene?.setScreenOccluders(screenOccluders(canvasRect, covering));
     const layout = lap();
+    this.tickEmotePlaces();
     this.hud.tick(performance.now(), this.clock());
     this.fallenNotice.tick(performance.now());
     this.loadingCover.tick(performance.now());
@@ -1207,10 +1213,24 @@ export class AppShell {
       this.recordFrame(this.renderer, delta * 1000, { session, layout, hud, scene, world, portraits, overlays });
     }
     // Deliberately not re-rendering the DOM here beyond what moves with time or the camera: the HUD's
-    // clock, its seconds left on cooldowns and effects, and its tip, the chat's fading, the fallen
-    // notice's countdown, the loading cover's word that the gear is still loading, and the sensed
-    // markers. The one full render here is the cover's and the HUD's coming and going above. The
-    // controller's and the session's state hooks cover every other path that changes what the rest shows.
+    // clock, its seconds left on cooldowns and effects, and its tip, the open wheel's and Emotes
+    // window's moves, the chat's fading, the fallen notice's countdown, the loading cover's word that
+    // the gear is still loading, and the sensed markers. The one full render here is the cover's and
+    // the HUD's coming and going above. The controller's and the session's state hooks cover every
+    // other path that changes what the rest shows.
+  }
+
+  /**
+   * Renders the open wheel and Emotes window again each frame. A move's cooldown runs out and its
+   * seconds count down with no frame from the server, and a target's fall repaints nothing.
+   */
+  private tickEmotePlaces(): void {
+    const wheelOpen = this.emoteWheel.isOpen;
+    const windowOpen = this.hud.isWindowOpen('emotes');
+    if (!wheelOpen && !windowOpen) return;
+    const places = this.emotePlaces();
+    if (wheelOpen) this.emoteWheel.render(places);
+    if (windowOpen) this.hud.renderEmotes(places);
   }
 
   /** Keeps what the frame cost and what it drew, skipping the first frame, which has no interval to time. */
@@ -1265,13 +1285,28 @@ export class AppShell {
     return this.scene?.warming !== true && !this.notices.standing && this.session.predictor.gateIsOpen() && !this.controller.isChatInputFocused;
   }
 
-  /** Opens the emotes round the player's body as it is drawn, their facing held as it is until the wheel closes. */
+  /**
+   * Opens the emotes round the cursor, or round the player's body as it is drawn while no pointer has
+   * been seen, their facing held as it is until the wheel closes.
+   */
   private openEmoteWheel(): void {
     const selfId = this.controller.selfId;
-    const at = selfId === undefined ? undefined : this.pagePointOf(selfId);
-    if (at === undefined || this.emoteWheel.isOpen) return;
+    const body = selfId === undefined ? undefined : this.pagePointOf(selfId);
+    if (body === undefined || this.emoteWheel.isOpen) return;
     this.session.holdFacing(true);
-    this.emoteWheel.open(at, emoteChoices(this.session.ownPosture));
+    this.emoteWheel.open(this.lastPointer ?? body, this.emotePlaces());
+  }
+
+  /** What the wheel and the Emotes window offer now: the emotes for how the player's own body stands, then the moves on the dreamer they target. */
+  private emotePlaces(): EmotePlace[] {
+    const target = this.session.target === undefined ? undefined : this.controller.entities.get(this.session.target);
+    const states = this.session.moveStates();
+    return emoteChoices(this.session.ownPosture, {
+      targetName: target?.kind === 'peer' ? target.name : undefined,
+      holding: this.session.holding,
+      state: (kind) => states[kind],
+      nowMs: performance.now(),
+    });
   }
 
   /**
@@ -1289,6 +1324,8 @@ export class AppShell {
   private chooseEmote(choice: EmoteChoice): void {
     if (choice === 'stand') this.session.standUp();
     else if (choice === 'sheathe' || choice === 'draw') this.session.toggleSheathe();
+    else if (isMoveKind(choice)) this.session.moveOn(choice);
+    else if (choice === 'letGo') this.session.releaseHold();
     else this.session.emote(choice);
   }
 
@@ -1379,8 +1416,9 @@ export class AppShell {
       this.session.letGo();
     }
     this.loadingCover.render(covered, performance.now(), this.nothingOverWorld);
-    // The wheel follows how the player's own body stands, and closes, choosing nothing, once the world loses the keyboard.
-    if (this.worldHasKeys) this.emoteWheel.render(emoteChoices(this.session.ownPosture));
+    // The wheel follows how the player's own body stands and what they target, and closes, choosing nothing, once the world loses the keyboard.
+    const emotePlaces = this.emotePlaces();
+    if (this.worldHasKeys) this.emoteWheel.render(emotePlaces);
     else this.closeEmoteWheel(false);
     this.overlays.setLogOutOtherBrowsersShown(inWorld && this.controller.offersLogOutOtherBrowsers);
     // The last failure says why on the login card, and a silent resume's retry under the wordmark.
@@ -1406,6 +1444,7 @@ export class AppShell {
       effects: this.session.effectsOf(selfId),
       channel: this.session.channelOf(selfId),
       raise: this.session.raiseOf(selfId),
+      heldBy: this.session.holderOf(selfId),
     });
     // Once the shop has been open a pass, a Character window open where it cannot stand beside the
     // panel can only have been brought in for it, since the panel showing closes every window there.
@@ -1447,7 +1486,7 @@ export class AppShell {
     this.hud.renderPlayers(this.controller.players, { own: this.controller.selfDisplayName, target: target?.name });
     this.hud.renderCharacter(this.session.inventory, this.session.lucidity, shop ? this.session.tradeLocked() : undefined);
     this.hud.renderQuests(this.session.quests, this.session.bounties, this.session.lucidity.study, this.session.lucidity.role);
-    this.hud.renderEmotes(this.session.ownPosture);
+    this.hud.renderEmotes(emotePlaces);
     this.hud.tick(performance.now(), this.clock());
   }
 }

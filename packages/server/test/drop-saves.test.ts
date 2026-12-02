@@ -115,7 +115,10 @@ describe('the saves of throws to the ground', () => {
   it('share one lane per dreamer across the spaces a door takes them through', async () => {
     const d = dreamerAtTheDoor();
     d.town.handleDropItem(CUDGEL.id, 0, d.entityId);
-    expect(handleUseDoor({ sector: 'Town', doorId: 'inside' }, d.entityId, OUTDOOR_SPACE_ID, d.connection, d.dependencies)).toEqual({ spaceId: 'Hall' });
+    expect(handleUseDoor({ sector: 'Town', doorId: 'inside' }, d.entityId, OUTDOOR_SPACE_ID, d.connection, d.dependencies)).toEqual({
+      spaceId: 'Hall',
+      arrived: true,
+    });
     d.dependencies.worldRouter.space('Hall')!.handleDropItem(WAND.id, 0, d.entityId);
     expect(d.characters.writes.map(({ inventory }) => inventory)).toEqual([WAND_LEFT]);
 

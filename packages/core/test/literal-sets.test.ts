@@ -10,6 +10,7 @@ import { hashString, seededSequence } from '../src/hash.ts';
 import { BASE_ITEMS, BRACELET_SLOTS, NEUTRAL_RARITIES, SET_TIERS, TIERS } from '../src/items.ts';
 import { FIRST_TEACHING, TEACHINGS, TEACHING_IDS, TRIAL_QUESTS, isTeachingId, teaching } from '../src/lucidity.ts';
 import { BOSS_MOVES, ELITE_TRAITS, ELITE_TRAIT_IDS, MONSTER_KINDS, MONSTER_KIND_IDS, bossMoves, isEliteTraitId, monsterKind } from '../src/monsterKinds.ts';
+import { MOVE_KINDS, isMoveKind } from '../src/moves.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS } from '../src/npcDialog.ts';
 import { PEOPLES } from '../src/people.ts';
 import { QUESTS, TROPHIES } from '../src/quests.ts';
@@ -520,6 +521,12 @@ describe('literal sets', () => {
 
   it('pins the pace a speaker is held to', () => {
     expect(SPEECH_PACE).toEqual({ burst: 8, perSecond: 1 });
+  });
+
+  it('pins the ways one dreamer moves another', () => {
+    expect(MOVE_KINDS).toEqual(['swap', 'push', 'drag']);
+    expect(MOVE_KINDS.every(isMoveKind)).toBe(true);
+    expect(['letGo', 'wave', 'Swap'].some(isMoveKind)).toBe(false);
   });
 
   it('pins whom a dialog step can be for', () => {

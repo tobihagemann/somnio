@@ -5,10 +5,9 @@ import { element } from './dom';
  * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Most are those icons, in
  * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
  * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-bolt, a fallen dreamer, the
- * elites' traits, the emotes, Stand up, Sheathe, and Draw) one is drawn here on a 24-unit grid
- * instead. Each is a CSS mask (`.hud-glyph` in `hud.css`), so it takes the ink of the control it sits
- * on. Items are drawn as pictures, not
- * glyphs (`itemIcons.ts`).
+ * elites' traits, the emotes, Stand up, Sheathe, Draw, and the moves on another dreamer) one is
+ * drawn here on a 24-unit grid instead. Each is a CSS mask (`.hud-glyph` in `hud.css`), so it takes
+ * the ink of the control it sits on. Items are drawn as pictures, not glyphs (`itemIcons.ts`).
  */
 export interface HUDGlyph {
   /** The mask image, a CSS `url()`. */
@@ -121,6 +120,14 @@ export const HUD_ICONS = {
   sheathe: drawn(line('M12 2v12M9 11l3 3 3-3M7 16h10M9 16v5h6v-5', LIMB)),
   /** A blade coming up out of the hand. */
   draw: drawn(line('M12 21V8M9 11l3-3 3 3M7 5h10M12 5V2', LIMB)),
+  /** Two arrows passing each other, one each way. */
+  swap: drawn(line('M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4', LIMB)),
+  /** A figure thrusting its arm forward, an arrow driving away from it. */
+  push: drawn(head(7, 6) + line('M7 9v6M7 11l5 1M7 15l-2 5M7 15l3 5M14 12h7M18 9l3 3-3 3', LIMB)),
+  /** A figure walking off, its arm reaching back to a body lying behind it. */
+  drag: drawn(head(17, 5) + line('M17 8v6M17 14l-2 6M17 14l2 6M17 10l-6 4M3 19h6M3 19l2-2', LIMB) + '<circle cx="10" cy="17" r="1.6"/>'),
+  /** A line with its two ends pulling apart. */
+  letGo: drawn(line('M5 12h14M8 8l-4 4 4 4M16 8l4 4-4 4', LIMB)),
 } as const satisfies Record<string, HUDGlyph>;
 
 /** Each ability's glyph on its belt slot. */

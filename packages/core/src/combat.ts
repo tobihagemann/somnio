@@ -125,8 +125,9 @@ export function balancePace(motion: Gait | 'standing', winded: boolean): number 
   return winded ? 0 : COMBAT.balancePace[motion];
 }
 
-/** The gait a dreamer asking for `gait` moves at: no faster than a jog while an effect they hold limits how they move. */
-export function gaitAllowed(gait: Gait, effects: readonly EffectId[]): Gait {
+/** The gait a dreamer asking for `gait` moves at: a walk while they drag a body, and no faster than a jog while an effect they hold limits how they move. */
+export function gaitAllowed(gait: Gait, effects: readonly EffectId[], dragging = false): Gait {
+  if (dragging) return 'walk';
   return gait === 'run' && effects.some((effectId) => effect(effectId).movement !== undefined) ? 'jog' : gait;
 }
 

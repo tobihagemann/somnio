@@ -59,7 +59,9 @@ The view looks down from a fixed angle at about fourteen metres of ground, top t
 - **Speech.** Words carry by distance. A whisper reaches only those close by, a plain line a little further, and a yell far, even one door into the next room. Further off, a line arrives in pieces.
 - **Emotes and seats.** A dreamer waves, cheers, sits on the floor, lies down, or does push-ups or sit-ups, by a typed command such as /wave, a wheel held open by E on a desktop, or the Emotes panel on a phone. Everyone in sight sees it, and those near enough to hear a plain line read it in chat in their own language: "Aurel waves at Mira." A click on a chair, a bench, a stool, or an armchair walks the dreamer to the nearest free way onto it and sits them down. Each place holds one dreamer, and a bench has two. A click on a bench's other place slides a dreamer sitting there along to it. X sits on the floor and stands up again. Walking, acting, or a nightmare's blow stands a dreamer up. Y or Z puts away what the hands hold or draws it again, and a swing or an ability draws it too.
 
-Walking into someone only stops a dreamer.
+Walking into someone only stops a dreamer, so one standing or lying in a doorway would seal it. A dreamer moves another they target instead, from the emote wheel, the Emotes panel, or a typed /swap, /push, or /drag. **Swap** trades places with a standing dreamer, and waits 10 seconds before the next. **Push** shoves a standing dreamer up to a metre away, as far as there is room, and waits 5 seconds.
+
+**Drag** takes a fallen dreamer on a rope: the body lies still until the rope pulls taut, then follows the dragger head first, round corners and never through a wall. A dragger only walks, and until they let go they can do no more than speak, choose a target, fight, mend, raise, sheathe or draw, and take doors, which bring the body through with them. They can use every ability but Lunge, whose leap would yank the body along. No one is swapped or pushed while they drag or are dragged.
 
 ## The classes — three roles that need each other
 
@@ -151,9 +153,9 @@ A Healer can mend themselves with the Moonstone, for half the practice, so a Hea
 
 ### Death as a social event (never permanent)
 
-Faithful to the heritage: when a dreamer's Health gives out they **fall** — a helpless, briefly "waking" body lying where it dropped, still in the world and still in the way, able to speak and to choose a target, and to do nothing else. A yell carries far, which is how the fallen call for help. Nightmares leave the fallen alone. Two ways back:
+Faithful to the heritage: when a dreamer's Health gives out they **fall** — a helpless, briefly "waking" body lying where it dropped, still in the world and still in the way until another dreamer drags it off on a rope, able to speak and to choose a target, and to do nothing else. A yell carries far, which is how the fallen call for help. Nightmares leave the fallen alone. Two ways back:
 
-- **Raised in the field by a Healer**, and by nobody else. Drawing a dreamer back takes time and a good part of a Healer's Spirit, and the Healer has to stay with them. Several Healers can draw a dreamer back together, sooner and sharing the Spirit it costs. It breaks off and starts over only when the last of them parts. The raised dreamer stands up frail, and nightmares leave them be for a few breaths. Falling pulls the community together; a Mystic who senses the fallen is how a rescue party finds them.
+- **Raised in the field by a Healer**, and by nobody else, though anyone can drag the body to the Healer, or out of a nightmare's den, first. Drawing a dreamer back takes time and a good part of a Healer's Spirit, and the Healer has to stay with them. Several Healers can draw a dreamer back together, sooner and sharing the Spirit it costs. It breaks off and starts over only when the last of them parts. The raised dreamer stands up frail, and nightmares leave them be for a few breaths. Falling pulls the community together; a Mystic who senses the fallen is how a rescue party finds them.
 - **Giving up** — the dreamer lets go of the venture and wakes at the inn in Edaria, weakened in all three pools and no poorer.
 
 No permadeath, ever.

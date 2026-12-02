@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, headingFromCardinal, monsterKind, placedSeats, worldSecondsAtWallTime } from '@somnio/core';
-import type { Character, ModelRegistry, Point, Sector } from '@somnio/core';
-import { ConnectionActor } from '../src/connection/connectionActor.ts';
+import { COMBAT, OUTDOOR_SPACE_ID, headingFromCardinal, monsterKind, placedSeats, worldSecondsAtWallTime } from '@somnio/core';
+import type { Character, Inventory, ModelRegistry, Point, Sector } from '@somnio/core';
+import { CLOSE_GOING_AWAY, ConnectionActor } from '../src/connection/connectionActor.ts';
 import { TRANSFER_LOST, handleUseDoor } from '../src/handlers/gameplay.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
-import { MOONSTONE, characterOf, energyOf, engage, face, lucidity, payloads, wearing, wounded } from './support/combat.ts';
+import { MOONSTONE, characterOf, energy, energyOf, engage, face, lucidity, payloads, wearing, wounded } from './support/combat.ts';
 import { collectMessages } from './support/frames.ts';
 import { SEATED_REGISTRY, attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
@@ -50,7 +50,7 @@ function attachedAt(
 describe('handleUseDoor', () => {
   it('moves the player in front of the counterpart door, facing away from it', () => {
     const w = attachedAt(town(), { x: 10, z: 9.7 });
-    expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: 'Hall' });
+    expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: 'Hall', arrived: true });
     expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toBeUndefined();
     expect(w.snapshotIn('Hall')).toMatchObject({ space: 'Hall', position: { x: 5, z: 8.2 }, facing: headingFromCardinal('north') });
   });
@@ -69,14 +69,14 @@ describe('handleUseDoor', () => {
   it('accepts a player within the slack around the trigger and refuses one beyond it', () => {
     // The trigger reaches from z 10 north to z 9.42; the slack adds a metre.
     const within = attachedAt(town(), { x: 10, z: 8.6 });
-    expect(within.useDoor('Town', 'inside')).toMatchObject({ spaceId: 'Hall' });
+    expect(within.useDoor('Town', 'inside')).toMatchObject({ spaceId: 'Hall', arrived: true });
     const beyond = attachedAt(town(), { x: 10, z: 8 });
     expect(beyond.useDoor('Town', 'inside')).toBeUndefined();
   });
 
   it.each([
     ['refuses a dreamer seated outside the slack, though their exit lies within it', true, undefined],
-    ['accepts a dreamer standing on that exit', false, { spaceId: 'Hall' }],
+    ['accepts a dreamer standing on that exit', false, { spaceId: 'Hall', arrived: true }],
   ])('%s', (_label, seated, outcome) => {
     // A chair north of the door, looking at it: its point lies 0.37 m beyond the slack, and its front entry, where its sitter came from, 0.13 m within it.
     const [square, hall] = town();
@@ -103,7 +103,7 @@ describe('handleUseDoor', () => {
   /** The world clock stands still in the stub, so the hour of the join is the hour of the request. */
   it.each([
     ['refuses by day', 19.9, undefined],
-    ['opens at night', 20, { spaceId: 'Hall' }],
+    ['opens at night', 20, { spaceId: 'Hall', arrived: true }],
   ])('%s a door that opens only at night', async (_label, hour, outcome) => {
     const [square, hall] = town();
     const nightOnly = { ...square!, doors: square!.doors.map((door) => ({ ...door, nightOnly: true as const })) };
@@ -126,7 +126,7 @@ describe('handleUseDoor', () => {
     // In the trigger of Middle's door, which stands at x 30 in the space.
     const w = attachedAt(sectors, { x: 30, z: 9.7 });
     expect(w.useDoor('West', 'in')).toBeUndefined();
-    expect(w.useDoor('Middle', 'in')).toEqual({ spaceId: 'MiddleHall' });
+    expect(w.useDoor('Middle', 'in')).toEqual({ spaceId: 'MiddleHall', arrived: true });
   });
 
   it('leaves the connection in the space the player arrived in, for the next move and for the disconnect checkpoint', async () => {
@@ -148,7 +148,7 @@ describe('handleUseDoor', () => {
     const w = attachedAt(town({ placements: [...hall.placements, oversized] }), { x: 10, z: 9.7 });
     const outcome = w.useDoor('Town', 'inside');
     expect(outcome).not.toBe(TRANSFER_LOST);
-    expect(outcome).toEqual({ spaceId: OUTDOOR_SPACE_ID });
+    expect(outcome).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: false });
     expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toMatchObject({ space: OUTDOOR_SPACE_ID, position: { x: 10, z: 9.7 } });
     expect(w.snapshotIn('Hall')).toBeUndefined();
     // The restoring `enterSpace` is what releases the client's wait for the transfer.
@@ -176,7 +176,7 @@ describe('handleUseDoor', () => {
 
     it('carries its effect and its cooldowns through the door, sending both after enterSpace', async () => {
       const w = braced(town());
-      expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: 'Hall' });
+      expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: 'Hall', arrived: true });
       const arrival = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES + 4);
       expect(arrival.map((message) => message.tag)).toEqual([
         'enterSpace',
@@ -200,7 +200,7 @@ describe('handleUseDoor', () => {
       const oversized = { id: 'oversized', modelId: 'a'.repeat(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength + 1), x: 1, z: 1, yaw: 0, elevation: 0 };
       const hall = town()[1]!;
       const w = braced(town({ placements: [...hall.placements, oversized] }));
-      expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: OUTDOOR_SPACE_ID });
+      expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: false });
       const restore = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES + 4);
       expect(restore.map((message) => message.tag)).toEqual([
         'enterSpace',
@@ -283,7 +283,7 @@ describe('handleUseDoor', () => {
       engage(w.town, 'monster:1', w.entityId);
       w.town.step(0);
 
-      expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: 'Hall' });
+      expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: 'Hall', arrived: true });
       engage(w.hall, 'monster:1', w.entityId);
       // A second after the swing in Town, and not before, the next lands in Hall.
       for (const ms of [0, 950, 50]) {
@@ -340,8 +340,161 @@ describe('handleUseDoor', () => {
     ];
     const w = attachedAt(sectors, { x: 10, z: 9.7 });
     w.connection.locale = 'de';
-    expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: OUTDOOR_SPACE_ID });
+    expect(w.useDoor('Town', 'inside')).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: false });
     w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!.step(0.05);
     expect(payloads(await collectMessages(w.connection.outbox), 'serverSay').map((line) => line.text)).toEqual(['Willkommen, walker!']);
+  });
+
+  describe('with a fallen dreamer dragged', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Bob lies fallen 0.6 m north of Alice in Town, each on a connection the router knows as a join leaves it, Alice targeting him. */
+    function besideTheFallen({
+      sectors = town(),
+      at = { x: 10, z: 9.7 },
+      alice = {},
+      inventory = wearing(),
+    }: { sectors?: Sector[]; at?: Point; alice?: Partial<Character>; inventory?: Inventory } = {}) {
+      const clock = { ms: 0 };
+      const dependencies = makeStubConnectionDependencies({ sectors, now: () => clock.ms });
+      const router = dependencies.worldRouter;
+      const square = router.space(OUTDOOR_SPACE_ID)!;
+      const join = (position: Point, name: string, character: Partial<Character>, worn: Inventory) => {
+        const connection = new ConnectionActor(dependencies);
+        const { entityId } = attachPlayer(square, position, name, { outbox: connection.outbox, character, inventory: worn });
+        const accountId = crypto.randomUUID();
+        router.register(connection, accountId);
+        connection.markAttached(entityId, OUTDOOR_SPACE_ID, accountId);
+        router.characterJoined(accountId, { id: entityId, name });
+        return { connection, entityId };
+      };
+      const a = join(at, 'alice', alice, inventory);
+      const b = join({ x: at.x, z: at.z - 0.6 }, 'bob', { energy: energy({ healthCurrent: 0 }) }, wearing());
+      square.handleTarget(b.entityId, a.entityId);
+      return {
+        clock,
+        router,
+        square,
+        hall: router.space('Hall')!,
+        alice: a,
+        bob: b,
+        drag: () => square.handleDrag(true, b.entityId, a.entityId),
+        useDoor: () => handleUseDoor({ sector: 'Town', doorId: 'inside' }, a.entityId, OUTDOOR_SPACE_ID, a.connection, dependencies),
+      };
+    }
+
+    it("brings the body through, held, telling both, and the fallen dreamer's connection answers from where they arrived", async () => {
+      const d = besideTheFallen();
+      const [alice, bob] = [d.alice.entityId, d.bob.entityId];
+      d.drag();
+      expect(d.useDoor()).toEqual({ spaceId: 'Hall', arrived: true });
+      expect(d.square.positionOf(bob)).toBeUndefined();
+      expect(d.hall.isFallen(bob)).toBe(true);
+      expect(d.hall.snapshotForPlayer(bob)!.character).toMatchObject({ position: { x: 5, z: 8.2 }, facing: headingFromCardinal('north') });
+      expect(d.hall.holdOf(alice)).toBe(bob);
+      // Giving up leaves the space Bob was brought to, letting go of the hold there.
+      expect(await d.bob.connection.dispatch({ tag: 'wake', payload: {} })).toEqual({ kind: 'keepOpen' });
+      expect(d.hall.positionOf(bob)).toBeUndefined();
+      const hold = { targetId: bob, holderId: alice };
+      for (const { outbox } of [d.alice.connection, d.bob.connection]) {
+        const sent = await collectMessages(outbox);
+        expect(
+          payloads(sent, 'enterSpace')
+            .map(({ spaceId }) => spaceId)
+            .slice(0, 2),
+        ).toEqual([OUTDOOR_SPACE_ID, 'Hall']);
+        expect(payloads(sent, 'held')).toEqual([{ ...hold, taken: true }, { targetId: bob }, hold, { targetId: bob }]);
+      }
+    });
+
+    const OVERSIZED = { id: 'oversized', modelId: 'a'.repeat(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength + 1), x: 1, z: 1, yaw: 0, elevation: 0 };
+
+    it.each([
+      [
+        'the dragger cannot attach beyond the door',
+        () => besideTheFallen({ sectors: town({ placements: [...town()[1]!.placements, OVERSIZED] }) }),
+        { spaceId: OUTDOOR_SPACE_ID, arrived: false },
+      ],
+      [
+        'the fallen dreamer alone cannot',
+        () => {
+          const d = besideTheFallen();
+          const attach = d.hall.attach.bind(d.hall);
+          vi.spyOn(d.hall, 'attach').mockImplementation((...args) => {
+            if (args[0].id === d.bob.entityId) throw new Error('no room for the fallen');
+            attach(...args);
+          });
+          return d;
+        },
+        { spaceId: 'Hall', arrived: true },
+      ],
+    ])('ends the hold, linking no one again, where %s', (_label, setUp, outcome) => {
+      const d = setUp();
+      const [alice, bob] = [d.alice.entityId, d.bob.entityId];
+      d.drag();
+      expect(d.useDoor()).toEqual(outcome);
+      expect(d.square.isFallen(bob)).toBe(true);
+      expect(d.bob.connection.state).toMatchObject({ kind: 'attached', spaceId: OUTDOOR_SPACE_ID });
+      expect(d.square.holdOf(alice)).toBeUndefined();
+      expect(d.hall.holdOf(alice)).toBeUndefined();
+    });
+
+    it("closes the fallen dreamer's socket where neither space takes them back, leaving them nowhere, the dragger arriving alone", async () => {
+      const d = besideTheFallen();
+      const [alice, bob] = [d.alice.entityId, d.bob.entityId];
+      for (const space of [d.hall, d.square]) {
+        const attach = space.attach.bind(space);
+        vi.spyOn(space, 'attach').mockImplementation((...args) => {
+          if (args[0].id === bob) throw new Error('no room for the fallen');
+          attach(...args);
+        });
+      }
+      let closed: { code: number; reason: string } | undefined;
+      const run = d.bob.connection.runConnection({
+        send: async () => {},
+        close: (code, reason) => {
+          closed = { code, reason };
+        },
+        pause: () => {},
+        resume: () => {},
+        onMessage: () => {},
+        onClose: () => {},
+      });
+      d.drag();
+      expect(d.useDoor()).toEqual({ spaceId: 'Hall', arrived: true });
+      await run;
+      expect(closed).toEqual({ code: CLOSE_GOING_AWAY, reason: 'connection closed' });
+      expect(d.bob.connection.state).toEqual({ kind: 'awaitingLogin' });
+      expect(d.router.connectionOf(bob)).toBeUndefined();
+      expect(d.square.positionOf(bob)).toBeUndefined();
+      expect(d.hall.positionOf(bob)).toBeUndefined();
+      expect(d.hall.positionOf(alice)).toBeDefined();
+      expect(d.hall.holdOf(alice)).toBeUndefined();
+    });
+
+    it('moves neither through a door that refuses the dragger', () => {
+      const d = besideTheFallen({ at: { x: 3, z: 3 } });
+      d.drag();
+      expect(d.useDoor()).toBeUndefined();
+      expect(d.square.holdOf(d.alice.entityId)).toBe(d.bob.entityId);
+      expect(d.bob.connection.state).toMatchObject({ spaceId: OUTDOOR_SPACE_ID });
+    });
+
+    it('leaves behind, standing where they lay, a dreamer whose raise the Healer dragging them completes as they go', () => {
+      const d = besideTheFallen({ alice: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) }, inventory: wearing(MOONSTONE) });
+      const [alice, bob] = [d.alice.entityId, d.bob.entityId];
+      engage(d.square, bob, alice);
+      d.square.step(0);
+      // The raise's whole time held, with no step since to complete it.
+      d.clock.ms += COMBAT.raise.seconds * 1000;
+      d.drag();
+      expect(d.square.holdOf(alice)).toBe(bob);
+      expect(d.useDoor()).toEqual({ spaceId: 'Hall', arrived: true });
+      expect(d.square.isFallen(bob)).toBe(false);
+      expect(d.square.positionOf(bob)).toEqual({ x: 10, z: 9.1 });
+      expect(d.hall.positionOf(bob)).toBeUndefined();
+      expect(d.hall.holdOf(alice)).toBeUndefined();
+      expect(d.bob.connection.state).toMatchObject({ spaceId: OUTDOOR_SPACE_ID });
+    });
   });
 });

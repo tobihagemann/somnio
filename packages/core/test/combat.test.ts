@@ -93,6 +93,11 @@ describe('gaitAllowed', () => {
     expect(gaitAllowed('run', [])).toBe('run');
     expect(gaitAllowed('run', ['challenged'])).toBe('run');
   });
+
+  it('holds a dreamer dragging a body to a walk, whatever they ask for', () => {
+    expect(gaitAllowed('run', [], true)).toBe('walk');
+    expect(gaitAllowed('jog', ['braced'], true)).toBe('walk');
+  });
 });
 
 describe('balance recovery', () => {

@@ -10,9 +10,14 @@ import type {
   Energy,
   EntityMove,
   EquipSlot,
+  ForcedMove,
+  HeldMessage,
   LootContentsMessage,
   LootMessage,
   LucidityMessage,
+  MoveCooldownsMessage,
+  MovedMessage,
+  PlacedMessage,
   QuestOfferMessage,
   Pose,
   Posture,
@@ -31,9 +36,11 @@ import {
   EMOTE_POSES,
   GLOBAL_COOLDOWN_SECONDS,
   PICKUP_REACH,
+  PUSH_COOLDOWN_SECONDS,
   QUEST_OFFER_SECONDS,
   SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
+  SWAP_COOLDOWN_SECONDS,
   SpeechPace,
   abilitiesTaught,
   ability,
@@ -60,13 +67,14 @@ import {
   handAllows,
   heading,
   heldQuest,
-  headingFromVector,
+  facingToward,
   headingRadians,
   inventoryOf,
   isAbilityId,
   isBountyId,
   isEffectId,
   isEliteTraitId,
+  isLegalMove,
   isQuestId,
   isTeachingId,
   looksAround,
@@ -74,10 +82,12 @@ import {
   NO_INVENTORY,
   NO_QUESTS,
   markerFor,
+  moveRefusal,
   objectiveLines,
   offeredBounty,
   outsideMargins,
   poolShare,
+  pushLanding,
   quest,
   questComplete,
   reachDistance,
@@ -111,6 +121,9 @@ import type {
   Heading,
   Inventory,
   ItemInstance,
+  MoveKind,
+  MoveRefusal,
+  MoveState,
   ObjectiveLine,
   PlacedSeat,
   Point,
@@ -198,6 +211,24 @@ export interface AbilitySlotState {
   refusal: AbilityRefusal | undefined;
   /** The cooldown it waits on while one runs: the later-ending of its own and the global one. */
   cooldown: CooldownSpan | undefined;
+}
+
+/** What a move on the target shows: why the server would not make it now, and for a swap or a push when its cooldown ends. */
+export interface MoveSpokeState {
+  refusal: MoveRefusal | undefined;
+  /** When the move's own cooldown ends on the session's clock, while it runs. */
+  readyAtMs: number | undefined;
+}
+
+/** How long each forced move waits before it is made again. */
+const MOVE_COOLDOWN_SECONDS: Readonly<Record<ForcedMove, number>> = { swap: SWAP_COOLDOWN_SECONDS, push: PUSH_COOLDOWN_SECONDS };
+
+/** When each forced move's cooldown ends on the session's clock, from the seconds a `cooldowns` frame gives; one left out is ready. */
+function movesReadyAt(moves: MoveCooldownsMessage | undefined, nowMs: number): Partial<Record<ForcedMove, number>> {
+  return {
+    ...(moves?.swapSeconds === undefined ? {} : { swap: nowMs + moves.swapSeconds * 1000 }),
+    ...(moves?.pushSeconds === undefined ? {} : { push: nowMs + moves.pushSeconds * 1000 }),
+  };
 }
 
 /**
@@ -351,6 +382,11 @@ interface Approach {
   /** What the press does once the player stands within `actWithin`, at most once. */
   act: (() => void) | undefined;
   actWithin: number;
+  /**
+   * Whether the player may act on the body from where they stand, besides being in range, which holds
+   * the walk's end as well as its act. A walk with it heads into the body rather than round it.
+   */
+  ready: (() => boolean) | undefined;
 }
 
 /** A place the player is on their way to sit on, and the other places of its seat their way to it passes. */
@@ -508,8 +544,12 @@ export class GameplaySession {
    * starts with none until the snapshot the join sends arrives.
    */
   private cooldowns: Cooldowns = NO_COOLDOWNS;
+  /** When each forced move's cooldown ends, from the server's last `cooldowns` frame and the player's own moves since. */
+  private moveReadyAt: Partial<Record<ForcedMove, number>> = {};
   /** Until when no ability is used again, from a use until the `cooldowns` frame that answers it, or 0 with none awaited. */
   private awaitingUseUntilMs = 0;
+  /** Until when a use of a leap waits for the player's own `ability` frame that starts it, or 0 with none awaited. */
+  private awaitingLeapUntilMs = 0;
   /** Until when a use of a channelled ability waits for its answer, or 0 with none awaited. */
   private awaitingChannelUntilMs = 0;
   /** The pace the client holds the player's lines to, within the server's speech budget. */
@@ -525,6 +565,12 @@ export class GameplaySession {
   private readonly channels = new Map<string, ClientChannel>();
   /** The raises under way in view, by the fallen dreamer, from each `raising` snapshot until it ends or they leave view. */
   private readonly raises = new Map<string, ClientRaise>();
+  /**
+   * Who holds each fallen dreamer held on a rope, by the held dreamer, from the `held` frames until it
+   * lets go, a new space, or neither end is in view, since the server tells of a hold to whoever sees
+   * either end.
+   */
+  private readonly heldBy = new Map<string, string>();
   /** Where each fallen dreamer in the space lies, as the server last said; none for a player who does not sense the fallen. */
   sensed: readonly SensedBearingMessage[] = [];
   /**
@@ -554,7 +600,8 @@ export class GameplaySession {
       effects: () => this.ownEffects,
       fallen: () => this.fallen,
       slowed: (nowMs) => nowMs < this.slowedUntilMs,
-      heldStill: () => this.walkWaitsForChannel || this.posedOrDrawnPosed,
+      heldStill: () => this.walkWaitsForChannel || this.posedOrDrawnPosed || this.drawnMoving,
+      dragging: () => this.holding,
     });
 
     this.controller.onGameplayMessage = (message) => this.dispatch(message);
@@ -590,6 +637,7 @@ export class GameplaySession {
         this.channels.delete(entityId);
         this.raises.delete(entityId);
         for (const [id, telegraph] of this.telegraphs) if (telegraph.casterId === entityId) this.telegraphs.delete(id);
+        this.forgetHoldsOutOfView();
       }
       // An NPC's marker is judged from its entity frame as it comes into view, before the scene places it,
       // and dropped as a marked carrier leaves.
@@ -653,8 +701,11 @@ export class GameplaySession {
     // A join sends again the dreamer's own drops lying in the space they enter and what lies for anyone in view.
     this.loot.clear();
     this.cooldowns = NO_COOLDOWNS;
+    this.moveReadyAt = {};
+    this.heldBy.clear();
     this.awaitingUseUntilMs = 0;
     this.awaitingChannelUntilMs = 0;
+    this.awaitingLeapUntilMs = 0;
     this.walkWaitsForChannel = false;
     this.seatInFlight = undefined;
     this.seatEntry = undefined;
@@ -879,15 +930,17 @@ export class GameplaySession {
   /**
    * Walks the player within `within` of a body, following it as it moves. On the way, it runs `act`
    * the first time they stand within `actWithin`, which may be further off. The walk ends the first
-   * time they stand within `within`, and from there already the walk under way stops.
+   * time they stand within `within`, and from there already the walk under way stops. With `ready`,
+   * both wait until it holds too, and the walk heads into the body, so it comes at it through open
+   * ground.
    */
-  private approachEntity(entityId: string, within: number, act?: () => void, actWithin = within): void {
+  private approachEntity(entityId: string, within: number, act?: () => void, actWithin = within, ready?: () => boolean): void {
     const self = this.self;
     const body = this.controller.entities.get(entityId);
     if (self === undefined || body === undefined) return;
     this.liftDestinationMarker();
     this.walkWaitsForChannel = false;
-    const approach: Approach = { entityId, destination: { x: body.position.x, z: body.position.z }, within, act, actWithin };
+    const approach: Approach = { entityId, destination: { x: body.position.x, z: body.position.z }, within, act, actWithin, ready };
     this.approach = approach;
     if (this.reachIn(approach, self.position, body.position)) {
       this.predictor.stop();
@@ -898,17 +951,18 @@ export class GameplaySession {
   }
 
   /**
-   * Runs the press's act once the player stands within its range of the body, and answers whether
-   * they stand where the walk ends, which ends the following.
+   * Runs the press's act once the player stands within its range of the body, and is `ready`, and
+   * answers whether they stand where the walk ends, which ends the following.
    */
   private reachIn(approach: Approach, from: Point, body: Point): boolean {
     const away = distance(from, body);
+    const ready = approach.ready?.() ?? true;
     const act = approach.act;
-    if (act !== undefined && away <= approach.actWithin) {
+    if (act !== undefined && away <= approach.actWithin && ready) {
       approach.act = undefined;
       act();
     }
-    if (away > approach.within) return false;
+    if (away > approach.within || !ready) return false;
     if (this.approach === approach) this.approach = undefined;
     return true;
   }
@@ -928,7 +982,8 @@ export class GameplaySession {
   /** Walks toward where the body stands now, in place of the walk under way. */
   private walkToward(approach: Approach, { x, z }: Point): void {
     approach.destination = { x, z };
-    this.predictor.walkTo(approach.destination, { within: approach.within, act: () => this.arriveAt(approach) });
+    const ready = approach.ready === undefined ? {} : { ready: approach.ready, towardId: approach.entityId };
+    this.predictor.walkTo(approach.destination, { within: approach.within, act: () => this.arriveAt(approach), ...ready });
   }
 
   /**
@@ -954,7 +1009,7 @@ export class GameplaySession {
    * and a nightmare driven off stops the walk where the player stands. The approach's own walk ending
    * of itself in that step (`walkedOwn`) ends the following too. It first acts where the walk ended
    * within the act's range, as a walk round a counter does, unless a door's answer is pending
-   * (`doorPending`). Another walk ending never acts for it.
+   * (`doorPending`), and only where it is ready. Another walk ending never acts for it.
    */
   private followApproach(walkedOwn: boolean): void {
     const approach = this.approach;
@@ -1010,9 +1065,9 @@ export class GameplaySession {
 
   /**
    * A press on a place to sit. The player's own place does nothing, and so does any place while they
-   * cannot act, during a leap, or while a door's answer is pending. A place another body holds, or one
-   * whose every entry passes a place another body holds, is refused where the player stands: the walk
-   * under way stops, and the place shows it is taken. Seated on another place of the same seat, the
+   * cannot act, during a leap, while a door's answer is pending, or while they drag a body. A place
+   * another body holds, or one whose every entry passes a place another body holds, is refused where
+   * the player stands: the walk under way stops, and the place shows it is taken. Seated on another place of the same seat, the
    * player slides to it. Drawn standing within `SEAT_TOLERANCE` of an entry that reaches the place,
    * they sit at once. Otherwise they walk onto the entry that reaches it with the shortest path, the
    * press ring under the place, and sit once they arrive standing there. Where no path reaches an
@@ -1022,7 +1077,7 @@ export class GameplaySession {
   pressSeat(ref: SeatRef): void {
     const self = this.self;
     const seat = this.seatOf(ref);
-    if (self === undefined || seat === undefined || !this.acting || this.leaping || this.predictor.doorPending) return;
+    if (self === undefined || seat === undefined || !this.acting || this.leaping || this.predictor.doorPending || this.holding) return;
     this.seatInFlight = undefined;
     const sitting = self.posture?.seat;
     if (sameSeat(sitting, ref)) return;
@@ -1127,10 +1182,10 @@ export class GameplaySession {
     return { ref, passes: entry?.passes ?? [] };
   }
 
-  /** Acts on a carrier the player stands at, from where they stand, and opens its panel when it has one. */
+  /** Acts on a carrier the player stands at, from where they stand, and opens its panel when it has one. Nothing while they drag a body. */
   private interact(carrierId: string): void {
     const carrier = this.carrierOf(carrierId);
-    if (carrier === undefined || this.predictor.doorPending) return;
+    if (carrier === undefined || this.predictor.doorPending || this.holding) return;
     this.predictor.flush();
     this.send({ tag: 'interact', payload: { carrierId } });
     if (this.hasPanel(carrier)) this.openServicePanel(carrier);
@@ -1264,11 +1319,11 @@ export class GameplaySession {
 
   /**
    * A press on a drop, the player's own or one lying for anyone: they walk into pickup reach of it,
-   * which may be short of where it lies, and pick it up as they arrive.
+   * which may be short of where it lies, and pick it up as they arrive. Nothing while they drag a body.
    */
   pressLoot(lootId: string): void {
     const loot = this.loot.get(lootId);
-    if (loot === undefined || !this.acting) return;
+    if (loot === undefined || !this.acting || this.holding) return;
     this.seatInFlight = undefined;
     this.walkToAct({ x: loot.x, z: loot.z }, { within: PICKUP_REACH, act: () => this.pickUp(lootId) });
   }
@@ -1276,7 +1331,7 @@ export class GameplaySession {
   /** Asks for a drop still lying there. A full bag, which the server would refuse an item for, is said in chat and over the drop instead, and the drop stays. */
   private pickUp(lootId: string): void {
     const loot = this.loot.get(lootId);
-    if (loot === undefined) return;
+    if (loot === undefined || this.holding) return;
     if (loot.contents.kind === 'item' && !bagHasRoom(this.inventory)) {
       this.controller.appendChat({ kind: 'bagFull' });
       this.controller.renderSurface.showRefusal({ kind: 'bagFull', lootId });
@@ -1420,12 +1475,12 @@ export class GameplaySession {
    * movement, so the report carries the facing the pose is asked at. Where the body fits no way,
    * nothing is sent and no pace is spent, and the player is told so over their head. A wave and a cheer
    * only send the report the heartbeat holds back, so the walk goes on. Nothing is sent while a door's
-   * answer is pending, nor a pose during a leap.
+   * answer is pending or the player drags a body, nor a pose during a leap.
    */
   emote(emoteId: Emote): boolean {
     const pose = EMOTE_POSES[emoteId];
     const self = this.self;
-    if (!this.acting || self === undefined || this.predictor.doorPending || (pose !== undefined && this.leaping)) return true;
+    if (!this.acting || self === undefined || this.predictor.doorPending || this.holding || (pose !== undefined && this.leaping)) return true;
     const facing = pose === undefined ? self.facing : this.roomToPose(pose, self);
     if (facing === undefined) {
       this.refusePose(self);
@@ -1495,6 +1550,137 @@ export class GameplaySession {
     this.send({ tag: 'sheathe', payload: {} });
   }
 
+  /** Whether the player drags a body, as the server last said. */
+  get holding(): boolean {
+    const selfId = this.controller.selfId;
+    return selfId !== undefined && [...this.heldBy.values()].includes(selfId);
+  }
+
+  /** Whether a swap's or a push's draw still holds the player's own body off where it stands. */
+  private get drawnMoving(): boolean {
+    const selfId = this.controller.selfId;
+    return selfId !== undefined && this.controller.renderSurface.drawnMoving(selfId);
+  }
+
+  /**
+   * What each move on the target shows now: why the server would not make it, by the `moveRefusal` rule
+   * it judges with, and its cooldown, judged over one reading of the bodies.
+   */
+  moveStates(): Record<MoveKind, MoveSpokeState> {
+    const state = this.moveStateNow();
+    return { swap: this.spokeState(state, 'swap'), push: this.spokeState(state, 'push'), drag: this.spokeState(state, 'drag') };
+  }
+
+  private spokeState(state: MoveState | undefined, kind: MoveKind): MoveSpokeState {
+    const readyAtMs = kind === 'drag' ? undefined : this.moveReadyAt[kind];
+    return {
+      refusal: state === undefined ? 'target' : moveRefusal(state, kind),
+      readyAtMs: readyAtMs !== undefined && readyAtMs > this.now() ? readyAtMs : undefined,
+    };
+  }
+
+  /**
+   * Swaps places with, pushes, or takes hold of the dreamer targeted, where the server would by the
+   * `moveRefusal` rule it judges with. Nothing while the player cannot act or a door's answer is
+   * pending, nor a drag during a leap or while a leap's answer is pending, and nothing on any refusal
+   * but the target standing out of reach. Out of reach, the player walks up to them and makes the
+   * move on arriving, while they are still the target, once in reach with no wall between. A push
+   * with no room for the body to go says so over it and sends nothing. The report the heartbeat holds
+   * back goes first, since the server judges the move where the player stands.
+   */
+  moveOn(kind: MoveKind): void {
+    if (!this.acting || this.predictor.doorPending || (kind === 'drag' && (this.leaping || this.now() < this.awaitingLeapUntilMs))) return;
+    const state = this.moveStateNow();
+    const targetId = this.target;
+    const target = targetId === undefined ? undefined : this.controller.entities.get(targetId);
+    if (state === undefined || targetId === undefined || target === undefined) return;
+    const refusal = moveRefusal(state, kind);
+    if (refusal === 'reach') {
+      const act = (): void => {
+        if (this.target === targetId) this.moveOn(kind);
+      };
+      this.approachEntity(targetId, reachDistance(target.radius), act, undefined, () => this.moveReady(kind));
+      return;
+    }
+    if (refusal !== undefined) return;
+    if (kind === 'push' && this.pushLandingOf(target) === undefined) {
+      this.controller.renderSurface.showRefusal({ kind: 'noRoom', entityId: targetId });
+      this.onInterfaceSound?.('ui-error');
+      return;
+    }
+    this.predictor.flush();
+    this.send(moveRequest(kind, targetId));
+  }
+
+  /** Whether the target stands where the move reaches them: in touch, with no wall between. */
+  private moveReady(kind: MoveKind): boolean {
+    const state = this.moveStateNow();
+    const refusal = state === undefined ? undefined : moveRefusal(state, kind);
+    return refusal !== 'reach' && refusal !== 'wall';
+  }
+
+  /** What `moveRefusal` judges a move on the target by, as the client draws the bodies; `undefined` before the player's own body is known. */
+  private moveStateNow(): MoveState | undefined {
+    const self = this.self;
+    if (self === undefined) return undefined;
+    const target = this.target === undefined ? undefined : this.controller.entities.get(this.target);
+    const holders = new Set(this.heldBy.values());
+    const collision = this.controller.world?.collision;
+    const { npcs } = entityBlockers(this.controller.entities.values(), self);
+    return {
+      mover: { id: self.id, ...self.position, pose: self.posture?.pose, fallen: this.fallen, holding: holders.has(self.id) },
+      now: this.now(),
+      readyAt: this.moveReadyAt,
+      target:
+        target === undefined
+          ? undefined
+          : {
+              id: target.id,
+              kind: target.kind === 'peer' ? 'player' : target.kind,
+              ...target.position,
+              radius: target.radius,
+              fallen: target.condition === 'fallen',
+              seated: target.posture?.pose === 'seated',
+              held: this.heldBy.has(target.id),
+              holding: holders.has(target.id),
+            },
+      clearLine: (from, to) => collision !== undefined && isLegalMove(collision, from, to, SOMNIO_CONSTANTS.playerRadius, npcs),
+    };
+  }
+
+  /**
+   * Where a push from where the player stands would move the target, as the server lands it
+   * (`pushLanding`): away from the player, or the way they face where the two stand on one point,
+   * clear of every other dreamer and nightmare where the client draws them.
+   */
+  private pushLandingOf(target: ClientEntity): Point | undefined {
+    const self = this.self;
+    const world = this.controller.world;
+    if (self === undefined || world === undefined) return undefined;
+    const { npcs } = entityBlockers(this.controller.entities.values(), self);
+    const bodies = [...this.controller.entities.values()].flatMap((entity) =>
+      entity.id === self.id || entity.id === target.id || entity.kind === 'npc' || drivenOff(entity) ? [] : [{ ...entity.position, radius: entity.radius }],
+    );
+    return pushLanding(world.collision, npcs, bodies, self.position, target.position, self.facing);
+  }
+
+  /**
+   * Lets go of the body the player drags, whatever they target. It is no move, so nothing judges it.
+   * Unlike `letGo`, which lets go of a press, it is asked for only by the player's own choice.
+   */
+  releaseHold(): void {
+    if (this.holding) this.send({ tag: 'drag', payload: { on: false } });
+  }
+
+  /** Forgets each hold neither of whose ends is in view, of which the server tells no more. */
+  private forgetHoldsOutOfView(): void {
+    for (const [heldId, holderId] of this.heldBy) {
+      if (this.controller.entities.has(heldId) || this.controller.entities.has(holderId)) continue;
+      this.heldBy.delete(heldId);
+      this.controller.renderSurface.showHold(heldId, undefined);
+    }
+  }
+
   /**
    * Holds the player's facing as it is, whatever the cursor or the target, so an emote chosen now
    * plays the way they face; `false` lets it follow them again.
@@ -1509,9 +1695,9 @@ export class GameplaySession {
     this.onStateChanged?.();
   }
 
-  /** Whether an effect the player holds keeps them from running, whatever Run says. */
+  /** Whether an effect the player holds, or a body they drag, keeps them from running, whatever Run says. */
   get runHeldOff(): boolean {
-    return gaitAllowed('run', this.ownEffects) !== 'run';
+    return gaitAllowed('run', this.ownEffects, this.holding) !== 'run';
   }
 
   private get ownEffects(): EffectId[] {
@@ -1566,6 +1752,12 @@ export class GameplaySession {
   /** The raise under way on the fallen dreamer, as its last snapshot states it. */
   raiseOf(entityId: string | undefined): ClientRaise | undefined {
     return entityId === undefined ? undefined : this.raises.get(entityId);
+  }
+
+  /** The name of who holds the fallen dreamer on a rope, while the holder is in view. */
+  holderOf(entityId: string | undefined): string | undefined {
+    const holderId = entityId === undefined ? undefined : this.heldBy.get(entityId);
+    return holderId === undefined ? undefined : this.controller.entities.get(holderId)?.name;
   }
 
   /** Keeps a raise as its snapshots state it, until it is done or breaks. */
@@ -1674,6 +1866,7 @@ export class GameplaySession {
     const target = this.target === undefined ? undefined : this.controller.entities.get(this.target);
     const state = {
       channelling: this.channels.has(self.id),
+      dragging: this.holding,
       caster: abilityBody(self, self.position),
       ranks: this.lucidity.ranks,
       hands: this.inventory.equipped,
@@ -1706,13 +1899,16 @@ export class GameplaySession {
     this.cooldowns = { ...this.cooldowns, global: { startedAtMs: now, endsAtMs: now + GLOBAL_COOLDOWN_SECONDS * 1000, global: true } };
     this.awaitingUseUntilMs = now + ABILITY_ANSWER_TIMEOUT_MS;
     if (channels) this.awaitingChannelUntilMs = this.awaitingUseUntilMs;
+    if (ability(abilityId).does.kind === 'leap') this.awaitingLeapUntilMs = this.awaitingUseUntilMs;
     this.onStateChanged?.();
   }
 
   /** The player's own leap, once the server has taken it: toward its recipient where the client draws it now. */
   private leapOnAnswer(abilityId: AbilityId, targetId: string | undefined): void {
     const { does, range } = ability(abilityId);
-    if (does.kind !== 'leap' || targetId === undefined) return;
+    if (does.kind !== 'leap') return;
+    this.awaitingLeapUntilMs = 0;
+    if (targetId === undefined) return;
     const recipient = this.controller.entities.get(targetId);
     if (recipient !== undefined) this.predictor.leapAt(abilityBody(recipient, recipient.position), range, does.metresPerSecond);
   }
@@ -1904,7 +2100,9 @@ export class GameplaySession {
    * **UTF-8 bytes**, not code units: the server rejects on byte length, so a string of 200 emoji
    * passes a `.length <= 256` check and is then refused. An unknown command sends nothing and is answered in chat.
    *
-   * An emote command emotes, `/stand` stands the player up, and `/emotes` lists the emotes in chat.
+   * An emote command emotes, and a move command moves the dreamer targeted, though `/drag` lets go
+   * instead while the player drags a body. `/stand` stands the player up, and `/emotes` lists the
+   * emotes in chat.
    *
    * A line past `SPEECH_PACE` is not sent either, an emote's included: chat says
    * the player speaks too fast, and `false` tells the field to keep the line. Every other line is
@@ -1928,6 +2126,11 @@ export class GameplaySession {
       return true;
     }
     if ('emote' in input) return this.emote(input.emote);
+    if ('move' in input) {
+      if (input.move === 'drag' && this.holding) this.releaseHold();
+      else this.moveOn(input.move);
+      return true;
+    }
     if (!this.speechPace.spend(this.now())) {
       this.controller.appendChat({ kind: 'speakingTooFast' });
       return false;
@@ -1983,15 +2186,14 @@ export class GameplaySession {
    * Throws an item the player carries or wears to the ground: toward `toward`, else the way they
    * face. They face the throw until the next tick's facing rule turns them. The held-back report goes
    * first, since the server throws from where it judges they stand. A fallen player throws
-   * nothing. A worn item leaves its slot as it goes, so a full bag does not keep it.
+   * nothing, and neither does one who drags a body. A worn item leaves its slot as it goes, so a
+   * full bag does not keep it.
    */
   dropItem(itemId: string, toward?: Point): void {
     const self = this.self;
-    if (this.controller.connectionState !== 'attached' || this.fallen || self === undefined || this.predictor.doorPending) return;
+    if (this.controller.connectionState !== 'attached' || this.fallen || this.holding || self === undefined || this.predictor.doorPending) return;
     if (droppableItem(this.inventory, itemId) === undefined) return;
-    if (toward !== undefined && (toward.x !== self.position.x || toward.z !== self.position.z)) {
-      self.facing = headingFromVector(toward.x - self.position.x, toward.z - self.position.z);
-    }
+    if (toward !== undefined) self.facing = facingToward(self.position, toward, self.facing);
     this.predictor.flush();
     this.send({ tag: 'dropItem', payload: { itemId, heading: self.facing } });
   }
@@ -2213,6 +2415,15 @@ export class GameplaySession {
       case 'emoted':
         this.handleEmoted(message.payload);
         return;
+      case 'moved':
+        this.handleMoved(message.payload);
+        return;
+      case 'held':
+        this.handleHeld(message.payload);
+        return;
+      case 'placed':
+        this.handlePlaced(message.payload);
+        return;
       case 'vitals': {
         const { entityId, health } = message.payload;
         if (entityId !== this.target) return;
@@ -2247,6 +2458,7 @@ export class GameplaySession {
       }
       case 'cooldowns':
         this.cooldowns = this.cooldownsFrom(message.payload);
+        this.moveReadyAt = movesReadyAt(message.payload.moves, this.now());
         this.awaitingUseUntilMs = 0;
         this.awaitingChannelUntilMs = 0;
         this.onStateChanged?.();
@@ -2472,14 +2684,15 @@ export class GameplaySession {
    * found from. Leaving the seat, they stand on the entry the frame's `exit` names, whichever their
    * `stand` named. A walk under way goes on from where they now stand (`GameplayPredictor.place`). A
    * frame for the seat the client already shows them on, as after their own `entity` frame showed it,
-   * moves them nowhere, but its revision and its entry still count.
+   * moves them nowhere, but its revision and its entry still count. Nor does a fall's: its lethal
+   * `correction` already laid them back from the exit to where their body lies.
    */
   private settleSeat(was: SeatRef | undefined, now: SeatRef | undefined, { exit, entry, placementRevision }: SeatMove): void {
     if (placementRevision === undefined) return;
     this.predictor.adoptPlacement(placementRevision);
     const seat = this.seatOf(now);
     this.seatEntry = entry === undefined ? undefined : seat?.entries[entry]?.point;
-    if (sameSeat(was, now)) return;
+    if (sameSeat(was, now) || this.fallen) return;
     if (now !== undefined) {
       if (seat === undefined) return;
       this.predictor.place(seat.point);
@@ -2488,6 +2701,70 @@ export class GameplaySession {
     }
     const stoodOnto = exit === undefined ? undefined : this.seatOf(was)?.entries[exit];
     if (stoodOnto !== undefined) this.predictor.place(stoodOnto.point);
+  }
+
+  /**
+   * One dreamer moved another at once, the scene drawing it from where the two are drawn to where the
+   * server put them. The player's own move starts its cooldown, and the dreamer moved is told who did it.
+   */
+  private handleMoved({ move, actorId, targetId, actorTo, targetTo }: MovedMessage): void {
+    this.controller.renderSurface.showMove(move, actorId, targetId, actorTo, targetTo);
+    const selfId = this.controller.selfId;
+    // Each other body moved stands at its landing at once, where it blocks, however late the
+    // `moves` that says so comes. A swapped one faces the other as the server turned them.
+    // Meanwhile the scene's draw holds where it is seen, and under reduced motion there is none.
+    for (const [id, to, other] of [
+      [targetId, targetTo, actorTo],
+      [actorId, actorTo, targetTo],
+    ] as const) {
+      const entity = this.controller.entities.get(id);
+      if (to === undefined || id === selfId || entity === undefined) continue;
+      this.interpolation.place(id, to, this.now());
+      if (move === 'swap' && other !== undefined) this.controller.entities.set(id, { ...entity, facing: facingToward(to, other, entity.facing) });
+    }
+    if (actorId === selfId) {
+      this.moveReadyAt = { ...this.moveReadyAt, [move]: this.now() + MOVE_COOLDOWN_SECONDS[move] * 1000 };
+      this.onStateChanged?.();
+    }
+    if (targetId === selfId) this.controller.appendChat({ kind: 'movedYou', name: this.controller.entities.get(actorId)?.name ?? '', move });
+  }
+
+  /**
+   * Who holds a fallen dreamer on a rope, or that they let go. The player's own hold ends a leap under
+   * way and closes a carrier's panel, since the server takes no trade from a dragger. A dreamer is
+   * told who took hold of them as the hold begins, never as it is told again.
+   */
+  private handleHeld({ targetId, holderId, taken }: HeldMessage): void {
+    if (holderId === undefined) this.heldBy.delete(targetId);
+    else this.heldBy.set(targetId, holderId);
+    this.controller.renderSurface.showHold(targetId, holderId, taken === true);
+    const selfId = this.controller.selfId;
+    if (holderId !== undefined && holderId === selfId) {
+      if (this.leaping) this.predictor.stop();
+      this.closeServicePanel();
+      // The body taken in hand is let go as the target, so the gaze lock does not turn the dragger back to
+      // it, unless slot 1 is on at it, a Healer raising it, whose raise goes on.
+      if (this.target === targetId && !this.engaged) this.clearTarget();
+    }
+    if (taken === true && holderId !== undefined && targetId === selfId)
+      this.controller.appendChat({ kind: 'heldYou', name: this.controller.entities.get(holderId)?.name ?? '' });
+    this.onStateChanged?.();
+  }
+
+  /**
+   * The server moved the player, by a swap, a push, or a drag. They take its placement revision, so
+   * the next report is judged from there, and face the way it says. Standing, they stand where it put
+   * them, and the walk under way ends, since it set out from where they no longer stand. Fallen, they
+   * lie there, drawn easing over from where they lay.
+   */
+  private handlePlaced({ x, z, facing, placementRevision }: PlacedMessage): void {
+    this.predictor.adoptPlacement(placementRevision);
+    const selfId = this.controller.selfId;
+    if (this.fallen && selfId !== undefined) {
+      this.controller.renderSurface.easeFromDrawn(selfId);
+      this.predictor.place({ x, z });
+    } else this.predictor.correct({ x, z });
+    this.face(heading(facing));
   }
 
   /** Turns the player's own body on the spot, for the next report to carry. */
@@ -2587,6 +2864,18 @@ export class GameplaySession {
 function emoteTarget({ kind, name, trait }: EmoteTargetMessage): EmoteTarget {
   if (kind !== 'monster') return { name };
   return { nightmare: name, ...(trait !== undefined && isEliteTraitId(trait) ? { trait } : {}) };
+}
+
+/** The request that makes a move on `targetId`. */
+function moveRequest(kind: MoveKind, targetId: string): SomnioMessage {
+  switch (kind) {
+    case 'swap':
+      return { tag: 'swap', payload: { targetId } };
+    case 'push':
+      return { tag: 'push', payload: { targetId } };
+    case 'drag':
+      return { tag: 'drag', payload: { on: true, targetId } };
+  }
 }
 
 /** Whether a place another body just took is the place the player is on their way to sit on, or one their walk to it passes. */

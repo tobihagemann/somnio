@@ -21,6 +21,7 @@ import { clientEntity, enterSpaceFrame, entityFrame, makeDoor, sectorFrame } fro
 import {
   NO_STATS,
   PICKUP_REACH,
+  PUSH_COOLDOWN_SECONDS,
   QUEST_OFFER_SECONDS,
   SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
@@ -38,7 +39,7 @@ import {
   sameSeat,
   seatOf,
 } from '@somnio/core';
-import type { CueId, ModelRegistry, PlacedSeat, Point, QuestMarker } from '@somnio/core';
+import type { CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Posture, RaisingState, SomnioMessage } from '@somnio/protocol';
 
@@ -105,6 +106,10 @@ interface Rig {
   drawnPosed: boolean;
   /** Whether the scene says the player's own body plays a wave or a cheer. */
   drawnGesturing: boolean;
+  /** Whether the scene says it still draws the player's own body swapped or pushed. */
+  drawnMoving: boolean;
+  /** Every `showMove` and `easeFromDrawn` call, by name. */
+  moveDraws: unknown[][];
   /** What the scene answers a bubble with: whether it pinned it at the edge. */
   pinsBubbles: boolean;
   /** The clock remote reports are stamped with. */
@@ -125,6 +130,7 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
   const questMarkers: Rig['questMarkers'] = [];
   const bubbles: Rig['bubbles'] = [];
   const pressMarks: Rig['pressMarks'] = [];
+  const moveDraws: Rig['moveDraws'] = [];
 
   const controller = new ConnectionController({
     transport: new GameplayTransport(factory),
@@ -154,6 +160,9 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
       showEmote: (...emote) => shown.push(['showEmote', ...emote]),
       drawnPosed: (id) => id === 'self' && rig.drawnPosed,
       gesturing: (id) => id === 'self' && rig.drawnGesturing,
+      drawnMoving: (id) => id === 'self' && rig.drawnMoving,
+      showMove: (...move) => moveDraws.push(['showMove', ...move]),
+      easeFromDrawn: (...ease) => moveDraws.push(['easeFromDrawn', ...ease]),
       updateCondition: (...condition) => shown.push(['updateCondition', ...condition]),
       showPressMarker: (point) => pressMarks.push(['show', point]),
       liftPressMarker: () => pressMarks.push(['lift']),
@@ -177,8 +186,10 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
     questMarkers,
     bubbles,
     pressMarks,
+    moveDraws,
     drawnPosed: false,
     drawnGesturing: false,
+    drawnMoving: false,
     pinsBubbles: false,
     now: 0,
     wallNow: 0,
@@ -4820,6 +4831,17 @@ describe('the chat input', () => {
   it.each(['/emotes', '/gesten'])('reads %j as the list of emotes', (input) => {
     expect(parseChatInput(input)).toEqual({ listEmotes: true });
   });
+
+  it.each([
+    ['/swap', 'swap'],
+    ['/tauschen', 'swap'],
+    ['/push', 'push'],
+    ['/Schubsen', 'push'],
+    ['/drag', 'drag'],
+    ['/ziehen her', 'drag'],
+  ] as const)('reads %j as the move %s on the target, whatever follows it', (input, move) => {
+    expect(parseChatInput(input)).toEqual({ move });
+  });
 });
 
 describe('emotes, sheathing, and seats', () => {
@@ -5745,6 +5767,25 @@ describe('emotes, sheathing, and seats', () => {
       expect(new Set(revisions(rig))).toEqual(new Set([2]));
     });
 
+    it('leaves a player felled off their seat where the lethal correction laid them, judged from the revision of the exit once raised', () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair);
+      const exit = chair.entries[0]!.point;
+      const away = Math.hypot(exit.x - chair.point.x, exit.z - chair.point.z);
+      // Laid back from the exit, away from the chair, where their body lies.
+      const lies = { x: exit.x + ((exit.x - chair.point.x) / away) * 0.35, z: exit.z + ((exit.z - chair.point.z) / away) * 0.35 };
+      rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } });
+      rig.controller.dispatch({ tag: 'correction', payload: lies });
+      pose(rig, 'self', {}, 0);
+      expect(at(rig)).toEqual(lies);
+
+      rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'hale' } });
+      rig.sent.length = 0;
+      tapGround(rig, { x: lies.x, z: lies.z + 1 });
+      ticks(rig, 0, 600);
+      expect(new Set(revisions(rig))).toEqual(new Set([2]));
+    });
+
     it('slides the player to the free other place of their bench without standing or walking, and up off its own end', () => {
       const { rig, bench } = meadowOfSeats();
       const [west, east] = bench;
@@ -5984,6 +6025,522 @@ describe('emotes, sheathing, and seats', () => {
       ticks(corrected.rig, 150, 1000);
       pose(corrected.rig, 'bren', { pose: 'seated', seat: corrected.chair.ref });
       expect(seatTaken(corrected.rig)).toEqual([]);
+    });
+  });
+});
+
+describe('moving another dreamer', () => {
+  const MIRA = 'mira';
+  const MERCUS = 'npc:Meadow/mercus';
+  const requests = (rig: Rig): SomnioMessage[] => rig.sent.filter(({ tag }) => tag === 'swap' || tag === 'push' || tag === 'drag');
+  const at = (rig: Rig): Point => rig.controller.entities.get('self')!.position;
+  const held = (targetId: string, holderId?: string, taken?: true): SomnioMessage => ({
+    tag: 'held',
+    payload: { targetId, ...(holderId === undefined ? {} : { holderId }), ...(taken === undefined ? {} : { taken }) },
+  });
+  /** The dreamer lying fallen where they are, Mira unless said. */
+  const fell = (rig: Rig, entityId = MIRA): void => rig.controller.dispatch({ tag: 'condition', payload: { entityId, condition: 'fallen' } });
+
+  /** A player at (10, 10) with full pools in a meadow with `sector` in it, and Mira standing at `mira`, a step east unless said. */
+  function besideMira(mira: Point = { x: 10.7, z: 10 }, sector: Partial<Sector> = {}, registry?: ModelRegistry): Rig {
+    const rig = makeRig(registry === undefined ? {} : { registry });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, sector)));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: MIRA, kind: 'player', name: 'Mira', ...mira }));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    return rig;
+  }
+
+  it('hands a `moved` frame to the scene with the points it names', () => {
+    const rig = besideMira();
+    const swap = { move: 'swap', actorId: 'self', targetId: MIRA, actorTo: { x: 10.7, z: 10 }, targetTo: { x: 10, z: 10 } } as const;
+    rig.controller.dispatch({ tag: 'moved', payload: swap });
+    expect(rig.moveDraws).toEqual([['showMove', 'swap', 'self', MIRA, swap.actorTo, swap.targetTo]]);
+  });
+
+  it.each([
+    ['under reduced motion or in a stalled tab, where the scene draws nothing', false],
+    ['whose draw ends before the `moves` that says so comes', true],
+  ] as const)('stands another body moved at its landing at once, %s', (_label, drawn) => {
+    const rig = besideMira();
+    rig.now = 1000;
+    rig.controller.dispatch({ tag: 'moved', payload: { move: 'push', actorId: 'self', targetId: MIRA, targetTo: { x: 11.7, z: 10 } } });
+    expect(rig.moveDraws).toHaveLength(1);
+    rig.session.runTick(1000);
+    expect(rig.controller.entities.get(MIRA)!.position).toEqual({ x: 11.7, z: 10 });
+    // A push's draw ends 0.4 s in; past it, with no batch yet, the body still stands at its landing.
+    if (drawn) {
+      rig.session.runTick(1450);
+      expect(rig.controller.entities.get(MIRA)!.position).toEqual({ x: 11.7, z: 10 });
+    }
+    // The batch that carries the landing, arriving late, moves the body no further as it glides.
+    const arrives = drawn ? 1500 : 1050;
+    rig.now = arrives;
+    rig.controller.dispatch({ tag: 'moves', payload: { moves: [{ id: MIRA, x: 11.7, z: 10, facing: 90, gait: 'walk' }] } });
+    for (const time of [arrives, arrives + (REMOTE_INTERPOLATION_SECONDS * 1000) / 2, arrives + REMOTE_INTERPOLATION_SECONDS * 1000]) {
+      rig.session.runTick(time);
+      expect(rig.controller.entities.get(MIRA)!.position).toEqual({ x: 11.7, z: 10 });
+    }
+  });
+
+  it('stands two other dreamers who swap at their landings at once, facing each other', () => {
+    const rig = besideMira();
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 11.4, z: 10 }));
+    rig.now = 1000;
+    rig.controller.dispatch({
+      tag: 'moved',
+      payload: { move: 'swap', actorId: MIRA, targetId: 'bren', actorTo: { x: 11.4, z: 10 }, targetTo: { x: 10.7, z: 10 } },
+    });
+    rig.session.runTick(1000);
+    const [mira, bren] = [rig.controller.entities.get(MIRA)!, rig.controller.entities.get('bren')!];
+    expect([mira.position, mira.facing]).toEqual([{ x: 11.4, z: 10 }, 270]);
+    expect([bren.position, bren.facing]).toEqual([{ x: 10.7, z: 10 }, 90]);
+  });
+
+  it("eases a fallen player's own body over from where it was drawn as `placed` moves them, and places a standing one", () => {
+    const rig = besideMira();
+    rig.controller.dispatch({ tag: 'placed', payload: { x: 10.2, z: 10, facing: 90, placementRevision: 1 } });
+    expect(rig.moveDraws).toEqual([]);
+    expect(at(rig)).toEqual({ x: 10.2, z: 10 });
+
+    fell(rig, 'self');
+    rig.controller.dispatch({ tag: 'placed', payload: { x: 9.6, z: 10, facing: 270, placementRevision: 2 } });
+    expect(rig.moveDraws).toEqual([['easeFromDrawn', 'self']]);
+  });
+
+  it("holds the player's walk standing while the scene draws their body swapped or pushed", () => {
+    const rig = besideMira();
+    rig.drawnMoving = true;
+    tapGround(rig, { x: 10, z: 6 });
+    tickUntil(rig, 0, 500, () => false);
+    expect(at(rig)).toEqual({ x: 10, z: 10 });
+
+    rig.drawnMoving = false;
+    tickUntil(rig, 550, 1000, () => false);
+    expect(at(rig).z).toBeLessThan(10);
+  });
+
+  it('swaps places with and pushes a dreamer in touch at once, from a spoke or a command, naming them', () => {
+    const rig = besideMira();
+    rig.session.select(MIRA);
+
+    rig.session.moveOn('swap');
+    expect(rig.session.submitChat('/push')).toBe(true);
+
+    expect(requests(rig)).toEqual([
+      { tag: 'swap', payload: { targetId: MIRA } },
+      { tag: 'push', payload: { targetId: MIRA } },
+    ]);
+  });
+
+  it('walks up to a dreamer out of touch and swaps on arriving', () => {
+    const rig = besideMira({ x: 13, z: 10 });
+    rig.session.select(MIRA);
+
+    rig.session.moveOn('swap');
+    expect(requests(rig)).toEqual([]);
+    tickUntil(rig, 0, 5000, () => requests(rig).length > 0);
+
+    expect(requests(rig)).toEqual([{ tag: 'swap', payload: { targetId: MIRA } }]);
+    expect(distance(at(rig), { x: 13, z: 10 })).toBeLessThanOrEqual(reachDistance(0.3));
+  });
+
+  it('sends nothing on arriving once the target changed', () => {
+    const rig = besideMira({ x: 13, z: 10 });
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 4, z: 10 }));
+    rig.session.select(MIRA);
+    rig.session.moveOn('swap');
+    tickUntil(rig, 0, 200, () => false);
+
+    rig.session.select('bren');
+    tickUntil(rig, 250, 5000, () => false);
+
+    expect(requests(rig)).toEqual([]);
+  });
+
+  it('rounds a thin wall to a dreamer just past it, and swaps once, from the clear side', () => {
+    const rig = besideMira({ x: 10.8, z: 10 }, { blockers: [{ id: 'wall', x: 10.35, z: 8, width: 0.1, depth: 4 }] });
+    rig.controller.dispatch(entityFrame({ x: 9, z: 10 }));
+    rig.session.select(MIRA);
+
+    rig.session.moveOn('swap');
+    const sent = tickUntil(rig, 0, 10_000, () => requests(rig).length > 0);
+    tickUntil(rig, sent + 50, sent + 1000, () => false);
+
+    expect(requests(rig)).toEqual([{ tag: 'swap', payload: { targetId: MIRA } }]);
+    expect(at(rig).x).toBeGreaterThan(10.45);
+  });
+
+  it('shows "No room here" over a dreamer a push has no room to move, and sends nothing, where open ground takes the push', () => {
+    const cues: CueId[] = [];
+    const walled = besideMira({ x: 10.6, z: 10 }, { blockers: [{ id: 'wall', x: 10.92, z: 8, width: 0.5, depth: 4 }] });
+    walled.session.onInterfaceSound = (cue) => cues.push(cue);
+    const open = besideMira({ x: 10.6, z: 10 });
+    for (const rig of [walled, open]) {
+      rig.session.select(MIRA);
+      rig.session.moveOn('push');
+    }
+
+    expect(requests(walled)).toEqual([]);
+    expect(walled.shown).toContainEqual(['showRefusal', { kind: 'noRoom', entityId: MIRA }]);
+    expect(cues).toEqual(['ui-error']);
+    expect(requests(open)).toEqual([{ tag: 'push', payload: { targetId: MIRA } }]);
+  });
+
+  it("greys a move by the cooldown the server gives, in a new space too, and restarts it by the player's own move", () => {
+    const rig = besideMira();
+    rig.session.select(MIRA);
+    rig.now = 1000;
+    rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [], moves: { swapSeconds: 4 } } });
+    expect(rig.session.moveStates().swap).toEqual({ refusal: 'cooldown', readyAtMs: 5000 });
+    expect(rig.session.moveStates().push).toEqual({ refusal: undefined, readyAtMs: undefined });
+
+    // Through a door, the join tells of the cooldown again.
+    rig.controller.dispatch(enterSpaceFrame('hall'));
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: MIRA, kind: 'player', name: 'Mira', x: 10.7, z: 10 }));
+    rig.session.select(MIRA);
+    rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [], moves: { swapSeconds: 3 } } });
+    expect(rig.session.moveStates().swap).toEqual({ refusal: 'cooldown', readyAtMs: 4000 });
+    rig.session.moveOn('swap');
+    expect(requests(rig)).toEqual([]);
+
+    rig.now = 2000;
+    rig.controller.dispatch({ tag: 'moved', payload: { move: 'push', actorId: 'self', targetId: MIRA, targetTo: { x: 11.7, z: 10 } } });
+    expect(rig.session.moveStates().push).toEqual({ refusal: 'cooldown', readyAtMs: 2000 + PUSH_COOLDOWN_SECONDS * 1000 });
+    rig.controller.dispatch({
+      tag: 'moved',
+      payload: { move: 'swap', actorId: MIRA, targetId: 'self', actorTo: { x: 10, z: 10 }, targetTo: { x: 10.7, z: 10 } },
+    });
+    expect(rig.session.moveStates().swap.readyAtMs).toBe(4000);
+
+    rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [] } });
+    expect([rig.session.moveStates().swap, rig.session.moveStates().push]).toEqual([
+      { refusal: undefined, readyAtMs: undefined },
+      { refusal: undefined, readyAtMs: undefined },
+    ]);
+  });
+
+  it('greys Drag on a dreamer standing and Swap and Push on one lying fallen, whom Drag takes hold of', () => {
+    const rig = besideMira();
+    rig.session.select(MIRA);
+    expect(rig.session.moveStates().drag.refusal).toBe('targetStanding');
+
+    fell(rig);
+
+    expect([rig.session.moveStates().swap.refusal, rig.session.moveStates().push.refusal]).toEqual(['targetFallen', 'targetFallen']);
+    rig.session.moveOn('push');
+    expect(requests(rig)).toEqual([]);
+    rig.session.moveOn('drag');
+    expect(requests(rig)).toEqual([{ tag: 'drag', payload: { on: true, targetId: MIRA } }]);
+  });
+
+  it('says in chat who swapped places with or pushed the player, and who took hold of them as the hold began, not as it is told again', () => {
+    const rig = besideMira();
+    const lines = (): unknown[] => rig.controller.chatHistory.filter(({ kind }) => kind === 'movedYou' || kind === 'heldYou');
+    rig.controller.dispatch({
+      tag: 'moved',
+      payload: { move: 'swap', actorId: MIRA, targetId: 'self', actorTo: { x: 10, z: 10 }, targetTo: { x: 10.7, z: 10 } },
+    });
+    rig.controller.dispatch({ tag: 'moved', payload: { move: 'push', actorId: MIRA, targetId: 'self', targetTo: { x: 9, z: 10 } } });
+    rig.controller.dispatch({ tag: 'moved', payload: { move: 'push', actorId: 'self', targetId: MIRA, targetTo: { x: 12, z: 10 } } });
+    fell(rig, 'self');
+    rig.controller.dispatch(held('self', MIRA, true));
+    rig.controller.dispatch(held('self', MIRA));
+
+    expect(lines()).toEqual([
+      { kind: 'movedYou', name: 'Mira', move: 'swap' },
+      { kind: 'movedYou', name: 'Mira', move: 'push' },
+      { kind: 'heldYou', name: 'Mira' },
+    ]);
+  });
+
+  it('has the scene throw the rope as a hold begins, and hang it at once as the hold is told again', () => {
+    const rig = besideMira();
+    fell(rig);
+    const holds: unknown[][] = [];
+    rig.controller.renderSurface.showHold = (...hold) => holds.push(hold);
+    rig.controller.dispatch(held(MIRA, 'self', true));
+    rig.controller.dispatch(held(MIRA, 'self'));
+    rig.controller.dispatch(held(MIRA));
+
+    expect(holds).toEqual([
+      [MIRA, 'self', true],
+      [MIRA, 'self', false],
+      [MIRA, undefined, false],
+    ]);
+  });
+
+  it('stands the player where a `placed` puts them, ending the walk under way, and reports from there under its revision', () => {
+    const rig = besideMira({ x: 4, z: 4 });
+    tapGround(rig, { x: 14, z: 10 });
+    tickUntil(rig, 0, 300, () => false);
+
+    rig.controller.dispatch({ tag: 'placed', payload: { x: 12, z: 12, facing: 90, placementRevision: 3 } });
+
+    expect(rig.session.predictor.walk).toBeUndefined();
+    expect(rig.controller.entities.get('self')).toMatchObject({ position: { x: 12, z: 12 }, facing: 90 });
+    tapGround(rig, { x: 12, z: 14 });
+    tickUntil(rig, 350, 1000, () => false);
+    expect(rig.sent.filter(({ tag }) => tag === 'move').at(-1)).toMatchObject({ payload: { placementRevision: 3 } });
+  });
+
+  it('lays a fallen player where a `placed` puts them, the drawn sectors following them', () => {
+    const rig = besideMira({ x: 4, z: 4 });
+    rig.controller.dispatch(sectorFrame(outdoorSector('East', { x: 20, z: 0 })));
+    rig.controller.dispatch(entityFrame({ x: 19.8, z: 10 }));
+    fell(rig, 'self');
+    expect(rig.controller.world?.predictedSector).toBe('Meadow');
+
+    rig.controller.dispatch({ tag: 'placed', payload: { x: 20.4, z: 10, facing: 270, placementRevision: 1 } });
+
+    expect(rig.controller.entities.get('self')).toMatchObject({ position: { x: 20.4, z: 10 }, facing: 270 });
+    expect(rig.controller.world?.predictedSector).toBe('East');
+  });
+
+  it('lets a dragged player raised where they lie walk off at once', () => {
+    const rig = besideMira({ x: 9.4, z: 10 });
+    fell(rig, 'self');
+    rig.controller.dispatch(held('self', MIRA, true));
+    rig.controller.dispatch({ tag: 'placed', payload: { x: 10.2, z: 10, facing: 270, placementRevision: 1 } });
+    rig.controller.dispatch({ tag: 'placed', payload: { x: 10.4, z: 10, facing: 270, placementRevision: 2 } });
+
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'failing' } });
+    rig.controller.dispatch(held('self'));
+    tapGround(rig, { x: 13, z: 10 });
+    tickUntil(rig, 0, 600, () => false);
+
+    expect(at(rig).x).toBeCloseTo(11.6, 6);
+    expect(rig.sent.filter(({ tag }) => tag === 'move').at(-1)).toMatchObject({ payload: { gait: 'jog', placementRevision: 2 } });
+  });
+
+  describe('dragging', () => {
+    /**
+     * Besides Mira, who lies fallen a step west, a Fighter in a meadow with a chair at (12, 10),
+     * Mercus the shopkeeper a step south-east, a nightmare 3 m north, a cap in the bag, and a trophy
+     * at their feet, dragging Mira unless said.
+     */
+    function dragging(holding = true): { rig: Rig; chair: PlacedSeat } {
+      const chair = { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 };
+      const rig = besideMira({ x: 9.4, z: 10 }, { placements: [chair] }, bundledModelRegistry());
+      fell(rig);
+      rig.controller.dispatch(FIGHTER_KIT);
+      rig.controller.dispatch(inventoryFrame(carrying({ bag: [item('cap', 'cap-1')] })));
+      rig.controller.dispatch(entityFrame({ id: MERCUS, kind: 'npc', name: 'Mercus', x: 10.6, z: 10.6, service: 'shopkeeper' }));
+      rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ghost', x: 10, z: 7 }));
+      rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'loot-1', x: 10.1, z: 10.1, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+      if (holding) rig.controller.dispatch(held(MIRA, 'self', true));
+      return { rig, chair: rig.controller.world!.seats[0]! };
+    }
+
+    it.each<[string, (rig: Rig) => void, (rig: Rig) => boolean]>([
+      [
+        'slot 1',
+        (rig) => {
+          rig.session.select('monster:1');
+          rig.session.toggleEngage();
+        },
+        (rig) => rig.sent.some(({ tag }) => tag === 'engage'),
+      ],
+      ['an ability', (rig) => rig.session.useAbility('brace'), (rig) => rig.sent.some(({ tag }) => tag === 'useAbility')],
+    ])('does %s while the player drags a body, as without the hold', (_, act, did) => {
+      for (const holding of [true, false]) {
+        const { rig } = dragging(holding);
+        act(rig);
+        expect(did(rig)).toBe(true);
+      }
+    });
+
+    it.each<[string, (rig: Rig, chair: PlacedSeat) => void, (rig: Rig) => boolean]>([
+      [
+        'Lunge',
+        (rig) => {
+          rig.session.select('monster:1');
+          rig.session.useAbility('lunge');
+        },
+        (rig) => rig.sent.some(({ tag }) => tag === 'useAbility'),
+      ],
+      ['an emote', (rig) => rig.session.emote('wave'), (rig) => rig.sent.some(({ tag }) => tag === 'emote')],
+      ['a seat', (rig, chair) => rig.session.pressSeat(chair.ref), (rig) => rig.session.predictor.walk?.kind === 'path'],
+      [
+        'a carrier',
+        (rig) => rig.session.pressEntity(MERCUS),
+        (rig) => rig.sent.some(({ tag }) => tag === 'interact') && rig.session.servicePanel !== undefined,
+      ],
+      [
+        'a pick-up',
+        (rig) => {
+          rig.session.pressLoot('loot-1');
+          rig.session.runTick(0);
+        },
+        (rig) => rig.sent.some(({ tag }) => tag === 'pickUp'),
+      ],
+      ['a drop', (rig) => rig.session.dropItem('cap-1'), (rig) => rig.sent.some(({ tag }) => tag === 'dropItem')],
+    ])('does nothing for %s while the player drags a body, and its usual without the hold', (_, act, did) => {
+      for (const holding of [true, false]) {
+        const { rig, chair } = dragging(holding);
+        act(rig, chair);
+        expect(did(rig)).toBe(!holding);
+      }
+    });
+
+    it('sheathes and draws while the player drags a body', () => {
+      const { rig } = dragging();
+      rig.session.toggleSheathe();
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toHaveLength(2);
+    });
+
+    it('keeps slot 1 on as the hold begins, and greys Lunge, Run, and the moves', () => {
+      const { rig } = dragging(false);
+      rig.session.select('monster:1');
+      rig.session.toggleEngage();
+      expect(rig.session.engaged).toBe(true);
+      expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, undefined]);
+
+      rig.controller.dispatch(held(MIRA, 'self', true));
+      rig.session.runTick(0);
+
+      expect([rig.session.engaged, rig.session.engageAction()]).toEqual([true, 'attack']);
+      expect(rig.session.runHeldOff).toBe(true);
+      expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, 'dragging']);
+      expect(rig.session.moveStates().push.refusal).toBe('dragging');
+    });
+
+    it('lets go of the dragged body as the target as the player takes hold, but not as another does', () => {
+      const { rig } = dragging(false);
+      rig.session.select(MIRA);
+
+      rig.controller.dispatch(held(MIRA, 'bren', true));
+      expect(rig.session.target).toBe(MIRA);
+      rig.controller.dispatch(held(MIRA));
+      rig.controller.dispatch(held(MIRA, 'self', true));
+
+      expect(rig.session.target).toBeUndefined();
+      expect(rig.sent.at(-1)).toEqual({ tag: 'target', payload: {} });
+    });
+
+    it('keeps the body a Healer raises as the target as they take hold, slot 1 on, so the raise goes on', () => {
+      const rig = besideMira({ x: 10.6, z: 10 });
+      fell(rig);
+      rig.controller.dispatch(HEALER_KIT);
+      rig.controller.dispatch(MOONSTONE_IN_HAND);
+      rig.session.select(MIRA);
+      rig.session.toggleEngage();
+      expect(rig.session.engaged).toBe(true);
+      rig.sent.length = 0;
+
+      rig.controller.dispatch(held(MIRA, 'self', true));
+      rig.session.runTick(0);
+
+      expect([rig.session.target, rig.session.engaged]).toEqual([MIRA, true]);
+      expect(rig.sent.filter(({ tag }) => tag === 'target' || tag === 'engage')).toEqual([]);
+    });
+
+    it('keeps another target as the player takes hold', () => {
+      const { rig } = dragging(false);
+      rig.session.select('monster:1');
+
+      rig.controller.dispatch(held(MIRA, 'self', true));
+
+      expect(rig.session.target).toBe('monster:1');
+    });
+
+    it('closes the shop as the player takes hold, but not as another does', () => {
+      const { rig } = dragging(false);
+      rig.session.pressEntity(MERCUS);
+      expect(rig.session.servicePanel?.id).toBe(MERCUS);
+
+      rig.controller.dispatch(held(MIRA, 'bren', true));
+      expect(rig.session.servicePanel?.id).toBe(MERCUS);
+      rig.controller.dispatch(held(MIRA));
+      rig.controller.dispatch(held(MIRA, 'self', true));
+
+      expect(rig.session.servicePanel).toBeUndefined();
+    });
+
+    it('lets go whatever the target, or with none, from the move and from `/drag`', () => {
+      const { rig } = dragging();
+      const letGo = { tag: 'drag', payload: { on: false } };
+      rig.session.select('monster:1');
+      rig.session.releaseHold();
+      rig.session.clearTarget();
+      rig.session.releaseHold();
+      rig.session.submitChat('/drag');
+      rig.session.submitChat('/ziehen');
+
+      expect(requests(rig)).toEqual([letGo, letGo, letGo, letGo]);
+    });
+
+    it('keeps hold through chat focus, a hidden tab, and a released steer', () => {
+      const { rig } = dragging();
+      rig.session.pressGround({ x: 13, z: 10 }, 0);
+      rig.session.steer();
+      tickUntil(rig, 0, 200, () => false);
+      rig.session.release({ x: 13, z: 10 });
+      rig.controller.onGateClosed?.();
+      rig.session.handleVisibilityLoss();
+
+      expect(requests(rig)).toEqual([]);
+      expect(rig.session.holding).toBe(true);
+    });
+
+    it("takes no hold while a leap's answer is pending", () => {
+      const { rig } = dragging(false);
+      rig.session.select('monster:1');
+      rig.session.useAbility('lunge');
+      expect(rig.sent.at(-1)).toEqual({ tag: 'useAbility', payload: { abilityId: 'lunge' } });
+      rig.session.select(MIRA);
+
+      rig.session.moveOn('drag');
+      expect(requests(rig)).toEqual([]);
+      rig.now = 1000;
+      rig.session.moveOn('drag');
+
+      expect(requests(rig)).toEqual([{ tag: 'drag', payload: { on: true, targetId: MIRA } }]);
+    });
+
+    it('faces the target the gaze is locked on while dragging, and the cursor once the facing is freed on a mouse', () => {
+      const { rig } = dragging();
+      const facing = (): number => rig.controller.entities.get('self')!.facing;
+      rig.session.select('monster:1');
+      tapGround(rig, { x: 13, z: 12 });
+      tickUntil(rig, 0, 200, () => false);
+
+      expect(rig.session.gazeLocked).toBe(true);
+      expect(facing()).toBeCloseTo(headingFromVector(10 - at(rig).x, 7 - at(rig).z), -1);
+
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: -1000, z: 10 });
+      tickUntil(rig, 250, 400, () => false);
+
+      expect(rig.session.gazeLocked).toBe(false);
+      expect(facing()).toBeCloseTo(headingFromVector(-1000 - at(rig).x, 10 - at(rig).z), -1);
+    });
+
+    it('forgets a hold once neither of its ends is in view', () => {
+      const { rig } = dragging(false);
+      const holds: unknown[][] = [];
+      const backInView = (): void => {
+        rig.controller.dispatch(entityFrame({ id: MIRA, kind: 'player', name: 'Mira', x: 9.4, z: 10, condition: 'fallen' }));
+        rig.session.select(MIRA);
+      };
+      rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 4, z: 10 }));
+      rig.controller.dispatch(held(MIRA, 'bren', true));
+
+      rig.controller.dispatch({ tag: 'leave', payload: { entityId: MIRA, leftGame: false } });
+      backInView();
+      expect(rig.session.moveStates().drag.refusal).toBe('targetHeld');
+
+      rig.controller.renderSurface.showHold = (...hold) => holds.push(hold);
+      rig.controller.dispatch({ tag: 'leave', payload: { entityId: 'bren', leftGame: false } });
+      rig.controller.dispatch({ tag: 'leave', payload: { entityId: MIRA, leftGame: false } });
+      backInView();
+
+      expect(holds).toEqual([[MIRA, undefined]]);
+      expect(rig.session.moveStates().drag.refusal).toBeUndefined();
     });
   });
 });

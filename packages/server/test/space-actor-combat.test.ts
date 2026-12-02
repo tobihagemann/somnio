@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BOSS_MOVES,
   COMBAT,
+  FALLEN_BODY_BEHIND,
   NIGHTMARE_WANDER,
   OUTDOOR_SPACE_ID,
   TELEGRAPHS,
@@ -23,6 +24,7 @@ import {
   BESIDE_GHOST,
   COINS,
   CUDGEL,
+  FALLEN_BESIDE_GHOST,
   GHOST,
   GHOST_AT,
   MOONSTONE,
@@ -253,6 +255,8 @@ describe('attacking a nightmare', () => {
     steps(140);
     expect(space.isFallen(alice.entityId)).toBe(false);
     steps(40);
+    // The fall laid her back from the Ghost, so she steps up to it again.
+    space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'walk', placementRevision: 0 }, alice.entityId);
     space.handleEngage(true, alice.entityId);
     steps(1);
     // The swing before she fell, then the one she switched on again for.
@@ -455,17 +459,45 @@ describe('a nightmare striking', () => {
     space.handleMove({ x: 10, z: 11, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(40);
     space.flushMoves();
-    expect(characterOf(space, alice.entityId)).toMatchObject({ position: BESIDE_GHOST, energy: { healthCurrent: 0 } });
+    expect(characterOf(space, alice.entityId)).toMatchObject({ position: FALLEN_BESIDE_GHOST, energy: { healthCurrent: 0 } });
 
     const mine = await collectMessages(alice.outbox);
     // One when they fell, one for the move they then tried.
-    expect(payloads(mine, 'correction')).toEqual([BESIDE_GHOST, BESIDE_GHOST]);
+    expect(payloads(mine, 'correction')).toEqual([FALLEN_BESIDE_GHOST, FALLEN_BESIDE_GHOST]);
     expect(payloads(mine, 'blow')).toHaveLength(1);
     const seen = (await collectMessages(watcher.outbox)).slice(7);
     expect(payloads(seen, 'condition')).toEqual([{ entityId: alice.entityId, condition: 'fallen' }]);
     // She lies due south, the way it already faced, so it neither moved nor turned.
     expect(entityMoves(seen).filter((move) => move.id === GHOST)).toEqual([]);
     expect(seen.map((message) => message.tag)).not.toContain('energy');
+  });
+
+  it("lays a felled dreamer back along the way they face by their people's body, which they and everyone who sees them are told", async () => {
+    const { space, steps } = arena();
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { people: 'sopors', energy: energy({ healthCurrent: 9 }) } });
+    const watcher = attachPlayer(space, { x: 15, z: 15 }, 'watcher');
+    face(space, alice.entityId, { x: BESIDE_GHOST.x + 1, z: BESIDE_GHOST.z });
+    steps(1);
+    space.flushMoves();
+    expect(space.isFallen(alice.entityId)).toBe(true);
+    // Facing east, she lies back west.
+    const lies = { x: BESIDE_GHOST.x - FALLEN_BODY_BEHIND.sopors, z: BESIDE_GHOST.z };
+    expect(characterOf(space, alice.entityId)).toMatchObject({ position: lies, facing: 90 });
+    expect(payloads(await collectMessages(alice.outbox), 'correction')).toEqual([lies]);
+    expect(entityMoves(await collectMessages(watcher.outbox)).findLast((move) => move.id === alice.entityId)).toMatchObject({ ...lies, facing: 90 });
+  });
+
+  it('lays a felled dreamer back only as far as their body can go, short of a wall behind them', () => {
+    // A wall south of Alice, whose body, facing the Ghost to the north, would lie back over it.
+    const { space, steps } = arena({ blockers: [{ id: 'wall', x: 9, z: 11.12, width: 2, depth: 0.4 }] });
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ healthCurrent: 9 }) } });
+    face(space, alice.entityId, GHOST_AT);
+    steps(1);
+    expect(space.isFallen(alice.entityId)).toBe(true);
+    // Two of the eight steps back keep her clear of the wall, and the third would not.
+    const { x, z } = characterOf(space, alice.entityId).position;
+    expect(x).toBeCloseTo(BESIDE_GHOST.x, 9);
+    expect(z).toBeCloseTo(BESIDE_GHOST.z + (FALLEN_BODY_BEHIND.vigils * 2) / 8, 9);
   });
 
   it('keeps a living dreamer at one health or more, and fells them exactly at zero', () => {
@@ -1208,8 +1240,8 @@ describe('the Necromancer', () => {
     const { space, steps, odds } = lair();
     const { outbox, sent } = recordingOutbox();
     const alice = attachPlayer(space, BESIDE_BOSS, 'alice', { outbox, character: { energy: energy({ healthCurrent: 40 }) } });
-    // In the Necromancer's reach as well as in Alice's touch, so it stays where Alice's swing meets it.
-    const healer = attachPlayer(space, { x: 10.6, z: 10.4 }, 'healer', {
+    // In the Necromancer's reach as well as in Alice's touch where her body lies once felled, so it stays where Alice's swing meets it.
+    const healer = attachPlayer(space, { x: 10.5, z: 10.6 }, 'healer', {
       character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
       inventory: wearing(MOONSTONE),
     });
@@ -1228,7 +1260,8 @@ describe('the Necromancer', () => {
       (message) => message.tag === 'condition' && message.payload.entityId === alice.entityId && message.payload.condition === 'fallen',
     );
     expect(payloads(sent.slice(0, fell), 'blow').some((blow) => blow.attackerId === alice.entityId)).toBe(true);
-    expect(payloads(sent.slice(fell), 'correction')).toEqual([{ x: BESIDE_BOSS.x, z: BESIDE_BOSS.z }]);
+    // Facing the Necromancer to the north, she fell back south to where her body lies.
+    expect(payloads(sent.slice(fell), 'correction')).toEqual([{ x: BESIDE_BOSS.x, z: BESIDE_BOSS.z + FALLEN_BODY_BEHIND.vigils }]);
     engage(space, alice.entityId, healer.entityId);
     steps(140);
     expect(space.isFallen(alice.entityId)).toBe(false);
@@ -1701,7 +1734,8 @@ describe('slot 1 at a dreamer', () => {
     steps(1);
     expect(space.isFallen(fighter.entityId)).toBe(true);
     dice.hit = false;
-    space.handleMove({ x: 10, z: 11.4, facing: 180, gait: 'jog', placementRevision: 0 }, healer.entityId);
+    // In touch of where the fighter lies, fallen back from where they stood.
+    space.handleMove({ x: 10, z: FALLEN_BESIDE_GHOST.z + 0.7, facing: 180, gait: 'jog', placementRevision: 0 }, healer.entityId);
     steps(1);
     const raisings = payloads(await collectMessages(fighter.outbox), 'raising');
     expect(raisings.map(({ state, healerIds }) => ({ state, healerIds }))).toEqual([{ state: 'holding', healerIds: [healer.entityId] }]);

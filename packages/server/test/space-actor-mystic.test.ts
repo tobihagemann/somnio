@@ -9,6 +9,7 @@ import {
   BESIDE_GHOST,
   COINS,
   CUDGEL,
+  FALLEN_BESIDE_GHOST,
   GHOST,
   GHOST_AT,
   MOONSTONE,
@@ -608,7 +609,7 @@ describe('Sense the fallen', () => {
     steps(1);
     expect(space.isFallen(bob.entityId)).toBe(true);
     space.handOver(bob.entityId, false);
-    expect(sensed(await collectMessages(alice.outbox))).toEqual([[], [{ name: 'bob', ...BESIDE_GHOST }], []]);
+    expect(sensed(await collectMessages(alice.outbox))).toEqual([[], [{ name: 'bob', ...FALLEN_BESIDE_GHOST }], []]);
     expect(sensed(await collectMessages(plain.outbox))).toEqual([]);
   });
 

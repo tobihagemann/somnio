@@ -397,13 +397,13 @@ describe('renderChatLine', () => {
     ],
     [
       { kind: 'emoteList', finger: false },
-      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Halte E gedrückt, um eine zu wählen.',
+      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Halte E gedrückt, um eine zu wählen.',
     ],
     [
       { kind: 'emoteList', finger: true },
-      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Öffne ≡ › Gesten.',
+      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Öffne ≡ › Gesten.',
     ],
   ])('renders %j in both locales', (line, english, german) => {
     expect(renderChatLine(line, catalogTables, 'en')).toBe(english);

@@ -106,6 +106,11 @@ export class WorldRouter implements AdminWorldRouter {
     if (entry !== undefined) entry.joined = { characterId: character.id, nameKey: postgresNormalizedKey(character.name) };
   }
 
+  /** The connection whose character is in the world as `characterId`, a player's entity id. */
+  connectionOf(characterId: string): ConnectionActor | undefined {
+    return [...this.loggedIn.values()].find((entry) => entry.joined?.characterId === characterId)?.actor;
+  }
+
   /** The account leaves the router, and every drop from nightmares lying for its character, in any space, goes with it. */
   unregister(accountId: string): void {
     const joined = this.loggedIn.get(accountId)?.joined;

@@ -1,5 +1,5 @@
 import type { EliteTraitId, QuestId, QuestOrBountyId, TeachingId } from '@somnio/core';
-import type { Emote, LootContentsMessage, QuestShareOutcome, Role, SpeechKind } from '@somnio/protocol';
+import type { Emote, ForcedMove, LootContentsMessage, QuestShareOutcome, Role, SpeechKind } from '@somnio/protocol';
 import type { CompassPoint } from './compass';
 
 /**
@@ -64,6 +64,8 @@ export type ChatLine =
   | { kind: 'raiseBroken'; healerNames: string[] }
   | { kind: 'raisedOther'; targetName: string }
   | { kind: 'raiseBrokenOther'; targetName: string }
+  | { kind: 'movedYou'; name: string; move: ForcedMove }
+  | { kind: 'heldYou'; name: string }
   | { kind: 'wokeWeakened' }
   | { kind: 'doorOpensAtNight' }
   | { kind: 'credentialSaveFailed' }
@@ -137,6 +139,8 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
     case 'raiseBroken':
     case 'raisedOther':
     case 'raiseBrokenOther':
+    case 'movedYou':
+    case 'heldYou':
     case 'wokeWeakened':
     case 'doorOpensAtNight':
     case 'loggedOutOtherBrowsers':

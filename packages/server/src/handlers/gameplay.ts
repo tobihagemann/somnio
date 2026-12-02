@@ -6,10 +6,12 @@ import type {
   BuyMessage,
   CarrierQuestMessage,
   ClientSayMessage,
+  DragMessage,
   DropItemMessage,
   EmoteMessage,
   EngageMessage,
   EquipMessage,
+  ForcedMoveMessage,
   InteractMessage,
   MoveItemMessage,
   MoveMessage,
@@ -31,9 +33,14 @@ import type { ConnectionActor } from '../connection/connectionActor.ts';
 import type { ConnectionDependencies } from '../connection/dependencies.ts';
 import { counterpartOf, doorIn } from '../sectors/sectorCache.ts';
 
-/** Where the player stands after a transfer; it must replace the source space on the connection. */
+/**
+ * Where the player stands after a transfer; it must replace the source space on the connection.
+ * `arrived` is `false` when they were put back where they came from. `spaceId` alone cannot tell,
+ * since a door within one space arrives in the same space.
+ */
 export interface TransferOutcome {
   spaceId: string;
+  arrived: boolean;
 }
 
 /**
@@ -70,6 +77,18 @@ export function handleTakeSeat(message: TakeSeatMessage, entityId: string, space
 
 export function handleTurn(message: TurnMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
   dependencies.worldRouter.space(spaceId)?.handleTurn(message.quarters, entityId);
+}
+
+export function handleSwap(message: ForcedMoveMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleSwap(message.targetId, entityId);
+}
+
+export function handlePush(message: ForcedMoveMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handlePush(message.targetId, entityId);
+}
+
+export function handleDrag(message: DragMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleDrag(message.on, message.targetId, entityId);
 }
 
 export function handleEquip(message: EquipMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
@@ -166,12 +185,12 @@ function transferPlayer(
   const moved = arrive(checkpoint.character);
   try {
     dependencies.worldRouter.space(moved.space)!.attach(moved, checkpoint.inventory, connection.outbox, worldSeconds, connection.locale, transient);
-    return { spaceId: moved.space };
+    return { spaceId: moved.space, arrived: true };
   } catch (error) {
     logger.error({ error: String(error), space: moved.space }, 'failed to attach after transfer');
     try {
       oldSpace.attach(checkpoint.character, checkpoint.inventory, connection.outbox, worldSeconds, connection.locale, transient);
-      return { spaceId };
+      return { spaceId, arrived: false };
     } catch (restoreError) {
       logger.error({ error: String(restoreError), space: spaceId }, 'failed to restore after transfer');
       return TRANSFER_LOST;
@@ -185,7 +204,8 @@ function transferPlayer(
  * or the door opens only at night and the sun is up. It comes silently when the source space or the
  * player's slot is gone. `TRANSFER_LOST` means the player is attached nowhere.
  * The player arrives in front of the counterpart door, facing away from it, whoever already
- * stands there: an overlapping pair can always separate.
+ * stands there: an overlapping pair can always separate. A fallen dreamer they drag comes along
+ * (`bringHeldThrough`).
  */
 export function handleUseDoor(
   message: UseDoorMessage,
@@ -210,7 +230,31 @@ export function handleUseDoor(
   }
   const { spaceId: newSpaceId, resolved: arrival } = counterpartOf(world, source.door);
   const arrive = (character: Character): Character => ({ ...character, space: newSpaceId, position: arrival.arrival, facing: arrival.facing });
-  return transferPlayer(entityId, spaceId, arrive, connection, dependencies);
+  // Read before the transfer, since the dragger's leaving lets go of the body.
+  const heldId = oldSpace.holdOf(entityId);
+  const outcome = transferPlayer(entityId, spaceId, arrive, connection, dependencies);
+  if (heldId !== undefined && outcome !== TRANSFER_LOST && outcome.arrived) bringHeldThrough(heldId, entityId, spaceId, arrive, dependencies);
+  return outcome;
+}
+
+/**
+ * Brings the fallen dreamer a dragger held through the door after them, to the same point, where
+ * the dragger takes hold again. It spends none of the fallen dreamer's door budget. A dreamer the
+ * dragger's leaving raised, or who is gone from the space, stays where they are. When the fallen
+ * dreamer is put back where they lay, or is lost, the dragger goes on alone.
+ */
+function bringHeldThrough(
+  heldId: string,
+  holderId: string,
+  spaceId: string,
+  arrive: (character: Character) => Character,
+  dependencies: ConnectionDependencies,
+): void {
+  const connection = dependencies.worldRouter.connectionOf(heldId);
+  if (connection === undefined || !dependencies.worldRouter.space(spaceId)!.isFallen(heldId)) return;
+  const outcome = transferPlayer(heldId, spaceId, arrive, connection, dependencies);
+  connection.carriedTo(outcome);
+  if (outcome !== TRANSFER_LOST && outcome.arrived) dependencies.worldRouter.space(outcome.spaceId)!.takeHoldAfterDoor(holderId, heldId);
 }
 
 /**

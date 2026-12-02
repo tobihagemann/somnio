@@ -9,10 +9,11 @@ import { placeName } from '@/ui/placeNames';
 import { TRACKER_SHOWN } from '@/ui/questTracker';
 import { SensedMarkers } from '@/ui/sensedMarkers';
 import { placeBeside } from '@/ui/hudTooltip';
+import { emoteChoices } from '@/ui/emoteWheel';
 import { NAMED_PLACES, catalogTables, setLocale } from '@/i18n';
 import { SECTOR_FIXTURE_NAMES } from '../../core/test/support/sectorFixture.ts';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { Energy, LucidityMessage } from '@somnio/protocol';
+import type { Energy, LucidityMessage, Posture } from '@somnio/protocol';
 import { FINGER_HOLD_MS, TAP_SLOP_PX } from '@/client';
 import type { AbilitySlotState, ChatLine, QuestNews, QuestTurnedIn } from '@/client';
 import {
@@ -170,6 +171,7 @@ const HEALER = {
   effects: [],
   channel: undefined,
   raise: undefined,
+  heldBy: undefined,
 } as const;
 const NO_CLOCK = { worldSeconds: undefined, place: undefined };
 const FIGHTER: LucidityMessage = { role: 'fighter', ranks: [] };
@@ -530,6 +532,31 @@ describe("a mouse's HUD", () => {
     expect(own.classList.contains('hidden')).toBe(false);
     expect(own.getAttribute('aria-label')).toBe('Being drawn back');
     expect(fill(own).classList.contains('hud-timed__fill--raise')).toBe(true);
+    hud.renderSelf({ ...HEALER, condition: 'fallen' });
+    expect(own.classList.contains('hidden')).toBe(true);
+  });
+
+  it('hangs a full, still bar under the own frame while the player is dragged, named for who drags them, and shows a raise over it', () => {
+    const { hud, $ } = makeHUD();
+    const own = $('.hud-unit--self .hud-timed');
+    const fill = () => own.querySelector<HTMLElement>('.hud-timed__fill')!;
+    hud.renderSelf({ ...HEALER, condition: 'fallen', heldBy: 'Mira' });
+    expect(own.classList.contains('hidden')).toBe(false);
+    expect(own.getAttribute('aria-label')).toBe('Dragged by Mira');
+    expect(fill().classList.contains('hud-timed__fill--held')).toBe(true);
+    expect([fill().style.animationDuration, fill().style.animationDelay]).toEqual(['', '']);
+    const held = fill();
+    clock += 5000;
+    hud.renderSelf({ ...HEALER, condition: 'fallen', heldBy: 'Mira' });
+    expect(fill()).toBe(held);
+
+    hud.renderSelf({
+      ...HEALER,
+      condition: 'fallen',
+      heldBy: 'Mira',
+      raise: { progress: 0, seconds: 6, healerNames: ['Lumi'], atMs: clock, endsAtMs: clock + 6000 },
+    });
+    expect(own.getAttribute('aria-label')).toBe('Being drawn back by Lumi');
     hud.renderSelf({ ...HEALER, condition: 'fallen' });
     expect(own.classList.contains('hidden')).toBe(true);
   });
@@ -2384,29 +2411,33 @@ describe("a finger's HUD", () => {
     expect(sheet.classList.contains('hidden')).toBe(true);
   });
 
+  /** The Emotes window's places for a body that stands as `posture` says, with no other dreamer targeted. */
+  const ownPlaces = (posture: Posture | undefined): ReturnType<typeof emoteChoices> =>
+    emoteChoices(posture, { targetName: undefined, holding: false, state: () => ({ refusal: 'target', readyAtMs: undefined }), nowMs: 0 });
+
   it('offers the emotes in a window of two columns that follows how the body stands, and keeps it open on a tap', () => {
     const { hud, $, button, named } = makeHUD(true);
-    hud.renderEmotes(undefined);
+    hud.renderEmotes(ownPlaces(undefined));
     hud.openWindow('emotes', true);
     const window = $('.hud-window--emotes');
     const choices = (): string[] => [...window.querySelectorAll('.hud-emote')].map((node) => node.textContent ?? '');
     expect([window.classList.contains('hidden'), window.getAttribute('aria-label')]).toEqual([false, 'Emotes']);
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
     expect(hud.occluders).toContain(window);
 
     const shown = [...window.querySelectorAll('.hud-emote')];
-    hud.renderEmotes(undefined);
+    hud.renderEmotes(ownPlaces(undefined));
     expectSameElements([...window.querySelectorAll('.hud-emote')], shown);
     [...window.querySelectorAll<HTMLButtonElement>('.hud-emote')].find((node) => node.textContent === 'Wave')!.click();
     expect([named('onEmote'), hud.isWindowOpen('emotes')]).toEqual([[['wave']], true]);
 
     // Each tile keeps its place: Stand up takes the pose held's, and Sheathe turns to Draw.
-    hud.renderEmotes({ pose: 'lying', sheathed: true });
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Stand up', 'Push-ups', 'Sit-ups', 'Draw']);
+    hud.renderEmotes(ownPlaces({ pose: 'lying', sheathed: true }));
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Stand up', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag']);
     expect(window.querySelector('.hud-emote--stand')?.textContent).toBe('Stand up');
     // A seat is no pose an emote takes, so Stand up takes Sit's place.
-    hud.renderEmotes({ pose: 'seated', seat: { sector: 'Inn', placementId: 'chair-1', place: 0 } });
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+    hud.renderEmotes(ownPlaces({ pose: 'seated', seat: { sector: 'Inn', placementId: 'chair-1', place: 0 } }));
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
 
     button('Close Emotes').click();
     expect(hud.isWindowOpen('emotes')).toBe(false);

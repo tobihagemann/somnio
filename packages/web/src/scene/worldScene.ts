@@ -3,6 +3,7 @@
  */
 import * as THREE from 'three';
 import { drivenOff } from '@/client/clientWorld';
+import { REMOTE_INTERPOLATION_SECONDS } from '@/client/remoteInterpolation';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
 import type { AbilityShown, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
 import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
@@ -10,6 +11,7 @@ import { HEARING_SILENT_METRES } from '@/audio/hearing';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import {
   EDGE_TOLERANCE,
+  FALLEN_BODY_BEHIND,
   MONSTER_KINDS,
   MONSTER_KIND_IDS,
   angularDistance,
@@ -21,6 +23,7 @@ import {
   fixtureCarrierId,
   groundHeightAt,
   heading,
+  headingFromVector,
   headingRadians,
   hourOfDay,
   itemLabelKey,
@@ -75,6 +78,7 @@ import type {
   Condition,
   Emote,
   EquipSlot,
+  ForcedMove,
   Gait,
   Hand,
   LootMessage,
@@ -95,6 +99,8 @@ import {
   CLIP_TRANSITION_DURATION,
   DRAW_CLIP,
   DRAW_CONTACT_SECONDS,
+  FALL_LANDS,
+  FALL_TRAVEL,
   HEAD_LOOK,
   LYING_LIFT,
   MAX_TICK_DELTA,
@@ -104,6 +110,8 @@ import {
   POSE_CUT_SECONDS,
   POSE_RELEASE_SECONDS,
   POSE_TRAVEL,
+  PUSH_CONTACT_SECONDS,
+  PUSH_SLIDE_SECONDS,
   SEATED_CLIP,
   SEAT_SHUFFLE_CLIPS,
   SEAT_SHUFFLE_TRAVEL,
@@ -111,10 +119,12 @@ import {
   SHEATHE_BONES,
   SHEATHE_CLIP,
   SHEATHE_CONTACT_SECONDS,
+  SWAP_DRAW,
   movementPose,
   resolveClipName,
   resolveOneShotClipName,
   turnsOver,
+  easeOutCubic,
 } from './animation';
 import type { AnimationPose, OneShot } from './animation';
 import { ORTHO_RIG, applyFrustum, cameraPosition, clampedScale, frustumBounds, scaleForZoomFactor } from './cameraRig';
@@ -147,6 +157,7 @@ import { layoutBubbles, tailTip } from './bubbleLayout';
 import { EliteAuras } from './eliteAuras';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
+import { Ropes } from './ropes';
 import { REFUSAL_PLATE, RefusalPlates } from './refusalPlates';
 import { BURST_ARC, LootMarkers, THROW_ARC } from './lootMarkers';
 import type { LootThrow } from './lootMarkers';
@@ -289,13 +300,15 @@ interface EntityRenderState {
  * and how far up off the ground, in metres. The point is held in the space rather than off the
  * body's position, so the server moving the position onto a seat or off it never makes the body
  * drawn jump. The root is set off the point along the body's drawn way, so the body turns about its
- * hips.
+ * hips. `bodyAhead` sets the model alone off the node along that way, so a fallen body lies centred
+ * on the node and the rings hung off it, where the fall laid the dreamer back to.
  */
 interface ShiftValue {
   x: number;
   z: number;
   ahead: number;
   lift: number;
+  bodyAhead: number;
 }
 
 /**
@@ -303,11 +316,28 @@ interface ShiftValue {
  * pose puts it, between the shares of its time `window` names. One that rides a clip,
  * a way down, a way up, a shuffle, or a fall, runs on that clip's own time, so it resumes with the clip
  * and ends no later than it does, and holds while a hit-pause holds the clip. Any other runs over
- * `seconds` of the scene's clock from `startsAt`.
+ * `seconds` of the scene's clock from `startsAt`, and one a `move` draws holds the body at `from`
+ * until then (`movedShift`).
  */
 type PostureShift = { from: ShiftValue; window: readonly [number, number] } & (
-  { clip: THREE.AnimationAction } | { clip?: undefined; startsAt: number; seconds: number }
+  { clip: THREE.AnimationAction } | { clip?: undefined; startsAt: number; seconds: number; move?: MoveDraw }
 );
+
+/**
+ * How one dreamer moving another draws a body from where it was drawn as the move came: eased by
+ * `ease` to `to`, the position the server gave it, straight or, `round`, half way round the circle
+ * whose diameter runs from there to `to`, turning the way a body facing the circle's middle steps to
+ * its left. A glide (`glideFromDrawn`) follows the position instead, with no `to`.
+ */
+interface MoveDraw {
+  to: Point | undefined;
+  round: boolean;
+  ease: (k: number) => number;
+  /** The body the drawn one faces throughout, a swap's other. */
+  faces: string | undefined;
+  /** What the body plays as the draw sets out: a swap's side-step, or a pushed dreamer's flinch. */
+  plays: 'strafe' | 'flinch' | undefined;
+}
 
 /**
  * A body easing round from the way it was drawn facing, `from`, over `seconds` of the scene's clock
@@ -904,6 +934,8 @@ export class WorldScene implements WorldRenderSurface {
   /** The drops lying on the ground for the player. They hang on the scene and go with each new space. */
   private readonly loot: LootMarkers;
   private readonly auras: EliteAuras;
+  /** The ropes the fallen are dragged by. They hang on the scene and go with each new space. */
+  private readonly ropes = new Ropes();
   private readonly questMarkers: QuestMarkers;
   /** The plates that say a refusal where the player looks (`RefusalPlates`). They hang on the scene and go with each new space. */
   private readonly refusals: RefusalPlates;
@@ -983,6 +1015,7 @@ export class WorldScene implements WorldRenderSurface {
       this.effects.root,
       this.loot.root,
       this.refusals.root,
+      this.ropes.root,
       this.spaceRoot,
     );
     // The portraits draw under the world's own lights, retuned for the pass, so their light count and programs are the world's.
@@ -1035,9 +1068,9 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Warms the cache, then re-resolves everything still rendering a placeholder. Given the renderer,
    * it meanwhile compiles every combat effect's program, a drop's, an elite's aura's, a quest mark's,
-   * the ground's, and a ground ring's, which a first use would compile mid-play. Once the models are
-   * cached, it compiles every model and the scatter as play draws them, and the programs a fade
-   * draws each nightmare's body and each drop's model with, as `fadeOut` clones them.
+   * a rope's, the ground's, and a ground ring's, which a first use would compile mid-play. Once the
+   * models are cached, it compiles every model and the scatter as play draws them, and the programs
+   * a fade draws each nightmare's body and each drop's model with, as `fadeOut` clones them.
    */
   async prewarm(renderer?: Pick<THREE.WebGLRenderer, 'compileAsync'>): Promise<void> {
     this.prewarming = true;
@@ -1060,6 +1093,7 @@ export class WorldScene implements WorldRenderSurface {
       renderer === undefined ? undefined : this.loot.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.auras.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.questMarkers.compile(renderer, this.camera, this.scene),
+      renderer === undefined ? undefined : this.ropes.compile(renderer, this.camera, this.scene),
       ...(renderer === undefined ? [] : this.programKeepers.map((keeper) => renderer.compileAsync(keeper, this.camera, this.scene))),
     ]);
     if (renderer !== undefined) await Promise.all([this.compileModels(renderer), this.compileFades(renderer)]);
@@ -1170,6 +1204,7 @@ export class WorldScene implements WorldRenderSurface {
     this.soundSink?.silenceSpace();
     this.loot.clear();
     this.auras.clear();
+    this.ropes.clear();
     this.questMarkers.clear();
     this.refusals.clear();
     this.selection = undefined;
@@ -1706,10 +1741,10 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * The plaque takes the condition's tint, and a fallen entity drops and stays down until it stands
-   * again. A nightmare driven off loses its plaque and its aura as it falls. The server sends the
-   * blow that fells a body before its fall, so the body drops as the last hit on its way to it lands
-   * (`CombatEffects.hitsLandIn`), as a nightmare's drops burst out (`burstIn`), and at once with
-   * none on its way or under reduced motion.
+   * again, its hands drawn empty from when it is down (`liesFallen`). A nightmare driven off loses
+   * its plaque and its aura as it falls. The server sends the blow that fells a body before its
+   * fall, so the body drops as the last hit on its way to it lands (`CombatEffects.hitsLandIn`), as a
+   * nightmare's drops burst out (`burstIn`), and at once with none on its way or under reduced motion.
    */
   updateCondition(entityId: string, condition: Condition): void {
     const state = this.entityStates.get(entityId);
@@ -1720,12 +1755,20 @@ export class WorldScene implements WorldRenderSurface {
     if (condition === 'fallen') {
       const landsIn = this.reducedMotion ? 0 : this.effects.hitsLandIn(entityId);
       this.effects.fall(entityId, landsIn, this.oneShotAction(state, 'fallen')?.getClip().duration ?? 0);
-      if (landsIn > 0) state.fallsAt = this.sceneClock + landsIn;
-      else this.playOneShot(state, 'fallen');
+      if (landsIn > 0) {
+        state.fallsAt = this.sceneClock + landsIn;
+        // The server lays a fallen dreamer back to where their body will lie, so the body holds where it is drawn until it falls.
+        this.glideFromDrawn(state, landsIn);
+      } else this.playOneShot(state, 'fallen');
     } else {
       state.fallsAt = undefined;
-      if (state.oneShot?.held === true) this.endOneShot(state);
+      if (state.oneShot?.held === true) {
+        const from = this.postureShiftNow(state);
+        this.endOneShot(state);
+        this.easeShift(state, from, CLIP_TRANSITION_DURATION, WHOLE_CLIP);
+      }
     }
+    this.showHands(state);
   }
 
   /**
@@ -1775,6 +1818,77 @@ export class WorldScene implements WorldRenderSurface {
 
   gesturing(entityId: string): boolean {
     return this.entityStates.get(entityId)?.emoteSequence !== undefined;
+  }
+
+  /**
+   * Each moved body is held where it is drawn now and drawn from there to where the server put it,
+   * whatever its position says meanwhile (`MoveDraw`). A swap's mover reaches out, and
+   * `SWAP_DRAW.reachSeconds` later both side-step half way round, facing each other, over half the
+   * longer of their circles at `SWAP_DRAW.metresPerSecond`. A push's mover shoves, and at its contact
+   * the body pushed flinches and slides over `PUSH_SLIDE_SECONDS`. Under reduced motion the mover's
+   * clip plays and the bodies stand where the server put them at once, and a stalled tab plays
+   * nothing.
+   */
+  showMove(move: ForcedMove, actorId: string, targetId: string, actorTo: Point | undefined, targetTo: Point): void {
+    if (this.effects.stalled(this.now())) return;
+    const actor = this.entityStates.get(actorId);
+    const target = this.entityStates.get(targetId);
+    if (actor !== undefined) this.playOneShot(actor, move === 'swap' ? 'reach' : 'shove');
+    if (this.reducedMotion || target === undefined) return;
+    if (move === 'push') {
+      this.drawMove(target, PUSH_CONTACT_SECONDS, PUSH_SLIDE_SECONDS, { to: targetTo, round: false, ease: easeOutCubic, faces: undefined, plays: 'flinch' });
+      return;
+    }
+    const draws = [
+      { state: target, to: targetTo, faces: actorId },
+      ...(actor === undefined || actorTo === undefined ? [] : [{ state: actor, to: actorTo, faces: targetId }]),
+    ];
+    const longest = Math.max(...draws.map(({ state, to }) => distance(this.postureShiftNow(state), to)));
+    const seconds = (Math.PI * longest) / 2 / SWAP_DRAW.metresPerSecond;
+    for (const { state, to, faces } of draws)
+      this.drawMove(state, SWAP_DRAW.reachSeconds, seconds, { to, round: true, ease: easeInOutQuad, faces, plays: 'strafe' });
+  }
+
+  drawnMoving(entityId: string): boolean {
+    const state = this.entityStates.get(entityId);
+    return state !== undefined && this.moveHolds(state.postureShift);
+  }
+
+  /**
+   * A hold just `taken` has its holder throw the rope, cut short as a drop's throw is so it leaves the
+   * hand within `THROW_WINDUP_SECONDS`, and the rope flies out to the wrist from there. Under reduced
+   * motion, in a stalled tab, for a hold told again, or for a holder with no throw to play, the rope
+   * hangs at once.
+   */
+  showHold(targetId: string, holderId: string | undefined, taken = false): void {
+    const holder = holderId === undefined ? undefined : this.entityStates.get(holderId);
+    const clip =
+      taken && holder !== undefined && !this.reducedMotion && !this.effects.stalled(this.now())
+        ? this.playOneShot(holder, 'throw', THROW_WINDUP_SECONDS)
+        : undefined;
+    this.ropes.show(targetId, holderId, clip === undefined ? undefined : this.sceneClock + Math.min(strikeDelay(clip), THROW_WINDUP_SECONDS));
+  }
+
+  /** Eases the body over `REMOTE_INTERPOLATION_SECONDS` from where it is drawn to its next position, as a remote body's moves are eased, unless a move's draw holds it. */
+  easeFromDrawn(entityId: string): void {
+    const state = this.entityStates.get(entityId);
+    if (state !== undefined) this.glideFromDrawn(state, 0);
+  }
+
+  /** Holds the body where it is drawn for `delay` seconds, then eases it to its position as `easeFromDrawn` does, unless a move's draw holds it. */
+  private glideFromDrawn(state: EntityRenderState, delay: number): void {
+    if (this.moveHolds(state.postureShift)) return;
+    this.drawMove(state, delay, REMOTE_INTERPOLATION_SECONDS, { to: undefined, round: false, ease: (k) => k, faces: undefined, plays: undefined });
+  }
+
+  /** Holds the body where it is drawn now for `delay` seconds, then draws it as `move` says over `seconds`. */
+  private drawMove(state: EntityRenderState, delay: number, seconds: number, move: MoveDraw): void {
+    state.postureShift = { from: this.postureShiftNow(state), startsAt: this.sceneClock + delay, seconds, window: WHOLE_CLIP, move };
+  }
+
+  /** Whether a swap's or a push's draw holds the body off its position, from the move until its draw ends. */
+  private moveHolds(shift: PostureShift): boolean {
+    return shift.clip === undefined && shift.move?.to !== undefined && this.sceneClock < shift.startsAt + shift.seconds;
   }
 
   /**
@@ -2137,7 +2251,7 @@ export class WorldScene implements WorldRenderSurface {
   /** Where a ring is and how strongly it shows at `nowMs`; `false` once it has lifted away. Under reduced motion it only fades. */
   private posePressMarker(marker: PressMarker, nowMs: number): boolean {
     const duration = PRESS_MARKER_SECONDS * 1000;
-    const easeOut = (progress: number): number => 1 - (1 - clamp(progress, 0, 1)) ** 3;
+    const easeOut = (progress: number): number => easeOutCubic(clamp(progress, 0, 1));
     let down = easeOut((nowMs - marker.droppedAtMs) / duration);
     if (marker.liftsAtMs !== undefined) {
       if (nowMs - marker.liftsAtMs >= duration) return false;
@@ -2201,7 +2315,8 @@ export class WorldScene implements WorldRenderSurface {
       if (id === skipped || drivenOff(state)) continue;
       const drawn = Math.max(state.radius, state.bodyReach);
       const reach = state.posing !== undefined ? POSED_BODY_REACH : this.coarsePointer ? Math.max(drawn, COARSE_PICK_METRES) : drawn;
-      const along = capsuleEntry(ray, state.node.position, this.headPoint(state), reach);
+      const feet = state.node.position.clone().add(state.modelHolder.position);
+      const along = capsuleEntry(ray, feet, this.headPoint(state), reach);
       if (along === undefined || along >= nearest) continue;
       picked = { id, state };
       nearest = along;
@@ -2718,6 +2833,7 @@ export class WorldScene implements WorldRenderSurface {
   /** Pure accumulation over per-entity state, so yaw and pose behaviour is testable directly. */
   tick(deltaTimeSeconds: number): void {
     const dt = Math.min(deltaTimeSeconds, MAX_TICK_DELTA);
+    const since = this.sceneClock;
     this.sceneClock += dt;
     this.ticks += 1;
     this.relight();
@@ -2740,6 +2856,7 @@ export class WorldScene implements WorldRenderSurface {
         state.fallsAt = undefined;
         this.playOneShot(state, 'fallen');
       }
+      const move = this.stepMove(state, since, stalled);
       const posed = this.stepPosing(state);
       // After stepPosing, whose phase picks the way the body faces, and before placeNode, which sets a posed body off its hips along it.
       const targetYaw = headingRadians(this.drawnFacing(state));
@@ -2749,7 +2866,8 @@ export class WorldScene implements WorldRenderSurface {
       }
 
       const direction = state.travelHeading === undefined ? 'forward' : relativeDirection(state.travelHeading, state.facing);
-      if (!posed && !this.oneShotIsPlaying(state)) this.applyPose(isMoving ? movementPose(state.kind, state.gait, direction) : 'idle', state);
+      if (!posed && move !== 'drawing' && !this.oneShotIsPlaying(state))
+        this.applyPose(isMoving && move === undefined ? movementPose(state.kind, state.gait, direction) : 'idle', state);
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
       if (!this.effects.frozen(id)) {
         const action = state.action;
@@ -2763,6 +2881,7 @@ export class WorldScene implements WorldRenderSurface {
       if (this.placeNode(state) && id === this.cameraFollowId) this.focusCamera(state.node.position);
       if (state.sheathing !== undefined) this.stepSheathing(state, state.sheathing);
       if (state.emoteSequence !== undefined) this.stepEmoteSequence(state, state.emoteSequence);
+      if (state.condition === 'fallen') this.showHands(state);
     }
     // After the bodies and the focus have moved, so what the view could show is built as it will render.
     const started = this.now();
@@ -2777,6 +2896,8 @@ export class WorldScene implements WorldRenderSurface {
     this.questMarkers.place((carrierId) => this.entityStates.get(carrierId)?.headHeight ?? this.fixtureTop(carrierId));
     this.refusals.tick(this.now());
     this.effects.tick(dt);
+    // After the effects, so a rope ends on a hand or a wrist where a stagger moves it.
+    this.ropes.tick(this.sceneClock, stalled, (entityId) => this.entityStates.get(entityId));
     this.camera.position.sub(this.shake);
     this.effects.shakeOffset(this.camera, this.shake);
     this.camera.position.add(this.shake);
@@ -2831,8 +2952,10 @@ export class WorldScene implements WorldRenderSurface {
    * Plays a one-shot over the looping pose, and answers the clip played. A model that carries none
    * of its clips keeps its pose, and nothing interrupts a held fall. A one-shot cuts a wave's or a
    * cheer's sequence and a sheathe or a draw under way (`cutSheathing`). It also ends a pose drawn,
-   * its way up included. The pose's shift eases away over `POSE_CUT_SECONDS`, or, for a fall, over
-   * the fall's own clip, which takes the body from where it is.
+   * its way up included. The pose's shift eases away over `POSE_CUT_SECONDS`. A fall takes the body
+   * from where it is along its own clip, as it comes down (`FALL_TRAVEL`), to where a fallen body
+   * lies (`postureShiftTarget`): the node back to the position the fall laid the dreamer at, and the
+   * model ahead of it by as much, so the root stays where it stood.
    */
   private playOneShot(state: EntityRenderState, oneShot: OneShot, landsIn?: number): THREE.AnimationClip | undefined {
     if (state.oneShot?.held === true) return undefined;
@@ -2841,17 +2964,56 @@ export class WorldScene implements WorldRenderSurface {
     this.cutSheathing(state);
     const clip = next.getClip();
     const playing = this.fadeTo(state, next, CLIP_TRANSITION_DURATION, landsIn === undefined ? 0 : Math.max(0, strikeDelay(clip) - landsIn));
-    if (state.posing !== undefined) {
-      const fall = oneShot === 'fallen';
-      this.setPosing(state, undefined, fall ? clip.duration : POSE_CUT_SECONDS, WHOLE_CLIP, fall ? playing : undefined);
-    }
-    state.oneShot = { action: playing, held: oneShot === 'fallen' };
+    const fall = oneShot === 'fallen';
+    if (state.posing !== undefined)
+      this.setPosing(state, undefined, fall ? clip.duration : POSE_CUT_SECONDS, fall ? FALL_TRAVEL : WHOLE_CLIP, fall ? playing : undefined);
+    else if (fall) this.easeShift(state, this.postureShiftNow(state), clip.duration, FALL_TRAVEL, playing);
+    state.oneShot = { action: playing, held: fall };
     return clip;
   }
 
   /**
-   * Lays a body that lay fallen before its model was put in at the fall's last frame, held, so it is
-   * never seen falling. It cuts from the pose it was measured in, since that pose was never seen.
+   * Moves a move's draw on: in a stalled tab it drops, so the body stands at its position at once,
+   * and as it sets out after `since`, the body plays the draw's `plays`, a swap's side-step or a
+   * pushed dreamer's flinch. Answers whether the draw holds the body still, `waiting` to set out, or
+   * is `drawing` it, which the body's clips follow.
+   */
+  private stepMove(state: EntityRenderState, since: number, stalled: boolean): 'waiting' | 'drawing' | undefined {
+    const shift = state.postureShift;
+    if (shift.clip !== undefined || shift.move === undefined) return undefined;
+    if (stalled) {
+      state.postureShift = STILL;
+      return undefined;
+    }
+    const plays = shift.move.plays;
+    if (plays !== undefined && since < shift.startsAt && shift.startsAt <= this.sceneClock) {
+      if (plays === 'flinch') this.playOneShot(state, 'flinch');
+      else this.strafe(state);
+    }
+    if (!this.moveHolds(shift)) return undefined;
+    return this.sceneClock < shift.startsAt ? 'waiting' : 'drawing';
+  }
+
+  /**
+   * Side-steps the body round a swap at `SWAP_DRAW.strafeSpeed` of its strafe's pace, cutting what it
+   * played as a one-shot cuts it. Its movement pose fades in again once the draw ends.
+   */
+  private strafe(state: EntityRenderState): void {
+    const clip = this.bodyClip(state, (names) => resolveClipName(SWAP_DRAW.strafeClip, names));
+    if (state.mixer === undefined || clip === undefined || state.oneShot?.held === true) return;
+    this.cutSheathing(state);
+    if (state.posing !== undefined) this.setPosing(state, undefined, POSE_CUT_SECONDS, WHOLE_CLIP);
+    const strafe = state.mixer.clipAction(clip);
+    strafe.setLoop(THREE.LoopRepeat, Infinity);
+    // After the fade, which starts a clip not drawn at its own pace.
+    this.fadeTo(state, strafe).timeScale = SWAP_DRAW.strafeSpeed;
+    state.oneShot = undefined;
+  }
+
+  /**
+   * Lays a body that lay fallen before its model was put in at the fall's last frame, held, and at
+   * its full shift, so it is never seen falling. It cuts from the pose it was measured in, since that
+   * pose was never seen.
    */
   private layFallen(state: EntityRenderState): void {
     const fall = this.oneShotAction(state, 'fallen');
@@ -2859,6 +3021,7 @@ export class WorldScene implements WorldRenderSurface {
     this.cutTo(state, fall);
     fall.time = fall.getClip().duration;
     state.oneShot = { action: fall, held: true };
+    state.postureShift = { from: this.postureShiftTarget(state), startsAt: this.sceneClock, seconds: 0, window: WHOLE_CLIP };
   }
 
   /** The action that plays a one-shot once and holds its last frame, or `undefined` for a model that carries none of its clips. */
@@ -2929,7 +3092,9 @@ export class WorldScene implements WorldRenderSurface {
     if (clip === undefined) return;
     const next = state.mixer.clipAction(clip);
     // Clips are cadence-tuned as authored, so they loop verbatim with no rate scaling.
+    // A strafe a swap slowed is set back to its pace.
     next.setLoop(THREE.LoopRepeat, Infinity);
+    next.timeScale = 1;
     this.fadeTo(state, next, fadeSeconds, undefined, pose);
   }
 
@@ -3165,7 +3330,22 @@ export class WorldScene implements WorldRenderSurface {
   ): void {
     const from = this.postureShiftNow(state);
     state.posing = posing;
+    const left = this.easeShift(state, from, seconds, window, clip);
+    const over = left > 0 ? left : seconds;
+    const leaving = posing === undefined || posing.phase === 'standUp' || posing.phase === 'release';
+    if (over > 0) this.turnBody(state, leaving ? Math.max(over, BODY_TURN_SECONDS) : BODY_TURN_SECONDS);
+    this.showHands(state);
+  }
+
+  /**
+   * Starts the shift easing from `from`, where the body was drawn before what it is drawn doing
+   * changed, toward where that puts it, within `window`, as `setPosing` describes. Answers the
+   * seconds left of `clip`.
+   */
+  private easeShift(state: EntityRenderState, from: ShiftValue, seconds: number, window: readonly [number, number], clip?: THREE.AnimationAction): number {
     const left = clip === undefined ? 0 : clip.getClip().duration - clip.time;
+    // A move's draw keeps the body where it draws it, and ends where the new pose puts it.
+    if (this.moveHolds(state.postureShift)) return left;
     if (clip !== undefined && left > 0) {
       const start = Math.max(window[0], clipShare(clip));
       state.postureShift = { from, clip, window: [start, start < window[1] ? window[1] : 1] };
@@ -3173,10 +3353,7 @@ export class WorldScene implements WorldRenderSurface {
     } else {
       state.postureShift = { from, startsAt: this.sceneClock, seconds, window: clip === undefined ? window : WHOLE_CLIP };
     }
-    const over = left > 0 ? left : seconds;
-    const leaving = posing === undefined || posing.phase === 'standUp' || posing.phase === 'release';
-    if (over > 0) this.turnBody(state, leaving ? Math.max(over, BODY_TURN_SECONDS) : BODY_TURN_SECONDS);
-    this.showHands(state);
+    return left;
   }
 
   /**
@@ -3198,10 +3375,11 @@ export class WorldScene implements WorldRenderSurface {
     const shift = state.postureShift;
     const { from, window } = shift;
     const target = this.postureShiftTarget(state);
+    if (shift.clip === undefined && shift.move !== undefined) return movedShift(from, shift.move, target, shiftProgress(shift, this.sceneClock));
     const eased = THREE.MathUtils.smoothstep(shiftProgress(shift, this.sceneClock), window[0], window[1]);
     if (eased >= 1) return target;
     const between = (key: keyof ShiftValue): number => from[key] + (target[key] - from[key]) * eased;
-    return { x: between('x'), z: between('z'), ahead: between('ahead'), lift: between('lift') };
+    return { x: between('x'), z: between('z'), ahead: between('ahead'), lift: between('lift'), bodyAhead: between('bodyAhead') };
   }
 
   /**
@@ -3211,11 +3389,14 @@ export class WorldScene implements WorldRenderSurface {
    * height, a height in the space rather than over the ground, less where its buttocks meet the seat
    * (`SEATED_CLIP`, scaled as the body is). A lying body stands at its position, up by its people's
    * `LYING_LIFT`. Every other pose, and a pose's way up or release, draws it at its position on the
-   * ground.
+   * ground. A fallen dreamer held at the fall lies drawn ahead of its position by its people's
+   * `FALLEN_BODY_BEHIND`, centred over it, so a body the fall laid back that far lies with its root
+   * where it stood.
    */
   private postureShiftTarget(state: EntityRenderState): ShiftValue {
     const posing = state.posing;
-    const standing = { x: state.position.x, z: state.position.z, ahead: 0, lift: 0 };
+    const standing = { x: state.position.x, z: state.position.z, ahead: 0, lift: 0, bodyAhead: 0 };
+    if (state.oneShot?.held === true) return state.people === undefined ? standing : { ...standing, bodyAhead: FALLEN_BODY_BEHIND[state.people] };
     if (posing === undefined || posing.phase === 'standUp' || posing.phase === 'release') return standing;
     switch (posing.pose) {
       case 'lying':
@@ -3229,6 +3410,7 @@ export class WorldScene implements WorldRenderSurface {
           z: seat.point.z,
           ahead: SEATED_CLIP.hipsBehind * scale.z,
           lift: seat.height - SEATED_CLIP.contactHeight * scale.y - state.drawnGround,
+          bodyAhead: 0,
         };
       }
       case 'sitting':
@@ -3238,12 +3420,18 @@ export class WorldScene implements WorldRenderSurface {
     }
   }
 
-  /** Stands the node where the body is drawn: where its pose puts it, ahead along the way the body is drawn turned, on its eased ground. Answers whether it moved. */
+  /**
+   * Stands the node where the body is drawn: where its pose puts it, ahead along the way the body is
+   * drawn turned, on its eased ground, with the model set off it along that way by `bodyAhead`.
+   * Answers whether the node moved.
+   */
   private placeNode(state: EntityRenderState): boolean {
     const drawn = this.postureShiftNow(state);
-    const x = drawn.x + Math.sin(state.currentYaw) * drawn.ahead;
+    const [across, along] = [Math.sin(state.currentYaw), Math.cos(state.currentYaw)];
+    state.modelHolder.position.set(across * drawn.bodyAhead, 0, along * drawn.bodyAhead);
+    const x = drawn.x + across * drawn.ahead;
     const y = state.drawnGround + drawn.lift;
-    const z = drawn.z + Math.cos(state.currentYaw) * drawn.ahead;
+    const z = drawn.z + along * drawn.ahead;
     const node = state.node.position;
     if (node.x === x && node.y === y && node.z === z) return false;
     node.set(x, y, z);
@@ -3252,9 +3440,16 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * The way the body is drawn facing: eased from where it faced as its pose or its turn last changed
-   * (`turnBody`) toward the way its pose faces it (`posedFacing`), and once there, that way.
+   * (`turnBody`) toward the way its pose faces it (`posedFacing`), and once there, that way. A body a
+   * swap draws faces the other as drawn until its draw ends.
    */
   private drawnFacing(state: EntityRenderState): Heading {
+    const shift = state.postureShift;
+    const other = shift.clip === undefined && shift.move?.faces !== undefined && this.moveHolds(shift) ? this.entityStates.get(shift.move.faces) : undefined;
+    if (other !== undefined) {
+      const [here, there] = [this.postureShiftNow(state), this.postureShiftNow(other)];
+      if (here.x !== there.x || here.z !== there.z) return headingFromVector(there.x - here.x, there.z - here.z);
+    }
     const target = this.posedFacing(state);
     const turn = state.bodyTurn;
     const k = turn === undefined ? 1 : (this.sceneClock - turn.startsAt) / turn.seconds;
@@ -3372,14 +3567,26 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Whether the hands are drawn empty: sheathed, held in a pose, drawn posed until the body stands, or
-   * put away for a wave or a cheer. While a sheathe plays they are put away from its contact on, and
-   * while a draw plays they come back at its contact.
+   * Whether the hands are drawn empty: sheathed, held in a pose, drawn posed until the body stands,
+   * put away for a wave or a cheer, or lying fallen. While a sheathe plays they are put away from its
+   * contact on, and while a draw plays they come back at its contact.
    */
   private handsHidden(state: EntityRenderState): boolean {
     const layer = state.sheathing;
     const away = layer === undefined ? state.posture?.sheathed === true || state.emoteSequence !== undefined : layerHidesHands(layer);
-    return away || state.posture?.pose !== undefined || state.posing !== undefined;
+    return away || state.posture?.pose !== undefined || state.posing !== undefined || this.liesFallen(state);
+  }
+
+  /**
+   * Whether a fallen body is down on the ground: from its fall's landing (`FALL_LANDS`), at once
+   * under reduced motion, in a stalled tab, or without a fall to play, and from the start for one
+   * laid fallen. Not while its fall still waits for its blow.
+   */
+  private liesFallen(state: EntityRenderState): boolean {
+    if (state.condition !== 'fallen' || state.fallsAt !== undefined) return false;
+    const fall = state.oneShot;
+    if (fall?.held !== true || this.reducedMotion || this.effects.stalled(this.now())) return true;
+    return fall.action.time >= FALL_LANDS * fall.action.getClip().duration;
   }
 
   /**
@@ -3607,6 +3814,8 @@ export class WorldScene implements WorldRenderSurface {
     state.emoteSequence = undefined;
     state.posing = undefined;
     state.postureShift = STILL;
+    // The new model is measured standing at the node, whatever shift the old one lay at.
+    state.modelHolder.position.set(0, 0, 0);
     state.headTurns = [];
     const model = this.assets.character(state.characterModelId);
     if (model === undefined) {
@@ -5082,7 +5291,7 @@ const HAND_BONES: Record<Hand, string> = { mainHand: 'handslotr', offHand: 'hand
 const WHOLE_CLIP = [0, 1] as const;
 
 /** A posture shift at rest where the pose puts the body, which a shift of no time never eases from. */
-const STILL: PostureShift = { from: { x: 0, z: 0, ahead: 0, lift: 0 }, startsAt: 0, seconds: 0, window: WHOLE_CLIP };
+const STILL: PostureShift = { from: { x: 0, z: 0, ahead: 0, lift: 0, bodyAhead: 0 }, startsAt: 0, seconds: 0, window: WHOLE_CLIP };
 
 /**
  * How far across the ground a body drawn posed is picked, in place of how far its model reaches
@@ -5388,6 +5597,39 @@ function shiftProgress(shift: PostureShift, clock: number): number {
   if (shift.clip !== undefined) return clipShare(shift.clip);
   if (shift.seconds <= 0) return 1;
   return clamp((clock - shift.startsAt) / shift.seconds, 0, 1);
+}
+
+/**
+ * Where a move draws a body `progress` through its draw: from `from` toward `move.to`, or its
+ * position (`target`) for a glide, straight or half way round, and where its pose puts it once done.
+ */
+function movedShift(from: ShiftValue, move: MoveDraw, target: ShiftValue, progress: number): ShiftValue {
+  if (progress >= 1) return target;
+  const k = move.ease(progress);
+  const to = move.to ?? target;
+  const between = (key: 'ahead' | 'lift' | 'bodyAhead'): number => from[key] + (target[key] - from[key]) * k;
+  if (!move.round)
+    return {
+      x: from.x + (to.x - from.x) * k,
+      z: from.z + (to.z - from.z) * k,
+      ahead: between('ahead'),
+      lift: between('lift'),
+      bodyAhead: between('bodyAhead'),
+    };
+  const centre = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
+  const out = { x: from.x - centre.x, z: from.z - centre.z };
+  const turn = Math.PI * k;
+  return {
+    x: centre.x + out.x * Math.cos(turn) - out.z * Math.sin(turn),
+    z: centre.z + out.z * Math.cos(turn) + out.x * Math.sin(turn),
+    ahead: between('ahead'),
+    lift: between('lift'),
+    bodyAhead: between('bodyAhead'),
+  };
+}
+
+function easeInOutQuad(k: number): number {
+  return k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
 }
 
 /** How far through its clip an action is, from 0 at its start to 1 at its end. */

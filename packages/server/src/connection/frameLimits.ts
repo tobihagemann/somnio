@@ -13,8 +13,9 @@ import type { Budgets } from './attemptLimiter.ts';
  *   allowance judges the next one accepted.
  * - `speech` lets the shipped client's lines through bunched by up to 8 s. Every emote says a line,
  *   so it spends this budget too.
- * - `posture` paces standing up and taking a seat, which say no line, so they never spend what the
- *   speech budget holds for the client's own pace.
+ * - `posture` paces standing up, taking a seat, and swapping with, pushing, or dragging another
+ *   dreamer, which say no line, so they never spend what the speech budget holds for the client's
+ *   own pace. It holds more than the moves' cooldowns let through.
  * - `turn` paces a sitter's body turning on the spot. It is a budget of its own, so looking round
  *   never holds back the `stand` that walks off. The client asks a turn each time the look passes a
  *   quarter, so a look swept round once a second asks four a second. The refill holds that, and the
@@ -64,6 +65,9 @@ export const FRAME_KINDS: Record<ClientToServerTag, FrameKind | undefined> = {
   sheathe: 'items',
   takeSeat: 'posture',
   turn: 'turn',
+  swap: 'posture',
+  push: 'posture',
+  drag: 'posture',
   equip: 'items',
   unequip: 'items',
   moveItem: 'items',

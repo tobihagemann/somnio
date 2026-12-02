@@ -4,6 +4,7 @@ import type {
   AbilityPhase,
   Condition,
   Emote,
+  ForcedMove,
   Gait,
   LootMessage,
   Outfit,
@@ -115,6 +116,18 @@ export interface WorldRenderSurface {
   /** Whether the body plays a wave or a cheer, from the sheathe before it through the gesture. */
   gesturing(entityId: string): boolean;
   /**
+   * One dreamer moved another at once: each body is drawn from where it is drawn now to where the
+   * server put it, `actorTo` the mover's on a swap and `targetTo` the target's, whatever its position
+   * says meanwhile, until the draw ends.
+   */
+  showMove(move: ForcedMove, actorId: string, targetId: string, actorTo: Point | undefined, targetTo: Point): void;
+  /** Whether a swap's or a push's draw still holds the body off its position. */
+  drawnMoving(entityId: string): boolean;
+  /** The fallen `targetId` held on a rope by `holderId`, drawn while both are in view, thrown where the hold was just `taken`; `undefined` lets go. */
+  showHold(targetId: string, holderId: string | undefined, taken?: boolean): void;
+  /** The body's next position, where the server put it, is eased in from where it is drawn now, unless a move's draw holds it. */
+  easeFromDrawn(entityId: string): void;
+  /**
    * Whether the local player is drawn in all they wear in the space on screen: placed there, with
    * every worn piece loaded or failed and their last join run. A placeholder body has nothing to wear,
    * and a body that wears nothing counts as dressed before its first bake, which only dresses it bare.
@@ -191,6 +204,10 @@ export const noopRenderSurface: WorldRenderSurface = {
   updatePosture: () => {},
   drawnPosed: () => false,
   gesturing: () => false,
+  showMove: () => {},
+  drawnMoving: () => false,
+  showHold: () => {},
+  easeFromDrawn: () => {},
   // Nothing is drawn, so nothing waits to be dressed.
   ownBodyDressed: () => true,
   showBlow: () => {},

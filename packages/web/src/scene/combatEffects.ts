@@ -38,6 +38,7 @@ import { abilityBody } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
 import { raiseShownAt } from '@/client/renderSurface';
 import type { AbilityShown, RaiseOutcome, RaiseProgress } from '@/client/renderSurface';
+import { FALL_LANDS, easeOutCubic as easeOut } from './animation';
 import type { OneShot } from './animation';
 import { offsetDirection } from './cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, footPlate, overlayMaterial, overlayTexture, renderOutlinedText } from './overlayArt';
@@ -339,8 +340,6 @@ export const SUMMON_COLOR = 0x9fe8b8;
 const SUMMON_SECONDS = 0.55;
 /** How long a minion takes to crumble as its boss's fight ends, which the scene sinks its body over. */
 export const CRUMBLE_SECONDS = 0.9;
-/** The share of a dreamer's fall clip at which the body comes down. */
-const FALL_LANDS = 0.66;
 /** The share of the boss's summon clip at which its call peaks, as its minions rise. */
 const SUMMON_AT = 0.72;
 /** Minions arriving from one boss within this are one call. */
@@ -349,8 +348,6 @@ const CALL_WINDOW_MS = 200;
 const PULSE_BOOKING_SECONDS = 0.3;
 /** How long a raise's cast that could not start waits before it is tried again. */
 const RECAST_MS = 1000;
-
-const easeOut = (k: number): number => 1 - (1 - k) ** 3;
 
 /** How long a wave going out to `radius` over `seconds`, easing out, takes to reach a body `metres` off: `easeOut` run backwards. */
 const waveArrival = (metres: number, radius: number, seconds: number): number => seconds * (1 - Math.cbrt(1 - Math.min(1, metres / radius)));

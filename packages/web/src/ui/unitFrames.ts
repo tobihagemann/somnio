@@ -113,22 +113,18 @@ class EffectRow {
 
 /**
  * What a frame's timed bar shows: a channel draining from its start, or a raise filling in its gold
- * from its snapshot, to its end on the session's clock. A raise fills by `easing`, its schedule.
+ * from its snapshot, to its end on the session's clock, or, `held`, a hold on a rope, full and still.
+ * A raise fills by `easing`, its schedule.
  */
-interface Timing {
-  look: 'channel' | 'raise';
-  label: string;
-  startedAtMs: number;
-  endsAtMs: number;
-  easing?: string;
-}
+type Timing = { label: string } & ({ look: 'channel' | 'raise'; startedAtMs: number; endsAtMs: number; easing?: string } | { look: 'held' });
 
-/** The raise of a framed entity, or else its channel, since a fallen dreamer channels nothing. */
-function timingOf(raise: ClientRaise | undefined, channel: ClientChannel | undefined): Timing | undefined {
+/** The raise of a framed entity, or else the hold on it, or else its channel, since a fallen dreamer channels nothing. */
+function timingOf(raise: ClientRaise | undefined, channel: ClientChannel | undefined, heldBy?: string): Timing | undefined {
   if (raise !== undefined) {
     const label = raise.healerNames.length === 0 ? t('Being drawn back') : t('Being drawn back by %@', formatNameList(raise.healerNames, currentLocale()));
     return { look: 'raise', label, startedAtMs: raise.atMs, endsAtMs: raise.endsAtMs, easing: raiseEasing(raise) };
   }
+  if (heldBy !== undefined) return { look: 'held', label: t('Dragged by %@', heldBy) };
   if (channel === undefined) return undefined;
   const label = t('Channelling %@', abilityName(channel.abilityId, t));
   return { look: 'channel', label, startedAtMs: channel.startedAtMs, endsAtMs: channel.endsAtMs };
@@ -145,10 +141,10 @@ function raiseEasing(raise: ClientRaise): string {
 }
 
 /**
- * A thin bar hung under a frame while its entity channels or is raised. The fill is a CSS animation
- * timed from the start, on the page's clock, so it keeps pace in a tab drawing slowly or hidden. An
- * animation restarts only on a new element, so each new timing gets a new fill, started as far in
- * as it has run, and the same timing keeps its elements.
+ * A thin bar hung under a frame while its entity channels, is raised, or is held on a rope. A
+ * channel's or a raise's fill is a CSS animation timed from the start, on the page's clock, so it
+ * keeps pace in a tab drawing slowly or hidden. An animation restarts only on a new element, so each
+ * new timing gets a new fill, started as far in as it has run, and the same timing keeps its elements.
  */
 class TimedBar {
   readonly root: HTMLElement;
@@ -168,9 +164,11 @@ class TimedBar {
     if (timing === undefined) return;
     this.root.setAttribute('aria-label', timing.label);
     const fill = element('span', { className: `hud-timed__fill hud-timed__fill--${timing.look}` });
-    fill.style.animationDuration = `${Math.round(timing.endsAtMs - timing.startedAtMs)}ms`;
-    fill.style.animationDelay = `${Math.round(timing.startedAtMs - nowMs)}ms`;
-    if (timing.easing !== undefined) fill.style.animationTimingFunction = timing.easing;
+    if (timing.look !== 'held') {
+      fill.style.animationDuration = `${Math.round(timing.endsAtMs - timing.startedAtMs)}ms`;
+      fill.style.animationDelay = `${Math.round(timing.startedAtMs - nowMs)}ms`;
+      if (timing.easing !== undefined) fill.style.animationTimingFunction = timing.easing;
+    }
     this.fill.replaceWith(fill);
     this.fill = fill;
   }
@@ -218,6 +216,8 @@ export interface OwnFrameState {
   channel: ClientChannel | undefined;
   /** The raise under way while the player lies fallen. */
   raise: ClientRaise | undefined;
+  /** The name of who holds the fallen player on a rope. */
+  heldBy: string | undefined;
 }
 
 export class OwnFrame {
@@ -255,7 +255,7 @@ export class OwnFrame {
 
   render(state: OwnFrameState, nowMs: number): void {
     this.effects.render(state.effects, nowMs);
-    this.timed.render(timingOf(state.raise, state.channel), nowMs);
+    this.timed.render(timingOf(state.raise, state.channel, state.heldBy), nowMs);
     const shown = JSON.stringify([state.name, state.people ?? null, state.role ?? null, state.condition, state.targeted]);
     if (shown === this.shown) return;
     this.shown = shown;

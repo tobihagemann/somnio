@@ -163,13 +163,13 @@
     "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.",
     "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten oder halte E gedrückt."
   },
-  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.": {
-    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Halte E gedrückt, um eine zu wählen."
+  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.": {
+    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.",
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Halte E gedrückt, um eine zu wählen."
   },
-  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.": {
-    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Öffne ≡ › Gesten."
+  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.": {
+    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.",
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Öffne ≡ › Gesten."
   },
   "You wave.": {
     "en": "You wave.",
@@ -291,9 +291,25 @@
     "en": "%@ does sit-ups in front of you.",
     "de": "%@ macht Sit-ups vor dir."
   },
+  "%@ is being dragged.": {
+    "en": "%@ is being dragged.",
+    "de": "%@ wird gezogen."
+  },
+  "%@ is dragging someone.": {
+    "en": "%@ is dragging someone.",
+    "de": "%@ zieht gerade jemanden."
+  },
+  "%@ is sitting.": {
+    "en": "%@ is sitting.",
+    "de": "%@ sitzt."
+  },
   "%@ left the game.": {
     "en": "%@ left the game.",
     "de": "%@ hat das Spiel verlassen."
+  },
+  "%@ lies fallen. Drag them instead.": {
+    "en": "%@ lies fallen. Drag them instead.",
+    "de": "%@ liegt gefallen. Nutze stattdessen Ziehen."
   },
   "%@ lose hold of you.": {
     "en": "%@ lose hold of you.",
@@ -302,6 +318,18 @@
   "%@ loses hold of you.": {
     "en": "%@ loses hold of you.",
     "de": "%@ verliert den Halt an dir."
+  },
+  "%@ swapped places with you.": {
+    "en": "%@ swapped places with you.",
+    "de": "%@ hat mit dir den Platz getauscht."
+  },
+  "%@ pushed you.": {
+    "en": "%@ pushed you.",
+    "de": "%@ hat dich geschubst."
+  },
+  "%@ takes hold of you.": {
+    "en": "%@ takes hold of you.",
+    "de": "%@ packt dich."
   },
   "%@ min": {
     "en": "%@ min",
@@ -450,6 +478,10 @@
   "A shield takes the harm of the next blows.": {
     "en": "A shield takes the harm of the next blows.",
     "de": "Ein Schild fängt den Schaden der nächsten Schläge ab."
+  },
+  "A wall is in the way.": {
+    "en": "A wall is in the way.",
+    "de": "Eine Wand ist im Weg."
   },
   "About Somnio": {
     "en": "About Somnio",
@@ -709,7 +741,7 @@
   },
   "Draw": {
     "en": "Draw",
-    "de": "Ziehen"
+    "de": "Zücken"
   },
   "Drop": {
     "en": "Drop",
@@ -839,6 +871,14 @@
     "en": "Boar model based on one by Teh_Bucket.",
     "de": "Keiler-Modell nach einer Vorlage von Teh_Bucket."
   },
+  "Drag": {
+    "en": "Drag",
+    "de": "Ziehen"
+  },
+  "Dragged by %@": {
+    "en": "Dragged by %@",
+    "de": "Gezogen von %@"
+  },
   "Give up": {
     "en": "Give up",
     "de": "Aufgeben"
@@ -958,6 +998,10 @@
   "Legs": {
     "en": "Legs",
     "de": "Beine"
+  },
+  "Let go": {
+    "en": "Let go",
+    "de": "Loslassen"
   },
   "Let go of E to choose": {
     "en": "Let go of E to choose",
@@ -1159,6 +1203,10 @@
     "en": "Not while channelling",
     "de": "Nicht, während du wirkst"
   },
+  "Not while dragging": {
+    "en": "Not while dragging",
+    "de": "Nicht, während du jemanden ziehst"
+  },
   "Not while fallen": {
     "en": "Not while fallen",
     "de": "Nicht, solange du gefallen bist"
@@ -1191,6 +1239,10 @@
     "en": "Only Mystics can wear this.",
     "de": "Nur Mystiker können das tragen."
   },
+  "Only the fallen can be dragged.": {
+    "en": "Only the fallen can be dragged.",
+    "de": "Nur Gefallene lassen sich ziehen."
+  },
   "Opens at night": {
     "en": "Opens at night",
     "de": "Öffnet bei Nacht"
@@ -1206,6 +1258,14 @@
   "No room here": {
     "en": "No room here",
     "de": "Kein Platz hier"
+  },
+  "Not while sitting": {
+    "en": "Not while sitting",
+    "de": "Nicht, während du sitzt"
+  },
+  "On your target": {
+    "en": "On your target",
+    "de": "Auf dein Ziel"
   },
   "Options": {
     "en": "Options",
@@ -1238,6 +1298,10 @@
   "Pools": {
     "en": "Pools",
     "de": "Vorräte"
+  },
+  "Push": {
+    "en": "Push",
+    "de": "Schubsen"
   },
   "Quest accepted": {
     "en": "Quest accepted",
@@ -1491,6 +1555,10 @@
     "en": "Studying nothing",
     "de": "Du lernst nichts"
   },
+  "Swap": {
+    "en": "Swap",
+    "de": "Tauschen"
+  },
   "Take %1$@. %2$@": {
     "en": "Take %1$@. %2$@",
     "de": "%1$@ annehmen. %2$@"
@@ -1538,6 +1606,10 @@
   "Target a nightmare in range": {
     "en": "Target a nightmare in range",
     "de": "Wähle einen Albtraum in Reichweite als Ziel"
+  },
+  "Target another dreamer first.": {
+    "en": "Target another dreamer first.",
+    "de": "Wähle zuerst einen anderen Träumer als Ziel."
   },
   "Target yourself": {
     "en": "Target yourself",

@@ -18,6 +18,20 @@ describe('the share budget', () => {
   });
 });
 
+describe('the posture budget', () => {
+  it('lets eight swaps, pushes, drags, and stand-ups through between them, then one a second', () => {
+    const clock = { ms: 0 };
+    const limiter = new AttemptLimiter({ enabled: true, logger: testLogger(), budgets: FRAME_BUDGETS, now: () => clock.ms });
+    const tags = ['swap', 'push', 'drag', 'stand'] as const;
+    const admit = (frame: number): boolean => limiter.admit(FRAME_KINDS[tags[frame % tags.length]!]!, 'alice');
+    expect(Array.from({ length: 9 }, (_, frame) => admit(frame))).toEqual([...Array<boolean>(8).fill(true), false]);
+    clock.ms = 999;
+    expect(admit(0)).toBe(false);
+    clock.ms = 1000;
+    expect([admit(1), admit(2)]).toEqual([true, false]);
+  });
+});
+
 describe('the speech budget', () => {
   /** A player who sends as fast as the client lets them: a burst, a line a second, a pause, and a burst again. */
   function sentAsTheClientPaces(): number[] {

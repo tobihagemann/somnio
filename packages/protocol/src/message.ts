@@ -17,6 +17,7 @@ import type {
   CreateCharacterMessage,
   DeleteCharacterMessage,
   DoorRefusedMessage,
+  DragMessage,
   DropItemMessage,
   EffectsMessage,
   EmotedMessage,
@@ -27,6 +28,8 @@ import type {
   EnterSpaceMessage,
   EntityMessage,
   EquipMessage,
+  ForcedMoveMessage,
+  HeldMessage,
   HelloMessage,
   InteractMessage,
   InventoryMessage,
@@ -43,12 +46,14 @@ import type {
   MendMessage,
   MoveItemMessage,
   MoveMessage,
+  MovedMessage,
   MovesMessage,
   NoticeMessage,
   OtherSessionsMessage,
   OtherSessionsRevokedMessage,
   OutfitMessage,
   PickUpMessage,
+  PlacedMessage,
   PostureMessage,
   RaisingMessage,
   RedeemSessionMessage,
@@ -94,6 +99,9 @@ export type SomnioMessage =
   | { tag: 'sheathe'; payload: EmptyMessage }
   | { tag: 'takeSeat'; payload: TakeSeatMessage }
   | { tag: 'turn'; payload: TurnMessage }
+  | { tag: 'swap'; payload: ForcedMoveMessage }
+  | { tag: 'push'; payload: ForcedMoveMessage }
+  | { tag: 'drag'; payload: DragMessage }
   | { tag: 'equip'; payload: EquipMessage }
   | { tag: 'unequip'; payload: UnequipMessage }
   | { tag: 'moveItem'; payload: MoveItemMessage }
@@ -144,6 +152,9 @@ export type SomnioMessage =
   | { tag: 'outfit'; payload: OutfitMessage }
   | { tag: 'posture'; payload: PostureMessage }
   | { tag: 'emoted'; payload: EmotedMessage }
+  | { tag: 'moved'; payload: MovedMessage }
+  | { tag: 'held'; payload: HeldMessage }
+  | { tag: 'placed'; payload: PlacedMessage }
   | { tag: 'vitals'; payload: VitalsMessage }
   | { tag: 'effects'; payload: EffectsMessage }
   | { tag: 'blow'; payload: BlowMessage }

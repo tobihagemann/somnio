@@ -76,6 +76,10 @@ export type Condition = (typeof CONDITIONS)[number];
 export const EMOTES = ['wave', 'cheer', 'sit', 'lie', 'pushups', 'situps'] as const;
 export type Emote = (typeof EMOTES)[number];
 
+/** The moves by which one dreamer moves another at once, each a body the server places: trading places, and shoving away. */
+export const FORCED_MOVES = ['swap', 'push'] as const;
+export type ForcedMove = (typeof FORCED_MOVES)[number];
+
 /** What a dreamer's body holds until they stand: a pose an emote began, or a seat they took. */
 export const POSES = ['sitting', 'lying', 'pushups', 'situps', 'seated'] as const;
 export type Pose = (typeof POSES)[number];
@@ -184,6 +188,17 @@ export interface TakeSeatMessage {
 /** Turns a sitter's body on the spot to `quarters` quarter turns from the way they sat, from 0 below `seatTurns`, while their legs have room there. */
 export interface TurnMessage {
   quarters: number;
+}
+
+/** Swaps places with, or pushes, `targetId`, the dreamer the client chose. The server judges it only while that dreamer is the sender's target. */
+export interface ForcedMoveMessage {
+  targetId: string;
+}
+
+/** Takes hold of the fallen `targetId`, judged as a forced move is, or with `on` false lets go of whatever body the sender holds, naming none. */
+export interface DragMessage {
+  on: boolean;
+  targetId?: string;
 }
 
 /**
@@ -702,6 +717,39 @@ export interface EmotedMessage {
   line?: EmoteLineMessage;
 }
 
+/** A point of the space a moved body was given. */
+export interface PointMessage {
+  x: number;
+  z: number;
+}
+
+/**
+ * A dreamer moved another at once: `targetTo` is where the server put the target, and on a swap
+ * `actorTo` where it put the mover, which a push leaves standing.
+ */
+export interface MovedMessage {
+  move: ForcedMove;
+  actorId: string;
+  targetId: string;
+  actorTo?: PointMessage;
+  targetTo: PointMessage;
+}
+
+/** Who holds the fallen `targetId`, left out once they let go. `taken` marks the moment a hold begins, which no replay carries. */
+export interface HeldMessage {
+  targetId: string;
+  holderId?: string;
+  taken?: true;
+}
+
+/** Where the server put the dreamer it is sent to, under the placement revision that move made. */
+export interface PlacedMessage {
+  x: number;
+  z: number;
+  facing: number;
+  placementRevision: number;
+}
+
 /** The health of the dreamer's target, as a share of its maximum. Sent to that dreamer alone. */
 export interface VitalsMessage {
   entityId: string;
@@ -748,13 +796,21 @@ export interface AbilityCooldownMessage {
   seconds: number;
 }
 
+/** The seconds left on each forced move's cooldown. A move left out is ready. */
+export interface MoveCooldownsMessage {
+  swapSeconds?: number;
+  pushSeconds?: number;
+}
+
 /**
  * The seconds left on each of the dreamer's running cooldowns, the global one beside each
- * ability's own, whole in every frame. An ability left out is ready. Sent to that dreamer alone.
+ * ability's own, and the forced moves', whole in every frame. An ability left out is ready, and
+ * so are the moves while `moves` is left out. Sent to that dreamer alone.
  */
 export interface CooldownsMessage {
   globalSeconds: number;
   cooldowns: AbilityCooldownMessage[];
+  moves?: MoveCooldownsMessage;
 }
 
 /**
@@ -933,6 +989,16 @@ function decodeSeatRef(container: Record<string, unknown>, path: string): SeatRe
     placementId: requireId(container, 'placementId', path),
     place: requirePlace(container, 'place', path, SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces, 'seat place'),
   };
+}
+
+export function decodeForcedMoveMessage(container: Record<string, unknown>, path: string): ForcedMoveMessage {
+  return { targetId: requireEntityId(container, 'targetId', path) };
+}
+
+export function decodeDragMessage(container: Record<string, unknown>, path: string): DragMessage {
+  const on = requireBool(container, 'on', path);
+  if (!on && !isAbsent(container, 'targetId')) throw new WireDecodingError(`${path}.targetId`, 'expected no target on letting go');
+  return on ? { on, targetId: requireEntityId(container, 'targetId', path) } : { on };
 }
 
 export function decodeEquipMessage(container: Record<string, unknown>, path: string): EquipMessage {
@@ -1602,6 +1668,51 @@ function decodeEmoteTargetMessage(container: Record<string, unknown>, path: stri
   };
 }
 
+export function decodeMovedMessage(container: Record<string, unknown>, path: string): MovedMessage {
+  const move = requireStringEnum(container, 'move', path, FORCED_MOVES);
+  const swap = move === 'swap';
+  if (swap === isAbsent(container, 'actorTo')) {
+    throw new WireDecodingError(`${path}.actorTo`, swap ? "expected the swapper's point" : 'expected no point for the pusher');
+  }
+  return {
+    move,
+    actorId: requireEntityId(container, 'actorId', path),
+    targetId: requireEntityId(container, 'targetId', path),
+    ...(swap ? { actorTo: decodePointMessage(requireNested(container, 'actorTo', path), `${path}.actorTo`) } : {}),
+    targetTo: decodePointMessage(requireNested(container, 'targetTo', path), `${path}.targetTo`),
+  };
+}
+
+function decodePointMessage(container: Record<string, unknown>, path: string): PointMessage {
+  return {
+    x: requireMetres(container, 'x', path),
+    z: requireMetres(container, 'z', path),
+  };
+}
+
+/** Only a hold that begins is taken, so `taken` is `true` or absent, and never without its holder. */
+export function decodeHeldMessage(container: Record<string, unknown>, path: string): HeldMessage {
+  const held = !isAbsent(container, 'holderId');
+  if (!isAbsent(container, 'taken')) {
+    if (!requireBool(container, 'taken', path)) throw new WireDecodingError(`${path}.taken`, 'expected true or nothing');
+    if (!held) throw new WireDecodingError(`${path}.taken`, 'expected no hold taken without its holder');
+  }
+  return {
+    targetId: requireEntityId(container, 'targetId', path),
+    ...(held ? { holderId: requireEntityId(container, 'holderId', path) } : {}),
+    ...(isAbsent(container, 'taken') ? {} : { taken: true }),
+  };
+}
+
+export function decodePlacedMessage(container: Record<string, unknown>, path: string): PlacedMessage {
+  return {
+    x: requireMetres(container, 'x', path),
+    z: requireMetres(container, 'z', path),
+    facing: requireFloat(container, 'facing', path),
+    placementRevision: requireNonNegative(requireInt32(container, 'placementRevision', path), `${path}.placementRevision`),
+  };
+}
+
 export function decodeVitalsMessage(container: Record<string, unknown>, path: string): VitalsMessage {
   return {
     entityId: requireEntityId(container, 'entityId', path),
@@ -1660,6 +1771,15 @@ export function decodeCooldownsMessage(container: Record<string, unknown>, path:
   return {
     globalSeconds: requireNonNegative(requireFloat(container, 'globalSeconds', path), `${path}.globalSeconds`),
     cooldowns: mapArray(container, 'cooldowns', path, SOMNIO_PROTOCOL_CONSTANTS.maxAbilityCooldowns, decodeAbilityCooldownMessage),
+    ...(isAbsent(container, 'moves') ? {} : { moves: decodeMoveCooldownsMessage(requireNested(container, 'moves', path), `${path}.moves`) }),
+  };
+}
+
+function decodeMoveCooldownsMessage(container: Record<string, unknown>, path: string): MoveCooldownsMessage {
+  const seconds = (key: string): number => requireNonNegative(requireFloat(container, key, path), `${path}.${key}`);
+  return {
+    ...(isAbsent(container, 'swapSeconds') ? {} : { swapSeconds: seconds('swapSeconds') }),
+    ...(isAbsent(container, 'pushSeconds') ? {} : { pushSeconds: seconds('pushSeconds') }),
   };
 }
 

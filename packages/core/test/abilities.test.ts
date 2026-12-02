@@ -288,6 +288,7 @@ describe('abilityAllowed', () => {
     globalReadyAt: 10,
     readyAt: { lunge: 10 },
     channelling: false,
+    dragging: false,
   };
   const inReach = ghost(1);
 
@@ -304,9 +305,16 @@ describe('abilityAllowed', () => {
     ['its own cooldown runs', { readyAt: { lunge: 10.1 } }, 'cooldown'],
     ['the global cooldown runs', { globalReadyAt: 10.1 }, 'cooldown'],
     ['a channel of theirs is under way', { channelling: true }, 'channelling'],
+    ['they drag a body, a leap yanking it along', { dragging: true }, 'dragging'],
   ] as const)('refuses while %s, naming it', (_label, change, refusal) => {
     expect(abilityAllowed({ ...ready, ...change }, 'lunge', inReach)).toBeUndefined();
     expect(abilityRefusal({ ...ready, ...change }, 'lunge', inReach)).toBe(refusal);
+  });
+
+  it('takes any ability but a leap from a dreamer dragging a body', () => {
+    const dragging = { ...ready, dragging: true, energy: { balanceCurrent: 100, spiritCurrent: 0 } };
+    expect(abilityAllowed(dragging, 'brace', undefined)).toBe(caster);
+    expect(abilityRefusal(dragging, 'lunge', inReach)).toBe('dragging');
   });
 
   it('refuses with no recipient', () => {
@@ -317,7 +325,10 @@ describe('abilityAllowed', () => {
 
   it('names the first need missed, in the order the rule checks them', () => {
     const moonstoneInMainHand = holding(common('moonstone'), undefined);
-    expect(abilityRefusal({ ...ready, channelling: true, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe('channelling');
+    expect(abilityRefusal({ ...ready, channelling: true, dragging: true, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe(
+      'channelling',
+    );
+    expect(abilityRefusal({ ...ready, dragging: true, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe('dragging');
     expect(abilityRefusal({ ...ready, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe('hand');
   });
 

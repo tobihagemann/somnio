@@ -15,7 +15,8 @@ interface Motion {
  *
  * Kept apart from the renderer so "as drawn" is one value: the predictor samples it once a tick,
  * collides the local player against the samples, and writes the same samples to the render
- * surface, so a body blocks exactly where it is seen.
+ * surface, so a body blocks exactly where it is seen. A swap's or a push's draw is the one
+ * exception: the scene holds and eases the moved body while it blocks at these samples.
  */
 export class RemoteInterpolation {
   private readonly motions = new Map<string, Motion>();
@@ -27,6 +28,11 @@ export class RemoteInterpolation {
    */
   retarget(id: string, placedAt: Point, to: Point, nowMs: number): void {
     this.motions.set(id, { from: this.positionAt(id, nowMs) ?? placedAt, to, startMs: nowMs });
+  }
+
+  /** Stands the entity at `at` at once, with no glide, as a move the server made of it says. */
+  place(id: string, at: Point, nowMs: number): void {
+    this.motions.set(id, { from: at, to: at, startMs: nowMs });
   }
 
   /** `undefined` for an entity that has not moved since it was placed. */

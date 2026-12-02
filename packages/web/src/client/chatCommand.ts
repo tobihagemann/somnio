@@ -1,3 +1,4 @@
+import type { MoveKind } from '@somnio/core';
 import type { Emote, SpeechKind } from '@somnio/protocol';
 
 /** The commands that pick how a line is spoken, for that line only. `/s` says it as a line with no command would. */
@@ -30,16 +31,27 @@ const EMOTE_COMMANDS = new Map<string, Emote>([
   ['situps', 'situps'],
 ]);
 
+/** The commands that move another dreamer, the one targeted, in both languages. */
+const MOVE_COMMANDS = new Map<string, MoveKind>([
+  ['swap', 'swap'],
+  ['tauschen', 'swap'],
+  ['push', 'push'],
+  ['schubsen', 'push'],
+  ['drag', 'drag'],
+  ['ziehen', 'drag'],
+]);
+
 const STAND_COMMANDS = new Set(['stand', 'aufstehen']);
 const LIST_EMOTES_COMMANDS = new Set(['emotes', 'gesten']);
 
-export type ChatInput = { kind: SpeechKind; text: string } | { emote: Emote } | { stand: true } | { listEmotes: true } | { unknownCommand: string };
+export type ChatInput =
+  { kind: SpeechKind; text: string } | { emote: Emote } | { move: MoveKind } | { stand: true } | { listEmotes: true } | { unknownCommand: string };
 
 /**
  * What the chat field asks for: a line said plainly, or as the kind its leading command names, an
- * emote, standing up, or the list of emotes. An emote command, `/stand`, and `/emotes` ignore what
- * follows them. `undefined` sends nothing: a blank line, a `/` with no command right after it, or a
- * speech command with no text.
+ * emote, a move on the dreamer targeted, standing up, or the list of emotes. An emote command, a move
+ * command, `/stand`, and `/emotes` ignore what follows them. `undefined` sends nothing: a blank
+ * line, a `/` with no command right after it, or a speech command with no text.
  */
 export function parseChatInput(raw: string): ChatInput | undefined {
   const line = raw.trim();
@@ -49,6 +61,8 @@ export function parseChatInput(raw: string): ChatInput | undefined {
   const name = command.toLowerCase();
   const emote = EMOTE_COMMANDS.get(name);
   if (emote !== undefined) return { emote };
+  const move = MOVE_COMMANDS.get(name);
+  if (move !== undefined) return { move };
   if (STAND_COMMANDS.has(name)) return { stand: true };
   if (LIST_EMOTES_COMMANDS.has(name)) return { listEmotes: true };
   const kind = SPEECH_COMMANDS.get(name);

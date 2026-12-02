@@ -10,6 +10,7 @@ import {
   handleAnswerQuestOffer,
   handleBuy,
   handleBuyBack,
+  handleDrag,
   handleDropItem,
   handleEmote,
   handleEngage,
@@ -18,12 +19,14 @@ import {
   handleMove,
   handleMoveItem,
   handlePickUp,
+  handlePush,
   handleSay,
   handleSell,
   handleShareQuest,
   handleSheathe,
   handleStand,
   handleStudy,
+  handleSwap,
   handleTakeSeat,
   handleTarget,
   handleTurn,
@@ -345,6 +348,9 @@ export class ConnectionActor {
         case 'sheathe':
         case 'takeSeat':
         case 'turn':
+        case 'swap':
+        case 'push':
+        case 'drag':
         case 'equip':
         case 'unequip':
         case 'moveItem':
@@ -394,6 +400,9 @@ export class ConnectionActor {
         case 'outfit':
         case 'posture':
         case 'emoted':
+        case 'moved':
+        case 'held':
+        case 'placed':
         case 'vitals':
         case 'effects':
         case 'blow':
@@ -440,6 +449,9 @@ export class ConnectionActor {
         case 'sheathe':
         case 'takeSeat':
         case 'turn':
+        case 'swap':
+        case 'push':
+        case 'drag':
         case 'equip':
         case 'unequip':
         case 'moveItem':
@@ -487,6 +499,9 @@ export class ConnectionActor {
         case 'outfit':
         case 'posture':
         case 'emoted':
+        case 'moved':
+        case 'held':
+        case 'placed':
         case 'vitals':
         case 'effects':
         case 'blow':
@@ -527,6 +542,15 @@ export class ConnectionActor {
         return { kind: 'keepOpen' };
       case 'turn':
         handleTurn(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'swap':
+        handleSwap(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'push':
+        handlePush(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'drag':
+        handleDrag(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       case 'equip':
         handleEquip(message.payload, state.entityId, state.spaceId, this.dependencies);
@@ -627,6 +651,9 @@ export class ConnectionActor {
       case 'outfit':
       case 'posture':
       case 'emoted':
+      case 'moved':
+      case 'held':
+      case 'placed':
       case 'vitals':
       case 'effects':
       case 'blow':
@@ -683,6 +710,17 @@ export class ConnectionActor {
     if (this.state.kind === 'attached') {
       this.state = { ...this.state, spaceId };
     }
+  }
+
+  /**
+   * A transfer another dreamer's request made of this one, as a dragger brings them through a door.
+   * It is applied as one of their own would be, and one that left them attached nowhere releases the
+   * loop as an admin kick does, so the exit path closes the socket.
+   */
+  carriedTo(outcome: TransferOutcome | typeof TRANSFER_LOST): void {
+    if (this.state.kind !== 'attached') return;
+    const decision = this.applyTransfer(outcome, this.state.accountId);
+    if (decision.kind === 'close') this.loopEnd?.(decision);
   }
 
   private applyTransfer(outcome: TransferOutcome | typeof TRANSFER_LOST | undefined, accountId: string): CloseDecision {

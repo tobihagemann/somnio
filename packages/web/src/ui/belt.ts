@@ -312,6 +312,8 @@ function refusalLine(used: Ability, refusal: AbilityRefusal): string | undefined
       return t('Not while fallen');
     case 'channelling':
       return t('Not while channelling');
+    case 'dragging':
+      return t('Not while dragging');
     case 'hand':
       return handLine(used.hand);
     case 'cost':

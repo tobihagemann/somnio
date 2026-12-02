@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { angularDistance, bundledModelRegistry, headingRadians, sectorView } from '@somnio/core';
+import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, headingRadians, sectorView } from '@somnio/core';
 import type { People, PlacedSeat, Point } from '@somnio/core';
 import { decodeSomnioMessage } from '@somnio/protocol';
 import type { Posture, SectorView } from '@somnio/protocol';
@@ -11,19 +11,26 @@ import {
   BODY_TURN_SECONDS,
   CLIP_TRANSITION_DURATION,
   DRAW_CONTACT_SECONDS,
+  FALL_LANDS,
+  FALL_TRAVEL,
   HEAD_LOOK,
   LYING_LIFT,
   MAX_TICK_DELTA,
   POSE_CHANGE_SECONDS,
   POSE_RELEASE_SECONDS,
   POSE_TRAVEL,
+  PUSH_CONTACT_SECONDS,
+  PUSH_SLIDE_SECONDS,
   SEATED_CLIP,
   SHEATHE_CONTACT_SECONDS,
+  SWAP_DRAW,
 } from '@/scene/animation';
 import { STRIKE_AT } from '@/scene/combatEffects';
+import { THROW_ARC } from '@/scene/lootMarkers';
 import { REFUSAL_PLATE_NAMES } from '@/scene/refusalPlates';
+import { ROPE_NAME } from '@/scene/ropes';
 import { CHARACTER_SCALE } from '@/scene/placement';
-import { ClientWorld, ConnectionController } from '@/client';
+import { ClientWorld, ConnectionController, REMOTE_INTERPOLATION_SECONDS } from '@/client';
 import type { ClientEntity } from '@/client';
 import { GameplayTransport } from '@/transport';
 import { GOLDEN_FRAMES_PATH } from '../../protocol/test/support/fixtures.ts';
@@ -190,6 +197,7 @@ const CLIPS = [
   twisting(leaning(holding('Hit_A', CLIP_SECONDS, STANDING))),
   ...[SLICE, 'Death_A', 'Throw'].map((name) => holding(name, CLIP_SECONDS, STANDING)),
   twisting(holding('Waving', CLIP_SECONDS, STANDING)),
+  ...['Interact', 'Melee_Block', 'Running_Strafe_Left'].map((name) => holding(name, CLIP_SECONDS, STANDING)),
   moving('Cheering', CLIP_SECONDS, STANDING, CHEERED),
   travelling('Sit_Chair_Down', 0.7917, STANDING, SEATED, POSE_TRAVEL.seated.down),
   holding('Sit_Chair_Idle', 3.5833, SEATED),
@@ -878,6 +886,46 @@ describe('sheathing and drawing', () => {
     expect(held(fallen.scene)).toEqual(EMPTY);
     run(fallen.scene, 2);
     expect(fallen.started()).toEqual(['Death_A']);
+  });
+
+  it('empties the hands as the fall lands, not before, and fills them again as the dreamer is raised', () => {
+    const { scene } = armedPeer();
+    scene.updateCondition('peer', 'fallen');
+    expect(held(scene)).toEqual(DRAWN);
+    run(scene, FALL_LANDS * CLIP_SECONDS - 0.02);
+    expect(held(scene)).toEqual(DRAWN);
+    run(scene, 0.04);
+    expect(held(scene)).toEqual(EMPTY);
+    scene.updateOutfit('peer', outfit({ mainHand: 'mace', offHand: 'shield' }));
+    run(scene, 1);
+    expect(held(scene)).toEqual(EMPTY);
+
+    scene.updateCondition('peer', 'hale');
+    expect(held(scene)).toEqual(DRAWN);
+  });
+
+  it('empties the hands at once for a body that comes into view fallen, and for a fall under reduced motion', () => {
+    const { scene } = roomScene(room('EdariaInn'));
+    scene.placeEntity(peer({ position: { x: 3.5, z: 3.5 }, outfit: outfit({ mainHand: 'sword', offHand: 'shield' }), condition: 'fallen' }));
+    expect(held(scene)).toEqual(EMPTY);
+    scene.tick(MAX_TICK_DELTA);
+    expect(held(scene)).toEqual(EMPTY);
+
+    const still = armedPeer({}, { reducedMotion: true });
+    still.scene.updateCondition('peer', 'fallen');
+    expect(held(still.scene)).toEqual(EMPTY);
+  });
+
+  it('keeps the hands empty as a dreamer who sheathed while fallen is raised', () => {
+    const { scene, started } = armedPeer();
+    scene.updateCondition('peer', 'fallen');
+    run(scene, 2);
+    scene.updatePosture('peer', { sheathed: true });
+    scene.updateCondition('peer', 'hale');
+    run(scene, 1);
+
+    expect(started()).not.toContain('Draw');
+    expect(held(scene)).toEqual(EMPTY);
   });
 
   it('draws a body that comes into view sheathed with empty hands and no clip, however often its frame comes again', () => {
@@ -2738,5 +2786,291 @@ describe('a turned sitter standing up', () => {
       expectNear(root, { x: 3.5, z: 3.5 }, 9);
       expect(yaw).toBeCloseTo(90, 9);
     }
+  });
+});
+
+describe('one dreamer moving another', () => {
+  const inn = room('EdariaInn');
+  /** Mira and Brin standing in touch, facing each other, and where the server swaps them to. */
+  const MIRA = { x: 3, z: 3 };
+  const BRIN = { x: 3.65, z: 3 };
+  /** How long a swap of the two takes once they set out: half the circle round the point between them, at its pace. */
+  const SWAP_SECONDS = (Math.PI * 0.65) / 2 / SWAP_DRAW.metresPerSecond;
+
+  function standingPair(reducedMotion = false): WorldScene {
+    const { scene } = roomScene(inn, reducedMotion);
+    scene.placeEntity(peer({ id: 'mira', position: MIRA, facing: 90 }));
+    scene.placeEntity(peer({ id: 'brin', name: 'Brin', position: BRIN, facing: 270 }));
+    run(scene, 0.5);
+    return scene;
+  }
+
+  /** Where an entity's body is drawn across the ground. */
+  function drawnAt(scene: WorldScene, entityId: string): Point {
+    const { x, z } = nodeOf(scene, entityId).position;
+    return { x, z };
+  }
+
+  /** The ropes drawn in the scene. */
+  function ropesIn(scene: WorldScene): THREE.Mesh[] {
+    const found: THREE.Mesh[] = [];
+    scene.scene.traverse((object) => {
+      if (object.name === ROPE_NAME && object.parent !== null) found.push(object as THREE.Mesh);
+    });
+    return found;
+  }
+
+  /** Where a rope's last ring stands, at the held body's end. */
+  function ropeEnd(rope: THREE.Mesh): THREE.Vector3 {
+    const positions = rope.geometry.getAttribute('position');
+    const end = new THREE.Vector3();
+    for (let side = 1; side <= 6; side += 1) end.add(new THREE.Vector3().fromBufferAttribute(positions, positions.count - side));
+    return end.divideScalar(6);
+  }
+
+  /** What `moves` says after a move: each body stands where the server put it. */
+  function arrive(scene: WorldScene, ...placed: [string, Point][]): void {
+    for (const [entityId, at] of placed) scene.updatePosition(entityId, at, 0, undefined);
+  }
+
+  it('holds both bodies of a swap where they were drawn while the positions arrive, then side-steps them half way round the point between them, facing each other, to where the server put them', () => {
+    const scene = standingPair();
+    const play = spyOnPlay();
+    scene.showMove('swap', 'mira', 'brin', BRIN, MIRA);
+    arrive(scene, ['mira', BRIN], ['brin', MIRA]);
+    run(scene, SWAP_DRAW.reachSeconds - 0.01);
+    expectNear(drawnAt(scene, 'mira'), MIRA, 9);
+    expectNear(drawnAt(scene, 'brin'), BRIN, 9);
+    expect([scene.drawnMoving('mira'), scene.drawnMoving('brin')]).toEqual([true, true]);
+    expect([startedOn(scene, play, 'mira'), startedOn(scene, play, 'brin')]).toEqual([['Interact'], []]);
+
+    run(scene, 0.01 + SWAP_SECONDS / 2);
+    // Half way, each stands a quarter round, Mira stepping to her left, toward -z, and Brin to his.
+    expectNear(drawnAt(scene, 'mira'), { x: 3.325, z: 2.675 }, 3);
+    expectNear(drawnAt(scene, 'brin'), { x: 3.325, z: 3.325 }, 3);
+    expect(Math.cos(scene._yawFor('mira')! - headingRadians(0))).toBeGreaterThan(0.99);
+    expect(Math.cos(scene._yawFor('brin')! - headingRadians(180))).toBeGreaterThan(0.99);
+    for (const id of ['mira', 'brin']) {
+      expect(startedOn(scene, play, id).at(-1)).toBe('Running_Strafe_Left');
+      expect(actionOn(scene, id, 'Running_Strafe_Left').timeScale).toBe(SWAP_DRAW.strafeSpeed);
+    }
+
+    run(scene, SWAP_SECONDS / 2 + 0.01);
+    expectNear(drawnAt(scene, 'mira'), BRIN, 9);
+    expectNear(drawnAt(scene, 'brin'), MIRA, 9);
+    expect([scene.drawnMoving('mira'), scene.drawnMoving('brin')]).toEqual([false, false]);
+    run(scene, 0.5);
+    expect([scene._poseFor('mira'), scene._poseFor('brin')]).toEqual(['idle', 'idle']);
+  });
+
+  it('holds a pushed body until the shove meets it, then flinches it and slides it out to where the server put it', () => {
+    const away = { x: 4.65, z: 3 };
+    const scene = standingPair();
+    run(scene, 1);
+    const play = spyOnPlay();
+    scene.showMove('push', 'mira', 'brin', undefined, away);
+    arrive(scene, ['brin', away]);
+    run(scene, PUSH_CONTACT_SECONDS - 0.01);
+    expectNear(drawnAt(scene, 'brin'), BRIN, 9);
+    expect(startedOn(scene, play, 'mira')).toEqual(['Melee_Block']);
+
+    // Moving from its contact, well before the block's strike share would have it.
+    run(scene, 0.06);
+    expect(drawnAt(scene, 'brin').x).toBeGreaterThan(BRIN.x + 0.1);
+    expect(startedOn(scene, play, 'brin')).toEqual(['Hit_A']);
+    run(scene, PUSH_SLIDE_SECONDS);
+    expectNear(drawnAt(scene, 'brin'), away, 9);
+    expectNear(drawnAt(scene, 'mira'), MIRA, 9);
+  });
+
+  it('starts a second move of a body mid-draw from where it is drawn then, a swap of one still sliding from a push included, and ends it where the server put it', () => {
+    const scene = standingPair();
+    const away = { x: 4.65, z: 3 };
+    scene.showMove('push', 'mira', 'brin', undefined, away);
+    arrive(scene, ['brin', away]);
+    run(scene, PUSH_CONTACT_SECONDS + PUSH_SLIDE_SECONDS / 2);
+    const sliding = drawnAt(scene, 'brin');
+    expect(sliding.x).toBeGreaterThan(BRIN.x + 0.1);
+    expect(sliding.x).toBeLessThan(away.x - 0.1);
+
+    scene.showMove('swap', 'mira', 'brin', away, MIRA);
+    arrive(scene, ['mira', away], ['brin', MIRA]);
+    run(scene, SWAP_DRAW.reachSeconds - 0.01);
+    expectNear(drawnAt(scene, 'brin'), sliding, 9);
+    expectNear(drawnAt(scene, 'mira'), MIRA, 9);
+    run(scene, 3);
+    expectNear(drawnAt(scene, 'mira'), away, 9);
+    expectNear(drawnAt(scene, 'brin'), MIRA, 9);
+  });
+
+  it('stands both bodies where the server put them at once under reduced motion, the swapper still reaching out', () => {
+    const scene = standingPair(true);
+    const play = spyOnPlay();
+    scene.showMove('swap', 'mira', 'brin', BRIN, MIRA);
+    arrive(scene, ['mira', BRIN], ['brin', MIRA]);
+    scene.tick(0.01);
+    expectNear(drawnAt(scene, 'mira'), BRIN, 9);
+    expectNear(drawnAt(scene, 'brin'), MIRA, 9);
+    expect(scene.drawnMoving('mira')).toBe(false);
+    expect(startedOn(scene, play, 'mira')).toEqual(['Interact']);
+  });
+
+  it("glides a fallen player's own body to where the server put it over the remote bodies' easing", () => {
+    const { scene } = roomScene(inn);
+    scene.placeEntity(clientEntity({ position: MIRA, condition: 'fallen' }));
+    run(scene, 1);
+
+    const dragged = { x: 3.2, z: 3 };
+    scene.easeFromDrawn('self');
+    scene.updatePosition('self', dragged, 270, undefined);
+    expectNear(drawnAt(scene, 'self'), MIRA, 9);
+    scene.tick(REMOTE_INTERPOLATION_SECONDS / 2);
+    expectNear(drawnAt(scene, 'self'), { x: 3.1, z: 3 }, 6);
+    expect(scene.drawnMoving('self')).toBe(false);
+    scene.tick(REMOTE_INTERPOLATION_SECONDS / 2);
+    expectNear(drawnAt(scene, 'self'), dragged, 9);
+  });
+
+  it("draws a hold's rope from the holder's hand while both bodies are in view, and drops every rope as a new space starts", () => {
+    const { scene, world } = roomScene(inn);
+    scene.placeEntity(peer({ id: 'mira', position: MIRA, facing: 90 }));
+    scene.placeEntity(peer({ id: 'brin', name: 'Brin', position: BRIN, condition: 'fallen' }));
+    const ropes = (): THREE.Mesh[] => ropesIn(scene);
+    scene.showHold('brin', 'mira');
+    scene.tick(0.01);
+    const [rope] = ropes();
+    const hand = boneOf(scene, 'mira', 'handslotr');
+    const first = new THREE.Vector3();
+    const positions = rope!.geometry.getAttribute('position');
+    for (let side = 0; side < 6; side += 1) first.add(new THREE.Vector3().fromBufferAttribute(positions, side));
+    expect(first.divideScalar(6).distanceTo(hand)).toBeCloseTo(0, 6);
+
+    scene.removeEntity('mira');
+    scene.tick(0.01);
+    expect(ropes()).toHaveLength(0);
+    scene.placeEntity(peer({ id: 'mira', position: MIRA, facing: 90 }));
+    scene.tick(0.01);
+    expect(ropes()).toHaveLength(1);
+
+    scene.enterSpace(world);
+    scene.addSector(inn);
+    scene.placeEntity(clientEntity({ position: MIRA }));
+    scene.placeEntity(peer({ id: 'mira', position: MIRA, facing: 90 }));
+    scene.placeEntity(peer({ id: 'brin', name: 'Brin', position: BRIN, condition: 'fallen' }));
+    scene.tick(0.01);
+    expect(ropes()).toHaveLength(0);
+  });
+
+  /** A scene with Mira standing beside Brin lying fallen, her hold of him just taken (`taken`) or told again. */
+  function heldPair(taken: boolean, reducedMotion = false): { scene: WorldScene; started: () => string[]; heldEnd: () => THREE.Vector3 } {
+    const { scene } = roomScene(inn, reducedMotion);
+    scene.placeEntity(peer({ id: 'mira', position: MIRA, facing: 90 }));
+    scene.placeEntity(peer({ id: 'brin', name: 'Brin', position: BRIN, condition: 'fallen' }));
+    run(scene, 0.5);
+    const play = spyOnPlay();
+    scene.showHold('brin', 'mira', taken);
+    // Brin's body has no wrist bone, so the rope ends over his feet.
+    const heldEnd = (): THREE.Vector3 =>
+      entityStateOf(scene, 'brin')
+        .modelHolder.getWorldPosition(new THREE.Vector3())
+        .add(new THREE.Vector3(0, 0.1, 0));
+    return { scene, started: () => startedOn(scene, play, 'mira'), heldEnd };
+  }
+
+  it('throws the rope as a hold is taken, the holder playing the throw and the rope leaving the hand within its wind-up, then flying out to the wrist', () => {
+    const { scene, started, heldEnd } = heldPair(true);
+    expect(started()).toEqual(['Throw']);
+    run(scene, 0.2);
+    expect(ropesIn(scene)).toHaveLength(0);
+
+    run(scene, 0.1);
+    const [rope] = ropesIn(scene);
+    expect(rope).toBeDefined();
+    expect(ropeEnd(rope!).distanceTo(heldEnd())).toBeGreaterThan(0.1);
+    run(scene, THROW_ARC.seconds);
+    expect(ropeEnd(rope!).distanceTo(heldEnd())).toBeCloseTo(0, 6);
+  });
+
+  it.each([
+    ['a hold told again', false, false],
+    ['a hold taken under reduced motion', true, true],
+  ])('hangs the rope at once with no throw for %s', (_label, taken, reducedMotion) => {
+    const { scene, started, heldEnd } = heldPair(taken, reducedMotion);
+    scene.tick(0.01);
+    expect(started()).toEqual([]);
+    expect(ropeEnd(ropesIn(scene)[0]!).distanceTo(heldEnd())).toBeCloseTo(0, 6);
+  });
+});
+
+describe('a fallen dreamer', () => {
+  const inn = room('EdariaInn');
+  const AT = { x: 3, z: 3 };
+  const AHEAD = FALLEN_BODY_BEHIND.vigils;
+
+  /** Where the body's root is drawn once `share` of the way ahead of `at` along `facing`. */
+  function rootAhead(at: Point, facing: number, share: number): Point {
+    const yaw = headingRadians(facing);
+    return { x: at.x + Math.sin(yaw) * AHEAD * share, z: at.z + Math.cos(yaw) * AHEAD * share };
+  }
+
+  it('lies centred over where it stands, where the node its rings hang on stays, the body drawn ahead along the way it faces as it is dragged round, and eases back as it is raised', () => {
+    const { scene } = roomScene(inn);
+    scene.placeEntity(peer({ people: 'vigils', position: AT, facing: 90, condition: 'fallen' }));
+    scene.tick(0.01);
+    expectNear(nodeOf(scene, 'peer').position, AT, 9);
+    expectNear(boneOf(scene, 'peer', 'root'), rootAhead(AT, 90, 1), 6);
+
+    const dragged = { x: 3.5, z: 3.5 };
+    scene.updatePosition('peer', dragged, 180, undefined);
+    run(scene, 1);
+    expectNear(nodeOf(scene, 'peer').position, dragged, 9);
+    expectNear(boneOf(scene, 'peer', 'root'), rootAhead(dragged, 180, 1), 6);
+
+    scene.updateCondition('peer', 'hale');
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectNear(boneOf(scene, 'peer', 'root'), rootAhead(dragged, 180, 0.5), 6);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectNear(boneOf(scene, 'peer', 'root'), dragged, 9);
+  });
+
+  /** Where the server lays a dreamer felled at `AT` facing south: back north by their body. */
+  const LIES = { x: AT.x, z: AT.z - AHEAD };
+
+  it("falls with its root where it stood, the node easing back under the body to where it lies along the fall's travel, and stands up there as it is raised", () => {
+    const { scene } = roomScene(inn);
+    scene.placeEntity(peer({ people: 'vigils', position: AT, facing: 0 }));
+    run(scene, 0.5);
+    scene.updateCondition('peer', 'fallen');
+    scene.updatePosition('peer', LIES, 0, undefined);
+    const [start, end] = FALL_TRAVEL.map((share) => share * CLIP_SECONDS);
+    run(scene, start!);
+    expectNear(boneOf(scene, 'peer', 'root'), AT, 9);
+    expectNear(nodeOf(scene, 'peer').position, AT, 9);
+    run(scene, (end! - start!) / 2);
+    expectNear(boneOf(scene, 'peer', 'root'), AT, 6);
+    expectNear(nodeOf(scene, 'peer').position, { x: AT.x, z: (AT.z + LIES.z) / 2 }, 6);
+    run(scene, (end! - start!) / 2 + 1);
+    expectNear(boneOf(scene, 'peer', 'root'), AT, 6);
+    expectNear(nodeOf(scene, 'peer').position, LIES, 9);
+
+    scene.updateCondition('peer', 'hale');
+    run(scene, CLIP_TRANSITION_DURATION);
+    expectNear(boneOf(scene, 'peer', 'root'), LIES, 9);
+  });
+
+  it('holds a body a blow fells where it stood until the blow lands, though the server laid it back at once', () => {
+    const { scene } = roomScene(inn);
+    scene.placeEntity(peer({ people: 'vigils', position: AT, facing: 0, outfit: outfit({ mainHand: 'sword' }) }));
+    scene.placeEntity(clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: AT.x, z: AT.z + 0.8 } }));
+    run(scene, 0.5);
+    scene.showBlow('monster:1', 'peer', true);
+    scene.updateCondition('peer', 'fallen');
+    scene.updatePosition('peer', LIES, 0, undefined);
+    run(scene, BLADE_LANDS - 0.05);
+    expectNear(nodeOf(scene, 'peer').position, AT, 9);
+    expectNear(boneOf(scene, 'peer', 'root'), AT, 9);
+    run(scene, 0.1 + CLIP_SECONDS + 1);
+    expectNear(boneOf(scene, 'peer', 'root'), AT, 6);
+    expectNear(nodeOf(scene, 'peer').position, LIES, 9);
   });
 });

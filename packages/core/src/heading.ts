@@ -46,6 +46,11 @@ export function headingFromVector(dx: number, dz: number): Heading {
   return heading((Math.atan2(dx, dz) * 180) / Math.PI);
 }
 
+/** The heading from one point toward another, or `current` where the two meet. */
+export function facingToward(from: Point, to: Point, current: Heading): Heading {
+  return from.x === to.x && from.z === to.z ? current : headingFromVector(to.x - from.x, to.z - from.z);
+}
+
 /** The yaw about +Y for this heading, in radians. */
 export function headingRadians(value: Heading): number {
   return (value * Math.PI) / 180;

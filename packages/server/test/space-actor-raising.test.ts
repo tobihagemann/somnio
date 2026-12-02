@@ -8,6 +8,7 @@ import { ConnectionOutbox } from '../src/connection/outbox.ts';
 import {
   BESIDE_GHOST,
   CUDGEL,
+  FALLEN_BESIDE_GHOST,
   GHOST,
   MOONSTONE,
   STRIKER,
@@ -686,7 +687,7 @@ describe('raising', () => {
     expect(payloads(await collectMessages(target.outbox), 'raising').map((sent) => sent.state)).toEqual(['holding', 'broken']);
   });
 
-  it('ends with exactly one broken, on the following step, when the Healer falls, who is corrected to where they stood', async () => {
+  it('ends with exactly one broken, on the following step, when the Healer falls, who is corrected to where their body lies', async () => {
     const { space, steps } = arena();
     const healer = addHealer(space, BESIDE_GHOST, 'healer', { ...HEALER, energy: energy({ healthCurrent: 9 }) });
     const target = attachPlayer(space, { x: 10.6, z: 10.7 }, 'target', { character: FALLEN });
@@ -701,7 +702,7 @@ describe('raising', () => {
       message.tag === 'raising' || (message.tag === 'condition' && message.payload.condition === 'fallen') ? [message.tag] : [],
     );
     expect(order).toEqual(['raising', 'condition', 'raising']);
-    expect(payloads(await collectMessages(healer.outbox), 'correction')).toEqual([BESIDE_GHOST]);
+    expect(payloads(await collectMessages(healer.outbox), 'correction')).toEqual([FALLEN_BESIDE_GHOST]);
   });
 
   it('switches Mend off for a Healer who falls, and refuses it while they lie fallen', () => {

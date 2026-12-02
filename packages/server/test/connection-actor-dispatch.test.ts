@@ -49,6 +49,9 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'pre-login leave', message: { tag: 'leave', payload: leave }, state: 'awaitingLogin' },
   { label: 'pre-login move', message: { tag: 'move', payload: move }, state: 'awaitingLogin' },
   { label: 'pre-login clientSay', message: { tag: 'clientSay', payload: { text: 'Hallo Welt', kind: 'say' } }, state: 'awaitingLogin' },
+  { label: 'pre-login swap', message: { tag: 'swap', payload: { targetId: 'peer' } }, state: 'awaitingLogin' },
+  { label: 'pre-login push', message: { tag: 'push', payload: { targetId: 'peer' } }, state: 'awaitingLogin' },
+  { label: 'pre-login drag', message: { tag: 'drag', payload: { on: true, targetId: 'peer' } }, state: 'awaitingLogin' },
   { label: 'pre-login equip', message: { tag: 'equip', payload: { itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login unequip', message: { tag: 'unequip', payload: { slot: 'mainHand' } }, state: 'awaitingLogin' },
   { label: 'pre-login moveItem', message: { tag: 'moveItem', payload: { itemId: CUDGEL.id, place: 5 } }, state: 'awaitingLogin' },
@@ -104,6 +107,20 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
     state: 'attached',
   },
   { label: 'post-attach mend', message: { tag: 'mend', payload: { targetId: 'player' } }, state: 'attached' },
+  {
+    label: 'pre-login moved',
+    message: { tag: 'moved', payload: { move: 'push', actorId: 'peer', targetId: 'player', targetTo: { x: 10, z: 21 } } },
+    state: 'awaitingLogin',
+  },
+  {
+    label: 'post-attach moved',
+    message: { tag: 'moved', payload: { move: 'swap', actorId: 'peer', targetId: 'player', actorTo: { x: 10, z: 21 }, targetTo: { x: 10, z: 20 } } },
+    state: 'attached',
+  },
+  { label: 'pre-login held', message: { tag: 'held', payload: { targetId: 'player', holderId: 'peer', taken: true } }, state: 'awaitingLogin' },
+  { label: 'post-attach held', message: { tag: 'held', payload: { targetId: 'player' } }, state: 'attached' },
+  { label: 'pre-login placed', message: { tag: 'placed', payload: { x: 10, z: 21, facing: 0, placementRevision: 1 } }, state: 'awaitingLogin' },
+  { label: 'post-attach placed', message: { tag: 'placed', payload: { x: 10, z: 21, facing: 0, placementRevision: 1 } }, state: 'attached' },
   {
     label: 'post-attach questOffer',
     message: { tag: 'questOffer', payload: { offerId: 1, fromName: 'peer', questId: 'restless-graves' } },
@@ -172,6 +189,9 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'choosing redeemSession', message: { tag: 'redeemSession', payload: { token: 'tok' } }, state: 'authenticated' },
   { label: 'choosing move', message: { tag: 'move', payload: move }, state: 'authenticated' },
   { label: 'choosing clientSay', message: { tag: 'clientSay', payload: { text: 'Hallo Welt', kind: 'say' } }, state: 'authenticated' },
+  { label: 'choosing swap', message: { tag: 'swap', payload: { targetId: 'peer' } }, state: 'authenticated' },
+  { label: 'choosing push', message: { tag: 'push', payload: { targetId: 'peer' } }, state: 'authenticated' },
+  { label: 'choosing drag', message: { tag: 'drag', payload: { on: false } }, state: 'authenticated' },
   { label: 'choosing target', message: { tag: 'target', payload: {} }, state: 'authenticated' },
   { label: 'choosing engage', message: { tag: 'engage', payload: { on: true } }, state: 'authenticated' },
   { label: 'choosing useAbility', message: { tag: 'useAbility', payload: { abilityId: 'brace' } }, state: 'authenticated' },
@@ -179,6 +199,13 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'choosing wake', message: { tag: 'wake', payload: {} }, state: 'authenticated' },
   { label: 'choosing characters', message: { tag: 'characters', payload: { characters: [] } }, state: 'authenticated' },
   { label: 'choosing characterResult', message: { tag: 'characterResult', payload: { result: 'ok' } }, state: 'authenticated' },
+  {
+    label: 'choosing moved',
+    message: { tag: 'moved', payload: { move: 'push', actorId: 'peer', targetId: 'player', targetTo: { x: 10, z: 21 } } },
+    state: 'authenticated',
+  },
+  { label: 'choosing held', message: { tag: 'held', payload: { targetId: 'player', holderId: 'peer' } }, state: 'authenticated' },
+  { label: 'choosing placed', message: { tag: 'placed', payload: { x: 10, z: 21, facing: 0, placementRevision: 1 } }, state: 'authenticated' },
   {
     label: 'choosing enterSpace',
     message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'player', people: 'vigils', worldSeconds: 0, placementRevision: 0 } },
@@ -350,6 +377,17 @@ describe('an attached connection', () => {
       (a) => a.own().inventory,
       carrying({ coins: COINS + 40, bag: [CUDGEL] }),
     ],
+    [
+      'a swap',
+      {},
+      carrying(),
+      (a) => {
+        a.space.handleTarget(a.hurtId, a.own().character.id);
+        return { tag: 'swap', payload: { targetId: a.hurtId } };
+      },
+      (a) => a.own().character.position,
+      { x: 10.6, z: 9.5 },
+    ],
   ])('takes %s to the space', async (_label, character, inventory, message, read, expected) => {
     const a = attached(character, inventory);
     expect(read(a)).not.toEqual(expected);
@@ -371,6 +409,18 @@ describe('an attached connection', () => {
     expect(a.own().inventory.bag).toEqual([]);
     expect(await a.connection.dispatch({ tag: 'pickUp', payload: { lootId: 'loot-1' } })).toEqual({ kind: 'keepOpen' });
     expect(a.own().inventory.bag).toEqual([{ place: 0, item: { ...CUDGEL, id: expect.not.stringMatching(CUDGEL.id) } }]);
+  });
+
+  it('takes a swap naming a dreamer other than the one selected to the space, which moves no one', async () => {
+    const a = attached({}, carrying());
+    const selected = attachPlayer(a.space, { x: 10, z: 10.1 }, 'selected');
+    a.space.handleTarget(selected.entityId, a.own().character.id);
+    expect(await a.connection.dispatch({ tag: 'swap', payload: { targetId: a.hurtId } })).toEqual({ kind: 'keepOpen' });
+    expect([a.own().character.position, a.hurt().position, a.space.positionOf(selected.entityId)]).toEqual([
+      { x: 10, z: 9.5 },
+      { x: 10.6, z: 9.5 },
+      { x: 10, z: 10.1 },
+    ]);
   });
 
   it('takes a target to the space, which sends its health back', async () => {

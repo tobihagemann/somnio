@@ -68,6 +68,8 @@ interface Rig {
   slowed: boolean;
   /** Whether a channel of the player's holds them still. */
   heldStill: boolean;
+  /** Whether the player drags a body. */
+  dragging: boolean;
   /** The timestamp of the latest tick, or `undefined` before the first. */
   lastTickMs: number | undefined;
   self(): ClientEntity;
@@ -110,6 +112,7 @@ function makeRig(options: { sector?: Partial<SectorView>; entities?: ClientEntit
     fallen: false,
     slowed: false,
     heldStill: false,
+    dragging: false,
     lastTickMs: undefined,
     self: () => {
       const found = entities.get('self');
@@ -135,6 +138,7 @@ function makeRig(options: { sector?: Partial<SectorView>; entities?: ClientEntit
     fallen: () => rig.fallen,
     slowed: () => rig.slowed,
     heldStill: () => rig.heldStill,
+    dragging: () => rig.dragging,
   });
   rig.predictor = predictor;
   const runTick = predictor.runTick.bind(predictor);
@@ -839,6 +843,18 @@ describe('a balance that gave out, and a fall', () => {
     expect(rig.sent.at(-1)).toMatchObject({ tag: 'move', payload: { gait: 'walk' } });
   });
 
+  it('walks a player who drags a body whether Run is on or not', () => {
+    const rig = makeRig();
+    rig.running = true;
+    rig.dragging = true;
+    rig.steer(UP_SCREEN);
+
+    runTicks(rig, 1, 100);
+
+    expectAt(rig.self().position, along(UP_SCREEN, 0.1));
+    expect(rig.sent.at(-1)).toMatchObject({ tag: 'move', payload: { gait: 'walk' } });
+  });
+
   it('jogs a braced player whether Run is on or not', () => {
     const rig = makeRig();
     rig.running = true;
@@ -908,6 +924,20 @@ describe('a channel holding the player still', () => {
 
     expect(rig.self().position).toEqual(START);
     expect(rig.predictor.walk).toMatchObject({ kind: 'path' });
+  });
+});
+
+describe('an arrival not yet ready', () => {
+  it('walks on past where the player stands in range, and acts once it is ready', () => {
+    const rig = makeRig();
+    const destination = along(UP_SCREEN, 3);
+    let acted = 0;
+    rig.predictor.walkTo(destination, { within: 2, act: () => (acted += 1), ready: () => distance(rig.self().position, destination) <= 0.5 });
+
+    tickUntilWalkEnds(rig, 100);
+
+    expect(acted).toBe(1);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(0.5);
   });
 });
 

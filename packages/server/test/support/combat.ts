@@ -1,4 +1,4 @@
-import { COMBAT, ELITE_TRAIT_IDS, NO_LUCIDITY, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromVector, monsterKind } from '@somnio/core';
+import { COMBAT, ELITE_TRAIT_IDS, FALLEN_BODY_BEHIND, NO_LUCIDITY, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromVector, monsterKind } from '@somnio/core';
 import type { Character, EliteTraitId, Inventory, ItemInstance, Lucidity, ModelRegistry, NeutralInstance, Point, Sector, TeachingId } from '@somnio/core';
 import type { Energy, Role, SomnioMessage } from '@somnio/protocol';
 import { carrying, common } from '../../../core/test/support/items.ts';
@@ -9,6 +9,8 @@ import { attachPlayer, landsAtCentre, makeClockedSpace, makeMonsterGround, makeM
 export const GHOST_AT: Point = { x: 10, z: 10 };
 /** In reach of the nightmare at `GHOST_AT`, and south of it. */
 export const BESIDE_GHOST: Point = { x: 10, z: 10.7 };
+/** Where a Vigil felled at `BESIDE_GHOST`, facing south as they join, lies: back toward the Ghost by their body. */
+export const FALLEN_BESIDE_GHOST: Point = { x: BESIDE_GHOST.x, z: BESIDE_GHOST.z - FALLEN_BODY_BEHIND.vigils };
 export const GHOST = 'monster:1';
 export const RESPAWN_MS = monsterKind('ghost').respawnSeconds * 1000;
 const STEP_SECONDS = 0.05;

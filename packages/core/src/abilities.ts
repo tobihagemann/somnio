@@ -280,6 +280,8 @@ export interface AbilityState<B extends AbilityBody> {
   readyAt: Partial<Record<AbilityId, number>>;
   /** Whether a channel of theirs is under way, during which no other ability is used. */
   channelling: boolean;
+  /** Whether they drag a body, during which no leap is used, since it would yank the body along the rope. */
+  dragging: boolean;
 }
 
 /** Where each pool an ability spends or gives back lies in the pools, and its maximum. */
@@ -289,17 +291,18 @@ export const POOL_FIELDS = {
 } as const satisfies Record<AbilityPool, { current: keyof Energy; max: keyof Energy }>;
 
 /** The first of `abilityAllowed`'s needs a dreamer misses. */
-export type AbilityRefusal = 'fallen' | 'channelling' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient';
+export type AbilityRefusal = 'fallen' | 'channelling' | 'dragging' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient';
 
 /**
- * Why the dreamer cannot use the ability now, or who it lands on: they stand, channel nothing, hold
- * its teaching, hold what its kit needs in hand, have its cost in its pool, are past both its own
- * cooldown and the global one, and it has a recipient.
+ * Why the dreamer cannot use the ability now, or who it lands on: they stand, channel nothing, drag
+ * no body for a leap, hold its teaching, hold what its kit needs in hand, have its cost in its pool,
+ * are past both its own cooldown and the global one, and it has a recipient.
  */
 function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: AbilityId, target: B | undefined): AbilityRefusal | { recipient: B } {
   const used = ability(abilityId);
   if (state.caster.fallen) return 'fallen';
   if (state.channelling) return 'channelling';
+  if (state.dragging && used.does.kind === 'leap') return 'dragging';
   if (abilityRank(state.ranks, abilityId) < 1) return 'untaught';
   if (!handAllows(used.hand, state.hands)) return 'hand';
   if (state.energy[POOL_FIELDS[used.pool].current] < used.cost) return 'cost';

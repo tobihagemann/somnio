@@ -50,8 +50,8 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
         : lookup('%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.', line.command);
     case 'emoteList':
       return line.finger
-        ? lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Open ≡ › Emotes.')
-        : lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. Hold E to choose one.');
+        ? lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.')
+        : lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.');
     case 'speakingTooFast':
       return lookup("You're speaking too fast.");
     case 'joined':
@@ -119,6 +119,10 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
       return lookup('You draw %@ back into the dream.', line.targetName);
     case 'raiseBrokenOther':
       return lookup('You lose hold of %@.', line.targetName);
+    case 'movedYou':
+      return line.move === 'swap' ? lookup('%@ swapped places with you.', line.name) : lookup('%@ pushed you.', line.name);
+    case 'heldYou':
+      return lookup('%@ takes hold of you.', line.name);
     case 'wokeWeakened':
       return lookup('You let go and wake, weakened.');
     case 'doorOpensAtNight':

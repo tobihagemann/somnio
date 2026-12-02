@@ -5,6 +5,7 @@ import {
   EMOTES,
   ENTITY_KINDS,
   EQUIP_SLOTS,
+  FORCED_MOVES,
   GAITS,
   GROUND_SHAPE_KINDS,
   HANDS,
@@ -489,6 +490,11 @@ describe('runtime validation the erased types cannot do', () => {
     ['a turn past a whole turn', 'turn', { quarters: 4 }, /quarters: expected a quarter turn from 0 to 3, got 4/],
     ['a turn below 0', 'turn', { quarters: -1 }, /quarters: expected a quarter turn from 0 to 3, got -1/],
     ['a fractional turn', 'turn', { quarters: 0.5 }, /quarters/],
+    ['a swap of no one', 'swap', {}, /targetId: expected a string, got nothing/],
+    ['an empty push target', 'push', { targetId: '' }, /targetId: expected a non-empty string/],
+    ['a drag without its on', 'drag', { targetId: 'a' }, /on: expected a bool/],
+    ['a hold taken of no one', 'drag', { on: true }, /targetId: expected a string, got nothing/],
+    ['a let go naming a body', 'drag', { on: false, targetId: 'a' }, /targetId: expected no target on letting go/],
     ['an unknown pose', 'posture', { entityId: 'a', posture: { pose: 'kneeling' } }, /pose: unknown value "kneeling"/],
     ['a seated pose without its seat', 'posture', { entityId: 'a', posture: { pose: 'seated' } }, /posture\.seat: expected the seat of a seated pose/],
     ['a seat on another pose', 'posture', { entityId: 'a', posture: { pose: 'lying', seat } }, /posture\.seat: expected no seat outside the seated pose/],
@@ -567,6 +573,37 @@ describe('runtime validation the erased types cannot do', () => {
       { entityId: 'a', posture: { pose: 'lying' }, placementRevision: 1 },
       /exit: expected the exit of a frame off a seat that carries a placement revision/,
     ],
+    ['an unknown forced move', 'moved', { move: 'drag', actorId: 'a', targetId: 'b', targetTo: { x: 1, z: 2 } }, /move: unknown value "drag"/],
+    [
+      "a swap without the swapper's point",
+      'moved',
+      { move: 'swap', actorId: 'a', targetId: 'b', targetTo: { x: 1, z: 2 } },
+      /actorTo: expected the swapper's point/,
+    ],
+    [
+      "a push with the pusher's point",
+      'moved',
+      { move: 'push', actorId: 'a', targetId: 'b', actorTo: { x: 0, z: 0 }, targetTo: { x: 1, z: 2 } },
+      /actorTo: expected no point for the pusher/,
+    ],
+    ['a move without where the target went', 'moved', { move: 'push', actorId: 'a', targetId: 'b' }, /targetTo: expected an object/],
+    [
+      'a moved point past the metre cap',
+      'moved',
+      { move: 'push', actorId: 'a', targetId: 'b', targetTo: { x: 1, z: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 } },
+      /targetTo\.z: exceeds 10000 metres/,
+    ],
+    ['a hold of no one', 'held', { holderId: 'a' }, /targetId: expected a string, got nothing/],
+    ['a hold taken that is false', 'held', { targetId: 'b', holderId: 'a', taken: false }, /taken: expected true or nothing/],
+    ['a hold taken without its holder', 'held', { targetId: 'b', taken: true }, /taken: expected no hold taken without its holder/],
+    ['a placing without its revision', 'placed', { x: 1, z: 2, facing: 90 }, /placementRevision: expected Int32, got nothing/],
+    [
+      'a negative placement revision on a placing',
+      'placed',
+      { x: 1, z: 2, facing: 90, placementRevision: -1 },
+      /placementRevision: expected a non-negative number, got -1/,
+    ],
+    ['a placing without its facing', 'placed', { x: 1, z: 2, placementRevision: 1 }, /facing: expected a finite number, got nothing/],
     ['an unknown emote emoted', 'emoted', { entityId: 'a', emoteId: 'bow' }, /emoteId: unknown value "bow"/],
     ['an emote line without its name', 'emoted', { entityId: 'a', emoteId: 'wave', line: {} }, /line\.name: expected a string, got nothing/],
     [
@@ -753,6 +790,13 @@ describe('runtime validation the erased types cannot do', () => {
     ],
     ['a global cooldown with negative time left', 'cooldowns', { globalSeconds: -0.5, cooldowns: [] }, /globalSeconds: expected a non-negative number/],
     ['a cooldown without its time left', 'cooldowns', { globalSeconds: 0, cooldowns: [{ abilityId: 'brace' }] }, /seconds: expected a finite number/],
+    [
+      'a move cooldown with negative time left',
+      'cooldowns',
+      { globalSeconds: 0, cooldowns: [], moves: { swapSeconds: -1 } },
+      /moves\.swapSeconds: expected a non-negative number/,
+    ],
+    ['move cooldowns that are no object', 'cooldowns', { globalSeconds: 0, cooldowns: [], moves: 5 }, /moves: expected an object/],
     [
       'more cooldowns than the cap',
       'cooldowns',
@@ -1029,6 +1073,10 @@ describe('string literal sets', () => {
     expect(EMOTES).toEqual(['wave', 'cheer', 'sit', 'lie', 'pushups', 'situps']);
   });
 
+  it('pins ForcedMove', () => {
+    expect(FORCED_MOVES).toEqual(['swap', 'push']);
+  });
+
   it('pins Pose', () => {
     expect(POSES).toEqual(['sitting', 'lying', 'pushups', 'situps', 'seated']);
   });
@@ -1124,7 +1172,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(30);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(31);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);

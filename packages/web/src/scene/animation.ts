@@ -56,14 +56,15 @@ export function resolveClipName(pose: AnimationPose, available: readonly string[
 /**
  * Clips that play once, over whatever pose is looping: the fall, which then holds its last frame
  * for as long as the entity lies fallen, a blow given or taken, an item thrown to the ground, an
- * ability used, a wave or a cheer, and a boss's wail and its call to its minions, after which the
- * entity returns to its looping pose.
+ * ability used, a wave or a cheer, a reach for another dreamer to swap places with and a shove of
+ * one, and a boss's wail and its call to its minions, after which the entity returns to its looping
+ * pose.
  *
  * A table of its own rather than more poses: a pose is what an entity is doing and has to reach a
  * clip on every model, while a one-shot is an event and has no fallback. A model with none of its
  * clips keeps its looping pose.
  */
-export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | Extract<Emote, 'wave' | 'cheer'> | AbilityId;
+export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | 'reach' | 'shove' | Extract<Emote, 'wave' | 'cheer'> | AbilityId;
 
 export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   fallen: ['Death_A', 'Death'],
@@ -72,6 +73,8 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   throw: ['Throw'],
   wail: ['Ranged_Magic_Spellcasting_Long'],
   summon: ['Ranged_Magic_Summon'],
+  reach: ['Interact'],
+  shove: ['Melee_Block'],
   wave: ['Waving'],
   cheer: ['Cheering'],
   cleave: ['Melee_1H_Attack_Slice_Horizontal'],
@@ -183,6 +186,15 @@ export const SEATED_CLIP = { hipsBehind: 0.1715, contactHeight: 0.1562 } as cons
 export const LYING_LIFT: Record<People, number> = { vigils: 0.0398, sopors: 0.0469, umbrae: 0.0953, lumina: 0.0395 };
 
 /**
+ * Where in `Death_A` the lying body's middle travels back from over the root, as the two shares of the
+ * clip a fallen body's shift eases between, measured as core's `FALLEN_BODY_BEHIND` is.
+ */
+export const FALL_TRAVEL = [0.1, 0.7] as const;
+
+/** The share of a dreamer's fall clip at which the body comes down. */
+export const FALL_LANDS = 0.66;
+
+/**
  * Where a posed body lies across the floor, in metres from its root, turned with the body: within
  * `radius` of an axis along its facing, from `behind` behind the root to `ahead` in front of it (a
  * negative `ahead` ending behind it), `aside` to its left.
@@ -274,6 +286,19 @@ export const HEAD_LOOK = { limitDegrees: 70, headShare: 0.7, easeSeconds: 0.12 }
 /** How long a sitter's body takes to turn on the spot to another way, eased in and out about its hips, and the least a body takes to come round as it leaves a pose. */
 export const BODY_TURN_SECONDS = 0.5;
 
+/**
+ * How a swap is drawn: the swapper reaches out, and `reachSeconds` later both side-step on
+ * `strafeClip` at `strafeSpeed` of its pace, each along a half circle at `metresPerSecond`.
+ */
+export const SWAP_DRAW = { reachSeconds: 0.45, strafeClip: 'strafeLeft', strafeSpeed: 0.5, metresPerSecond: 1 } as const;
+
+/**
+ * Seconds into the shove at which its thrust meets the dreamer pushed, who flinches there and slides
+ * over `PUSH_SLIDE_SECONDS`. Its own, rather than the block's strike share, which Brace keeps.
+ */
+export const PUSH_CONTACT_SECONDS = 0.18;
+export const PUSH_SLIDE_SECONDS = 0.22;
+
 /** An entity counts as moving for this long after its last position change. */
 export const MOTION_GRACE_WINDOW = 0.15;
 
@@ -281,3 +306,7 @@ export const MOTION_GRACE_WINDOW = 0.15;
 export const MAX_TICK_DELTA = 0.1;
 
 export const CLIP_TRANSITION_DURATION = 0.2;
+
+export function easeOutCubic(k: number): number {
+  return 1 - (1 - k) ** 3;
+}

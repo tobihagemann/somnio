@@ -3598,7 +3598,7 @@ describe('the play field and the panels through the shell', () => {
         onCanvas(p);
         key('keydown', 'e');
         expect(wheelOpen()).toBe(true);
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
         pointAt('Cheer');
         expect(wheel().querySelector('.hud-wheel__spoke--lit')?.textContent).toBe('Cheer');
         key('keyup', 'e');
@@ -3618,11 +3618,11 @@ describe('the play field and the panels through the shell', () => {
         onCanvas(p);
         posture(p, { pose: 'sitting', facing: 0 });
         key('keydown', 'e');
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
         posture(p, { pose: 'sitting', facing: 0, sheathed: true });
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Draw']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag']);
         posture(p, { pose: 'pushups', sheathed: true });
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Stand up', 'Sit-ups', 'Draw']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Stand up', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag']);
         pointAt('Stand up');
         key('keyup', 'e');
         expect(asked(p)).toEqual([{ tag: 'stand', payload: {} }]);
@@ -3684,6 +3684,133 @@ describe('the play field and the panels through the shell', () => {
         key('keyup', 'e');
         frame(p);
         expect(p.shell.controller.entities.get('self')!.facing).not.toBe(facing);
+      });
+
+      /** Where the open wheel stands on the page. */
+      const wheelAt = (): { x: number; y: number } => ({ x: parseFloat(wheel().style.left), y: parseFloat(wheel().style.top) });
+      /** Moves the pointer to a point of the page, with the wheel open or not. */
+      const pointerTo = (x: number, y: number): boolean =>
+        window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }));
+      /** Bren standing within touch of the player, east of them, or lying fallen there. */
+      const brenInTouch = (p: ReturnType<typeof playing>, condition: 'hale' | 'fallen' = 'hale'): void => {
+        p.deliver(entityFrame({ id: 'bren', name: 'Bren', x: 10.8, z: 10, condition }));
+        p.shell.session.selectEntity('bren');
+      };
+      const hub = (): string => wheel().querySelector('.hud-wheel__hub')!.textContent ?? '';
+      const greyed = (): string[] => [...wheel().querySelectorAll('.hud-wheel__spoke--off')].map((node) => node.textContent ?? '');
+      const moves = (p: ReturnType<typeof playing>): SomnioMessage[] => p.sent().filter(({ tag }) => ['swap', 'push', 'drag'].includes(tag));
+
+      it("opens round the cursor, kept whole inside the window, and round the player's body before any pointer is seen", () => {
+        const p = playing();
+        vi.spyOn(p.canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 200, 400, 300));
+        key('keydown', 'e');
+        const body = p.shell.pagePointOf('self')!;
+        expect([wheelAt().x, wheelAt().y]).toEqual([expect.closeTo(body.x, 3), expect.closeTo(body.y, 3)]);
+        key('keyup', 'e');
+
+        pointerTo(600, 420);
+        key('keydown', 'e');
+        expect(wheelAt()).toEqual({ x: 600, y: 420 });
+        key('keyup', 'e');
+
+        // Its spokes reach 128 + 37 px from its middle.
+        pointerTo(window.innerWidth - 10, 20);
+        key('keydown', 'e');
+        expect(wheelAt()).toEqual({ x: window.innerWidth - 165, y: 165 });
+      });
+
+      it("lays out ten places clockwise from the top, each at its own angle, Let go in Drag's while dragging", () => {
+        const p = playing();
+        onCanvas(p);
+        /** Each spoke's place clockwise from the top, in degrees. */
+        const places = (): Record<string, number> =>
+          Object.fromEntries(
+            [...wheel().querySelectorAll<HTMLElement>('.hud-wheel__spoke')].map((node) => {
+              const degrees = (Math.atan2(parseFloat(node.style.top), parseFloat(node.style.left)) * 180) / Math.PI;
+              return [node.textContent ?? '', Math.round((degrees + 450) % 360)];
+            }),
+          );
+        const own = { Wave: 0, Cheer: 36, Sit: 72, 'Lie down': 108, 'Push-ups': 144, 'Sit-ups': 180, Sheathe: 216, Swap: 252, Push: 288 };
+        key('keydown', 'e');
+        expect(places()).toEqual({ ...own, Drag: 324 });
+        key('keyup', 'e');
+
+        brenInTouch(p, 'fallen');
+        p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
+        key('keydown', 'e');
+        expect(places()).toEqual({ ...own, 'Let go': 324 });
+      });
+
+      it("offers every move, greyed out with why until it can be made, and Let go in Drag's place while dragging", () => {
+        const p = playing();
+        onCanvas(p);
+        const own = ['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe'];
+        key('keydown', 'e');
+        p.shell.session.selectEntity(PUGNAX);
+        expect([spokes(), greyed()]).toEqual([
+          [...own, 'Swap', 'Push', 'Drag'],
+          ['Swap', 'Push', 'Drag'],
+        ]);
+        pointAt('Swap');
+        expect(hub()).toBe('Target another dreamer first.');
+        brenInTouch(p);
+        expect(greyed()).toEqual(['Drag']);
+        pointAt('Drag');
+        expect(hub()).toBe('Only the fallen can be dragged.');
+        p.deliver({ tag: 'condition', payload: { entityId: 'bren', condition: 'fallen' } });
+        frame(p);
+        expect([spokes(), greyed()]).toEqual([
+          [...own, 'Swap', 'Push', 'Drag'],
+          ['Swap', 'Push'],
+        ]);
+
+        p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
+        expect([spokes(), greyed()]).toEqual([
+          [...own, 'Swap', 'Push', 'Let go'],
+          ['Swap', 'Push'],
+        ]);
+        p.shell.session.clearTarget();
+        expect([spokes(), greyed()]).toEqual([
+          [...own, 'Swap', 'Push', 'Let go'],
+          ['Swap', 'Push'],
+        ]);
+        pointAt('Let go');
+        key('keyup', 'e');
+        expect(moves(p)).toEqual([{ tag: 'drag', payload: { on: false } }]);
+      });
+
+      it('does nothing on a greyed-out spoke, saying why in the hub while it is lit', () => {
+        const p = playing();
+        onCanvas(p);
+        brenInTouch(p, 'fallen');
+        key('keydown', 'e');
+        expect(hub()).toBe('Let go of E to choose');
+        pointAt('Swap');
+        expect([wheel().querySelector('.hud-wheel__spoke--lit')?.textContent, hub()]).toEqual(['Swap', 'Bren lies fallen. Drag them instead.']);
+        key('keyup', 'e');
+        expect(moves(p)).toEqual([]);
+
+        key('keydown', 'e');
+        pointAt('Drag');
+        expect(hub()).toBe('Let go of E to choose');
+        key('keyup', 'e');
+        expect(moves(p)).toEqual([{ tag: 'drag', payload: { on: true, targetId: 'bren' } }]);
+      });
+
+      it('counts a cooldown down in the hub and lights its spoke as it runs out under a still pointer', () => {
+        const p = playing();
+        onCanvas(p);
+        brenInTouch(p);
+        p.deliver({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [], moves: { pushSeconds: 2 } } });
+        key('keydown', 'e');
+        pointAt('Push');
+        expect([greyed(), hub()]).toEqual([['Push', 'Drag'], 'Ready in 2 s']);
+        for (let frames = 0; frames < 10; frames += 1) frame(p);
+        expect([greyed(), hub()]).toEqual([['Push', 'Drag'], 'Ready in 1 s']);
+        for (let frames = 0; frames < 10; frames += 1) frame(p);
+        expect([greyed(), hub(), wheel().querySelector('.hud-wheel__spoke--lit')?.textContent]).toEqual([['Drag'], 'Let go of E to choose', 'Push']);
+        key('keyup', 'e');
+        expect(moves(p)).toEqual([{ tag: 'push', payload: { targetId: 'bren' } }]);
       });
     });
 
@@ -3784,6 +3911,46 @@ describe('the play field and the panels through the shell', () => {
       [...container.querySelectorAll<HTMLButtonElement>('.hud-sheet button')].find((node) => node.textContent === 'Emotes')!.click();
       p.press('Wave');
       expect([asked(p), p.shell.hud.isWindowOpen('emotes')]).toEqual([[{ tag: 'emote', payload: { emoteId: 'wave' } }], true]);
+    });
+
+    it("lists the moves on the target under their own heading in a finger's Emotes window, a refused one greyed out with a tip saying why", () => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      onTestFinished(() => {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+      });
+      const p = playing();
+      p.deliver(entityFrame({ id: 'bren', name: 'Bren', x: 10.8, z: 10, condition: 'fallen' }));
+      p.shell.session.selectEntity('bren');
+      container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]')!.click();
+      [...container.querySelectorAll<HTMLButtonElement>('.hud-sheet button')].find((node) => node.textContent === 'Emotes')!.click();
+      const emotes = container.querySelector('.hud-window--emotes')!;
+      const listed = (): string[] => [...emotes.querySelectorAll('.hud-emote, .hud-emotes__heading')].map((node) => node.textContent ?? '');
+      const button = (label: string): HTMLButtonElement =>
+        [...emotes.querySelectorAll<HTMLButtonElement>('.hud-emote')].find((node) => node.textContent === label)!;
+      const tip = (label: string): string[] => {
+        button(label).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerId: 1, pointerType: 'mouse' }));
+        const shown = container.querySelector('[role="tooltip"]')!;
+        return [...shown.querySelectorAll('.hud-tip__title, .hud-tip__warning')].map((node) => node.textContent ?? '');
+      };
+      const own = ['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe'];
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag']);
+      expect([button('Swap').disabled, button('Push').disabled, button('Drag').disabled]).toEqual([true, true, false]);
+      expect(tip('Push')).toEqual(['Push', 'Bren lies fallen. Drag them instead.']);
+      p.press('Drag');
+      expect(p.sent().at(-1)).toEqual({ tag: 'drag', payload: { on: true, targetId: 'bren' } });
+
+      p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Let go']);
+      expect(tip('Push')).toEqual(['Push', 'Not while dragging']);
+      p.press('Let go');
+      expect(p.sent().at(-1)).toEqual({ tag: 'drag', payload: { on: false } });
+
+      p.shell.session.clearTarget();
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Let go']);
+      p.deliver({ tag: 'held', payload: { targetId: 'bren' } });
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag']);
+      expect([button('Swap').disabled, button('Push').disabled, button('Drag').disabled]).toEqual([true, true, true]);
+      expect(tip('Drag')).toEqual(['Drag', 'Target another dreamer first.']);
     });
   });
 
@@ -4808,6 +4975,17 @@ describe('the play field and the panels through the shell', () => {
     clock += 1001;
     frame();
     expect(notice.textContent).toContain('Bren is drawing you back: 5 s');
+  });
+
+  it('names who drags the fallen player under their own frame while the hold lasts', () => {
+    const p = playing();
+    const bar = container.querySelector('.hud-unit--self .hud-timed')!;
+    p.deliver({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } });
+    p.deliver({ tag: 'held', payload: { targetId: 'self', holderId: 'bren', taken: true } });
+    expect(bar.classList.contains('hidden')).toBe(false);
+    expect(bar.getAttribute('aria-label')).toBe('Dragged by Bren');
+    p.deliver({ tag: 'held', payload: { targetId: 'self' } });
+    expect(bar.classList.contains('hidden')).toBe(true);
   });
 
   it('shows a fallen player the notice, and wakes them once they confirm giving up', () => {

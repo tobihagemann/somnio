@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OUTDOOR_SPACE_ID, SEAT_TOLERANCE, monsterKind, placedSeats } from '@somnio/core';
+import { FALLEN_BODY_BEHIND, OUTDOOR_SPACE_ID, SEAT_TOLERANCE, monsterKind, placedSeats } from '@somnio/core';
 import type { PlacedSeat, Point } from '@somnio/core';
 import type { Posture, SomnioMessage } from '@somnio/protocol';
 import { STARTER_SECTOR } from '@somnio/data';
@@ -758,22 +758,28 @@ describe('a seat', () => {
     expect(shownAt()).toEqual(CHAIR_NORTH);
   });
 
-  it('stands a dreamer felled on their seat up onto its exit, which the lethal correction carries, their posture still last', () => {
+  it('stands a dreamer felled on their seat up onto its exit and lays them back from there, which the lethal correction carries, their posture still last', () => {
     // A chair south of the Ghost, looking at it.
     const placements = [{ id: 'chair-1', modelId: 'chair', x: 10, z: 11, yaw: 180, elevation: 0 }];
     const { space, steps } = arena({ placements }, { registry: SEATED_REGISTRY });
     const [chair] = placedSeats(makeSector('TestSector', { placements }), SEATED_REGISTRY);
     const entry = chair!.entries[0]!.point;
+    const lies = layBackSouth(entry);
     const { outbox, sent } = recordingOutbox();
     const alice = attachPlayer(space, entry, 'alice', { outbox, character: { energy: energy({ healthCurrent: 5 }) } });
     space.handleTakeSeat(chair!.ref, alice.entityId);
     const from = sent.length;
     for (let step = 0; step < 100 && payloads(sent.slice(from), 'blow').length === 0; step += 1) steps(1);
     expect(struckTags(sent, alice.entityId, from)).toEqual(['blow', 'energy', 'condition', 'correction', 'posture']);
-    expect(payloads(sent.slice(from), 'correction')).toEqual([entry]);
+    expect(payloads(sent.slice(from), 'correction')).toEqual([lies]);
     expect(payloads(sent.slice(from), 'posture')).toEqual([{ entityId: alice.entityId, posture: {}, exit: 0, placementRevision: 2 }]);
-    expect(characterOf(space, alice.entityId).position).toEqual(entry);
+    expect(characterOf(space, alice.entityId).position).toEqual(lies);
   });
+
+  /** Where a Vigil facing north, as a sitter on the chair looking at the Ghost does, lies once felled standing at `at`: back south by their body. */
+  function layBackSouth(at: Point): Point {
+    return { x: at.x, z: at.z + FALLEN_BODY_BEHIND.vigils };
+  }
 
   /**
    * Alice seated on a chair south of the Ghost, looking at it, stepped until its strike fells her
@@ -799,20 +805,20 @@ describe('a seat', () => {
       for (let step = 0; step < 400 && space.isFallen(alice); step += 1) steps(1);
       expect(space.isFallen(alice)).toBe(false);
     };
-    return { space, chair, entry, alice, sent, viewer: viewer.sent, raise };
+    return { space, chair, entry, lies: layBackSouth(entry), alice, sent, viewer: viewer.sent, raise };
   }
 
   it('takes a report from the seat, sent before the dreamer learned they were felled off it, as a turn on the spot once they are raised', () => {
-    const { space, chair, entry, alice, sent, raise } = felledOffChair();
+    const { space, chair, lies, alice, sent, raise } = felledOffChair();
     raise();
     const from = sent.length;
     space.handleMove({ ...chair.point, facing: 0, gait: 'walk', placementRevision: 1 }, alice);
     expect(payloads(sent.slice(from), 'correction')).toEqual([]);
-    expect(characterOf(space, alice).position).toEqual(entry);
+    expect(characterOf(space, alice).position).toEqual(lies);
   });
 
   it('changes nothing of a dreamer lying fallen, not even their facing, on a report from before they were felled off their seat, and sends no correction', () => {
-    const { space, chair, entry, alice, sent, viewer, raise } = felledOffChair();
+    const { space, chair, lies, alice, sent, viewer, raise } = felledOffChair();
     expect(space.isFallen(alice)).toBe(true);
     expect(payloads(sent, 'posture').at(-1)).toEqual({ entityId: alice, posture: {}, exit: 0, placementRevision: 2 });
     const facing = characterOf(space, alice).facing;
@@ -823,17 +829,18 @@ describe('a seat', () => {
     space.flushMoves();
     expect(sent.slice(from)).toEqual([]);
     expect(entityMoves(viewer.slice(seen)).filter(({ id }) => id === alice)).toEqual([]);
-    expect(characterOf(space, alice)).toMatchObject({ position: entry, facing });
+    expect(characterOf(space, alice)).toMatchObject({ position: lies, facing });
     // Raised, the same report turns her on the spot.
     raise();
     space.handleMove({ ...chair.point, facing: turned, gait: 'walk', placementRevision: 1 }, alice);
-    expect(characterOf(space, alice)).toMatchObject({ position: entry, facing: turned });
+    expect(characterOf(space, alice)).toMatchObject({ position: lies, facing: turned });
   });
 
   it('stands a dreamer raised after a fall off their seat, who sits down again, onto the exit their next stand gives under a new placement revision', () => {
-    const { space, chair, alice, sent, raise } = felledOffChair();
+    const { space, chair, entry, alice, sent, raise } = felledOffChair();
     expect(payloads(sent, 'posture').at(-1)).toEqual({ entityId: alice, posture: {}, exit: 0, placementRevision: 2 });
     raise();
+    space.handleMove({ ...entry, facing: 0, gait: 'walk', placementRevision: 2 }, alice);
     space.handleTakeSeat(chair.ref, alice);
     expect(payloads(sent, 'posture').at(-1)).toEqual({ entityId: alice, posture: { pose: 'seated', seat: chair.ref }, entry: 0, placementRevision: 3 });
     const inFront = chair.entries[2]!.point;

@@ -1,7 +1,7 @@
 import { calendarFromWorldSeconds, heldQuest, hourOfDay, sunIsUp } from '@somnio/core';
 import type { AbilityId, AttackRefusal, Bounty, EngageAction, Inventory, QuestLog, QuestOrBountyId } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
-import type { Energy, EquipSlot, LucidityMessage, Posture, Role } from '@somnio/protocol';
+import type { Energy, EquipSlot, LucidityMessage, Role } from '@somnio/protocol';
 import type { AbilitySlotState, ChatLine, QuestNews } from '@/client';
 import { t } from '@/i18n';
 import type { CatalogLocale, CatalogTables } from '@/i18n';
@@ -9,11 +9,12 @@ import { DREAM_COLOR, MOONLIGHT, RAISE_COLOR } from '@/scene/combatEffects';
 import { RARITY_COLORS } from '@/scene/lootMarkers';
 import { QUEST_MARKER_GOLD, QUEST_MARKER_GREY } from '@/scene/questMarkers';
 import { cssColor } from '@/scene/overlayArt';
+import { ROPE_COLOR } from '@/scene/ropes';
 import type { PageRect, PortraitSlot } from '@/scene/portraits';
 import { AbilitySlot, BalanceMeter, GazeLockButton, PoolGlobe, SlotOneButton, emptySlot, runButton, showStudyLine, studyLine } from './belt';
 import { ChatPane } from './chatPane';
-import { EmoteGrid, emoteChoices } from './emoteWheel';
-import type { EmoteChoice } from './emoteWheel';
+import { EmoteGrid } from './emoteWheel';
+import type { EmoteChoice, EmotePlace } from './emoteWheel';
 import { element, iconButton, isHidden, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import type { HUDGlyph } from './hudIcons';
@@ -194,6 +195,7 @@ function paintEffectColors(node: HTMLElement): void {
   node.style.setProperty('--hud-moonlight', cssColor(MOONLIGHT));
   node.style.setProperty('--hud-raise', cssColor(RAISE_COLOR));
   node.style.setProperty('--hud-dream', cssColor(DREAM_COLOR));
+  node.style.setProperty('--hud-rope', cssColor(ROPE_COLOR));
 }
 
 /** Gives the node each rarity's colour as `--hud-rarity-*`, the colour a drop of it is drawn in on the ground. */
@@ -666,9 +668,9 @@ export class GameHUD {
     this.character.showTab(tab);
   }
 
-  /** The choices in the Emotes window for how the player's own body stands, `undefined` standing with its hands drawn. */
-  renderEmotes(posture: Posture | undefined): void {
-    this.emotes.render(emoteChoices(posture));
+  /** The places in the Emotes window, as `emoteChoices` gives them for the player's own body and target. */
+  renderEmotes(places: readonly EmotePlace[]): void {
+    this.emotes.render(places);
   }
 
   /** `bounties` are the day's, `study` is the teaching the player studies, which a quest's practice goes toward, and `role` the player's, which a set piece it pays is of. */

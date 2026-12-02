@@ -42,7 +42,7 @@ function attached(character: Partial<Character>, sectors = world()) {
 describe('handleWake', () => {
   it('wakes a fallen dreamer at the inn, weakened, with enterSpace first', async () => {
     const w = attached(FALLEN);
-    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: INN });
+    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: INN, arrived: true });
     expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toBeUndefined();
     expect(w.snapshotIn(INN)).toMatchObject({
       space: INN,
@@ -74,13 +74,13 @@ describe('handleWake', () => {
     ['a world whose inn has no spawn', world({})],
   ])('wakes a fallen dreamer in %s at the starter spawn', (_label, sectors) => {
     const w = attached(FALLEN, sectors);
-    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: STARTER_SECTOR });
+    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: STARTER_SECTOR, arrived: true });
     expect(w.snapshotIn(STARTER_SECTOR)).toMatchObject({ space: STARTER_SECTOR, position: { x: 5, z: 5 }, energy: { healthCurrent: 25 } });
   });
 
   it('wakes a dreamer who fell in the space they wake in', () => {
     const w = attached(FALLEN, [makeSector(INN, { spawn: { x: 4, z: 4, facing: 0 } })]);
-    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: OUTDOOR_SPACE_ID });
+    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: true });
     expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toMatchObject({ position: { x: 4, z: 4 }, energy: { healthCurrent: 25 } });
   });
 

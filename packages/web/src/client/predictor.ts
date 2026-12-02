@@ -75,6 +75,14 @@ export interface Arrival {
    * standing, so such a walk arrives only once nothing holds the player still.
    */
   seat?: SeatRef;
+  /** Whether the player may act from where they stand, besides being in range: short of it the walk goes on. */
+  ready?: () => boolean;
+  /**
+   * The body the walk heads into, which its search leaves out of the bodies the path keeps clear of,
+   * so the path comes at the body through open ground rather than ending on the near side of its
+   * margin. The body still stops the player at contact.
+   */
+  towardId?: string;
 }
 
 /**
@@ -177,8 +185,10 @@ export interface PredictorOptions {
   fallen: () => boolean;
   /** Whether a swing is still slowing the player at `nowMs`. */
   slowed: (nowMs: number) => boolean;
-  /** Whether the player is held still, by their own channel or by a pose drawn or standing up: the walk under way waits, kept as it is, until it lets go. */
+  /** Whether the player is held still, by their own channel, by a pose drawn or standing up, or by a move's draw: the walk under way waits, kept as it is, until it lets go. */
   heldStill: () => boolean;
+  /** Whether the player drags a body, which holds them to a walk. */
+  dragging: () => boolean;
 }
 
 export class GameplayPredictor {
@@ -193,6 +203,7 @@ export class GameplayPredictor {
   private readonly fallen: () => boolean;
   private readonly slowed: (nowMs: number) => boolean;
   private readonly heldStill: () => boolean;
+  private readonly dragging: () => boolean;
 
   private lastTickMs: number | undefined;
   private lastReport: { position: Point; facing: Heading; gait: Gait } | undefined;
@@ -217,6 +228,7 @@ export class GameplayPredictor {
     this.fallen = options.fallen;
     this.slowed = options.slowed;
     this.heldStill = options.heldStill;
+    this.dragging = options.dragging;
   }
 
   get walk(): Readonly<Walk> | undefined {
@@ -388,7 +400,7 @@ export class GameplayPredictor {
 
     const walk = this.walking;
     const selfEntity: ClientEntity = { ...existing };
-    const gait = this.winded() ? 'walk' : gaitAllowed(this.running() ? 'run' : 'jog', this.effects());
+    const gait = this.winded() ? 'walk' : gaitAllowed(this.running() ? 'run' : 'jog', this.effects(), this.dragging());
 
     // A frame's timestamp can precede the last tick a hidden tab's timer ran, so an older timestamp
     // walks nothing and leaves the clock where it stands rather than walking that time again.
@@ -434,14 +446,15 @@ export class GameplayPredictor {
 
   /**
    * Acts on the walk's arrival once the player stands in range, while the walk goes on or has just
-   * ended of itself. A door asked for ends it without acting, and so does anything that ended it
-   * between ticks or replaced it. A walk to a seat waits while the player is held still.
+   * ended of itself, and the arrival is `ready`. A door asked for ends it without acting, and so does
+   * anything that ended it between ticks or replaced it. A walk to a seat waits while the player is
+   * held still.
    */
   private arriveIfInRange(walk: Extract<Walk, { kind: 'path' }>, position: Point, heldStill: boolean): void {
     const arrive = walk.arrive;
     if (arrive === undefined || this.doorPending || (this.walking !== walk && this.walking !== undefined)) return;
     if (arrive.seat !== undefined && heldStill) return;
-    if (distance(position, walk.destination) > arrive.within) return;
+    if (distance(position, walk.destination) > arrive.within || arrive.ready?.() === false) return;
     walk.arrive = undefined;
     if (this.walking === walk) this.walking = undefined;
     this.flush();
@@ -479,9 +492,10 @@ export class GameplayPredictor {
   }
 
   /**
-   * Searches the path to the walk's destination round the bodies as they now stand. A search that
-   * finds no way, as before the player's sector has its walk raster, waits and tries again. The
-   * first search and `maxReplans` more are all one destination gets.
+   * Searches the path to the walk's destination round the bodies as they now stand, but the one the
+   * walk heads into (`Arrival.towardId`). A search that finds no way, as before the player's sector
+   * has its walk raster, waits and tries again. The first search and `maxReplans` more are all one
+   * destination gets.
    */
   private search(world: ClientWorld, self: ClientEntity, walking: Extract<Walk, { kind: 'path' }>, nowMs: number): void {
     if (walking.searches > PATH_FOLLOWING.maxReplans) {
@@ -489,7 +503,9 @@ export class GameplayPredictor {
       return;
     }
     walking.searches += 1;
-    const { npcs, bodies } = entityBlockers(this.session.entities.values(), self);
+    const towardId = walking.arrive?.towardId;
+    const entities = [...this.session.entities.values()].filter((entity) => entity.id !== towardId);
+    const { npcs, bodies } = entityBlockers(entities, self);
     const found = world.findPath(self.position, walking.destination, [...npcs, ...bodies], walking.excludedEdges);
     walking.waypoints = found.waypoints;
     walking.progressAtMs = nowMs;

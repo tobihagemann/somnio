@@ -74,6 +74,9 @@ export type GameplayMessage = Extract<
       | 'telegraph'
       | 'notice'
       | 'emoted'
+      | 'moved'
+      | 'held'
+      | 'placed'
       | 'adminSay';
   }
 >;
@@ -663,6 +666,9 @@ export class ConnectionController {
       case 'telegraph':
       case 'notice':
       case 'emoted':
+      case 'moved':
+      case 'held':
+      case 'placed':
       case 'adminSay':
         this.onGameplayMessage?.(message);
         return;

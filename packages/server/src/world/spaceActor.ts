@@ -3,6 +3,7 @@ import type {
   AbilityPhase,
   ClientSayMessage,
   Condition,
+  CooldownsMessage,
   EffectsMessage,
   Emote,
   EmoteTargetMessage,
@@ -17,6 +18,7 @@ import type {
   MoveMessage,
   NightmareRank,
   Outfit,
+  PointMessage,
   Pose,
   Posture,
   QuestShareOutcome,
@@ -40,9 +42,11 @@ import {
   OUTDOOR_SPACE_ID,
   POOL_FIELDS,
   PRACTICE,
+  PUSH_COOLDOWN_SECONDS,
   QUEST_OFFER_SECONDS,
   SHARED_LOOT_SECONDS,
   SOMNIO_CONSTANTS,
+  SWAP_COOLDOWN_SECONDS,
   THROW_DISTANCE,
   SPEECH,
   TELEGRAPHS,
@@ -73,6 +77,7 @@ import {
   designOf,
   dialogStepFits,
   distance,
+  draggedFacing,
   drivesOff,
   droppableItem,
   effect,
@@ -84,6 +89,7 @@ import {
   entryAt,
   entryNearest,
   equipItem,
+  fallenLanding,
   gaitAllowed,
   gaitMetresPerSecond,
   grantItem,
@@ -91,6 +97,7 @@ import {
   heading,
   heldQuest,
   headingFromCardinal,
+  facingToward,
   headingFromVector,
   headingRadians,
   inventoryMessage,
@@ -111,6 +118,7 @@ import {
   monsterKind,
   nightmareHealth,
   moveItem,
+  moveRefusal,
   neighbourSectors,
   newItemId,
   nextLastSeen,
@@ -124,6 +132,7 @@ import {
   commonInstance,
   poolShare,
   practiceNeeded,
+  pushLanding,
   raiseSecondsFor,
   raiseWorkOver,
   quest,
@@ -139,6 +148,7 @@ import {
   resolveDoor,
   rollDrops,
   rollQuestGear,
+  ropeAfter,
   scatterLandings,
   scaled,
   salePrice,
@@ -211,6 +221,7 @@ import type {
   MonsterKind,
   MonsterKindId,
   MonsterSpawn,
+  MoveState,
   PlacedFixture,
   PlacedSeat,
   Point,
@@ -220,6 +231,7 @@ import type {
   QuestObjective,
   QuestOrBountyId,
   Rect,
+  Rope,
   SeatEntry,
   Sector,
   SectorNPC,
@@ -300,6 +312,8 @@ interface PlayerSlot {
   sheathed: boolean;
   /** The raise this fallen dreamer is being given, by every Healer holding on. */
   raise: Raise | undefined;
+  /** The hold another dreamer drags this fallen one by: who holds them, and the rope, from the holder to this body, through the bends it wraps round. */
+  held: { holderId: string; rope: Rope } | undefined;
   /** The quest another dreamer here shared with this one, awaiting their answer. */
   questOffer: QuestOffer | undefined;
   /** The entity the dreamer chose to act on. It is let go once it is out of their view. */
@@ -312,6 +326,9 @@ interface PlayerSlot {
   /** When the global cooldown ends, and when each ability's own does; an ability left out is ready. */
   globalReadyAt: number;
   readyAt: Partial<Record<AbilityId, number>>;
+  /** When the dreamer may next swap places with another, and push another. */
+  swapReadyAt: number;
+  pushReadyAt: number;
   /** The channel under way, during which slot 1 holds and no other ability is used. */
   channel: Channel | undefined;
 }
@@ -576,6 +593,8 @@ export interface PlayerTransient {
   effects: { effectId: EffectId; seconds: number; sourceId: string; rank: number; shield?: number; heal?: { seconds: number; owed: number } }[];
   globalSeconds: number;
   cooldowns: { abilityId: AbilityId; seconds: number }[];
+  swapSeconds: number;
+  pushSeconds: number;
   swingSeconds: number;
   mendSeconds: number;
   runningSeconds: number;
@@ -634,6 +653,8 @@ export const NO_TRANSIENT: PlayerTransient = {
   effects: [],
   globalSeconds: 0,
   cooldowns: [],
+  swapSeconds: 0,
+  pushSeconds: 0,
   swingSeconds: 0,
   mendSeconds: 0,
   runningSeconds: 0,
@@ -652,6 +673,8 @@ export const NO_TRANSIENT: PlayerTransient = {
 export function settledAfterSeconds(transient: PlayerTransient): number {
   return Math.max(
     transient.globalSeconds,
+    transient.swapSeconds,
+    transient.pushSeconds,
     transient.swingSeconds,
     transient.mendSeconds,
     transient.runningSeconds,
@@ -817,6 +840,16 @@ function postureOf({ pose, seat, sitFacing, turn, sheathed }: PlayerSlot): Postu
     ...(turn === 0 ? {} : { turn }),
     ...(sheathed ? { sheathed: true } : {}),
   };
+}
+
+function pointOf({ x, z }: Point): PointMessage {
+  return { x, z };
+}
+
+/** The hold on the fallen dreamer as it stands, `taken` on the frame that begins it, and its end once they are let go. */
+function heldMessage({ character, held }: PlayerSlot, taken = false): SomnioMessage {
+  const holder = held === undefined ? {} : { holderId: held.holderId, ...(taken ? { taken: true as const } : {}) };
+  return { tag: 'held', payload: { targetId: character.id, ...holder } };
 }
 
 /** Whether nightmares leave the dreamer alone, whatever they hold against them: fallen, within the grace after a raise, or unseen. */
@@ -986,6 +1019,8 @@ export class SpaceActor {
   private readonly spawnTimers: MonsterSpawnTimer[] = [];
   /** The entities that moved since the last flush, each with the sector it now stands in. */
   private readonly moved = new Map<string, { sector: string; move: EntityMove }>();
+  /** Whether a fallen dreamer was moved since the last flush, so those who sense the fallen are shown where they now lie. */
+  private fallenMoved = false;
   private readonly doorways: Doorway[];
   private readonly random: RandomSource;
   private readonly speechRandom: RandomSource;
@@ -1106,6 +1141,7 @@ export class SpaceActor {
       turn: 0,
       sheathed: transient.sheathed,
       raise: undefined,
+      held: undefined,
       questOffer: undefined,
       target: undefined,
       engaged: false,
@@ -1115,6 +1151,8 @@ export class SpaceActor {
       ),
       globalReadyAt: now + transient.globalSeconds * 1000,
       readyAt: Object.fromEntries(transient.cooldowns.map(({ abilityId, seconds }) => [abilityId, now + seconds * 1000])),
+      swapReadyAt: now + transient.swapSeconds * 1000,
+      pushReadyAt: now + transient.pushSeconds * 1000,
       channel: undefined,
     };
     const interest = this.interest.get(sector.name)!;
@@ -1139,6 +1177,9 @@ export class SpaceActor {
     }
     for (const other of this.players.values()) {
       if (other.raise !== undefined && interest.has(other.sector)) messages.push(this.raisingMessage(other, 'holding', other.raise.holders));
+    }
+    for (const [held, holder] of this.holds()) {
+      if (interest.has(held.sector) || interest.has(holder.sector)) messages.push(heldMessage(held));
     }
     for (const monster of this.monsters.values()) {
       if (monster.boss?.wail !== undefined && interest.has(monster.sector)) messages.push(this.telegraphMessage(monster, monster.boss.wail));
@@ -1175,6 +1216,8 @@ export class SpaceActor {
     this.endOffer(slot, 'didNotTake');
     // A leaver's raises are charged and, once full, completed now, since no step charges one who is gone.
     for (const [target, raise] of [...this.raisesHeldBy(entityId)]) this.advanceRaise(target, raise);
+    const held = slot.held === undefined ? this.heldBy(entityId) : slot;
+    if (held !== undefined) this.releaseHeld(held);
     this.players.delete(entityId);
     this.moved.delete(entityId);
     for (const npc of this.npcs.values()) {
@@ -1189,6 +1232,7 @@ export class SpaceActor {
     const now = this.now();
     this.refillAllowance(slot, now);
     this.refillPaceCredit(slot, now);
+    const { globalSeconds, cooldowns } = this.cooldownsLeft(slot);
     return {
       effects: slot.effects.map(({ effectId, endsAt, sourceId, rank, shield, heal }) => ({
         effectId,
@@ -1198,7 +1242,10 @@ export class SpaceActor {
         ...(shield === undefined ? {} : { shield }),
         ...(heal === undefined ? {} : { heal: { seconds: secondsLeft(heal.nextAt, now), owed: heal.owed } }),
       })),
-      ...this.cooldownsLeft(slot),
+      globalSeconds,
+      cooldowns,
+      swapSeconds: secondsLeft(slot.swapReadyAt, now),
+      pushSeconds: secondsLeft(slot.pushReadyAt, now),
       swingSeconds: secondsLeft(slot.swingReadyAt, now),
       mendSeconds: secondsLeft(slot.mendReadyAt, now),
       runningSeconds: secondsLeft(slot.movingUntil.run, now),
@@ -1234,6 +1281,7 @@ export class SpaceActor {
    * winded dreamer's allowance is not shortened: their client holds the slow gait, and running at
    * empty buys nothing but staying empty, so a late `energy` frame never gets an honest player
    * corrected. Nor is a braced one's, so a client a frame late to apply Brace is not corrected either.
+   * A dragger walks, whatever gait they report, and the body they hold follows on its rope (`pull`).
    * A fallen dreamer does not move. A move away from where the dreamer stands breaks their channel,
    * whether it is accepted or not; a turn on the spot leaves it be.
    *
@@ -1278,7 +1326,8 @@ export class SpaceActor {
     }
     if (length > 0) this.endPose(slot);
     const facing = this.reportedFacing(slot, message.facing);
-    slot.gait = gaitAllowed(message.gait, effectIds(slot));
+    const held = this.heldBy(entityId);
+    slot.gait = gaitAllowed(message.gait, effectIds(slot), held !== undefined);
     const sector = this.placePlayer(slot, to, facing);
     this.advanceQuests(slot, (objective, progress) => (reachedAt(objective, sector, to) ? 1 : progress));
     // A turn on the spot is reported as a move too, and must not count as moving.
@@ -1286,6 +1335,20 @@ export class SpaceActor {
     this.holdMotion(slot, length, now);
     if (slot.gait === 'run') this.drainRun(slot, length);
     else this.payPace(slot, length, now);
+    if (held !== undefined) this.pull(held, to);
+  }
+
+  /**
+   * Pulls the rope of a body held by a dragger who moved to `draggerTo`, and keeps the rope as it
+   * comes out, slack or not, so a bend made while slack holds for the next pull. Where the body
+   * moved along it, it is placed there, facing away from the dragger.
+   */
+  private pull(held: PlayerSlot, draggerTo: Point): void {
+    const { holderId, rope } = held.held!;
+    const pulled = ropeAfter(this.collision, this.npcBodies, rope, draggerTo);
+    held.held = { holderId, rope: pulled.rope };
+    const at = held.character.position;
+    if (pulled.body.x !== at.x || pulled.body.z !== at.z) this.placeMoved(held, pulled.body, draggedFacing(pulled.rope, held.character.facing));
   }
 
   /**
@@ -1388,6 +1451,10 @@ export class SpaceActor {
       if (id === slot.character.id || other.raise === undefined || !current.has(other.sector) || previous.has(other.sector)) continue;
       slot.outbox.sendEncoded(this.raisingMessage(other, 'holding', other.raise.holders), this.logger);
     }
+    for (const [held, holder] of this.holds()) {
+      const ends = [held.sector, holder.sector];
+      if (ends.some((name) => current.has(name)) && !ends.some((name) => previous.has(name))) slot.outbox.sendEncoded(heldMessage(held), this.logger);
+    }
     for (const monster of this.monsters.values()) {
       const wail = monster.boss?.wail;
       if (wail !== undefined && current.has(monster.sector) && !previous.has(monster.sector))
@@ -1402,14 +1469,20 @@ export class SpaceActor {
     this.entityChangedSector(this.playerEntity(slot), from, slot.sector);
   }
 
-  /** Tells every player whose view of the entity changed with its sector, including players standing still. */
+  /**
+   * Tells every player whose view of the entity changed with its sector, including players standing
+   * still. One who now sees either end of a hold the entity is an end of, and saw neither before, is
+   * told of the hold after the entity.
+   */
   private entityChangedSector(entity: EntityMessage, from: string, to: string): void {
+    const hold = this.holdWith(entity.id);
     for (const [id, viewer] of this.players) {
       if (id === entity.id) continue;
       const before = this.sees(viewer, from);
       const after = this.sees(viewer, to);
       if (after && !before) viewer.outbox.sendEncoded({ tag: 'entity', payload: entity }, this.logger);
       else if (before && !after) viewer.outbox.sendEncoded({ tag: 'leave', payload: { entityId: entity.id, leftGame: false } }, this.logger);
+      if (hold !== undefined && after && !before && !this.sees(viewer, hold.otherEnd.sector)) viewer.outbox.sendEncoded(heldMessage(hold.held), this.logger);
     }
   }
 
@@ -1479,11 +1552,11 @@ export class SpaceActor {
    * they see, the emoter included, is sent it with its line. The line names the emoter and the target
    * they hold, when that is another body in their view. Everyone else who sees the emoter is sent a
    * wave or a cheer without the line, which draws the one-shot, and a pose only as its `posture`. A
-   * fallen dreamer emotes nothing.
+   * fallen dreamer, and one dragging a body, emotes nothing.
    */
   handleEmote(emoteId: Emote, entityId: string): void {
     const player = this.players.get(entityId);
-    if (player === undefined || isFallen(player)) return;
+    if (player === undefined || isFallen(player) || this.drags(player)) return;
     const pose = EMOTE_POSES[emoteId];
     this.setPosture(player, { pose, seat: undefined, sheathed: player.sheathed });
     const target = this.emoteTarget(player);
@@ -1530,13 +1603,13 @@ export class SpaceActor {
    * Seats the dreamer on a place of the space's seats, moving them onto its point, facing its way, so
    * everyone's next `moves` carries both. A dreamer comes to it from within `SEAT_TOLERANCE` of an
    * entry of the place from which every other place it passes is free, or slides to it from another
-   * place of the same seat. A place anyone holds, their own included, and a fallen dreamer are
-   * dropped silently, as is anything else.
+   * place of the same seat. A place anyone holds, their own included, a fallen dreamer, and one dragging
+   * a body are dropped silently, as is anything else.
    */
   handleTakeSeat(ref: SeatRef, entityId: string): void {
     const player = this.players.get(entityId);
     const seat = seatOf(this.seats, ref);
-    if (player === undefined || seat === undefined || isFallen(player) || this.seatHeld(seat.ref)) return;
+    if (player === undefined || seat === undefined || isFallen(player) || this.drags(player) || this.seatHeld(seat.ref)) return;
     const slides = player.seat !== undefined && samePlacement(player.seat, seat.ref);
     const entry = slides ? player.seatEntry : this.entryFrom(seat, player.character.position);
     if (entry === undefined) return;
@@ -1586,6 +1659,176 @@ export class SpaceActor {
   }
 
   /**
+   * Swaps the dreamer's place with their target's, as `moveRefusal` allows it while `targetId` is
+   * still their target. Both stand up from a floor pose and break off their channels, while slot 1
+   * stays as it is. Everyone who sees either is shown the swap before either is placed. Each is
+   * placed where the other stood, facing the other, and the swapper then waits out
+   * `SWAP_COOLDOWN_SECONDS`. A refusal is dropped silently.
+   */
+  handleSwap(targetId: string, entityId: string): void {
+    const actor = this.players.get(entityId);
+    if (actor === undefined || moveRefusal(this.moveStateOf(actor, targetId), 'swap') !== undefined) return;
+    const target = this.players.get(targetId)!;
+    for (const body of [actor, target]) {
+      this.endPose(body);
+      this.breakChannel(body);
+    }
+    const actorFrom = actor.character.position;
+    const targetFrom = target.character.position;
+    this.broadcastToViewersOf(
+      { tag: 'moved', payload: { move: 'swap', actorId: entityId, targetId, actorTo: pointOf(targetFrom), targetTo: pointOf(actorFrom) } },
+      [actor.sector, target.sector],
+    );
+    this.placeMoved(actor, targetFrom, facingToward(targetFrom, actorFrom, actor.character.facing));
+    this.placeMoved(target, actorFrom, facingToward(actorFrom, targetFrom, target.character.facing));
+    actor.swapReadyAt = this.now() + SWAP_COOLDOWN_SECONDS * 1000;
+  }
+
+  /**
+   * Pushes the dreamer's target, as `moveRefusal` allows it while `targetId` is still their target.
+   * The target goes straight away from the pusher, or the way the pusher faces where the two stand on
+   * one point, to where `pushLanding` lands it clear of every other body. Where it lands nowhere,
+   * nothing happens, and the client says so. Both stand up from a floor pose and the target breaks off their channel.
+   * Everyone who sees either is shown the push before the target is placed, keeping their facing,
+   * and the pusher, who stays where they stand, then waits out `PUSH_COOLDOWN_SECONDS`. A refusal is
+   * dropped silently.
+   */
+  handlePush(targetId: string, entityId: string): void {
+    const pusher = this.players.get(entityId);
+    if (pusher === undefined || moveRefusal(this.moveStateOf(pusher, targetId), 'push') !== undefined) return;
+    const target = this.players.get(targetId)!;
+    const at = pusher.character.position;
+    const from = target.character.position;
+    const landing = pushLanding(this.collision, this.npcBodies, this.bodiesBesides(pusher, target), at, from, pusher.character.facing);
+    if (landing === undefined) return;
+    this.endPose(pusher);
+    this.endPose(target);
+    this.breakChannel(target);
+    this.broadcastToViewersOf({ tag: 'moved', payload: { move: 'push', actorId: entityId, targetId, targetTo: pointOf(landing) } }, [
+      pusher.sector,
+      target.sector,
+    ]);
+    this.placeMoved(target, landing, target.character.facing);
+    pusher.pushReadyAt = this.now() + PUSH_COOLDOWN_SECONDS * 1000;
+  }
+
+  /**
+   * Takes hold of the dreamer's target, a fallen dreamer, as `moveRefusal` allows it while
+   * `targetId` is still their target, or lets go of whatever body they hold, judging nothing else.
+   * Taking hold stands the dragger up from a floor pose, and the rope runs straight from them to the
+   * body. Everyone who sees either is told of the hold. A refusal is dropped silently.
+   */
+  handleDrag(on: boolean, targetId: string | undefined, entityId: string): void {
+    const dragger = this.players.get(entityId);
+    if (dragger === undefined) return;
+    if (!on) {
+      const held = this.heldBy(entityId);
+      if (held !== undefined) this.releaseHeld(held);
+      return;
+    }
+    if (targetId === undefined || moveRefusal(this.moveStateOf(dragger, targetId), 'drag') !== undefined) return;
+    const fallen = this.players.get(targetId)!;
+    this.endPose(dragger);
+    // A dragger walks, so a Lunge's unspent leap and the pace credit it lent past the cap go with taking hold.
+    dragger.leap = { ...dragger.leap, metres: 0 };
+    dragger.paceCredit = Math.min(dragger.paceCredit, PACE_CREDIT_CAP_SECONDS);
+    fallen.held = { holderId: entityId, rope: [dragger.character.position, fallen.character.position] };
+    this.broadcastToViewersOf(heldMessage(fallen, true), [fallen.sector, dragger.sector]);
+  }
+
+  /**
+   * The dragger takes hold again of the fallen dreamer they brought through a door, both having
+   * arrived here. The rope runs straight between them, slack, and everyone who sees either is told
+   * of the hold as one under way.
+   */
+  takeHoldAfterDoor(holderId: string, heldId: string): void {
+    const holder = this.players.get(holderId)!;
+    const held = this.players.get(heldId)!;
+    held.held = { holderId, rope: [holder.character.position, held.character.position] };
+    this.broadcastToViewersOf(heldMessage(held), [held.sector, holder.sector]);
+  }
+
+  /**
+   * What `moveRefusal` reads of a move the dreamer makes on `targetId`: it acts on a body only while
+   * that is their target, a dreamer in their view. A line between the two bodies is clear where a
+   * body passes along it (`isLegalMove`).
+   */
+  private moveStateOf(slot: PlayerSlot, targetId: string): MoveState {
+    const target = targetId === slot.target && this.seesEntity(slot, targetId) ? this.players.get(targetId) : undefined;
+    return {
+      mover: { id: slot.character.id, ...slot.character.position, pose: slot.pose, fallen: isFallen(slot), holding: this.drags(slot) },
+      now: this.now(),
+      readyAt: { swap: slot.swapReadyAt, push: slot.pushReadyAt },
+      target:
+        target === undefined
+          ? undefined
+          : {
+              id: targetId,
+              kind: 'player',
+              ...target.character.position,
+              radius: SOMNIO_CONSTANTS.playerRadius,
+              fallen: isFallen(target),
+              seated: target.pose === 'seated',
+              held: target.held !== undefined,
+              holding: this.drags(target),
+            },
+      clearLine: (from, to) => isLegalMove(this.collision, from, to, SOMNIO_CONSTANTS.playerRadius, this.npcBodies),
+    };
+  }
+
+  /** Every body a pushed dreamer meets: each dreamer, fallen or standing, and every nightmare not lying, but the dreamers given. */
+  private bodiesBesides(...left: PlayerSlot[]): Body[] {
+    const bodies: Body[] = [];
+    for (const slot of this.players.values()) {
+      if (!left.includes(slot)) bodies.push({ ...slot.character.position, radius: SOMNIO_CONSTANTS.playerRadius });
+    }
+    for (const monster of this.monsters.values()) {
+      if (monster.lyingUntil === undefined) bodies.push({ ...monster.position, radius: monster.kind.radius });
+    }
+    return bodies;
+  }
+
+  /** The fallen dreamer the dreamer drags, by the hold on the fallen one's slot. */
+  private heldBy(holderId: string): PlayerSlot | undefined {
+    return [...this.players.values()].find((slot) => slot.held?.holderId === holderId);
+  }
+
+  /** The id of the fallen dreamer the dreamer drags; `undefined` for one who drags no one or is not in this space. */
+  holdOf(holderId: string): string | undefined {
+    return this.heldBy(holderId)?.character.id;
+  }
+
+  private drags(slot: PlayerSlot): boolean {
+    return this.heldBy(slot.character.id) !== undefined;
+  }
+
+  /** Every hold under way, as the fallen dreamer held and their holder. */
+  private *holds(): Generator<[PlayerSlot, PlayerSlot]> {
+    for (const held of this.players.values()) {
+      if (held.held !== undefined) yield [held, this.players.get(held.held.holderId)!];
+    }
+  }
+
+  /** The hold the dreamer is an end of, held or holding, with its other end. */
+  private holdWith(entityId: string): { held: PlayerSlot; otherEnd: PlayerSlot } | undefined {
+    for (const [held, holder] of this.holds()) {
+      if (held.character.id === entityId) return { held, otherEnd: holder };
+      if (holder.character.id === entityId) return { held, otherEnd: held };
+    }
+    return undefined;
+  }
+
+  /**
+   * The one place a hold ends: on letting go, as either end leaves the space, as the holder falls,
+   * and as the held dreamer is raised. Everyone who sees either end is told.
+   */
+  private releaseHeld(held: PlayerSlot): void {
+    const holder = this.players.get(held.held!.holderId)!;
+    held.held = undefined;
+    this.broadcastToViewersOf(heldMessage(held), [held.sector, holder.sector]);
+  }
+
+  /**
    * Wears an item the dreamer has in a slot its base fits, as `equipItem` chooses it: from the bag,
    * whatever that slot wore takes the item's place there, and a worn bracelet changes bracelet slots.
    * Another role's set piece is refused. The inventory goes back to the player alone; everyone who
@@ -1613,12 +1856,13 @@ export class SpaceActor {
    * pick up, where `throwLanding` lands it. A worn item leaves its slot as it goes, so it needs no
    * room in the bag. The thrown `loot` goes out before the `outfit` that empties the hand, so viewers
    * see the item leave the hand as the throw lets go. The checkpoint goes to `requestDropSave` at
-   * once, so the item leaves the thrower's rows ahead of the next periodic pass.
+   * once, so the item leaves the thrower's rows ahead of the next periodic pass. A fallen dreamer, and
+   * one dragging a body, throws nothing.
    */
   handleDropItem(itemId: string, heading: number, entityId: string): void {
     const player = this.players.get(entityId);
     const item = player === undefined ? undefined : droppableItem(player.inventory, itemId);
-    if (player === undefined || item === undefined || isFallen(player)) return;
+    if (player === undefined || item === undefined || isFallen(player) || this.drags(player)) return;
     this.endPose(player);
     const hand = HANDS.find((worn) => player.inventory.equipped[worn]?.id === item.id);
     player.inventory = withoutItem(player.inventory, item.id);
@@ -1632,16 +1876,16 @@ export class SpaceActor {
 
   /**
    * Picks up a drop, from within pickup reach: one of their own, or an item a dreamer dropped, which
-   * the first to ask takes. A fallen dreamer picks up nothing, and a full bag leaves an item where it
-   * lies. An item comes into the bag under a new id, since a thrown item's old one may still stand in
-   * the thrower's rows until their drop save lands. A trophy never enters the bag, and counts toward
-   * each quest collecting it once the inventory has gone back to the dreamer saying what was picked
-   * up.
+   * the first to ask takes. A fallen dreamer, or one dragging a body, picks up nothing, and a full
+   * bag leaves an item where it lies. An item comes into the bag under a new id, since a thrown
+   * item's old one may still stand in the thrower's rows until their drop save lands. A trophy never
+   * enters the bag, and counts toward each quest collecting it once the inventory has gone back to
+   * the dreamer saying what was picked up.
    */
   handlePickUp(lootId: string, entityId: string): void {
     const player = this.players.get(entityId);
     const loot = this.loot.get(lootId);
-    if (player === undefined || loot === undefined || isFallen(player)) return;
+    if (player === undefined || loot === undefined || isFallen(player) || this.drags(player)) return;
     if ((loot.ownerId ?? entityId) !== entityId || !withinPickupReach(player.character.position, loot.position)) return;
     const contents = loot.contents;
     if (contents.kind === 'item' && !bagHasRoom(player.inventory)) return;
@@ -1742,7 +1986,7 @@ export class SpaceActor {
    * conversation.
    *
    * A fixture is only used, and its panel opens on the client. An ask from outside speaking distance
-   * or from a fallen dreamer is dropped.
+   * or from a fallen dreamer or one dragging a body is dropped.
    */
   handleInteract(carrierId: string, entityId: string): void {
     const player = this.carrierNear(carrierId, entityId);
@@ -1812,6 +2056,7 @@ export class SpaceActor {
       globalReadyAt: player.globalReadyAt,
       readyAt: player.readyAt,
       channelling: player.channel !== undefined,
+      dragging: this.drags(player),
     };
     const recipient = abilityAllowed(state, abilityId, this.abilityBody(player, player.target));
     if (recipient === undefined) return;
@@ -2168,13 +2413,17 @@ export class SpaceActor {
     slot.outbox.sendEncoded({ tag: 'effects', payload }, this.logger);
   }
 
-  /** The seconds left on the dreamer's global cooldown and on each of their abilities' own still running. */
-  private cooldownsLeft(slot: PlayerSlot): Pick<PlayerTransient, 'globalSeconds' | 'cooldowns'> {
+  /** The seconds left on the dreamer's global cooldown, on each of their abilities' own still running, and on each forced move's. */
+  private cooldownsLeft(slot: PlayerSlot): Pick<PlayerTransient, 'globalSeconds' | 'cooldowns'> & Pick<CooldownsMessage, 'moves'> {
     const now = this.now();
     const running = (Object.keys(slot.readyAt) as AbilityId[]).filter((abilityId) => slot.readyAt[abilityId]! > now);
+    const swapSeconds = secondsLeft(slot.swapReadyAt, now);
+    const pushSeconds = secondsLeft(slot.pushReadyAt, now);
+    const moves = { ...(swapSeconds > 0 ? { swapSeconds } : {}), ...(pushSeconds > 0 ? { pushSeconds } : {}) };
     return {
       globalSeconds: secondsLeft(slot.globalReadyAt, now),
       cooldowns: running.map((abilityId) => ({ abilityId, seconds: secondsLeft(slot.readyAt[abilityId]!, now) })),
+      ...(swapSeconds > 0 || pushSeconds > 0 ? { moves } : {}),
     };
   }
 
@@ -2196,8 +2445,16 @@ export class SpaceActor {
     for (const slot of this.players.values()) this.sendVitals(slot);
   }
 
-  /** Batched `moves` frames per player for everything that moved in their view since the last flush, as many as the per-frame cap needs. */
+  /**
+   * Batched `moves` frames per player for everything that moved in their view since the last flush,
+   * as many as the per-frame cap needs, and one `sensed` to each who senses the fallen where a fallen
+   * dreamer was moved since, however often a drag pulled them.
+   */
   flushMoves(): void {
+    if (this.fallenMoved) {
+      this.fallenMoved = false;
+      this.fallenChanged();
+    }
     if (this.moved.size === 0) return;
     const perFrame = SOMNIO_PROTOCOL_CONSTANTS.maxMovesPerFrame;
     for (const [id, viewer] of this.players) {
@@ -2976,7 +3233,8 @@ export class SpaceActor {
   /**
    * The one way harm reaches a dreamer. It lands as `shieldedHit` judges it and takes a little
    * balance besides, unless a shield took all of it. Harm that takes the last of their health is the
-   * only way a dreamer falls, and a fall ends every heal over time they hold.
+   * only way a dreamer falls, and a fall ends every heal over time they hold. The fall moves them back
+   * to the middle of where their body lies (`fallenLanding`), off their seat's exit for a seated one.
    */
   private harmDreamer(target: PlayerSlot, amount: number, balanceAmount: number, source: MonsterRuntime): void {
     const landed = this.shieldedHit(target, amount, source);
@@ -2988,17 +3246,21 @@ export class SpaceActor {
       balanceCurrent: Math.max(0, energy.balanceCurrent - balanceAmount),
     });
     if (!isFallen(target)) return;
+    // Off the seat first: a dreamer raised inside the seat's collider could not move.
+    target.stoodOnto = this.standOffSeat(target);
+    const { position, facing } = target.character;
+    this.placePlayer(target, fallenLanding(this.collision, this.npcBodies, position, facing, target.character.people), facing);
     this.fallenChanged();
     this.endOffer(target, 'didNotTake');
+    const held = this.heldBy(target.character.id);
+    if (held !== undefined) this.releaseHeld(held);
     // Falling switches slot 1 off here and on their client alike, with no frame between them.
     target.engaged = false;
     this.breakChannel(target);
     this.breakChannelsOn(target);
     this.endEffects(target, (held) => effect(held.effectId).healthPerSecond !== undefined);
     this.advanceQuests(target, (_objective, progress, held) => (held.withoutFalling === true ? 0 : progress));
-    // Off the seat before the lethal `correction`, which carries the exit: a dreamer raised inside the seat's collider could not move.
-    target.stoodOnto = this.standOffSeat(target);
-    // Their client stops reporting at once and may have predicted a little past the last accepted position.
+    // Their client stops reporting at once and may have predicted a little past the last accepted position, and is told where their body lies.
     this.snapBack(target);
   }
 
@@ -3356,6 +3618,7 @@ export class SpaceActor {
     const energy = target.character.energy;
     this.setEnergy(target, { ...energy, healthCurrent: Math.ceil(energy.healthMax * COMBAT.raise.healthFraction) });
     this.broadcastRaising(target, 'done', raise.holders);
+    if (target.held !== undefined) this.releaseHeld(target);
     this.fallenChanged();
     const held = [...raise.shares.values()].reduce((sum, share) => sum + share.seconds, 0);
     for (const [id, share] of raise.shares) {
@@ -3513,7 +3776,8 @@ export class SpaceActor {
 
   /**
    * Shows every dreamer who senses the fallen, but `excluding`, where each fallen dreamer lies now. A
-   * fallen dreamer does not move, so only a fall, a raise, or a coming or going changes it.
+   * fallen dreamer moves only as another moves them, so only that, a fall, a raise, or a coming or
+   * going changes it.
    */
   private fallenChanged(excluding?: PlayerSlot): void {
     for (const slot of this.players.values()) {
@@ -3705,6 +3969,19 @@ export class SpaceActor {
     this.placePlayer(slot, to, facing);
   }
 
+  /**
+   * Moves the dreamer as another dreamer's move does, under a new placement revision, and tells them
+   * alone where they now stand, since their client did not take them there. No objective counts a
+   * body moved this way. A fallen dreamer moved is found there by those who sense the fallen at the
+   * next flush (`flushMoves`).
+   */
+  private placeMoved(slot: PlayerSlot, to: Point, facing: Heading): void {
+    slot.placementRevision += 1;
+    this.placePlayer(slot, to, facing);
+    slot.outbox.sendEncoded({ tag: 'placed', payload: { x: to.x, z: to.z, facing, placementRevision: slot.placementRevision } }, this.logger);
+    if (isFallen(slot)) this.fallenMoved = true;
+  }
+
   /** The entry a dreamer seated on `seat` stands up onto. */
   private seatExitOf(slot: PlayerSlot, seat: PlacedSeat): SeatEntry | undefined {
     return slot.seatEntry === undefined ? undefined : seatExit(seat, slot.seatEntry, slot.turn);
@@ -3730,12 +4007,19 @@ export class SpaceActor {
 
   /**
    * The standing dreamer within speaking distance of the named carrier, of a fixture's placement
-   * centre; `undefined` for anything else, which is dropped silently.
+   * centre, dragging no body; `undefined` for anything else, which is dropped silently.
    */
   private carrierNear(carrierId: string, entityId: string): PlayerSlot | undefined {
     const player = this.players.get(entityId);
     const position = this.carrier(carrierId)?.position;
-    if (player === undefined || position === undefined || isFallen(player) || !withinSpeakingDistance(player.character.position, position)) return undefined;
+    if (
+      player === undefined ||
+      position === undefined ||
+      isFallen(player) ||
+      this.drags(player) ||
+      !withinSpeakingDistance(player.character.position, position)
+    )
+      return undefined;
     return player;
   }
 
@@ -4003,6 +4287,15 @@ export class SpaceActor {
     if (frame === undefined) return;
     for (const [id, viewer] of this.players) {
       if (id !== excluding && this.sees(viewer, sector)) viewer.outbox.send(frame);
+    }
+  }
+
+  /** Encode once and send to every player who sees any of `sectors`, each once. */
+  private broadcastToViewersOf(message: SomnioMessage, sectors: readonly string[]): void {
+    const frame = encodeOrWarn(message, this.logger);
+    if (frame === undefined) return;
+    for (const viewer of this.players.values()) {
+      if (sectors.some((sector) => this.sees(viewer, sector))) viewer.outbox.send(frame);
     }
   }
 

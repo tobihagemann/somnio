@@ -12,6 +12,7 @@ export * from './soundRegistry.ts';
 export * from './world.ts';
 export * from './seats.ts';
 export * from './emotes.ts';
+export * from './moves.ts';
 export * from './collision.ts';
 export * from './pathfinding.ts';
 export * from './worldEntity.ts';
