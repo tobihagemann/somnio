@@ -65,7 +65,7 @@ export function acceptedSaid(held: ActiveQuest): QuestAccepted {
 
 /**
  * What a quest pays, as a carrier's panel and the Quest log say it under what it asks: "Reward: 60c,
- * 30 practice toward Toughening, a piece of gear", a bounty's "an uncommon item", or to a reader
+ * 30 practice toward Toughening, a piece of gear", a bounty's "a magic item", or to a reader
  * with a role, a set piece's "a piece of your role's set".
  */
 export function rewardNote(reward: QuestReward | undefined, study: string | undefined, role: Role | undefined): HTMLElement[] {
@@ -78,7 +78,7 @@ export function rewardNote(reward: QuestReward | undefined, study: string | unde
 function rewardItem(reward: QuestReward | undefined, role: Role | undefined): string | undefined {
   if (reward?.gear === undefined) return undefined;
   if (reward.setPiece === true && role !== undefined) return t("a piece of your role's set");
-  if (reward.gearRarity === 'uncommon') return t('an uncommon item');
+  if (reward.gearRarity === 'uncommon') return t('a magic item');
   return t('a piece of gear');
 }
 

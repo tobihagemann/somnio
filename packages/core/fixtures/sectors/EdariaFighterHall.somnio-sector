@@ -27,7 +27,7 @@
           }
         },
         {
-          "text": "Has a nightmare fled from you yet, $name? Then tell me. If not, the Arena has Ghosts.",
+          "text": "Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.",
           "when": {
             "quest": "fighter-trial",
             "state": "held"

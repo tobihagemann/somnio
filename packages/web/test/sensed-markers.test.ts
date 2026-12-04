@@ -37,7 +37,7 @@ describe('the sensed markers', () => {
     setLocale('de');
     const markers = new SensedMarkers();
     markers.render(placed(3, { x: 10, z: -20 }), CANVAS, { x: 10, z: 10 });
-    expect(shownMarkers(markers)[0]!.getAttribute('aria-label')).toBe('Mira liegt gefallen im Norden');
+    expect(shownMarkers(markers)[0]!.getAttribute('aria-label')).toBe('Mira liegt kampfunfähig im Norden');
   });
 
   it('keeps a marker’s elements while it moves, and hides them when there is none to show', () => {

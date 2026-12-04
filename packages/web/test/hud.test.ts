@@ -836,16 +836,14 @@ describe("a mouse's HUD", () => {
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } } as const;
     const holding = (count: number) => ({ active: [{ questId: bountyIdOf(bounty), progress: [count], definition: bounty }], done: [] });
     hud.renderQuests(holding(2), [], undefined, undefined);
-    expect(entries()).toEqual([
-      ['Bounty: Arena', 'Drive off 6 Ghosts there. 2 of 6', 'Runs out in 5 h, when the board turns.', 'Reward: 72c, an uncommon item'],
-    ]);
+    expect(entries()).toEqual([['Bounty: Arena', 'Drive off 6 Ghosts there. 2 of 6', 'Runs out in 5 h, when the board turns.', 'Reward: 72c, a magic item']]);
     hud.renderQuests(holding(6), [], undefined, undefined);
     expect(entries()).toEqual([
       [
         'Bounty: Arena',
         'Drive off 6 Ghosts there. 6 of 6',
         'Runs out in 5 h, when the board turns.',
-        'Reward: 72c, an uncommon item',
+        'Reward: 72c, a magic item',
         'Return to the bounty board.',
       ],
     ]);
@@ -1349,10 +1347,10 @@ describe("a mouse's HUD", () => {
     ]);
   });
 
-  it('names the globes Gestalt and Geist in German', () => {
+  it('names the globes Gesundheit and Willenskraft in German', () => {
     setLocale('de');
     const { hud } = makeHUD();
-    expect([...hud.root.querySelectorAll('.hud-globe')].map((globe) => globe.getAttribute('aria-label'))).toEqual(['Gestalt', 'Geist']);
+    expect([...hud.root.querySelectorAll('.hud-globe')].map((globe) => globe.getAttribute('aria-label'))).toEqual(['Gesundheit', 'Willenskraft']);
   });
 });
 
@@ -1592,7 +1590,7 @@ describe('the Character window', () => {
     hover(itemIn(bagPlace(hud.root, 0)));
     expect(tipSays(hud.root)).toEqual([
       'Field trousers of the Bulwark',
-      'Uncommon',
+      'Magic',
       'Legs',
       '+9 Health',
       '+2 Guard',
@@ -1602,7 +1600,7 @@ describe('the Character window', () => {
     hover(itemIn(bagPlace(hud.root, 1)));
     expect(tipSays(hud.root)).toEqual([
       'Dispatch wristband of Might',
-      'Uncommon',
+      'Magic',
       'Brace­let',
       '+3 damage',
       'Sells for 38c',
@@ -1713,7 +1711,7 @@ describe('the Character window', () => {
     hud.renderCharacter(carrying({ worn: [item('cudgel')], bag: [uncommon, item('moonstone'), item('cap')] }), FIGHTER, undefined);
     const sword = itemIn(bagPlace(hud.root, 0));
     pointerPress(sword, 'touch');
-    expect(cardSays(hud.root)).toEqual(['Short sword of Might', 'Uncommon', 'Main hand', '13 damage, 24 balance a swing', 'Sells for 88c', 'Drop', 'Equip']);
+    expect(cardSays(hud.root)).toEqual(['Short sword of Might', 'Magic', 'Main hand', '13 damage, 24 balance a swing', 'Sells for 88c', 'Drop', 'Equip']);
     expect([sword.getAttribute('aria-expanded'), $('.hud-item-card').getAttribute('aria-label')]).toEqual(['true', 'Short sword of Might']);
     pointerPress($('.hud-item-card button:last-child'), 'touch');
     expect([named('onEquip'), cardSays(hud.root), sword.getAttribute('aria-expanded')]).toEqual([[['sword-1']], undefined, 'false']);

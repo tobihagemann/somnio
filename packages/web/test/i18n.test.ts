@@ -274,13 +274,13 @@ describe('renderChatLine', () => {
   /** Two placeholders and two names looked up on the way: swapped or left unlocalized, each still renders something. */
   it('names the teaching and then its rank, the role by its name, and the Healer who raised', () => {
     expect(renderChatLine({ kind: 'rankGained', teachingId: 'strike', rank: 2 }, catalogTables, 'en')).toBe('Your Strike deepens: rank 2.');
-    expect(renderChatLine({ kind: 'rankGained', teachingId: 'strike', rank: 2 }, catalogTables, 'de')).toBe('Deine Lehre Schlag vertieft sich: Rang 2.');
+    expect(renderChatLine({ kind: 'rankGained', teachingId: 'strike', rank: 2 }, catalogTables, 'de')).toBe('Schlag steigt auf Rang 2.');
     expect(renderChatLine({ kind: 'becameRole', role: 'fighter' }, catalogTables, 'en')).toBe('You are now a Fighter.');
     expect(renderChatLine({ kind: 'raised', healerNames: ['Lumi'] }, catalogTables, 'en')).toBe('Lumi draws you back into the dream.');
     expect(renderChatLine({ kind: 'raiseBroken', healerNames: ['Lumi'] }, catalogTables, 'en')).toBe('Lumi loses hold of you.');
     expect(renderChatLine({ kind: 'raisedOther', targetName: 'Bren' }, catalogTables, 'en')).toBe('You draw Bren back into the dream.');
     expect(renderChatLine({ kind: 'raiseBrokenOther', targetName: 'Bren' }, catalogTables, 'en')).toBe('You lose hold of Bren.');
-    expect(renderChatLine({ kind: 'raiseBrokenOther', targetName: 'Bren' }, catalogTables, 'de')).toBe('Du verlierst den Halt an Bren.');
+    expect(renderChatLine({ kind: 'raiseBrokenOther', targetName: 'Bren' }, catalogTables, 'de')).toBe('Du verlierst Bren.');
   });
 
   /** The item is named in the line's own locale, which a lookup through the active one would miss. */
@@ -292,15 +292,15 @@ describe('renderChatLine', () => {
     const cap = { kind: 'item', baseId: 'cap', tier: 1, rarity: 'uncommon' } as const;
     const skull = { kind: 'trophy', monsterKind: 'skeleton-warrior' } as const;
     expect(renderChatLine({ kind: 'pickedUp', contents: cap }, catalogTables, 'en')).toBe('Courier straw hat picked up.');
-    expect(renderChatLine({ kind: 'pickedUp', contents: cap }, catalogTables, 'de')).toBe('Boten-Strohhut aufgehoben.');
+    expect(renderChatLine({ kind: 'pickedUp', contents: cap }, catalogTables, 'de')).toBe('Botenstrohhut aufgehoben.');
     expect(renderChatLine({ kind: 'pickedUp', contents: skull }, catalogTables, 'en')).toBe('Cracked skull picked up.');
     expect(renderChatLine({ kind: 'pickedUp', contents: skull }, catalogTables, 'de')).toBe('Gesprungener Schädel aufgehoben.');
     expect(renderChatLine({ kind: 'rewarded', contents: cap }, catalogTables, 'en')).toBe('Courier straw hat received.');
-    expect(renderChatLine({ kind: 'rewarded', contents: cap }, catalogTables, 'de')).toBe('Boten-Strohhut erhalten.');
+    expect(renderChatLine({ kind: 'rewarded', contents: cap }, catalogTables, 'de')).toBe('Botenstrohhut erhalten.');
     // Armour and jewellery are named after their design at the tier they rolled.
     const brim = { ...cap, tier: 3 } as const;
     expect(renderChatLine({ kind: 'bought', baseId: 'tunic', tier: 3, coins: 90 }, catalogTables, 'en')).toBe("Ferryman's raincoat bought for 90c.");
-    expect(renderChatLine({ kind: 'sold', baseId: 'tunic', tier: 3, coins: 45 }, catalogTables, 'de')).toBe('Fährmanns-Regenmantel für 45c verkauft.');
+    expect(renderChatLine({ kind: 'sold', baseId: 'tunic', tier: 3, coins: 45 }, catalogTables, 'de')).toBe('Fährmannsregenmantel für 45c verkauft.');
     expect(renderChatLine({ kind: 'pickedUp', contents: brim }, catalogTables, 'en')).toBe('Tarred reed brim picked up.');
     expect(renderChatLine({ kind: 'rewarded', contents: brim }, catalogTables, 'de')).toBe('Geteerte Schilfkrempe erhalten.');
     // A set piece is named after its line's design.
@@ -354,7 +354,7 @@ describe('renderChatLine', () => {
     const three = ['Lumi', 'Bren', 'Kai'];
     expect(renderChatLine({ kind: 'raised', healerNames: three }, catalogTables, 'en')).toBe('Lumi, Bren, and Kai draw you back into the dream.');
     expect(renderChatLine({ kind: 'raised', healerNames: three }, catalogTables, 'de')).toBe('Lumi, Bren und Kai holen dich in den Traum zurück.');
-    expect(renderChatLine({ kind: 'raiseBroken', healerNames: ['Lumi', 'Bren'] }, catalogTables, 'de')).toBe('Lumi und Bren verlieren den Halt an dir.');
+    expect(renderChatLine({ kind: 'raiseBroken', healerNames: ['Lumi', 'Bren'] }, catalogTables, 'de')).toBe('Lumi und Bren verlieren dich.');
   });
 
   it('selects the verb from the trailing punctuation', () => {
@@ -377,13 +377,13 @@ describe('renderChatLine', () => {
     [
       { kind: 'spokenByPeer', senderName: 'Alice', message: 'Bist du da?', speech: 'whisper' },
       'Alice whispers, "Bist du da?"',
-      'Alice flüstert, "Bist du da?"',
+      'Alice flüstert: „Bist du da?“',
     ],
-    [{ kind: 'spokenByOwn', senderName: 'Alice', message: 'Hilfe!', speech: 'yell' }, 'Alice yells, "Hilfe!"', 'Alice schreit, "Hilfe!"'],
+    [{ kind: 'spokenByOwn', senderName: 'Alice', message: 'Hilfe!', speech: 'yell' }, 'Alice yells, "Hilfe!"', 'Alice schreit: „Hilfe!“'],
     [
       { kind: 'spokenByPeer', senderName: 'Alice', message: 'Hier drüben.', speech: 'say', direction: 'north-east' },
       'Alice says from the north-east, "Hier drüben."',
-      'Alice sagt aus dem Nordosten, "Hier drüben."',
+      'Alice sagt aus dem Nordosten: „Hier drüben.“',
     ],
     [
       { kind: 'unknownCommand', command: '/tanz', finger: false },
@@ -398,12 +398,12 @@ describe('renderChatLine', () => {
     [
       { kind: 'emoteList', finger: false },
       'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Halte E gedrückt, um eine zu wählen.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Halte E gedrückt, um eine zu wählen.',
     ],
     [
       { kind: 'emoteList', finger: true },
       'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Öffne ≡ › Gesten.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Öffne ≡ › Gesten.',
     ],
   ])('renders %j in both locales', (line, english, german) => {
     expect(renderChatLine(line, catalogTables, 'en')).toBe(english);

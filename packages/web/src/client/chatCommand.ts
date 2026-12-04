@@ -38,7 +38,7 @@ const MOVE_COMMANDS = new Map<string, MoveKind>([
   ['push', 'push'],
   ['schubsen', 'push'],
   ['drag', 'drag'],
-  ['ziehen', 'drag'],
+  ['schleppen', 'drag'],
 ]);
 
 const STAND_COMMANDS = new Set(['stand', 'aufstehen']);

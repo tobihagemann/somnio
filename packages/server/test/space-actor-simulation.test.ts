@@ -57,14 +57,14 @@ describe('NPC dialog', () => {
   const AWAY: Point = { x: 10, z: 12.7 };
   /** Within speaking distance of the NPC too, beside `NEAR`. */
   const BESIDE: Point = { x: 10.8, z: 10.9 };
-  /** In the dialog catalog, 56 graphemes in English and 75 in German, so it is held for the German's 6 s where the English reads in 4.73 s. */
+  /** In the dialog catalog, 56 graphemes in English and 77 in German, so it is held for the German's 6.13 s where the English reads in 4.73 s. */
   const HEALER_LORE = 'Only a Healer draws back the fallen. Leave no one lying.';
-  const LORE_READ_MS = 6000;
+  const LORE_READ_MS = 6134;
   /** Read in 3.67 s, in either language, since the catalog does not hold it. */
   const FORTY = 'Forty graphemes, held under four seconds';
   const OFFER: DialogStep = { text: 'Drive off a nightmare first.', when: { quest: 'fighter-trial', state: 'offered' } };
   const OFFER_AGAIN: DialogStep = { text: 'Well? Drive one off.', when: { quest: 'fighter-trial', state: 'offered' } };
-  const HELD: DialogStep = { text: 'Has a nightmare fled from you yet?', when: { quest: 'fighter-trial', state: 'held' } };
+  const HELD: DialogStep = { text: 'Have you driven off a nightmare yet?', when: { quest: 'fighter-trial', state: 'held' } };
   const OWN: DialogStep = { text: 'Guard up, $name.', when: { role: 'own' } };
   const GRAVES: DialogStep = { text: 'The graves are restless.', when: { quest: 'restless-graves', state: 'held' } };
   const NEWCOMER: AttachPlayerOptions['character'] = {};

@@ -1,7 +1,7 @@
 {
   "%@ of Haste": {
     "en": "%@ of Haste",
-    "de": "%@ der Eile"
+    "de": "%@ der Schnelligkeit"
   },
   "%@ of Mending": {
     "en": "%@ of Mending",
@@ -21,7 +21,7 @@
   },
   "%@ of Steadiness": {
     "en": "%@ of Steadiness",
-    "de": "%@ der Fassung"
+    "de": "%@ der Beständigkeit"
   },
   "%@ of Stillness": {
     "en": "%@ of Stillness",
@@ -33,7 +33,7 @@
   },
   "%@ of Warding": {
     "en": "%@ of Warding",
-    "de": "%@ des Schutzbanns"
+    "de": "%@ des Schutzzaubers"
   },
   "%@ of the Bulwark": {
     "en": "%@ of the Bulwark",
@@ -53,11 +53,11 @@
   },
   "Balance recovery": {
     "en": "Balance recovery",
-    "de": "Standfestigkeit"
+    "de": "Gleichgewichtserholung"
   },
   "Bark-grip gloves": {
     "en": "Bark-grip gloves",
-    "de": "Rindengriff-Handschuhe"
+    "de": "Rindengriffhandschuhe"
   },
   "Bear claw": {
     "en": "Bear claw",
@@ -101,11 +101,11 @@
   },
   "Brace": {
     "en": "Brace",
-    "de": "Gegenstemmen"
+    "de": "Wappnen"
   },
   "Brace lasts 2 s longer.": {
     "en": "Brace lasts 2 s longer.",
-    "de": "Gegenstemmen hält 2 s länger an."
+    "de": "Wappnen hält 2 s länger an."
   },
   "Brush trousers": {
     "en": "Brush trousers",
@@ -121,7 +121,7 @@
   },
   "Calm": {
     "en": "Calm",
-    "de": "Ruhe"
+    "de": "Besänftigen"
   },
   "Candle gloves": {
     "en": "Candle gloves",
@@ -129,7 +129,7 @@
   },
   "Challenge": {
     "en": "Challenge",
-    "de": "Herausforderung"
+    "de": "Herausfordern"
   },
   "Chapel boots": {
     "en": "Chapel boots",
@@ -153,15 +153,15 @@
   },
   "Courier shoulders": {
     "en": "Courier shoulders",
-    "de": "Boten-Schulterstücke"
+    "de": "Botenschulterstücke"
   },
   "Courier straw hat": {
     "en": "Courier straw hat",
-    "de": "Boten-Strohhut"
+    "de": "Botenstrohhut"
   },
   "Courier tunic": {
     "en": "Courier tunic",
-    "de": "Boten-Wams"
+    "de": "Botenwams"
   },
   "Cracked skull": {
     "en": "Cracked skull",
@@ -173,11 +173,11 @@
   },
   "Crypt chausses": {
     "en": "Crypt chausses",
-    "de": "Gruft-Beinlinge"
+    "de": "Gruftbeinlinge"
   },
   "Crypt gauntlets": {
     "en": "Crypt gauntlets",
-    "de": "Gruft-Panzerhandschuhe"
+    "de": "Gruftpanzerhandschuhe"
   },
   "Crypt grille": {
     "en": "Crypt grille",
@@ -185,11 +185,11 @@
   },
   "Crypt pauldrons": {
     "en": "Crypt pauldrons",
-    "de": "Gruft-Schulterplatten"
+    "de": "Gruftschulterplatten"
   },
   "Crypt sabatons": {
     "en": "Crypt sabatons",
-    "de": "Gruft-Eisenschuhe"
+    "de": "Gruftsabatons"
   },
   "Cudgel": {
     "en": "Cudgel",
@@ -205,11 +205,11 @@
   },
   "Deep mend": {
     "en": "Deep mend",
-    "de": "Tiefes Heilen"
+    "de": "Tiefenheilung"
   },
   "Deep mend's channel is a third shorter.": {
     "en": "Deep mend's channel is a third shorter.",
-    "de": "Die Wirkzeit von Tiefes Heilen ist um ein Drittel kürzer."
+    "de": "Die Wirkzeit von Tiefenheilung ist um ein Drittel kürzer."
   },
   "Depth": {
     "en": "Depth",
@@ -285,7 +285,7 @@
   },
   "Ferryman's raincoat": {
     "en": "Ferryman's raincoat",
-    "de": "Fährmanns-Regenmantel"
+    "de": "Fährmannsregenmantel"
   },
   "Field trousers": {
     "en": "Field trousers",
@@ -317,7 +317,7 @@
   },
   "Forester's feather band": {
     "en": "Forester's feather band",
-    "de": "Förster-Federband"
+    "de": "Försterfederband"
   },
   "Gather %@ boar's tusks from Boars.": {
     "en": "Gather %@ boar's tusks from Boars.",
@@ -393,7 +393,7 @@
   },
   "Leaf shoulder": {
     "en": "Leaf shoulder",
-    "de": "Blattschulter"
+    "de": "Laubschulterstück"
   },
   "Linen wimple": {
     "en": "Linen wimple",
@@ -405,11 +405,11 @@
   },
   "Lunge": {
     "en": "Lunge",
-    "de": "Ausfall"
+    "de": "Ansturm"
   },
   "Lunge's cooldown is a third shorter, and each Lunge gives back 10 Balance.": {
     "en": "Lunge's cooldown is a third shorter, and each Lunge gives back 10 Balance.",
-    "de": "Die Abklingzeit von Ausfall ist um ein Drittel kürzer, und jeder Ausfall gibt 10 Gleichgewicht zurück."
+    "de": "Die Abklingzeit von Ansturm ist um ein Drittel kürzer, und jeder Ansturm gibt 10 Gleichgewicht zurück."
   },
   "Mace": {
     "en": "Mace",
@@ -429,7 +429,7 @@
   },
   "Marsh shoulders": {
     "en": "Marsh shoulders",
-    "de": "Sumpf-Schulterstücke"
+    "de": "Sumpfschulterstücke"
   },
   "Marsh trousers": {
     "en": "Marsh trousers",
@@ -449,7 +449,7 @@
   },
   "Mend 60 health on other dreamers.": {
     "en": "Mend 60 health on other dreamers.",
-    "de": "Heile 60 Gestalt bei anderen Träumern."
+    "de": "Stelle bei anderen Träumern 60 Gesundheit wieder her."
   },
   "Mending others": {
     "en": "Mending others",
@@ -469,7 +469,7 @@
   },
   "Navigator's epaulettes": {
     "en": "Navigator's epaulettes",
-    "de": "Lotsen-Epauletten"
+    "de": "Lotsenepauletten"
   },
   "Necromancer": {
     "en": "Necromancer",
@@ -497,11 +497,11 @@
   },
   "Radiance": {
     "en": "Radiance",
-    "de": "Strahlen"
+    "de": "Strahlkraft"
   },
   "Radiance heals a third more.": {
     "en": "Radiance heals a third more.",
-    "de": "Strahlen heilt um ein Drittel mehr."
+    "de": "Strahlkraft heilt um ein Drittel mehr."
   },
   "Rally": {
     "en": "Rally",
@@ -521,7 +521,7 @@
   },
   "Reedwork gloves": {
     "en": "Reedwork gloves",
-    "de": "Schilfgeflecht-Handschuhe"
+    "de": "Schilfgeflechthandschuhe"
   },
   "Renewal": {
     "en": "Renewal",
@@ -549,7 +549,7 @@
   },
   "Sense the fallen": {
     "en": "Sense the fallen",
-    "de": "Gefallene spüren"
+    "de": "Kampfunfähige spüren"
   },
   "Shielded Boar": {
     "en": "Shielded Boar",
@@ -609,7 +609,7 @@
   },
   "Spirit deepening": {
     "en": "Spirit deepening",
-    "de": "Geistesstärke"
+    "de": "Willensstärke"
   },
   "Stony Boar": {
     "en": "Stony Boar",
@@ -681,15 +681,15 @@
   },
   "Trail leathers": {
     "en": "Trail leathers",
-    "de": "Leder-Wanderhose"
+    "de": "Lederne Wanderhose"
   },
   "Trapper's baldric": {
     "en": "Trapper's baldric",
-    "de": "Trapper-Bandelier"
+    "de": "Fallenstellerbandelier"
   },
   "Trapper's hide band": {
     "en": "Trapper's hide band",
-    "de": "Trapper-Fellband"
+    "de": "Fallenstellerfellband"
   },
   "Umbrae": {
     "en": "Umbrae",
@@ -701,15 +701,15 @@
   },
   "Vigil shoulders": {
     "en": "Vigil shoulders",
-    "de": "Nachtwachen-Schulterstücke"
+    "de": "Nachtwachenschulterstücke"
   },
   "Vigil stole": {
     "en": "Vigil stole",
-    "de": "Nachtwachen-Stola"
+    "de": "Nachtwachenstola"
   },
   "Vigil trousers": {
     "en": "Vigil trousers",
-    "de": "Nachtwachen-Hose"
+    "de": "Nachtwachenhose"
   },
   "Vigils": {
     "en": "Vigils",
@@ -745,11 +745,11 @@
   },
   "Ward": {
     "en": "Ward",
-    "de": "Schutzbann"
+    "de": "Schutzzauber"
   },
   "Ward holds a quarter more.": {
     "en": "Ward holds a quarter more.",
-    "de": "Schutzbann fängt ein Viertel mehr ab."
+    "de": "Schutzzauber fängt ein Viertel mehr ab."
   },
   "Wax taper": {
     "en": "Wax taper",

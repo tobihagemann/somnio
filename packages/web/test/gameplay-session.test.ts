@@ -4838,7 +4838,7 @@ describe('the chat input', () => {
     ['/push', 'push'],
     ['/Schubsen', 'push'],
     ['/drag', 'drag'],
-    ['/ziehen her', 'drag'],
+    ['/schleppen her', 'drag'],
   ] as const)('reads %j as the move %s on the target, whatever follows it', (input, move) => {
     expect(parseChatInput(input)).toEqual({ move });
   });
@@ -6469,7 +6469,7 @@ describe('moving another dreamer', () => {
       rig.session.clearTarget();
       rig.session.releaseHold();
       rig.session.submitChat('/drag');
-      rig.session.submitChat('/ziehen');
+      rig.session.submitChat('/schleppen');
 
       expect(requests(rig)).toEqual([letGo, letGo, letGo, letGo]);
     });

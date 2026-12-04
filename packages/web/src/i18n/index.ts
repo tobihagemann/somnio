@@ -293,7 +293,7 @@ export const RENDERED_KEYS: readonly string[] = [
   '%@%%',
   '%1$@: %2$@',
   'Common',
-  'Uncommon',
+  'Magic',
   'Rare',
   'Epic',
   'Main hand',
@@ -462,7 +462,7 @@ export const RENDERED_KEYS: readonly string[] = [
   '%1$@ practice toward %2$@',
   'a piece of gear',
   "a piece of your role's set",
-  'an uncommon item',
+  'a magic item',
 
   // The bounty board
   'Bounty board',

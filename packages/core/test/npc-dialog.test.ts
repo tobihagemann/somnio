@@ -77,7 +77,7 @@ describe('the committed scripts', () => {
   const handOff = 'Memor keeps the Graveyard beyond the West Meadow. He has asked for one of mine.';
   const pugnax = {
     offer: 'Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.',
-    held: 'Has a nightmare fled from you yet, $name? Then tell me. If not, the Arena has Ghosts.',
+    held: 'Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.',
     own: 'Meet a blow with your guard, not your face. Then strike back harder.',
     other: 'You walk another path now. Walk it upright.',
     lore: 'In the north the dream frays. Go and see for yourself, but do not go alone.',

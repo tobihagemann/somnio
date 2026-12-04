@@ -1812,7 +1812,7 @@ describe('the service panel', () => {
     const p = mount();
     p.render(p.npc('fighterMaster'), { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }], study: 'strike' });
     expect(headings(p.panel)).toEqual(['Das lernst du', 'Das kannst du lernen', 'Noch nicht']);
-    expect(p.row('follow-through')).toContain('Braucht Schlag auf Rang 2');
+    expect(p.row('follow-through')).toContain('Benötigt Schlag auf Rang 2');
   });
 
   describe('of a carrier of quests alone', () => {
@@ -1945,7 +1945,7 @@ describe('the service panel', () => {
     it("lists the day's bounties by their land with what each asks and pays, and takes one", () => {
       const p = mount();
       show(p, NO_QUESTS);
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaDrive off 6 Ghosts there.Reward: 72c, an uncommon itemTake the quest');
+      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaDrive off 6 Ghosts there.Reward: 72c, a magic itemTake the quest');
       expect(p.quest(bountyIdOf(GRAVES))).toContain('Gather 4 cracked skulls from Skeleton Warriors.');
       expect(p.panel.root.querySelector('.service-heading')).toBeNull();
       expect(p.panel.root.querySelector('button[aria-label="Take Bounty: Graveyard. Gather 4 cracked skulls from Skeleton Warriors."]')).not.toBeNull();
@@ -1956,7 +1956,7 @@ describe('the service panel', () => {
     it('shows one taken with how far it has come, one done with its turn-in, greyed out while the bag is full, and one turned in as such', () => {
       const p = mount();
       show(p, { active: [held(ARENA, 2)], done: [bountyIdOf(GRAVES)] });
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 6 Ghosts there. 2 of 6Reward: 72c, an uncommon itemGive up');
+      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 6 Ghosts there. 2 of 6Reward: 72c, a magic itemGive up');
       expect(p.quest(bountyIdOf(GRAVES))).toBe('Bounty: GraveyardTurned in');
       expect(p.buttons()).toEqual(['Give up', 'Close']);
       expect(p.panel.root.querySelector('button[aria-label="Give up Bounty: Arena. Drive off 6 Ghosts there."]')).not.toBeNull();
@@ -1991,7 +1991,7 @@ describe('the service panel', () => {
       const taken: Bounty = { ...ARENA, count: 4, reward: { coins: 48, gear: 1 } };
       expect(bountyIdOf(taken)).toBe(bountyIdOf(ARENA));
       show(p, { active: [held(taken, 2)], done: [] });
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 4 Ghosts there. 2 of 4Reward: 48c, an uncommon itemGive up');
+      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 4 Ghosts there. 2 of 4Reward: 48c, a magic itemGive up');
       show(p, { active: [held(taken, 4)], done: [] });
       expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Arena. Drive off 4 Ghosts there."]')).not.toBeNull();
     });
@@ -2009,7 +2009,7 @@ describe('the service panel', () => {
       const p = mount();
       show(p, { active: [held(CRYPT, 8), held(NORTH, 3)], done: [] }, TODAY);
       expect(rows(p)).toEqual([...TODAY.map(bountyIdOf), '# Taken before the board changed', bountyIdOf(CRYPT), bountyIdOf(NORTH)]);
-      expect(p.quest(bountyIdOf(CRYPT))).toBe('Bounty: CryptDoneDrive off 8 Skeletons there. 8 of 8Reward: 32c, an uncommon itemTurn inGive up');
+      expect(p.quest(bountyIdOf(CRYPT))).toBe('Bounty: CryptDoneDrive off 8 Skeletons there. 8 of 8Reward: 32c, a magic itemTurn inGive up');
       expect(p.quest(bountyIdOf(NORTH))).toBe('Bounty: North WoodTakenDrive off 8 Wolves there. 3 of 8Reward: 48cGive up');
       p.panel.root.querySelector<HTMLButtonElement>('button[aria-label="Give up Bounty: North Wood. Drive off 8 Wolves there."]')!.click();
       p.panel.root.querySelector<HTMLButtonElement>('button[aria-label="Turn in Bounty: Crypt. Drive off 8 Skeletons there."]')!.click();
@@ -2260,9 +2260,9 @@ describe('the service panel', () => {
       const p = mount();
       const cap: ItemInstance = { ...item('cap'), rarity: 'uncommon', affixes: [{ affixId: 'guard', value: 2 }] };
       p.render(mercus(), { ranks: [] }, carrying({ coins: 100 }), false, { buyBack: [cap] });
-      expect(headings(p.panel)).toEqual(['Im Angebot', 'Zurückkaufen']);
+      expect(headings(p.panel)).toEqual(['Zu verkaufen', 'Zurückkaufen']);
       expect(ware(p.panel, 'sword')).toContain('Kurzschwert');
-      expect(sale(p.panel, 'cap-1')).toBe('Boten-Strohhut des BollwerksUngewöhnlich+2 Deckung+5 % Erholung des GeistesFür 25c zurückkaufen');
+      expect(sale(p.panel, 'cap-1')).toBe('Botenstrohhut des BollwerksMagisch+2 Deckung+5 % Erholung der WillenskraftFür 25c zurückkaufen');
     });
   });
 });

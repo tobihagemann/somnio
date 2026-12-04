@@ -9,11 +9,11 @@
   },
   "%1$@ asks from the %2$@, \"%3$@\"": {
     "en": "%1$@ asks from the %2$@, \"%3$@\"",
-    "de": "%1$@ fragt aus dem %2$@, \"%3$@\""
+    "de": "%1$@ fragt aus dem %2$@: „%3$@“"
   },
   "%1$@ asks, \"%2$@\"": {
     "en": "%1$@ asks, \"%2$@\"",
-    "de": "%1$@ fragt, \"%2$@\""
+    "de": "%1$@ fragt: „%2$@“"
   },
   "%1$@ bought back for %2$@c.": {
     "en": "%1$@ bought back for %2$@c.",
@@ -29,7 +29,7 @@
   },
   "%1$@ damage, %2$@ balance a swing": {
     "en": "%1$@ damage, %2$@ balance a swing",
-    "de": "%1$@ Schaden, %2$@ Gleichgewicht je Schlag"
+    "de": "%1$@ Schaden, %2$@ Gleichgewicht pro Schlag"
   },
   "%1$@ didn't take %2$@.": {
     "en": "%1$@ didn't take %2$@.",
@@ -37,11 +37,11 @@
   },
   "%1$@ exclaims from the %2$@, \"%3$@\"": {
     "en": "%1$@ exclaims from the %2$@, \"%3$@\"",
-    "de": "%1$@ ruft aus dem %2$@, \"%3$@\""
+    "de": "%1$@ ruft aus dem %2$@: „%3$@“"
   },
   "%1$@ exclaims, \"%2$@\"": {
     "en": "%1$@ exclaims, \"%2$@\"",
-    "de": "%1$@ ruft, \"%2$@\""
+    "de": "%1$@ ruft: „%2$@“"
   },
   "%1$@ is drawing you back: %2$@ s": {
     "en": "%1$@ is drawing you back: %2$@ s",
@@ -49,7 +49,7 @@
   },
   "%1$@ lies fallen to the %2$@": {
     "en": "%1$@ lies fallen to the %2$@",
-    "de": "%1$@ liegt gefallen im %2$@"
+    "de": "%1$@ liegt kampfunfähig im %2$@"
   },
   "%1$@ of %2$@": {
     "en": "%1$@ of %2$@",
@@ -65,11 +65,11 @@
   },
   "%1$@ says from the %2$@, \"%3$@\"": {
     "en": "%1$@ says from the %2$@, \"%3$@\"",
-    "de": "%1$@ sagt aus dem %2$@, \"%3$@\""
+    "de": "%1$@ sagt aus dem %2$@: „%3$@“"
   },
   "%1$@ says, \"%2$@\"": {
     "en": "%1$@ says, \"%2$@\"",
-    "de": "%1$@ sagt, \"%2$@\""
+    "de": "%1$@ sagt: „%2$@“"
   },
   "%1$@ sold for %2$@c.": {
     "en": "%1$@ sold for %2$@c.",
@@ -89,19 +89,19 @@
   },
   "%1$@ whispers from the %2$@, \"%3$@\"": {
     "en": "%1$@ whispers from the %2$@, \"%3$@\"",
-    "de": "%1$@ flüstert aus dem %2$@, \"%3$@\""
+    "de": "%1$@ flüstert aus dem %2$@: „%3$@“"
   },
   "%1$@ whispers, \"%2$@\"": {
     "en": "%1$@ whispers, \"%2$@\"",
-    "de": "%1$@ flüstert, \"%2$@\""
+    "de": "%1$@ flüstert: „%2$@“"
   },
   "%1$@ yells from the %2$@, \"%3$@\"": {
     "en": "%1$@ yells from the %2$@, \"%3$@\"",
-    "de": "%1$@ schreit aus dem %2$@, \"%3$@\""
+    "de": "%1$@ schreit aus dem %2$@: „%3$@“"
   },
   "%1$@ yells, \"%2$@\"": {
     "en": "%1$@ yells, \"%2$@\"",
-    "de": "%1$@ schreit, \"%2$@\""
+    "de": "%1$@ schreit: „%2$@“"
   },
   "%1$@ − %2$@ Guard": {
     "en": "%1$@ − %2$@ Guard",
@@ -125,7 +125,7 @@
   },
   "%@ Spirit": {
     "en": "%@ Spirit",
-    "de": "%@ Geist"
+    "de": "%@ Willenskraft"
   },
   "%@ complete": {
     "en": "%@ complete",
@@ -165,11 +165,11 @@
   },
   "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.": {
     "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Halte E gedrückt, um eine zu wählen."
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Halte E gedrückt, um eine zu wählen."
   },
   "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.": {
     "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /ziehen. Öffne ≡ › Gesten."
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Öffne ≡ › Gesten."
   },
   "You wave.": {
     "en": "You wave.",
@@ -293,11 +293,11 @@
   },
   "%@ is being dragged.": {
     "en": "%@ is being dragged.",
-    "de": "%@ wird gezogen."
+    "de": "%@ wird geschleppt."
   },
   "%@ is dragging someone.": {
     "en": "%@ is dragging someone.",
-    "de": "%@ zieht gerade jemanden."
+    "de": "%@ schleppt gerade jemanden."
   },
   "%@ is sitting.": {
     "en": "%@ is sitting.",
@@ -309,15 +309,15 @@
   },
   "%@ lies fallen. Drag them instead.": {
     "en": "%@ lies fallen. Drag them instead.",
-    "de": "%@ liegt gefallen. Nutze stattdessen Ziehen."
+    "de": "%@ ist kampf\u00adunfähig. Nutze stattdessen Schleppen."
   },
   "%@ lose hold of you.": {
     "en": "%@ lose hold of you.",
-    "de": "%@ verlieren den Halt an dir."
+    "de": "%@ verlieren dich."
   },
   "%@ loses hold of you.": {
     "en": "%@ loses hold of you.",
-    "de": "%@ verliert den Halt an dir."
+    "de": "%@ verliert dich."
   },
   "%@ swapped places with you.": {
     "en": "%@ swapped places with you.",
@@ -373,7 +373,7 @@
   },
   "%@ shares a quest": {
     "en": "%@ shares a quest",
-    "de": "%@ teilt einen Auftrag"
+    "de": "%@ teilt eine Quest"
   },
   "%@ strikes land": {
     "en": "%@ strikes land",
@@ -381,7 +381,7 @@
   },
   "%@ teaches its first rank for a task.": {
     "en": "%@ teaches its first rank for a task.",
-    "de": "%@ lehrt den ersten Rang für eine Aufgabe."
+    "de": "Den ersten Rang lehrt %@ für eine Aufgabe."
   },
   "%@ will be gone for good, with every rank and everything they carry.": {
     "en": "%@ will be gone for good, with every rank and everything they carry.",
@@ -393,7 +393,7 @@
   },
   "%@'s quest log is full.": {
     "en": "%@'s quest log is full.",
-    "de": "Das Auftragsbuch von %@ ist voll."
+    "de": "Das Questlog von %@ ist voll."
   },
   "%@, rank 1": {
     "en": "%@, rank 1",
@@ -417,11 +417,11 @@
   },
   "+%@ Health": {
     "en": "+%@ Health",
-    "de": "+%@ Gestalt"
+    "de": "+%@ Gesundheit"
   },
   "+%@ Spirit": {
     "en": "+%@ Spirit",
-    "de": "+%@ Geist"
+    "de": "+%@ Willenskraft"
   },
   "+%@ damage": {
     "en": "+%@ damage",
@@ -433,7 +433,7 @@
   },
   "+%@ health a mend": {
     "en": "+%@ health a mend",
-    "de": "+%@ Gestalt je Heilung"
+    "de": "+%@ Gesundheit pro Heilung"
   },
   "+%@ more": {
     "en": "+%@ more",
@@ -449,15 +449,15 @@
   },
   "+%@%% Spirit recovery": {
     "en": "+%@%% Spirit recovery",
-    "de": "+%@ %% Erholung des Geistes"
+    "de": "+%@ %% Erholung der Willenskraft"
   },
   "+%@%% swing speed": {
     "en": "+%@%% swing speed",
-    "de": "+%@ %% Schlagtempo"
+    "de": "+%@ %% Angriffstempo"
   },
   "+%@%% ward strength": {
     "en": "+%@%% ward strength",
-    "de": "+%@ %% Stärke des Schutzbanns"
+    "de": "+%@ %% Stärke des Schutzzaubers"
   },
   "...with no Balance left": {
     "en": "...with no Balance left",
@@ -473,7 +473,7 @@
   },
   "A shield takes the harm and grows back once broken.": {
     "en": "A shield takes the harm and grows back once broken.",
-    "de": "Ein Schild fängt den Schaden ab und wächst nach, sobald er bricht."
+    "de": "Ein Schild fängt den Schaden ab und baut sich neu auf, sobald er bricht."
   },
   "A shield takes the harm of the next blows.": {
     "en": "A shield takes the harm of the next blows.",
@@ -497,11 +497,11 @@
   },
   "Always see which way each fallen dreamer lies, however far off.": {
     "en": "Always see which way each fallen dreamer lies, however far off.",
-    "de": "Sieh stets, in welcher Richtung jeder gefallene Träumer liegt, wie weit er auch fort ist."
+    "de": "Sieh stets, in welcher Richtung jeder kampfunfähige Träumer liegt, wie weit entfernt er auch ist."
   },
   "Ambience": {
     "en": "Ambience",
-    "de": "Umgebung"
+    "de": "Umgebungs\u00adgeräusche"
   },
   "An ability you learn takes this slot.": {
     "en": "An ability you learn takes this slot.",
@@ -553,11 +553,11 @@
   },
   "Balance a second": {
     "en": "Balance a second",
-    "de": "Gleichgewicht je Sekunde"
+    "de": "Gleichgewicht pro Sekunde"
   },
   "Balance a swing": {
     "en": "Balance a swing",
-    "de": "Gleichgewicht je Schlag"
+    "de": "Gleichgewicht pro Schlag"
   },
   "Bare hands": {
     "en": "Bare hands",
@@ -593,7 +593,7 @@
   },
   "Braced": {
     "en": "Braced",
-    "de": "Standfest"
+    "de": "Gewappnet"
   },
   "Bracelet": {
     "en": "Brace\u00adlet",
@@ -609,7 +609,7 @@
   },
   "Broadcast message: %@": {
     "en": "Broadcast message: %@",
-    "de": "Broadcast Nachricht: %@"
+    "de": "Durchsage: %@"
   },
   "Burial Chamber": {
     "en": "Burial Chamber",
@@ -637,7 +637,7 @@
   },
   "Calmed": {
     "en": "Calmed",
-    "de": "Beruhigt"
+    "de": "Besänftigt"
   },
   "Cancel": {
     "en": "Cancel",
@@ -717,7 +717,7 @@
   },
   "Damage a swing": {
     "en": "Damage a swing",
-    "de": "Schaden je Schlag"
+    "de": "Schaden pro Schlag"
   },
   "Defence": {
     "en": "Defence",
@@ -765,11 +765,11 @@
   },
   "Each rank raises your health by %@.": {
     "en": "Each rank raises your health by %@.",
-    "de": "Jeder Rang erhöht deine Gestalt um %@."
+    "de": "Jeder Rang erhöht deine Gesundheit um %@."
   },
   "Each rank raises your spirit by %@.": {
     "en": "Each rank raises your spirit by %@.",
-    "de": "Jeder Rang erhöht deinen Geist um %@."
+    "de": "Jeder Rang erhöht deine Willenskraft um %@."
   },
   "Each rank shortens the pause between your swings.": {
     "en": "Each rank shortens the pause between your swings.",
@@ -817,23 +817,23 @@
   },
   "Error %@ occurred.": {
     "en": "Error %@ occurred.",
-    "de": "Der Fehler %@ ist aufgetreten!"
+    "de": "Fehler %@ ist aufgetreten."
   },
   "Every other browser is logged out.": {
     "en": "Every other browser is logged out.",
-    "de": "Jeder andere Browser ist abgemeldet."
+    "de": "Alle anderen Browser wurden abgemeldet."
   },
   "Every other browser that remembers your password will have to log in again.": {
     "en": "Every other browser that remembers your password will have to log in again.",
-    "de": "Jeder andere Browser, der sich dein Passwort merkt, muss sich erneut anmelden."
+    "de": "Alle anderen Browser, die dein Passwort gespeichert haben, müssen sich erneut anmelden."
   },
   "Fallen dreamers": {
     "en": "Fallen dreamers",
-    "de": "Gefallene Träumer"
+    "de": "Kampfunfähige Träumer"
   },
   "Falling starts the count over.": {
     "en": "Falling starts the count over.",
-    "de": "Fällst du, beginnt die Zählung von vorn."
+    "de": "Wirst du kampfunfähig, beginnt die Zählung von vorn."
   },
   "Feet": {
     "en": "Feet",
@@ -849,11 +849,11 @@
   },
   "Fits only the %@ slot.": {
     "en": "Fits only the %@ slot.",
-    "de": "Passt nur auf den Platz %@."
+    "de": "Passt nur in den Platz „%@“."
   },
   "For sale": {
     "en": "For sale",
-    "de": "Im Angebot"
+    "de": "Zu verkaufen"
   },
   "Fullscreen": {
     "en": "Fullscreen",
@@ -873,11 +873,11 @@
   },
   "Drag": {
     "en": "Drag",
-    "de": "Ziehen"
+    "de": "Schleppen"
   },
   "Dragged by %@": {
     "en": "Dragged by %@",
-    "de": "Gezogen von %@"
+    "de": "Geschleppt von %@"
   },
   "Give up": {
     "en": "Give up",
@@ -893,15 +893,15 @@
   },
   "Give up that trial": {
     "en": "Give up that trial",
-    "de": "Diese Prüfung aufgeben"
+    "de": "Diese Prüfung abbrechen"
   },
   "Give up the task": {
     "en": "Give up the task",
-    "de": "Aufgabe aufgeben"
+    "de": "Aufgabe abbrechen"
   },
   "Give up the trial": {
     "en": "Give up the trial",
-    "de": "Prüfung aufgeben"
+    "de": "Prüfung abbrechen"
   },
   "Goes after the dreamer who challenged it.": {
     "en": "Goes after the dreamer who challenged it.",
@@ -929,19 +929,19 @@
   },
   "Health": {
     "en": "Health",
-    "de": "Gestalt"
+    "de": "Gesundheit"
   },
   "Health a mend": {
     "en": "Health a mend",
-    "de": "Gestalt je Heilung"
+    "de": "Gesundheit pro Heilung"
   },
   "Health a second": {
     "en": "Health a second",
-    "de": "Gestalt je Sekunde"
+    "de": "Gesundheit pro Sekunde"
   },
   "Hide quests": {
     "en": "Hide quests",
-    "de": "Aufträge ausblenden"
+    "de": "Quests ausblenden"
   },
   "Hide yourself and every dreamer near you from the nightmares for a few seconds. They forget you were there.": {
     "en": "Hide yourself and every dreamer near you from the nightmares for a few seconds. They forget you were there.",
@@ -953,23 +953,23 @@
   },
   "Holding the Moonstone, target a dreamer or yourself and turn on Mend. Your spirit mends them while they stay near.": {
     "en": "Holding the Moonstone, target a dreamer or yourself and turn on Mend. Your spirit mends them while they stay near.",
-    "de": "Wähle mit dem Mondstein in der Hand einen Träumer oder dich selbst als Ziel und schalte Heilen ein. Dein Geist heilt ihn, solange er in der Nähe bleibt."
+    "de": "Wähle mit dem Mondstein in der Hand einen Träumer oder dich selbst als Ziel und schalte Heilen ein. Deine Willenskraft heilt ihn, solange er in der Nähe bleibt."
   },
   "Holding the Moonstone, turn on Mend at a fallen dreamer and stay beside them to raise them.": {
     "en": "Holding the Moonstone, turn on Mend at a fallen dreamer and stay beside them to raise them.",
-    "de": "Schalte mit dem Mondstein in der Hand Heilen bei einem gefallenen Träumer ein und bleib dicht bei ihm, um ihn zurückzuholen."
+    "de": "Schalte mit dem Mondstein in der Hand Heilen bei einem kampfunfähigen Träumer ein und bleib dicht bei ihm, um ihn zurückzuholen."
   },
   "If you don't have an account, click here!": {
     "en": "If you don't have an account, click here!",
-    "de": "Wenn du keinen Account hast, klick hier!"
+    "de": "Noch keinen Account? Hier registrieren."
   },
   "In the off hand, it lets a Healer mend and use their abilities.": {
     "en": "In the off hand, it lets a Healer mend and use their abilities.",
-    "de": "In der Nebenhand lässt er einen Heiler heilen und seine Fähigkeiten nutzen."
+    "de": "In der Nebenhand kann ein Heiler damit heilen und seine Fähigkeiten nutzen."
   },
   "In the off hand, it lets a Mystic use their abilities.": {
     "en": "In the off hand, it lets a Mystic use their abilities.",
-    "de": "In der Nebenhand lässt er einen Mystiker seine Fähigkeiten nutzen."
+    "de": "In der Nebenhand kann ein Mystiker damit seine Fähigkeiten nutzen."
   },
   "Inn": {
     "en": "Inn",
@@ -1109,7 +1109,7 @@
   },
   "Mute": {
     "en": "Mute",
-    "de": "Stumm"
+    "de": "Stummschalten"
   },
   "Mystic Tower": {
     "en": "Mystic Tower",
@@ -1129,19 +1129,19 @@
   },
   "Needs %1$@ at rank %2$@": {
     "en": "Needs %1$@ at rank %2$@",
-    "de": "Braucht %1$@ auf Rang %2$@"
+    "de": "Benötigt %1$@ auf Rang %2$@"
   },
   "Needs a wand or a staff in your off hand": {
     "en": "Needs a wand or a staff in your off hand",
-    "de": "Braucht einen Zauberstab oder einen Stab in deiner Nebenhand"
+    "de": "Benötigt einen Zauberstab oder einen Stab in deiner Nebenhand"
   },
   "Needs a weapon or an empty main hand": {
     "en": "Needs a weapon or an empty main hand",
-    "de": "Braucht eine Waffe oder eine leere Haupthand"
+    "de": "Benötigt eine Waffe oder eine leere Haupthand"
   },
   "Needs the Moonstone in your off hand": {
     "en": "Needs the Moonstone in your off hand",
-    "de": "Braucht den Mondstein in deiner Nebenhand"
+    "de": "Benötigt den Mondstein in deiner Nebenhand"
   },
   "New Dreamer": {
     "en": "New Dreamer",
@@ -1189,7 +1189,7 @@
   },
   "Not enough Spirit": {
     "en": "Not enough Spirit",
-    "de": "Nicht genug Geist"
+    "de": "Nicht genug Willenskraft"
   },
   "Not now": {
     "en": "Not now",
@@ -1197,7 +1197,7 @@
   },
   "Not while a quest forbids striking": {
     "en": "Not while a quest forbids striking",
-    "de": "Nicht, solange ein Auftrag das Zuschlagen verbietet"
+    "de": "Nicht, solange eine Quest das Zuschlagen verbietet"
   },
   "Not while channelling": {
     "en": "Not while channelling",
@@ -1205,11 +1205,11 @@
   },
   "Not while dragging": {
     "en": "Not while dragging",
-    "de": "Nicht, während du jemanden ziehst"
+    "de": "Nicht, während du jemanden schleppst"
   },
   "Not while fallen": {
     "en": "Not while fallen",
-    "de": "Nicht, solange du gefallen bist"
+    "de": "Nicht, solange du kampf\u00adunfähig bist"
   },
   "Not yet": {
     "en": "Not yet",
@@ -1241,7 +1241,7 @@
   },
   "Only the fallen can be dragged.": {
     "en": "Only the fallen can be dragged.",
-    "de": "Nur Gefallene lassen sich ziehen."
+    "de": "Nur Kampf\u00adunfähige lassen sich schleppen."
   },
   "Opens at night": {
     "en": "Opens at night",
@@ -1297,7 +1297,7 @@
   },
   "Pools": {
     "en": "Pools",
-    "de": "Vorräte"
+    "de": "Reserven"
   },
   "Push": {
     "en": "Push",
@@ -1305,23 +1305,23 @@
   },
   "Quest accepted": {
     "en": "Quest accepted",
-    "de": "Auftrag angenommen"
+    "de": "Quest angenommen"
   },
   "Quest done: %1$@. Return to %2$@.": {
     "en": "Quest done: %1$@. Return to %2$@.",
-    "de": "Auftrag erfüllt: %1$@. Kehre zu %2$@ zurück."
+    "de": "Quest erfüllt: %1$@. Kehre zu %2$@ zurück."
   },
   "Quest done: %1$@. Turn it in to %2$@.": {
     "en": "Quest done: %1$@. Turn it in to %2$@.",
-    "de": "Auftrag erfüllt: %1$@. Gib ihn bei %2$@ ab."
+    "de": "Quest erfüllt: %1$@. Gib sie bei %2$@ ab."
   },
   "Quest log": {
     "en": "Quest log",
-    "de": "Auftragsbuch"
+    "de": "Questlog"
   },
   "Quests": {
     "en": "Quests",
-    "de": "Aufträge"
+    "de": "Quests"
   },
   "Raise": {
     "en": "Raise",
@@ -1357,7 +1357,7 @@
   },
   "Renewing": {
     "en": "Renewing",
-    "de": "Erneuernd"
+    "de": "Erneuerung"
   },
   "Repeat password:": {
     "en": "Repeat password:",
@@ -1421,7 +1421,7 @@
   },
   "Send a bolt of dream at the nightmare you target, even from afar. Each rank hits harder.": {
     "en": "Send a bolt of dream at the nightmare you target, even from afar. Each rank hits harder.",
-    "de": "Schick ein Traumgeschoss auf den Albtraum, den du als Ziel gewählt hast, auch aus der Ferne. Jeder Rang trifft härter."
+    "de": "Schleudere ein Traumgeschoss auf den Albtraum, den du als Ziel gewählt hast, auch aus der Ferne. Jeder Rang trifft härter."
   },
   "Settings": {
     "en": "Settings",
@@ -1433,7 +1433,7 @@
   },
   "Share quest": {
     "en": "Share quest",
-    "de": "Auftrag teilen"
+    "de": "Quest teilen"
   },
   "Sheathe": {
     "en": "Sheathe",
@@ -1441,7 +1441,7 @@
   },
   "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.": {
     "en": "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.",
-    "de": "Schirm den Träumer, den du als Ziel gewählt hast, oder dich selbst ab. Der Schild fängt den Schaden der nächsten Schläge ab, bis er bricht. Jeder Rang hält mehr aus."
+    "de": "Schütze den Träumer, den du als Ziel gewählt hast, oder dich selbst mit einem Schild. Er fängt den Schaden der nächsten Schläge ab, bis er bricht. Jeder Rang hält mehr aus."
   },
   "Shielded": {
     "en": "Shielded",
@@ -1465,7 +1465,7 @@
   },
   "Show quests (%@)": {
     "en": "Show quests (%@)",
-    "de": "Aufträge einblenden (%@)"
+    "de": "Quests einblenden (%@)"
   },
   "Sign Up": {
     "en": "Sign Up",
@@ -1501,15 +1501,15 @@
   },
   "Spirit": {
     "en": "Spirit",
-    "de": "Geist"
+    "de": "Willenskraft"
   },
   "Spirit a second": {
     "en": "Spirit a second",
-    "de": "Geist je Sekunde"
+    "de": "Willenskraft pro Sekunde"
   },
   "Stand still and pour a deep mend into the dreamer you target, or into yourself. Moving breaks it off. Each rank mends more, and sooner.": {
     "en": "Stand still and pour a deep mend into the dreamer you target, or into yourself. Moving breaks it off. Each rank mends more, and sooner.",
-    "de": "Steh still und gieß eine tiefe Heilung in den Träumer, den du als Ziel gewählt hast, oder in dich selbst. Bewegung bricht sie ab. Jeder Rang heilt mehr und schneller."
+    "de": "Steh still und lass tiefe Heilung in den Träumer strömen, den du als Ziel gewählt hast, oder in dich selbst. Bewegung bricht sie ab. Jeder Rang heilt mehr und schneller."
   },
   "Stand up": {
     "en": "Stand up",
@@ -1525,11 +1525,11 @@
   },
   "Stays with you": {
     "en": "Stays with you",
-    "de": "Bleibt bei dir"
+    "de": "Bleibt dir erhalten"
   },
   "Stirs the nightmares' anger half as much.": {
     "en": "Stirs the nightmares' anger half as much.",
-    "de": "Reizt den Zorn der Albträume nur halb so sehr."
+    "de": "Zieht nur halb so viel Zorn der Albträume auf sich."
   },
   "Stony": {
     "en": "Stony",
@@ -1545,7 +1545,7 @@
   },
   "Study this": {
     "en": "Study this",
-    "de": "Das lernen"
+    "de": "Lernen"
   },
   "Studying %1$@ · %2$@%%": {
     "en": "Studying %1$@ · %2$@%%",
@@ -1569,7 +1569,7 @@
   },
   "Take the quest": {
     "en": "Take the quest",
-    "de": "Auftrag annehmen"
+    "de": "Quest annehmen"
   },
   "Take the task": {
     "en": "Take the task",
@@ -1633,7 +1633,7 @@
   },
   "The connection was lost.": {
     "en": "The connection was lost.",
-    "de": "Die Verbindung wurde unterbrochen!"
+    "de": "Die Verbindung ist abgebrochen."
   },
   "The dreamer you target, up to %@ m away, or yourself": {
     "en": "The dreamer you target, up to %@ m away, or yourself",
@@ -1653,7 +1653,7 @@
   },
   "The server is currently not reachable. Try again later.": {
     "en": "The server is currently not reachable. Try again later.",
-    "de": "Der Server ist zurzeit nicht erreichbar! Versuch es ein anderes Mal!"
+    "de": "Der Server ist gerade nicht erreichbar. Versuche es später erneut."
   },
   "This browser cannot render 3D graphics.": {
     "en": "This browser cannot render 3D graphics.",
@@ -1665,11 +1665,11 @@
   },
   "This stays with you.": {
     "en": "This stays with you.",
-    "de": "Das bleibt bei dir."
+    "de": "Das bleibt dir erhalten."
   },
   "Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.": {
     "en": "Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.",
-    "de": "Jeden Tag um 00:00 UTC hängen drei neue Kopfgelder aus, in %@. Jedes Kopfgeld, das du hältst, verfällt dann, ob erfüllt oder nicht."
+    "de": "Jeden Tag um 00:00 UTC hängen drei neue Kopfgelder aus, in %@. Jedes Kopfgeld, das du angenommen hast, verfällt dann, ob erfüllt oder nicht."
   },
   "Time between swings": {
     "en": "Time between swings",
@@ -1685,7 +1685,7 @@
   },
   "Turn every nightmare near you on yourself.": {
     "en": "Turn every nightmare near you on yourself.",
-    "de": "Lenke jeden Albtraum in deiner Nähe auf dich."
+    "de": "Zieh alle Albträume in deiner Nähe auf dich."
   },
   "Turn in": {
     "en": "Turn in",
@@ -1701,11 +1701,11 @@
   },
   "Turn it in at the bounty board.": {
     "en": "Turn it in at the bounty board.",
-    "de": "Gib ihn an der Kopfgeldtafel ab."
+    "de": "Gib es an der Kopfgeldtafel ab."
   },
   "Turn it in to %@.": {
     "en": "Turn it in to %@.",
-    "de": "Gib ihn bei %@ ab."
+    "de": "Gib sie bei %@ ab."
   },
   "Turn the nightmares' anger from you: they forget half of it, and your mending stirs them less for a while.": {
     "en": "Turn the nightmares' anger from you: they forget half of it, and your mending stirs them less for a while.",
@@ -1723,9 +1723,9 @@
     "en": "UI borders by Kenney.",
     "de": "UI-Rahmen von Kenney."
   },
-  "Uncommon": {
-    "en": "Uncommon",
-    "de": "Ungewöhnlich"
+  "Magic": {
+    "en": "Magic",
+    "de": "Magisch"
   },
   "Unequip": {
     "en": "Unequip",
@@ -1749,15 +1749,15 @@
   },
   "Ward strength": {
     "en": "Ward strength",
-    "de": "Stärke des Schutzbanns"
+    "de": "Stärke des Schutzzaubers"
   },
   "Warded": {
     "en": "Warded",
-    "de": "Beschirmt"
+    "de": "Geschützt"
   },
   "Warding": {
     "en": "Warding",
-    "de": "Schutzbann"
+    "de": "Schutzzauber"
   },
   "Watch out, nightmares about!": {
     "en": "Watch out, nightmares about!",
@@ -1773,7 +1773,7 @@
   },
   "Welcome to Somnio!": {
     "en": "Welcome to Somnio!",
-    "de": "Willkommen zu Somnio!"
+    "de": "Willkommen in Somnio!"
   },
   "West Meadow": {
     "en": "West Meadow",
@@ -1813,7 +1813,7 @@
   },
   "You cannot strike while you hold this quest.": {
     "en": "You cannot strike while you hold this quest.",
-    "de": "Solange du diesen Auftrag hast, kannst du nicht zuschlagen."
+    "de": "Solange du diese Quest hast, kannst du nicht zuschlagen."
   },
   "You did what %@ asked.": {
     "en": "You did what %@ asked.",
@@ -1829,11 +1829,11 @@
   },
   "You have fallen": {
     "en": "You have fallen",
-    "de": "Du bist gefallen"
+    "de": "Du bist kampfunfähig"
   },
   "You have taken three bounties today. Give up one you hold to take this one.": {
     "en": "You have taken three bounties today. Give up one you hold to take this one.",
-    "de": "Du hast heute drei Kopfgelder angenommen. Gib eines auf, das du hältst, um dieses anzunehmen."
+    "de": "Du hast heute drei Kopfgelder angenommen. Gib eines deiner Kopfgelder auf, um dieses anzunehmen."
   },
   "You have taken three bounties today. New ones go up at 00:00 UTC.": {
     "en": "You have taken three bounties today. New ones go up at 00:00 UTC.",
@@ -1841,11 +1841,11 @@
   },
   "You hold another master's trial. One trial at a time.": {
     "en": "You hold another master's trial. One trial at a time.",
-    "de": "Du stehst in der Prüfung eines anderen Meisters. Immer nur eine Prüfung."
+    "de": "Du legst schon die Prüfung eines anderen Meisters ab. Nur eine Prüfung zur Zeit."
   },
   "You hold no quests. A gold ! marks who offers one.": {
     "en": "You hold no quests. A gold ! marks who offers one.",
-    "de": "Du hast keine Aufträge. Ein goldenes ! zeigt, wer einen vergibt."
+    "de": "Du hast keine Quests. Ein goldenes ! zeigt, wer eine vergibt."
   },
   "You let go and wake, weakened.": {
     "en": "You let go and wake, weakened.",
@@ -1853,7 +1853,7 @@
   },
   "You lose hold of %@.": {
     "en": "You lose hold of %@.",
-    "de": "Du verlierst den Halt an %@."
+    "de": "Du verlierst %@."
   },
   "You need %@c more.": {
     "en": "You need %@c more.",
@@ -1873,11 +1873,11 @@
   },
   "You shared a quest with %@ dreamers near you.": {
     "en": "You shared a quest with %@ dreamers near you.",
-    "de": "Du hast einen Auftrag mit %@ Träumern in deiner Nähe geteilt."
+    "de": "Du hast eine Quest mit %@ Träumern in deiner Nähe geteilt."
   },
   "You shared a quest with one dreamer near you.": {
     "en": "You shared a quest with one dreamer near you.",
-    "de": "Du hast einen Auftrag mit einem Träumer in deiner Nähe geteilt."
+    "de": "Du hast eine Quest mit einem Träumer in deiner Nähe geteilt."
   },
   "You study nothing. Choose a teaching below.": {
     "en": "You study nothing. Choose a teaching below.",
@@ -1885,7 +1885,7 @@
   },
   "You study one teaching at a time. What you do out there fills its practice, and full practice is its next rank.": {
     "en": "You study one teaching at a time. What you do out there fills its practice, and full practice is its next rank.",
-    "de": "Du lernst immer nur eine Lehre. Was du draußen tust, füllt ihre Übung, und volle Übung ist ihr nächster Rang."
+    "de": "Du lernst immer nur eine Lehre. Was du draußen tust, zählt als Übung. Ist sie voll, steigt die Lehre einen Rang."
   },
   "You took on %1$@ from %2$@.": {
     "en": "You took on %1$@ from %2$@.",
@@ -1901,7 +1901,7 @@
   },
   "Your %1$@ deepens: rank %2$@.": {
     "en": "Your %1$@ deepens: rank %2$@.",
-    "de": "Deine Lehre %1$@ vertieft sich: Rang %2$@."
+    "de": "%1$@ steigt auf Rang %2$@."
   },
   "Your %@ bounties ran out as the board turned.": {
     "en": "Your %@ bounties ran out as the board turned.",
@@ -1937,7 +1937,7 @@
   },
   "Your health gives out. You fall.": {
     "en": "Your health gives out. You fall.",
-    "de": "Deine Gestalt gibt nach. Du fällst."
+    "de": "Deine Gesundheit ist aufgebraucht. Du bist kampfunfähig."
   },
   "Your password could not be saved.": {
     "en": "Your password could not be saved.",
@@ -1949,7 +1949,7 @@
   },
   "Your quest log is full. Give up a quest to take this one.": {
     "en": "Your quest log is full. Give up a quest to take this one.",
-    "de": "Dein Auftragsbuch ist voll. Gib einen Auftrag auf, um diesen anzunehmen."
+    "de": "Dein Questlog ist voll. Gib eine Quest auf, um diese anzunehmen."
   },
   "Your session expired. Please log in again.": {
     "en": "Your session expired. Please log in again.",
@@ -1961,7 +1961,7 @@
   },
   "Your target has fallen or is out of range": {
     "en": "Your target has fallen or is out of range",
-    "de": "Dein Ziel ist gefallen oder außer Reichweite"
+    "de": "Dein Ziel ist kampfunfähig oder außer Reichweite"
   },
   "Your trial": {
     "en": "Your trial",
@@ -1979,9 +1979,9 @@
     "en": "a piece of your role's set",
     "de": "ein Teil des Sets deiner Rolle"
   },
-  "an uncommon item": {
-    "en": "an uncommon item",
-    "de": "ein ungewöhnliches Ausrüstungsstück"
+  "a magic item": {
+    "en": "a magic item",
+    "de": "ein magisches Ausrüstungsstück"
   },
   "cooling down": {
     "en": "cooling down",
@@ -1993,11 +1993,11 @@
   },
   "failing": {
     "en": "failing",
-    "de": "am Ende"
+    "de": "kritisch"
   },
   "fallen": {
     "en": "fallen",
-    "de": "gefallen"
+    "de": "kampfunfähig"
   },
   "grazed": {
     "en": "grazed",
@@ -2009,7 +2009,7 @@
   },
   "held off": {
     "en": "held off",
-    "de": "ausgesetzt"
+    "de": "gesperrt"
   },
   "hurt": {
     "en": "hurt",

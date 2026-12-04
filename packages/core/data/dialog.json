@@ -45,7 +45,7 @@
   },
   "Have a look around. There is not much yet.": {
     "en": "Have a look around. There is not much yet.",
-    "de": "Sieh dich ruhig um - viel ist es noch nicht."
+    "de": "Sieh dich ruhig um. Viel ist es noch nicht."
   },
   "The next delivery comes with the trader from the Autumn Wood. Until then, only the bare essentials.": {
     "en": "The next delivery comes with the trader from the Autumn Wood. Until then, only the bare essentials.",
@@ -59,9 +59,9 @@
     "en": "Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.",
     "de": "Wer bei mir lernen will, vertreibt erst einen Albtraum. Die Gespenster in der Arena taugen dafür."
   },
-  "Has a nightmare fled from you yet, $name? Then tell me. If not, the Arena has Ghosts.": {
-    "en": "Has a nightmare fled from you yet, $name? Then tell me. If not, the Arena has Ghosts.",
-    "de": "Schon ein Albtraum vor dir geflohen, $name? Dann sag es mir. Sonst: Gespenster in der Arena."
+  "Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.": {
+    "en": "Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.",
+    "de": "Schon einen Albtraum vertrieben, $name? Dann sag es mir. Sonst: Gespenster in der Arena."
   },
   "Meet a blow with your guard, not your face. Then strike back harder.": {
     "en": "Meet a blow with your guard, not your face. Then strike back harder.",
@@ -77,7 +77,7 @@
   },
   "In the north the dream frays. Go and see for yourself, but do not go alone.": {
     "en": "In the north the dream frays. Go and see for yourself, but do not go alone.",
-    "de": "Im Norden franst der Traum. Geh hin und sieh selbst - aber geh nicht allein."
+    "de": "Im Norden franst der Traum aus. Geh hin und sieh selbst, aber geh nicht allein."
   },
   "Be welcome, $name. The Moonstone takes what it gives.": {
     "en": "Be welcome, $name. The Moonstone takes what it gives.",
@@ -101,7 +101,7 @@
   },
   "Only a Healer draws back the fallen. Leave no one lying.": {
     "en": "Only a Healer draws back the fallen. Leave no one lying.",
-    "de": "Wer gefallen ist, den holt nur eine Heilerin zurück. Lass niemanden liegen."
+    "de": "Wer am Boden liegt, den holt nur eine Heilerin zurück. Lass niemanden liegen."
   },
   "Hush, $name. The dream speaks clearest at night.": {
     "en": "Hush, $name. The dream speaks clearest at night.",
@@ -153,7 +153,7 @@
   },
   "This is a thin place. The dream wears through here, and what was buried climbs back out.": {
     "en": "This is a thin place. The dream wears through here, and what was buried climbs back out.",
-    "de": "Dies ist ein dünner Ort. Der Traum nutzt sich hier ab, und was begraben war, steigt heraus."
+    "de": "Hier ist der Traum dünn. Er nutzt sich ab, und was begraben war, steigt wieder heraus."
   },
   "Your master sent word ahead. I am glad you came.": {
     "en": "Your master sent word ahead. I am glad you came.",

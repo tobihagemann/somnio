@@ -144,6 +144,6 @@ describe('run', () => {
   it('renders in German when the environment asks for it', async () => {
     const { captured, io } = harness({ tag: 'logRemoved' }, { LANG: 'de_DE.UTF-8' });
     expect(await run(['log', 'rm'], io)).toBe(0);
-    expect(captured.out).toEqual(['Log Datei wurde gelöscht.']);
+    expect(captured.out).toEqual(['Logdatei gelöscht.']);
   });
 });

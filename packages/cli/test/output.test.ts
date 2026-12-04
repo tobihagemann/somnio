@@ -30,7 +30,7 @@ describe('render', () => {
   });
 
   it('renders the German player count', () => {
-    expect(render({ tag: 'playerCount', payload: '3' }, 'de')).toBe('Anzahl an Spieler im Server: 3');
+    expect(render({ tag: 'playerCount', payload: '3' }, 'de')).toBe('Spieler auf dem Server: 3');
   });
 });
 

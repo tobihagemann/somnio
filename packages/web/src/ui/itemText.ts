@@ -7,7 +7,7 @@ import type { Tip, TipSetLine } from './hudTooltip';
 /** Thunks rather than constants so `t` runs after the locale resolves, each key in a literal `t('...')` the catalog test can find. */
 const RARITY_NAMES: Record<Rarity, () => string> = {
   common: () => t('Common'),
-  uncommon: () => t('Uncommon'),
+  uncommon: () => t('Magic'),
   rare: () => t('Rare'),
   epic: () => t('Epic'),
 };
