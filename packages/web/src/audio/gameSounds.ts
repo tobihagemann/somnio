@@ -10,7 +10,7 @@ import type { CombatSound } from '@/scene/combatEffects';
 import type { SceneSoundSink, SoundSubject } from '@/scene/worldScene';
 import type { SoundEngine, VoiceHandle } from './soundEngine';
 
-/** The cast each channelled ability sounds while it channels. */
+/** The cast each channeled ability sounds while it channels. */
 const CHANNEL_CASTS: Partial<Record<AbilityId, CueId>> = { 'deep-mend': 'ability-deep-mend-cast' };
 
 /** Each telegraph's cast as its circle fills, and its strike. */

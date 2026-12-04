@@ -42,7 +42,7 @@ function lineWorld(): ClientWorld {
 }
 
 describe('the draw set', () => {
-  it('is the predicted sector plus its neighbours', () => {
+  it('is the predicted sector plus its neighbors', () => {
     const world = lineWorld();
     const surface = spy();
 

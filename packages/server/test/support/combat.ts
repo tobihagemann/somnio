@@ -15,7 +15,7 @@ import type { Energy, Role, SomnioMessage } from '@somnio/protocol';
 import { carrying, common } from '../../../core/test/support/items.ts';
 import { ranks } from '../../../core/test/support/ranks.ts';
 import type { PlayerCheckpoint, SpaceActor } from '../../src/world/spaceActor.ts';
-import { attachPlayer, landsAtCentre, makeClockedSpace, makeMonsterGround, makeMonsterSpawn, makeSector, makeWorld } from './sectorFactory.ts';
+import { attachPlayer, landsAtCenter, makeClockedSpace, makeMonsterGround, makeMonsterSpawn, makeSector, makeWorld } from './sectorFactory.ts';
 
 export const GHOST_AT: Point = { x: 10, z: 10 };
 /** In reach of the nightmare at `GHOST_AT`, and south of it. */
@@ -34,7 +34,7 @@ export const WAND: NeutralInstance = { id: '00000000-0000-7000-8000-000000000003
 
 export { carrying };
 
-/** Armour and jewellery bases whose own stats touch no swing, worn in this order by `setWorn`. */
+/** Armor and jewelry bases whose own stats touch no swing, worn in this order by `setWorn`. */
 const SET_BASES = ['cap', 'shoulders', 'tunic', 'trousers', 'boots', 'amulet'] as const;
 
 /**
@@ -72,7 +72,7 @@ export const STRIKER: Partial<Character> = { lucidity: lucidity('fighter', { str
 /**
  * One 20 x 20 m sector on a clock the test advances, where every roll lands while `dice.hit` is
  * set and misses otherwise. With `ghost`, a Ghost already stands at `GHOST_AT`. With `ground`, its
- * spawn area reaches that many metres each way, and every wander lands where it stands. With `drops`,
+ * spawn area reaches that many meters each way, and every wander lands where it stands. With `drops`,
  * every dreamer who shares a nightmare driven off finds a common dagger where it stood, once for
  * each of its rank's rolls. With `elite`, the Ghost is an elite carrying that trait. With
  * `registry`, the world's models are that registry's.
@@ -88,7 +88,7 @@ export function arena(
     eliteChance: options.elite === undefined ? 0 : 1,
   };
   const sector = makeSector('TestSector', { ...(ghost ? { monsterSpawns: [spawn] } : {}), ...overrides });
-  const lands = landsAtCentre(options.ground ?? 0);
+  const lands = landsAtCenter(options.ground ?? 0);
   const { clock, wall, space } = makeClockedSpace(makeWorld([sector, ...(options.sectors ?? [])], options.registry), OUTDOOR_SPACE_ID, {
     random: { nextUInt32: () => (dice.hit ? lands.nextUInt32() : 0xffff_ffff) },
     ...(options.drops === true ? { lootRandom: { nextUInt32: () => 0 } } : {}),

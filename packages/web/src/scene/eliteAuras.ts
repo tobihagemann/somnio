@@ -1,9 +1,9 @@
 /**
- * The auras round the elites in view: a soft column of light round each body in its trait's colour,
+ * The auras round the elites in view: a soft column of light round each body in its trait's color,
  * brightest at the feet and gone above the head. It hangs beside the body's model holder, under its
  * jolt, so it moves and staggers with the body, and no portrait shows it, since a portrait draws the
  * model holder's layer alone. The auras come from a pool of fixed size, and an elite past it draws
- * none. Every aura draws with one of two materials that differ only in colour, compiled in the
+ * none. Every aura draws with one of two materials that differ only in color, compiled in the
  * scene's prewarm, and none adds a light. They breathe slowly together, held steady under reduced
  * motion.
  */
@@ -17,7 +17,7 @@ export const ELITE_AURA_NAME = 'somnio-elite-aura';
 /** How many elites in view draw an aura at once. */
 export const ELITE_AURA_POOL_SIZE = 8;
 
-/** Each trait's colour: Stony a warm sandstone, Shielded a cold glint of ice. */
+/** Each trait's color: Stony a warm sandstone, Shielded a cold glint of ice. */
 export const ELITE_TRAIT_COLORS: Readonly<Record<EliteTraitId, number>> = { stony: 0xd9aa6a, shielded: 0x86d4ff };
 
 /** How far past the body's radius the column stands, and how tall it rises. */
@@ -44,7 +44,7 @@ export class EliteAuras {
     this.materials = { stony: material(ELITE_TRAIT_COLORS.stony), shielded: material(ELITE_TRAIT_COLORS.shielded) };
   }
 
-  /** Hangs an aura in the colour of the elite's trait under `jolt`, as wide as its body; an entity with no trait wears none. */
+  /** Hangs an aura in the color of the elite's trait under `jolt`, as wide as its body; an entity with no trait wears none. */
   show(entityId: string, jolt: THREE.Object3D, radius: number, trait: EliteTraitId | undefined): void {
     if (trait === undefined) {
       this.forget(entityId);

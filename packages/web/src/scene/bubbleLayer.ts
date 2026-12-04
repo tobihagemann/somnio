@@ -1,11 +1,11 @@
 import type { SpeechKind } from '@somnio/protocol';
 import type { BubbleMode, ScreenPoint, ScreenSize } from './bubbleLayout';
-import { OVERLAY_METRES_PER_PIXEL, paintSpeechBubble } from './overlayArt';
+import { OVERLAY_METERS_PER_PIXEL, paintSpeechBubble } from './overlayArt';
 import type { OverlayPoint } from './overlayArt';
 
-/** A speech bubble as the scene placed it, in metres of overlay art on the screen, `x` right and `y` up from its middle. */
+/** A speech bubble as the scene placed it, in meters of overlay art on the screen, `x` right and `y` up from its middle. */
 export interface PlacedBubble {
-  centre: ScreenPoint;
+  center: ScreenPoint;
   size: ScreenSize;
   /** Where its tail ends; `undefined` draws none. */
   tail: ScreenPoint | undefined;
@@ -59,14 +59,14 @@ export function paintBubbles(
     scratch.canvas.width = pixelSize.width;
     scratch.canvas.height = pixelSize.height;
   }
-  const perMetre = { x: pixelSize.width / (2 * halfSize.x), y: pixelSize.height / (2 * halfSize.y) };
-  const topLeft = (bubble: PlacedBubble): ScreenPoint => ({ x: bubble.centre.x - bubble.size.width / 2, y: bubble.centre.y + bubble.size.height / 2 });
-  /** The rect from `from` to `to`, in metres on the screen, grown out to whole canvas pixels. */
+  const perMeter = { x: pixelSize.width / (2 * halfSize.x), y: pixelSize.height / (2 * halfSize.y) };
+  const topLeft = (bubble: PlacedBubble): ScreenPoint => ({ x: bubble.center.x - bubble.size.width / 2, y: bubble.center.y + bubble.size.height / 2 });
+  /** The rect from `from` to `to`, in meters on the screen, grown out to whole canvas pixels. */
   const pixelRect = (from: ScreenPoint, to: ScreenPoint): PixelRect => ({
-    left: Math.floor((Math.min(from.x, to.x) + halfSize.x) * perMetre.x),
-    top: Math.floor((halfSize.y - Math.max(from.y, to.y)) * perMetre.y),
-    right: Math.ceil((Math.max(from.x, to.x) + halfSize.x) * perMetre.x),
-    bottom: Math.ceil((halfSize.y - Math.min(from.y, to.y)) * perMetre.y),
+    left: Math.floor((Math.min(from.x, to.x) + halfSize.x) * perMeter.x),
+    top: Math.floor((halfSize.y - Math.max(from.y, to.y)) * perMeter.y),
+    right: Math.ceil((Math.max(from.x, to.x) + halfSize.x) * perMeter.x),
+    bottom: Math.ceil((halfSize.y - Math.min(from.y, to.y)) * perMeter.y),
   });
   const frameOf = (bubble: PlacedBubble): PixelRect => {
     const corner = topLeft(bubble);
@@ -75,8 +75,8 @@ export function paintBubbles(
   /** Everything the bubble paints: its frame, and its tail with the outline's reach past the tip. */
   const extentOf = (bubble: PlacedBubble): PixelRect => {
     const corner = topLeft(bubble);
-    const reach = STROKE_REACH * OVERLAY_METRES_PER_PIXEL;
-    const tail = bubble.tail ?? bubble.centre;
+    const reach = STROKE_REACH * OVERLAY_METERS_PER_PIXEL;
+    const tail = bubble.tail ?? bubble.center;
     const from = { x: Math.min(corner.x, tail.x - reach), y: Math.max(corner.y, tail.y + reach) };
     const to = { x: Math.max(corner.x + bubble.size.width, tail.x + reach), y: Math.min(corner.y - bubble.size.height, tail.y - reach) };
     const extent = pixelRect(from, to);
@@ -90,7 +90,7 @@ export function paintBubbles(
   const tailOf = (bubble: PlacedBubble): OverlayPoint | undefined => {
     if (bubble.tail === undefined) return undefined;
     const corner = topLeft(bubble);
-    return { x: (bubble.tail.x - corner.x) / OVERLAY_METRES_PER_PIXEL, y: (corner.y - bubble.tail.y) / OVERLAY_METRES_PER_PIXEL };
+    return { x: (bubble.tail.x - corner.x) / OVERLAY_METERS_PER_PIXEL, y: (corner.y - bubble.tail.y) / OVERLAY_METERS_PER_PIXEL };
   };
   /** Paints the bubble opaque on the scratch canvas, then copies it onto the layer through `clip`, set in canvas pixels. */
   const copyThrough = (bubble: PlacedBubble, clip: Path2D, rule: CanvasFillRule): void => {
@@ -103,12 +103,12 @@ export function paintBubbles(
     scratch.clearRect(extent.left, extent.top, width, height);
     // Overlay pixels to canvas pixels, with the frame's top-left corner at the origin.
     scratch.setTransform(
-      perMetre.x * OVERLAY_METRES_PER_PIXEL,
+      perMeter.x * OVERLAY_METERS_PER_PIXEL,
       0,
       0,
-      perMetre.y * OVERLAY_METRES_PER_PIXEL,
-      (corner.x + halfSize.x) * perMetre.x,
-      (halfSize.y - corner.y) * perMetre.y,
+      perMeter.y * OVERLAY_METERS_PER_PIXEL,
+      (corner.x + halfSize.x) * perMeter.x,
+      (halfSize.y - corner.y) * perMeter.y,
     );
     paintSpeechBubble(scratch, bubble.lines, bubble.kind, tailOf(bubble));
     context.save();

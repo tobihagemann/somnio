@@ -147,8 +147,8 @@ describe('rejections', () => {
     ['a negative brightness', { ...interiorJSON, brightness: -1 }, /brightness: expected a percentage/],
     ['a fractional brightness', { ...interiorJSON, brightness: 70.5 }, /brightness: expected Int32, got fractional/],
     ['a zero width', { ...interiorJSON, size: { width: 0, depth: 8 } }, /size\.width: expected a positive length/],
-    ['a depth past the extent cap', { ...interiorJSON, size: { width: 8, depth: 512.5 } }, /size\.depth: exceeds 512 metres/],
-    ['an origin past the coordinate cap', { ...outdoorJSON, origin: { x: 10_001, z: 0 } }, /origin\.x: exceeds 10000 metres/],
+    ['a depth past the extent cap', { ...interiorJSON, size: { width: 8, depth: 512.5 } }, /size\.depth: exceeds 512 meters/],
+    ['an origin past the coordinate cap', { ...outdoorJSON, origin: { x: 10_001, z: 0 } }, /origin\.x: exceeds 10000 meters/],
     ['a record id outside the id alphabet', { ...interiorJSON, blockers: [{ ...blocker, id: 'North_Cliff' }] }, /blockers\[0\]\.id: expected an id/],
     ['a record without an id', { ...interiorJSON, blockers: [{ x: 0, z: 0, width: 1, depth: 1 }] }, /blockers\[0\]\.id/],
     ['a duplicate id within an array', { ...interiorJSON, blockers: [blocker, blocker] }, /blockers\[1\]\.id: duplicate id "b"/],
@@ -196,10 +196,10 @@ describe('rejections', () => {
       ]),
       /sector\.ground\.marks: exceeds 8192 points in total \(got 8193\)/,
     ],
-    ['a mark painting past the sector', stroke(0.5, [{ x: -1, z: 3 }]), /ground\.marks\[0\]\.shape\.points\[0\]: paints more than 1\.5 metres past the sector/],
+    ['a mark painting past the sector', stroke(0.5, [{ x: -1, z: 3 }]), /ground\.marks\[0\]\.shape\.points\[0\]: paints more than 1\.5 meters past the sector/],
     ['a stroke whose radius carries its paint past the sector', stroke(2, [{ x: 0.5, z: 3 }]), /ground\.marks\[0\]\.shape\.points\[0\]: paints more/],
-    ['a radius above 10 metres', stroke(10.5, [{ x: 5, z: 3 }]), /shape\.radius: expected 0 to 10 metres/],
-    ['a negative radius', stroke(-0.1, [{ x: 5, z: 3 }]), /shape\.radius: expected 0 to 10 metres/],
+    ['a radius above 10 meters', stroke(10.5, [{ x: 5, z: 3 }]), /shape\.radius: expected 0 to 10 meters/],
+    ['a negative radius', stroke(-0.1, [{ x: 5, z: 3 }]), /shape\.radius: expected 0 to 10 meters/],
     ['an opacity above 1', withMarks([{ ...dab('m'), opacity: 1.1 }]), /marks\[0\]\.opacity: expected a number from 0 to 1/],
     ['a negative opacity', withMarks([{ ...dab('m'), opacity: -0.1 }]), /marks\[0\]\.opacity: expected a number from 0 to 1/],
     ['a stroke with no points', stroke(0.5, []), /shape\.points: a stroke needs at least 1 points, got 0/],
@@ -318,7 +318,7 @@ describe('where a mark may lie', () => {
     });
   });
 
-  it('accepts points on the bound and refuses them a millimetre past it', () => {
+  it('accepts points on the bound and refuses them a millimeter past it', () => {
     const bounds = markPointBounds(interior.size, { kind: 'stroke', radius: 1.6 })!;
     const json = (x: number): Record<string, unknown> => ({
       ...encodeSectorView(interior),
@@ -329,7 +329,7 @@ describe('where a mark may lie', () => {
     });
     expect(() => decode(json(bounds.x))).not.toThrow();
     expect(() => decode(json(bounds.x + bounds.width))).not.toThrow();
-    expect(() => decode(json(bounds.x - 0.001))).toThrow(/paints more than 1\.5 metres/);
+    expect(() => decode(json(bounds.x - 0.001))).toThrow(/paints more than 1\.5 meters/);
   });
 
   /** In a 5.12 m room the widest stroke is about 3.39 m, and past it there is nowhere for its points to lie. */

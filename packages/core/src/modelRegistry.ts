@@ -17,12 +17,12 @@ import { registryReaders } from './registryReaders.ts';
  * The model registry: character model ids to character model stems (each with its clip-presence
  * contract), each people to the body its dreamers are drawn in, the items a dreamer holds to the
  * stems drawn in their hands, the items that can drop and the trophies nightmares leave to the stems
- * drawn lying on the ground, armour and jewellery by tier and role line to the stems they lie and are worn as, and
+ * drawn lying on the ground, armor and jewelry by tier and role line to the stems they lie and are worn as, and
  * semantic object ids to prop stems with their collision geometry. It references only filename
  * stems, so one file describes the pack for the browser, the editor, the server's collision, and
  * the asset pipeline's gates.
  *
- * Object geometry is in model space: metres, the model's origin at its ground-footprint centre,
+ * Object geometry is in model space: meters, the model's origin at its ground-footprint center,
  * +X east and +Z south at yaw 0.
  */
 
@@ -91,7 +91,7 @@ export interface PropLight {
 export interface ObjectModelRule {
   id: string;
   model: ModelEntry;
-  /** The measured ground bounds, centred on the model origin. */
+  /** The measured ground bounds, centered on the model origin. */
   footprint: Size;
   /** The rects that block movement. The registry file may leave them out, which reads as the footprint; an empty list never blocks. */
   colliders: Rect[];
@@ -133,7 +133,7 @@ export interface WornStems {
   wrists?: Readonly<Record<BraceletSlot, string>>;
 }
 
-/** What an armour or jewellery item of `base` rolled at `tier`, in `line` or the neutral design without one, draws: lying on the ground, and worn. */
+/** What an armor or jewelry item of `base` rolled at `tier`, in `line` or the neutral design without one, draws: lying on the ground, and worn. */
 export interface WardrobeRow {
   base: BaseItemId;
   tier: Tier;
@@ -153,11 +153,11 @@ export interface ModelRegistry {
   peoples: PeopleRule[];
   /** What a hand holding an item draws: a model in the frame of the hand's `handslot` bone, its grip at the origin, hung there at identity. */
   handModels: ItemModelRule[];
-  /** What a drop of an item draws: a model lying on the ground, its ground bounds centred on the origin, at the size a dreamer holds or wears it. */
+  /** What a drop of an item draws: a model lying on the ground, its ground bounds centered on the origin, at the size a dreamer holds or wears it. */
   groundModels: ItemModelRule[];
   /** What a trophy draws, lying on the ground as a drop of an item does. */
   trophyModels: TrophyModelRule[];
-  /** What armour and jewellery draw, one neutral row per base and tier and one per base and role at each of `SET_TIERS`. Each base's neutral tier-1 ground stem is its `groundModels` stem too. */
+  /** What armor and jewelry draw, one neutral row per base and tier and one per base and role at each of `SET_TIERS`. Each base's neutral tier-1 ground stem is its `groundModels` stem too. */
   wardrobe: WardrobeRow[];
   objectModels: ObjectModelRule[];
 }
@@ -259,7 +259,7 @@ export function peopleScale(registry: ModelRegistry, people: string): readonly [
   return registry.peoples.find((rule) => rule.people === people)?.scale;
 }
 
-/** What an item of `baseId` rolled at `tier` in `line`, or neutral without one, draws, or `undefined` for an item that is no armour or jewellery. */
+/** What an item of `baseId` rolled at `tier` in `line`, or neutral without one, draws, or `undefined` for an item that is no armor or jewelry. */
 export function wardrobeRow(registry: ModelRegistry, baseId: string, tier: number, line?: Role): WardrobeRow | undefined {
   return registry.wardrobe.find((row) => row.base === baseId && row.tier === tier && row.line === line);
 }
@@ -405,7 +405,7 @@ function parseScale(raw: unknown, path: string): [number, number, number] {
 const WARDROBE_BASES = (Object.keys(BASE_ITEMS) as BaseItemId[]).filter(isWardrobeBase);
 
 /**
- * The wardrobe: none when absent or empty, else a neutral row for every armour and jewellery base at
+ * The wardrobe: none when absent or empty, else a neutral row for every armor and jewelry base at
  * every tier and a row for every base in each role's line at each of `SET_TIERS`, each piece resolving
  * for every people in every slot its base fits, and each base's neutral tier-1 drop its ground model,
  * the stem the asset pipeline's gates read it by.
@@ -436,7 +436,7 @@ function requireOneWardrobeRow(rows: readonly WardrobeRow[], base: BaseItemId, t
 function parseWardrobeRow(raw: unknown, path: string): WardrobeRow {
   const record = requireRecord(raw, path);
   const base = requireNonEmptyString(record['base'], `${path}.base`);
-  if (!isBaseItemId(base) || !isWardrobeBase(base)) throw new ModelRegistryError(`${path}.base: no armour or jewellery "${base}"`);
+  if (!isBaseItemId(base) || !isWardrobeBase(base)) throw new ModelRegistryError(`${path}.base: no armor or jewelry "${base}"`);
   const tier = requireNumber(record['tier'], `${path}.tier`);
   if (!isTier(tier)) throw new ModelRegistryError(`${path}.tier: expected a tier from 1 to 5`);
   const line = record['line'] === undefined ? undefined : requireNonEmptyString(record['line'], `${path}.line`);

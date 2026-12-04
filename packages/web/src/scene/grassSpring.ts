@@ -9,7 +9,7 @@ import { hash2 } from '@somnio/core';
 
 /**
  * Something that touches grass: a circle on the ground, or, with an `end`, a capsule from its
- * centre to `end`. It leans the tufts it touches at most `lean` radians, by default `MAX_TILT`,
+ * center to `end`. It leans the tufts it touches at most `lean` radians, by default `MAX_TILT`,
  * at `pressRate` per second, by default `PRESS_RATE`.
  */
 export interface GrassContact {
@@ -37,8 +37,8 @@ const RELEASE_RATE = 2.2;
 /** How fast a drop landing on grass presses it, per second: at once, as an impact does. */
 export const IMPACT_PRESS_RATE = 80;
 /** Contacts nearer the root than this lean the tuft its own way, since they have no direction of their own. */
-const CENTRED = 0.001;
-const BUCKET_METRES = 1;
+const CENTERED = 0.001;
+const BUCKET_METERS = 1;
 /** A tilt this small is upright. */
 const SETTLED = 1e-4;
 
@@ -103,13 +103,13 @@ export class GrassSpring {
       const reach = contact.radius + 0.5;
       const end = contact.end ?? contact;
       for (
-        let bx = Math.floor((Math.min(contact.x, end.x) - reach) / BUCKET_METRES);
-        bx <= Math.floor((Math.max(contact.x, end.x) + reach) / BUCKET_METRES);
+        let bx = Math.floor((Math.min(contact.x, end.x) - reach) / BUCKET_METERS);
+        bx <= Math.floor((Math.max(contact.x, end.x) + reach) / BUCKET_METERS);
         bx += 1
       ) {
         for (
-          let bz = Math.floor((Math.min(contact.z, end.z) - reach) / BUCKET_METRES);
-          bz <= Math.floor((Math.max(contact.z, end.z) + reach) / BUCKET_METRES);
+          let bz = Math.floor((Math.min(contact.z, end.z) - reach) / BUCKET_METERS);
+          bz <= Math.floor((Math.max(contact.z, end.z) + reach) / BUCKET_METERS);
           bz += 1
         ) {
           for (const [batch, index] of this.buckets.get(`${bx},${bz}`) ?? []) if (!this.retired.has(batch)) tuftsOf(visit, batch).add(index);
@@ -172,7 +172,7 @@ function targetTilt(batch: GrassBatch, index: number, contacts: readonly GrassCo
     const depth = (1 - distance / reach) * lean;
     most = Math.max(most, lean);
     pressRate = Math.max(pressRate, contact.pressRate ?? PRESS_RATE);
-    if (distance < CENTRED) {
+    if (distance < CENTERED) {
       const angle = hash2(Math.round(rootX * 1000), Math.round(rootZ * 1000), 0) * Math.PI * 2;
       x += Math.cos(angle) * depth;
       z += Math.sin(angle) * depth;
@@ -187,7 +187,7 @@ function targetTilt(batch: GrassBatch, index: number, contacts: readonly GrassCo
   return { x: x * scale, z: z * scale, pressRate };
 }
 
-/** The point of the contact nearest the root: its centre, or the nearest point of its capsule's segment. */
+/** The point of the contact nearest the root: its center, or the nearest point of its capsule's segment. */
 function nearestOn(contact: GrassContact, rootX: number, rootZ: number): { x: number; z: number } {
   if (contact.end === undefined) return contact;
   const alongX = contact.end.x - contact.x;
@@ -198,5 +198,5 @@ function nearestOn(contact: GrassContact, rootX: number, rootZ: number): { x: nu
 }
 
 function bucketKey(x: number, z: number): string {
-  return `${Math.floor(x / BUCKET_METRES)},${Math.floor(z / BUCKET_METRES)}`;
+  return `${Math.floor(x / BUCKET_METERS)},${Math.floor(z / BUCKET_METERS)}`;
 }

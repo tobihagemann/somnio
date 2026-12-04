@@ -353,7 +353,7 @@ describe('the render surface during a join', () => {
     expect(rig.controller.world?.predictedSector).toBe('South');
   });
 
-  it('draws a neighbouring sector that arrives after the player, and leaves a distant one held', () => {
+  it('draws a neighboring sector that arrives after the player, and leaves a distant one held', () => {
     const { rig, calls } = joined();
     rig.deliver(enterSpaceFrame());
     rig.deliver(sectorFrame(outdoorSector('South', { x: 0, z: 0 })));
@@ -1008,7 +1008,7 @@ describe('duplicate-login race on refresh', () => {
   /**
    * A login must never inherit a registration form it did not queue.
    *
-   * `sendAuth` reads `pendingRegistration` before both other credentials, and cancelling the
+   * `sendAuth` reads `pendingRegistration` before both other credentials, and canceling the
    * registration overlay returns to the login card without ending the socket — so a form left
    * behind by an abandoned Sign Up is still live when the next login is typed. On a shared browser
    * that form carries the previous person's email and password, so the wire would carry an
@@ -1022,7 +1022,7 @@ describe('duplicate-login race on refresh', () => {
       passwordRepeat: 'hunter2',
     });
     rig.socket().open();
-    // The overlay is cancelled, which returns to the login card but leaves the socket open — so the
+    // The overlay is canceled, which returns to the login card but leaves the socket open — so the
     // state guard below is closed when the credentials arrive.
     expect(rig.controller.connectionState).not.toBe('disconnected');
 
@@ -1731,7 +1731,7 @@ describe('end of session identity', () => {
     // `teardown`, and both clear `pendingRegistration`, so this pins the outcome rather than either
     // line. Removing `endSessionIdentity`'s clear alone leaves the suite green — teardown covers it
     // on every path that can reach `sendAuth`, which is why the redundancy is invisible. It stays as
-    // defence for the `sessionRevoked` path, which ends the identity with the socket still live.
+    // defense for the `sessionRevoked` path, which ends the identity with the socket still live.
     const rig = makeRig();
     rig.controller.register({
       email: 'dora@example.invalid',

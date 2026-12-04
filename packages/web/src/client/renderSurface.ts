@@ -31,7 +31,7 @@ export interface SpeechBubbleRequest {
   clarity: number;
 }
 
-/** Where a channelled ability stands, with the channel's length on `start` and its seconds left on `channel`. */
+/** Where a channeled ability stands, with the channel's length on `start` and its seconds left on `channel`. */
 interface AbilityChannel {
   phase: AbilityPhase;
   seconds?: number;
@@ -140,7 +140,7 @@ export interface WorldRenderSurface {
   showBlow(attackerId: string, targetId: string, hit: boolean, evaded?: boolean): void;
   /**
    * An ability used: its user plays it, and it shows where it lands. `targetId` is whom it landed
-   * on, `undefined` for its user or an ability that lands round them. A channelled one comes once
+   * on, `undefined` for its user or an ability that lands round them. A channeled one comes once
    * per phase it reaches, with `shown.phase`, and one its nightmare evaded comes with `evaded`.
    */
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void;
@@ -165,7 +165,7 @@ export interface WorldRenderSurface {
   showQuestMarkers(markers: ReadonlyMap<string, QuestMarker>): void;
   /** Where each fallen dreamer in the space lies, for a player who senses the fallen; a new space starts with none. */
   showSensed(bearings: readonly SensedBearingMessage[]): void;
-  /** A drop lying on the ground, the player's own or one for anyone: its model, with its name under it in its rarity's colour, until it is removed or a new space begins. */
+  /** A drop lying on the ground, the player's own or one for anyone: its model, with its name under it in its rarity's color, until it is removed or a new space begins. */
   showLoot(loot: LootMessage): void;
   /** Takes a drop away: one picked up (`taken`) goes at once, and any other fades out where it lay unless motion is reduced. */
   removeLoot(lootId: string, taken: boolean): void;

@@ -1,7 +1,7 @@
 import type { ColumnType, Generated } from 'kysely';
 
 // The Postgres schema, as the migrations create it. `Generated<>` marks columns Postgres fills
-// (defaults and the generated `*_normalized` columns), so inserts may omit them. Positions are metres
+// (defaults and the generated `*_normalized` columns), so inserts may omit them. Positions are meters
 // in the character's space; facing is degrees, 0 = south, 90 = east.
 
 export interface AccountsTable {

@@ -35,7 +35,7 @@ export function groundMaterialChannel(id: string): number | undefined {
   return channel === -1 ? undefined : channel;
 }
 
-/** Noise and cell helpers, and one colour function per ground pattern, as GLSL. Hashes are of world position, so two sectors' grounds meet without a seam. */
+/** Noise and cell helpers, and one color function per ground pattern, as GLSL. Hashes are of world position, so two sectors' grounds meet without a seam. */
 const GROUND_GLSL_FUNCTIONS = /* glsl */ `
 float groundHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 groundHash2(vec2 p) { return vec2(groundHash(p), groundHash(p + 19.19)); }
@@ -48,9 +48,9 @@ float groundFbm(vec2 p) { return 0.5 * groundNoise(p) + 0.3 * groundNoise(p * 2.
 // A soft round fleck in a fraction of the cells of a jittered grid.
 float groundFleck(vec2 p, float cells, float chance, float seed) {
   vec2 c = floor(p * cells), f = fract(p * cells);
-  vec2 centre = 0.25 + 0.5 * groundHash2(c + seed);
+  vec2 center = 0.25 + 0.5 * groundHash2(c + seed);
   float r = 0.18 + 0.14 * groundHash(c + seed + 4.0);
-  return step(1.0 - chance, groundHash(c + seed + 9.0)) * (1.0 - smoothstep(r * 0.55, r, length(f - centre)));
+  return step(1.0 - chance, groundHash(c + seed + 9.0)) * (1.0 - smoothstep(r * 0.55, r, length(f - center)));
 }
 // A leaf at a random angle in a fraction of the cells of a jittered grid: x is its coverage, y a hash to pick its hue by.
 vec2 groundLeaf(vec2 p, float cells, float chance, float seed) {
@@ -84,7 +84,7 @@ vec3 groundForest(vec2 p, vec3 base, vec3 dark, vec3 light, float lo, float mid)
   c = mix(c, dark * 0.8, groundFleck(p, 8.0, 0.18, 5.0) * 0.45);
   return mix(c, light, groundFleck(p, 5.0, 0.05, 6.0) * 0.4);
 }
-// A recipe has three palette colours, so rust, which has none of its own, is the base lifted toward red.
+// A recipe has three palette colors, so rust, which has none of its own, is the base lifted toward red.
 // The big leaves are rust or the light's ochre, the small ones rust or a deeper dark.
 vec3 groundLitter(vec2 p, vec3 base, vec3 dark, vec3 light, float lo, float mid) {
   vec3 c = mix(base, dark, smoothstep(0.3, 0.7, lo));
@@ -122,7 +122,7 @@ vec3 groundPlanks(vec2 p, vec3 base, vec3 dark, vec3 seam, float lo, float mid) 
  * How far the shader moves a weight lookup off the true position, so a mark's edge reads painted
  * rather than rasterized. Each axis moves at most half this, so the raster's gutter clears it.
  */
-const GROUND_LOOKUP_WOBBLE_METRES = 0.18;
+const GROUND_LOOKUP_WOBBLE_METERS = 0.18;
 
 const PATTERN_FUNCTIONS: Record<GroundPattern, string> = {
   meadow: 'groundMeadow',
@@ -135,15 +135,15 @@ const PATTERN_FUNCTIONS: Record<GroundPattern, string> = {
 };
 
 /**
- * The ground's fragment colour: the two weight textures read at a wobbled lookup, each material
+ * The ground's fragment color: the two weight textures read at a wobbled lookup, each material
  * drawn where it has weight, and the weights renormalized. `vGroundPosition` is the world position.
  */
-export function groundFragmentChunks(): { declarations: string; colour: string } {
+export function groundFragmentChunks(): { declarations: string; color: string } {
   const terms = GROUND_MATERIAL_IDS.map((id, index) => {
     const recipe = GROUND_RECIPES[id];
     const weight = `${index < 4 ? 'groundWeights0' : 'groundWeights1'}.${'rgba'[index % 4]}`;
     const palette = `uGroundPalette[${index * 3}], uGroundPalette[${index * 3 + 1}], uGroundPalette[${index * 3 + 2}]`;
-    return `  if (${weight} > 0.002) groundColour += ${weight} * ${PATTERN_FUNCTIONS[recipe.pattern]}(p, ${palette}, lo, mid);`;
+    return `  if (${weight} > 0.002) groundColor += ${weight} * ${PATTERN_FUNCTIONS[recipe.pattern]}(p, ${palette}, lo, mid);`;
   });
   return {
     declarations: `varying vec3 vGroundPosition;
@@ -153,17 +153,17 @@ uniform vec2 uGroundOrigin;
 uniform vec2 uGroundSize;
 uniform vec3 uGroundPalette[${GROUND_MATERIAL_IDS.length * 3}];
 ${GROUND_GLSL_FUNCTIONS}`,
-    colour: `vec2 p = vGroundPosition.xz;
+    color: `vec2 p = vGroundPosition.xz;
 vec2 wobble = vec2(groundFbm(p * 1.7), groundFbm(p * 1.7 + 7.1)) - 0.5;
-vec2 lookup = (p + wobble * ${GROUND_LOOKUP_WOBBLE_METRES.toFixed(2)} - uGroundOrigin) / uGroundSize;
+vec2 lookup = (p + wobble * ${GROUND_LOOKUP_WOBBLE_METERS.toFixed(2)} - uGroundOrigin) / uGroundSize;
 vec4 groundWeights0 = texture2D(uGroundWeights0, lookup);
 vec4 groundWeights1 = texture2D(uGroundWeights1, lookup);
 float groundTotal = dot(groundWeights0, vec4(1.0)) + dot(groundWeights1, vec4(1.0));
 if (groundTotal > 0.001) { groundWeights0 /= groundTotal; groundWeights1 /= groundTotal; } else { groundWeights0 = vec4(1.0, 0.0, 0.0, 0.0); }
 float lo = groundFbm(p * 0.22);
 float mid = groundFbm(p * 0.9 + 3.0);
-vec3 groundColour = vec3(0.0);
+vec3 groundColor = vec3(0.0);
 ${terms.join('\n')}
-vec4 diffuseColor = vec4(groundColour, opacity);`,
+vec4 diffuseColor = vec4(groundColor, opacity);`,
   };
 }

@@ -1,7 +1,7 @@
 /**
  * The marks over the carriers with a quest for the player, an NPC or a fixture, by its carrier id:
  * a gold ! over one who gives a quest they may take on, a gold ? over one a quest of theirs is ready
- * to be turned in at, and a grey ? over one a quest of theirs not finished yet is turned in at. A
+ * to be turned in at, and a gray ? over one a quest of theirs not finished yet is turned in at. A
  * mark hangs on an NPC's body node beside its model holder, never in it, so no portrait shows it,
  * or on a fixture's anchor, and faces the camera as a plaque does, a gap above the head or the
  * model's top. The marks come from a pool of fixed size, and a carrier past it shows none. They draw
@@ -20,16 +20,16 @@ export const QUEST_MARKER_POOL_SIZE = 8;
 /** The gold a quest to take on or to turn in is marked in. */
 export const QUEST_MARKER_GOLD = 0xffcf40;
 
-/** The muted grey a quest not finished yet is marked in. */
-export const QUEST_MARKER_GREY = 0xb8b8b8;
+/** The muted gray a quest not finished yet is marked in. */
+export const QUEST_MARKER_GRAY = 0xb8b8b8;
 
 const MARKS: Readonly<Record<QuestMarker, { glyph: string; color: number }>> = {
   offer: { glyph: '!', color: QUEST_MARKER_GOLD },
   turnIn: { glyph: '?', color: QUEST_MARKER_GOLD },
-  inProgress: { glyph: '?', color: QUEST_MARKER_GREY },
+  inProgress: { glyph: '?', color: QUEST_MARKER_GRAY },
 };
 
-/** How far above the top of the head a mark's foot stands, in metres. */
+/** How far above the top of the head a mark's foot stands, in meters. */
 const HEAD_GAP = 0.2;
 
 interface Mark {
@@ -91,7 +91,7 @@ export class QuestMarkers {
 
   /**
    * How far the tallest and widest mark reaches past the top of what carries it, as drawn now: `up`
-   * metres of gap above the top, then `tall` metres of mark facing the camera, and `across` metres to
+   * meters of gap above the top, then `tall` meters of mark facing the camera, and `across` meters to
    * either side of its middle.
    */
   reach(): { up: number; tall: number; across: number } {
@@ -137,7 +137,7 @@ export class QuestMarkers {
   }
 }
 
-/** The glyph's material in its colour, and a plane as large as its art with its foot on the origin. */
+/** The glyph's material in its color, and a plane as large as its art with its foot on the origin. */
 function markArt({ glyph, color }: (typeof MARKS)[QuestMarker]): MarkArt[QuestMarker] {
   const { texture, geometry } = footPlate(renderOutlinedText(glyph, { ...QUEST_MARK, ink: cssColor(color) }));
   return { material: overlayMaterial(texture), geometry };

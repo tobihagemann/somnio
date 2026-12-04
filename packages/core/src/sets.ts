@@ -13,13 +13,13 @@ export interface SetBonuses {
   lungeBalance: number;
   /** The seconds Renewal's `renewing` lasts beyond its own. */
   renewingSeconds: number;
-  /** The share of Deep mend's channel that runs. */
+  /** The share of Deep Mend's channel that runs. */
   deepMendChannel: number;
   /** The share of Radiance's heal that lands. */
   radianceHeal: number;
   /** The share of Ward's shield that holds. */
   wardAbsorb: number;
-  /** The share of Dream-bolt's harm that lands. */
+  /** The share of Dream-Bolt's harm that lands. */
   boltHarm: number;
   /** Whether a Bind also puts `weakened` on its nightmare. */
   bindWeakens: boolean;
@@ -55,27 +55,27 @@ export const SET_BONUSES: Record<Role, readonly SetStep[]> = {
   ],
   healer: [
     { pieces: 2, textKey: 'Renewal lasts 4 s longer.', sets: { renewingSeconds: 4 } },
-    { pieces: 4, textKey: "Deep mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
+    { pieces: 4, textKey: "Deep Mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
     { pieces: 6, textKey: 'Radiance heals a third more.', sets: { radianceHeal: 4 / 3 } },
   ],
   mystic: [
     { pieces: 2, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
-    { pieces: 4, textKey: 'Dream-bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
+    { pieces: 4, textKey: 'Dream-Bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
     { pieces: 6, textKey: 'Bind also Weakens its nightmare.', sets: { bindWeakens: true } },
   ],
 };
 
-/** The pieces a set's title counts to, its last step's, though up to one in each armour and jewellery slot can be worn. */
+/** The pieces a set's title counts to, its last step's, though up to one in each armor and jewelry slot can be worn. */
 const SET_SIZE = 6;
 
 /** The catalog key of each role's set's title, its one placeholder the pieces worn. */
 export const SET_TITLE_KEYS: Record<Role, string> = {
-  fighter: "Fighters' set (%1$@/6)",
-  healer: "Healers' set (%1$@/6)",
-  mystic: "Mystics' set (%1$@/6)",
+  fighter: "Fighters' Set (%1$@/6)",
+  healer: "Healers' Set (%1$@/6)",
+  mystic: "Mystics' Set (%1$@/6)",
 };
 
-/** How many worn pieces are of the line's set, up to one in each armour and jewellery slot; none for no line, so neutral items never count. */
+/** How many worn pieces are of the line's set, up to one in each armor and jewelry slot; none for no line, so neutral items never count. */
 export function setPieces(equipment: Equipment, line: Role | undefined): number {
   if (line === undefined) return 0;
   return Object.values(equipment).filter((item) => item?.line === line).length;

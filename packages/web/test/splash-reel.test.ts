@@ -22,7 +22,7 @@ import {
 } from '@somnio/core';
 import type { Point, Rect } from '@somnio/core';
 import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
-import { NAME_PLAQUE, OVERLAY_METRES_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification, renderNamePlaque } from '@/scene/overlayArt';
+import { NAME_PLAQUE, OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification, renderNamePlaque } from '@/scene/overlayArt';
 import { splashSectors } from '@/splash/sectors';
 import { DIP_SECONDS, PRE_LOGIN_CARD, SPLASH_REEL, WORDMARK_BAND_INSET, pathPoint, pathSeconds, shotFraming, stageReel } from '@/splash/reel';
 import type { StagedActor, StagedShot, Viewport } from '@/splash/reel';
@@ -62,8 +62,8 @@ function drawnAt(point: Point, height: number, focus: Point, scale: number, view
   const offset = { x: point.x - focus.x, z: point.z - focus.z };
   const across = offset.x * right.dx + offset.z * right.dz;
   const below = (offset.x * down.dx + offset.z * down.dz) * Math.sin(pitch) - height * Math.cos(pitch);
-  const pixelsPerMetre = viewport.height / 2 / scale;
-  return { x: viewport.width / 2 + across * pixelsPerMetre, y: viewport.height / 2 + below * pixelsPerMetre };
+  const pixelsPerMeter = viewport.height / 2 / scale;
+  return { x: viewport.width / 2 + across * pixelsPerMeter, y: viewport.height / 2 + below * pixelsPerMeter };
 }
 
 /** The ground the camera shows: the view's corners carried down onto the floor. */
@@ -170,21 +170,21 @@ interface Box {
 /**
  * Where a figure is drawn, in CSS pixels: as wide as its body or the name plate under its feet,
  * whichever is wider, from its head down to the plate's foot. The plate hangs in the screen's plane,
- * sized in metres like every overlay, and magnified as the scene magnifies it to stay readable.
+ * sized in meters like every overlay, and magnified as the scene magnifies it to stay readable.
  */
 function drawnBox(actor: StagedActor, seconds: number, focus: Point, scale: number, viewport: Viewport): Box {
   const plate = renderNamePlaque(actor.name, actor.kind === 'npc' ? NAME_PLAQUE.npcBackground : NAME_PLAQUE.playerBackground, false);
-  const pixelsPerMetre = viewport.height / 2 / scale;
+  const pixelsPerMeter = viewport.height / 2 / scale;
   const magnification = overlayMagnification(scale, viewport.height);
   const [wide = 1, tall = 1, deep = 1] = actor.people === undefined ? [] : peopleScale(registry, actor.people)!;
-  const halfWidth = Math.max(actor.radius * Math.max(wide, deep), (plate.widthPixels * OVERLAY_METRES_PER_PIXEL * magnification) / 2) * pixelsPerMetre;
+  const halfWidth = Math.max(actor.radius * Math.max(wide, deep), (plate.widthPixels * OVERLAY_METERS_PER_PIXEL * magnification) / 2) * pixelsPerMeter;
   const feet = drawnAt(pathPoint(actor, seconds), 0, focus, scale, viewport);
   const head = drawnAt(pathPoint(actor, seconds), FIGURE_HEIGHT * tall, focus, scale, viewport);
   return {
     left: feet.x - halfWidth,
     right: feet.x + halfWidth,
     top: head.y,
-    bottom: feet.y + (plate.heightPixels * OVERLAY_METRES_PER_PIXEL + PLAQUE_FEET_GAP) * magnification * pixelsPerMetre,
+    bottom: feet.y + (plate.heightPixels * OVERLAY_METERS_PER_PIXEL + PLAQUE_FEET_GAP) * magnification * pixelsPerMeter,
   };
 }
 

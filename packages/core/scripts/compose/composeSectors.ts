@@ -46,7 +46,7 @@ const PATH_CLEARANCE = SOMNIO_CONSTANTS.playerRadius + 0.3;
 const PATH_DOORWAY = 1.5;
 /** The clearance past which a path no longer cares how far it is from what blocks, and how much dearer a step at none is. */
 const PATH_OPEN = 2;
-const PATH_CENTRING = 4;
+const PATH_CENTERING = 4;
 
 /** The way on foot from a point to the edge of the nearest of `goals`, across the outdoor space being composed. */
 type Route = (start: Point, goals: readonly Road[]) => Point[] | undefined;
@@ -143,17 +143,17 @@ function linkPaths(route: Route, doors: readonly Road[]): Road[] {
  * replaces. `undefined` when no goal is within reach or `start` already stands on one.
  */
 function routeToRoad(collision: SpaceCollision, npcs: readonly Body[], start: Point, goals: readonly Road[]): Point[] | undefined {
-  const onRoad = (point: Point): { centre: Point; radius: number } | undefined => {
+  const onRoad = (point: Point): { center: Point; radius: number } | undefined => {
     for (const road of goals) {
-      const centre = nearestOnLine(road.points, point);
-      if (distance(centre, point) <= road.radius) return { centre, radius: road.radius };
+      const center = nearestOnLine(road.points, point);
+      if (distance(center, point) <= road.radius) return { center, radius: road.radius };
     }
     return undefined;
   };
   if (onRoad(start) !== undefined) return undefined;
   const nearDoorway = (point: Point): boolean => distance(point, start) < PATH_DOORWAY;
   const clearances = new Map<string, number>();
-  /** How far `point` stands from what blocks, at most `PATH_OPEN`: to a tenth of a metre from the collision, exactly from an NPC. */
+  /** How far `point` stands from what blocks, at most `PATH_OPEN`: to a tenth of a meter from the collision, exactly from an NPC. */
   const clearance = (point: Point): number => {
     const key = `${round(point.x)},${round(point.z)}`;
     let known = clearances.get(key);
@@ -190,14 +190,14 @@ function routeToRoad(collision: SpaceCollision, npcs: readonly Body[], start: Po
     if (cell !== first && onRoad(cellPoint(cell)) !== undefined) goal = cell;
     const i = cell % side;
     const j = Math.floor(cell / side);
-    for (const [di, dj] of NEIGHBOURS) {
+    for (const [di, dj] of NEIGHBORS) {
       const ni = i + di;
       const nj = j + dj;
       if (ni < 0 || nj < 0 || ni >= side || nj >= side) continue;
       const next = nj * side + ni;
       if (!open(next) || (di !== 0 && dj !== 0 && (!open(j * side + ni) || !open(nj * side + i)))) continue;
       const crowding = (PATH_OPEN - clearance(cellPoint(next))) / PATH_OPEN;
-      const reached = cost.get(cell)! + Math.hypot(di, dj) * PATH_CELL * (1 + PATH_CENTRING * crowding);
+      const reached = cost.get(cell)! + Math.hypot(di, dj) * PATH_CELL * (1 + PATH_CENTERING * crowding);
       if (reached >= (cost.get(next) ?? Infinity)) continue;
       cost.set(next, reached);
       from.set(next, cell);
@@ -208,13 +208,13 @@ function routeToRoad(collision: SpaceCollision, npcs: readonly Body[], start: Po
   while (cells[0] !== first) cells.unshift(from.get(cells[0]!)!);
   const road = onRoad(cellPoint(goal))!;
   const last = cellPoint(goal);
-  const across = distance(road.centre, last);
+  const across = distance(road.center, last);
   const edge =
     across === 0
       ? last
       : {
-          x: road.centre.x + ((last.x - road.centre.x) * road.radius) / across,
-          z: road.centre.z + ((last.z - road.centre.z) * road.radius) / across,
+          x: road.center.x + ((last.x - road.center.x) * road.radius) / across,
+          z: road.center.z + ((last.z - road.center.z) * road.radius) / across,
         };
   const route = [start, ...cells.slice(1, -1).map(cellPoint), edge];
   // A straight line may stand in for the route between two of its points where it keeps at least
@@ -240,7 +240,7 @@ function routeToRoad(collision: SpaceCollision, npcs: readonly Body[], start: Po
   return pulled.map((point) => ({ x: round(point.x), z: round(point.z) }));
 }
 
-const NEIGHBOURS = [
+const NEIGHBORS = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -322,10 +322,10 @@ function roadMarks(sector: Sector, roads: readonly Road[]): GroundMark[] {
 
 function plazaMarks(sector: Sector): GroundMark[] {
   const rect = sectorRect(sector);
-  if (!rectContains(rect, PLAZA.centre)) return [];
+  if (!rectContains(rect, PLAZA.center)) return [];
   const points = Array.from({ length: 10 }, (_, index) => {
     const angle = (index / 10) * Math.PI * 2;
-    return { x: round(PLAZA.centre.x - rect.x + Math.cos(angle) * PLAZA.radius), z: round(PLAZA.centre.z - rect.z + Math.sin(angle) * PLAZA.radius) };
+    return { x: round(PLAZA.center.x - rect.x + Math.cos(angle) * PLAZA.radius), z: round(PLAZA.center.z - rect.z + Math.sin(angle) * PLAZA.radius) };
   });
   return [{ id: PLAZA.id, materialId: PLAZA.materialId, opacity: 1, shape: { kind: 'polygon', points } }];
 }
@@ -397,23 +397,23 @@ function dress(sector: Sector, rules: LandRules, outdoor: readonly Sector[], kee
   const windows = (rect.width * rect.depth * openShare(rect, open, random)) / WINDOW_AREA;
   const clusters = Math.round(windows * rules.clustersPerWindow);
   for (let cluster = 0; cluster < clusters; cluster += 1) {
-    let centre: Point | undefined;
-    for (let attempt = 0; attempt < 40 && centre === undefined; attempt += 1) {
+    let center: Point | undefined;
+    for (let attempt = 0; attempt < 40 && center === undefined; attempt += 1) {
       const candidate = { x: rect.x + random() * rect.width, z: rect.z + random() * rect.depth };
-      if (open(candidate, 0.5)) centre = candidate;
+      if (open(candidate, 0.5)) center = candidate;
     }
-    if (centre === undefined) continue;
+    if (center === undefined) continue;
     const trees = rules.clusterTrees[0] + Math.floor(random() * (rules.clusterTrees[1] - rules.clusterTrees[0] + 1));
     let made = 0;
     for (let attempt = 0; attempt < 30 && made < trees; attempt += 1) {
       const angle = random() * Math.PI * 2;
       const reach = Math.sqrt(random()) * rules.clusterRadius;
-      if (tryPlace(rules.trees, { x: centre.x + Math.cos(angle) * reach, z: centre.z + Math.sin(angle) * reach }, TREE_SPACING)) made += 1;
+      if (tryPlace(rules.trees, { x: center.x + Math.cos(angle) * reach, z: center.z + Math.sin(angle) * reach }, TREE_SPACING)) made += 1;
     }
     for (let bush = 0; bush < made; bush += 1) {
       const angle = random() * Math.PI * 2;
       const reach = rules.clusterRadius * (0.8 + random() * 0.6);
-      tryPlace(rules.bushes, { x: centre.x + Math.cos(angle) * reach, z: centre.z + Math.sin(angle) * reach }, PROP_SPACING);
+      tryPlace(rules.bushes, { x: center.x + Math.cos(angle) * reach, z: center.z + Math.sin(angle) * reach }, PROP_SPACING);
     }
   }
   const props = Math.round(windows * rules.propsPerWindow);
@@ -450,7 +450,7 @@ function nearestOnLine(points: readonly Point[], point: Point): Point {
   return best;
 }
 
-/** To the millimetre, so written files hold short decimals. */
+/** To the millimeter, so written files hold short decimals. */
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }

@@ -7,7 +7,7 @@ import { t } from '@/i18n';
 import type { CatalogLocale, CatalogTables } from '@/i18n';
 import { DREAM_COLOR, MOONLIGHT, RAISE_COLOR } from '@/scene/combatEffects';
 import { RARITY_COLORS } from '@/scene/lootMarkers';
-import { QUEST_MARKER_GOLD, QUEST_MARKER_GREY } from '@/scene/questMarkers';
+import { QUEST_MARKER_GOLD, QUEST_MARKER_GRAY } from '@/scene/questMarkers';
 import { cssColor } from '@/scene/overlayArt';
 import { ROPE_COLOR } from '@/scene/ropes';
 import type { PageRect, PortraitSlot } from '@/scene/portraits';
@@ -33,12 +33,12 @@ import type { FramedEntity, OwnFrameState } from './unitFrames';
 
 /**
  * The in-game HUD, DOM over the WebGL canvas so `agent-browser snapshot` and assistive technology
- * see it. On a mouse: the player's own frame top left and the target's top centre, the world clock
- * top right, the belt at the bottom centre (the Health and Spirit globes, the Balance arc, slot 1,
+ * see it. On a mouse: the player's own frame top left and the target's top center, the world clock
+ * top right, the belt at the bottom center (the Health and Spirit globes, the Balance arc, slot 1,
  * five slots for the abilities the player has learned, Run, and what the player studies), the menu
  * beside the Spirit globe, the quests held under the clock, and the chat bottom left. On a finger:
  * one strip of frames along the top with the clock and ≡, the quests held under it, slot 1 and the
- * ability slots in an arc under the right thumb, Balance as a bar at the bottom centre, and the
+ * ability slots in an arc under the right thumb, Balance as a bar at the bottom center, and the
  * chat behind an icon bottom left. Under the target frame, a line says each count of a quest that
  * moves, and a banner each quest taken on, done, or turned in.
  *
@@ -135,7 +135,7 @@ const THUMB = {
 /** The keys of the slots for abilities, after slot 1's. */
 const ABILITY_KEYS = [2, 3, 4, 5, 6] as const;
 
-/** How far down the thumb's corner box the arc's highest slot reaches, in px: its centre less half of its 48 px (`hud.css`). */
+/** How far down the thumb's corner box the arc's highest slot reaches, in px: its center less half of its 48 px (`hud.css`). */
 const THUMB_ARC_TOP = Math.min(...ABILITY_KEYS.map((_, index) => arcPoint(index).y)) - 48 / 2;
 
 /**
@@ -196,7 +196,7 @@ function twoDigits(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-/** Gives the node the colours the world draws its effects in, as `--hud-*` properties, so a bar or a marker in one never drifts from the scene's. */
+/** Gives the node the colors the world draws its effects in, as `--hud-*` properties, so a bar or a marker in one never drifts from the scene's. */
 function paintEffectColors(node: HTMLElement): void {
   node.style.setProperty('--hud-moonlight', cssColor(MOONLIGHT));
   node.style.setProperty('--hud-raise', cssColor(RAISE_COLOR));
@@ -204,18 +204,18 @@ function paintEffectColors(node: HTMLElement): void {
   node.style.setProperty('--hud-rope', cssColor(ROPE_COLOR));
 }
 
-/** Gives the node each rarity's colour as `--hud-rarity-*`, the colour a drop of it is drawn in on the ground. */
+/** Gives the node each rarity's color as `--hud-rarity-*`, the color a drop of it is drawn in on the ground. */
 function paintRarityColors(node: HTMLElement): void {
   for (const rarity of RARITIES) node.style.setProperty(`--hud-rarity-${rarity}`, cssColor(RARITY_COLORS[rarity]));
 }
 
-/** Gives the node the gold and the grey a carrier's quest marker is drawn in, as `--hud-quest-*`, so a quest said under it reads as the markers do. */
+/** Gives the node the gold and the gray a carrier's quest marker is drawn in, as `--hud-quest-*`, so a quest said under it reads as the markers do. */
 function paintQuestColors(node: HTMLElement): void {
   node.style.setProperty('--hud-quest-gold', cssColor(QUEST_MARKER_GOLD));
-  node.style.setProperty('--hud-quest-grey', cssColor(QUEST_MARKER_GREY));
+  node.style.setProperty('--hud-quest-gray', cssColor(QUEST_MARKER_GRAY));
 }
 
-/** Gives the node every `--hud-*` colour the HUD borrows from the world, so a part standing outside the HUD's root draws in the same palette. */
+/** Gives the node every `--hud-*` color the HUD borrows from the world, so a part standing outside the HUD's root draws in the same palette. */
 export function paintHudPalette(node: HTMLElement): void {
   paintEffectColors(node);
   paintRarityColors(node);

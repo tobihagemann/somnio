@@ -158,7 +158,7 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   ground its points span. A placement is hit-tested on its model's footprint at its yaw, so a
   click on a prop selects the prop and not a rect under it; a door trigger lies inside its
   building's footprint, so it wins there.
-- Inspector fields are metres (degrees for `yaw` and facing) and commit on Return or blur only.
+- Inspector fields are meters (degrees for `yaw` and facing) and commit on Return or blur only.
   A press on the canvas, a selection change, or Esc blurs a focused field first, so its draft
   is committed. An unparseable draft reverts, and an equal value commits nothing. Each commit
   is one undo step. An NPC's New step box is the exception: blur and Save leave its line out,
@@ -169,11 +169,11 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   a later mark covers an earlier one.
 - Grid snap lives in Preferences (game menu), persisted under `somnio.editor.gridSnap`:
   1, 0.5, 0.25, or 0.1 m, or free (stored as `0`). An absent key means 0.5 m, not free.
-  Snapping rounds to the nearest step, and every authored value is rounded to the millimetre.
+  Snapping rounds to the nearest step, and every authored value is rounded to the millimeter.
 - Every other sector in the sectors directory is loaded when a sector opens: they feed the
   door target pickers and `issues()`. With an outdoor sector open, the outdoor sectors
   touching it are drawn read-only at their origins, so roads, walls, and tree lines can be
-  lined up across a border. They cannot be selected; open a neighbour to edit it. One that
+  lined up across a border. They cannot be selected; open a neighbor to edit it. One that
   overlaps the open sector is reported in `issues()` instead of drawn.
 - Vite hot-reloads editor code changes, resetting the page to the sector picker. After an
   asset-pack change, re-run `bundle-web-assets.sh` and restart Vite (the served root is a

@@ -31,7 +31,7 @@ export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2
  * up to `lyingHeadScale` times, since a head lying across the view reaches wider than it stands
  * tall. The camera looks from `sideDegrees` round from the body's front, the side that turns the
  * face to the right of the circle, and `elevationDegrees` above, or from `lyingElevationDegrees`
- * above a body that lies, from `distance` metres off.
+ * above a body that lies, from `distance` meters off.
  */
 export const PORTRAIT = {
   frame: 0.85,
@@ -60,7 +60,7 @@ export const PORTRAIT = {
   fillGround: 0x74654b,
   fillIntensity: 1.1,
   /** The backdrop, light behind the head and dark at the rim, mid-toned so a dark body such as a Ghost, lit by the key, reads against it. */
-  backdropCentre: 0x897f9f,
+  backdropCenter: 0x897f9f,
   backdropRim: 0x25202f,
 } as const;
 
@@ -82,7 +82,7 @@ export interface PortraitSubject {
   headUp?: Vector;
 }
 
-/** Where a portrait's camera stands, what it looks at, and the half-height of what it shows, in metres. */
+/** Where a portrait's camera stands, what it looks at, and the half-height of what it shows, in meters. */
 export interface PortraitFraming {
   eye: Vector;
   focus: Vector;
@@ -104,7 +104,7 @@ function keyDirection(yaw: number): Vector {
 
 /**
  * A head-and-shoulders view three-quarters from the front of the body as it is turned, or a dreamer's
- * head alone, centred along the way it points so a head lying on the ground stays whole in the frame.
+ * head alone, centered along the way it points so a head lying on the ground stays whole in the frame.
  * A body comes down as it falls, so the view eases from that to looking down at the head as the head
  * comes down.
  */
@@ -306,10 +306,10 @@ function aim(camera: THREE.OrthographicCamera, framing: PortraitFraming, aspect:
   camera.updateMatrixWorld();
 }
 
-/** The backdrop's colour at a point of the clip camera's square: light a little above the middle, dark at the rim `reach` away. */
+/** The backdrop's color at a point of the clip camera's square: light a little above the middle, dark at the rim `reach` away. */
 function backdropColor(x: number, y: number, reach: number): THREE.Color {
   const share = clamp(Math.hypot(x, y - 0.3) / reach, 0, 1);
-  return new THREE.Color(PORTRAIT.backdropCentre).lerp(new THREE.Color(PORTRAIT.backdropRim), share);
+  return new THREE.Color(PORTRAIT.backdropCenter).lerp(new THREE.Color(PORTRAIT.backdropRim), share);
 }
 
 /** The whole square, shaded as the disc is, its rim at the square's corners. */
@@ -327,10 +327,10 @@ function backdropGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.CircleGeometry(1.05, 48);
   const position = geometry.getAttribute('position');
   position.setY(0, 0.3);
-  const centre = new THREE.Color(PORTRAIT.backdropCentre);
+  const center = new THREE.Color(PORTRAIT.backdropCenter);
   const rim = new THREE.Color(PORTRAIT.backdropRim);
   const colors = new Float32Array(position.count * 3);
-  for (let index = 0; index < position.count; index += 1) (index === 0 ? centre : rim).toArray(colors, index * 3);
+  for (let index = 0; index < position.count; index += 1) (index === 0 ? center : rim).toArray(colors, index * 3);
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geometry;
 }

@@ -345,7 +345,7 @@ export class ConnectionController {
    * unreachable. Only a `resume` intent may no-op on a live connection.
    *
    * The reachable case is not exotic: the `alreadyLoggedIn` resume retry repaints the DOM and leaves
-   * a focused login card over a resuming session, and cancelling the registration overlay returns to
+   * a focused login card over a resuming session, and canceling the registration overlay returns to
    * that same card without ending the socket. Both leave a user typing credentials into a form while
    * this method's state guard is closed.
    */

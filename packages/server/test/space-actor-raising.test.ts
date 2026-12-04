@@ -175,7 +175,7 @@ describe('mending', () => {
   it.each([
     [COMBAT.mend.reach, 60],
     [COMBAT.mend.reach + 0.05, 50],
-  ])('mends a standing dreamer %f m away, centre to centre, to %i health', (apart, health) => {
+  ])('mends a standing dreamer %f m away, center to center, to %i health', (apart, health) => {
     const { space, steps } = arena({}, { ghost: false });
     const healer = attachPlayer(space, HEALER_AT, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
     const target = attachPlayer(space, { x: HEALER_AT.x, z: HEALER_AT.z + apart }, 'target', { character: { energy: energy({ healthCurrent: 50 }) } });
@@ -221,7 +221,7 @@ describe('raising', () => {
   }
 
   it.each<[string, Partial<Character>]>([
-    ['a Healer who has not learned Drawing back', { lucidity: lucidity('healer', { touch: 3 }) }],
+    ['a Healer who has not learned Drawing Back', { lucidity: lucidity('healer', { touch: 3 }) }],
     ['a Healer short of the full spirit cost', { ...HEALER, energy: energy({ spiritCurrent: COMBAT.raise.spiritCost - 1 }) }],
   ])('does not begin for %s', async (_label, healerCharacter) => {
     const { space, steps } = arena({}, { ghost: false });

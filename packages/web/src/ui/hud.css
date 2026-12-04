@@ -1,6 +1,6 @@
 /*
  * The in-game HUD (`hud.ts`): unit frames at the top, the world clock top right, the belt at the
- * bottom centre with the menu beside it, and the chat bottom left. A finger's layout is the
+ * bottom center with the menu beside it, and the chat bottom left. A finger's layout is the
  * `.hud--coarse` half below. The chrome itself (the 9-slice panels and buttons) is `chrome.css`.
  */
 
@@ -16,7 +16,7 @@
   --hud-line: #fff;
   /* A well under the line art: the plate of a button. */
   --hud-well: rgb(0 0 0 / 0.8);
-  /* A control that is on: its plate tinted and a second line just inside its edge, both in its colour. */
+  /* A control that is on: its plate tinted and a second line just inside its edge, both in its color. */
   --hud-lit-plate: rgb(64 52 28 / 0.94);
   --hud-lit-line: var(--hud-key);
   /* How far down the windows and the quest tracker start, clear of the clock above them, so a window and the tracker beside it line up. */
@@ -80,7 +80,7 @@
   );
 }
 
-/* A button under the panel chrome: its own background colour would show round the plate. */
+/* A button under the panel chrome: its own background color would show round the plate. */
 .hud-unit--self {
   left: var(--somnio-edge-left);
   width: var(--somnio-self-frame-width);
@@ -588,7 +588,7 @@
   font-size: 16px;
 }
 
-/* An item a turn-in gave, named in its rarity's colour. */
+/* An item a turn-in gave, named in its rarity's color. */
 .hud-quest-banner__item {
   color: var(--hud-rarity);
 }
@@ -742,7 +742,7 @@
 
 /* The lines met, folded into one under those left ("2 done"). */
 .hud-tracker__met {
-  color: var(--hud-quest-grey);
+  color: var(--hud-quest-gray);
 }
 
 .hud-tracker__quest--done :is(.hud-tracker__title, .hud-tracker__return) {
@@ -825,7 +825,7 @@
   background: rgb(12 10 16 / 0.94);
 }
 
-/* The pool's level, flat, with its surface a lighter line of the same colour. */
+/* The pool's level, flat, with its surface a lighter line of the same color. */
 .hud-globe__level {
   position: absolute;
   right: 0;
@@ -874,7 +874,7 @@
   transition: opacity 150ms ease-out;
 }
 
-/* The fill already says how full a pool is, and colour and place which pool it is, so its number and word show only under the pointer. */
+/* The fill already says how full a pool is, and color and place which pool it is, so its number and word show only under the pointer. */
 .hud-globe:hover .hud-globe__value {
   opacity: 1;
 }
@@ -1029,8 +1029,8 @@
   margin-left: 8px;
 }
 
-/* An ability waiting on a cooldown is not greyed out: the sweep says it waits. */
-:is(.hud-slot--ability, .hud-orb--ability):disabled:not(.hud-ability--greyed) {
+/* An ability waiting on a cooldown is not grayed out: the sweep says it waits. */
+:is(.hud-slot--ability, .hud-orb--ability):disabled:not(.hud-ability--grayed) {
   opacity: 1;
 }
 
@@ -1262,7 +1262,7 @@
   z-index: 20;
 }
 
-/* The title alone in its row, centred over the window, clear of the ✕ on the corner. */
+/* The title alone in its row, centered over the window, clear of the ✕ on the corner. */
 .hud-window__head {
   padding-inline: 8px;
 }
@@ -1511,7 +1511,7 @@
   box-shadow: 0 0 0 2px rgb(0 0 0 / 0.6);
 }
 
-/* A move refused, which stays greyed out while lit, its refusal said in the hub. */
+/* A move refused, which stays grayed out while lit, its refusal said in the hub. */
 .hud-wheel__spoke--off {
   border-color: rgb(255 255 255 / 0.4);
   color: rgb(255 255 255 / 0.4);
@@ -1578,7 +1578,7 @@
 
 /* ---------- The Character window ---------- */
 
-/* What draws an item takes its rarity's colour, which `paintHudPalette` gives the HUD from the loot markers'. */
+/* What draws an item takes its rarity's color, which `paintHudPalette` gives the HUD from the loot markers'. */
 .hud-rarity--common {
   --hud-rarity: var(--hud-rarity-common);
 }
@@ -1747,7 +1747,7 @@
   hyphens: auto;
 }
 
-/* A filled place: its line in its rarity's colour over a plate tinted by it, and its icon inside the edge. */
+/* A filled place: its line in its rarity's color over a plate tinted by it, and its icon inside the edge. */
 .hud-item {
   position: absolute;
   inset: -2px;
@@ -1967,20 +1967,20 @@
   overflow-y: auto;
 }
 
-/* An item's name in its rarity's colour: in its tip and card, and in a row of Mercus's panel. */
+/* An item's name in its rarity's color: in its tip and card, and in a row of Mercus's panel. */
 .hud-tip__title[class*='hud-rarity--'],
 .ware-name {
   color: var(--hud-rarity, inherit);
 }
 
-/* An item's tip and card lead with its icon, edged in its rarity's colour, beside its name and facts. */
+/* An item's tip and card lead with its icon, edged in its rarity's color, beside its name and facts. */
 .hud-tip__top {
   display: flex;
   gap: 10px;
   align-items: center;
 }
 
-/* An item's picture edged in its rarity's colour over a plate tinted by it: in its tip and card, and in a row of Mercus's panel. */
+/* An item's picture edged in its rarity's color over a plate tinted by it: in its tip and card, and in a row of Mercus's panel. */
 .hud-tip__top > .hud-item-icon,
 .ware-icon {
   flex: none;
@@ -2159,6 +2159,12 @@
   color: var(--somnio-chat-red);
 }
 
+/* A stat line's figures line up digit under digit, in a tip, a card, and a row of Mercus's panel, as the Stats tab's do. */
+.hud-tip__line,
+.ware-row {
+  font-variant-numeric: tabular-nums;
+}
+
 .hud-tip__line {
   margin: 0;
   color: var(--somnio-ink-dim);
@@ -2173,7 +2179,7 @@
 
 /* An objective line met of a quest held, in the Quest log and a carrier's panel. */
 .service-text--met {
-  color: var(--hud-quest-grey);
+  color: var(--hud-quest-gray);
   text-decoration: line-through;
 }
 
@@ -2323,7 +2329,7 @@
   padding: 16px 18px;
 }
 
-/* A row of glyph and label, over the chrome's centred grid for a button that holds a glyph. */
+/* A row of glyph and label, over the chrome's centered grid for a button that holds a glyph. */
 .hud-sheet .hud-sheet__item {
   display: flex;
   align-items: center;

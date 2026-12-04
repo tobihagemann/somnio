@@ -351,14 +351,14 @@ describe('pick ordering', () => {
 });
 
 describe('nudgeDelta', () => {
-  it('maps arrow keys to one-centimetre deltas', () => {
+  it('maps arrow keys to one-centimeter deltas', () => {
     expect(nudgeDelta('ArrowUp', false, 0.5)).toEqual({ dx: 0, dz: -0.01 });
     expect(nudgeDelta('ArrowDown', false, 0.5)).toEqual({ dx: 0, dz: 0.01 });
     expect(nudgeDelta('ArrowLeft', false, 0.5)).toEqual({ dx: -0.01, dz: 0 });
     expect(nudgeDelta('ArrowRight', false, 0.5)).toEqual({ dx: 0.01, dz: 0 });
   });
 
-  it('scales the nudge to the grid step under shift, and stays a centimetre while the grid is free', () => {
+  it('scales the nudge to the grid step under shift, and stays a centimeter while the grid is free', () => {
     expect(nudgeDelta('ArrowRight', true, 0.25)).toEqual({ dx: 0.25, dz: 0 });
     expect(nudgeDelta('ArrowDown', true, 0)).toEqual({ dx: 0, dz: 0.01 });
   });
@@ -369,7 +369,7 @@ describe('nudgeDelta', () => {
 });
 
 describe('CursorReadout', () => {
-  it('tracks a single selection footprint size and shows metres', () => {
+  it('tracks a single selection footprint size and shows meters', () => {
     const readout = new CursorReadout();
     readout.applyBounds([{ kind: 'blocker', id: 'blocker-1' }], populatedSector(), TEST_REGISTRY);
     expect([readout.width, readout.depth]).toEqual([2, 1]);

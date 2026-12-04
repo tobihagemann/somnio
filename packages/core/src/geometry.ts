@@ -1,5 +1,5 @@
 /**
- * Ground-plane geometry in metres: `x` runs east and `z` south. Angles are degrees
+ * Ground-plane geometry in meters: `x` runs east and `z` south. Angles are degrees
  * counter-clockwise seen from above.
  */
 
@@ -35,7 +35,7 @@ export interface Transform {
 
 /**
  * How far apart two edges may be and still count as one. Origins, sizes, and registry rects are
- * decimal metres, so sums that should meet miss by a rounding error (`5.12 + 30.72` is
+ * decimal meters, so sums that should meet miss by a rounding error (`5.12 + 30.72` is
  * `35.839999999999996`); every adjacency, overlap, and edge test allows this much.
  */
 export const EDGE_TOLERANCE = 0.001;

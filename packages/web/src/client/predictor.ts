@@ -6,7 +6,7 @@ import {
   distance,
   doorContains,
   gaitAllowed,
-  gaitMetresPerSecond,
+  gaitMetersPerSecond,
   headingFromVector,
   isLegalMove,
   relativeDirection,
@@ -50,7 +50,7 @@ export const FACING_EMIT_THRESHOLD_DEGREES = 1;
 /** How a walk follows its path, and gives it up. */
 export const PATH_FOLLOWING = {
   /** How near a waypoint counts as there. */
-  arrivalMetres: 0.02,
+  arrivalMeters: 0.02,
   /** How long a leg may bring the player no nearer its waypoint before the path is searched again. */
   stallMs: 250,
   /** How long a search that found no way waits before trying again. */
@@ -60,13 +60,13 @@ export const PATH_FOLLOWING = {
 } as const;
 
 /** Within this distance of the point a held pointer steers toward, the player stands still, so a pointer resting on them does not turn them on the spot. */
-const STEER_STANDS_WITHIN_METRES = 0.25;
+const STEER_STANDS_WITHIN_METERS = 0.25;
 /** How near the player a point is too near to face. */
-const FACING_DEADZONE_METRES = 0.05;
+const FACING_DEADZONE_METERS = 0.05;
 /** Less than this nearer a waypoint in a tick is no progress. */
-const PROGRESS_METRES = 1e-3;
+const PROGRESS_METERS = 1e-3;
 
-/** What a walk does once the player stands within `within` metres of its destination, at most once. */
+/** What a walk does once the player stands within `within` meters of its destination, at most once. */
 export interface Arrival {
   within: number;
   act: () => void;
@@ -108,11 +108,11 @@ export type Walk =
       arrive: Arrival | undefined;
     }
   | { kind: 'steer'; toward: Point }
-  | { kind: 'leap'; end: Point; metresPerSecond: number };
+  | { kind: 'leap'; end: Point; metersPerSecond: number };
 
 /** The heading from `from` toward `to`, or `undefined` when there is no `to` or it is too near to face. */
 function headingToward(from: Point, to: Point | undefined): Heading | undefined {
-  if (to === undefined || distance(from, to) <= FACING_DEADZONE_METRES) return undefined;
+  if (to === undefined || distance(from, to) <= FACING_DEADZONE_METERS) return undefined;
   return headingFromVector(to.x - from.x, to.z - from.z);
 }
 
@@ -270,17 +270,17 @@ export class GameplayPredictor {
   }
 
   /**
-   * Leaps from the next tick toward the body until in contact with it, at most `metres`, in place
+   * Leaps from the next tick toward the body until in contact with it, at most `meters`, in place
    * of any walk under way.
    */
-  leapAt(target: Body, metres: number, metresPerSecond: number): void {
+  leapAt(target: Body, meters: number, metersPerSecond: number): void {
     const self = this.session.selfId === undefined ? undefined : this.session.entities.get(this.session.selfId);
     if (self === undefined) return;
     const from = self.position;
     const away = distance(from, target);
-    const length = clamp(away - self.radius - target.radius, 0, metres);
+    const length = clamp(away - self.radius - target.radius, 0, meters);
     const end = away === 0 ? from : { x: from.x + ((target.x - from.x) / away) * length, z: from.z + ((target.z - from.z) / away) * length };
-    this.walking = { kind: 'leap', end, metresPerSecond };
+    this.walking = { kind: 'leap', end, metersPerSecond };
   }
 
   stop(): void {
@@ -420,8 +420,8 @@ export class GameplayPredictor {
     selfEntity.gait = course === undefined ? 'jog' : gait;
     if (travel !== undefined) {
       const pace = speedMultiplier(relativeDirection(travel, selfEntity.facing)) * (this.slowed(nowMs) ? COMBAT.swingSlow.factor : 1);
-      const metresPerSecond = this.walking?.kind === 'leap' ? this.walking.metresPerSecond : gaitMetresPerSecond(gait) * pace;
-      selfEntity.position = this.follow(world, selfEntity, metresPerSecond * (elapsedMs / 1000), nowMs);
+      const metersPerSecond = this.walking?.kind === 'leap' ? this.walking.metersPerSecond : gaitMetersPerSecond(gait) * pace;
+      selfEntity.position = this.follow(world, selfEntity, metersPerSecond * (elapsedMs / 1000), nowMs);
     }
 
     this.session.entities.set(selfId, selfEntity);
@@ -478,15 +478,15 @@ export class GameplayPredictor {
   private course(world: ClientWorld, self: ClientEntity, nowMs: number): Point | undefined {
     const walking = this.walking;
     if (walking === undefined) return undefined;
-    if (walking.kind === 'steer') return distance(self.position, walking.toward) > STEER_STANDS_WITHIN_METRES ? walking.toward : undefined;
+    if (walking.kind === 'steer') return distance(self.position, walking.toward) > STEER_STANDS_WITHIN_METERS ? walking.toward : undefined;
     if (walking.kind === 'leap') {
-      if (distance(self.position, walking.end) > PATH_FOLLOWING.arrivalMetres) return walking.end;
+      if (distance(self.position, walking.end) > PATH_FOLLOWING.arrivalMeters) return walking.end;
       this.walking = undefined;
       return undefined;
     }
     if (walking.searchAtMs !== undefined && nowMs >= walking.searchAtMs) this.search(world, self, walking, nowMs);
     if (this.walking !== walking) return undefined;
-    while (walking.waypoints.length > 0 && distance(self.position, walking.waypoints[0]!) <= PATH_FOLLOWING.arrivalMetres) walking.waypoints.shift();
+    while (walking.waypoints.length > 0 && distance(self.position, walking.waypoints[0]!) <= PATH_FOLLOWING.arrivalMeters) walking.waypoints.shift();
     if (walking.waypoints.length === 0 && walking.searchAtMs === undefined) this.walking = undefined;
     return walking.waypoints[0];
   }
@@ -515,47 +515,47 @@ export class GameplayPredictor {
   }
 
   /**
-   * Walks `metres` of the walk: straight for a steer's point or a leap's end, or through the path's
+   * Walks `meters` of the walk: straight for a steer's point or a leap's end, or through the path's
    * waypoints in turn, dropping each once there. A leg that brings the player no nearer its
    * waypoint for `stallMs`, as when a body steps into it, has the path searched again; a path
    * walked to its end ends the walk, and so does a leap that is stopped.
    */
-  private follow(world: ClientWorld, self: ClientEntity, metres: number, nowMs: number): Point {
+  private follow(world: ClientWorld, self: ClientEntity, meters: number, nowMs: number): Point {
     const walking = this.walking!;
-    if (walking.kind === 'steer') return this.stepToward(world, self, self.position, walking.toward, metres);
+    if (walking.kind === 'steer') return this.stepToward(world, self, self.position, walking.toward, meters);
     if (walking.kind === 'leap') {
-      const position = this.stepToward(world, self, self.position, walking.end, metres);
-      if (metres > 0 && position.x === self.position.x && position.z === self.position.z) this.walking = undefined;
+      const position = this.stepToward(world, self, self.position, walking.end, meters);
+      if (meters > 0 && position.x === self.position.x && position.z === self.position.z) this.walking = undefined;
       return position;
     }
     const leg = walking.waypoints[0]!;
     const before = distance(self.position, leg);
     let position = self.position;
-    let left = metres;
+    let left = meters;
     while (left > 0 && this.walking === walking && walking.waypoints.length > 0) {
       const waypoint = walking.waypoints[0]!;
       const length = Math.min(left, distance(position, waypoint));
       position = this.stepToward(world, self, position, waypoint, length);
       left -= length;
-      if (distance(position, waypoint) > PATH_FOLLOWING.arrivalMetres) break;
+      if (distance(position, waypoint) > PATH_FOLLOWING.arrivalMeters) break;
       walking.waypoints.shift();
     }
     if (this.walking !== walking) return position;
-    if (walking.waypoints[0] !== leg || distance(position, leg) < before - PROGRESS_METRES) walking.progressAtMs = nowMs;
+    if (walking.waypoints[0] !== leg || distance(position, leg) < before - PROGRESS_METERS) walking.progressAtMs = nowMs;
     else if (nowMs - walking.progressAtMs >= PATH_FOLLOWING.stallMs) walking.searchAtMs = nowMs;
     if (walking.waypoints.length === 0) this.walking = undefined;
     return position;
   }
 
-  private stepToward(world: ClientWorld, self: ClientEntity, from: Point, to: Point, metres: number): Point {
+  private stepToward(world: ClientWorld, self: ClientEntity, from: Point, to: Point, meters: number): Point {
     const away = distance(from, to);
-    if (away === 0 || metres <= 0) return from;
-    const length = Math.min(metres, away);
+    if (away === 0 || meters <= 0) return from;
+    const length = Math.min(meters, away);
     return this.stepAlong(world, { ...self, position: from }, { dx: (to.x - from.x) / away, dz: (to.z - from.z) / away }, length);
   }
 
   /**
-   * Walks `metres` along `direction` in substeps, and returns where the player ends up.
+   * Walks `meters` along `direction` in substeps, and returns where the player ends up.
    *
    * Each substep is taken through `resolveMove`, so it slides along what it cannot cross. Before a
    * substep is committed the segment from the last report to it is tested with `isLegalMove`,
@@ -568,11 +568,11 @@ export class GameplayPredictor {
    * into a trigger is taken, so a path passing a door walks on through it. A door already asked for
    * is not asked for again until a substep has left its trigger.
    */
-  private stepAlong(world: ClientWorld, self: ClientEntity, direction: { dx: number; dz: number }, metres: number): Point {
+  private stepAlong(world: ClientWorld, self: ClientEntity, direction: { dx: number; dz: number }, meters: number): Point {
     const { npcs, bodies } = entityBlockers(this.session.entities.values(), self);
     let position = self.position;
-    const substeps = Math.ceil(metres / MOVE_SUBSTEP);
-    const length = metres / substeps;
+    const substeps = Math.ceil(meters / MOVE_SUBSTEP);
+    const length = meters / substeps;
     for (let index = 0; index < substeps; index += 1) {
       const target = { x: position.x + direction.dx * length, z: position.z + direction.dz * length };
       const step = resolveMove(world.collision, position, target, self.radius, npcs, bodies);

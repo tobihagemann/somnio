@@ -83,7 +83,7 @@ function rewardItem(reward: QuestReward | undefined, role: Role | undefined): st
 }
 
 /**
- * Why the dreamer cannot take on a quest offered them, said beside a greyed-out Take, or `undefined`
+ * Why the dreamer cannot take on a quest offered them, said beside a grayed-out Take, or `undefined`
  * when neither of these holds it back. For a bounty (`bounty`) that is the day's three taken
  * (`bountiesClosed`), else a full log. When both hold, only the cap's line is said, since making
  * room in the log would not lift it.

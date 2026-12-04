@@ -190,13 +190,13 @@ describe('runtime validation the erased types cannot do', () => {
       /characters: exceeds 4 records \(got 5\)/,
     ],
     ['an unknown gait', 'move', { ...move, gait: 'sprint' }, /unknown value "sprint"/],
-    ['a coordinate past the metre cap', 'move', { ...move, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 }, /x: exceeds 10000 metres/],
+    ['a coordinate past the meter cap', 'move', { ...move, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters + 1 }, /x: exceeds 10000 meters/],
     ['a move without its placement revision', 'move', { ...move, placementRevision: undefined }, /placementRevision: expected Int32, got nothing/],
     ['a negative placement revision on a move', 'move', { ...move, placementRevision: -1 }, /placementRevision: expected a non-negative number, got -1/],
     ['a fractional placement revision on a move', 'move', { ...move, placementRevision: 1.5 }, /placementRevision: expected Int32, got fractional 1.5/],
     ['a placement revision past Int32 on a move', 'move', { ...move, placementRevision: 2_147_483_648 }, /placementRevision: Int32 out of range: 2147483648/],
     ['a placement revision of no number on a move', 'move', { ...move, placementRevision: '3' }, /placementRevision: expected Int32, got string/],
-    ['a negative coordinate past the metre cap', 'correction', { x: 0, z: -10_000.5 }, /z: exceeds 10000 metres/],
+    ['a negative coordinate past the meter cap', 'correction', { x: 0, z: -10_000.5 }, /z: exceeds 10000 meters/],
     ['an item id outside the id alphabet on an equip', 'equip', { itemId: 'Sword 1' }, /itemId: expected an id/],
     ['a ring slot, which is no equip slot, on an equip', 'equip', { itemId: 'bracelet-1', slot: 'ring1' }, /slot: unknown value "ring1"/],
     ['a bag place below 0 on a move', 'moveItem', { itemId: 'cap-1', place: -1 }, /place: expected a bag place from 0 to 23, got -1/],
@@ -422,12 +422,12 @@ describe('runtime validation the erased types cannot do', () => {
     ],
     ['loot shared by a string', 'loot', { ...loot, shared: 'yes' }, /shared: expected a bool/],
     ['loot without its contents', 'loot', { lootId: 'loot-1', x: 1, z: 2 }, /contents: expected an object/],
-    ['loot past the metre cap', 'loot', { ...loot, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 }, /x: exceeds 10000 metres/],
+    ['loot past the meter cap', 'loot', { ...loot, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters + 1 }, /x: exceeds 10000 meters/],
     [
-      'loot thrown from past the metre cap',
+      'loot thrown from past the meter cap',
       'loot',
-      { ...loot, from: { x: 0, z: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres - 1 } },
-      /from\.z: exceeds 10000 metres/,
+      { ...loot, from: { x: 0, z: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters - 1 } },
+      /from\.z: exceeds 10000 meters/,
     ],
     ['loot thrown by a malformed entity', 'loot', { ...loot, from: { x: 0, z: 0, entityId: 7 } }, /from\.entityId: expected a string/],
     ['loot thrown from an unknown hand', 'loot', { ...loot, from: { x: 0, z: 0, entityId: 'a', hand: 'head' } }, /from\.hand: unknown value "head"/],
@@ -469,7 +469,7 @@ describe('runtime validation the erased types cannot do', () => {
     ['a telegraph without its caster', 'telegraph', { ...telegraph, casterId: undefined }, /casterId: expected a string, got nothing/],
     ['a telegraph of no size', 'telegraph', { ...telegraph, radius: 0 }, /radius: expected a positive/],
     ['a telegraph with negative time left', 'telegraph', { ...telegraph, seconds: -1 }, /seconds: expected a non-negative number/],
-    ['a telegraph past the metre cap', 'telegraph', { ...telegraph, x: 1e9 }, /x: /],
+    ['a telegraph past the meter cap', 'telegraph', { ...telegraph, x: 1e9 }, /x: /],
     ['an outdoor door id outside the id alphabet', 'sector', { sector: room, outdoorDoorIds: ['Exit'] }, /outdoorDoorIds\[0\]: expected an id/],
     [
       'more outdoor doors than a sector holds doors',
@@ -588,10 +588,10 @@ describe('runtime validation the erased types cannot do', () => {
     ],
     ['a move without where the target went', 'moved', { move: 'push', actorId: 'a', targetId: 'b' }, /targetTo: expected an object/],
     [
-      'a moved point past the metre cap',
+      'a moved point past the meter cap',
       'moved',
-      { move: 'push', actorId: 'a', targetId: 'b', targetTo: { x: 1, z: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 } },
-      /targetTo\.z: exceeds 10000 metres/,
+      { move: 'push', actorId: 'a', targetId: 'b', targetTo: { x: 1, z: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters + 1 } },
+      /targetTo\.z: exceeds 10000 meters/,
     ],
     ['a hold of no one', 'held', { holderId: 'a' }, /targetId: expected a string, got nothing/],
     ['a hold taken that is false', 'held', { targetId: 'b', holderId: 'a', taken: false }, /taken: expected true or nothing/],
@@ -738,10 +738,10 @@ describe('runtime validation the erased types cannot do', () => {
     ['a sensed bearing without its name', 'sensed', { bearings: [{ x: 1, z: 2 }] }, /name: expected a string, got nothing/],
     ['an over-cap sensed name', 'sensed', { bearings: [{ name: overCapId, x: 1, z: 2 }] }, /name: exceeds 64 UTF-8 bytes/],
     [
-      'a sensed bearing past the metre cap',
+      'a sensed bearing past the meter cap',
       'sensed',
-      { bearings: [{ name: 'Mira', x: 1, z: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 }] },
-      /z: exceeds 10000 metres/,
+      { bearings: [{ name: 'Mira', x: 1, z: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters + 1 }] },
+      /z: exceeds 10000 meters/,
     ],
     [
       'more sensed bearings than the cap',
@@ -814,7 +814,7 @@ describe('runtime validation the erased types cannot do', () => {
     ['an unknown speech kind on a serverSay', 'serverSay', { ...say, kind: 'sing' }, /unknown value "sing"/],
     ['a clarity below 0', 'serverSay', { ...say, clarity: -0.1 }, /clarity: expected a number from 0 to 1, got -0.1/],
     ['a clarity above 1', 'serverSay', { ...say, clarity: 1.5 }, /clarity: expected a number from 0 to 1, got 1.5/],
-    ['a voice past the metre cap', 'serverSay', { ...say, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres + 1 }, /x: exceeds 10000 metres/],
+    ['a voice past the meter cap', 'serverSay', { ...say, x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters + 1 }, /x: exceeds 10000 meters/],
   ])('rejects %s', (_case, tag, payload, expected) => {
     expect(() => decodeSomnioMessage(frame(tag, payload))).toThrow(expected);
   });
@@ -832,7 +832,7 @@ describe('runtime validation the erased types cannot do', () => {
     expect(() =>
       decodeSomnioMessage(frame('enterSpace', { spaceId: atCapSectorName, selfId: 'a', people: 'vigils', worldSeconds: 0, placementRevision: 0 })),
     ).not.toThrow();
-    expect(() => decodeSomnioMessage(frame('move', { ...move, x: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('move', { ...move, x: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters }))).not.toThrow();
     expect(() => decodeSomnioMessage(frame('move', { ...move, placementRevision: 0 }))).not.toThrow();
     expect(() => decodeSomnioMessage(frame('move', { ...move, placementRevision: 2_147_483_647 }))).not.toThrow();
     expect(() => decodeSomnioMessage(frame('posture', { entityId: 'a', posture: { pose: 'seated', seat }, entry: 7, placementRevision: 0 }))).not.toThrow();
@@ -1190,17 +1190,17 @@ describe('protocol constants', () => {
   });
 
   it('pins the world caps', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres).toBe(10_000);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMetres).toBe(512);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters).toBe(10_000);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMeters).toBe(512);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorPlacements).toBe(4096);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorBlockers).toBe(4096);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorDoors).toBe(4096);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorFixtures).toBe(4096);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorGroundMarks).toBe(512);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorGroundPoints).toBe(8192);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.markFeatherMetres).toBe(0.6);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.markEdgeNoiseMetres).toBe(0.375);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres).toBe(10);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.markFeatherMeters).toBe(0.6);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.markEdgeNoiseMeters).toBe(0.375);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxRaiseHealers).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems).toBe(24);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces).toBe(2);

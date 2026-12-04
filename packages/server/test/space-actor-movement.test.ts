@@ -6,7 +6,7 @@ import {
   OUTDOOR_SPACE_ID,
   SOMNIO_CONSTANTS,
   buildSpaceCollision,
-  gaitMetresPerSecond,
+  gaitMetersPerSecond,
   isLegalMove,
   monsterKind,
   resolveMove,
@@ -200,7 +200,7 @@ describe('SpaceActor.handleMove', () => {
   });
 
   describe('against the step height', () => {
-    // The hall's porch is a metre up, with its stair run on the east side at z 10.04 to 11.76.
+    // The hall's porch is a meter up, with its stair run on the east side at z 10.04 to 11.76.
     const hall = { placements: [{ id: 'hall-1', modelId: 'hall', x: 10, z: 10, yaw: 0, elevation: 0 }] };
 
     it('rejects a move from the ground onto the porch', async () => {
@@ -279,7 +279,7 @@ describe('SpaceActor.handleMove', () => {
 
 /**
  * A walk or a jog spends a credit of seconds at its gait's speed. The credit refills at 1.25 s a
- * second whatever gait is reported and holds 7.5 s, what the allowance covers at a walk. Metres
+ * second whatever gait is reported and holds 7.5 s, what the allowance covers at a walk. Meters
  * past it were run.
  */
 describe('SpaceActor.handleMove against the reported gait', () => {
@@ -398,8 +398,8 @@ describe('SpaceActor.handleMove against the reported gait', () => {
   it('charges nothing for an honest bunch that turns from a jog to a walk', () => {
     const { clock, space, mover, balanceNow } = walker(100);
     let x = 2;
-    const report = (gait: Gait, metres: number) => {
-      x += metres;
+    const report = (gait: Gait, meters: number) => {
+      x += meters;
       space.handleMove(move(x, 10, 90, gait), mover.entityId);
     };
     for (let onTime = 0; onTime < 100; onTime += 1) {
@@ -576,7 +576,7 @@ describe('SpaceActor.handleMove against the reported gait', () => {
   });
 
   /**
-   * A leap reported as a run holds recovery at the running pace for as long as its metres take at
+   * A leap reported as a run holds recovery at the running pace for as long as its meters take at
    * the leap's 6 m a second, not at a run's 3: by its last report, held only for the window after it.
    */
   it("holds recovery for Lunge's leap reported as a run only as long as the leap takes", () => {
@@ -615,21 +615,21 @@ describe('SpaceActor.handleMove against the reported gait', () => {
   });
 
   /**
-   * Reports however seldom hold recovery at their gait for as long as their metres take at it, and
+   * Reports however seldom hold recovery at their gait for as long as their meters take at it, and
    * a slower gait's report beside them cannot cut that short. Over 4 s of 50 ms steps, standing
    * would recover 48.
    */
   it.each([
     // Jogging recovers 4.8 a second; the step that ends each second's hold recovers standing.
-    { schedule: 'a jog of 2 m once a second', balance: 50, reports: [{ atMs: 0, gait: 'jog', metres: 2 }], recovered: 20 },
+    { schedule: 'a jog of 2 m once a second', balance: 50, reports: [{ atMs: 0, gait: 'jog', meters: 2 }], recovered: 20 },
     // Moving while winded recovers nothing; the step that ends each second's hold recovers standing.
-    { schedule: 'a winded walk of 1 m once a second', balance: 5, reports: [{ atMs: 0, gait: 'walk', metres: 1 }], recovered: 2 },
+    { schedule: 'a winded walk of 1 m once a second', balance: 5, reports: [{ atMs: 0, gait: 'walk', meters: 1 }], recovered: 2 },
     {
       schedule: 'a jog of 0.2 m with a 1 µm walk after it every 100 ms',
       balance: 50,
       reports: Array.from({ length: 10 }, (_, report) => [
-        { atMs: 100 * report, gait: 'jog' as const, metres: 0.2 },
-        { atMs: 100 * report + 1, gait: 'walk' as const, metres: 0.000_001 },
+        { atMs: 100 * report, gait: 'jog' as const, meters: 0.2 },
+        { atMs: 100 * report + 1, gait: 'walk' as const, meters: 0.000_001 },
       ]).flat(),
       recovered: 19,
     },
@@ -641,9 +641,9 @@ describe('SpaceActor.handleMove against the reported gait', () => {
       for (let step = 1; step <= 20; step += 1) {
         const stepAt = 1000 * second + 50 * step;
         for (; next < reports.length && 1000 * second + reports[next]!.atMs < stepAt; next += 1) {
-          const { atMs, gait, metres } = reports[next]!;
+          const { atMs, gait, meters } = reports[next]!;
           clock.ms = 1000 * second + atMs;
-          x += metres;
+          x += meters;
           space.handleMove(move(x, 10, 90, gait), mover.entityId);
         }
         clock.ms = stepAt;
@@ -677,7 +677,7 @@ describe('a corner slide reported by an honest client', () => {
     const heading = Math.SQRT1_2;
     for (let elapsed = 0; elapsed < 2000; elapsed += frameMs) {
       clock.ms += frameMs;
-      for (let remaining = (gaitMetresPerSecond(gait) * frameMs) / 1000; remaining > 1e-9; remaining -= MOVE_SUBSTEP) {
+      for (let remaining = (gaitMetersPerSecond(gait) * frameMs) / 1000; remaining > 1e-9; remaining -= MOVE_SUBSTEP) {
         const length = Math.min(MOVE_SUBSTEP, remaining);
         const next = resolveMove(collision, position, { x: position.x + heading * length, z: position.z - heading * length }, RADIUS, [], []).position;
         if (!isLegalMove(collision, lastReport, next, RADIUS, [])) report();

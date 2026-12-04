@@ -129,17 +129,17 @@ export function makeMonsterSpawn(at: Point, size = 0, maxAlive = 1): MonsterSpaw
   return { id: 'spawn-1', kind: 'ghost', ...at, width: size, depth: size, maxAlive, eliteChance: 0 };
 }
 
-/** A spawn whose area, where its monsters wander and walk back into, is a square of side `2 * half` centred on `at`. */
+/** A spawn whose area, where its monsters wander and walk back into, is a square of side `2 * half` centered on `at`. */
 export function makeMonsterGround(at: Point, half: number, maxAlive = 1): MonsterSpawn {
   return { id: 'spawn-1', kind: 'ghost', x: at.x - half, z: at.z - half, width: 2 * half, depth: 2 * half, maxAlive, eliteChance: 0 };
 }
 
 /**
- * A source whose every draw lands placement on the centre of a `makeMonsterGround` area of the
+ * A source whose every draw lands placement on the center of a `makeMonsterGround` area of the
  * same `half`, so its monster spawns exactly on `at`. Every later roll is near 0, so every strike
  * and swing hits.
  */
-export function landsAtCentre(half: number): RandomSource {
+export function landsAtCenter(half: number): RandomSource {
   return { nextUInt32: () => Math.round(half * 100) };
 }
 

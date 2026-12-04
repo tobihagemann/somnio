@@ -5,8 +5,8 @@ import { NO_SET_BONUSES, SET_BONUSES, setBonusesOf, setPieces, shownSetPieces } 
 import type { SetStep } from '../src/sets.ts';
 import { common } from './support/items.ts';
 
-/** Every slot an armour or jewellery piece is worn in, with a base worn there. */
-const ARMOUR_SLOTS: readonly [EquipSlot, WardrobeBaseId][] = [
+/** Every slot an armor or jewelry piece is worn in, with a base worn there. */
+const ARMOR_SLOTS: readonly [EquipSlot, WardrobeBaseId][] = [
   ['head', 'cap'],
   ['shoulders', 'shoulders'],
   ['chest', 'tunic'],
@@ -20,11 +20,11 @@ const ARMOUR_SLOTS: readonly [EquipSlot, WardrobeBaseId][] = [
 
 const piece = (baseId: WardrobeBaseId, line: Role): Item => ({ baseId, tier: 3, rarity: 'epic', affixes: [], line });
 
-/** The first `count` armour and jewellery slots wearing a piece of the line's set, and the hands holding neutral items. */
+/** The first `count` armor and jewelry slots wearing a piece of the line's set, and the hands holding neutral items. */
 const wearing = (count: number, line: Role): Equipment => ({
   mainHand: common('sword'),
   offHand: common('wand'),
-  ...Object.fromEntries(ARMOUR_SLOTS.slice(0, count).map(([slot, baseId]) => [slot, piece(baseId, line)])),
+  ...Object.fromEntries(ARMOR_SLOTS.slice(0, count).map(([slot, baseId]) => [slot, piece(baseId, line)])),
 });
 
 describe('setPieces', () => {
@@ -39,7 +39,7 @@ describe('setPieces', () => {
     expect(setPieces({ ...wearing(0, 'healer'), head: common('cap'), feet: common('boots') }, undefined)).toBe(0);
   });
 
-  it('counts a piece in every armour and jewellery slot', () => {
+  it('counts a piece in every armor and jewelry slot', () => {
     expect(setPieces(wearing(9, 'fighter'), 'fighter')).toBe(9);
   });
 });

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { SUN_SHADOW } from '@/scene/dayNightSun';
-import { SunSnapshots, nextCapture, outrunsSnapshots, snapshotCentre, snapshotTimes } from '@/scene/sunSnapshots';
+import { SunSnapshots, nextCapture, outrunsSnapshots, snapshotCenter, snapshotTimes } from '@/scene/sunSnapshots';
 import type { SnapshotKey } from '@/scene/sunSnapshots';
 import { recordingRenderer } from './helpers/recordingRenderer';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
@@ -10,10 +10,10 @@ const UP = new THREE.Vector3(0, 1, 0);
 const MORNING = new THREE.Vector3(1, 1, 0).normalize();
 const LATER = new THREE.Vector3(1, 1.01, 0).normalize();
 const EVEN_LATER = new THREE.Vector3(1, 1.02, 0).normalize();
-const CENTRE = new THREE.Vector3();
+const CENTER = new THREE.Vector3();
 
-function key(direction: THREE.Vector3, centre = CENTRE, version = 0): SnapshotKey {
-  return { direction, centre, version };
+function key(direction: THREE.Vector3, center = CENTER, version = 0): SnapshotKey {
+  return { direction, center, version };
 }
 
 /** The mask of a camera that draws exactly `layers`. */
@@ -66,9 +66,9 @@ describe('the sun snapshots', () => {
     expect(snapshotTimes(120)).toEqual({ earlier: 96, later: 192, fade: 0.25 });
   });
 
-  it('centres the box on the whole step nearest the focus on every axis', () => {
-    expect(snapshotCentre(new THREE.Vector3(6.5, 1.9, -9.9), new THREE.Vector3()).toArray()).toEqual([8, 0, -8]);
-    expect(snapshotCentre(new THREE.Vector3(1.9, 2.1, 10.1), new THREE.Vector3()).toArray()).toEqual([0, 4, 12]);
+  it('centers the box on the whole step nearest the focus on every axis', () => {
+    expect(snapshotCenter(new THREE.Vector3(6.5, 1.9, -9.9), new THREE.Vector3()).toArray()).toEqual([8, 0, -8]);
+    expect(snapshotCenter(new THREE.Vector3(1.9, 2.1, 10.1), new THREE.Vector3()).toArray()).toEqual([0, 4, 12]);
   });
 
   it('captures nothing while the snapshots held are the ones wanted, as at night when the moon stands still', () => {
@@ -80,29 +80,29 @@ describe('the sun snapshots', () => {
   });
 
   it('turns the later snapshot into the earlier at its tick even when the static casters changed since, and captures it again', () => {
-    expect(nextCapture([key(MORNING, CENTRE, 5), key(LATER, CENTRE, 5)], [key(LATER, CENTRE, 6), key(EVEN_LATER, CENTRE, 6)])).toEqual({
+    expect(nextCapture([key(MORNING, CENTER, 5), key(LATER, CENTER, 5)], [key(LATER, CENTER, 6), key(EVEN_LATER, CENTER, 6)])).toEqual({
       swap: true,
       capture: 0,
     });
   });
 
   it('never swaps two snapshots taken from the same place, as at night, when only the static casters changed', () => {
-    expect(nextCapture([key(UP, CENTRE, 1), key(UP, CENTRE, 1)], [key(UP, CENTRE, 2), key(UP, CENTRE, 2)])).toEqual({ swap: false, capture: 0 });
+    expect(nextCapture([key(UP, CENTER, 1), key(UP, CENTER, 1)], [key(UP, CENTER, 2), key(UP, CENTER, 2)])).toEqual({ swap: false, capture: 0 });
   });
 
   it('captures one snapshot at a time when both are stale, the earlier first', () => {
     const moved = new THREE.Vector3(4, 0, 0);
     expect(nextCapture([key(MORNING), key(LATER)], [key(MORNING, moved), key(LATER, moved)])).toEqual({ swap: false, capture: 0 });
     expect(nextCapture([key(MORNING, moved), key(LATER)], [key(MORNING, moved), key(LATER, moved)])).toEqual({ swap: false, capture: 1 });
-    expect(nextCapture([key(MORNING), key(LATER)], [key(MORNING, CENTRE, 1), key(LATER, CENTRE, 1)])).toEqual({ swap: false, capture: 0 });
+    expect(nextCapture([key(MORNING), key(LATER)], [key(MORNING, CENTER, 1), key(LATER, CENTER, 1)])).toEqual({ swap: false, capture: 0 });
   });
 
   it('captures first the stale snapshot whose static casters are older, so the two take turns', () => {
-    expect(nextCapture([key(MORNING, CENTRE, 5), key(LATER, CENTRE, 3)], [key(MORNING, CENTRE, 6), key(LATER, CENTRE, 6)])).toEqual({
+    expect(nextCapture([key(MORNING, CENTER, 5), key(LATER, CENTER, 3)], [key(MORNING, CENTER, 6), key(LATER, CENTER, 6)])).toEqual({
       swap: false,
       capture: 1,
     });
-    expect(nextCapture([key(MORNING, CENTRE, 5), undefined], [key(MORNING, CENTRE, 6), key(LATER, CENTRE, 6)])).toEqual({ swap: false, capture: 1 });
+    expect(nextCapture([key(MORNING, CENTER, 5), undefined], [key(MORNING, CENTER, 6), key(LATER, CENTER, 6)])).toEqual({ swap: false, capture: 1 });
   });
 
   it('draws only the moving casters and its own merge caster into each sun’s map', () => {
@@ -114,7 +114,7 @@ describe('the sun snapshots', () => {
     const { snapshots, scene, renderer } = staged();
     const held = new THREE.WebGLRenderTarget(1, 1);
     renderer.setRenderTarget(held);
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     const [first, second] = shown(snapshots);
 
     snapshots.capture(renderer, scene);
@@ -142,11 +142,11 @@ describe('the sun snapshots', () => {
 
   it('hands the later snapshot to the first sun at its tick, and captures the next into the map it gave up', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     settle(snapshots, scene, renderer);
     const [first, second] = shown(snapshots);
 
-    snapshots.want(LATER, EVEN_LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(LATER, EVEN_LATER, CENTER, 0, 1, new THREE.Color());
     snapshots.capture(renderer, scene);
     expect(shown(snapshots)).toEqual([second, first]);
     expect(from(snapshots.suns[0])).toEqual(expect.objectContaining({ x: expect.closeTo(LATER.x, 9), y: expect.closeTo(LATER.y, 9) }));
@@ -159,7 +159,7 @@ describe('the sun snapshots', () => {
 
   it('finishes a capture begun before the static casters changed, and captures them again behind it', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
 
     snapshots.capture(renderer, scene);
     snapshots.markDirty();
@@ -173,7 +173,7 @@ describe('the sun snapshots', () => {
 
   it('keeps both snapshots coming while the static casters change every frame, as while a sector builds', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     settle(snapshots, scene, renderer);
     const settled = renderer.renders.length;
 
@@ -188,7 +188,7 @@ describe('the sun snapshots', () => {
 
   it('captures both snapshots whole at once after a change no frame may show, as a revealed space', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     settle(snapshots, scene, renderer);
 
     snapshots.markDirty(true);
@@ -203,7 +203,7 @@ describe('the sun snapshots', () => {
 
   it('drops a first half waiting when it captures whole, so the casters before the change never show', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     snapshots.capture(renderer, scene);
 
     snapshots.markDirty(true);
@@ -214,7 +214,7 @@ describe('the sun snapshots', () => {
 
   it('captures both snapshots whole again once a lost context is restored, since it lost their depth', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(UP, UP, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(UP, UP, CENTER, 0, 1, new THREE.Color());
     settle(snapshots, scene, renderer);
 
     renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
@@ -225,17 +225,17 @@ describe('the sun snapshots', () => {
 
   it('lights the first sun alone and captures its snapshot whole each frame while it follows the clock', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.follow(MORNING, CENTRE, 2, new THREE.Color());
+    snapshots.follow(MORNING, CENTER, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
 
     snapshots.capture(renderer, scene);
     expect(renderer.renders.map((render) => render.shadows[0]!.layers)).toEqual([mask(4, 9)]);
     expect(merged(snapshots)[0]).toBe(true);
-    snapshots.follow(LATER, CENTRE, 2, new THREE.Color());
+    snapshots.follow(LATER, CENTER, 2, new THREE.Color());
     snapshots.capture(renderer, scene);
     expect(renderer.renders).toHaveLength(2);
 
-    snapshots.want(LATER, EVEN_LATER, CENTRE, 0.5, 2, new THREE.Color());
+    snapshots.want(LATER, EVEN_LATER, CENTER, 0.5, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
     snapshots.capture(renderer, scene);
     snapshots.capture(renderer, scene);
@@ -245,12 +245,12 @@ describe('the sun snapshots', () => {
 
   it('keeps the light off a sun whose snapshot was taken from elsewhere, as after a long hide, until it is captured again', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0.5, 2, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0.5, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
-    snapshots.follow(UP, CENTRE, 2, new THREE.Color());
+    snapshots.follow(UP, CENTER, 2, new THREE.Color());
     snapshots.capture(renderer, scene);
 
-    snapshots.want(LATER, EVEN_LATER, CENTRE, 0.5, 2, new THREE.Color());
+    snapshots.want(LATER, EVEN_LATER, CENTER, 0.5, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
     snapshots.capture(renderer, scene);
     snapshots.capture(renderer, scene);
@@ -260,9 +260,9 @@ describe('the sun snapshots', () => {
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1, 1]);
   });
 
-  it('starts a capture over when the box re-centres again before its second half', () => {
+  it('starts a capture over when the box re-centers again before its second half', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0.5, 2, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0.5, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
 
     snapshots.want(MORNING, LATER, new THREE.Vector3(4, 0, 0), 0.5, 2, new THREE.Color());
@@ -286,16 +286,16 @@ describe('the sun snapshots', () => {
     expect(outrunsSnapshots(96, 4)).toBe(true);
   });
 
-  it('lets go a second snapshot whose static casters or centre changed when it follows', () => {
+  it('lets go a second snapshot whose static casters or center changed when it follows', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(UP, UP, CENTRE, 0, 2, new THREE.Color());
+    snapshots.want(UP, UP, CENTER, 0, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
     snapshots.markDirty();
-    snapshots.follow(UP, CENTRE, 2, new THREE.Color());
+    snapshots.follow(UP, CENTER, 2, new THREE.Color());
     expect(merged(snapshots)).toEqual([true, false]);
 
     const moved = staged();
-    moved.snapshots.want(UP, UP, CENTRE, 0, 2, new THREE.Color());
+    moved.snapshots.want(UP, UP, CENTER, 0, 2, new THREE.Color());
     settle(moved.snapshots, moved.scene, moved.renderer);
     moved.snapshots.follow(UP, new THREE.Vector3(4, 0, 0), 2, new THREE.Color());
     expect(merged(moved.snapshots)).toEqual([true, false]);
@@ -303,12 +303,12 @@ describe('the sun snapshots', () => {
 
   it('captures nothing while it follows a direction that has not moved, as at night, and keeps the second snapshot', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(UP, UP, CENTRE, 0, 2, new THREE.Color());
+    snapshots.want(UP, UP, CENTER, 0, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
 
-    snapshots.follow(UP, CENTRE, 2, new THREE.Color());
+    snapshots.follow(UP, CENTER, 2, new THREE.Color());
     snapshots.capture(renderer, scene);
-    snapshots.want(UP, UP, CENTRE, 0, 2, new THREE.Color());
+    snapshots.want(UP, UP, CENTER, 0, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
     expect(renderer.renders).toHaveLength(4);
     expect(merged(snapshots)).toEqual([true, true]);
@@ -317,15 +317,15 @@ describe('the sun snapshots', () => {
   it('listens for a restored context once, however many frames it captures', () => {
     const { snapshots, scene, renderer } = staged();
     const listen = vi.spyOn(renderer.domElement, 'addEventListener');
-    snapshots.want(MORNING, LATER, CENTRE, 0, 1, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     settle(snapshots, scene, renderer);
 
     expect(listen.mock.calls.filter(([type]) => type === 'webglcontextrestored')).toHaveLength(1);
   });
 
-  it('keeps sharing the light while the box re-centres, since a snapshot taken round another centre shows the same shadows', () => {
+  it('keeps sharing the light while the box re-centers, since a snapshot taken round another center shows the same shadows', () => {
     const { snapshots, scene, renderer } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0.5, 2, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0.5, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
 
     const moved = new THREE.Vector3(4, 0, 0);
@@ -338,7 +338,7 @@ describe('the sun snapshots', () => {
 
   it('shares the sun between its two lights by how far the fade has gone', () => {
     const { snapshots } = staged();
-    snapshots.want(MORNING, LATER, CENTRE, 0.25, 2, new THREE.Color());
+    snapshots.want(MORNING, LATER, CENTER, 0.25, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1.5, 0.5]);
   });
 });

@@ -254,7 +254,7 @@ describe('Lunge', () => {
   const LUNGE_FROM: Point = { x: GHOST_AT.x, z: CONTACT.z - ABILITIES.lunge.range };
 
   /**
-   * Reports a straight line from where the dreamer stands to `to` at `metresPerSecond`, every 100 ms,
+   * Reports a straight line from where the dreamer stands to `to` at `metersPerSecond`, every 100 ms,
    * as their client does, at the placement revision their client last applied.
    */
   function travel(
@@ -262,13 +262,13 @@ describe('Lunge', () => {
     clock: { ms: number },
     entityId: string,
     to: Point,
-    metresPerSecond: number,
+    metersPerSecond: number,
     gait: 'run' | 'jog',
     placementRevision = 0,
   ): void {
     const from = characterOf(space, entityId).position;
     const length = distance(from, to);
-    const reports = Math.ceil(length / ((metresPerSecond * STEP_MS) / 1000));
+    const reports = Math.ceil(length / ((metersPerSecond * STEP_MS) / 1000));
     for (let index = 1; index <= reports; index += 1) {
       clock.ms += STEP_MS;
       const along = index / reports;
@@ -284,7 +284,7 @@ describe('Lunge', () => {
   function lungeAtGhost(space: SpaceActor, clock: { ms: number }, entityId: string, placementRevision = 0): void {
     space.handleTarget(GHOST, entityId);
     space.handleUseAbility('lunge', entityId);
-    travel(space, clock, entityId, CONTACT, ABILITIES.lunge.does.metresPerSecond, 'jog', placementRevision);
+    travel(space, clock, entityId, CONTACT, ABILITIES.lunge.does.metersPerSecond, 'jog', placementRevision);
   }
 
   it('leaps right after a sustained run with no correction', async () => {
@@ -368,7 +368,7 @@ describe('an ability at its third rank', () => {
   });
 });
 
-describe("the Fighters' set", () => {
+describe("the Fighters' Set", () => {
   it.each([
     // A landed cudgel swing's 11 at Cleave's first rank, 6.6, taken whole as 7 of the Ghost's 60.
     ['no set', undefined, 0.88],

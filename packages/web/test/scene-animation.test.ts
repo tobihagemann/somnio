@@ -187,7 +187,7 @@ function anchored(anchors: readonly (readonly [number, number])[], hour: number)
   return from + ((to - from) * (hour - fromHour)) / (toHour - fromHour);
 }
 
-/** An sRGB hex colour as three.js reads it into its linear working space. */
+/** An sRGB hex color as three.js reads it into its linear working space. */
 function linear(hex: number): { r: number; g: number; b: number } {
   const { r, g, b } = new THREE.Color(hex);
   return { r, g, b };
@@ -205,7 +205,7 @@ describe('outdoor light', () => {
     ['night', [0, 3, 20.5, 23.99], 0xa9bcff, 0x5a70b0, 0x2c2c3c, 0x1b2233],
     ['dawn', [7], 0xffa860, 0xffc9a0, 0x5a4636, 0x6b5a58],
     ['dusk', [19], 0xffa860, 0xffc9a0, 0x5a4636, 0x6b5a58],
-  ])('holds the %s colours at their anchor hours', (_name, hours, sunColor, sky, ground, backdrop) => {
+  ])('holds the %s colors at their anchor hours', (_name, hours, sunColor, sky, ground, backdrop) => {
     for (const hour of hours) {
       const state = sunState(hour, undefined);
       expectColor(state.sunColor, linear(sunColor));
@@ -224,7 +224,7 @@ describe('outdoor light', () => {
     }
   });
 
-  it('mixes the colours in linear space between anchors', () => {
+  it('mixes the colors in linear space between anchors', () => {
     const noon = linear(0xdce9ff);
     const dusk = linear(0xffc9a0);
     expectColor(sunState(18.5, undefined).skyColor, { r: (noon.r + dusk.r) / 2, g: (noon.g + dusk.g) / 2, b: (noon.b + dusk.b) / 2 });

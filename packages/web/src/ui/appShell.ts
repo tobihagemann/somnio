@@ -71,7 +71,7 @@ export interface AppShellOptions {
   capabilities?: { hasWebGL: boolean };
   /**
    * Skips creating the `WebGLRenderer` and starting the frame loop, while still installing the host
-   * handlers. That split is what lets the browser-specific behaviour — Esc routing, visibility loss,
+   * handlers. That split is what lets the browser-specific behavior — Esc routing, visibility loss,
    * the resize invariant — be driven headlessly, where no WebGL context can be created at all.
    */
   startRendering?: boolean;

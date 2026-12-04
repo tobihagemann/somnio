@@ -91,7 +91,7 @@ import {
   equipItem,
   fallenLanding,
   gaitAllowed,
-  gaitMetresPerSecond,
+  gaitMetersPerSecond,
   grantItem,
   handAllows,
   heading,
@@ -119,7 +119,7 @@ import {
   nightmareHealth,
   moveItem,
   moveRefusal,
-  neighbourSectors,
+  neighborSectors,
   newItemId,
   nextLastSeen,
   npcBodies,
@@ -261,16 +261,16 @@ interface PlayerSlot {
   gait: Gait;
   /** The sector the player stands in, which decides what they are sent. */
   sector: string;
-  /** The metres the player may still move, as of `allowanceAt`. */
+  /** The meters the player may still move, as of `allowanceAt`. */
   allowance: number;
   allowanceAt: number;
-  /** The seconds the player may still walk or jog, as of `paceCreditAt`; metres past it are charged as running. */
+  /** The seconds the player may still walk or jog, as of `paceCreditAt`; meters past it are charged as running. */
   paceCredit: number;
   paceCreditAt: number;
-  /** Until when recovery reads the player at each gait, as `holdMotion` holds it, and as `payPace` holds a run for metres charged as running. */
+  /** Until when recovery reads the player at each gait, as `holdMotion` holds it, and as `payPace` holds a run for meters charged as running. */
   movingUntil: Record<Gait, number>;
-  /** The metres of a leap still to come, which take the leap's time whatever gait the client reports them at. */
-  leap: { metres: number; metresPerSecond: number };
+  /** The meters of a leap still to come, which take the leap's time whatever gait the client reports them at. */
+  leap: { meters: number; metersPerSecond: number };
   rejectionLog: LogThrottle;
   /**
    * What recovery and the running drain have not yet moved into `character.energy`, which holds
@@ -345,7 +345,7 @@ interface HeldEffect {
   shield: number | undefined;
 }
 
-/** An ability being channelled: whom it lands on, at what rank, and when. */
+/** An ability being channeled: whom it lands on, at what rank, and when. */
 interface Channel {
   abilityId: AbilityId;
   recipientId: string;
@@ -451,7 +451,7 @@ interface MonsterRuntime {
   homeBest: number;
   homeBestAt: number;
   /**
-   * When it last came `HOME_PROGRESS_METRES` nearer home on the current return, or set out on it:
+   * When it last came `HOME_PROGRESS_METERS` nearer home on the current return, or set out on it:
    * what `STUCK_RETURN_SECONDS` counts from. A new home leaves it be, so no number of them puts off
    * the leaving of one walled off from home.
    */
@@ -478,7 +478,7 @@ type MonsterGait = Extract<Gait, 'walk' | 'run'>;
 /**
  * What a nightmare is about. At `rest` it stands, noticing. On a `wander` it walks at its stroll
  * speed to a point of its area, noticing. On a `follow` it is aware of a leader that set off, still until
- * `from` and then following it, and `alerted` once it has stirred its own neighbours. In a `fight`
+ * `from` and then following it, and `alerted` once it has stirred its own neighbors. In a `fight`
  * it chases, leashed to `from`, where the fight began, unless confined. On a `return` it walks back
  * to its `home`, `evading` everything after a give-up until stalled outside its area, and nothing
  * after a lead it lost.
@@ -499,7 +499,7 @@ interface Boss {
    */
   givesUpAt: number | undefined;
   /** The wail telegraphed, by its telegraph's id: round where the boss stood as it began, striking at `endsAt`. */
-  wail: { id: string; centre: Point; endsAt: number } | undefined;
+  wail: { id: string; center: Point; endsAt: number } | undefined;
   /** When it may next wail; armed afresh with `callReadyAt` as each fight begins. */
   wailReadyAt: number;
   callReadyAt: number;
@@ -565,11 +565,11 @@ interface MonsterSpawnTimer {
   spawnAt: number;
 }
 
-/** A yell's way into another space, through one door: it comes out at `source` already `baseMetres` along. */
+/** A yell's way into another space, through one door: it comes out at `source` already `baseMeters` along. */
 export interface DoorVoice {
   spaceId: string;
   source: Point;
-  baseMetres: number;
+  baseMeters: number;
 }
 
 /** A yell spoken near doors, for the router to carry into the spaces beyond them. */
@@ -598,7 +598,7 @@ export interface PlayerTransient {
   swingSeconds: number;
   mendSeconds: number;
   runningSeconds: number;
-  /** Metres. */
+  /** Meters. */
   allowance: number;
   /** Seconds. */
   paceCredit: number;
@@ -631,8 +631,8 @@ const DEFAULT_GAIT: Gait = 'jog';
  * spare, and holds `MOVE_ALLOWANCE_SECONDS` of it: the reports a stalled connection held back arrive
  * together, and a client that never outran its gait is not to be corrected for them.
  */
-const ALLOWANCE_METRES_PER_SECOND = gaitMetresPerSecond('run') * 1.25;
-const ALLOWANCE_CAP_METRES = ALLOWANCE_METRES_PER_SECOND * MOVE_ALLOWANCE_SECONDS;
+const ALLOWANCE_METERS_PER_SECOND = gaitMetersPerSecond('run') * 1.25;
+const ALLOWANCE_CAP_METERS = ALLOWANCE_METERS_PER_SECOND * MOVE_ALLOWANCE_SECONDS;
 /**
  * The seconds a player may still walk or jog accrue with the allowance's quarter to spare,
  * whatever gait is reported, so no report buys credit faster than another. Each walked or jogged
@@ -644,7 +644,7 @@ const PACE_CREDIT_SECONDS_PER_SECOND = 1.25;
  * reports a stall bunched are never charged where the allowance accepts them. A Lunge can lift the
  * credit past it (`handleUseAbility`).
  */
-const PACE_CREDIT_CAP_SECONDS = ALLOWANCE_CAP_METRES / gaitMetresPerSecond('walk');
+const PACE_CREDIT_CAP_SECONDS = ALLOWANCE_CAP_METERS / gaitMetersPerSecond('walk');
 /** How far a move's cost may pass the pace credit uncharged, so a bunch of exactly the cap summed in floating point is not charged an ulp. */
 const PACE_CREDIT_TOLERANCE_SECONDS = 1e-6;
 
@@ -658,7 +658,7 @@ export const NO_TRANSIENT: PlayerTransient = {
   swingSeconds: 0,
   mendSeconds: 0,
   runningSeconds: 0,
-  allowance: ALLOWANCE_CAP_METRES,
+  allowance: ALLOWANCE_CAP_METERS,
   paceCredit: PACE_CREDIT_CAP_SECONDS,
   awaySeconds: 0,
   sheathed: false,
@@ -680,7 +680,7 @@ export function settledAfterSeconds(transient: PlayerTransient): number {
     transient.runningSeconds,
     ...transient.effects.map((held) => held.seconds),
     ...transient.cooldowns.map((cooldown) => cooldown.seconds),
-    (ALLOWANCE_CAP_METRES - transient.allowance) / ALLOWANCE_METRES_PER_SECOND,
+    (ALLOWANCE_CAP_METERS - transient.allowance) / ALLOWANCE_METERS_PER_SECOND,
     (PACE_CREDIT_CAP_SECONDS - transient.paceCredit) / PACE_CREDIT_SECONDS_PER_SECOND,
   );
 }
@@ -692,14 +692,14 @@ const PLACEMENT_ATTEMPTS = 64;
  * back only after it is driven off, not after every restart.
  */
 const FIRST_FILL_SECONDS = 60;
-/** The nearest a minion is called up to its boss, centre to centre. */
-const MINION_NEAREST_METRES = 1;
+/** The nearest a minion is called up to its boss, center to center. */
+const MINION_NEAREST_METERS = 1;
 /**
  * How far out from a home with a body on it a returning nightmare looks for another (`rehome`), in
- * rings `REHOME_RING_METRES` apart of `REHOME_RING_POINTS` points each.
+ * rings `REHOME_RING_METERS` apart of `REHOME_RING_POINTS` points each.
  */
-const REHOME_METRES = 3;
-const REHOME_RING_METRES = 0.25;
+const REHOME_METERS = 3;
+const REHOME_RING_METERS = 0.25;
 const REHOME_RING_POINTS = 16;
 /**
  * How long after an accepted move a dreamer still counts as moving. Reports come ten times a
@@ -708,15 +708,15 @@ const REHOME_RING_POINTS = 16;
  */
 const MOVING_WINDOW_MS = 250;
 /**
- * A nightmare walking home that has come no `HOME_PROGRESS_METRES` nearer for this long stops
+ * A nightmare walking home that has come no `HOME_PROGRESS_METERS` nearer for this long stops
  * steering and tries only the straight step home, as when a body lies on its home or bodies wall
  * it off. Its way home is then blocked: inside its area it rests where it stands once whole, and
  * outside it stops evading, and takes another home when a body is on its own.
  */
 const HOME_PROGRESS_SECONDS = 1;
-const HOME_PROGRESS_METRES = 0.01;
+const HOME_PROGRESS_METERS = 0.01;
 /**
- * A nightmare outside its area that has come no `HOME_PROGRESS_METRES` nearer for this long is walled
+ * A nightmare outside its area that has come no `HOME_PROGRESS_METERS` nearer for this long is walled
  * off from home, behind a wall it chased round, and leaves the space, freeing its spawn's slot.
  */
 const STUCK_RETURN_SECONDS = 10;
@@ -987,7 +987,7 @@ function healthOf(entity: PlayerSlot | MonsterRuntime): [current: number, max: n
 /**
  * One space's runtime: its player set, NPCs and monsters, and the broadcast stream that funnels
  * every peer-visible mutation through outboxes. A player is sent their own sector and its
- * neighbours, and the entities standing in them. Speech alone ignores sectors: each listener hears
+ * neighbors, and the entities standing in them. Speech alone ignores sectors: each listener hears
  * a line by their distance from it. Every method is synchronous, so Node's
  * run-to-completion supplies the isolation the name implies; persistence is dispatched by the
  * router outside the space.
@@ -995,7 +995,7 @@ function healthOf(entity: PlayerSlot | MonsterRuntime): [current: number, max: n
 export class SpaceActor {
   private readonly space: Space<Sector>;
   private readonly collision: SpaceCollision;
-  /** Per sector, the names of the sectors a player standing in it is sent: itself, then its neighbours. */
+  /** Per sector, the names of the sectors a player standing in it is sent: itself, then its neighbors. */
   private readonly interest = new Map<string, ReadonlySet<string>>();
   /** Per sector, the ids of its doors that open to the outdoors, which its `sector` frame names. */
   private readonly outdoorDoorIds = new Map<string, string[]>();
@@ -1052,7 +1052,7 @@ export class SpaceActor {
     this.wallNow = options.wallNow ?? (() => Date.now());
     this.newOfferId = options.newOfferId ?? offerIds();
     for (const sector of this.space.sectors) {
-      this.interest.set(sector.name, new Set([sector.name, ...neighbourSectors(this.space, sector.name).map((neighbour) => neighbour.name)]));
+      this.interest.set(sector.name, new Set([sector.name, ...neighborSectors(this.space, sector.name).map((neighbor) => neighbor.name)]));
       this.outdoorDoorIds.set(sector.name, outdoorDoorIds(sector, world.spaces.get(OUTDOOR_SPACE_ID)?.sectors ?? []));
       for (const definition of sector.monsterSpawns) {
         const firstFill = Math.min(monsterKind(definition.kind).respawnSeconds, FIRST_FILL_SECONDS);
@@ -1118,12 +1118,12 @@ export class SpaceActor {
       locale,
       gait: DEFAULT_GAIT,
       sector: sector.name,
-      allowance: refilled(transient.allowance, transient.awaySeconds, ALLOWANCE_METRES_PER_SECOND, ALLOWANCE_CAP_METRES),
+      allowance: refilled(transient.allowance, transient.awaySeconds, ALLOWANCE_METERS_PER_SECOND, ALLOWANCE_CAP_METERS),
       allowanceAt: now,
       paceCredit: refilled(transient.paceCredit, transient.awaySeconds, PACE_CREDIT_SECONDS_PER_SECOND, PACE_CREDIT_CAP_SECONDS),
       paceCreditAt: now,
       movingUntil: { walk: Number.NEGATIVE_INFINITY, jog: Number.NEGATIVE_INFINITY, run: now + transient.runningSeconds * 1000 },
-      leap: { metres: 0, metresPerSecond: gaitMetresPerSecond('run') },
+      leap: { meters: 0, metersPerSecond: gaitMetersPerSecond('run') },
       rejectionLog: new LogThrottle(REJECTED_MOVE_LOG_INTERVAL_MS),
       carry: { health: 0, balance: 0, spirit: 0 },
       winded: windedOnJoin(energy.balanceCurrent),
@@ -1276,7 +1276,7 @@ export class SpaceActor {
    * moment ago, so that comparison would only ever correct an honest client.
    *
    * Running drains balance by the distance run, at the gait `gaitAllowed` leaves the one reported.
-   * A walk or a jog spends the pace credit, and the metres past it are charged as running
+   * A walk or a jog spends the pace credit, and the meters past it are charged as running
    * (`payPace`), so a client that runs while reporting a slower gait still pays for the run. A
    * winded dreamer's allowance is not shortened: their client holds the slow gait, and running at
    * empty buys nothing but staying empty, so a late `energy` frame never gets an honest player
@@ -1361,19 +1361,19 @@ export class SpaceActor {
   }
 
   /**
-   * Holds recovery at the move's gait for as long as its metres take at that gait, counted on from
-   * what the gait already holds, and for at least `MOVING_WINDOW_MS`. A leap's metres take the leap's time.
+   * Holds recovery at the move's gait for as long as its meters take at that gait, counted on from
+   * what the gait already holds, and for at least `MOVING_WINDOW_MS`. A leap's meters take the leap's time.
    */
   private holdMotion(slot: PlayerSlot, length: number, now: number): void {
-    const leapt = Math.min(length, slot.leap.metres);
-    slot.leap.metres -= leapt;
-    const seconds = leapt / slot.leap.metresPerSecond + (length - leapt) / gaitMetresPerSecond(slot.gait);
+    const leapt = Math.min(length, slot.leap.meters);
+    slot.leap.meters -= leapt;
+    const seconds = leapt / slot.leap.metersPerSecond + (length - leapt) / gaitMetersPerSecond(slot.gait);
     const held = slot.movingUntil[slot.gait];
     slot.movingUntil[slot.gait] = Math.max(Math.max(held, now) + seconds * 1000, now + MOVING_WINDOW_MS);
   }
 
   private refillAllowance(slot: PlayerSlot, now: number): void {
-    slot.allowance = refilled(slot.allowance, (now - slot.allowanceAt) / 1000, ALLOWANCE_METRES_PER_SECOND, ALLOWANCE_CAP_METRES);
+    slot.allowance = refilled(slot.allowance, (now - slot.allowanceAt) / 1000, ALLOWANCE_METERS_PER_SECOND, ALLOWANCE_CAP_METERS);
     slot.allowanceAt = now;
   }
 
@@ -1383,26 +1383,26 @@ export class SpaceActor {
   }
 
   /**
-   * Spends the seconds a walked or jogged move takes at its gait from the pace credit. The metres
+   * Spends the seconds a walked or jogged move takes at its gait from the pace credit. The meters
    * past what the credit covers were run, so they drain balance as running does and hold recovery
    * at the running pace for at least `MOVING_WINDOW_MS`, whatever gait the next moves report.
    */
   private payPace(slot: PlayerSlot, length: number, now: number): void {
-    const metresPerSecond = gaitMetresPerSecond(slot.gait);
+    const metersPerSecond = gaitMetersPerSecond(slot.gait);
     this.refillPaceCredit(slot, now);
-    const cost = length / metresPerSecond;
+    const cost = length / metersPerSecond;
     if (cost - slot.paceCredit <= PACE_CREDIT_TOLERANCE_SECONDS) {
       slot.paceCredit = Math.max(0, slot.paceCredit - cost);
       return;
     }
-    const excess = (cost - slot.paceCredit) * metresPerSecond;
+    const excess = (cost - slot.paceCredit) * metersPerSecond;
     slot.paceCredit = 0;
     slot.movingUntil.run = Math.max(slot.movingUntil.run, now + MOVING_WINDOW_MS);
     this.drainRun(slot, excess);
   }
 
-  private drainRun(slot: PlayerSlot, metres: number): void {
-    this.drainBalance(slot, metres * (COMBAT.runDrainPerSecond / gaitMetresPerSecond('run')));
+  private drainRun(slot: PlayerSlot, meters: number): void {
+    this.drainBalance(slot, meters * (COMBAT.runDrainPerSecond / gaitMetersPerSecond('run')));
   }
 
   /**
@@ -1500,8 +1500,8 @@ export class SpaceActor {
     this.speak(utterance, position, entityId);
     if (message.kind !== 'yell') return undefined;
     const voices = this.doorways.flatMap((doorway) => {
-      const baseMetres = distance(position, doorway.near) + SPEECH.doorMuffleMetres;
-      return baseMetres < SPEECH.yell.reachMetres ? [{ spaceId: doorway.spaceId, source: doorway.far, baseMetres }] : [];
+      const baseMeters = distance(position, doorway.near) + SPEECH.doorMuffleMeters;
+      return baseMeters < SPEECH.yell.reachMeters ? [{ spaceId: doorway.spaceId, source: doorway.far, baseMeters }] : [];
     });
     return voices.length === 0 ? undefined : { utterance, voices };
   }
@@ -1513,9 +1513,9 @@ export class SpaceActor {
   hearThroughDoors(utterance: Utterance, voices: readonly DoorVoice[]): void {
     for (const listener of this.players.values()) {
       const position = listener.character.position;
-      const ways = voices.map((door) => ({ source: door.source, metres: door.baseMetres + distance(position, door.source) }));
-      const shortest = ways.reduce((best, way) => (way.metres < best.metres ? way : best));
-      this.sayTo(listener, utterance, shortest.source, shortest.metres);
+      const ways = voices.map((door) => ({ source: door.source, meters: door.baseMeters + distance(position, door.source) }));
+      const shortest = ways.reduce((best, way) => (way.meters < best.meters ? way : best));
+      this.sayTo(listener, utterance, shortest.source, shortest.meters);
     }
   }
 
@@ -1526,9 +1526,9 @@ export class SpaceActor {
     }
   }
 
-  /** The line as one listener `metres` along its way hears it, in their language; nothing past its reach. */
-  private sayTo(listener: PlayerSlot, { voice, rolls }: Utterance, source: Point, metres: number): void {
-    const clarity = speechClarity(voice.kind, metres);
+  /** The line as one listener `meters` along its way hears it, in their language; nothing past its reach. */
+  private sayTo(listener: PlayerSlot, { voice, rolls }: Utterance, source: Point, meters: number): void {
+    const clarity = speechClarity(voice.kind, meters);
     if (clarity === undefined) return;
     const { line } = voice;
     const said = 'words' in line ? line.words : localizedDialogLine(line.text, listener.locale, line.targetName);
@@ -1730,7 +1730,7 @@ export class SpaceActor {
     const fallen = this.players.get(targetId)!;
     this.endPose(dragger);
     // A dragger walks, so a Lunge's unspent leap and the pace credit it lent past the cap go with taking hold.
-    dragger.leap = { ...dragger.leap, metres: 0 };
+    dragger.leap = { ...dragger.leap, meters: 0 };
     dragger.paceCredit = Math.min(dragger.paceCredit, PACE_CREDIT_CAP_SECONDS);
     fallen.held = { holderId: entityId, rope: [dragger.character.position, fallen.character.position] };
     this.broadcastToViewersOf(heldMessage(fallen, true), [fallen.sector, dragger.sector]);
@@ -2037,7 +2037,7 @@ export class SpaceActor {
   /**
    * Uses an ability on the belt where `abilityAllowed` lands it, by the dreamer's one target. Its
    * cost is spent, its own cooldown and the global one start, everyone who sees the dreamer is shown
-   * it, and it does its deed, a channelled one only once its channel lands (`runChannels`). Slot 1 is
+   * it, and it does its deed, a channeled one only once its channel lands (`runChannels`). Slot 1 is
    * left as it was. A refusal is dropped silently. What a nightmare evades of it, harm or an effect,
    * is shown so (`evadesUse`). It is judged here, where the dreamer stands as they use it, so the
    * bolt or flick their client draws already knows it will miss.
@@ -2055,7 +2055,7 @@ export class SpaceActor {
       now,
       globalReadyAt: player.globalReadyAt,
       readyAt: player.readyAt,
-      channelling: player.channel !== undefined,
+      channeling: player.channel !== undefined,
       dragging: this.drags(player),
     };
     const recipient = abilityAllowed(state, abilityId, this.abilityBody(player, player.target));
@@ -2076,10 +2076,10 @@ export class SpaceActor {
     // So the way to the target at a walk goes into the pace credit, past its cap by one leap at most
     // however often Lunge is used, and recovery is held for the leap's time, not the reported gait's.
     if (used.does.kind === 'leap') {
-      const metres = distance(player.character.position, recipient);
+      const meters = distance(player.character.position, recipient);
       this.refillPaceCredit(player, now);
-      player.paceCredit = Math.min(player.paceCredit, PACE_CREDIT_CAP_SECONDS) + metres / gaitMetresPerSecond('walk');
-      player.leap = { metres, metresPerSecond: used.does.metresPerSecond };
+      player.paceCredit = Math.min(player.paceCredit, PACE_CREDIT_CAP_SECONDS) + meters / gaitMetersPerSecond('walk');
+      player.leap = { meters, metersPerSecond: used.does.metersPerSecond };
     }
     const channelSeconds = abilityChannelSeconds(abilityId, rank, bonuses);
     const monster = this.monsters.get(recipient.id);
@@ -2547,9 +2547,9 @@ export class SpaceActor {
   }
 
   /**
-   * Centimetre-grid sampling inside an area of the space, validated against the world and live
+   * Centimeter-grid sampling inside an area of the space, validated against the world and live
    * entities but `except`, up to the retry cap. Rounding can carry a size with a fraction of a
-   * centimetre past itself, so the offset is held to the size, which keeps the point inside the area.
+   * centimeter past itself, so the offset is held to the size, which keeps the point inside the area.
    */
   private randomFreePoint(area: Rect, radius: number, random: RandomSource, except?: MonsterRuntime): Point | undefined {
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt += 1) {
@@ -2712,8 +2712,8 @@ export class SpaceActor {
    * confined one also those outside its area. It chases the foremost dreamer it notices (`notices`):
    * the challenger, else the one it holds the most threat against, else the nearest. Chasing puts the
    * dreamer on its table, so stepping out of its aggro radius ends nothing. The step a fight begins,
-   * where it stands becomes the leash's anchor, and its neighbours at rest or wandering become aware
-   * of it (`alertNeighbours`). Everyone who sees its sector is told it noticed (`notice`), unless a
+   * where it stands becomes the leash's anchor, and its neighbors at rest or wandering become aware
+   * of it (`alertNeighbors`). Everyone who sees its sector is told it noticed (`notice`), unless a
    * boss called it up or it was already told of as it set off after its pack. One that is not
    * confined gives up once its table is empty or it stands farther from that anchor than its kind's
    * leash. A boss gives up as `runBoss` says, and a minion
@@ -2759,7 +2759,7 @@ export class SpaceActor {
           monster.boss.wailReadyAt = now + monster.boss.moves.firstWailSeconds * 1000;
           monster.boss.callReadyAt = now;
         }
-        this.alertNeighbours(monster);
+        this.alertNeighbors(monster);
         if (monster.summoner === undefined && !toldOnSettingOff) this.tellNotice(monster);
       }
     }
@@ -2768,7 +2768,7 @@ export class SpaceActor {
     if (
       monster.phase.at === 'fight' &&
       !confined(monster) &&
-      (chased === undefined || distance(monster.position, monster.phase.from) > monster.kind.leashMetres)
+      (chased === undefined || distance(monster.position, monster.phase.from) > monster.kind.leashMeters)
     ) {
       this.giveUp(monster);
     }
@@ -2788,7 +2788,7 @@ export class SpaceActor {
         }
         if (!phase.alerted) {
           phase.alerted = true;
-          this.alertNeighbours(monster);
+          this.alertNeighbors(monster);
           this.tellNotice(monster);
         }
         const leader = this.monsters.get(phase.leaderId)!;
@@ -2869,16 +2869,16 @@ export class SpaceActor {
    * Gives a returning nightmare the free point of its area nearest its home as its home: of the
    * nearest ring out from home that holds one, the point nearest where it stands, so it need not walk
    * round what lies on its home. It steers for it afresh from now, from as far as it stands, while
-   * `homeNearedAt` runs on. With none within `REHOME_METRES` its home stays as it was.
+   * `homeNearedAt` runs on. With none within `REHOME_METERS` its home stays as it was.
    */
   private rehome(monster: MonsterRuntime): void {
     const { home, position } = monster;
     const radius = monster.kind.radius;
-    for (let ring = 1; ring * REHOME_RING_METRES <= REHOME_METRES; ring += 1) {
+    for (let ring = 1; ring * REHOME_RING_METERS <= REHOME_METERS; ring += 1) {
       let best: Point | undefined;
       for (let index = 0; index < REHOME_RING_POINTS; index += 1) {
         const radians = (index / REHOME_RING_POINTS) * 2 * Math.PI;
-        const point = { x: home.x + Math.sin(radians) * ring * REHOME_RING_METRES, z: home.z + Math.cos(radians) * ring * REHOME_RING_METRES };
+        const point = { x: home.x + Math.sin(radians) * ring * REHOME_RING_METERS, z: home.z + Math.cos(radians) * ring * REHOME_RING_METERS };
         if (!rectContains(monster.area, point, EDGE_TOLERANCE) || !isClear(this.collision, point, radius) || this.overlapsEntity(point, radius, monster))
           continue;
         if (best === undefined || distance(point, position) < distance(best, position)) best = point;
@@ -2920,14 +2920,14 @@ export class SpaceActor {
   }
 
   /**
-   * Every other nightmare at rest or wandering within `NIGHTMARE_AWARENESS.radiusMetres` of the one
+   * Every other nightmare at rest or wandering within `NIGHTMARE_AWARENESS.radiusMeters` of the one
    * setting off, and not confined, becomes aware of it, and follows it once `delaySeconds` have passed.
    */
-  private alertNeighbours(leader: MonsterRuntime): void {
+  private alertNeighbors(leader: MonsterRuntime): void {
     const from = this.now() + NIGHTMARE_AWARENESS.delaySeconds * 1000;
     for (const other of this.monsters.values()) {
       if (other === leader || confined(other) || other.lyingUntil !== undefined || (other.phase.at !== 'rest' && other.phase.at !== 'wander')) continue;
-      if (distance(other.position, leader.position) > NIGHTMARE_AWARENESS.radiusMetres) continue;
+      if (distance(other.position, leader.position) > NIGHTMARE_AWARENESS.radiusMeters) continue;
       other.home = other.position;
       other.phase = { at: 'follow', leaderId: leader.id, from, alerted: false };
     }
@@ -2971,10 +2971,10 @@ export class SpaceActor {
     else boss.givesUpAt = undefined;
     if (boss.wail !== undefined) {
       if (now < boss.wail.endsAt) return true;
-      const { centre } = boss.wail;
+      const { center } = boss.wail;
       boss.wail = undefined;
       boss.wailReadyAt = now + boss.moves.wailEverySeconds * 1000;
-      for (const slot of this.caughtInWail(centre)) {
+      for (const slot of this.caughtInWail(center)) {
         this.harmDreamer(slot, TELEGRAPHS.wail.damage, TELEGRAPHS.wail.balanceDamage, monster);
         this.endPose(slot);
       }
@@ -2994,16 +2994,16 @@ export class SpaceActor {
       this.callMinions(monster, boss.moves.minions);
     }
     if (now < boss.wailReadyAt || this.caughtInWail(monster.position).length === 0) return false;
-    boss.wail = { id: `telegraph-${this.nextTelegraphNumber}`, centre: monster.position, endsAt: now + TELEGRAPHS.wail.seconds * 1000 };
+    boss.wail = { id: `telegraph-${this.nextTelegraphNumber}`, center: monster.position, endsAt: now + TELEGRAPHS.wail.seconds * 1000 };
     this.nextTelegraphNumber += 1;
     this.broadcast(this.telegraphMessage(monster, boss.wail), monster.sector);
     return true;
   }
 
-  /** The dreamers a wail round `centre` strikes: each standing in its circle whom nightmares do not leave alone. */
-  private caughtInWail(centre: Point): PlayerSlot[] {
+  /** The dreamers a wail round `center` strikes: each standing in its circle whom nightmares do not leave alone. */
+  private caughtInWail(center: Point): PlayerSlot[] {
     const now = this.now();
-    return [...this.players.values()].filter((slot) => !leftAlone(slot, now) && distance(slot.character.position, centre) <= TELEGRAPHS.wail.radius);
+    return [...this.players.values()].filter((slot) => !leftAlone(slot, now) && distance(slot.character.position, center) <= TELEGRAPHS.wail.radius);
   }
 
   /** The boss's wail as it stands, with the seconds left before it strikes. */
@@ -3014,8 +3014,8 @@ export class SpaceActor {
         id: wail.id,
         casterId: monster.id,
         kind: 'wail',
-        x: wail.centre.x,
-        z: wail.centre.z,
+        x: wail.center.x,
+        z: wail.center.z,
         radius: TELEGRAPHS.wail.radius,
         seconds: secondsLeft(wail.endsAt, this.now()),
       },
@@ -3032,7 +3032,7 @@ export class SpaceActor {
     const kind = monsterKind(minions.kind);
     const standing = [...this.monsters.values()].filter((other) => other.summoner === boss && other.lyingUntil === undefined).length;
     for (let called = 0; called < Math.min(minions.perCall, minions.maxAlive - standing); called += 1) {
-      const position = this.freePointNear(boss, minions.withinMetres, kind.radius);
+      const position = this.freePointNear(boss, minions.withinMeters, kind.radius);
       if (position === undefined) return;
       const minion = this.addMonster(minions.kind, position, boss.area, { timer: undefined, summoner: boss, trait: undefined, moves: undefined });
       minion.strikeReadyAt = this.now() + kind.strikeSeconds * 1000;
@@ -3040,11 +3040,11 @@ export class SpaceActor {
     }
   }
 
-  /** A point of the nightmare's area between `MINION_NEAREST_METRES` and `within` from it where a body of `radius` stands clear, up to the retry cap. */
+  /** A point of the nightmare's area between `MINION_NEAREST_METERS` and `within` from it where a body of `radius` stands clear, up to the retry cap. */
   private freePointNear(monster: MonsterRuntime, within: number, radius: number): Point | undefined {
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt += 1) {
       const radians = randomUnit(this.random) * 2 * Math.PI;
-      const away = MINION_NEAREST_METRES + randomUnit(this.random) * (within - MINION_NEAREST_METRES);
+      const away = MINION_NEAREST_METERS + randomUnit(this.random) * (within - MINION_NEAREST_METERS);
       const candidate = { x: monster.position.x + Math.sin(radians) * away, z: monster.position.z + Math.cos(radians) * away };
       if (rectContains(monster.area, candidate) && isClear(this.collision, candidate, radius) && !this.overlapsEntity(candidate, radius)) return candidate;
     }
@@ -3142,7 +3142,7 @@ export class SpaceActor {
     const resting = now - monster.homeBestAt >= HOME_PROGRESS_SECONDS * 1000;
     const moved = this.stepToward(monster, monster.home, elapsedSeconds, 0, resting);
     const away = distance(monster.position, monster.home);
-    const neared = away <= monster.homeBest - HOME_PROGRESS_METRES;
+    const neared = away <= monster.homeBest - HOME_PROGRESS_METERS;
     if (neared) monster.homeNearedAt = now;
     if (neared || (moved && resting)) {
       monster.homeBest = away;
@@ -3173,8 +3173,8 @@ export class SpaceActor {
     if (away <= stopWithin) return false;
     const bearing = headingFromVector(goal.x - from.x, goal.z - from.z);
     monster.facing = bearing;
-    const metresPerSecond = gait === 'walk' ? monster.kind.strollMetresPerSecond : monster.kind.chaseMetresPerSecond;
-    const stride = Math.min(metresPerSecond * elapsedSeconds, away - Math.max(0, stopWithin - STOP_SLACK));
+    const metersPerSecond = gait === 'walk' ? monster.kind.strollMetersPerSecond : monster.kind.chaseMetersPerSecond;
+    const stride = Math.min(metersPerSecond * elapsedSeconds, away - Math.max(0, stopWithin - STOP_SLACK));
     if (stride <= 0) return false;
     const radius = monster.kind.radius;
     const bodies = this.bodiesAround(monster);
@@ -4007,7 +4007,7 @@ export class SpaceActor {
 
   /**
    * The standing dreamer within speaking distance of the named carrier, of a fixture's placement
-   * centre, dragging no body; `undefined` for anything else, which is dropped silently.
+   * center, dragging no body; `undefined` for anything else, which is dropped silently.
    */
   private carrierNear(carrierId: string, entityId: string): PlayerSlot | undefined {
     const player = this.players.get(entityId);
@@ -4126,7 +4126,7 @@ export class SpaceActor {
     if (!mayShare(held.questId, bounty)) return;
     const { name, position } = sharer.character;
     const near = [...this.players.values()].filter(
-      (other) => other !== sharer && !isFallen(other) && distance(other.character.position, position) < SPEECH.say.reachMetres,
+      (other) => other !== sharer && !isFallen(other) && distance(other.character.position, position) < SPEECH.say.reachMeters,
     );
     const answered = near
       .filter(({ questOffer }) => !(questOffer?.questId === held.questId && questOffer.fromId === entityId))

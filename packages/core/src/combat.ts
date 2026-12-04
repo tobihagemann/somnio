@@ -30,7 +30,7 @@ export const COMBAT = {
   /** A dreamer's chance to land a swing. */
   hitChance: 0.75,
   damagePerStrikeRank: 3,
-  /** The share of the swing interval, in percent, each Follow-through rank takes off. */
+  /** The share of the swing interval, in percent, each Follow-Through rank takes off. */
   swingSpeedPerFollowThroughRank: 10,
   /** How wide in front of a dreamer a swing looks for a nightmare to meet. */
   swingArcDegrees: 120,
@@ -47,7 +47,7 @@ export const COMBAT = {
   /** Balance a second of standing recovers. */
   balancePerSecond: 12,
   balancePace: { walk: 1.0, jog: 0.4, run: 0 },
-  /** The share, in percent, each Balance recovery rank adds to the recovery. */
+  /** The share, in percent, each Balance Recovery rank adds to the recovery. */
   balanceRecoveryPerRank: 25,
   /** A winded dreamer stays winded until their balance is back to this. */
   windedUntil: 15,
@@ -56,7 +56,7 @@ export const COMBAT = {
   healthPerTougheningRank: 10,
   spiritPerDeepeningRank: 10,
 
-  /** `reach` is how far apart, centre to centre, a Healer and the dreamer they mend stand at most. */
+  /** `reach` is how far apart, center to center, a Healer and the dreamer they mend stand at most. */
   mend: { health: 10, healthPerDepthRank: 5, spiritCost: 8, seconds: 1, reach: 3 },
   raise: { seconds: 6, spiritCost: 40, healthFraction: 0.25, graceSeconds: 5 },
   /** The threat each point of health mended raises against the Healer, shared among the nightmares holding threat against the dreamer mended. A hit raises as much threat as the harm it lands. */
@@ -273,7 +273,7 @@ export function reaches(from: Point, body: Body): boolean {
 
 /**
  * Whether a swing meets the body: it stands in reach, inside the arc in front of the dreamer. One
- * whose centre lies within the dreamer's own radius is in front wherever they face.
+ * whose center lies within the dreamer's own radius is in front wherever they face.
  */
 export function swingMeets(from: Point, facing: Heading, body: Body): boolean {
   if (!reaches(from, body)) return false;

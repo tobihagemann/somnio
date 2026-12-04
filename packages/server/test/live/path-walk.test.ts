@@ -7,7 +7,7 @@ import {
   buildSpaceCollision,
   distance,
   findPath,
-  gaitMetresPerSecond,
+  gaitMetersPerSecond,
   isLegalMove,
   parseModelRegistry,
   rasterizeWalkable,
@@ -91,12 +91,12 @@ async function walkPath(client: TestClient, space: HeldSpace, from: Point, to: P
     while (distance(position, waypoint) > 1e-9) {
       await new Promise((resolve) => setTimeout(resolve, TICK_MS));
       const away = distance(position, waypoint);
-      const metres = Math.min(away, (gaitMetresPerSecond('run') * TICK_MS) / 1000);
-      const substeps = Math.ceil(metres / MOVE_SUBSTEP);
+      const meters = Math.min(away, (gaitMetersPerSecond('run') * TICK_MS) / 1000);
+      const substeps = Math.ceil(meters / MOVE_SUBSTEP);
       const leg = { x: (waypoint.x - position.x) / away, z: (waypoint.z - position.z) / away };
       for (let index = 1; index <= substeps; index += 1) {
         const target =
-          index === substeps && metres === away ? waypoint : { x: position.x + (leg.x * metres) / substeps, z: position.z + (leg.z * metres) / substeps };
+          index === substeps && meters === away ? waypoint : { x: position.x + (leg.x * meters) / substeps, z: position.z + (leg.z * meters) / substeps };
         const step = resolveMove(space.collision, position, target, RADIUS, space.npcs, []);
         expect(distance(step.position, target), `a substep toward (${waypoint.x}, ${waypoint.z})`).toBeLessThan(1e-9);
         if (!isLegalMove(space.collision, reported, step.position, RADIUS, space.npcs)) report(position);

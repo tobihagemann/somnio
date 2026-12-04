@@ -4,10 +4,10 @@ import type { Role } from '@somnio/protocol';
 import { element } from './dom';
 
 /**
- * Each item's icon: a coloured picture of its own model on a transparent ground, which the asset
+ * Each item's icon: a colored picture of its own model on a transparent ground, which the asset
  * pipeline renders into the pack's `UI/Items/`, where `Scripts/bundle-web-assets.sh` names each one.
  * No rarity is drawn in it: the part that holds it draws the rarity's edge. A weapon, a shield, or a
- * focus has one picture for its base, armour and jewellery one for its design at each tier, and a set
+ * focus has one picture for its base, armor and jewelry one for its design at each tier, and a set
  * piece one for its line's design.
  */
 export const ITEM_ICONS: Record<Exclude<BaseItemId, WardrobeBaseId>, string> = {

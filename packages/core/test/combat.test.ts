@@ -114,7 +114,7 @@ describe('balance recovery', () => {
     expect(balancePace('standing', true)).toBe(1);
   });
 
-  it('quickens by a quarter with each Balance recovery rank, and by its share of gear', () => {
+  it('quickens by a quarter with each Balance Recovery rank, and by its share of gear', () => {
     expect(balancePerSecond(NO_STATS)).toBe(12);
     expect(balancePerSecond(ranked({ 'balance-recovery': 2 }))).toBe(18);
     expect(balancePerSecond({ ...NO_STATS, balanceRecovery: 10 })).toBeCloseTo(13.2, 9);
@@ -139,7 +139,7 @@ describe('swingFor', () => {
     expect(swingFor(common('shield'), NO_STATS)).toBeUndefined();
   });
 
-  it('adds damage with Strike and shortens the pause with Follow-through', () => {
+  it('adds damage with Strike and shortens the pause with Follow-Through', () => {
     expect(swingFor(cudgel, ranked({ strike: 2 }))).toMatchObject({ damage: 14, seconds: 1 });
     expect(swingFor(undefined, ranked({ 'follow-through': 3 }))).toMatchObject({ damage: 4, seconds: 0.7 });
   });
@@ -247,7 +247,7 @@ describe('engageAction', () => {
 });
 
 describe('mendReaches', () => {
-  it('reaches as far as the mend reach, centre to centre, and no further', () => {
+  it('reaches as far as the mend reach, center to center, and no further', () => {
     expect(mendReaches({ x: 0, z: 0 }, { x: 0, z: 0 })).toBe(true);
     expect(mendReaches({ x: 0, z: 0 }, { x: COMBAT.mend.reach, z: 0 })).toBe(true);
     expect(mendReaches({ x: 0, z: 0 }, { x: COMBAT.mend.reach + 0.01, z: 0 })).toBe(false);
@@ -313,12 +313,12 @@ describe('ranks and gear that deepen a pool, a touch, or a ward', () => {
     });
   });
 
-  it('raises health with Toughening and spirit with Spirit deepening, and leaves balance alone', () => {
+  it('raises health with Toughening and spirit with Spirit Deepening, and leaves balance alone', () => {
     expect(maxPools(NO_STATS)).toEqual({ healthMax: 100, balanceMax: 100, spiritMax: 100 });
     expect(maxPools(ranked({ toughening: 2, 'spirit-deepening': 3 }, 'healer'))).toEqual({ healthMax: 120, balanceMax: 100, spiritMax: 130 });
   });
 
-  it("reads only the Spirit deepening of the dreamer's own role", () => {
+  it("reads only the Spirit Deepening of the dreamer's own role", () => {
     expect(maxPools(ranked({ 'spirit-deepening': 3 }, 'fighter')).spiritMax).toBe(100);
     expect(maxPools(ranked({ 'spirit-deepening': 3 })).spiritMax).toBe(100);
     expect(maxPools(ranked({ 'mystic-spirit-deepening': 2 }, 'mystic')).spiritMax).toBe(120);

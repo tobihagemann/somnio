@@ -37,7 +37,7 @@ export async function handleRedeem(message: RedeemSessionMessage, connection: Co
 }
 
 /**
- * Revocation is its own request-gated message with an acknowledgement, never a side effect of
+ * Revocation is its own request-gated message with an acknowledgment, never a side effect of
  * disconnect. The connection's own account scopes the delete, so a player cannot revoke another
  * account's session by presenting a token they merely obtained.
  */

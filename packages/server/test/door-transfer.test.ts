@@ -67,7 +67,7 @@ describe('handleUseDoor', () => {
   });
 
   it('accepts a player within the slack around the trigger and refuses one beyond it', () => {
-    // The trigger reaches from z 10 north to z 9.42; the slack adds a metre.
+    // The trigger reaches from z 10 north to z 9.42; the slack adds a meter.
     const within = attachedAt(town(), { x: 10, z: 8.6 });
     expect(within.useDoor('Town', 'inside')).toMatchObject({ spaceId: 'Hall', arrived: true });
     const beyond = attachedAt(town(), { x: 10, z: 8 });

@@ -10,10 +10,10 @@ import {
   requireFloat,
   requireId,
   requireInt32,
-  requireMetres,
+  requireMeters,
   requireNested,
   requireObject,
-  requirePositiveMetres,
+  requirePositiveMeters,
   requireString,
   requireStringEnum,
   requireUnitInterval,
@@ -84,8 +84,8 @@ export function readSectorFile(text: string, name: string): Sector {
 
 function decodeSpawn(container: Record<string, unknown>, path: string): SectorSpawn {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     facing: heading(requireFloat(container, 'facing', path)),
   };
 }
@@ -101,8 +101,8 @@ function decodeNPC(container: Record<string, unknown>, path: string): SectorNPC 
     id: requireId(container, 'id', path),
     name: requireString(container, 'name', path),
     characterModelId: requireString(container, 'characterModelId', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     facing: heading(requireFloat(container, 'facing', path)),
     ...(isAbsent(container, 'greeting') ? {} : { greeting: requireDialogLine(container, 'greeting', path) }),
     dialog: isAbsent(container, 'dialog')
@@ -162,10 +162,10 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
   return {
     id: requireId(container, 'id', path),
     kind: requireStringEnum(container, 'kind', path, MONSTER_KIND_IDS),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
-    width: requirePositiveMetres(container, 'width', path),
-    depth: requirePositiveMetres(container, 'depth', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
+    width: requirePositiveMeters(container, 'width', path),
+    depth: requirePositiveMeters(container, 'depth', path),
     maxAlive,
     eliteChance: isAbsent(container, 'eliteChance') ? 0 : requireUnitInterval(container, 'eliteChance', path),
   };

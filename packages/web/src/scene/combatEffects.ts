@@ -130,7 +130,7 @@ export interface CombatEffectsHost {
   endOneShot(entityId: string): void;
   /** What the `word` over a body missed or a nightmare that evaded says, in the player's language. */
   missWordText(word: MissWordKind): string;
-  /** How many times its size in metres the overlay art is drawn, which the miss word follows. */
+  /** How many times its size in meters the overlay art is drawn, which the miss word follows. */
   overlayScale(): number;
   /** The wall clock, in milliseconds. */
   now(): number;
@@ -190,24 +190,24 @@ type ArcKind = keyof typeof ARC_SHAPES;
 /** How a landed blow shows: the hit-pause, the shake when it names the player, the sparks' size, and how long the body flashes and how far it staggers. */
 interface Landing {
   pauseMs: number;
-  shakeMetres: number;
+  shakeMeters: number;
   sparkScale: number;
   flashSeconds: number;
-  knockMetres: number;
+  knockMeters: number;
 }
 const FLASH_SECONDS = 0.14;
-const KNOCK_METRES = 0.08;
-const SWING_LANDING: Landing = { pauseMs: 60, shakeMetres: 0.04, sparkScale: 1, flashSeconds: FLASH_SECONDS, knockMetres: KNOCK_METRES };
+const KNOCK_METERS = 0.08;
+const SWING_LANDING: Landing = { pauseMs: 60, shakeMeters: 0.04, sparkScale: 1, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 /** Each nightmare a Cleave meets pauses for less, since the sweep meets them one after another. */
-const CLEAVE_LANDING: Landing = { pauseMs: 45, shakeMetres: 0.06, sparkScale: 1.25, flashSeconds: FLASH_SECONDS, knockMetres: KNOCK_METRES };
-const STRIKE_LANDING: Landing = { pauseMs: 45, shakeMetres: 0.035, sparkScale: 0.7, flashSeconds: FLASH_SECONDS, knockMetres: KNOCK_METRES };
+const CLEAVE_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.06, sparkScale: 1.25, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
+const STRIKE_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.035, sparkScale: 0.7, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 /** A blow on a braced or warded dreamer: the brace or the ward takes it, and only the striker pauses. */
-const SHIELDED_LANDING: Landing = { pauseMs: 50, shakeMetres: 0.02, sparkScale: 0.8, flashSeconds: FLASH_SECONDS, knockMetres: KNOCK_METRES };
-/** A Dream-bolt bursting on a nightmare: a longer pause, a harder shake, a longer flash, and a further stagger than a swing's. */
-const BOLT_LANDING: Landing = { pauseMs: 80, shakeMetres: 0.06, sparkScale: 1.3, flashSeconds: 0.22, knockMetres: 0.13 };
+const SHIELDED_LANDING: Landing = { pauseMs: 50, shakeMeters: 0.02, sparkScale: 0.8, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
+/** A Dream-Bolt bursting on a nightmare: a longer pause, a harder shake, a longer flash, and a further stagger than a swing's. */
+const BOLT_LANDING: Landing = { pauseMs: 80, shakeMeters: 0.06, sparkScale: 1.3, flashSeconds: 0.22, knockMeters: 0.13 };
 /** The furthest the shake ever puts the camera off the rig along each of the screen's axes: the hardest landing's, since a shake keeps the hardest it was given. */
-export const MAX_SHAKE_METRES = Math.max(
-  ...[SWING_LANDING, CLEAVE_LANDING, STRIKE_LANDING, SHIELDED_LANDING, BOLT_LANDING].map((landing) => landing.shakeMetres),
+export const MAX_SHAKE_METERS = Math.max(
+  ...[SWING_LANDING, CLEAVE_LANDING, STRIKE_LANDING, SHIELDED_LANDING, BOLT_LANDING].map((landing) => landing.shakeMeters),
 );
 
 /**
@@ -222,20 +222,20 @@ const KNOCK_BACK_SECONDS = 0.3;
 const KNOCK_TILT = 0.22;
 const SPARK_HEIGHT = 0.4;
 const SPARK_SECONDS = 0.24;
-/** How far a Dream-bolt's shards drop by the end of their flight. */
-const SHARD_FALL_METRES = 0.35;
+/** How far a Dream-Bolt's shards drop by the end of their flight. */
+const SHARD_FALL_METERS = 0.35;
 const SHAKE_DECAY_SECONDS = 0.045;
 const LINE_WIDTH = 0.045;
-/** The wave Challenge sends out reaches the centre of a body as wide as a dreamer at the edge of its range. */
+/** The wave Challenge sends out reaches the center of a body as wide as a dreamer at the edge of its range. */
 const CHALLENGE_WAVE_RADIUS = 2 * SOMNIO_CONSTANTS.playerRadius + ABILITIES.challenge.range;
 const CHALLENGE_WAVE_SECONDS = 0.42;
 const CHALLENGE_PULSE_SECONDS = 0.9;
 const CHALLENGE_PULSE_COLOR = 0xff7a5a;
 const MARK_HEAD_GAP = 0.2;
-/** A rally carries as far as a said line, centre to centre. */
+/** A rally carries as far as a said line, center to center. */
 const RALLY_WAVE_RADIUS = 2 * SOMNIO_CONSTANTS.playerRadius + ABILITIES.rally.range;
 const RALLY_WAVE_SECONDS = 0.7;
-const RALLY_LIFT_METRES = 0.13;
+const RALLY_LIFT_METERS = 0.13;
 const RALLY_LIFT_SECONDS = 0.5;
 const BRACE_THICKNESS = 0.028;
 /** The rank-1 seconds of an effect, for a viewer the server tells nothing of it. */
@@ -243,12 +243,12 @@ const BRACED_SECONDS = effectSeconds('braced', 1);
 const CHALLENGED_SECONDS = effectSeconds('challenged', 1);
 const LUNGE_TRAIL_SAMPLES = 40;
 const LUNGE_TRAIL_SECONDS = 0.4;
-const LUNGE_DUST_METRES = 0.45;
+const LUNGE_DUST_METERS = 0.45;
 const LUNGE_DUST_COLOR = 0xd9ccb4;
 /** How long a lunge's burst waits for contact after the chop lands before it bursts where the leap stopped. */
 const LUNGE_CONTACT_GRACE_SECONDS = 0.25;
 const WHITE = 0xffffff;
-/** The Moonstone's light, in which every mend and heal shows, apart from the health colours and the raise's gold. */
+/** The Moonstone's light, in which every mend and heal shows, apart from the health colors and the raise's gold. */
 export const MOONLIGHT = 0xd8e6ff;
 export const RAISE_COLOR = 0xffd27a;
 /** Calm's cool blue, apart from the moonlight of a heal. */
@@ -278,15 +278,15 @@ const CHANNEL_FADE_SECONDS = 0.18;
 /** A heal over time gives its health once a second, and its holder's light pulses with it. */
 const RENEW_PULSE_SECONDS = 1;
 const RENEWING_SECONDS = effectSeconds('renewing', 1);
-/** Radiance reaches the centre of a body as wide as a dreamer at the edge of its range. */
+/** Radiance reaches the center of a body as wide as a dreamer at the edge of its range. */
 const RADIANCE_WAVE_RADIUS = 2 * SOMNIO_CONSTANTS.playerRadius + ABILITIES.radiance.range;
 const RADIANCE_WAVE_SECONDS = 0.5;
-const RADIANCE_LIFT_METRES = 0.1;
+const RADIANCE_LIFT_METERS = 0.1;
 const CALMED_SECONDS = effectSeconds('calmed', 1);
 const CALM_THICKNESS = 0.02;
 /** The Mystic's dream violet, in which every ward, curse, and binding shows. */
 export const DREAM_COLOR = 0xc4a8ff;
-/** The harsher violet a Dream-bolt's edges, crack, and shards burn in, round a white-hot core. */
+/** The harsher violet a Dream-Bolt's edges, crack, and shards burn in, round a white-hot core. */
 const BOLT_COLOR = 0xa13cff;
 /** The mist a Veil hides dreamers in. */
 const MIST_COLOR = 0xbdb6d8;
@@ -308,9 +308,9 @@ const SHELL_SPENT_SECONDS = 0.3;
 /** How high on its caster a bolt leaves, as a share of their standing height, and how far in front. */
 const BOLT_HAND = 0.62;
 const BOLT_REACH_OUT = 0.35;
-const BOLT_TRAIL_METRES = 1.6;
+const BOLT_TRAIL_METERS = 1.6;
 /** How high over the straight line a bolt arcs at its middle. */
-const BOLT_ARC_METRES = 0.06;
+const BOLT_ARC_METERS = 0.06;
 /** How long the crack a bolt leaves on the body takes to shoot out, and how long it lasts. */
 const CRACK_GROW_SECONDS = 0.05;
 const CRACK_SECONDS = 0.25;
@@ -322,7 +322,7 @@ const BIND_RUNE_RADIUS = 0.85;
 const BIND_GRIP = 0.45;
 /** How long the tethers take to snap up from the runes to the body. */
 const BIND_SNAP_SECONDS = 0.14;
-/** Veil's mist reaches the centre of a body as wide as a dreamer at the edge of its range. */
+/** Veil's mist reaches the center of a body as wide as a dreamer at the edge of its range. */
 const VEIL_DOME_RADIUS = 2 * SOMNIO_CONSTANTS.playerRadius + ABILITIES.veil.range;
 const VEIL_RISE_SECONDS = 0.45;
 const VEIL_DOME_SECONDS = 1.6;
@@ -332,8 +332,8 @@ const VEIL_PULSE_SECONDS = 1.2;
 
 /** The red a telegraph's circle and its flare are drawn in. */
 export const TELEGRAPH_COLOR = 0xff4d5e;
-/** The rim's width, in metres, whatever the circle's size. */
-const TELEGRAPH_RIM_METRES = 0.07;
+/** The rim's width, in meters, whatever the circle's size. */
+const TELEGRAPH_RIM_METERS = 0.07;
 const TELEGRAPH_FLARE_SECONDS = 0.35;
 /** The grave light a minion arrives in. */
 export const SUMMON_COLOR = 0x9fe8b8;
@@ -349,8 +349,8 @@ const PULSE_BOOKING_SECONDS = 0.3;
 /** How long a raise's cast that could not start waits before it is tried again. */
 const RECAST_MS = 1000;
 
-/** How long a wave going out to `radius` over `seconds`, easing out, takes to reach a body `metres` off: `easeOut` run backwards. */
-const waveArrival = (metres: number, radius: number, seconds: number): number => seconds * (1 - Math.cbrt(1 - Math.min(1, metres / radius)));
+/** How long a wave going out to `radius` over `seconds`, easing out, takes to reach a body `meters` off: `easeOut` run backwards. */
+const waveArrival = (meters: number, radius: number, seconds: number): number => seconds * (1 - Math.cbrt(1 - Math.min(1, meters / radius)));
 
 /** A wave's ring: out to `radius` over `seconds`, at `alpha`, fading from `fadeFrom` seconds in until `tail` seconds after it arrives. */
 interface Wave {
@@ -405,8 +405,8 @@ interface Running {
 interface Jolt {
   frozenUntil: number;
   flash: { start: number; seconds: number } | undefined;
-  knock: { elapsed: number; heading: Heading; metres: number } | undefined;
-  lift: { start: number; metres: number } | undefined;
+  knock: { elapsed: number; heading: Heading; meters: number } | undefined;
+  lift: { start: number; meters: number } | undefined;
 }
 
 /** The flash and the outline drawn over a body's meshes, built for the model it carries and the outfit it is dressed in. */
@@ -419,8 +419,8 @@ interface Hulls {
   outline: THREE.Mesh[];
   outlineMaterial: THREE.MeshBasicMaterial;
   thickness: { value: number };
-  /** Model units per metre, so the outline is as thick on every model. */
-  unitsPerMetre: number;
+  /** Model units per meter, so the outline is as thick on every model. */
+  unitsPerMeter: number;
   /**
    * The skinned hulls' bounding sphere: a point at the body's feet, kept there by `hullsFor`. A hull is
    * never culled, so three reads it only to sort by depth. Left null, three would skin every vertex to
@@ -457,7 +457,7 @@ interface Lunge {
   impacted: boolean;
   trail: THREE.Mesh;
   samples: { x: number; z: number; at: number }[];
-  travelled: number;
+  traveled: number;
   nextDust: number;
 }
 
@@ -860,7 +860,7 @@ export class CombatEffects {
 
   /**
    * A circle on the ground its caster strikes once its seconds have run: faint to its rim at first,
-   * it fills from its centre out as they run, its rim beating, and flares as it strikes. One first
+   * it fills from its center out as they run, its rim beating, and flares as it strikes. One first
    * told of part-way, to a dreamer who comes into view of it, shows as full as it is. It is the
    * server's state, so it is taken while stalled too, and runs on wall time through the stall. Its
    * caster plays the move, its push falling as the circle strikes, unless the tab has stalled, and
@@ -1345,16 +1345,16 @@ export class CombatEffects {
   private landShielded(attackerId: string, target: EffectBody, heading: Heading, namesPlayer: boolean): void {
     this.showSparks(target.node.position, heading, SHIELDED_LANDING.sparkScale);
     this.freeze([attackerId], SHIELDED_LANDING.pauseMs);
-    if (namesPlayer) this.addShake(SHIELDED_LANDING.shakeMetres);
+    if (namesPlayer) this.addShake(SHIELDED_LANDING.shakeMeters);
   }
 
   /** What lands on the body: it flinches unless told not to, flashes, and staggers by `landing`, the bodies `frozen` hold, and the camera shakes when it names the player. */
   private hitBody(targetId: string, heading: Heading, landing: Landing, frozen: readonly string[], namesPlayer: boolean, flinches = true): void {
     if (flinches) this.host.playOneShot(targetId, 'flinch');
     this.jolt(targetId).flash = { start: this.clock, seconds: landing.flashSeconds };
-    this.knock(targetId, heading, landing.knockMetres);
+    this.knock(targetId, heading, landing.knockMeters);
     this.freeze(frozen, landing.pauseMs);
-    if (namesPlayer) this.addShake(landing.shakeMetres);
+    if (namesPlayer) this.addShake(landing.shakeMeters);
   }
 
   /**
@@ -1432,7 +1432,7 @@ export class CombatEffects {
       impacted: false,
       trail: previous?.trail ?? this.trails.take(),
       samples: [],
-      travelled: 0,
+      traveled: 0,
       nextDust: 0,
     });
   }
@@ -1460,7 +1460,7 @@ export class CombatEffects {
         this.after(body.id === casterId ? 0.05 : waveArrival(distance(at, body), RALLY_WAVE_RADIUS, RALLY_WAVE_SECONDS), () => {
           const lifted = this.host.body(body.id);
           if (lifted === undefined) return;
-          if (!this.reducedMotion) this.jolt(body.id).lift = { start: this.clock, metres: RALLY_LIFT_METRES };
+          if (!this.reducedMotion) this.jolt(body.id).lift = { start: this.clock, meters: RALLY_LIFT_METERS };
           this.showRing(lifted.node.position, {
             max: 0.8,
             seconds: 0.5,
@@ -1474,7 +1474,7 @@ export class CombatEffects {
   }
 
   /**
-   * Deep mend's channel: the Healer's long cast, started as far in as puts its push at the
+   * Deep Mend's channel: the Healer's long cast, started as far in as puts its push at the
    * channel's end, a beam from their hand to whom it lands on, light gathering round that dreamer,
    * and a ring drawing in under the Healer. One the player learns of under way shows for the seconds
    * it has left. Its cast sounds from its start until it lands or breaks, and the channel told of
@@ -1545,7 +1545,7 @@ export class CombatEffects {
       follow: recipientId,
       shape: (k) => ({ radius: 0.4 + 1.3 * easeOut(k), alpha: 1 - k }),
     });
-    if (!this.reducedMotion) this.jolt(recipientId).lift = { start: this.clock, metres: RADIANCE_LIFT_METRES };
+    if (!this.reducedMotion) this.jolt(recipientId).lift = { start: this.clock, meters: RADIANCE_LIFT_METERS };
   }
 
   /** Renewal: as the casting hand reaches out, light blooms on whom it lands on, which pulses there for as long as it holds. */
@@ -1617,7 +1617,7 @@ export class CombatEffects {
         this.after(waveArrival(distance(at, body), RADIANCE_WAVE_RADIUS, RADIANCE_WAVE_SECONDS), () => {
           const lit = this.host.body(body.id);
           if (lit !== undefined) this.healLight(body.id, lit.node.position, 1);
-          if (lit !== undefined && !this.reducedMotion) this.jolt(body.id).lift = { start: this.clock, metres: RADIANCE_LIFT_METRES };
+          if (lit !== undefined && !this.reducedMotion) this.jolt(body.id).lift = { start: this.clock, meters: RADIANCE_LIFT_METERS };
         });
       }
     });
@@ -1821,7 +1821,7 @@ export class CombatEffects {
       look.mesh = mesh;
       if (mesh === undefined) continue;
       const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
-      uniforms['uRim']!.value = TELEGRAPH_RIM_METRES / look.radius;
+      uniforms['uRim']!.value = TELEGRAPH_RIM_METERS / look.radius;
       mesh.scale.set(look.radius, look.radius, 1);
       this.animate(mesh, () => {
         const held = this.telegraphs.get(id);
@@ -1921,14 +1921,14 @@ export class CombatEffects {
   }
 
   /** The body is knocked a little the way the blow travels and tips with it. Not under reduced motion. */
-  private knock(entityId: string, heading: Heading, metres: number): void {
+  private knock(entityId: string, heading: Heading, meters: number): void {
     if (this.reducedMotion) return;
-    this.jolt(entityId).knock = { elapsed: 0, heading, metres };
+    this.jolt(entityId).knock = { elapsed: 0, heading, meters };
   }
 
-  private addShake(metres: number): void {
+  private addShake(meters: number): void {
     if (this.reducedMotion) return;
-    this.shakeAmplitude = Math.max(this.shakeAmplitude, metres);
+    this.shakeAmplitude = Math.max(this.shakeAmplitude, meters);
   }
 
   /** The flash, the knock out fast and back slow, held through the hit-pause, and the lift with its stretch. */
@@ -1958,8 +1958,8 @@ export class CombatEffects {
         const radians = headingRadians(knock.heading);
         along.x = Math.sin(radians);
         along.z = Math.cos(radians);
-        shove = knock.metres * k;
-        tilt = KNOCK_TILT * k * (knock.metres / KNOCK_METRES);
+        shove = knock.meters * k;
+        tilt = KNOCK_TILT * k * (knock.meters / KNOCK_METERS);
         if (t > KNOCK_OUT_SECONDS + KNOCK_BACK_SECONDS) jolt.knock = undefined;
       }
       let lift = 0;
@@ -1968,7 +1968,7 @@ export class CombatEffects {
         const k = (this.clock - jolt.lift.start) / RALLY_LIFT_SECONDS;
         if (k >= 1) jolt.lift = undefined;
         else {
-          lift = jolt.lift.metres * Math.sin(k * Math.PI);
+          lift = jolt.lift.meters * Math.sin(k * Math.PI);
           stretch = 1 + 0.08 * Math.sin(k * Math.PI);
         }
       }
@@ -2005,13 +2005,13 @@ export class CombatEffects {
       const outro = Math.min(1, (shown.until - this.clock) / 0.3);
       if (shown === calm) {
         hulls.outlineMaterial.color.set(CALM_COLOR);
-        hulls.thickness.value = CALM_THICKNESS * hulls.unitsPerMetre * intro;
+        hulls.thickness.value = CALM_THICKNESS * hulls.unitsPerMeter * intro;
         hulls.outlineMaterial.opacity = (this.reducedMotion ? 0.55 : 0.45 + 0.2 * Math.sin(this.clock * 2.2)) * outro;
         continue;
       }
       if (shown === weaken) {
         hulls.outlineMaterial.color.set(DREAM_COLOR);
-        hulls.thickness.value = WEAKEN_THICKNESS * hulls.unitsPerMetre * intro;
+        hulls.thickness.value = WEAKEN_THICKNESS * hulls.unitsPerMeter * intro;
         hulls.outlineMaterial.opacity = (this.reducedMotion ? 0.4 : 0.32 + 0.12 * Math.sin(this.clock * 1.6)) * outro;
         continue;
       }
@@ -2019,7 +2019,7 @@ export class CombatEffects {
       const pulse = Math.max(0, 1 - (this.clock - brace!.pulseAt) / 0.25);
       const flicker = this.reducedMotion ? 0.85 : 0.75 + 0.2 * Math.sin(this.clock * 6);
       hulls.outlineMaterial.color.set(WHITE);
-      hulls.thickness.value = BRACE_THICKNESS * hulls.unitsPerMetre * intro * pop * (1 + 0.8 * pulse);
+      hulls.thickness.value = BRACE_THICKNESS * hulls.unitsPerMeter * intro * pop * (1 + 0.8 * pulse);
       hulls.outlineMaterial.opacity = flicker * outro + 0.25 * pulse;
     }
   }
@@ -2124,7 +2124,7 @@ export class CombatEffects {
   }
 
   /**
-   * Dream-bolt: as the casting hand pushes out, a shard of dream flies from it to the nightmare,
+   * Dream-Bolt: as the casting hand pushes out, a shard of dream flies from it to the nightmare,
    * crackling, and bursts on it as the server lands its harm: `boltFlightSeconds` after the use, by
    * the distance between the bodies as the ability arrives. One the nightmare `evaded` flies all the
    * same and shows the evaded word where it would have burst.
@@ -2156,7 +2156,7 @@ export class CombatEffects {
       feet.z + Math.cos(radians) * BOLT_REACH_OUT,
     );
     const aim = new THREE.Vector3();
-    const point = (k: number, out: THREE.Vector3) => out.lerpVectors(from, aim, k).setY(out.y + Math.sin(Math.PI * k) * BOLT_ARC_METRES);
+    const point = (k: number, out: THREE.Vector3) => out.lerpVectors(from, aim, k).setY(out.y + Math.sin(Math.PI * k) * BOLT_ARC_METERS);
     const uniforms = (bolt.material as THREE.ShaderMaterial).uniforms;
     (uniforms['uColor']!.value as THREE.Color).set(BOLT_COLOR);
     this.emit({ kind: 'boltFlight', entityId: casterId, landsIn: 0, fromStart: true })?.cutIn(flightSeconds);
@@ -2167,7 +2167,7 @@ export class CombatEffects {
       const length = Math.max(from.distanceTo(aim), 1e-3);
       const flown = elapsed / flightSeconds;
       const head = Math.min(1, flown);
-      const tail = Math.min(1, Math.max(0, flown - BOLT_TRAIL_METRES / length));
+      const tail = Math.min(1, Math.max(0, flown - BOLT_TRAIL_METERS / length));
       point(head, uniforms['uHead']!.value as THREE.Vector3);
       point(tail, uniforms['uTail']!.value as THREE.Vector3);
       (uniforms['uAxis']!.value as THREE.Vector3).subVectors(aim, from);
@@ -2193,7 +2193,7 @@ export class CombatEffects {
     this.emit({ kind: 'boltImpact', entityId: targetId, landsIn: 0 });
     const at = target.node.position;
     for (const turn of [-90, 0, 90]) {
-      this.showSparks(at, heading + turn, BOLT_LANDING.sparkScale, { color: BOLT_COLOR, fall: SHARD_FALL_METRES, height: CHEST_HEIGHT * 0.8 });
+      this.showSparks(at, heading + turn, BOLT_LANDING.sparkScale, { color: BOLT_COLOR, fall: SHARD_FALL_METERS, height: CHEST_HEIGHT * 0.8 });
     }
     this.showCrack(targetId);
     this.showRing(at, {
@@ -2415,7 +2415,7 @@ export class CombatEffects {
       this.animate(tethers, () => {
         const body = this.host.body(id);
         if (body === undefined || binding.tethers !== tethers || this.binds.get(id) !== binding) return false;
-        (uniforms['uCentre']!.value as THREE.Vector3).copy(body.node.position);
+        (uniforms['uCenter']!.value as THREE.Vector3).copy(body.node.position);
         uniforms['uRadius']!.value = BIND_RUNE_RADIUS;
         uniforms['uGrip']!.value = body.radius * 0.8;
         uniforms['uHeight']!.value = body.headHeight * BIND_GRIP;
@@ -2526,10 +2526,10 @@ export class CombatEffects {
       const target = lunge.targetId === undefined ? undefined : this.host.body(lunge.targetId);
       const last = lunge.samples.at(-1);
       if (!lunge.impacted && (last === undefined || last.x !== at.x || last.z !== at.z)) {
-        if (last !== undefined) lunge.travelled += Math.hypot(at.x - last.x, at.z - last.z);
+        if (last !== undefined) lunge.traveled += Math.hypot(at.x - last.x, at.z - last.z);
         lunge.samples.push({ x: at.x, z: at.z, at: this.clock });
-        if (lunge.travelled >= lunge.nextDust) {
-          lunge.nextDust += LUNGE_DUST_METRES;
+        if (lunge.traveled >= lunge.nextDust) {
+          lunge.nextDust += LUNGE_DUST_METERS;
           this.showRing(at, {
             max: 0.5,
             seconds: 0.35,
@@ -2744,7 +2744,7 @@ export class CombatEffects {
       outline: sources.map((source) => this.hull(source, outlineMaterial, 3)),
       outlineMaterial,
       thickness,
-      unitsPerMetre: unitsPerMetre(sources, body.headHeight),
+      unitsPerMeter: unitsPerMeter(sources, body.headHeight),
       sortPoint,
     };
     for (const mesh of [...hulls.flash, ...hulls.outline]) if (mesh instanceof THREE.SkinnedMesh) mesh.boundingSphere = sortPoint;
@@ -2799,8 +2799,8 @@ function resetJolt(jolt: THREE.Object3D): void {
   jolt.scale.set(1, 1, 1);
 }
 
-/** Model units per metre of the body's standing height, from its meshes' rest bounds, which share one bind space. */
-function unitsPerMetre(meshes: readonly THREE.Mesh[], headHeight: number): number {
+/** Model units per meter of the body's standing height, from its meshes' rest bounds, which share one bind space. */
+function unitsPerMeter(meshes: readonly THREE.Mesh[], headHeight: number): number {
   const bounds = new THREE.Box3();
   for (const mesh of meshes) {
     mesh.geometry.computeBoundingBox();
@@ -3245,31 +3245,31 @@ function trailMesh(): THREE.Mesh {
 
 /**
  * A ward's shell: a sphere of facets, each face carrying its corners' share of it (`aBary`), its
- * middle (`aCentre`), and a draw of its own (`aFacet`) that orders when it forms and when a blow
+ * middle (`aCenter`), and a draw of its own (`aFacet`) that orders when it forms and when a blow
  * knocks it out.
  */
 const SHELL_GEOMETRY = (() => {
   const geometry = new THREE.IcosahedronGeometry(1, 1);
   const position = geometry.getAttribute('position');
   const bary: number[] = [];
-  const centres: number[] = [];
+  const centers: number[] = [];
   const facets: number[] = [];
   let seed = 5;
   const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const corner = new THREE.Vector3();
   for (let face = 0; face < position.count / 3; face += 1) {
-    const centre = new THREE.Vector3();
-    for (let index = 0; index < 3; index += 1) centre.add(corner.fromBufferAttribute(position, face * 3 + index));
-    centre.divideScalar(3);
+    const center = new THREE.Vector3();
+    for (let index = 0; index < 3; index += 1) center.add(corner.fromBufferAttribute(position, face * 3 + index));
+    center.divideScalar(3);
     const facet = random();
     for (let index = 0; index < 3; index += 1) {
       bary.push(index === 0 ? 1 : 0, index === 1 ? 1 : 0, index === 2 ? 1 : 0);
-      centres.push(centre.x, centre.y, centre.z);
+      centers.push(center.x, center.y, center.z);
       facets.push(facet);
     }
   }
   geometry.setAttribute('aBary', new THREE.Float32BufferAttribute(bary, 3));
-  geometry.setAttribute('aCentre', new THREE.Float32BufferAttribute(centres, 3));
+  geometry.setAttribute('aCenter', new THREE.Float32BufferAttribute(centers, 3));
   geometry.setAttribute('aFacet', new THREE.Float32BufferAttribute(facets, 1));
   return geometry;
 })();
@@ -3291,12 +3291,12 @@ const SHELL_MATERIAL = new THREE.ShaderMaterial({
     uColor: { value: new THREE.Color(DREAM_COLOR) },
   },
   vertexShader: /* glsl */ `
-    attribute vec3 aBary; attribute vec3 aCentre; attribute float aFacet;
+    attribute vec3 aBary; attribute vec3 aCenter; attribute float aFacet;
     uniform float uBurst, uFly;
     varying vec3 vBary; varying float vFacet; varying float vRim;
     void main() {
-      vec3 outward = normalize(aCentre);
-      vec3 shrunk = mix(position, aCentre, uBurst * 0.6) + outward * uBurst * uFly * (0.5 + aFacet);
+      vec3 outward = normalize(aCenter);
+      vec3 shrunk = mix(position, aCenter, uBurst * 0.6) + outward * uBurst * uFly * (0.5 + aFacet);
       vec3 normal = normalize(mat3(modelMatrix) * outward);
       vec3 toCamera = normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]));
       vRim = 1.0 - abs(dot(normal, toCamera));
@@ -3569,14 +3569,14 @@ const TETHER_GEOMETRY = (() => {
 })();
 
 /**
- * Tethers in line art, each from a point on the runes round the feet (`uCentre`, `uRadius`) up to a
+ * Tethers in line art, each from a point on the runes round the feet (`uCenter`, `uRadius`) up to a
  * grip on the body (`uGrip` out, `uHeight` up), reaching as far as `uReach` of the way: two edges and
  * the links of a chain, each tether flickering on its own beat while `uT` runs. Drawn over the
  * bodies, so the tethers behind one still show.
  */
 const TETHER_MATERIAL = new THREE.ShaderMaterial({
   uniforms: {
-    uCentre: { value: new THREE.Vector3() },
+    uCenter: { value: new THREE.Vector3() },
     uRadius: { value: 0.85 },
     uGrip: { value: 0.25 },
     uHeight: { value: 0.8 },
@@ -3588,13 +3588,13 @@ const TETHER_MATERIAL = new THREE.ShaderMaterial({
   },
   vertexShader: /* glsl */ `
     attribute float aTether; attribute float aLength; attribute float aSide;
-    uniform vec3 uCentre; uniform float uRadius, uGrip, uHeight, uReach, uWidth;
+    uniform vec3 uCenter; uniform float uRadius, uGrip, uHeight, uReach, uWidth;
     varying float vLength; varying float vSide; varying float vTether;
     void main() {
       float angle = (aTether + 0.25) * 6.2831853 / ${TETHERS.toFixed(1)};
       vec3 out_ = vec3(cos(angle), 0.0, sin(angle));
-      vec3 anchor = uCentre + out_ * uRadius;
-      vec3 grip = uCentre + out_ * uGrip + vec3(0.0, uHeight, 0.0);
+      vec3 anchor = uCenter + out_ * uRadius;
+      vec3 grip = uCenter + out_ * uGrip + vec3(0.0, uHeight, 0.0);
       vec4 viewed = viewMatrix * vec4(mix(anchor, grip, aLength * uReach), 1.0);
       vec2 axis = (viewMatrix * vec4(grip - anchor, 0.0)).xy;
       vec2 across = normalize(vec2(-axis.y, axis.x) + 1e-5);
@@ -3699,7 +3699,7 @@ function domeMesh(): THREE.Mesh {
   return mesh;
 }
 
-/** The "!" a challenged nightmare wears, drawn over everything, with its size in metres. Made with the first mark and never freed. */
+/** The "!" a challenged nightmare wears, drawn over everything, with its size in meters. Made with the first mark and never freed. */
 type ChallengeMarkArt = OverlayTexture & { material: THREE.SpriteMaterial };
 let challengeMarkArt: ChallengeMarkArt | undefined;
 

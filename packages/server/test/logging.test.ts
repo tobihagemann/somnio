@@ -50,7 +50,7 @@ describe('createLogging', () => {
 
   it('labels carry the subsystem prefix', () => {
     logging = tempLogging({ maxBytes: 1 << 20 });
-    logging.gameplayLogger('world').info('labelled');
+    logging.gameplayLogger('world').info('labeled');
     const record = JSON.parse(logging.stdoutRecords.at(-1)!) as { label: string };
     expect(record.label).toBe('de.tobiha.somnio.server.gameplay.world');
   });

@@ -7,7 +7,7 @@ export function isPeople(value: string): value is People {
 }
 
 /**
- * How far behind its root a fallen dreamer's body lies, in metres along the way it faces: the fall
+ * How far behind its root a fallen dreamer's body lies, in meters along the way it faces: the fall
  * (`Death_A`) lays it on its back from its root, which stays at its feet, to its head behind it.
  * Each is the middle of the skinned vertices along the facing at the clip's last frame, on the
  * published bodies at the client's character scale and the people's scale, loaded with three's

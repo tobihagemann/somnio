@@ -85,7 +85,7 @@ describe('the committed scripts', () => {
   const sana = {
     offer: 'Whoever would heal first walks into the North Wood and comes back without striking a blow.',
     held: 'Into the North Wood, $name, and back again. Strike nothing, however it tempts you.',
-    own: 'Mend them before they fall. Drawing back costs you far more.',
+    own: 'Mend them before they fall. Drawing Back costs you far more.',
     other: 'You learn elsewhere. Still, when someone falls, call for a Healer.',
     lore: 'Only a Healer draws back the fallen. Leave no one lying.',
   };

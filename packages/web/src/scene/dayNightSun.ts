@@ -27,15 +27,15 @@ const DAY_NIGHT = {
  *
  * A directional light has no position, but its *shadow* camera does, and fitting that camera to
  * the view frustum produces no shadow at all under an orthographic gameplay camera. So the volume
- * is a fixed box carried along with the camera focus instead, re-centred in `recentreStep` steps so
- * the static snapshots (`sunSnapshots.ts`) are captured again only every few metres walked.
+ * is a fixed box carried along with the camera focus instead, re-centered in `recenterStep` steps so
+ * the static snapshots (`sunSnapshots.ts`) are captured again only every few meters walked.
  */
 export const SUN_SHADOW = {
   near: 1,
   far: 60,
   /**
    * Half-extent of the shadow camera: 3 m past the 24 m the view needs, more than the 2.83 m the focus
-   * strays from the box's centre across level ground, half a step's diagonal. The centre is stepped in
+   * strays from the box's center across level ground, half a step's diagonal. The center is stepped in
    * height too, and unless the sun stands near overhead, part of that height lies across the map. So on a
    * raised floor at a step's corner the focus can stray up to 3.46 m in the map's plane, and the far
    * corner of the widest view then falls up to 0.46 m outside the box.
@@ -45,8 +45,8 @@ export const SUN_SHADOW = {
   distance: 30,
   /** Texels to a side, which with `orthographicScale` makes each 2.34 cm. */
   mapSize: 2304,
-  /** How far apart, in metres, the box's centre stands as the focus moves. */
-  recentreStep: 4,
+  /** How far apart, in meters, the box's center stands as the focus moves. */
+  recenterStep: 4,
   /**
    * How far apart, in world seconds, the static snapshots are captured: 4 real seconds at a world day
    * an hour. Between two, the sun fades from one to the next.
@@ -59,7 +59,7 @@ export const SUN_SHADOW = {
   normalBias: 0.02,
 } as const;
 
-/** A colour in linear RGB, the space three.js lights in. */
+/** A color in linear RGB, the space three.js lights in. */
 interface LinearColor {
   r: number;
   g: number;
@@ -79,7 +79,7 @@ export interface SunState {
   backdropColor: LinearColor;
 }
 
-/** One row of the light table: what lights the scene at an hour. Colours are sRGB hex, as authored. */
+/** One row of the light table: what lights the scene at an hour. Colors are sRGB hex, as authored. */
 interface LightAnchor {
   sun: number;
   sunColor: number;
@@ -103,7 +103,7 @@ const INTERIOR: LightAnchor = { sun: 1.26, sunColor: 0xffdfba, sky: 0xf3dfc6, gr
 /** Keys the hour table, so the outdoor light and the light through a room's door each give the day's three lights values of their own. */
 type DayLight = 'night' | 'twilight' | 'noon';
 
-/** The hours of the day's lights, from the hours the sun is up. Every value is interpolated linearly between neighbouring hours. */
+/** The hours of the day's lights, from the hours the sun is up. Every value is interpolated linearly between neighboring hours. */
 const DAY_HOURS: readonly (readonly [hour: number, light: DayLight])[] = [
   [0, 'night'],
   [DAY_START_HOUR, 'night'],
@@ -257,7 +257,7 @@ function lightOf(anchor: LightAnchor): Omit<SunState, 'direction'> {
   };
 }
 
-/** An sRGB hex colour in linear RGB, by the transfer function three.js decodes sRGB with. */
+/** An sRGB hex color in linear RGB, by the transfer function three.js decodes sRGB with. */
 function linearColor(hex: number): LinearColor {
   const channel = (byte: number): number => {
     const value = byte / 255;

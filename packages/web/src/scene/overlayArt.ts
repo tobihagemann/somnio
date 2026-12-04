@@ -19,8 +19,8 @@ import { BUBBLE_FONT, BUBBLE_TEXT_INSET, BUBBLE_TEXT_WIDTH } from './speechBubbl
 /** Texture pixels per overlay pixel. */
 const OVERLAY_RASTER_SCALE = 8;
 
-/** World metres per pixel of overlay artwork. */
-export const OVERLAY_METRES_PER_PIXEL = 0.016;
+/** World meters per pixel of overlay artwork. */
+export const OVERLAY_METERS_PER_PIXEL = 0.016;
 
 /**
  * The fewest CSS pixels an overlay pixel is drawn across, which holds a bubble's 10 px text at 12 px
@@ -30,16 +30,16 @@ export const OVERLAY_METRES_PER_PIXEL = 0.016;
 export const OVERLAY_MIN_SCREEN_PIXELS = 1.2;
 
 /**
- * How many times its size in metres the overlay art is drawn, under a camera of half-height `scale`
+ * How many times its size in meters the overlay art is drawn, under a camera of half-height `scale`
  * over a viewport `viewportHeight` CSS pixels tall: 1 while an overlay pixel is drawn across at least
  * `OVERLAY_MIN_SCREEN_PIXELS`, and just enough more to hold it there once it would be drawn smaller.
  */
 export function overlayMagnification(scale: number, viewportHeight: number): number {
-  const screenPixels = (OVERLAY_METRES_PER_PIXEL * viewportHeight) / (2 * scale);
+  const screenPixels = (OVERLAY_METERS_PER_PIXEL * viewportHeight) / (2 * scale);
   return Math.max(1, OVERLAY_MIN_SCREEN_PIXELS / screenPixels);
 }
 
-/** Gap between the feet anchor and the top of the name plaque, in metres. */
+/** Gap between the feet anchor and the top of the name plaque, in meters. */
 export const PLAQUE_FEET_GAP = 0.15;
 
 const SPEECH_BUBBLE = {
@@ -80,7 +80,7 @@ export const NAME_PLAQUE = {
 
 export interface RasterArt {
   canvas: HTMLCanvasElement;
-  /** Footprint in overlay pixels; the scene scales it into world metres. */
+  /** Footprint in overlay pixels; the scene scales it into world meters. */
   widthPixels: number;
   heightPixels: number;
 }
@@ -157,7 +157,7 @@ interface TailMouth {
  * `undefined` for a tip on or inside the body, which has no tail to draw. The edge is the one the
  * line from the middle to the tip crosses on the whole frame, which is how the layout's `tailTip`
  * picks the edge it points a tail straight out of. A yell's teeth make the body inside the frame
- * squatter, so judged on the body the tail would leave a neighbouring edge and bend.
+ * squatter, so judged on the body the tail would leave a neighboring edge and bend.
  */
 function tailMouth(width: number, height: number, kind: SpeechKind, tip: OverlayPoint): TailMouth | undefined {
   const { body } = balloonFrame(width, height, kind, outlineInset(kind));
@@ -274,7 +274,7 @@ function outlineInset(kind: SpeechKind): number {
 
 /**
  * The comic balloon, with its frame's top-left corner at the context's origin, in overlay pixels:
- * white, outlined by kind as one shape with its tail ending at `tail`, and centred black text inside
+ * white, outlined by kind as one shape with its tail ending at `tail`, and centered black text inside
  * it. All but the tail lies inside the frame.
  */
 export function paintSpeechBubble(context: CanvasRenderingContext2D, lines: readonly string[], kind: SpeechKind, tail: OverlayPoint | undefined): void {
@@ -298,7 +298,7 @@ export function paintSpeechBubble(context: CanvasRenderingContext2D, lines: read
   context.restore();
 }
 
-/** A colour as the scene holds it, `0xrrggbb`, as CSS writes it, so a canvas or the HUD draws the scene's own colour. */
+/** A color as the scene holds it, `0xrrggbb`, as CSS writes it, so a canvas or the HUD draws the scene's own color. */
 export function cssColor(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;
 }
@@ -317,7 +317,7 @@ export function renderNamePlaque(name: string, background: string, bold: boolean
   const textWidth = measureTextWidth(clamped, font);
   // The box is sized from the recorded line box rather than the glyph extent. Reading
   // `fontBoundingBoxDescent` here lands 1px short, and the box being a pixel shallower leaves
-  // the centred text riding half a pixel high.
+  // the centered text riding half a pixel high.
   const width = Math.max(Math.ceil(textWidth + 6), 1);
   const height = Math.max(Math.ceil(lineBoxHeight(NAME_PLAQUE.fontSize) + 4), 1);
   const { canvas, context } = rasterCanvas(width, height);
@@ -339,7 +339,7 @@ export function renderNamePlaque(name: string, background: string, bold: boolean
   return { canvas, widthPixels: width, heightPixels: height };
 }
 
-/** How a quest mark's glyph is drawn; its ink is the mark's own colour. */
+/** How a quest mark's glyph is drawn; its ink is the mark's own color. */
 export const QUEST_MARK = { fontSize: 26, edge: 3 } as const;
 
 /** How the "!" over a challenged nightmare is drawn: a quest mark's glyph in white. */
@@ -348,7 +348,7 @@ export const CHALLENGE_MARK = { ...QUEST_MARK, ink: 'rgb(255, 255, 255)' } as co
 /** How the word over a body a blow missed is drawn: bare, so it never reads as a name plaque. */
 export const MISS_WORD = { fontSize: NAME_PLAQUE.fontSize, edge: 2, ink: 'rgb(255, 255, 255)' } as const;
 
-/** Overlay art as a texture, with its size in world metres. */
+/** Overlay art as a texture, with its size in world meters. */
 export interface OverlayTexture {
   texture: THREE.CanvasTexture;
   width: number;
@@ -364,7 +364,7 @@ export interface FootPlate {
 export function overlayTexture(art: RasterArt): OverlayTexture {
   const texture = new THREE.CanvasTexture(art.canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return { texture, width: art.widthPixels * OVERLAY_METRES_PER_PIXEL, height: art.heightPixels * OVERLAY_METRES_PER_PIXEL };
+  return { texture, width: art.widthPixels * OVERLAY_METERS_PER_PIXEL, height: art.heightPixels * OVERLAY_METERS_PER_PIXEL };
 }
 
 export function footPlate(art: RasterArt): FootPlate {
@@ -372,7 +372,7 @@ export function footPlate(art: RasterArt): FootPlate {
   return { texture, geometry: new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0) };
 }
 
-/** What an overlay plate draws with: untouched by the scene's lighting, so its painted colours stay as rasterized, and hiding nothing behind it. */
+/** What an overlay plate draws with: untouched by the scene's lighting, so its painted colors stay as rasterized, and hiding nothing behind it. */
 export function overlayMaterial(map: THREE.Texture): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
 }
@@ -449,10 +449,10 @@ export function baselineBelowBoxTop(boxTop: number, fontSize: number): number {
 }
 
 /**
- * Baseline for a line box centred in `height`, which is what the plaque's
+ * Baseline for a line box centered in `height`, which is what the plaque's
  * `(size.height - textSize.height) / 2` origin produces.
  *
- * Not canvas `textBaseline: 'middle'` at `height / 2`: that centres the em box, leaving the text low
+ * Not canvas `textBaseline: 'middle'` at `height / 2`: that centers the em box, leaving the text low
  * by half the difference between the two boxes.
  */
 export function baselineInCenteredBox(height: number, fontSize: number): number {

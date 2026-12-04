@@ -111,7 +111,7 @@ export interface Footprint {
 
 const UNTURNED: Transform = { x: 0, z: 0, yaw: 0 };
 
-/** A rect of the given size centred on the origin of its frame, as a model's footprint is. */
+/** A rect of the given size centered on the origin of its frame, as a model's footprint is. */
 export function centeredRect(size: Size): Rect {
   return { x: -size.width / 2, z: -size.depth / 2, width: size.width, depth: size.depth };
 }

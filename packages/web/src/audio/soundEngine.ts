@@ -46,7 +46,7 @@ export interface SoundRequest {
   landsIn?: number;
   /** Starts the clip at the moment rather than landing its impact there. */
   fromStart?: boolean;
-  /** The entity it sounds at, faded by distance and panned, and silent until it is located; without one, it plays centred at full level. */
+  /** The entity it sounds at, faded by distance and panned, and silent until it is located; without one, it plays centered at full level. */
   subject?: string;
 }
 
@@ -95,7 +95,7 @@ const SKIPPED: VoiceHandle = {
   cutIn: () => undefined,
 };
 
-const CENTRED = { gain: 1, pan: 0 };
+const CENTERED = { gain: 1, pan: 0 };
 const UNHEARD = { gain: 0, pan: 0 };
 
 export class SoundEngine {
@@ -263,12 +263,12 @@ export class SoundEngine {
   }
 
   /**
-   * A voice at no body, or at the player's own, plays centred at full level. A subject gone from view
+   * A voice at no body, or at the player's own, plays centered at full level. A subject gone from view
    * is heard where it was last located. One never located, or asked for before the listener is known,
    * is silent until it is.
    */
   private heard(voice: Voice): { gain: number; pan: number } {
-    if (voice.subject === undefined || voice.subject === this.listener?.self) return CENTRED;
+    if (voice.subject === undefined || voice.subject === this.listener?.self) return CENTERED;
     if (this.listener === undefined) return UNHEARD;
     const at = this.locate(voice.subject) ?? voice.lastPosition;
     if (at === undefined) return UNHEARD;

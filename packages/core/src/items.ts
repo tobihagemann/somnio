@@ -89,7 +89,7 @@ export type SlotKind = Exclude<EquipSlot, BraceletSlot> | 'bracelet';
 
 /**
  * Where the base is worn and how the catalog names it: a held item by one name whatever its tier, and
- * armour and jewellery, worn anywhere but in a hand, after their design at each tier, a role's set
+ * armor and jewelry, worn anywhere but in a hand, after their design at each tier, a role's set
  * piece after its line's design at each tier the line has one.
  */
 type BaseItemName =
@@ -122,78 +122,78 @@ type BaseItem = BaseItemName & {
 export const BASE_ITEMS = {
   dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 10 } },
   cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18 } },
-  sword: { labelKey: 'Short sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 11, balanceCost: 24 } },
+  sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 11, balanceCost: 24 } },
   mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 14, balanceCost: 32 } },
   buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, implicit: { guard: 2 } },
-  shield: { labelKey: 'Round shield', slot: 'offHand', tier: 1, value: 90, implicit: { guard: 4 } },
+  shield: { labelKey: 'Round Shield', slot: 'offHand', tier: 1, value: 90, implicit: { guard: 4 } },
   /** The Healer's tool. In the off hand it lets Mend mend the target and the Healer use their abilities. */
   moonstone: { labelKey: 'Moonstone', slot: 'offHand', tier: 1, value: 0, trialOnly: true },
   wand: { labelKey: 'Wand', slot: 'offHand', tier: 1, value: 80, focus: true },
-  'bone-dagger': { labelKey: 'Bone dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 10, balanceCost: 12 } },
-  sabre: { labelKey: 'Sabre', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26 } },
-  'war-axe': { labelKey: 'War axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 24, balanceCost: 36 } },
-  'iron-buckler': { labelKey: 'Iron buckler', slot: 'offHand', tier: 3, value: 100, implicit: { guard: 5 } },
-  'skull-shield': { labelKey: 'Skull shield', slot: 'offHand', tier: 3, value: 225, implicit: { guard: 9 } },
-  'skull-staff': { labelKey: 'Skull staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
+  'bone-dagger': { labelKey: 'Bone Dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 10, balanceCost: 12 } },
+  sabre: { labelKey: 'Saber', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26 } },
+  'war-axe': { labelKey: 'War Axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 24, balanceCost: 36 } },
+  'iron-buckler': { labelKey: 'Iron Buckler', slot: 'offHand', tier: 3, value: 100, implicit: { guard: 5 } },
+  'skull-shield': { labelKey: 'Skull Shield', slot: 'offHand', tier: 3, value: 225, implicit: { guard: 9 } },
+  'skull-staff': { labelKey: 'Skull Staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
   cap: {
-    tierLabelKeys: { 1: 'Courier straw hat', 2: "Forester's feather band", 3: 'Tarred reed brim', 4: "Trapper's hide band", 5: 'Oiled storm brim' },
-    lineLabelKeys: { fighter: { 3: 'Grave iron kettle helm' }, healer: { 3: 'Linen wimple' }, mystic: { 3: 'Marsh witch hat' } },
+    tierLabelKeys: { 1: 'Courier Straw Hat', 2: "Forester's Feather Band", 3: 'Tarred Reed Brim', 4: "Trapper's Hide Band", 5: 'Oiled Storm Brim' },
+    lineLabelKeys: { fighter: { 3: 'Grave Iron Kettle Helm' }, healer: { 3: 'Linen Wimple' }, mystic: { 3: 'Marsh Witch Hat' } },
     slot: 'head',
     tier: 1,
     value: 25,
     implicit: { spiritRecovery: 5 },
   },
   shoulders: {
-    tierLabelKeys: { 1: 'Courier shoulders', 2: 'Leaf shoulder', 3: 'Ferry guards', 4: 'Pelt guards', 5: "Navigator's epaulettes" },
-    lineLabelKeys: { fighter: { 3: 'Crypt pauldrons' }, healer: { 3: 'Vigil shoulders' }, mystic: { 3: 'Marsh shoulders' } },
+    tierLabelKeys: { 1: 'Courier Shoulders', 2: 'Leaf Shoulder', 3: 'Ferry Guards', 4: 'Pelt Guards', 5: "Navigator's Epaulets" },
+    lineLabelKeys: { fighter: { 3: 'Crypt Pauldrons' }, healer: { 3: 'Vigil Shoulders' }, mystic: { 3: 'Marsh Shoulders' } },
     slot: 'shoulders',
     tier: 1,
     value: 40,
     implicit: { balanceRecovery: 10 },
   },
   tunic: {
-    tierLabelKeys: { 1: 'Courier tunic', 2: 'Trail cape', 3: "Ferryman's raincoat", 4: "Trapper's baldric", 5: 'Shore coat' },
-    lineLabelKeys: { fighter: { 3: 'Burial hauberk' }, healer: { 3: 'Vigil stole' }, mystic: { 3: 'Marsh veil' } },
+    tierLabelKeys: { 1: 'Courier Tunic', 2: 'Trail Cape', 3: "Ferryman's Raincoat", 4: "Trapper's Baldric", 5: 'Shore Coat' },
+    lineLabelKeys: { fighter: { 3: 'Burial Hauberk' }, healer: { 3: 'Vigil Stole' }, mystic: { 3: 'Marsh Veil' } },
     slot: 'chest',
     tier: 1,
     value: 50,
     implicit: { guard: 3 },
   },
   gloves: {
-    tierLabelKeys: { 1: 'Dispatch gloves', 2: 'Bark-grip gloves', 3: 'Reedwork gloves', 4: 'Hide mitts', 5: "Sailmaker's gloves" },
-    lineLabelKeys: { fighter: { 3: 'Crypt gauntlets' }, healer: { 3: 'Votive gloves' }, mystic: { 3: 'Candle gloves' } },
+    tierLabelKeys: { 1: 'Dispatch Gloves', 2: 'Bark-Grip Gloves', 3: 'Reedwork Gloves', 4: 'Hide Mitts', 5: "Sailmaker's Gloves" },
+    lineLabelKeys: { fighter: { 3: 'Crypt Gauntlets' }, healer: { 3: 'Votive Gloves' }, mystic: { 3: 'Candle Gloves' } },
     slot: 'hands',
     tier: 1,
     value: 25,
     implicit: { swingSpeed: 4 },
   },
   trousers: {
-    tierLabelKeys: { 1: 'Field trousers', 2: 'Brush trousers', 3: 'Wader trousers', 4: 'Trail leathers', 5: 'Storm trousers' },
-    lineLabelKeys: { fighter: { 3: 'Crypt chausses' }, healer: { 3: 'Vigil trousers' }, mystic: { 3: 'Marsh trousers' } },
+    tierLabelKeys: { 1: 'Field Pants', 2: 'Brush Pants', 3: 'Wader Pants', 4: 'Trail Leathers', 5: 'Storm Pants' },
+    lineLabelKeys: { fighter: { 3: 'Crypt Chausses' }, healer: { 3: 'Vigil Pants' }, mystic: { 3: 'Marsh Pants' } },
     slot: 'legs',
     tier: 1,
     value: 40,
     implicit: { healthMax: 6 },
   },
   boots: {
-    tierLabelKeys: { 1: 'Trail boots', 2: 'Leaf gaiters', 3: 'Fen boots', 4: 'Climbing boots', 5: 'Deck boots' },
-    lineLabelKeys: { fighter: { 3: 'Crypt sabatons' }, healer: { 3: 'Chapel boots' }, mystic: { 3: 'Marsh boots' } },
+    tierLabelKeys: { 1: 'Trail Boots', 2: 'Leaf Gaiters', 3: 'Fen Boots', 4: 'Climbing Boots', 5: 'Deck Boots' },
+    lineLabelKeys: { fighter: { 3: 'Crypt Sabatons' }, healer: { 3: 'Chapel Boots' }, mystic: { 3: 'Marsh Boots' } },
     slot: 'feet',
     tier: 1,
     value: 25,
     implicit: { balanceMax: 5 },
   },
   amulet: {
-    tierLabelKeys: { 1: 'Wheat-ear pendant', 2: 'Beech leaf', 3: 'Lantern cage', 4: 'Bear claw', 5: 'Compass rose' },
-    lineLabelKeys: { fighter: { 3: 'Portcullis' }, healer: { 3: 'Votive candle' }, mystic: { 3: 'Marsh eye' } },
+    tierLabelKeys: { 1: 'Wheat-Ear Pendant', 2: 'Beech Leaf', 3: 'Lantern Cage', 4: 'Bear Claw', 5: 'Compass Rose' },
+    lineLabelKeys: { fighter: { 3: 'Portcullis' }, healer: { 3: 'Votive Candle' }, mystic: { 3: 'Marsh Eye' } },
     slot: 'neck',
     tier: 1,
     value: 70,
     implicit: { spiritMax: 5 },
   },
   bracelet: {
-    tierLabelKeys: { 1: 'Dispatch wristband', 2: 'Maple twig', 3: 'Reed knot', 4: 'Antler tine', 5: 'Sounding weight' },
-    lineLabelKeys: { fighter: { 3: 'Crypt grille' }, healer: { 3: 'Wax taper' }, mystic: { 3: 'Reed eye' } },
+    tierLabelKeys: { 1: 'Dispatch Wristband', 2: 'Maple Twig', 3: 'Reed Knot', 4: 'Antler Tine', 5: 'Sounding Weight' },
+    lineLabelKeys: { fighter: { 3: 'Crypt Grille' }, healer: { 3: 'Wax Taper' }, mystic: { 3: 'Reed Eye' } },
     slot: 'bracelet',
     tier: 1,
     value: 50,
@@ -210,7 +210,7 @@ export function baseItem(baseId: BaseItemId): BaseItem {
   return BASE_ITEMS[baseId];
 }
 
-/** Armour and jewellery: the bases worn anywhere but in a hand, each named after its design at each tier. */
+/** Armor and jewelry: the bases worn anywhere but in a hand, each named after its design at each tier. */
 export type WardrobeBaseId = { [Id in BaseItemId]: (typeof BASE_ITEMS)[Id] extends { tierLabelKeys: object } ? Id : never }[BaseItemId];
 
 export function isWardrobeBase(baseId: BaseItemId): baseId is WardrobeBaseId {
@@ -238,7 +238,7 @@ export interface NeutralItem {
   line?: undefined;
 }
 
-/** A piece of a role's set: epic, of armour or jewellery, at a tier its line has a design at. Its stat lines are its design's (`itemAffixes`), so it holds none of its own. */
+/** A piece of a role's set: epic, of armor or jewelry, at a tier its line has a design at. Its stat lines are its design's (`itemAffixes`), so it holds none of its own. */
 export interface SetPiece {
   baseId: WardrobeBaseId;
   tier: SetTier;
@@ -297,7 +297,7 @@ export function commonInstance(baseId: BaseItemId): NeutralInstance {
 
 /**
  * The item of the fields, read from outside: with a line exactly when it is epic, and then only of
- * armour or jewellery at a tier set pieces are made at, so every item it gives has a design. An
+ * armor or jewelry at a tier set pieces are made at, so every item it gives has a design. An
  * epic comes without the affixes given, since its lines are its design's, so the lines a set piece
  * once rolled drop out as it is read. Any other fields make no item.
  */
@@ -326,7 +326,7 @@ export type Hands = Pick<Equipment, 'mainHand' | 'offHand'>;
 
 /**
  * The catalog key of the display name of an item of the design, which the consumer resolves in its
- * locale: the base's own name, or the design armour and jewellery are made in at the tier, a set
+ * locale: the base's own name, or the design armor and jewelry are made in at the tier, a set
  * piece's in its line's.
  */
 export function itemDesignLabelKey(design: ItemDesign): string {
@@ -341,7 +341,7 @@ export function designOf({ baseId, tier, line }: { baseId: string; tier: number;
 
 /**
  * The catalog key of the display name of an item a frame names by its base, tier, and line, as
- * `itemDesignLabelKey` gives it. An unknown id, a tier outside 1 to 5 for armour and jewellery, or a
+ * `itemDesignLabelKey` gives it. An unknown id, a tier outside 1 to 5 for armor and jewelry, or a
  * line on a base or at a tier with no design of it resolves to `undefined` so a missing entry
  * surfaces rather than rendering a wrong label.
  */

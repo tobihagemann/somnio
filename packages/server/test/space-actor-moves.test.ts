@@ -320,7 +320,7 @@ describe('a swap', () => {
 });
 
 describe('a push', () => {
-  it('slides the target a metre straight away from the pusher, who stays where they stand, and tells the target alone where', () => {
+  it('slides the target a meter straight away from the pusher, who stays where they stand, and tells the target alone where', () => {
     const { a, b, c, space } = trio();
     space.handlePush(b.entityId, a.entityId);
     const moved = { move: 'push', actorId: a.entityId, targetId: b.entityId, targetTo: { x: 6.6, z: 5 } };
@@ -372,7 +372,7 @@ describe('a push', () => {
 
   it.each([
     ['stops the target clear of a nightmare standing in the way', false],
-    ['slides the target the whole metre past a nightmare lying driven off', true],
+    ['slides the target the whole meter past a nightmare lying driven off', true],
   ] as const)('%s', (_label, drivenOff) => {
     const f = field({}, { ghost: true });
     if (drivenOff) {

@@ -181,7 +181,7 @@ describe('the debug API', () => {
       shown: false,
       listShown: true,
       folded: false,
-      quests: [{ questId: 'restless-graves', title: 'Restless graves', lines: ['Drive off 4 Skeletons in the Graveyard: 2/4'] }],
+      quests: [{ questId: 'restless-graves', title: 'Restless Graves', lines: ['Drive off 4 Skeletons in the Graveyard: 2/4'] }],
     });
 
     // A quest taken on is said over the world, and a quest done waits its turn behind it while the tracker lists it first.
@@ -197,13 +197,13 @@ describe('the debug API', () => {
       },
     });
     expect(container.querySelector('.hud-quest-banner')?.textContent).toBe(
-      "Quest acceptedA newcomer's errandVisit Mercus in his shop.Read the bounty board on the square.Meet Pugnax and Sana in their halls.Find the Mystics' tower on the square.",
+      "Quest acceptedA Newcomer's ErrandVisit Mercus in his shop.Read the bounty board on the square.Meet Pugnax and Sana in their halls.Find the Mystics' tower on the square.",
     );
     expect(api.questTracker().quests).toEqual([
-      { questId: 'restless-graves', title: 'Restless graves', lines: [], returnTo: 'Return to Memor.' },
+      { questId: 'restless-graves', title: 'Restless Graves', lines: [], returnTo: 'Return to Memor.' },
       {
         questId: 'newcomer-errand',
-        title: "A newcomer's errand",
+        title: "A Newcomer's Errand",
         lines: [
           'Visit Mercus in his shop: 0/1',
           'Read the bounty board on the square: 0/1',
@@ -226,7 +226,7 @@ describe('the debug API', () => {
     });
     expect(api.questTracker().quests.find(({ questId }) => questId === 'newcomer-errand')).toEqual({
       questId: 'newcomer-errand',
-      title: "A newcomer's errand",
+      title: "A Newcomer's Errand",
       lines: ['Meet Pugnax and Sana in their halls: 0/2', "Find the Mystics' tower on the square: 0/1"],
       met: '2 done',
     });

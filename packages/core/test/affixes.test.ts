@@ -85,7 +85,7 @@ describe('setPieceItem', () => {
   });
 
   it("names a set piece by its line's design alone, without the suffix of its strongest roll", () => {
-    expect(itemNameKeys(setPieceItem('cap', 3, 'healer'))).toEqual({ labelKey: 'Linen wimple' });
+    expect(itemNameKeys(setPieceItem('cap', 3, 'healer'))).toEqual({ labelKey: 'Linen Wimple' });
   });
 });
 
@@ -143,8 +143,8 @@ describe('itemNameKeys', () => {
   const trousers = (tier: Tier, affixes: Item['affixes']): Item => ({ baseId: 'trousers', tier, rarity: 'uncommon', affixes });
 
   it('names a common item after its base alone, by its design at its tier', () => {
-    expect(itemNameKeys({ baseId: 'trousers', tier: 1, rarity: 'common', affixes: [] })).toEqual({ labelKey: 'Field trousers' });
-    expect(itemNameKeys({ baseId: 'trousers', tier: 3, rarity: 'common', affixes: [] })).toEqual({ labelKey: 'Wader trousers' });
+    expect(itemNameKeys({ baseId: 'trousers', tier: 1, rarity: 'common', affixes: [] })).toEqual({ labelKey: 'Field Pants' });
+    expect(itemNameKeys({ baseId: 'trousers', tier: 3, rarity: 'common', affixes: [] })).toEqual({ labelKey: 'Wader Pants' });
   });
 
   it('adds the suffix of the line rolled nearest the most it rolls at the item tier', () => {
@@ -156,7 +156,7 @@ describe('itemNameKeys', () => {
         ]),
       ),
     ).toEqual({
-      labelKey: 'Field trousers',
+      labelKey: 'Field Pants',
       suffixKey: '%@ of the Bulwark',
     });
     expect(
@@ -166,17 +166,17 @@ describe('itemNameKeys', () => {
           { affixId: 'guard', value: 4 },
         ]),
       ).suffixKey,
-    ).toBe('%@ of Vigour');
+    ).toBe('%@ of Vigor');
   });
 
   it('breaks a tie by the order the lines are declared in, whatever the order the item holds them in', () => {
     const health = { affixId: 'health', value: 8 } as const;
     const guard = { affixId: 'guard', value: 3 } as const;
-    expect(itemNameKeys(trousers(1, [health, guard])).suffixKey).toBe('%@ of Vigour');
-    expect(itemNameKeys(trousers(1, [guard, health])).suffixKey).toBe('%@ of Vigour');
+    expect(itemNameKeys(trousers(1, [health, guard])).suffixKey).toBe('%@ of Vigor');
+    expect(itemNameKeys(trousers(1, [guard, health])).suffixKey).toBe('%@ of Vigor');
   });
 
   it('passes over a line with no range at the item tier', () => {
-    expect(itemNameKeys(trousers(4, [{ affixId: 'health', value: 8 }]))).toEqual({ labelKey: 'Trail leathers' });
+    expect(itemNameKeys(trousers(4, [{ affixId: 'health', value: 8 }]))).toEqual({ labelKey: 'Trail Leathers' });
   });
 });

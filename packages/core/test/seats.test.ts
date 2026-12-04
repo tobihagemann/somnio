@@ -14,9 +14,9 @@ const prop = (stem: string) => ({ stem, expectedClips: [] });
 const ALL_ROUND = ['front', 'back', 'left', 'right'];
 
 /**
- * Every seat model's footprint reaches 0.2 m from its centre along the way its places look, and a
+ * Every seat model's footprint reaches 0.2 m from its center along the way its places look, and a
  * stool's, a chair's, and an armchair's 0.2 m across it too, so a stool's entries at its sides,
- * behind it, and in front of it lie 0.2 m out from its centre's lines, plus the player's 0.3 m radius
+ * behind it, and in front of it lie 0.2 m out from its center's lines, plus the player's 0.3 m radius
  * and a 0.05 m margin: 0.55 m. Its corners' lie that 0.35 m from the footprint's corners, 0.2 + 0.35
  * / √2 out along each line. A bench's 0.4 m half-length puts its ends' entries 0.75 m out, and the
  * settle's 0.6 m its ends' 0.95 m. The stool, the bench, and the settle are open all

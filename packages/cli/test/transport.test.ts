@@ -23,7 +23,7 @@ async function expectTransportError(kind: AdminTransportError['kind'], body: () 
   return caught as AdminTransportError;
 }
 
-/** A bare `/admin` endpoint whose handler drives one scripted behaviour. */
+/** A bare `/admin` endpoint whose handler drives one scripted behavior. */
 async function withScriptedServer(handler: (ws: WebSocket) => void, body: (url: string) => Promise<void>): Promise<void> {
   const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   wss.on('connection', (ws) => {

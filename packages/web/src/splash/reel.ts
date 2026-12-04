@@ -3,7 +3,7 @@ import {
   SOMNIO_CONSTANTS,
   clamp,
   distance,
-  gaitMetresPerSecond,
+  gaitMetersPerSecond,
   localizedDialogLine,
   monsterKind,
   npcEntityId,
@@ -26,7 +26,7 @@ import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
 /** How long the dip to dark between two shots takes, half of it falling and half rising. */
 export const DIP_SECONDS = 0.5;
 
-/** The widest pre-login card and the tallest, in CSS pixels; every one is centred. */
+/** The widest pre-login card and the tallest, in CSS pixels; every one is centered. */
 export const PRE_LOGIN_CARD = { width: 440, height: 294 } as const;
 
 /**
@@ -95,7 +95,7 @@ type SplashBeat =
 type SplashCamera =
   /**
    * Keeps `subject`, an actor id or a fixed point, beside the card on `side`, `drop` half-heights
-   * below the middle. On a window whose strip beside the card holds less than `span` metres of ground
+   * below the middle. On a window whose strip beside the card holds less than `span` meters of ground
    * across at `scale`, the camera pulls back, as far as the scene draws.
    */
   | { kind: 'subject'; subject: string | Point; side: 'left' | 'right'; drop: number; scale: { from: number; to: number }; span: number }
@@ -124,7 +124,7 @@ export interface StagedActor {
   outfit: Outfit | undefined;
   name: string;
   radius: number;
-  metresPerSecond: number;
+  metersPerSecond: number;
   gait: Gait;
   start: Point;
   facing: Heading;
@@ -509,7 +509,7 @@ function stageActor(actor: SplashActor, shot: SplashShot, previous: StagedShot |
         outfit: actor.outfit,
         name: actor.name,
         radius: SOMNIO_CONSTANTS.playerRadius,
-        metresPerSecond: gaitMetresPerSecond(actor.gait),
+        metersPerSecond: gaitMetersPerSecond(actor.gait),
         gait: actor.gait,
         start: actor.at,
         facing: actor.facing,
@@ -531,7 +531,7 @@ function stageActor(actor: SplashActor, shot: SplashShot, previous: StagedShot |
         outfit: undefined,
         name: npc.name,
         radius: SOMNIO_CONSTANTS.npcRadius,
-        metresPerSecond: 0,
+        metersPerSecond: 0,
         gait: 'walk',
         start: sectorPointInSpace(sector, npc),
         facing: npc.facing,
@@ -554,7 +554,7 @@ function stageActor(actor: SplashActor, shot: SplashShot, previous: StagedShot |
         outfit: undefined,
         name: kind.name,
         radius: kind.radius,
-        metresPerSecond: kind.strollMetresPerSecond,
+        metersPerSecond: kind.strollMetersPerSecond,
         gait: 'walk',
         start: actor.at,
         facing: actor.facing,
@@ -599,7 +599,7 @@ function conditionAfter(shot: StagedShot, actor: StagedActor): Condition {
 
 /** Where an actor stands `seconds` into its shot, walking its path at its own speed and stopping at the end. */
 export function pathPoint(actor: StagedActor, seconds: number): Point {
-  let left = Math.max(seconds, 0) * actor.metresPerSecond;
+  let left = Math.max(seconds, 0) * actor.metersPerSecond;
   let from = actor.start;
   for (const to of actor.path) {
     const length = distance(from, to);
@@ -618,7 +618,7 @@ export function pathSeconds(actor: StagedActor): number {
     length += distance(from, to);
     from = to;
   }
-  return actor.metresPerSecond === 0 ? 0 : length / actor.metresPerSecond;
+  return actor.metersPerSecond === 0 ? 0 : length / actor.metersPerSecond;
 }
 
 /** Eases in and out, so a push-in or a pan starts and settles gently. */

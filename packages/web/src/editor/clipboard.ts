@@ -1,7 +1,7 @@
 import type { MonsterSpawn, Point, Sector, SectorNPC } from '@somnio/core';
 import type { Blocker, Door, Fixture, GroundMark, Placement } from '@somnio/protocol';
 import { translateMark } from './groundMarks';
-import { millimetres } from './preferences';
+import { millimeters } from './preferences';
 import { ID_PREFIX, containsSelection, nextDoorId, nextFreeId } from './selection';
 import type { EditorSelection } from './selection';
 
@@ -71,7 +71,7 @@ export function insertClipboard(clipboard: EditorClipboard, sector: Sector, anch
     const ids = new Map<string, string>();
     for (const record of records) {
       const id = nextFreeId(prefix(record), into);
-      into.push({ ...structuredClone(record), id, x: millimetres(record.x + shift.dx), z: millimetres(record.z + shift.dz) });
+      into.push({ ...structuredClone(record), id, x: millimeters(record.x + shift.dx), z: millimeters(record.z + shift.dz) });
       inserted.push({ kind, id });
       ids.set(record.id, id);
     }

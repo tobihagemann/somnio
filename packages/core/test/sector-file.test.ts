@@ -146,8 +146,8 @@ describe('reader validation', () => {
   it.each([
     ['a missing required field', '"backgroundMaterialId"', '"background"', /sector\.ground\.backgroundMaterialId/],
     ['a non-numeric coordinate', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('8.32', '"8.32"'), /sector\.placements\[0\]\.x/],
-    ['a coordinate out of range', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('8.32', '1e9'), /exceeds 10000 metres/],
-    ['a size beyond the extent cap', '"width": 10.24', '"width": 600', /exceeds 512 metres/],
+    ['a coordinate out of range', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('8.32', '1e9'), /exceeds 10000 meters/],
+    ['a size beyond the extent cap', '"width": 10.24', '"width": 600', /exceeds 512 meters/],
     ['an unknown kind', '"kind": "interior"', '"kind": "indoor"', /sector\.kind/],
     ['an origin on an interior', '"kind": "interior"', '"kind": "interior", "origin": { "x": 0, "z": 0 }', /origin: not allowed on an interior sector/],
     ['an interior without brightness', '"brightness": 75,', '', /sector\.brightness/],
@@ -250,7 +250,7 @@ describe('writer guards', () => {
     ['west', { x: -0.0005, z: 10 }],
     ['south', { x: 15, z: 20.0005 }],
     ['north', { x: 15, z: -0.0005 }],
-  ])('rejects an NPC standing half a millimetre %s of its sector', (_side, at) => {
+  ])('rejects an NPC standing half a millimeter %s of its sector', (_side, at) => {
     expect(() => writeSectorFile(field([npc(at)]))).toThrow(/npcs\[0\]: stands outside the sector/);
   });
 

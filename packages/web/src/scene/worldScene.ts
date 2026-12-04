@@ -7,7 +7,7 @@ import { REMOTE_INTERPOLATION_SECONDS } from '@/client/remoteInterpolation';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
 import type { AbilityShown, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
 import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
-import { HEARING_SILENT_METRES } from '@/audio/hearing';
+import { HEARING_SILENT_METERS } from '@/audio/hearing';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import {
   EDGE_TOLERANCE,
@@ -30,7 +30,7 @@ import {
   itemLabelKey,
   looksAround,
   modelToWorld,
-  neighbourSectors,
+  neighborSectors,
   nightmareLabelKey,
   objectModel,
   paddedRasterRect,
@@ -135,14 +135,14 @@ import {
   GROUND_RING_LIFT,
   GROUND_RING_WIDTH,
   HELD_PROP,
-  MAX_SHAKE_METRES,
+  MAX_SHAKE_METERS,
   RAISE_COLOR,
   RAISE_RING_RADII,
   strikeDelay,
 } from './combatEffects';
 import type { CombatSound } from './combatEffects';
 import { SUN_SHADOW, doorLightState, nightFloorHemisphere, sunState } from './dayNightSun';
-import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCentre, snapshotTimes } from './sunSnapshots';
+import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
 import { groundFieldKey, rasterizeGround } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
 import { GROUND_MATERIAL_IDS, GROUND_RECIPES, groundFragmentChunks, groundMaterialChannel } from './groundMaterials';
@@ -166,7 +166,7 @@ import type { BubbleMode, BubbleRequest, ScreenDisc, ScreenPoint, ScreenRect, Sc
 import type { PlacedBubble, PlacedBubbles } from './bubbleLayer';
 import {
   NAME_PLAQUE,
-  OVERLAY_METRES_PER_PIXEL,
+  OVERLAY_METERS_PER_PIXEL,
   PLAQUE_FEET_GAP,
   namePlaqueBackground,
   overlayMagnification,
@@ -211,7 +211,7 @@ interface EntityRenderState {
   /** A dreamer's people, which the pieces they wear are fitted to. */
   people: People | undefined;
   name: string;
-  /** The trait an elite carries, which names it and colours its aura. */
+  /** The trait an elite carries, which names it and colors its aura. */
   trait: EliteTraitId | undefined;
   radius: number;
   facing: Heading;
@@ -288,7 +288,7 @@ interface EntityRenderState {
   bodyTurn: BodyTurn | undefined;
   /**
    * The one mesh a dreamer's body is drawn as, under its model, the parts it was joined from, the
-   * ranges of its vertices the head wears, and how far that stands above the head, in metres, once
+   * ranges of its vertices the head wears, and how far that stands above the head, in meters, once
    * measured (`WorldScene.headRise`); `undefined` while the model's own meshes draw it.
    */
   dressed:
@@ -298,10 +298,10 @@ interface EntityRenderState {
 /**
  * Where a pose draws a body: the point across the ground its hips come over, in the space's
  * coordinates, how far ahead of that point the root stands along the way the body is drawn facing,
- * and how far up off the ground, in metres. The point is held in the space rather than off the
+ * and how far up off the ground, in meters. The point is held in the space rather than off the
  * body's position, so the server moving the position onto a seat or off it never makes the body
  * drawn jump. The root is set off the point along the body's drawn way, so the body turns about its
- * hips. `bodyAhead` sets the model alone off the node along that way, so a fallen body lies centred
+ * hips. `bodyAhead` sets the model alone off the node along that way, so a fallen body lies centered
  * on the node and the rings hung off it, where the fall laid the dreamer back to.
  */
 interface ShiftValue {
@@ -408,7 +408,7 @@ interface DepartingBody {
 interface SpeechBubble {
   request: SpeechBubbleRequest;
   expiresAtMs: number;
-  /** Its frame, a yell's teeth included, in metres of overlay art on the screen. */
+  /** Its frame, a yell's teeth included, in meters of overlay art on the screen. */
   size: ScreenSize;
   mode: BubbleMode | undefined;
   /** The offset from its speaker's head it held last tick; `undefined` while it hung from no head. */
@@ -422,12 +422,12 @@ interface SpeechBubble {
 /** How large a fallen dreamer's marker is drawn on the page, in CSS pixels: its badge, the arrow round it, and its name under it. */
 export const SENSED_MARKER_PIXELS = { width: 96, height: 66 } as const;
 
-/** A fallen dreamer's marker as the scene placed it: at the screen's edge toward where they lie, in metres of overlay art from the screen's middle. */
+/** A fallen dreamer's marker as the scene placed it: at the screen's edge toward where they lie, in meters of overlay art from the screen's middle. */
 export interface PlacedMarker {
   name: string;
   /** Where they lie in the space. */
   at: Point;
-  centre: ScreenPoint;
+  center: ScreenPoint;
   /** The way they lie from the marker on the screen, in radians counter-clockwise from the right. */
   toward: number;
 }
@@ -644,7 +644,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRende
  * reads as floating. PCF, three's own default, softens each edge, here over a 3x3 grid of taps
  * `shadow.radius` texels apart (`smoothShadowEdges`). The basic filter's hard edge reads as a
  * cut-out. Tone mapping keeps a lit wall from clipping to white, and the neutral curve keeps the
- * painted colours' hue where a filmic one would wash them toward grey.
+ * painted colors' hue where a filmic one would wash them toward gray.
  */
 export function configureWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'shadowMap' | 'toneMapping' | 'toneMappingExposure'>): void {
   renderer.shadowMap.enabled = true;
@@ -703,7 +703,7 @@ function staticShadowLayer(placementIndex: number): number {
 }
 
 /**
- * Enrols a subtree in shadow casting, on the sun's static layer for what is captured in its
+ * Enrolls a subtree in shadow casting, on the sun's static layer for what is captured in its
  * snapshots or its moving layer for what is drawn into its maps every frame.
  *
  * Called per added subtree rather than once over the scene, because models resolve asynchronously
@@ -785,7 +785,7 @@ export class WorldScene implements WorldRenderSurface {
   private readonly reducedMotion: boolean;
   /** Where the sun stands now, which measures how far a sector's shadows reach and which a followed sun shines from. */
   private readonly sunDirection = new THREE.Vector3(0, 1, 0);
-  /** Retained so `repositionSun` can re-centre the shadows without recomputing the day/night state. */
+  /** Retained so `repositionSun` can re-center the shadows without recomputing the day/night state. */
   private sunIntensity = 0;
   private readonly sunColor = new THREE.Color();
   /** The hemisphere fill's intensity by the light table, before the night floor lifts it (`floorFill`). */
@@ -901,7 +901,7 @@ export class WorldScene implements WorldRenderSurface {
   /** The reading the last frame drawn showed the sun at, `undefined` before the first. */
   private drawnSunReading: WorldClockReading | undefined;
   /** Scratch for `repositionSun`, which runs once a frame behind the camera follow. */
-  private readonly shadowCentre = new THREE.Vector3();
+  private readonly shadowCenter = new THREE.Vector3();
   private readonly earlierSun = new THREE.Vector3();
   private readonly laterSun = new THREE.Vector3();
   // Scratch vectors.
@@ -926,7 +926,7 @@ export class WorldScene implements WorldRenderSurface {
   private aspect = 1;
   /** The viewport's height in CSS pixels, once the host has told it. */
   private viewportHeight: number | undefined;
-  /** How many times its size in metres the overlay art is drawn: the plaques, the miss marks, and the bubbles. */
+  /** How many times its size in meters the overlay art is drawn: the plaques, the miss marks, and the bubbles. */
   private overlayScale = 1;
   /** The entity whose body each portrait of the HUD shows. */
   private readonly portraitSubjects: Record<PortraitSlot, string | undefined> = { own: undefined, target: undefined, body: undefined };
@@ -1128,7 +1128,7 @@ export class WorldScene implements WorldRenderSurface {
     const one = (modelId: string): ScatterTuft[] => [{ modelId, x: 0, z: 0, yaw: 0 }];
     for (const id of GRASS_MODEL_IDS) this.instanced(scatter, this.assets.prototypeMeshes(id) ?? [], one(id), true);
     this.instanced(scatter, this.assets.prototypeMeshes(PEBBLE_MODEL_ID) ?? [], one(PEBBLE_MODEL_ID), false);
-    this.flowers(scatter, [{ x: 0, z: 0, colour: 0xffffff, height: 0.1 }]);
+    this.flowers(scatter, [{ x: 0, z: 0, color: 0xffffff, height: 0.1 }]);
     await renderer.compileAsync(scatter, this.camera, this.scene);
     disposeSubtree(scatter);
   }
@@ -1145,7 +1145,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * What every item drop lies as, once each: each base's ground model, and armour and jewellery's for
+   * What every item drop lies as, once each: each base's ground model, and armor and jewelry's for
    * each neutral tier past the first, whose own is its base's, and for each role's line.
    */
   private groundDrops(): (THREE.Object3D | undefined)[] {
@@ -1311,7 +1311,7 @@ export class WorldScene implements WorldRenderSurface {
     this.grounds.delete(name);
     this.sun.markDirty();
     this.dirtyGrounds.delete(name);
-    for (const neighbour of touching) this.dirtyGrounds.add(neighbour);
+    for (const neighbor of touching) this.dirtyGrounds.add(neighbor);
     // Called between ticks, as the draw set follows the player, so the frame it leaves in is the next tick.
     const disposal: SectorDisposal = { group: drawn?.group, ground, leftIn: this.ticks + 1 };
     if (this.spreadsNow()) {
@@ -1361,17 +1361,17 @@ export class WorldScene implements WorldRenderSurface {
   /** The sector's ground and the grounds of the drawn sectors touching it, whose border blend reads it. */
   private markGroundDirty(name: string): void {
     this.dirtyGrounds.add(name);
-    for (const neighbour of this.touchingSectors(name)) this.dirtyGrounds.add(neighbour);
+    for (const neighbor of this.touchingSectors(name)) this.dirtyGrounds.add(neighbor);
   }
 
   private touchingSectors(name: string): string[] {
     const views = [...this.sectors.values()].map((drawn) => drawn.view);
     if (views.find((view) => view.name === name)?.kind !== 'outdoor') return [];
-    return neighbourSectors({ id: '', sectors: views.filter((view) => view.kind === 'outdoor') }, name).map((view) => view.name);
+    return neighborSectors({ id: '', sectors: views.filter((view) => view.kind === 'outdoor') }, name).map((view) => view.name);
   }
 
   private groundInputs(sector: SectorView): GroundFieldInputs {
-    return { sector, neighbours: this.touchingSectors(sector.name).map((name) => this.sectors.get(name)!.view) };
+    return { sector, neighbors: this.touchingSectors(sector.name).map((name) => this.sectors.get(name)!.view) };
   }
 
   /** Asks for a field for every dirty sector whose ground no longer matches its inputs, the nearest the camera first. */
@@ -1444,7 +1444,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Places the sector's scatter again when anything it was placed from changed: its field, or the
-   * placements and doors of the sector and its touching neighbours, whose footprints and triggers it
+   * placements and doors of the sector and its touching neighbors, whose footprints and triggers it
    * keeps off. It waits for the field and for the scatter models to be cached, and the last scatter
    * stays drawn until the next is placed. `now` places it on the spot, even when the scatterer
    * already holds the same one, whose answer is then dropped.
@@ -1453,8 +1453,8 @@ export class WorldScene implements WorldRenderSurface {
     const field = ground.field;
     if (field === undefined) return;
     const sector = this.sectors.get(name)!.view;
-    const neighbours = this.touchingSectors(name).map((neighbour) => this.sectors.get(neighbour)!.view);
-    const key = JSON.stringify([ground.key, [sector, ...neighbours].map((each) => [each.name, sectorOrigin(each), each.placements, each.doors])]);
+    const neighbors = this.touchingSectors(name).map((neighbor) => this.sectors.get(neighbor)!.view);
+    const key = JSON.stringify([ground.key, [sector, ...neighbors].map((each) => [each.name, sectorOrigin(each), each.placements, each.doors])]);
     if (key === ground.scatter?.key) {
       ground.scatterPending = undefined;
       return;
@@ -1468,7 +1468,7 @@ export class WorldScene implements WorldRenderSurface {
     }
     ground.scatterPending = key;
     const generation = this.groundGeneration;
-    const inputs = { sector, neighbours, field, registry: this.registry };
+    const inputs = { sector, neighbors, field, registry: this.registry };
     const done = (scatter: Scatter): void => {
       if (generation !== this.groundGeneration || this.grounds.get(name) !== ground || ground.scatterPending !== key) return;
       ground.scatterPending = undefined;
@@ -1524,10 +1524,10 @@ export class WorldScene implements WorldRenderSurface {
     });
   }
 
-  /** Flower clusters: a coloured head on a stem each. */
-  private flowers(group: THREE.Group, flowers: readonly { x: number; z: number; colour: number; height: number }[]): THREE.InstancedMesh[] {
+  /** Flower clusters: a colored head on a stem each. */
+  private flowers(group: THREE.Group, flowers: readonly { x: number; z: number; color: number; height: number }[]): THREE.InstancedMesh[] {
     const matrix = new THREE.Matrix4();
-    const colour = new THREE.Color();
+    const color = new THREE.Color();
     const head = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(FLOWER_HEAD_RADIUS, 0), this.bendingMaterial(FLOWER_HEAD_MATERIAL), flowers.length);
     const stem = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.005, 0.005, 0.1, 4).translate(0, 0.05, 0),
@@ -1536,7 +1536,7 @@ export class WorldScene implements WorldRenderSurface {
     );
     flowers.forEach((flower, index) => {
       head.setMatrixAt(index, matrix.makeTranslation(flower.x, flower.height, flower.z));
-      head.setColorAt(index, colour.setHex(flower.colour));
+      head.setColorAt(index, color.setHex(flower.color));
       stem.setMatrixAt(index, matrix.makeScale(1, flower.height / 0.1, 1).setPosition(flower.x, 0, flower.z));
     });
     return [addScatterMesh(group, head), addScatterMesh(group, stem)];
@@ -1825,7 +1825,7 @@ export class WorldScene implements WorldRenderSurface {
    * Each moved body is held where it is drawn now and drawn from there to where the server put it,
    * whatever its position says meanwhile (`MoveDraw`). A swap's mover reaches out, and
    * `SWAP_DRAW.reachSeconds` later both side-step half way round, facing each other, over half the
-   * longer of their circles at `SWAP_DRAW.metresPerSecond`. A push's mover shoves, and at its contact
+   * longer of their circles at `SWAP_DRAW.metersPerSecond`. A push's mover shoves, and at its contact
    * the body pushed flinches and slides over `PUSH_SLIDE_SECONDS`. Under reduced motion the mover's
    * clip plays and the bodies stand where the server put them at once, a swap's two already facing
    * each other. A stalled tab plays nothing.
@@ -1852,7 +1852,7 @@ export class WorldScene implements WorldRenderSurface {
       ...(actor === undefined || actorTo === undefined ? [] : [{ state: actor, to: actorTo, faces: targetId }]),
     ];
     const longest = Math.max(...draws.map(({ state, to }) => distance(this.postureShiftNow(state), to)));
-    const seconds = (Math.PI * longest) / 2 / SWAP_DRAW.metresPerSecond;
+    const seconds = (Math.PI * longest) / 2 / SWAP_DRAW.metersPerSecond;
     for (const { state, to, faces } of draws)
       this.drawMove(state, SWAP_DRAW.reachSeconds, seconds, { to, round: true, ease: easeInOutQuad, faces, plays: 'strafe' });
   }
@@ -2034,7 +2034,7 @@ export class WorldScene implements WorldRenderSurface {
    * Seconds until a nightmare's drops burst out: as the last blow on its way to the fallen nightmare
    * drawn nearest where it stood lands, so every drop it leaves pops out together as the killing blow
    * strikes. The server sends the nightmare's fall before its drops, so it already lies fallen. With
-   * no blow on its way, as when a Dream-bolt drove it off, they burst at once.
+   * no blow on its way, as when a Dream-Bolt drove it off, they burst at once.
    */
   private burstIn(from: Point): number {
     let nearest: { id: string; away: number } | undefined;
@@ -2133,7 +2133,7 @@ export class WorldScene implements WorldRenderSurface {
     this.colorQueue();
   }
 
-  /** The queue's rings and trail are in the target ring's colour. */
+  /** The queue's rings and trail are in the target ring's color. */
   private queueColor(): number {
     return this.selection?.mark.acting === true ? ACTING_RING_COLOR : SELECTION_RING_COLOR;
   }
@@ -2185,7 +2185,7 @@ export class WorldScene implements WorldRenderSurface {
     if (changed) this.layTrailDots(marks);
   }
 
-  /** The dots of the leg between two marks, every `TRAIL_DOT_SPACING` and centred between their clearances, each on the ground under it. */
+  /** The dots of the leg between two marks, every `TRAIL_DOT_SPACING` and centered between their clearances, each on the ground under it. */
   private trailLeg(from: TrailMark, to: TrailMark): TrailLeg {
     const dx = to.at.x - from.at.x;
     const dz = to.at.z - from.at.z;
@@ -2277,7 +2277,7 @@ export class WorldScene implements WorldRenderSurface {
       if (nowMs - marker.liftsAtMs >= duration) return false;
       down = Math.min(down, easeOut(1 - (nowMs - marker.liftsAtMs) / duration));
     }
-    const rise = this.reducedMotion ? 0 : (1 - down) * PRESS_MARKER_DROP_METRES;
+    const rise = this.reducedMotion ? 0 : (1 - down) * PRESS_MARKER_DROP_METERS;
     marker.mesh.position.set(marker.at.x, marker.at.height + GROUND_RING_LIFT + rise, marker.at.z);
     (marker.mesh.material as THREE.MeshBasicMaterial).opacity = RING_OPACITY * down;
     return true;
@@ -2299,7 +2299,7 @@ export class WorldScene implements WorldRenderSurface {
     if (label !== undefined) return { kind: 'loot', lootId: label };
     const entityId = this.entityAt(x, y);
     if (entityId !== undefined) return { kind: 'entity', entityId };
-    const model = this.loot.modelAt(this.rayAt(x, y), this.coarsePointer ? COARSE_PICK_METRES : undefined);
+    const model = this.loot.modelAt(this.rayAt(x, y), this.coarsePointer ? COARSE_PICK_METERS : undefined);
     if (model !== undefined) return { kind: 'loot', lootId: model };
     const carrierId = this.fixtureAt(x, y);
     if (carrierId !== undefined) return { kind: 'fixture', carrierId };
@@ -2334,7 +2334,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const [id, state] of this.entityStates) {
       if (id === skipped || drivenOff(state)) continue;
       const drawn = Math.max(state.radius, state.bodyReach);
-      const reach = state.posing !== undefined ? POSED_BODY_REACH : this.coarsePointer ? Math.max(drawn, COARSE_PICK_METRES) : drawn;
+      const reach = state.posing !== undefined ? POSED_BODY_REACH : this.coarsePointer ? Math.max(drawn, COARSE_PICK_METERS) : drawn;
       const feet = state.node.position.clone().add(state.modelHolder.position);
       const along = capsuleEntry(ray, feet, this.headPoint(state), reach);
       if (along === undefined || along >= nearest) continue;
@@ -2511,7 +2511,7 @@ export class WorldScene implements WorldRenderSurface {
     const bubble: SpeechBubble = {
       request,
       expiresAtMs: this.now() + request.lifetimeMs,
-      size: { width: frame.width * OVERLAY_METRES_PER_PIXEL, height: frame.height * OVERLAY_METRES_PER_PIXEL },
+      size: { width: frame.width * OVERLAY_METERS_PER_PIXEL, height: frame.height * OVERLAY_METERS_PER_PIXEL },
       mode: undefined,
       spot: undefined,
       anchor: undefined,
@@ -2529,14 +2529,14 @@ export class WorldScene implements WorldRenderSurface {
 
   /** The markers toward the fallen dreamers the player senses who lie off screen, as laid out this frame. */
   placedMarkers(): PlacedMarkers {
-    const ndc = this.ndcPerOverlayMetre();
+    const ndc = this.ndcPerOverlayMeter();
     return { halfSize: { x: 1 / ndc.x, y: 1 / ndc.y }, markers: this.pendingPlayerReveal ? [] : this.markers };
   }
 
   /** The bubbles to paint over the world this frame, in the order they were placed. */
   placedBubbles(): PlacedBubbles {
     if (this.pendingPlayerReveal && this.heldBubbles !== undefined) return this.heldBubbles;
-    const ndc = this.ndcPerOverlayMetre();
+    const ndc = this.ndcPerOverlayMeter();
     return { halfSize: { x: 1 / ndc.x, y: 1 / ndc.y }, bubbles: this.placed };
   }
 
@@ -2556,7 +2556,7 @@ export class WorldScene implements WorldRenderSurface {
       if (nowMs >= bubble.expiresAtMs) this.bubbles.delete(id);
     }
     this.camera.updateMatrixWorld();
-    const ndc = this.ndcPerOverlayMetre();
+    const ndc = this.ndcPerOverlayMeter();
     const toScreen = (point: THREE.Vector3): ScreenPoint => {
       const projected = point.clone().project(this.camera);
       return { x: projected.x / ndc.x, y: projected.y / ndc.y };
@@ -2565,26 +2565,26 @@ export class WorldScene implements WorldRenderSurface {
     const heads = new Map<string, ScreenDisc>();
     for (const [id, state] of this.entityStates) {
       const head = this.headDisc(state);
-      heads.set(id, { centre: toScreen(head.centre), radius: head.radius / this.overlayScale });
+      heads.set(id, { center: toScreen(head.center), radius: head.radius / this.overlayScale });
     }
     const entries = [...this.bubbles].map(([id, bubble]): BubbleEntry => {
       const head = heads.get(id);
       const base = { size: bubble.size, fixed: undefined, held: undefined };
       if (head !== undefined) {
         const held = bubble.anchor?.head === true ? bubble.spot : undefined;
-        return { bubble, request: { ...base, anchor: head, voice: head.centre, held }, fromHead: true, wall: undefined };
+        return { bubble, request: { ...base, anchor: head, voice: head.center, held }, fromHead: true, wall: undefined };
       }
       const source = bubble.request.source;
       const voice = toScreen(new THREE.Vector3(source.x, this.groundHeight(source), source.z));
       if (this.room !== undefined) {
         const beyond = this.beyondWall(this.room, source, bubble.size, toScreen);
-        return { bubble, request: { ...base, anchor: undefined, fixed: beyond?.centre, voice }, fromHead: false, wall: beyond?.wall };
+        return { bubble, request: { ...base, anchor: undefined, fixed: beyond?.center, voice }, fromHead: false, wall: beyond?.wall };
       }
       const doorway = toScreen(this.doorwayTop(source));
-      return { bubble, request: { ...base, anchor: { centre: doorway, radius: 0 }, voice }, fromHead: false, wall: undefined };
+      return { bubble, request: { ...base, anchor: { center: doorway, radius: 0 }, voice }, fromHead: false, wall: undefined };
     });
     // Voices with no head on screen first: where they go is fixed by where the voice is.
-    const headShown = (entry: BubbleEntry) => entry.fromHead && onScreen(entry.request.anchor!.centre);
+    const headShown = (entry: BubbleEntry) => entry.fromHead && onScreen(entry.request.anchor!.center);
     entries.sort((first, second) => Number(headShown(first)) - Number(headShown(second)));
     const markerSize = this.markerSize(ndc);
     const fallen = this.sensed.flatMap((bearing) => {
@@ -2599,31 +2599,31 @@ export class WorldScene implements WorldRenderSurface {
       bubbles: [...fallen.map((marker) => marker.request), ...entries.map((entry) => entry.request)],
     });
     this.markers = fallen.map(({ bearing, request }, index) => {
-      const { centre } = placements[index]!;
-      return { name: bearing.name, at: { x: bearing.x, z: bearing.z }, centre, toward: Math.atan2(request.voice.y - centre.y, request.voice.x - centre.x) };
+      const { center } = placements[index]!;
+      return { name: bearing.name, at: { x: bearing.x, z: bearing.z }, center, toward: Math.atan2(request.voice.y - center.y, request.voice.x - center.x) };
     });
     placements.splice(0, fallen.length);
     const glide = 1 - Math.exp(-dt / BUBBLE_GLIDE_SECONDS);
     this.placed = entries.map(({ bubble, request, fromHead, wall }, index) => {
-      const { centre, mode } = placements[index]!;
+      const { center, mode } = placements[index]!;
       const anchor = mode === 'anchored' ? request.anchor : undefined;
       if (bubble.drawn === undefined) {
-        bubble.drawn = centre;
+        bubble.drawn = center;
       } else {
         // Carried along with what it hangs from, so only a change of spot glides.
         const carried = anchor !== undefined && bubble.anchor?.head === fromHead ? bubble.anchor.at : undefined;
         const from =
           anchor === undefined || carried === undefined
             ? bubble.drawn
-            : { x: bubble.drawn.x + anchor.centre.x - carried.x, y: bubble.drawn.y + anchor.centre.y - carried.y };
-        bubble.drawn = { x: from.x + (centre.x - from.x) * glide, y: from.y + (centre.y - from.y) * glide };
+            : { x: bubble.drawn.x + anchor.center.x - carried.x, y: bubble.drawn.y + anchor.center.y - carried.y };
+        bubble.drawn = { x: from.x + (center.x - from.x) * glide, y: from.y + (center.y - from.y) * glide };
       }
       bubble.mode = mode;
-      bubble.anchor = anchor === undefined ? undefined : { at: anchor.centre, head: fromHead };
-      bubble.spot = anchor !== undefined && fromHead ? { x: centre.x - anchor.centre.x, y: centre.y - anchor.centre.y } : undefined;
+      bubble.anchor = anchor === undefined ? undefined : { at: anchor.center, head: fromHead };
+      bubble.spot = anchor !== undefined && fromHead ? { x: center.x - anchor.center.x, y: center.y - anchor.center.y } : undefined;
       const target = anchor !== undefined ? { anchor } : { toward: mode === 'fixed' && wall !== undefined ? wall : request.voice };
       return {
-        centre: bubble.drawn,
+        center: bubble.drawn,
         size: bubble.size,
         tail: tailTip(bubble.drawn, bubble.size, target),
         lines: bubble.request.lines,
@@ -2644,7 +2644,7 @@ export class WorldScene implements WorldRenderSurface {
     source: Point,
     size: ScreenSize,
     toScreen: (point: THREE.Vector3) => ScreenPoint,
-  ): { centre: ScreenPoint; wall: ScreenPoint } | undefined {
+  ): { center: ScreenPoint; wall: ScreenPoint } | undefined {
     const inside = closestOnRect(source, room);
     const walls = [
       { x: room.x, z: inside.z },
@@ -2668,19 +2668,19 @@ export class WorldScene implements WorldRenderSurface {
     const edge = top.x * out.x + top.y * out.y > length ? top : foot;
     const clearance = BEYOND_WALL_GAP + (Math.abs(out.x) * size.width) / 2 + (Math.abs(out.y) * size.height) / 2;
     return {
-      centre: { x: middle.x + edge.x + out.x * clearance, y: middle.y + edge.y + out.y * clearance },
+      center: { x: middle.x + edge.x + out.x * clearance, y: middle.y + edge.y + out.y * clearance },
       wall: { x: middle.x + edge.x, y: middle.y + edge.y },
     };
   }
 
-  /** A marker's size in metres of overlay art, from its size on the page and the canvas's height. */
+  /** A marker's size in meters of overlay art, from its size on the page and the canvas's height. */
   private markerSize(ndc: { x: number; y: number }): ScreenSize {
-    const metresPerPixel = this.viewportHeight === undefined ? OVERLAY_METRES_PER_PIXEL : 2 / ndc.y / this.viewportHeight;
-    return { width: SENSED_MARKER_PIXELS.width * metresPerPixel, height: SENSED_MARKER_PIXELS.height * metresPerPixel };
+    const metersPerPixel = this.viewportHeight === undefined ? OVERLAY_METERS_PER_PIXEL : 2 / ndc.y / this.viewportHeight;
+    return { width: SENSED_MARKER_PIXELS.width * metersPerPixel, height: SENSED_MARKER_PIXELS.height * metersPerPixel };
   }
 
-  /** How far a metre of overlay art reaches across the screen, in normalized device coordinates. The bubbles are laid out and painted in these metres. */
-  private ndcPerOverlayMetre(): { x: number; y: number } {
+  /** How far a meter of overlay art reaches across the screen, in normalized device coordinates. The bubbles are laid out and painted in these meters. */
+  private ndcPerOverlayMeter(): { x: number; y: number } {
     return { x: (2 * this.overlayScale) / (this.camera.right - this.camera.left), y: (2 * this.overlayScale) / (this.camera.top - this.camera.bottom) };
   }
 
@@ -2703,10 +2703,10 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /** The head as a ball for the bubbles to keep clear of, hanging from the top of the head as drawn. */
-  private headDisc(state: EntityRenderState): { centre: THREE.Vector3; radius: number } {
+  private headDisc(state: EntityRenderState): { center: THREE.Vector3; radius: number } {
     const radius = (HEAD_SHARE * state.headHeight) / 2;
-    const centre = this.headPoint(state);
-    return { centre: centre.setY(centre.y - radius), radius };
+    const center = this.headPoint(state);
+    return { center: center.setY(center.y - radius), radius };
   }
 
   /**
@@ -2719,7 +2719,7 @@ export class WorldScene implements WorldRenderSurface {
    *
    * In the same pass each skinned mesh is given the sphere three culls it by: round the feet, out to
    * the body's furthest vertex as skinned, widened by `BODY_BOUNDS_MARGIN` for the clips that carry it
-   * further, so no render skins every vertex to measure one. It is centred at the feet rather than
+   * further, so no render skins every vertex to measure one. It is centered at the feet rather than
    * round the pose, because a body lies along the ground by turning about its feet, so the sphere
    * holds a body that falls, or that is laid fallen once measured standing, as `DRESSED_BOUNDS` does
    * for a dressed body.
@@ -2850,7 +2850,7 @@ export class WorldScene implements WorldRenderSurface {
     return this.ground === undefined ? 0 : groundHeightAt(this.ground(), position);
   }
 
-  /** Pure accumulation over per-entity state, so yaw and pose behaviour is testable directly. */
+  /** Pure accumulation over per-entity state, so yaw and pose behavior is testable directly. */
   tick(deltaTimeSeconds: number): void {
     const dt = Math.min(deltaTimeSeconds, MAX_TICK_DELTA);
     const since = this.sceneClock;
@@ -2951,7 +2951,7 @@ export class WorldScene implements WorldRenderSurface {
    * clip or ground is read for it.
    */
   private soundFootfalls(id: string, state: EntityRenderState, action: THREE.AnimationAction, from: number, ear: { at: Point; sink: SceneSoundSink }): void {
-    if (distance(state.node.position, ear.at) > HEARING_SILENT_METRES) return;
+    if (distance(state.node.position, ear.at) > HEARING_SILENT_METERS) return;
     const clip = action.getClip();
     const contacts = footContacts(ear.sink.footsteps, state.characterModelId, clip.name);
     if (contacts === undefined) return;
@@ -3409,7 +3409,7 @@ export class WorldScene implements WorldRenderSurface {
    * (`SEATED_CLIP`, scaled as the body is). A lying body stands at its position, up by its people's
    * `LYING_LIFT`. Every other pose, and a pose's way up or release, draws it at its position on the
    * ground. A fallen dreamer held at the fall lies drawn ahead of its position by its people's
-   * `FALLEN_BODY_BEHIND`, centred over it, so a body the fall laid back that far lies with its root
+   * `FALLEN_BODY_BEHIND`, centered over it, so a body the fall laid back that far lies with its root
    * where it stood.
    */
   private postureShiftTarget(state: EntityRenderState): ShiftValue {
@@ -4059,7 +4059,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * How far what the head wears stands above the head, in metres as drawn: the highest of its baked
+   * How far what the head wears stands above the head, in meters as drawn: the highest of its baked
    * vertices skinned in the idle pose, over the top of the bare head measured in the same pose, so it
    * is the same whether the body stands, lies, or moves. Measured the first time it is asked for, and
    * kept for that bake.
@@ -4228,14 +4228,14 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * How far across the ground from the focus the view reaches. It is the distance to a screen corner
-   * through the frustum as last framed and the camera's pitch, measured from where the camera's centre
+   * through the frustum as last framed and the camera's pitch, measured from where the camera's center
    * meets the ground below a focus raised on a walk surface. The furthest the shake can carry the view
    * on the screen's two axes is added on top.
    */
   private viewReach(): number {
     const pitch = THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees);
     const sine = Math.sin(pitch);
-    return Math.hypot(this.camera.right, this.camera.top / sine) + Math.abs(this.focus.y) / Math.tan(pitch) + (MAX_SHAKE_METRES * Math.SQRT2) / sine;
+    return Math.hypot(this.camera.right, this.camera.top / sine) + Math.abs(this.focus.y) / Math.tan(pitch) + (MAX_SHAKE_METERS * Math.SQRT2) / sine;
   }
 
   /**
@@ -4298,7 +4298,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * A placement stands at its record's position and yaw; the model's own origin is its
-   * ground-footprint centre. In a room, a model that carries a flame hangs its halo where the flame
+   * ground-footprint center. In a room, a model that carries a flame hangs its halo where the flame
    * burns. Outdoors it stands unlit.
    */
   private buildPlacement(placement: Placement, kind: SectorView['kind'], shadowLayer: number): PlacedModel {
@@ -4321,7 +4321,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Post-prewarm pass: swaps every placeholder for the now-cached model in place, so an arrival
-   * that wins the race against prewarm self-heals instead of leaving permanent grey boxes.
+   * that wins the race against prewarm self-heals instead of leaving permanent gray boxes.
    */
   private refreshResolvedModels(): void {
     for (const sector of this.sectors.values()) {
@@ -4405,7 +4405,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Carries the sun's shadow volume with the camera focus, in whole re-centring steps, and asks for
+   * Carries the sun's shadow volume with the camera focus, in whole re-centering steps, and asks for
    * the snapshots either side of the world time, lit as far as it stands between them. A clock that
    * outruns the captures has the sun follow it instead (`outrunsSnapshots`).
    */
@@ -4415,14 +4415,14 @@ export class WorldScene implements WorldRenderSurface {
     this.sunReading = { worldSeconds, atMs };
     const drawn = this.drawnSunReading;
     if (drawn !== undefined && outrunsSnapshots(Math.abs(worldSeconds - drawn.worldSeconds), (atMs - drawn.atMs) / 1000)) {
-      this.sun.follow(this.sunDirection, snapshotCentre(this.focus, this.shadowCentre), this.sunIntensity, this.sunColor);
+      this.sun.follow(this.sunDirection, snapshotCenter(this.focus, this.shadowCenter), this.sunIntensity, this.sunColor);
       return;
     }
     const { earlier, later, fade } = snapshotTimes(worldSeconds);
     this.sun.want(
       this.sunAt(earlier, this.earlierSun),
       this.sunAt(later, this.laterSun),
-      snapshotCentre(this.focus, this.shadowCentre),
+      snapshotCenter(this.focus, this.shadowCenter),
       fade,
       this.sunIntensity,
       this.sunColor,
@@ -4625,7 +4625,7 @@ export class WorldScene implements WorldRenderSurface {
       return { head, feet, height, yaw: state.currentYaw, headSpan, headUp };
     }
     const head = this.headPoint(state);
-    // Centred on the head as the model carries it, which need not stand over the feet.
+    // Centered on the head as the model carries it, which need not stand over the feet.
     if (bone !== undefined) {
       const point = bone.getWorldPosition(new THREE.Vector3());
       head.set(point.x, head.y, point.z);
@@ -4707,9 +4707,9 @@ export class WorldScene implements WorldRenderSurface {
     if (fixture === undefined) return undefined;
     this.camera.updateMatrixWorld();
     const bounds = this.fixtureBounds.setFromObject(fixture.node);
-    const centre = bounds.getCenter(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
     for (const share of FIXTURE_POINT_SHARES) {
-      const point = new THREE.Vector3(centre.x, THREE.MathUtils.lerp(bounds.min.y, bounds.max.y, share), centre.z).project(this.camera);
+      const point = new THREE.Vector3(center.x, THREE.MathUtils.lerp(bounds.min.y, bounds.max.y, share), center.z).project(this.camera);
       if (this.fixtureAt(point.x, point.y) === carrierId) return { x: point.x, y: point.y };
     }
     return undefined;
@@ -4886,7 +4886,7 @@ function capsuleEntry(ray: THREE.Ray, a: THREE.Vector3, b: THREE.Vector3, radius
   return entry === Number.POSITIVE_INFINITY ? undefined : entry;
 }
 
-/** Where a ray enters a ball of `radius`: `ahead` is the ray's direction dotted with its origin's offset from the centre, and `offsetSq` that offset squared. */
+/** Where a ray enters a ball of `radius`: `ahead` is the ray's direction dotted with its origin's offset from the center, and `offsetSq` that offset squared. */
 function enteringBall(ahead: number, offsetSq: number, radius: number): number {
   const root = ahead * ahead - offsetSq + radius * radius;
   return root < 0 ? Number.POSITIVE_INFINITY : entering(-ahead - Math.sqrt(root), -ahead + Math.sqrt(root));
@@ -4969,8 +4969,8 @@ const DOOR_PICK_WIDEN = 0.6;
 const ROOM_WALL_HEIGHT = 1.728;
 /**
  * The cone the light through a room's door falls in: shadowed, and narrow enough to make a wedge
- * through the gap rather than a wash over the low walls. It shines from `outside` metres beyond the
- * doorway and `height` up, at the floor `reach` metres inside. It shares the sun's `normalBias`, so
+ * through the gap rather than a wash over the low walls. It shines from `outside` meters beyond the
+ * doorway and `height` up, at the floor `reach` meters inside. It shares the sun's `normalBias`, so
  * the walls it grazes do not self-shadow into stripes either.
  */
 const DOOR_SPILL = {
@@ -4984,7 +4984,7 @@ const DOOR_SPILL = {
   height: 2.6,
   reach: 1.6,
 } as const;
-/** The gap on screen, in metres, between a room's wall and a bubble past it. */
+/** The gap on screen, in meters, between a room's wall and a bubble past it. */
 const BEYOND_WALL_GAP = 0.3;
 const RING_SEGMENTS = 48;
 const RING_OPACITY = 0.9;
@@ -4996,13 +4996,13 @@ const SELECTION_RING_COLOR = 0x8ef0b0;
 const ACTING_RING_COLOR = darker(RAISE_COLOR, 0.18);
 /**
  * The locked target's reticle's four ticks, which point in at the ring from outside it: how far out
- * they reach past its outer edge, and how wide their base is, in metres.
+ * they reach past its outer edge, and how wide their base is, in meters.
  */
 const LOCK_TICK_LENGTH = 0.2;
 const LOCK_TICK_WIDTH = 0.14;
 /** The share of a ring's opacity a queued nightmare's faint ring and the queue's trail show at. */
 const QUEUE_RING_OPACITY_SHARE = 0.4;
-/** How far apart the dots of the queue's trail lie, each one's radius, and how far past a mark's outer edge their centres stop, in metres. */
+/** How far apart the dots of the queue's trail lie, each one's radius, and how far past a mark's outer edge their centers stop, in meters. */
 const TRAIL_DOT_SPACING = 0.3;
 const TRAIL_DOT_RADIUS = 0.05;
 const TRAIL_CLEARANCE = 0.12;
@@ -5015,14 +5015,14 @@ const TRAIL_DOT_CORNERS = [1, 2, 3, 4, 5, 6]
     const angle = (corner * Math.PI) / 4;
     return { x: Math.cos(angle) * TRAIL_DOT_RADIUS, z: Math.sin(angle) * TRAIL_DOT_RADIUS };
   });
-/** The inner radius of the ring a press on the ground drops, in metres. */
+/** The inner radius of the ring a press on the ground drops, in meters. */
 const PRESS_MARKER_RADIUS = 0.22;
 /** How long it takes to drop onto the ground, and to rise off it again. */
 const PRESS_MARKER_SECONDS = 0.15;
 /** How far above the ground it drops from, and rises to. */
-const PRESS_MARKER_DROP_METRES = 0.5;
+const PRESS_MARKER_DROP_METERS = 0.5;
 /** The least radius of the capsule an entity is picked by under a finger, which need not land on the body itself. */
-const COARSE_PICK_METRES = 0.6;
+const COARSE_PICK_METERS = 0.6;
 /** The longest a thrower winds up before the item leaves the hand: their throw starts part-way in, so a drop asked for flies soon. */
 const THROW_WINDUP_SECONDS = 0.25;
 /** How high over the ground a dreamer's throw leaves from where no hand of theirs is drawn: about a hand's height. */
@@ -5077,7 +5077,7 @@ function disposeSubtree(root: THREE.Object3D | undefined): void {
   root.traverse((object) => {
     const skinned = object as THREE.SkinnedMesh;
     if (skinned.isSkinnedMesh) skinned.skeleton?.dispose();
-    // Frees the instance matrix and colour buffers, which belong to the mesh and not to its geometry.
+    // Frees the instance matrix and color buffers, which belong to the mesh and not to its geometry.
     if ((object as THREE.InstancedMesh).isInstancedMesh) (object as THREE.InstancedMesh).dispose();
     const mesh = object as THREE.Mesh;
     if (mesh.userData[OWNS_GEOMETRY] === true) mesh.geometry.dispose();
@@ -5100,7 +5100,7 @@ type OverlayPlate = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
  * Overlay quad with a **fixed** screen-aligned orientation rather than a billboard.
  *
  * A billboard aims each quad at the camera *point*, which under an orthographic projection
- * leaves off-centre entities visibly tilted — the camera rig is locked, so a constant
+ * leaves off-center entities visibly tilted — the camera rig is locked, so a constant
  * orientation is both correct and cheaper.
  *
  * Returns the container and the plate separately so the caller can position the plate inside the
@@ -5134,7 +5134,7 @@ function namePlaqueQuad(name: string, background: string, bold: boolean, ink: st
   return { container, plate };
 }
 
-/** The colour with its lightness lowered by `by`, its hue and saturation kept. */
+/** The color with its lightness lowered by `by`, its hue and saturation kept. */
 function darker(color: number, by: number): number {
   const hsl = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   return new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l - by, THREE.SRGBColorSpace).getHex();
@@ -5273,7 +5273,7 @@ function groundMesh(rect: Rect, padded: Rect, size: { columns: number; rows: num
       '#include <project_vertex>',
       '#include <project_vertex>\nvGroundPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     )}`;
-    shader.fragmentShader = `${GROUND_FRAGMENT.declarations}\n${shader.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', GROUND_FRAGMENT.colour)}`;
+    shader.fragmentShader = `${GROUND_FRAGMENT.declarations}\n${shader.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', GROUND_FRAGMENT.color)}`;
   };
   material.customProgramCacheKey = () => GROUND_NAME;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(rect.width, rect.depth), material);
@@ -5635,12 +5635,12 @@ function movedShift(from: ShiftValue, move: MoveDraw, target: ShiftValue, progre
       lift: between('lift'),
       bodyAhead: between('bodyAhead'),
     };
-  const centre = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
-  const out = { x: from.x - centre.x, z: from.z - centre.z };
+  const center = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
+  const out = { x: from.x - center.x, z: from.z - center.z };
   const turn = Math.PI * k;
   return {
-    x: centre.x + out.x * Math.cos(turn) - out.z * Math.sin(turn),
-    z: centre.z + out.z * Math.cos(turn) + out.x * Math.sin(turn),
+    x: center.x + out.x * Math.cos(turn) - out.z * Math.sin(turn),
+    z: center.z + out.z * Math.cos(turn) + out.x * Math.sin(turn),
     ahead: between('ahead'),
     lift: between('lift'),
     bodyAhead: between('bodyAhead'),
@@ -5759,13 +5759,13 @@ function grassReach(model: THREE.Object3D): GrassReach | undefined {
   const box = meshesBox(prototypeMeshesOf(model));
   if (box.isEmpty()) return undefined;
   const size = box.getSize(new THREE.Vector3());
-  const centre = box.getCenter(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
   const [long, across] = [0, 1, 2].sort((a, b) => size.getComponent(b) - size.getComponent(a)) as [number, number, number];
   const radius = size.getComponent(across) / 2;
   const half = size.getComponent(long) / 2 - radius;
   return {
-    from: centre.clone().setComponent(long, centre.getComponent(long) - half),
-    to: centre.clone().setComponent(long, centre.getComponent(long) + half),
+    from: center.clone().setComponent(long, center.getComponent(long) - half),
+    to: center.clone().setComponent(long, center.getComponent(long) + half),
     radius,
   };
 }

@@ -143,7 +143,7 @@ describe('the committed registry parses', () => {
     expect(wardrobeRow(registry, 'sword', 1)).toBeUndefined();
   });
 
-  it("draws each role's set piece of every armour and jewellery base at tier 3 in its line's own design", () => {
+  it("draws each role's set piece of every armor and jewelry base at tier 3 in its line's own design", () => {
     expect(registry.wardrobe.filter((row) => row.line !== undefined)).toHaveLength(24);
     for (const base of ['cap', 'shoulders', 'tunic', 'gloves', 'trousers', 'boots', 'amulet', 'bracelet']) {
       for (const role of ROLES) {
@@ -398,7 +398,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'a wardrobe row of a held item',
       (registry: typeof valid) => (row(registry, 'cap', 1).base = 'sword'),
-      /wardrobe\[24\]\.base: no armour or jewellery "sword"/,
+      /wardrobe\[24\]\.base: no armor or jewelry "sword"/,
     ],
     [
       'a bracelet row missing a wrist',

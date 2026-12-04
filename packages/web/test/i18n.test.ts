@@ -31,6 +31,10 @@ import type { BountyId, QuestOrBountyId } from '@somnio/core';
 
 const sourceDirectory = resolve(WEB_ROOT, 'src');
 
+/** A British spelling of a word the game's English uses, which a player reads in American English. */
+const BRITISH_SPELLING =
+  /\w*(?:colour|centre|metre|armour|neighbour|jewellery|grey|behaviour|honour|humour|favour|vigour|defence|offence|licence|travell|cancell|labell|channell|modell|sabre|whilst|amongst)\w*/gi;
+
 /** Placeholders in a template, normalized so `%@` and `%1$@` compare as the same requirement. */
 function placeholders(template: string): string[] {
   return [...template.matchAll(/%(\d+)\$@|%@/g)].map((match) => (match[1] === undefined ? '@' : `${match[1]}$@`));
@@ -91,6 +95,21 @@ describe('catalog coverage', () => {
     },
   );
 
+  it.each(['packages/core/data/catalog.json', 'packages/core/data/dialog.json', 'packages/web/src/i18n/catalog.json', 'packages/cli/src/catalog.json'])(
+    'spells the English of %s the American way',
+    (path) => {
+      const entries = Object.values(JSON.parse(readFileSync(resolve(REPO_ROOT, path), 'utf8')) as Record<string, { en: string }>);
+      expect(entries.flatMap(({ en }) => en.match(BRITISH_SPELLING) ?? [])).toEqual([]);
+    },
+  );
+
+  it('takes a British spelling for one and leaves its American twin alone', () => {
+    const british = 'Colour, centre, Armour, neighbours, jewellery, greyed, travelled, channelling, Defence, Offence, Vigour, a sabre';
+    expect(british.match(BRITISH_SPELLING)).toHaveLength(12);
+    const american = 'Color, center, Armor, neighbors, jewelry, grayed, traveled, channeling, Defense, Offense, Vigor, a saber, ours, sentence';
+    expect(american.match(BRITISH_SPELLING)).toBeNull();
+  });
+
   it('has no key defined by more than one catalog', () => {
     // Merge order is Core, UI, App, browser with later winning. A collision means two catalogs
     // disagree about the same English key and the winner is decided by import order — which is
@@ -147,7 +166,7 @@ describe('formatTemplate', () => {
     expect(formatTemplate('%@ and %@', ['a', 'b'])).toBe('a and b');
   });
 
-  it('honours positional placeholders', () => {
+  it('honors positional placeholders', () => {
     expect(formatTemplate('%2$@ before %1$@', ['second', 'first'])).toBe('first before second');
   });
 
@@ -300,26 +319,26 @@ describe('renderChatLine', () => {
   it('names the ware traded and the coins, the item or the trophy picked up, and the item a turn-in gave', () => {
     expect(renderChatLine({ kind: 'bought', baseId: 'dagger', tier: 1, coins: 60 }, catalogTables, 'en')).toBe('Dagger bought for 60c.');
     expect(renderChatLine({ kind: 'bought', baseId: 'dagger', tier: 1, coins: 60 }, catalogTables, 'de')).toBe('Dolch für 60c gekauft.');
-    expect(renderChatLine({ kind: 'sold', baseId: 'sword', tier: 1, coins: 75 }, catalogTables, 'en')).toBe('Short sword sold for 75c.');
+    expect(renderChatLine({ kind: 'sold', baseId: 'sword', tier: 1, coins: 75 }, catalogTables, 'en')).toBe('Short Sword sold for 75c.');
     expect(renderChatLine({ kind: 'sold', baseId: 'lantern', tier: 1, coins: 1 }, catalogTables, 'en')).toBe('lantern sold for 1c.');
     const cap = { kind: 'item', baseId: 'cap', tier: 1, rarity: 'uncommon' } as const;
     const skull = { kind: 'trophy', monsterKind: 'skeleton-warrior' } as const;
-    expect(renderChatLine({ kind: 'pickedUp', contents: cap }, catalogTables, 'en')).toBe('Courier straw hat picked up.');
+    expect(renderChatLine({ kind: 'pickedUp', contents: cap }, catalogTables, 'en')).toBe('Courier Straw Hat picked up.');
     expect(renderChatLine({ kind: 'pickedUp', contents: cap }, catalogTables, 'de')).toBe('Botenstrohhut aufgehoben.');
-    expect(renderChatLine({ kind: 'pickedUp', contents: skull }, catalogTables, 'en')).toBe('Cracked skull picked up.');
+    expect(renderChatLine({ kind: 'pickedUp', contents: skull }, catalogTables, 'en')).toBe('Cracked Skull picked up.');
     expect(renderChatLine({ kind: 'pickedUp', contents: skull }, catalogTables, 'de')).toBe('Gesprungener Schädel aufgehoben.');
-    expect(renderChatLine({ kind: 'rewarded', contents: cap }, catalogTables, 'en')).toBe('Courier straw hat received.');
+    expect(renderChatLine({ kind: 'rewarded', contents: cap }, catalogTables, 'en')).toBe('Courier Straw Hat received.');
     expect(renderChatLine({ kind: 'rewarded', contents: cap }, catalogTables, 'de')).toBe('Botenstrohhut erhalten.');
-    // Armour and jewellery are named after their design at the tier they rolled.
+    // Armor and jewelry are named after their design at the tier they rolled.
     const brim = { ...cap, tier: 3 } as const;
-    expect(renderChatLine({ kind: 'bought', baseId: 'tunic', tier: 3, coins: 90 }, catalogTables, 'en')).toBe("Ferryman's raincoat bought for 90c.");
+    expect(renderChatLine({ kind: 'bought', baseId: 'tunic', tier: 3, coins: 90 }, catalogTables, 'en')).toBe("Ferryman's Raincoat bought for 90c.");
     expect(renderChatLine({ kind: 'sold', baseId: 'tunic', tier: 3, coins: 45 }, catalogTables, 'de')).toBe('Fährmannsregenmantel für 45c verkauft.');
-    expect(renderChatLine({ kind: 'pickedUp', contents: brim }, catalogTables, 'en')).toBe('Tarred reed brim picked up.');
+    expect(renderChatLine({ kind: 'pickedUp', contents: brim }, catalogTables, 'en')).toBe('Tarred Reed Brim picked up.');
     expect(renderChatLine({ kind: 'rewarded', contents: brim }, catalogTables, 'de')).toBe('Geteerte Schilfkrempe erhalten.');
     // A set piece is named after its line's design.
     const wimple = { ...brim, rarity: 'epic', line: 'healer' } as const;
-    expect(renderChatLine({ kind: 'pickedUp', contents: wimple }, catalogTables, 'en')).toBe('Linen wimple picked up.');
-    expect(renderChatLine({ kind: 'sold', baseId: 'cap', tier: 3, line: 'healer', coins: 40 }, catalogTables, 'en')).toBe('Linen wimple sold for 40c.');
+    expect(renderChatLine({ kind: 'pickedUp', contents: wimple }, catalogTables, 'en')).toBe('Linen Wimple picked up.');
+    expect(renderChatLine({ kind: 'sold', baseId: 'cap', tier: 3, line: 'healer', coins: 40 }, catalogTables, 'en')).toBe('Linen Wimple sold for 40c.');
     expect(renderChatLine({ kind: 'sold', baseId: 'cap', tier: 3, line: 'healer', coins: 40 }, catalogTables, 'de')).toBe('Leinenhaube für 40c verkauft.');
   });
 
@@ -336,12 +355,12 @@ describe('renderChatLine', () => {
     const answer = (outcome: QuestShareOutcome, questId: QuestOrBountyId = 'restless-graves', locale: 'en' | 'de' = 'en') =>
       renderChatLine({ kind: 'questShareAnswer', name: 'Bren', questId, outcome }, catalogTables, locale);
     expect(QUEST_SHARE_OUTCOMES.map((outcome) => answer(outcome))).toEqual([
-      'Bren took on Restless graves.',
-      "Bren didn't take Restless graves.",
+      'Bren took on Restless Graves.',
+      "Bren didn't take Restless Graves.",
       "Bren's quest log is full.",
-      'Bren already holds Restless graves.',
-      'Bren turned in Restless graves before.',
-      "Bren can't take Restless graves yet.",
+      'Bren already holds Restless Graves.',
+      'Bren turned in Restless Graves before.',
+      "Bren can't take Restless Graves yet.",
     ]);
     expect(answer('took', BOUNTY)).toBe('Bren took on Bounty: Autumn Wood.');
     expect(answer('took', BOUNTY, 'de')).toBe('Bren hat Kopfgeld: Herbstwald angenommen.');
@@ -350,16 +369,16 @@ describe('renderChatLine', () => {
   it('says which quest the player took on from whom, a bounty by its land', () => {
     const taken = (questId: QuestOrBountyId, locale: 'en' | 'de') =>
       renderChatLine({ kind: 'questTakenFrom', questId, fromName: 'Bren' }, catalogTables, locale);
-    expect(taken('restless-graves', 'en')).toBe('You took on Restless graves from Bren.');
+    expect(taken('restless-graves', 'en')).toBe('You took on Restless Graves from Bren.');
     expect(taken(BOUNTY, 'de')).toBe('Du hast Kopfgeld: Herbstwald von Bren angenommen.');
   });
 
   it('says to return a quest done where it was given, and to turn one given elsewhere in where it goes', () => {
     expect(renderChatLine({ kind: 'questDone', questId: 'restless-graves', turnIn: 'Memor' }, catalogTables, 'en')).toBe(
-      'Quest done: Restless graves. Return to Memor.',
+      'Quest done: Restless Graves. Return to Memor.',
     );
     expect(renderChatLine({ kind: 'questDone', questId: 'word-for-memor-fighter', turnIn: 'Memor' }, catalogTables, 'en')).toBe(
-      'Quest done: A word for Memor. Turn it in to Memor.',
+      'Quest done: A Word for Memor. Turn it in to Memor.',
     );
   });
 

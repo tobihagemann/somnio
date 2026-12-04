@@ -6,7 +6,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const HAIR_FIT = 'Hayfield courier';
 
-/** A two-joint rig, the head a metre above the hips, under a root scaled per axis as a people's body is. */
+/** A two-joint rig, the head a meter above the hips, under a root scaled per axis as a people's body is. */
 function rig(): { root: THREE.Group; hips: THREE.Bone; head: THREE.Bone } {
   const root = new THREE.Group();
   root.scale.set(1.2, 0.9, 1.1);
@@ -51,7 +51,7 @@ function skinned(
   return mesh;
 }
 
-/** A 2D context that copies a grey image, recording what it was asked to draw. */
+/** A 2D context that copies a gray image, recording what it was asked to draw. */
 function stubCanvas(): unknown[] {
   const drawn: unknown[] = [];
   const context = {
@@ -160,7 +160,7 @@ describe('wardrobe bake', () => {
     expect(Array.from(untouched.position)).toEqual(Array.from(torso.geometry.getAttribute('position').array));
   });
 
-  it('draws an untextured material from no layer in its base colour, and a primitive without uvs at zero', () => {
+  it('draws an untextured material from no layer in its base color, and a primitive without uvs at zero', () => {
     const { root, hips, head } = rig();
     const brass = new THREE.MeshStandardMaterial({ color: 0x84491a });
     const geometry = new THREE.BoxGeometry(0.1, 0.1, 0.1).translate(0, 1, 0);

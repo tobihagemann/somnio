@@ -32,11 +32,11 @@ const DOWN_SCREEN = { x: Math.sin(YAW), z: Math.cos(YAW) };
 
 const START = { x: 10, z: 10 };
 
-function along(direction: { x: number; z: number }, metres: number, from: Point = START): Point {
-  return { x: from.x + direction.x * metres, z: from.z + direction.z * metres };
+function along(direction: { x: number; z: number }, meters: number, from: Point = START): Point {
+  return { x: from.x + direction.x * meters, z: from.z + direction.z * meters };
 }
 
-/** A point a metre from `from` at `facing` degrees (0 south, 90 east). */
+/** A point a meter from `from` at `facing` degrees (0 south, 90 east). */
 function toward(facing: number, from: Point = START): Point {
   const radians = (facing * Math.PI) / 180;
   return { x: from.x + Math.sin(radians), z: from.z + Math.cos(radians) };
@@ -196,7 +196,7 @@ describe('elapsed-time handling', () => {
     expect(rig.self().position).toEqual(START);
   });
 
-  it('jogs two metres a second by default', () => {
+  it('jogs two meters a second by default', () => {
     const rig = makeRig();
     rig.steer(UP_SCREEN);
 
@@ -223,7 +223,7 @@ describe('elapsed-time handling', () => {
     expect(clamped.self().position).toEqual(stalled.self().position);
   });
 
-  it('runs three metres a second while Run is on', () => {
+  it('runs three meters a second while Run is on', () => {
     const rig = makeRig();
     rig.running = true;
     rig.steer(UP_SCREEN);
@@ -312,7 +312,7 @@ describe('a path', () => {
 
     const ended = tickUntilWalkEnds(rig, 50);
 
-    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
     // 1.5 m at 2 m/s: the walk ends on the tick that arrives, three quarters of a second in.
     expect(ended).toBe(750);
   });
@@ -325,7 +325,7 @@ describe('a path', () => {
 
     tickUntilWalkEnds(rig, 50);
 
-    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
     expectLegalReports(rig, START);
   });
 
@@ -339,18 +339,18 @@ describe('a path', () => {
     rig.predictor.place({ x: 10, z: 12.5 });
     const ended = tickUntilWalkEnds(rig, 50);
 
-    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
     // 0.5 m at 2 m/s, a quarter of a second after the tick that placed them.
     expect(ended).toBe(350);
   });
 
-  /** The fallen peer stands on a cell corner, so the cell under each tap has its centre within the margin round them. */
+  /** The fallen peer stands on a cell corner, so the cell under each tap has its center within the margin round them. */
   it.each([
-    { metres: 0.55, side: 'east', tap: { x: 12.55, z: 10 } },
-    { metres: 0.7, side: 'east', tap: { x: 12.7, z: 10 } },
-    { metres: 0.55, side: 'north', tap: { x: 12, z: 9.45 } },
-    { metres: 0.7, side: 'north', tap: { x: 12, z: 9.3 } },
-  ])('ends a tap on the ground $metres m $side of a fallen peer within touch of them', ({ tap }) => {
+    { meters: 0.55, side: 'east', tap: { x: 12.55, z: 10 } },
+    { meters: 0.7, side: 'east', tap: { x: 12.7, z: 10 } },
+    { meters: 0.55, side: 'north', tap: { x: 12, z: 9.45 } },
+    { meters: 0.7, side: 'north', tap: { x: 12, z: 9.3 } },
+  ])('ends a tap on the ground $meters m $side of a fallen peer within touch of them', ({ tap }) => {
     const fallen = clientEntity({ id: 'peer', kind: 'peer', position: { x: 12, z: 10 }, condition: 'fallen' });
     const rig = makeRig({ entities: [self(), fallen] });
     rig.predictor.walkTo(tap);
@@ -370,7 +370,7 @@ describe('a path', () => {
     rig.predictor.walkTo(destination);
     tickUntilWalkEnds(rig, 50);
 
-    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
   });
 
   it('ends with a stop', () => {
@@ -397,7 +397,7 @@ describe('a path', () => {
 
     for (const answer of answers) answer();
     tickUntilWalkEnds(rig, 50);
-    expect(distance(rig.self().position, along(UP_SCREEN, 1))).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, along(UP_SCREEN, 1))).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
   });
 });
 
@@ -418,7 +418,7 @@ describe('re-planning', () => {
 
     expect(searches).toBe(2);
 
-    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
     expect(distance(rig.self().position, { x: 11.2, z: 10 })).toBeGreaterThan(0.6);
   });
 
@@ -461,7 +461,7 @@ describe('re-planning', () => {
 
     tickUntilWalkEnds(rig, 50);
 
-    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
   });
 });
 
@@ -487,7 +487,7 @@ describe('a path through the committed square', () => {
 
     tickUntilWalkEnds(rig, 16);
 
-    expect(distance(rig.self().position, to)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, to)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
     expectLegalReports(rig, from);
   });
 });
@@ -557,7 +557,7 @@ describe('collision resolution', () => {
 
     tickUntilWalkEnds(rig, 16);
 
-    expect(distance(rig.self().position, RETREAT)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(distance(rig.self().position, RETREAT)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
     expectLegalReports(rig, PRESSED);
   });
 
@@ -593,7 +593,7 @@ describe('collision resolution', () => {
   });
 
   it('stops at a peer where it is drawn, halfway through its glide', () => {
-    // The peer was last reported three metres to the west and is gliding there from three metres to
+    // The peer was last reported three meters to the west and is gliding there from three meters to
     // the east; at 50 ms it is drawn in the middle, right in the player's path.
     const middle = along(UP_SCREEN, 0.62);
     const peer = clientEntity({ id: 'peer', kind: 'peer', name: 'Peer', position: { x: middle.x + 3, z: middle.z } });
@@ -958,7 +958,7 @@ describe('emission gates', () => {
     expect(POSITION_HEARTBEAT_INTERVAL_MS).toBe(100);
   });
 
-  it('reports metres, the facing, the gait, and the placement revision last adopted, which a reset keeps', () => {
+  it('reports meters, the facing, the gait, and the placement revision last adopted, which a reset keeps', () => {
     const rig = makeRig();
     rig.predictor.adoptPlacement(3);
     rig.predictor.reset();
@@ -1033,7 +1033,7 @@ describe('emission gates', () => {
 });
 
 describe('a leap', () => {
-  const ghostAt = (metres: number) => clientEntity({ id: 'monster:1', kind: 'monster', position: along(UP_SCREEN, metres) });
+  const ghostAt = (meters: number) => clientEntity({ id: 'monster:1', kind: 'monster', position: along(UP_SCREEN, meters) });
 
   it('heads for contact with the body at its own speed in place of the walk under way, and ends there, every report legal', () => {
     const ghost = ghostAt(3);
@@ -1053,7 +1053,7 @@ describe('a leap', () => {
     expectLegalReports(rig, START);
   });
 
-  it('goes no further than the metres it is given toward a body further off', () => {
+  it('goes no further than the meters it is given toward a body further off', () => {
     const ghost = ghostAt(5);
     const rig = makeRig({ entities: [self(), ghost] });
     rig.predictor.leapAt({ ...ghost.position, radius: ghost.radius }, 3, 6);
@@ -1116,7 +1116,7 @@ describe('waypoint reports', () => {
   });
 
   /**
-   * At 99 ms a frame the heartbeat fires every second frame, which puts more than half a metre
+   * At 99 ms a frame the heartbeat fires every second frame, which puts more than half a meter
    * between two timed reports: the straight line between them cuts inside the rounded corner.
    */
   it.each([99, 150])('reports the position before the corner when the next beat alone would cut it, at %i ms frames', (frameMs) => {

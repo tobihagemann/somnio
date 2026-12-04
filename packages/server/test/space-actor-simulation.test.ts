@@ -29,7 +29,7 @@ import { CUDGEL, GHOST, RESPAWN_MS, characterOf, energy, engage, face, lucidity,
 import { collectMessages, entities, entityMoves, recordingOutbox, serverSays } from './support/frames.ts';
 import {
   attachPlayer,
-  landsAtCentre,
+  landsAtCenter,
   makeClockedSpace,
   makeMonsterGround,
   makeMonsterSpawn,
@@ -497,7 +497,7 @@ describe('monster spawn cadence', () => {
     expect(monster!.x).toBeGreaterThanOrEqual(blocker.x + blocker.width + monster!.radius);
   });
 
-  it('places a monster inside an area whose size has a fraction of a centimetre', async () => {
+  it('places a monster inside an area whose size has a fraction of a centimeter', async () => {
     const area = { ...makeMonsterSpawn({ x: 2, z: 2 }), width: 5.765, depth: 5.765 };
     // 5.765 m rounds to 577 cm, and this is the last draw of that range.
     const { clock, space } = actor({ monsterSpawns: [area] }, { random: { nextUInt32: () => 577 } });
@@ -552,8 +552,8 @@ describe('monster aggro and chase', () => {
   const AFAR: Point = { x: 1, z: 19 };
   const FALLEN = { character: { energy: energy({ healthCurrent: 0 }) } };
   const REACH = reachDistance(monsterKind('ghost').radius);
-  const STRIDE = monsterKind('ghost').chaseMetresPerSecond * 0.05;
-  const STROLL_STRIDE = monsterKind('ghost').strollMetresPerSecond * 0.05;
+  const STRIDE = monsterKind('ghost').chaseMetersPerSecond * 0.05;
+  const STROLL_STRIDE = monsterKind('ghost').strollMetersPerSecond * 0.05;
   const WEST = headingFromVector(-1, 0);
   /** A Fighter whose Cleave lands a share of a cudgel swing, little enough to leave a Ghost standing. */
   const CLEAVER = { character: { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) }, inventory: wearing(CUDGEL) };
@@ -573,10 +573,10 @@ describe('monster aggro and chase', () => {
 
   /**
    * A space whose one monster already stands at (10, 10), in the middle of a spawn area reaching
-   * `half` metres each way, where every wander lands on that middle unless `wanderRandom` says otherwise.
+   * `half` meters each way, where every wander lands on that middle unless `wanderRandom` says otherwise.
    */
-  function withMonster(overrides: Partial<Sector> = {}, half = 4, wanderRandom: RandomSource = landsAtCentre(half)) {
-    const { clock, space } = actor({ monsterSpawns: [makeMonsterGround(HOME, half)], ...overrides }, { random: landsAtCentre(half), wanderRandom });
+  function withMonster(overrides: Partial<Sector> = {}, half = 4, wanderRandom: RandomSource = landsAtCenter(half)) {
+    const { clock, space } = actor({ monsterSpawns: [makeMonsterGround(HOME, half)], ...overrides }, { random: landsAtCenter(half), wanderRandom });
     clock.ms = RESPAWN_MS;
     space.step(0);
     return { clock, space, steps: stepper(clock, space) };
@@ -794,7 +794,7 @@ describe('monster aggro and chase', () => {
 
   it('gives its fight up the step after it stands past its leash from where the fight began, and evades a swing on its way home', async () => {
     const anchor = { x: 3, z: 10 };
-    const { clock, space } = actor({ monsterSpawns: [makeMonsterGround(anchor, 1)] }, { random: landsAtCentre(1), wanderRandom: landsAtCentre(1) });
+    const { clock, space } = actor({ monsterSpawns: [makeMonsterGround(anchor, 1)] }, { random: landsAtCenter(1), wanderRandom: landsAtCenter(1) });
     clock.ms = RESPAWN_MS;
     space.step(0);
     const steps = stepper(clock, space);
@@ -805,8 +805,8 @@ describe('monster aggro and chase', () => {
     jogTo(space, steps, alice.entityId, { x: 18, z: 10 });
     const xs = movesIn(watcher.sent).map((move) => move.x);
     const farthest = Math.max(...xs);
-    expect(farthest - anchor.x).toBeGreaterThan(monsterKind('ghost').leashMetres);
-    expect(farthest - anchor.x).toBeLessThanOrEqual(monsterKind('ghost').leashMetres + STRIDE);
+    expect(farthest - anchor.x).toBeGreaterThan(monsterKind('ghost').leashMeters);
+    expect(farthest - anchor.x).toBeLessThanOrEqual(monsterKind('ghost').leashMeters + STRIDE);
     const homeward = await monsterNow(space);
     expect(homeward).toMatchObject({ z: 10, facing: WEST });
     expect(homeward.x).toBeLessThan(farthest);
@@ -1095,7 +1095,7 @@ describe('monster aggro and chase', () => {
   it('takes the free point nearest its home on an area edge lying at a zero coordinate', async () => {
     const atZero: Point = { x: 10, z: 0 };
     const sector = outdoorSector('TestSector', { x: 0, z: -10 }, { monsterSpawns: [LINE_AREA] });
-    const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: landsAtCentre(2.1), wanderRandom: landsAtCentre(2.1) });
+    const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: landsAtCenter(2.1), wanderRandom: landsAtCenter(2.1) });
     clock.ms = RESPAWN_MS;
     space.step(0);
     const steps = stepper(clock, space);
@@ -1264,7 +1264,7 @@ describe('monster aggro and chase', () => {
     const sector = outdoorSector('Far', { x: -61.44, z: 0 }, { monsterSpawns: [spawn] });
     const area = { x: -61.44 + 0.01, z: 0.01, width: 4.8, depth: 4.8 };
     // The last draw of each axis puts its spawn on the area's south-east corner.
-    const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: { nextUInt32: () => 480 }, wanderRandom: landsAtCentre(2.4) });
+    const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: { nextUInt32: () => 480 }, wanderRandom: landsAtCenter(2.4) });
     clock.ms = RESPAWN_MS;
     // East of the area, within its notice.
     const alice = attachPlayer(space, { x: -54, z: 3 }, 'alice');
@@ -1279,7 +1279,7 @@ describe('monster aggro and chase', () => {
   });
 
   it('walks each of two that gave up together back to where it set off from', async () => {
-    const { clock, space } = actor({ monsterSpawns: [makeMonsterGround(HOME, 1, 2)] }, { random: seededRandom(3), wanderRandom: landsAtCentre(1) });
+    const { clock, space } = actor({ monsterSpawns: [makeMonsterGround(HOME, 1, 2)] }, { random: seededRandom(3), wanderRandom: landsAtCenter(1) });
     for (const pass of [1, 2]) {
       clock.ms = pass * RESPAWN_MS;
       space.step(0);
@@ -1320,7 +1320,7 @@ describe('monster aggro and chase', () => {
   describe('wandering', () => {
     it('stands still while no dreamer sees its sector, and walks its area at its stroll speed once one does', async () => {
       const sectors = makeSectorLine({ west: { monsterSpawns: [makeMonsterGround(HOME, 4)] } });
-      const { clock, space } = makeClockedSpace(makeWorld(sectors), OUTDOOR_SPACE_ID, { random: landsAtCentre(4), wanderRandom: seededRandom(1) });
+      const { clock, space } = makeClockedSpace(makeWorld(sectors), OUTDOOR_SPACE_ID, { random: landsAtCenter(4), wanderRandom: seededRandom(1) });
       clock.ms = RESPAWN_MS;
       space.step(0);
       const steps = stepper(clock, space);

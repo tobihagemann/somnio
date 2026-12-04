@@ -19,7 +19,7 @@ interface Affix {
 /**
  * The stat lines items roll, by id. Every kind of slot offers at least the four a rare item rolls at
  * each tier a nightmare drops, since `rollItem` refuses a count its pool cannot fill. Both bounds of
- * a line rise from each tier to the next, though neighbouring ranges may overlap. An id is saved with
+ * a line rise from each tier to the next, though neighboring ranges may overlap. An id is saved with
  * every item that rolled it, so it is kebab-case like a teaching id. The ranges are tuned in play,
  * as `COMBAT`'s numbers are.
  */
@@ -27,7 +27,7 @@ export const AFFIXES = {
   health: {
     stat: 'healthMax',
     worth: 5,
-    nameKey: '%@ of Vigour',
+    nameKey: '%@ of Vigor',
     slots: ['offHand', 'head', 'shoulders', 'chest', 'hands', 'legs', 'feet'],
     tiers: { 1: [3, 8], 2: [6, 13], 3: [10, 18] },
   },
@@ -120,17 +120,17 @@ export function rollItem(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, 
 type WardrobeSlot = (typeof BASE_ITEMS)[WardrobeBaseId]['slot'];
 
 /** The kinds of slot a set piece's stat lines are chosen by. */
-type SetPieceGroup = 'armour' | 'hands' | 'jewellery';
+type SetPieceGroup = 'armor' | 'hands' | 'jewelry';
 
 const SET_PIECE_GROUPS: Record<WardrobeSlot, SetPieceGroup> = {
-  head: 'armour',
-  shoulders: 'armour',
-  chest: 'armour',
+  head: 'armor',
+  shoulders: 'armor',
+  chest: 'armor',
   hands: 'hands',
-  legs: 'armour',
-  feet: 'armour',
-  neck: 'jewellery',
-  bracelet: 'jewellery',
+  legs: 'armor',
+  feet: 'armor',
+  neck: 'jewelry',
+  bracelet: 'jewelry',
 };
 
 /**
@@ -141,19 +141,19 @@ const SET_PIECE_GROUPS: Record<WardrobeSlot, SetPieceGroup> = {
  */
 const SET_PIECE_AFFIXES: Record<Role, Record<SetPieceGroup, readonly AffixId[]>> = {
   fighter: {
-    armour: ['health', 'balance', 'guard', 'balance-recovery', 'damage'],
+    armor: ['health', 'balance', 'guard', 'balance-recovery', 'damage'],
     hands: ['health', 'balance', 'guard', 'damage', 'swing-speed'],
-    jewellery: ['damage', 'balance-recovery', 'health', 'balance', 'guard'],
+    jewelry: ['damage', 'balance-recovery', 'health', 'balance', 'guard'],
   },
   healer: {
-    armour: ['health', 'balance', 'guard', 'balance-recovery', 'mend-depth'],
+    armor: ['health', 'balance', 'guard', 'balance-recovery', 'mend-depth'],
     hands: ['health', 'balance', 'guard', 'mend-depth', 'spirit'],
-    jewellery: ['spirit', 'spirit-recovery', 'mend-depth', 'balance-recovery', 'health'],
+    jewelry: ['spirit', 'spirit-recovery', 'mend-depth', 'balance-recovery', 'health'],
   },
   mystic: {
-    armour: ['health', 'balance', 'guard', 'balance-recovery', 'ward-strength'],
+    armor: ['health', 'balance', 'guard', 'balance-recovery', 'ward-strength'],
     hands: ['health', 'balance', 'guard', 'ward-strength', 'spirit'],
-    jewellery: ['spirit', 'spirit-recovery', 'ward-strength', 'balance-recovery', 'health'],
+    jewelry: ['spirit', 'spirit-recovery', 'ward-strength', 'balance-recovery', 'health'],
   },
 };
 

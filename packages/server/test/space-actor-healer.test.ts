@@ -25,7 +25,7 @@ import { collectMessages } from './support/frames.ts';
 import { attachPlayer, makeMonsterSpawn } from './support/sectorFactory.ts';
 
 /**
- * A Healer who has learned every bar ability at rank 1, and the raise: Deep mend lands 35 after a
+ * A Healer who has learned every bar ability at rank 1, and the raise: Deep Mend lands 35 after a
  * 1.5 s channel, Renewal heals 2.5 a second for 10 s, Radiance heals 15 round them, and Calm halves
  * their threat.
  */
@@ -33,7 +33,7 @@ const HEALER: Partial<Character> = {
   lucidity: lucidity('healer', { touch: 2, depth: 1, 'drawing-back': 1, 'deep-mend': 1, renewal: 1, radiance: 1, calm: 1 }),
 };
 const ALICE_AT: Point = { x: 5, z: 5 };
-/** In Deep mend's and Renewal's range of `ALICE_AT`, and in mend reach of it. */
+/** In Deep Mend's and Renewal's range of `ALICE_AT`, and in mend reach of it. */
 const BOB_AT: Point = { x: 7, z: 5 };
 /** The steps of 50 ms a channel of 1.5 s runs. */
 const CHANNEL_STEPS = 30;
@@ -60,7 +60,7 @@ async function raiseNow(space: Arena['space']) {
   return payloads(await collectMessages(watcher.outbox), 'raising')[0]!;
 }
 
-describe('Deep mend', () => {
+describe('Deep Mend', () => {
   it('channels for its seconds, shown to everyone who sees the Healer, then mends whom it lands on', async () => {
     const field = arena({}, { ghost: false });
     const { space, steps } = field;
@@ -130,7 +130,7 @@ describe('Deep mend', () => {
     ['the Healer falls', 'alice'],
   ] as const)('breaks the moment %s', async (_label, struck) => {
     const { space, steps } = arena();
-    // Whoever stands beside the Ghost is struck down by its first strike; the other stands clear of it, in Deep mend's range.
+    // Whoever stands beside the Ghost is struck down by its first strike; the other stands clear of it, in Deep Mend's range.
     const at = (name: string): Point => (name === struck ? BESIDE_GHOST : { x: 5, z: 10 });
     const alice = attachPlayer(space, at('alice'), 'alice', {
       character: { ...HEALER, ...wounded(struck === 'alice' ? 5 : 100) },
@@ -170,7 +170,7 @@ describe('Deep mend', () => {
     steps(CHANNEL_STEPS - 1);
     expect(energyOf(space, bob.entityId).healthCurrent).toBe(20);
     steps(1);
-    // Deep mend's 35, and a mend's 15 at the first rank of Depth.
+    // Deep Mend's 35, and a mend's 15 at the first rank of Depth.
     expect(energyOf(space, bob.entityId).healthCurrent).toBe(70);
     expect(payloads(await collectMessages(bob.outbox), 'mend')).toHaveLength(1);
   });
@@ -199,7 +199,7 @@ describe('Deep mend', () => {
     const carol = attachPlayer(space, { x: 5, z: 5.7 }, 'carol', { character: wounded(0) });
     engage(space, carol.entityId, alice.entityId);
     steps(1);
-    // Within one step, as a client can: Deep mend on Bob, then back to Carol with slot 1 still on.
+    // Within one step, as a client can: Deep Mend on Bob, then back to Carol with slot 1 still on.
     space.handleTarget(bob.entityId, alice.entityId);
     space.handleUseAbility('deep-mend', alice.entityId);
     space.handleTarget(carol.entityId, alice.entityId);
@@ -236,7 +236,7 @@ describe('Deep mend', () => {
     const [aliceBefore, daveBefore] = spirit();
     steps(CHANNEL_STEPS - 1);
     const [aliceAfter, daveAfter] = spirit();
-    // Dave pays for the 1.45 s he paced, and Alice, channelling throughout, only recovers.
+    // Dave pays for the 1.45 s he paced, and Alice, channeling throughout, only recovers.
     expect(daveBefore! - daveAfter!).toBeGreaterThanOrEqual(Math.floor((COMBAT.raise.spiritCost * 1.4) / COMBAT.raise.seconds));
     expect(aliceAfter).toBeGreaterThanOrEqual(aliceBefore!);
   });
@@ -477,7 +477,7 @@ describe('a heal over time through a door', () => {
 });
 
 describe('Radiance', () => {
-  it('heals every standing dreamer within five metres of the Healer, the Healer included, and none further or fallen', () => {
+  it('heals every standing dreamer within five meters of the Healer, the Healer included, and none further or fallen', () => {
     const { space } = arena({}, { ghost: false });
     const alice = attachPlayer(space, ALICE_AT, 'alice', { character: { ...HEALER, ...wounded(50) }, inventory: wearing(MOONSTONE) });
     const near = attachPlayer(space, { x: 9.9, z: 5 }, 'near', { character: wounded(50) });
@@ -489,7 +489,7 @@ describe('Radiance', () => {
   });
 });
 
-describe("the Healers' set", () => {
+describe("the Healers' Set", () => {
   /** A Healer at `ALICE_AT` with the Moonstone in hand and the pieces given, targeting a dreamer at `BOB_AT` at 50 health. */
   function setHealer(worn: ItemInstance[]) {
     const field = arena({}, { ghost: false });
@@ -512,7 +512,7 @@ describe("the Healers' set", () => {
     ['no set', undefined, 1.5, 30],
     // A third shorter, and its heal untouched by the step that strengthens Radiance's.
     ['six pieces', 'healer', 1, 20],
-  ] as const)('channels Deep mend for its seconds and heals its 35: %s', async (_label, line, seconds, channelSteps) => {
+  ] as const)('channels Deep Mend for its seconds and heals its 35: %s', async (_label, line, seconds, channelSteps) => {
     const { space, steps, alice, bob } = setHealer(setWorn(6, line));
     space.handleUseAbility('deep-mend', alice.entityId);
     steps(channelSteps - 1);
@@ -543,9 +543,9 @@ describe("a Healer's threat", () => {
   const NEARER: Point = { x: 10.6, z: 10.2 };
   const struckBy = (messages: readonly SomnioMessage[]) => payloads(messages, 'blow').flatMap((blow) => (blow.attackerId === GHOST ? [blow.targetId] : []));
 
-  it('rises by what Deep mend heals, turning the Ghost on the Healer, and Calm halves it, turning it back on the Fighter', async () => {
+  it('rises by what Deep Mend heals, turning the Ghost on the Healer, and Calm halves it, turning it back on the Fighter', async () => {
     const { space, dice, steps } = withGround();
-    // One landed swing raises 11 threat; Deep mend's 35 raises 17.5, and Calm leaves 8.75 of it.
+    // One landed swing raises 11 threat; Deep Mend's 35 raises 17.5, and Calm leaves 8.75 of it.
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
       character: { lucidity: lucidity('fighter', { strike: 1 }), ...wounded(60) },
       inventory: wearing(CUDGEL),
@@ -575,12 +575,12 @@ describe("a Healer's threat", () => {
     space.handleEngage(false, fighter.entityId);
     dice.hit = false;
     space.handleTarget(fighter.entityId, healer.entityId);
-    // Calmed first, Deep mend's 35 raises 8.75, under the 11 of the Fighter's swing; uncalmed it would raise 17.5.
+    // Calmed first, Deep Mend's 35 raises 8.75, under the 11 of the Fighter's swing; uncalmed it would raise 17.5.
     space.handleUseAbility('calm', healer.entityId);
     steps(15);
     space.handleUseAbility('deep-mend', healer.entityId);
     steps(CHANNEL_STEPS + 30);
-    // Mended: 51 after the Ghost's one landed strike, then Deep mend's 35, and a unit recovered.
+    // Mended: 51 after the Ghost's one landed strike, then Deep Mend's 35, and a unit recovered.
     expect(energyOf(space, fighter.entityId).healthCurrent).toBe(87);
     expect(struckBy(await collectMessages(healer.outbox))).toEqual([fighter.entityId, fighter.entityId, fighter.entityId]);
   });

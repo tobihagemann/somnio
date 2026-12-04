@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Point } from '@somnio/core';
 import type { EditorShell } from '@/editor/editorShell';
 import { screenAtFloorPoint } from '@/editor/picking';
-import { FACING_CLEARANCE_PT, facingHandlePoint, metresPerViewportPoint } from '@/editor/drag/geometry';
+import { FACING_CLEARANCE_PT, facingHandlePoint, metersPerViewportPoint } from '@/editor/drag/geometry';
 import type { DragContext } from '@/editor/drag/geometry';
 import { turnable } from '@/editor/drag/mutations';
 import { replaceChildren } from '@/ui/dom';
-import { SETTINGS, blurOnRemoval, labelled, shellWithDocument } from './helpers/editorFixture';
+import { SETTINGS, blurOnRemoval, labeled, shellWithDocument } from './helpers/editorFixture';
 
 /**
  * The pointer pipeline through a headless `EditorShell`: real pointer events on the canvas, in
@@ -54,7 +54,7 @@ describe('placing', () => {
     click(shell, { x: 6.1, z: 7.9 });
     const [placed] = shell.document.sector.placements;
     expect(shell.document.sector.placements.length).toBe(1);
-    // Snapped to the default half-metre grid.
+    // Snapped to the default half-meter grid.
     expect(placed).toMatchObject({ x: 6, z: 8, yaw: 0, elevation: 0 });
     expect(placed?.id).toBe(`${placed?.modelId}-1`);
     expect(shell.recordCounts()).toEqual({ placements: 1, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 0, marks: 0 });
@@ -197,7 +197,7 @@ describe('painting ground', () => {
   it("caps the brush's radius at the widest stroke the document takes", () => {
     shellWithDocument({ ...SETTINGS, kind: 'interior', width: 5.12, depth: 5.12 });
     document.querySelector<HTMLButtonElement>('button[title="Ground"]')!.click();
-    const radius = labelled(document.body, 'Stroke radius (m)');
+    const radius = labeled(document.body, 'Stroke radius (m)');
     expect(radius.max).toBe('3.385');
     radius.value = '5';
     radius.dispatchEvent(new Event('change'));
@@ -255,7 +255,7 @@ describe('selecting and dragging', () => {
   });
 
   it.each([
-    ['a cancelled pointer', (shell: EditorShell) => pointer(shell, 'pointercancel', { x: 9, z: 9 })],
+    ['a canceled pointer', (shell: EditorShell) => pointer(shell, 'pointercancel', { x: 9, z: 9 })],
     ['Escape', () => key('Escape')],
     ['an overlay presented over it', (shell: EditorShell) => shell.presentSaveAs()],
   ])('abandons a drag on %s, keeping the selection: the node goes back and a later move does not resume it', (_, abandon) => {
@@ -282,7 +282,7 @@ describe('selecting and dragging', () => {
     expect([node.position.x, node.position.z]).toEqual([5, 5]);
   });
 
-  it("takes a cancelled drag's preview off the overlay", () => {
+  it("takes a canceled drag's preview off the overlay", () => {
     const shell = withBarrel();
     shell.document.mutate('Seed', (sector) => {
       sector.npcs.push({ id: 'quieta', name: 'Quieta', characterModelId: 'hero', x: 12, z: 12, facing: 0, dialog: [] });
@@ -332,7 +332,7 @@ describe('selecting and dragging', () => {
     click(shell, { x: 5, z: 5 });
     const context = (shell as unknown as { dragContext(): DragContext }).dragContext();
     const turned = turnable({ kind: 'placement', id: 'barrel-1' }, shell.document.sector, context)!;
-    const handle = facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metresPerViewportPoint(context));
+    const handle = facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metersPerViewportPoint(context));
     const node = shell.scene.placementNode('Test', 'barrel-1')!;
     const dirty = vi.spyOn(shell.scene, 'markStaticShadowsDirty');
 
@@ -347,7 +347,7 @@ describe('selecting and dragging', () => {
     expect(dirty).toHaveBeenCalledTimes(2);
   });
 
-  it('moves every selected placement live, and puts every one back when the drag is cancelled', () => {
+  it('moves every selected placement live, and puts every one back when the drag is canceled', () => {
     const shell = withBarrel();
     shell.document.mutate('Seed', (sector) => {
       sector.placements.push({ id: 'barrel-2', modelId: 'barrel', x: 7, z: 5, yaw: 0, elevation: 0 });
@@ -410,7 +410,7 @@ describe('a draft being typed into an inspector field', () => {
   function typing(text: string): { shell: EditorShell; field: HTMLInputElement } {
     const shell = withBarrel();
     click(shell, { x: 6.5, z: 6.5 });
-    const field = labelled(shell.inspector.root, 'Width');
+    const field = labeled(shell.inspector.root, 'Width');
     field.focus();
     field.value = text;
     return { shell, field };

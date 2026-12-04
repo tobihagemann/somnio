@@ -5,7 +5,7 @@ import { candidateSelections } from '../canvasController';
 import { translateMark } from '../groundMarks';
 import type { GroundBrush } from '../groundMarks';
 import type { PlacingTool } from '../canvasController';
-import { millimetres } from '../preferences';
+import { millimeters } from '../preferences';
 import { ID_PREFIX, SPAWN_ID, byId, footprintCorners, nextFreeId, positionedRecord, rectRecord, selectionFootprint } from '../selection';
 import type { EditorSelection } from '../selection';
 import { projectedCorners, rectIntersectsConvexQuad } from './geometry';
@@ -44,8 +44,8 @@ export function applyMove(originals: readonly { selection: EditorSelection; orig
     }
     const record = positionedRecord(selection, sector);
     if (record === undefined) continue;
-    record.x = millimetres(origin.x + dx);
-    record.z = millimetres(origin.z + dz);
+    record.x = millimeters(origin.x + dx);
+    record.z = millimeters(origin.z + dz);
   }
 }
 

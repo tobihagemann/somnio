@@ -87,7 +87,7 @@ export function fixtureCarrierId(sectorName: string, fixtureId: string): string 
   return `fixture:${sectorName}/${fixtureId}`;
 }
 
-/** A fixture by its carrier id, standing at its placement's centre in the coordinates of its sector's space. */
+/** A fixture by its carrier id, standing at its placement's center in the coordinates of its sector's space. */
 export interface PlacedFixture {
   id: string;
   sector: string;

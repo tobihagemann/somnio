@@ -1,4 +1,4 @@
-import { buildSpaceCollision, findPath, neighbourSectors, placedFixtures, placedSeats, resolveDoor, sectorAt, walkRasterInputs } from '@somnio/core';
+import { buildSpaceCollision, findPath, neighborSectors, placedFixtures, placedSeats, resolveDoor, sectorAt, walkRasterInputs } from '@somnio/core';
 import type {
   AbilityBody,
   Body,
@@ -69,7 +69,7 @@ export interface ClientDoor {
  * Sector data is never dropped. The predicted sector can differ from the one the server accepted
  * (a dip across a border between two reports, or a rejected crossing), and the server sends a
  * sector again only on an accepted change, so evicting one here would leave a border that blocks.
- * What follows the predicted position is the draw set: the predicted sector plus its neighbours.
+ * What follows the predicted position is the draw set: the predicted sector plus its neighbors.
  */
 export class ClientWorld {
   readonly spaceId: string;
@@ -119,9 +119,9 @@ export class ClientWorld {
     this.fixtures = this.sectors.flatMap(placedFixtures);
     this.sectorSeats.set(sector.name, placedSeats(sector, this.registry));
     this.seats = this.sectors.flatMap((held) => this.sectorSeats.get(held.name) ?? []);
-    // A sector edge with no held neighbour blocks, so the sectors touching this one walk differently now too.
+    // A sector edge with no held neighbor blocks, so the sectors touching this one walk differently now too.
     this.rasterizeWalkable(sector);
-    for (const neighbour of neighbourSectors({ id: this.spaceId, sectors: this.sectors }, sector.name)) this.rasterizeWalkable(neighbour);
+    for (const neighbor of neighborSectors({ id: this.spaceId, sectors: this.sectors }, sector.name)) this.rasterizeWalkable(neighbor);
   }
 
   /**
@@ -143,7 +143,7 @@ export class ClientWorld {
   }
 
   /**
-   * Moves the draw set to the sector holding `point` and its neighbours, adding and removing
+   * Moves the draw set to the sector holding `point` and its neighbors, adding and removing
    * sectors on the surface. A point no held sector covers leaves the draw set as it is.
    */
   follow(point: Point, surface: Pick<WorldRenderSurface, 'addSector' | 'removeSector'>): void {
@@ -151,7 +151,7 @@ export class ClientWorld {
     const predicted = sectorAt(space, point);
     if (predicted === undefined) return;
     this.predictedSector = predicted.name;
-    const wanted = [predicted, ...neighbourSectors(space, predicted.name)];
+    const wanted = [predicted, ...neighborSectors(space, predicted.name)];
     const names = new Set(wanted.map((sector) => sector.name));
     for (const name of [...this.drawn]) {
       if (names.has(name)) continue;

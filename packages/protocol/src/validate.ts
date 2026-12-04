@@ -66,11 +66,11 @@ export function requireFloatValue(value: unknown, path: string): number {
   return value;
 }
 
-/** A coordinate or length in metres: finite and within `maxCoordinateMetres` of zero. */
-export function requireMetres(container: Record<string, unknown>, key: string, path: string): number {
+/** A coordinate or length in meters: finite and within `maxCoordinateMeters` of zero. */
+export function requireMeters(container: Record<string, unknown>, key: string, path: string): number {
   const value = requireFloat(container, key, path);
-  if (Math.abs(value) > SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres) {
-    throw new WireDecodingError(`${path}.${key}`, `exceeds ${SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres} metres (got ${value})`);
+  if (Math.abs(value) > SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters) {
+    throw new WireDecodingError(`${path}.${key}`, `exceeds ${SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters} meters (got ${value})`);
   }
   return value;
 }
@@ -84,8 +84,8 @@ export function requireUnitInterval(container: Record<string, unknown>, key: str
   return value;
 }
 
-export function requirePositiveMetres(container: Record<string, unknown>, key: string, path: string): number {
-  const value = requireMetres(container, key, path);
+export function requirePositiveMeters(container: Record<string, unknown>, key: string, path: string): number {
+  const value = requireMeters(container, key, path);
   if (value <= 0) {
     throw new WireDecodingError(`${path}.${key}`, `expected a positive length, got ${value}`);
   }

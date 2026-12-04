@@ -19,7 +19,7 @@ import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
 describe('orthographic scale is a HALF-height', () => {
   /**
    * The single most consequential mapping in the renderer. `scale` is the vertical half-height —
-   * the render spans `2 x scale` metres — so `top/bottom = +/-scale`. Three.js examples almost
+   * the render spans `2 x scale` meters — so `top/bottom = +/-scale`. Three.js examples almost
    * always show `frustumSize / 2`, and applying that idiom here halves an already-halved value
    * and renders the whole world at 2x magnification.
    */
@@ -30,7 +30,7 @@ describe('orthographic scale is a HALF-height', () => {
     expect(bounds.top).not.toBe(1.5);
   });
 
-  it('spans 2 x scale metres vertically', () => {
+  it('spans 2 x scale meters vertically', () => {
     const bounds = frustumBounds(3, 1.5);
     expect(bounds.top - bounds.bottom).toBe(6);
   });
@@ -166,7 +166,7 @@ describe('eased height', () => {
     expect(easedHeight(1, 0, 0.08)).toBeCloseTo(1 / Math.E, 12);
   });
 
-  it('snaps onto the ground once within a millimetre', () => {
+  it('snaps onto the ground once within a millimeter', () => {
     expect(easedHeight(0.2495, 0.25, 0.001)).toBe(0.25);
     expect(easedHeight(0.24, 0.25, 0.001)).toBeLessThan(0.25);
   });

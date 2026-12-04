@@ -35,9 +35,9 @@ export interface Vec3 {
  * Orthographic frustum bounds for a viewport.
  *
  * **`scale` is the vertical HALF-height**, not the full extent: the render spans `2 x scale`
- * metres vertically. The orthographic `scale` is the vertical world half-extent; treating it as
+ * meters vertically. The orthographic `scale` is the vertical world half-extent; treating it as
  * full height makes every unprojection overshoot the drawn geometry by exactly 2x from the view
- * centre, and the editor's picking math depends on it.
+ * center, and the editor's picking math depends on it.
  *
  * Consequently this is **not** Three.js's usual `frustumSize / 2` idiom. Applying that idiom to a
  * value that is already a half-height halves it again, and the whole world renders at 2x

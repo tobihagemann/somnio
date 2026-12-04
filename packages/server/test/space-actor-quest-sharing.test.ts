@@ -35,7 +35,7 @@ const BOARD = 'fixture:Graveyard/fixture-1';
 const BESIDE_BOARD: Point = { x: 10, z: 15 };
 /** Where a sharer stands in the north of the Graveyard, far from the Skeleton. */
 const AT: Point = { x: 2, z: 2 };
-/** Out of a said line's reach of `AT`, within it of a dreamer standing a metre east of it. */
+/** Out of a said line's reach of `AT`, within it of a dreamer standing a meter east of it. */
 const BEYOND_ALICE: Point = { x: 14.5, z: 2 };
 
 /**

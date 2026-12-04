@@ -205,7 +205,7 @@ describe('close handling', () => {
 
   /**
    * A frame sent on an open socket goes out before the close frame; sending after close is
-   * undefined behaviour.
+   * undefined behavior.
    *
    * This walks the direct path, and deliberately so — `send` only queues while the socket is *not*
    * open, and `flushPending` returns early in exactly that state, so `disconnect`'s flush can never

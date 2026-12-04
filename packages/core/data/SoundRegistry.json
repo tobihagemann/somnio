@@ -304,7 +304,7 @@
       "clips": ["ui-drop-1"],
       "vary": "none"
     },
-    "ui-equip-armour": {
+    "ui-equip-armor": {
       "clips": ["ui-equip-armour-2"],
       "vary": "none"
     },
@@ -380,12 +380,12 @@
     "iron-buckler": "shield",
     "skull-shield": "shield",
     "skull-staff": "club",
-    "cap": "armour",
-    "shoulders": "armour",
-    "tunic": "armour",
-    "gloves": "armour",
-    "trousers": "armour",
-    "boots": "armour",
+    "cap": "armor",
+    "shoulders": "armor",
+    "tunic": "armor",
+    "gloves": "armor",
+    "trousers": "armor",
+    "boots": "armor",
     "amulet": "jewel",
     "bracelet": "jewel"
   },

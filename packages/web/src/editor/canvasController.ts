@@ -2,7 +2,7 @@ import type { ModelRegistry, Point, Sector } from '@somnio/core';
 import type { DragContext } from './drag/geometry';
 import { floorPointAtScreen, screenAtFloorPoint } from './picking';
 import type { ScreenPoint } from './picking';
-import { FINE_STEP, millimetres, stepOrFine } from './preferences';
+import { FINE_STEP, millimeters, stepOrFine } from './preferences';
 import { markContains } from './groundMarks';
 import { SPAWN_ID, byId, footprintContains, selectionFootprint } from './selection';
 import type { EditorSelection } from './selection';
@@ -18,11 +18,11 @@ export type PlacingTool = Exclude<EditorTool, 'select' | 'ground'>;
 
 /**
  * Converts a top-left viewport point to the ground point under it, relative to the document's
- * sector and to the millimetre.
+ * sector and to the millimeter.
  */
 export function gridPoint(context: DragContext, screen: ScreenPoint): Point {
   const floor = floorPointAtScreen(context.camera, context.viewport, screen);
-  return { x: millimetres(floor.x - context.origin.x), z: millimetres(floor.z - context.origin.z) };
+  return { x: millimeters(floor.x - context.origin.x), z: millimeters(floor.z - context.origin.z) };
 }
 
 /** The viewport point a sector-relative ground point projects to — the inverse of `gridPoint`. */
@@ -31,7 +31,7 @@ export function screenPoint(context: DragContext, point: Point): ScreenPoint {
 }
 
 /**
- * The delta an arrow-key nudge moves the selection by: one centimetre, or the grid step with
+ * The delta an arrow-key nudge moves the selection by: one centimeter, or the grid step with
  * Shift held. Non-arrow keys resolve to `undefined`.
  */
 export function nudgeDelta(key: string, shiftHeld: boolean, gridStep: number): { dx: number; dz: number } | undefined {

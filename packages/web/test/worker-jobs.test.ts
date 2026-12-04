@@ -113,7 +113,7 @@ describe('worker jobs', () => {
   it('rasterizes a ground field in the ground worker', async () => {
     workerScope();
     await import('@/scene/groundField.worker');
-    const inputs = { sector: interiorSector('Room'), neighbours: [] };
+    const inputs = { sector: interiorSector('Room'), neighbors: [] };
     const fields: GroundField[] = [];
 
     defaultGroundRasterizer().rasterize(inputs, (field) => fields.push(field));
@@ -128,7 +128,7 @@ describe('worker jobs', () => {
     workerScope();
     await import('@/scene/scatter.worker');
     const sector = outdoorSector('Field', { x: 0, z: 0 });
-    const inputs = { sector, neighbours: [], field: rasterizeGround({ sector, neighbours: [] }), registry: TEST_REGISTRY };
+    const inputs = { sector, neighbors: [], field: rasterizeGround({ sector, neighbors: [] }), registry: TEST_REGISTRY };
     const scatters: Scatter[] = [];
 
     defaultScatterer().scatter(inputs, (scatter) => scatters.push(scatter));

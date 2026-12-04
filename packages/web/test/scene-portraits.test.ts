@@ -90,7 +90,7 @@ describe('portrait framing', () => {
     expect(framing.focus.y + framing.halfHeight).toBeCloseTo(1.5 + PORTRAIT.headHeadroom * 0.4);
   });
 
-  it("centres a dreamer's head along the way it points, framed wider as it comes down, so one lying on the ground stays whole in the circle", () => {
+  it("centers a dreamer's head along the way it points, framed wider as it comes down, so one lying on the ground stays whole in the circle", () => {
     const head = { x: 4.4, y: feet.y, z: 7 };
     const framing = portraitFraming({ head, feet, height: 1, yaw: 0, headSpan: 0.4, headUp: { x: 1, y: 0, z: 0 } });
     const span = 0.4 * PORTRAIT.lyingHeadScale;
@@ -419,7 +419,7 @@ describe('drawing portraits', () => {
         scene.setPortraitSubject('body', 'self');
         scene.setPortraitSubject('target', 'm');
         scene.setClock(hour * 3600);
-        // The sun's target stands at the snapshot's centre, well away from the bodies.
+        // The sun's target stands at the snapshot's center, well away from the bodies.
         scene.anchorSunShadow({ x: 40, z: -25 });
         const [first, second] = scene.scene.children.filter((light) => light instanceof THREE.DirectionalLight);
         const target = first!.target.getWorldPosition(new THREE.Vector3());

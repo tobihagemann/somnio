@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ABILITIES } from '../src/abilities.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { EFFECTS } from '../src/effects.ts';
-import { MOVE_ALLOWANCE_SECONDS, gaitMetresPerSecond } from '../src/gait.ts';
+import { MOVE_ALLOWANCE_SECONDS, gaitMetersPerSecond } from '../src/gait.ts';
 import { AFFIXES, rollItem } from '../src/affixes.ts';
 import { BOUNTY_KINDS } from '../src/bounties.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
@@ -48,77 +48,77 @@ describe('literal sets', () => {
     expect(BASE_ITEMS).toEqual({
       dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 10 } },
       cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18 } },
-      sword: { labelKey: 'Short sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 11, balanceCost: 24 } },
+      sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 11, balanceCost: 24 } },
       mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 14, balanceCost: 32 } },
       buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, implicit: { guard: 2 } },
-      shield: { labelKey: 'Round shield', slot: 'offHand', tier: 1, value: 90, implicit: { guard: 4 } },
+      shield: { labelKey: 'Round Shield', slot: 'offHand', tier: 1, value: 90, implicit: { guard: 4 } },
       moonstone: { labelKey: 'Moonstone', slot: 'offHand', tier: 1, value: 0, trialOnly: true },
       wand: { labelKey: 'Wand', slot: 'offHand', tier: 1, value: 80, focus: true },
-      'bone-dagger': { labelKey: 'Bone dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 10, balanceCost: 12 } },
-      sabre: { labelKey: 'Sabre', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26 } },
-      'war-axe': { labelKey: 'War axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 24, balanceCost: 36 } },
-      'iron-buckler': { labelKey: 'Iron buckler', slot: 'offHand', tier: 3, value: 100, implicit: { guard: 5 } },
-      'skull-shield': { labelKey: 'Skull shield', slot: 'offHand', tier: 3, value: 225, implicit: { guard: 9 } },
-      'skull-staff': { labelKey: 'Skull staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
+      'bone-dagger': { labelKey: 'Bone Dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 10, balanceCost: 12 } },
+      sabre: { labelKey: 'Saber', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26 } },
+      'war-axe': { labelKey: 'War Axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 24, balanceCost: 36 } },
+      'iron-buckler': { labelKey: 'Iron Buckler', slot: 'offHand', tier: 3, value: 100, implicit: { guard: 5 } },
+      'skull-shield': { labelKey: 'Skull Shield', slot: 'offHand', tier: 3, value: 225, implicit: { guard: 9 } },
+      'skull-staff': { labelKey: 'Skull Staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
       cap: {
-        tierLabelKeys: { 1: 'Courier straw hat', 2: "Forester's feather band", 3: 'Tarred reed brim', 4: "Trapper's hide band", 5: 'Oiled storm brim' },
-        lineLabelKeys: { fighter: { 3: 'Grave iron kettle helm' }, healer: { 3: 'Linen wimple' }, mystic: { 3: 'Marsh witch hat' } },
+        tierLabelKeys: { 1: 'Courier Straw Hat', 2: "Forester's Feather Band", 3: 'Tarred Reed Brim', 4: "Trapper's Hide Band", 5: 'Oiled Storm Brim' },
+        lineLabelKeys: { fighter: { 3: 'Grave Iron Kettle Helm' }, healer: { 3: 'Linen Wimple' }, mystic: { 3: 'Marsh Witch Hat' } },
         slot: 'head',
         tier: 1,
         value: 25,
         implicit: { spiritRecovery: 5 },
       },
       shoulders: {
-        tierLabelKeys: { 1: 'Courier shoulders', 2: 'Leaf shoulder', 3: 'Ferry guards', 4: 'Pelt guards', 5: "Navigator's epaulettes" },
-        lineLabelKeys: { fighter: { 3: 'Crypt pauldrons' }, healer: { 3: 'Vigil shoulders' }, mystic: { 3: 'Marsh shoulders' } },
+        tierLabelKeys: { 1: 'Courier Shoulders', 2: 'Leaf Shoulder', 3: 'Ferry Guards', 4: 'Pelt Guards', 5: "Navigator's Epaulets" },
+        lineLabelKeys: { fighter: { 3: 'Crypt Pauldrons' }, healer: { 3: 'Vigil Shoulders' }, mystic: { 3: 'Marsh Shoulders' } },
         slot: 'shoulders',
         tier: 1,
         value: 40,
         implicit: { balanceRecovery: 10 },
       },
       tunic: {
-        tierLabelKeys: { 1: 'Courier tunic', 2: 'Trail cape', 3: "Ferryman's raincoat", 4: "Trapper's baldric", 5: 'Shore coat' },
-        lineLabelKeys: { fighter: { 3: 'Burial hauberk' }, healer: { 3: 'Vigil stole' }, mystic: { 3: 'Marsh veil' } },
+        tierLabelKeys: { 1: 'Courier Tunic', 2: 'Trail Cape', 3: "Ferryman's Raincoat", 4: "Trapper's Baldric", 5: 'Shore Coat' },
+        lineLabelKeys: { fighter: { 3: 'Burial Hauberk' }, healer: { 3: 'Vigil Stole' }, mystic: { 3: 'Marsh Veil' } },
         slot: 'chest',
         tier: 1,
         value: 50,
         implicit: { guard: 3 },
       },
       gloves: {
-        tierLabelKeys: { 1: 'Dispatch gloves', 2: 'Bark-grip gloves', 3: 'Reedwork gloves', 4: 'Hide mitts', 5: "Sailmaker's gloves" },
-        lineLabelKeys: { fighter: { 3: 'Crypt gauntlets' }, healer: { 3: 'Votive gloves' }, mystic: { 3: 'Candle gloves' } },
+        tierLabelKeys: { 1: 'Dispatch Gloves', 2: 'Bark-Grip Gloves', 3: 'Reedwork Gloves', 4: 'Hide Mitts', 5: "Sailmaker's Gloves" },
+        lineLabelKeys: { fighter: { 3: 'Crypt Gauntlets' }, healer: { 3: 'Votive Gloves' }, mystic: { 3: 'Candle Gloves' } },
         slot: 'hands',
         tier: 1,
         value: 25,
         implicit: { swingSpeed: 4 },
       },
       trousers: {
-        tierLabelKeys: { 1: 'Field trousers', 2: 'Brush trousers', 3: 'Wader trousers', 4: 'Trail leathers', 5: 'Storm trousers' },
-        lineLabelKeys: { fighter: { 3: 'Crypt chausses' }, healer: { 3: 'Vigil trousers' }, mystic: { 3: 'Marsh trousers' } },
+        tierLabelKeys: { 1: 'Field Pants', 2: 'Brush Pants', 3: 'Wader Pants', 4: 'Trail Leathers', 5: 'Storm Pants' },
+        lineLabelKeys: { fighter: { 3: 'Crypt Chausses' }, healer: { 3: 'Vigil Pants' }, mystic: { 3: 'Marsh Pants' } },
         slot: 'legs',
         tier: 1,
         value: 40,
         implicit: { healthMax: 6 },
       },
       boots: {
-        tierLabelKeys: { 1: 'Trail boots', 2: 'Leaf gaiters', 3: 'Fen boots', 4: 'Climbing boots', 5: 'Deck boots' },
-        lineLabelKeys: { fighter: { 3: 'Crypt sabatons' }, healer: { 3: 'Chapel boots' }, mystic: { 3: 'Marsh boots' } },
+        tierLabelKeys: { 1: 'Trail Boots', 2: 'Leaf Gaiters', 3: 'Fen Boots', 4: 'Climbing Boots', 5: 'Deck Boots' },
+        lineLabelKeys: { fighter: { 3: 'Crypt Sabatons' }, healer: { 3: 'Chapel Boots' }, mystic: { 3: 'Marsh Boots' } },
         slot: 'feet',
         tier: 1,
         value: 25,
         implicit: { balanceMax: 5 },
       },
       amulet: {
-        tierLabelKeys: { 1: 'Wheat-ear pendant', 2: 'Beech leaf', 3: 'Lantern cage', 4: 'Bear claw', 5: 'Compass rose' },
-        lineLabelKeys: { fighter: { 3: 'Portcullis' }, healer: { 3: 'Votive candle' }, mystic: { 3: 'Marsh eye' } },
+        tierLabelKeys: { 1: 'Wheat-Ear Pendant', 2: 'Beech Leaf', 3: 'Lantern Cage', 4: 'Bear Claw', 5: 'Compass Rose' },
+        lineLabelKeys: { fighter: { 3: 'Portcullis' }, healer: { 3: 'Votive Candle' }, mystic: { 3: 'Marsh Eye' } },
         slot: 'neck',
         tier: 1,
         value: 70,
         implicit: { spiritMax: 5 },
       },
       bracelet: {
-        tierLabelKeys: { 1: 'Dispatch wristband', 2: 'Maple twig', 3: 'Reed knot', 4: 'Antler tine', 5: 'Sounding weight' },
-        lineLabelKeys: { fighter: { 3: 'Crypt grille' }, healer: { 3: 'Wax taper' }, mystic: { 3: 'Reed eye' } },
+        tierLabelKeys: { 1: 'Dispatch Wristband', 2: 'Maple Twig', 3: 'Reed Knot', 4: 'Antler Tine', 5: 'Sounding Weight' },
+        lineLabelKeys: { fighter: { 3: 'Crypt Grille' }, healer: { 3: 'Wax Taper' }, mystic: { 3: 'Reed Eye' } },
         slot: 'bracelet',
         tier: 1,
         value: 50,
@@ -132,7 +132,7 @@ describe('literal sets', () => {
       health: {
         stat: 'healthMax',
         worth: 5,
-        nameKey: '%@ of Vigour',
+        nameKey: '%@ of Vigor',
         slots: ['offHand', 'head', 'shoulders', 'chest', 'hands', 'legs', 'feet'],
         tiers: { 1: [3, 8], 2: [6, 13], 3: [10, 18] },
       },
@@ -205,10 +205,10 @@ describe('literal sets', () => {
         tier: 1,
         characterModelId: 'ghost',
         radius: 0.3,
-        chaseMetresPerSecond: 2.4,
-        strollMetresPerSecond: 1.2,
+        chaseMetersPerSecond: 2.4,
+        strollMetersPerSecond: 1.2,
         aggroRadius: 3.84,
-        leashMetres: 12,
+        leashMeters: 12,
         respawnSeconds: 60,
         health: 60,
         strikeSeconds: 1.5,
@@ -222,10 +222,10 @@ describe('literal sets', () => {
         tier: 2,
         characterModelId: 'wolf',
         radius: 0.3,
-        chaseMetresPerSecond: 2.8,
-        strollMetresPerSecond: 1.4,
+        chaseMetersPerSecond: 2.8,
+        strollMetersPerSecond: 1.4,
         aggroRadius: 4.2,
-        leashMetres: 14,
+        leashMeters: 14,
         respawnSeconds: 50,
         health: 55,
         strikeSeconds: 1.1,
@@ -239,10 +239,10 @@ describe('literal sets', () => {
         tier: 2,
         characterModelId: 'boar',
         radius: 0.35,
-        chaseMetresPerSecond: 2.3,
-        strollMetresPerSecond: 1.15,
+        chaseMetersPerSecond: 2.3,
+        strollMetersPerSecond: 1.15,
         aggroRadius: 3.6,
-        leashMetres: 13,
+        leashMeters: 13,
         respawnSeconds: 70,
         health: 130,
         strikeSeconds: 1.7,
@@ -256,10 +256,10 @@ describe('literal sets', () => {
         tier: 2,
         characterModelId: 'bogey',
         radius: 0.4,
-        chaseMetresPerSecond: 1.9,
-        strollMetresPerSecond: 0.95,
+        chaseMetersPerSecond: 1.9,
+        strollMetersPerSecond: 0.95,
         aggroRadius: 4.5,
-        leashMetres: 12,
+        leashMeters: 12,
         respawnSeconds: 240,
         health: 260,
         strikeSeconds: 2.2,
@@ -273,10 +273,10 @@ describe('literal sets', () => {
         tier: 3,
         characterModelId: 'skeleton-minion',
         radius: 0.3,
-        chaseMetresPerSecond: 2.6,
-        strollMetresPerSecond: 1.3,
+        chaseMetersPerSecond: 2.6,
+        strollMetersPerSecond: 1.3,
         aggroRadius: 4.5,
-        leashMetres: 15,
+        leashMeters: 15,
         respawnSeconds: 45,
         health: 70,
         strikeSeconds: 1.2,
@@ -290,10 +290,10 @@ describe('literal sets', () => {
         tier: 3,
         characterModelId: 'skeleton-warrior',
         radius: 0.3,
-        chaseMetresPerSecond: 2.2,
-        strollMetresPerSecond: 1.1,
+        chaseMetersPerSecond: 2.2,
+        strollMetersPerSecond: 1.1,
         aggroRadius: 4.5,
-        leashMetres: 15,
+        leashMeters: 15,
         respawnSeconds: 75,
         health: 160,
         strikeSeconds: 1.8,
@@ -307,10 +307,10 @@ describe('literal sets', () => {
         tier: 3,
         characterModelId: 'necromancer',
         radius: 0.3,
-        chaseMetresPerSecond: 2,
-        strollMetresPerSecond: 1,
+        chaseMetersPerSecond: 2,
+        strollMetersPerSecond: 1,
         aggroRadius: 6,
-        leashMetres: 0,
+        leashMeters: 0,
         respawnSeconds: 600,
         health: 900,
         strikeSeconds: 2,
@@ -325,33 +325,33 @@ describe('literal sets', () => {
 
   it('holds every kind to the speed rules', () => {
     for (const id of MONSTER_KIND_IDS) {
-      const { chaseMetresPerSecond, strollMetresPerSecond } = monsterKind(id);
-      expect(chaseMetresPerSecond, id).toBeLessThan(gaitMetresPerSecond('run'));
-      expect(strollMetresPerSecond, id).toBeGreaterThan(0);
-      expect(strollMetresPerSecond, id).toBeLessThan(chaseMetresPerSecond);
+      const { chaseMetersPerSecond, strollMetersPerSecond } = monsterKind(id);
+      expect(chaseMetersPerSecond, id).toBeLessThan(gaitMetersPerSecond('run'));
+      expect(strollMetersPerSecond, id).toBeGreaterThan(0);
+      expect(strollMetersPerSecond, id).toBeLessThan(chaseMetersPerSecond);
     }
-    expect(monsterKind('wolf').chaseMetresPerSecond).toBeGreaterThan(monsterKind('boar').chaseMetresPerSecond);
-    expect(monsterKind('boar').chaseMetresPerSecond).toBeGreaterThan(monsterKind('bogey').chaseMetresPerSecond);
+    expect(monsterKind('wolf').chaseMetersPerSecond).toBeGreaterThan(monsterKind('boar').chaseMetersPerSecond);
+    expect(monsterKind('boar').chaseMetersPerSecond).toBeGreaterThan(monsterKind('bogey').chaseMetersPerSecond);
   });
 
   /** A trophy's name and a bounty's lines are catalog keys the client renders, so a line swapped with another kind's would name the wrong nightmare. */
   it('pins the trophy and the bounty lines of each kind', () => {
     expect(TROPHIES).toEqual({
-      ghost: 'Ghostly wisp',
-      wolf: "Wolf's fang",
-      boar: "Boar's tusk",
-      bogey: "Bogey's knot",
-      'skeleton-minion': 'Old bone',
-      'skeleton-warrior': 'Cracked skull',
-      necromancer: "Necromancer's sigil",
+      ghost: 'Ghostly Wisp',
+      wolf: "Wolf's Fang",
+      boar: "Boar's Tusk",
+      bogey: "Bogey's Knot",
+      'skeleton-minion': 'Old Bone',
+      'skeleton-warrior': 'Cracked Skull',
+      necromancer: "Necromancer's Sigil",
     });
     expect(BOUNTY_KINDS).toEqual({
-      ghost: { driveOff: 'Drive off %@ Ghosts there.', collect: 'Gather %@ ghostly wisps from Ghosts.' },
-      wolf: { driveOff: 'Drive off %@ Wolves there.', collect: "Gather %@ wolf's fangs from Wolves." },
-      boar: { driveOff: 'Drive off %@ Boars there.', collect: "Gather %@ boar's tusks from Boars." },
-      bogey: { driveOff: 'Drive off %@ Bogeys there.', collect: "Gather %@ bogey's knots from Bogeys." },
-      'skeleton-minion': { driveOff: 'Drive off %@ Skeletons there.', collect: 'Gather %@ old bones from Skeletons.' },
-      'skeleton-warrior': { driveOff: 'Drive off %@ Skeleton Warriors there.', collect: 'Gather %@ cracked skulls from Skeleton Warriors.' },
+      ghost: { driveOff: 'Drive off %@ Ghosts there.', collect: 'Gather %@ Ghostly Wisps from Ghosts.' },
+      wolf: { driveOff: 'Drive off %@ Wolves there.', collect: "Gather %@ Wolf's Fangs from Wolves." },
+      boar: { driveOff: 'Drive off %@ Boars there.', collect: "Gather %@ Boar's Tusks from Boars." },
+      bogey: { driveOff: 'Drive off %@ Bogeys there.', collect: "Gather %@ Bogey's Knots from Bogeys." },
+      'skeleton-minion': { driveOff: 'Drive off %@ Skeletons there.', collect: 'Gather %@ Old Bones from Skeletons.' },
+      'skeleton-warrior': { driveOff: 'Drive off %@ Skeleton Warriors there.', collect: 'Gather %@ Cracked Skulls from Skeleton Warriors.' },
     });
   });
 
@@ -455,16 +455,16 @@ describe('literal sets', () => {
       ],
       healer: [
         { pieces: 2, textKey: 'Renewal lasts 4 s longer.', sets: { renewingSeconds: 4 } },
-        { pieces: 4, textKey: "Deep mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
+        { pieces: 4, textKey: "Deep Mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
         { pieces: 6, textKey: 'Radiance heals a third more.', sets: { radianceHeal: 4 / 3 } },
       ],
       mystic: [
         { pieces: 2, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
-        { pieces: 4, textKey: 'Dream-bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
+        { pieces: 4, textKey: 'Dream-Bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
         { pieces: 6, textKey: 'Bind also Weakens its nightmare.', sets: { bindWeakens: true } },
       ],
     });
-    expect(SET_TITLE_KEYS).toEqual({ fighter: "Fighters' set (%1$@/6)", healer: "Healers' set (%1$@/6)", mystic: "Mystics' set (%1$@/6)" });
+    expect(SET_TITLE_KEYS).toEqual({ fighter: "Fighters' Set (%1$@/6)", healer: "Healers' Set (%1$@/6)", mystic: "Mystics' Set (%1$@/6)" });
   });
 
   /** A `lucidity` frame carries a rank for each teaching held, and its decoder refuses more than the cap. */
@@ -512,10 +512,10 @@ describe('literal sets', () => {
 
   it('pins how far each kind of speech carries', () => {
     expect(SPEECH).toEqual({
-      whisper: { clearMetres: 1.5, reachMetres: 3 },
-      say: { clearMetres: 6, reachMetres: 12 },
-      yell: { clearMetres: 40, reachMetres: 80 },
-      doorMuffleMetres: 44,
+      whisper: { clearMeters: 1.5, reachMeters: 3 },
+      say: { clearMeters: 6, reachMeters: 12 },
+      yell: { clearMeters: 40, reachMeters: 80 },
+      doorMuffleMeters: 44,
     });
   });
 
@@ -569,7 +569,7 @@ describe('literal sets', () => {
 
   /** The derived cue ids are spelled from these, and the registry's `equip` and `monsters` name them, so a renamed member would orphan its cues and entries. */
   it('pins the vocabularies the derived cues are spelled from', () => {
-    expect(EQUIP_KINDS).toEqual(['blade', 'club', 'mace', 'axe', 'shield', 'armour', 'jewel']);
+    expect(EQUIP_KINDS).toEqual(['blade', 'club', 'mace', 'axe', 'shield', 'armor', 'jewel']);
     expect(HIT_CLASSES).toEqual(['blade', 'blunt']);
     expect(MONSTER_MATERIALS).toEqual(['flesh', 'bone', 'wood', 'ethereal']);
     expect(MONSTER_BLOWS).toEqual(['bite', 'tusk', 'branch', 'blade', 'spectral']);
@@ -578,7 +578,7 @@ describe('literal sets', () => {
   });
 
   it('gives every gait a speed', () => {
-    expect(GAITS.map(gaitMetresPerSecond)).toEqual([1, 2, 3]);
+    expect(GAITS.map(gaitMetersPerSecond)).toEqual([1, 2, 3]);
   });
 
   it('pins how much travel the movement allowance holds', () => {

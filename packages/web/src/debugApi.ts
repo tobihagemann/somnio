@@ -38,7 +38,7 @@ import type { PlaceVoiceState } from '@/audio/placeSound';
 
 export interface SomnioDebugAPI {
   connectionState(): string;
-  /** `undefined` until the entity stream places the player. Metres, in the space's coordinates. */
+  /** `undefined` until the entity stream places the player. Meters, in the space's coordinates. */
   player(): { x: number; z: number; facing: number; gait: string; name: string } | undefined;
   /** Where the player is walking: a path's destination and the waypoints left, the point a held pointer steers toward, or where a leap ends. */
   walk(): { kind: 'path'; destination: Point; waypoints: Point[] } | { kind: 'steer'; toward: Point } | { kind: 'leap'; end: Point } | undefined;

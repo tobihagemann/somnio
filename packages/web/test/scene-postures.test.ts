@@ -73,7 +73,7 @@ function moving(name: string, seconds: number, from: BonePlaces, to: BonePlaces)
  * A clip that carries the hips and the head from one place to another as the published way down or up
  * does: still outside `window`, a share of its length each, and eased in and out between.
  */
-function travelling(name: string, seconds: number, from: BonePlaces, to: BonePlaces, window: readonly [number, number]): THREE.AnimationClip {
+function traveling(name: string, seconds: number, from: BonePlaces, to: BonePlaces, window: readonly [number, number]): THREE.AnimationClip {
   const shares = Array.from({ length: 49 }, (_, step) => step / 48);
   const times = shares.map((share) => share * seconds);
   const track = (bone: keyof BonePlaces): THREE.VectorKeyframeTrack =>
@@ -199,11 +199,11 @@ const CLIPS = [
   twisting(holding('Waving', CLIP_SECONDS, STANDING)),
   ...['Interact', 'Melee_Block', 'Running_Strafe_Left'].map((name) => holding(name, CLIP_SECONDS, STANDING)),
   moving('Cheering', CLIP_SECONDS, STANDING, CHEERED),
-  travelling('Sit_Chair_Down', 0.7917, STANDING, SEATED, POSE_TRAVEL.seated.down),
+  traveling('Sit_Chair_Down', 0.7917, STANDING, SEATED, POSE_TRAVEL.seated.down),
   holding('Sit_Chair_Idle', 3.5833, SEATED),
   holding('Sit_Shuffle_Left', SHUFFLE_SECONDS, SEATED),
   holding('Sit_Shuffle_Right', SHUFFLE_SECONDS, SEATED),
-  travelling('Sit_Chair_StandUp', 0.7917, SEATED, STANDING, POSE_TRAVEL.seated.standUp),
+  traveling('Sit_Chair_StandUp', 0.7917, SEATED, STANDING, POSE_TRAVEL.seated.standUp),
   moving('Sit_Floor_Down', 1, STANDING, SITTING),
   holding('Sit_Floor_Idle', 4, SITTING),
   moving('Sit_Floor_StandUp', 1.125, SITTING, STANDING),
@@ -478,13 +478,13 @@ describe('a seated body', () => {
   });
 
   it("slides onto a chair from every entry of its ring and back off it with its hips never behind the chair's back, which is closed", () => {
-    const parlour = sectorView(interiorSector('Parlour', { placements: [{ id: 'chair-1', modelId: 'chair', x: 3, z: 3, yaw: 0, elevation: 0 }] }));
+    const parlor = sectorView(interiorSector('Parlor', { placements: [{ id: 'chair-1', modelId: 'chair', x: 3, z: 3, yaw: 0, elevation: 0 }] }));
     // The chair looks south, so its back is its footprint's north edge.
     const back = 3 - REGISTRY.objectModels.find(({ id }) => id === 'chair')!.footprint.depth / 2;
-    const [chair] = roomScene(parlour).world.seats;
+    const [chair] = roomScene(parlor).world.seats;
     expect(chair!.entries).toHaveLength(5);
     for (const [index, { point: entry }] of chair!.entries.entries()) {
-      const { scene } = roomScene(parlour);
+      const { scene } = roomScene(parlor);
       let northmost = Infinity;
       const follow = (seconds: number): void => {
         for (let step = 0; step < Math.ceil(seconds / MAX_TICK_DELTA); step += 1) {
@@ -1255,8 +1255,8 @@ describe('sheathing and drawing', () => {
     const MOST_A_FRAME = FRAME / CLIP_TRANSITION_DURATION + 1e-5;
 
     /**
-     * How far, at most, a frame moves the body as drawn, in metres: its node, less however far its
-     * position moved, and its hips in the space. A shift eases the node a few centimetres over a tenth
+     * How far, at most, a frame moves the body as drawn, in meters: its node, less however far its
+     * position moved, and its hips in the space. A shift eases the node a few centimeters over a tenth
      * of a second at the least, and the clips move the hips a fraction of that in a millisecond, so a
      * shift that jumps crosses it.
      */
@@ -1268,7 +1268,7 @@ describe('sheathing and drawing', () => {
      * a millisecond, and a crossfade's a frame's share of the distance between two clips, so a clip drawn
      * set back in time, or a weight that jumps, crosses it.
      */
-    const MOST_A_FRAME_MOVES = { metres: 0.002, degrees: 0.5 };
+    const MOST_A_FRAME_MOVES = { meters: 0.002, degrees: 0.5 };
 
     /**
      * How far, at most, a frame turns the hips, in degrees. A crossfade between standing and push-ups
@@ -1345,7 +1345,7 @@ describe('sheathing and drawing', () => {
           expect(sum(false)).toBeCloseTo(1, 5);
           expect(sum(true)).toBeLessThanOrEqual(1 + 1e-5);
           const next = poseOf(scene);
-          next.places.forEach((place, index) => expect(place.distanceTo(pose.places[index]!)).toBeLessThan(MOST_A_FRAME_MOVES.metres));
+          next.places.forEach((place, index) => expect(place.distanceTo(pose.places[index]!)).toBeLessThan(MOST_A_FRAME_MOVES.meters));
           next.turns.forEach((turn, index) => expect(THREE.MathUtils.radToDeg(turn.angleTo(pose.turns[index]!))).toBeLessThan(MOST_A_FRAME_MOVES.degrees));
           expect(THREE.MathUtils.radToDeg(next.roll.angleTo(pose.roll)), 'the hips turned').toBeLessThan(MOST_A_FRAME_ROLLS);
           expect(next.node.distanceTo(pose.node), 'the node').toBeLessThan(MOST_A_FRAME_DRAWN.node);
@@ -2795,7 +2795,7 @@ describe('one dreamer moving another', () => {
   const MIRA = { x: 3, z: 3 };
   const BRIN = { x: 3.65, z: 3 };
   /** How long a swap of the two takes once they set out: half the circle round the point between them, at its pace. */
-  const SWAP_SECONDS = (Math.PI * 0.65) / 2 / SWAP_DRAW.metresPerSecond;
+  const SWAP_SECONDS = (Math.PI * 0.65) / 2 / SWAP_DRAW.metersPerSecond;
 
   function standingPair(reducedMotion = false): WorldScene {
     const { scene } = roomScene(inn, reducedMotion);
@@ -3015,7 +3015,7 @@ describe('a fallen dreamer', () => {
     return { x: at.x + Math.sin(yaw) * AHEAD * share, z: at.z + Math.cos(yaw) * AHEAD * share };
   }
 
-  it('lies centred over where it stands, where the node its rings hang on stays, the body drawn ahead along the way it faces as it is dragged round, and eases back as it is raised', () => {
+  it('lies centered over where it stands, where the node its rings hang on stays, the body drawn ahead along the way it faces as it is dragged round, and eases back as it is raised', () => {
     const { scene } = roomScene(inn);
     scene.placeEntity(peer({ people: 'vigils', position: AT, facing: 90, condition: 'fallen' }));
     scene.tick(0.01);

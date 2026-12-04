@@ -91,7 +91,7 @@ function harness(): Harness {
   document.commit('Seed', body());
   const control = <E extends Element>(label: string): E => {
     const node = [...h.panel.root.querySelectorAll('label')].find((candidate) => candidate.textContent === label);
-    if (node === undefined) throw new Error(`no field labelled "${label}"`);
+    if (node === undefined) throw new Error(`no field labeled "${label}"`);
     return globalThis.document.getElementById(node.getAttribute('for')!) as unknown as E;
   };
   const h: Harness = {
@@ -160,7 +160,7 @@ afterEach(() => {
 });
 
 describe('field commit', () => {
-  it.each(['Enter', 'blur'] as const)('commits on %s as exactly one undo step, to the millimetre', (key) => {
+  it.each(['Enter', 'blur'] as const)('commits on %s as exactly one undo step, to the millimeter', (key) => {
     const h = harness();
     h.select([{ kind: 'blocker', id: 'wall' }]);
     const depth = h.document.undoDepth;

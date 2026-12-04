@@ -11,7 +11,7 @@ import { setTip } from './hudTooltip';
 
 /**
  * The unit frames at the top: the player's own at the top left, a press on which makes them their
- * own target, and the target's at the top centre. Each carries a row of the effects on its entity.
+ * own target, and the target's at the top center. Each carries a row of the effects on its entity.
  */
 
 /** A condition as a word, which the target frame carries in its accessible name. */
@@ -126,7 +126,7 @@ function timingOf(raise: ClientRaise | undefined, channel: ClientChannel | undef
   }
   if (heldBy !== undefined) return { look: 'held', label: t('Dragged by %@', heldBy) };
   if (channel === undefined) return undefined;
-  const label = t('Channelling %@', abilityName(channel.abilityId, t));
+  const label = t('Channeling %@', abilityName(channel.abilityId, t));
   return { look: 'channel', label, startedAtMs: channel.startedAtMs, endsAtMs: channel.endsAtMs };
 }
 

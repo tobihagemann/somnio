@@ -9,27 +9,27 @@ import { sectorRect } from './sector.ts';
  * shows the step in resolution.
  */
 
-/** The finest texel, on one grid aligned to the space's origin, so neighbouring sectors' texels coincide. */
-const GROUND_TEXEL_METRES = 0.08;
+/** The finest texel, on one grid aligned to the space's origin, so neighboring sectors' texels coincide. */
+const GROUND_TEXEL_METERS = 0.08;
 /** The most texels along a sector's larger side; a larger sector takes a coarser power-of-two texel. */
 const GROUND_MAX_TEXELS = 1024;
 /**
- * Texels rasterized past every side of a sector, from the same inputs as the neighbour's own, so a
+ * Texels rasterized past every side of a sector, from the same inputs as the neighbor's own, so a
  * lookup the shader wobbles across the edge never reads past the texture.
  */
 export const GROUND_GUTTER_TEXELS = 4;
-/** How wide the band is over which one outdoor sector's background gives way to its neighbour's. */
-export const SECTOR_BORDER_BLEND_METRES = 5;
+/** How wide the band is over which one outdoor sector's background gives way to its neighbor's. */
+export const SECTOR_BORDER_BLEND_METERS = 5;
 /** The most the noise that breaks that band into patches moves it. */
-export const SECTOR_BORDER_NOISE_METRES = 1.5;
+export const SECTOR_BORDER_NOISE_METERS = 1.5;
 /** How far past its rect a sector's background can still paint. */
-export const SECTOR_BORDER_SUPPORT_METRES = SECTOR_BORDER_BLEND_METRES / 2 + SECTOR_BORDER_NOISE_METRES;
+export const SECTOR_BORDER_SUPPORT_METERS = SECTOR_BORDER_BLEND_METERS / 2 + SECTOR_BORDER_NOISE_METERS;
 
-/** Rounding slack when snapping a decimal-metre edge to the texel grid. */
+/** Rounding slack when snapping a decimal-meter edge to the texel grid. */
 const GRID_SLACK = 1e-6;
 
-export function groundTexelMetres(sector: SectorView): number {
-  let texel = GROUND_TEXEL_METRES;
+export function groundTexelMeters(sector: SectorView): number {
+  let texel = GROUND_TEXEL_METERS;
   while (Math.max(sector.size.width, sector.size.depth) / texel > GROUND_MAX_TEXELS + GRID_SLACK) texel *= 2;
   return texel;
 }
@@ -44,7 +44,7 @@ export interface GroundRaster {
 }
 
 export function groundRaster(sector: SectorView): GroundRaster {
-  const texel = groundTexelMetres(sector);
+  const texel = groundTexelMeters(sector);
   const rect = sectorRect(sector);
   const gutter = GROUND_GUTTER_TEXELS * texel;
   const column = Math.floor((rect.x - gutter) / texel + GRID_SLACK);

@@ -68,7 +68,7 @@ const FIGHTER_KIT: SomnioMessage = {
     ],
   },
 };
-/** A Healer who has learned Deep mend and Renewal. */
+/** A Healer who has learned Deep Mend and Renewal. */
 const HEALER_KIT: SomnioMessage = {
   tag: 'lucidity',
   payload: {
@@ -210,7 +210,7 @@ function raisingFrame(targetId: string, healerIds: string[], state: RaisingState
   return { tag: 'raising', payload: { targetId, healerIds, state, progress, seconds } };
 }
 
-/** Five metres from (10, 10) toward the top of the screen, heading 215. */
+/** Five meters from (10, 10) toward the top of the screen, heading 215. */
 const UP_SCREEN = { x: 10 - 5 * Math.sin((35 * Math.PI) / 180), z: 10 - 5 * Math.cos((35 * Math.PI) / 180) };
 
 /** Ticks every 50 ms from `fromMs`, until `done` or `toMs`, and answers the time it stopped at. */
@@ -353,7 +353,7 @@ describe('remote moves', () => {
 describe('correction', () => {
   /**
    * Written directly, never glided: the predictor writes this node every frame and also drives
-   * the camera, so an interpolation would fight it and de-centre the view.
+   * the camera, so an interpolation would fight it and de-center the view.
    */
   it('snaps the local player to the last accepted position', () => {
     const rig = makeRig();
@@ -387,7 +387,7 @@ describe('walking', () => {
     };
   }
 
-  const near = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= PATH_FOLLOWING.arrivalMetres;
+  const near = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= PATH_FOLLOWING.arrivalMeters;
 
   /** A finger never lifts exactly where it landed, so a tap goes where it was meant. */
   it('walks to where a tap on the ground landed, not where it lets go', () => {
@@ -603,7 +603,7 @@ describe('walking', () => {
     expect(rig.session.predictor.walk?.kind).toBe('path');
 
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'lunge', targetId: 'monster:1' } });
-    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metresPerSecond: 6 });
+    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 6 });
     ticks(0, 1000);
     expect(at().x).toBeCloseTo(10, 9);
     expect(at().z).toBeCloseTo(7.6, 9);
@@ -621,7 +621,7 @@ describe('walking', () => {
 
     rig.session.select('monster:2');
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'lunge', targetId: 'monster:1' } });
-    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metresPerSecond: 6 });
+    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 6 });
   });
 
   it('jogs while braced whatever Run says, holding Run off until the effect ends', () => {
@@ -716,7 +716,7 @@ describe('walking', () => {
 
     const self = rig.controller.entities.get('self')!;
     expect(self.position.x).toBeGreaterThan(10.1);
-    // Faced from where the last step began, a few centimetres back.
+    // Faced from where the last step began, a few centimeters back.
     const facing = freed ? 90 : headingFromVector(10 - self.position.x, 6 - self.position.z);
     expect(Math.abs(self.facing - facing)).toBeLessThan(1);
   });
@@ -934,22 +934,22 @@ describe('a press on a door', () => {
   const SHOP = 'to-edariashop';
   const LIBRARY = 'to-edarialibrary';
 
-  /** The player standing `metres` out from a door of a committed sector, `doorId` in `sectorName`, with full pools. */
-  function outFromDoor(sectorName: string, doorId: string, metres: number): { rig: Rig; door: ClientDoor; asked: () => SomnioMessage[] } {
+  /** The player standing `meters` out from a door of a committed sector, `doorId` in `sectorName`, with full pools. */
+  function outFromDoor(sectorName: string, doorId: string, meters: number): { rig: Rig; door: ClientDoor; asked: () => SomnioMessage[] } {
     const rig = makeRig({ registry });
     const sector = committed.find((each) => each.name === sectorName)!;
     rig.controller.dispatch(enterSpaceFrame(sector.kind === 'outdoor' ? 'outdoors' : sectorName));
     rig.controller.dispatch(sectorFrame(sector));
     const door = rig.controller.world!.doors.find((each) => each.doorId === doorId)!;
-    rig.controller.dispatch(entityFrame(outFrom(door, metres)));
+    rig.controller.dispatch(entityFrame(outFrom(door, meters)));
     rig.controller.dispatch({ tag: 'energy', payload: FULL });
     return { rig, door, asked: () => rig.sent.filter((message) => message.tag === 'useDoor') };
   }
 
-  /** The point `metres` out from a door's doorway, toward where a body coming out of it stands; behind the doorway for a negative `metres`. */
-  function outFrom(door: ClientDoor, metres: number): Point {
+  /** The point `meters` out from a door's doorway, toward where a body coming out of it stands; behind the doorway for a negative `meters`. */
+  function outFrom(door: ClientDoor, meters: number): Point {
     const { doorway, arrival } = door.resolved;
-    const share = metres / distance(doorway, arrival);
+    const share = meters / distance(doorway, arrival);
     return { x: doorway.x + (arrival.x - doorway.x) * share, z: doorway.z + (arrival.z - doorway.z) * share };
   }
 
@@ -1541,7 +1541,7 @@ describe('a drop', () => {
   it('acts on a walk that ends of itself in range, and once only', () => {
     const rig = nearLoot();
     let acted = 0;
-    rig.session.predictor.walkTo({ x: 12, z: 10 }, { within: PATH_FOLLOWING.arrivalMetres, act: () => (acted += 1) });
+    rig.session.predictor.walkTo({ x: 12, z: 10 }, { within: PATH_FOLLOWING.arrivalMeters, act: () => (acted += 1) });
     tickUntil(rig, 0, 3000, () => rig.session.predictor.walk === undefined);
     tickUntil(rig, 3000, 3500, () => false);
     expect(acted).toBe(1);
@@ -2307,7 +2307,7 @@ describe('interface sounds', () => {
       fighter(strike(1), { teachingId: 'follow-through', rank: 1, practice: 0 }),
       'ui-learn',
     ],
-    ["a `lucidity` frame with a practised rank in a teaching the join's baseline held", [fighter(strike(1, 90))], fighter(strike(2)), 'ui-rank-up'],
+    ["a `lucidity` frame with a practiced rank in a teaching the join's baseline held", [fighter(strike(1, 90))], fighter(strike(2)), 'ui-rank-up'],
     ['a door refused', [], { tag: 'doorRefused', payload: { sector: 'Meadow', doorId: 'exit' } }, 'ui-error'],
   ])('plays one cue for %s', (_label, before, frame, cue) => {
     const { rig, cues } = joined();
@@ -2617,7 +2617,7 @@ describe('the bounty board', () => {
   const at = (rig: Rig) => rig.controller.entities.get('self')!.position;
   const away = (rig: Rig) => Math.hypot(at(rig).x - BOARD_AT.x, at(rig).z - BOARD_AT.z);
 
-  /** Joins a meadow standing at (10, 10), with the board on a placement at (16, 10) that blocks the ground round its centre. */
+  /** Joins a meadow standing at (10, 10), with the board on a placement at (16, 10) that blocks the ground round its center. */
   function nearBoard(): Rig {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
@@ -2638,7 +2638,7 @@ describe('the bounty board', () => {
     return rig;
   }
 
-  it('is walked to on a press from afar, though its centre lies inside what it blocks, and used once in speaking distance, after the move that brought the player there', () => {
+  it('is walked to on a press from afar, though its center lies inside what it blocks, and used once in speaking distance, after the move that brought the player there', () => {
     const rig = nearBoard();
     rig.session.pressFixture(BOARD);
     expect(rig.session.servicePanel).toBeUndefined();
@@ -3115,7 +3115,7 @@ describe('the gaze lock', () => {
     for (let time = 250; time <= 450; time += 50) rig.session.runTick(time);
     expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 10, z: 14 } });
     const self = rig.controller.entities.get('self')!;
-    // Faced from where the last step began, a few centimetres back.
+    // Faced from where the last step began, a few centimeters back.
     expect(Math.abs(facing(rig) - headingFromVector(14 - self.position.x, 10 - self.position.z))).toBeLessThan(2);
 
     rig.session.toggleGazeLock();
@@ -3220,7 +3220,7 @@ describe('the gaze lock', () => {
     expect(marks().at(-1)).toEqual(['bren', { locked: true, acting: false }]);
   });
 
-  it('marks slot 1 by colour and the lock by the ticks, apart from each other', () => {
+  it('marks slot 1 by color and the lock by the ticks, apart from each other', () => {
     const rig = locking();
     rig.session.selectEntity(GHOST);
     expect(rig.selectionMarks.at(-1)).toEqual({ locked: true, acting: false });
@@ -3459,7 +3459,7 @@ describe('a left press on a body', () => {
     rig.session.release({ x: 10, z: 4 });
     // The gaze stays locked on the nightmare, so the player backs away from it at a walk.
     tickUntil(rig, time, 12000, () => rig.session.predictor.walk === undefined);
-    expect(Math.hypot(at(rig).x - 10, at(rig).z - 4)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+    expect(Math.hypot(at(rig).x - 10, at(rig).z - 4)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
   });
 
   it('only selects a nightmare while a quest held forbids striking, walking nowhere', () => {
@@ -4560,7 +4560,7 @@ describe('abilities', () => {
 describe('a channel', () => {
   const uses = (rig: Rig) => rig.sent.flatMap((message) => (message.tag === 'useAbility' ? [message.payload.abilityId] : []));
 
-  /** A Healer who has learned Deep mend and Renewal, the Moonstone in hand, at (10, 10), with Bren beside them. */
+  /** A Healer who has learned Deep Mend and Renewal, the Moonstone in hand, at (10, 10), with Bren beside them. */
   function healer(): Rig {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
@@ -4584,7 +4584,7 @@ describe('a channel', () => {
   /** The positions of the moves sent from the `from`th message on. */
   const movesFrom = (rig: Rig, from: number) =>
     rig.sent.slice(from).flatMap((message) => (message.tag === 'move' ? [{ x: message.payload.x, z: message.payload.z }] : []));
-  /** The server's answer to a Deep mend it takes: the channel's start, then the cooldowns. */
+  /** The server's answer to a Deep Mend it takes: the channel's start, then the cooldowns. */
   const channelStarts = (rig: Rig): void => {
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'start', seconds: 1.5 } });
     rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 1.5, cooldowns: [{ abilityId: 'deep-mend', seconds: 6 }] } });
@@ -4592,7 +4592,7 @@ describe('a channel', () => {
   const channelEnds = (rig: Rig, phase: 'done' | 'broken'): void => {
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase } });
   };
-  const near = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= PATH_FOLLOWING.arrivalMetres;
+  const near = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= PATH_FOLLOWING.arrivalMeters;
 
   it.each(['done', 'broken'] as const)(
     'holds a held steer still through the channel, after the report the heartbeat held back, and steers on toward the pointer once it is %s',
@@ -4753,10 +4753,10 @@ describe('a channel', () => {
     expect(rig.session.channelOf('self')).toBeUndefined();
   });
 
-  it('asks for no ability while a channel of the player runs, and greys every slot out', () => {
+  it('asks for no ability while a channel of the player runs, and grays every slot out', () => {
     const rig = healer();
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'start', seconds: 1.5 } });
-    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual(['channelling', 'channelling']);
+    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual(['channeling', 'channeling']);
     rig.session.useAbility('renewal');
     expect(uses(rig)).toEqual([]);
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'done' } });
@@ -5441,10 +5441,10 @@ describe('emotes, sheathing, and seats', () => {
       expect(at(rig)).toEqual(chair.point);
     });
 
-    /** Points the freed cursor `metres` from the player's own place along the heading `toward`. */
-    const lookToward = (rig: Rig, toward: number, metres = 3): void => {
+    /** Points the freed cursor `meters` from the player's own place along the heading `toward`. */
+    const lookToward = (rig: Rig, toward: number, meters = 3): void => {
       const radians = (toward * Math.PI) / 180;
-      rig.session.faceCursorAt({ x: at(rig).x + Math.sin(radians) * metres, z: at(rig).z + Math.cos(radians) * metres });
+      rig.session.faceCursorAt({ x: at(rig).x + Math.sin(radians) * meters, z: at(rig).z + Math.cos(radians) * meters });
     };
     const turnsSent = (rig: Rig): unknown[] => rig.sent.flatMap((message) => (message.tag === 'turn' ? [message.payload.quarters] : []));
 
@@ -5613,7 +5613,7 @@ describe('emotes, sheathing, and seats', () => {
     });
 
     it('comes to a chair tucked to a table from behind it into the strip between it and the next, never over its back', () => {
-      // The side toward the next chair is clear back from level with the seat, in a strip too narrow for any clear cell centre.
+      // The side toward the next chair is clear back from level with the seat, in a strip too narrow for any clear cell center.
       const { rig, seat } = innSeat('chair-2');
       rig.controller.dispatch(entityFrame({ x: 5.25, z: 4.7 }));
       rig.session.pressSeat(seat.ref);
@@ -5640,7 +5640,7 @@ describe('emotes, sheathing, and seats', () => {
     );
 
     it("walks out from between two chairs tucked to the Inn's long table to its hearth bench, and sits there with no plate", () => {
-      // No clear cell centre lies within a cell of where the player stands, between the south chairs.
+      // No clear cell center lies within a cell of where the player stands, between the south chairs.
       const { rig, seat } = innSeat('bench-1');
       rig.controller.dispatch(entityFrame({ x: 5.25, z: 6.49 }));
       rig.session.pressSeat(seat.ref);
@@ -5731,7 +5731,7 @@ describe('emotes, sheathing, and seats', () => {
       expect(at(rig)).toEqual(chair.entries[exit!]!.point);
       rig.drawnPosed = false;
       ticks(rig, 650, 4000);
-      expect(distance(at(rig), destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+      expect(distance(at(rig), destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
       expect(new Set(revisions(rig))).toEqual(new Set([2]));
     });
 
@@ -5763,7 +5763,7 @@ describe('emotes, sheathing, and seats', () => {
       rig.drawnPosed = false;
       rig.sent.length = 0;
       ticks(rig, 650, 3000);
-      expect(distance(at(rig), destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMetres);
+      expect(distance(at(rig), destination)).toBeLessThanOrEqual(PATH_FOLLOWING.arrivalMeters);
       expect(new Set(revisions(rig))).toEqual(new Set([2]));
     });
 
@@ -6188,7 +6188,7 @@ describe('moving another dreamer', () => {
     expect(requests(open)).toEqual([{ tag: 'push', payload: { targetId: MIRA } }]);
   });
 
-  it("greys a move by the cooldown the server gives, in a new space too, and restarts it by the player's own move", () => {
+  it("grays a move by the cooldown the server gives, in a new space too, and restarts it by the player's own move", () => {
     const rig = besideMira();
     rig.session.select(MIRA);
     rig.now = 1000;
@@ -6223,7 +6223,7 @@ describe('moving another dreamer', () => {
     ]);
   });
 
-  it('greys Drag on a dreamer standing and Swap and Push on one lying fallen, whom Drag takes hold of', () => {
+  it('grays Drag on a dreamer standing and Swap and Push on one lying fallen, whom Drag takes hold of', () => {
     const rig = besideMira();
     rig.session.select(MIRA);
     expect(rig.session.moveStates().drag.refusal).toBe('targetStanding');
@@ -6393,7 +6393,7 @@ describe('moving another dreamer', () => {
       expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toHaveLength(2);
     });
 
-    it('keeps slot 1 on as the hold begins, and greys Lunge, Run, and the moves', () => {
+    it('keeps slot 1 on as the hold begins, and grays Lunge, Run, and the moves', () => {
       const { rig } = dragging(false);
       rig.session.select('monster:1');
       rig.session.toggleEngage();

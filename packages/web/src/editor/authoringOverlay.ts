@@ -212,7 +212,7 @@ export class AuthoringOverlay {
 /**
  * The text labels of the records a shape alone does not identify: a door says where it leads,
  * an NPC who it is, a monster spawn what it keeps alive. A door with nothing to draw (its
- * placement's model has no such anchor) is labelled at the placement.
+ * placement's model has no such anchor) is labeled at the placement.
  */
 export function overlayLabels(sector: Sector, registry: ModelRegistry, issues: readonly WorldIssue[]): OverlayLabel[] {
   return [

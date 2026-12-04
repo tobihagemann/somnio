@@ -1,19 +1,19 @@
 {
   "fighter-trial": {
-    "labelKey": "The Fighters' trial",
+    "labelKey": "The Fighters' Trial",
     "giver": "npc:EdariaFighterHall/pugnax",
     "turnIn": "npc:EdariaFighterHall/pugnax",
     "objectives": [{ "kind": "driveOff", "count": 1, "labelKey": "Drive off a nightmare." }]
   },
   "healer-trial": {
-    "labelKey": "The Healers' trial",
+    "labelKey": "The Healers' Trial",
     "giver": "npc:EdariaHealerHall/sana",
     "turnIn": "npc:EdariaHealerHall/sana",
     "objectives": [{ "kind": "reach", "sector": "NorthWood", "labelKey": "Walk to the North Wood and come back." }],
     "withoutStriking": true
   },
   "mystic-trial": {
-    "labelKey": "The Mystics' trial",
+    "labelKey": "The Mystics' Trial",
     "giver": "npc:EdariaMysticTower/tacita",
     "turnIn": "npc:EdariaMysticTower/tacita",
     "objectives": [
@@ -23,7 +23,7 @@
     ]
   },
   "follow-through-task": {
-    "labelKey": "Three without a fall",
+    "labelKey": "Three Without a Fall",
     "giver": "npc:EdariaFighterHall/pugnax",
     "turnIn": "npc:EdariaFighterHall/pugnax",
     "needs": { "role": "fighter" },
@@ -31,14 +31,14 @@
     "withoutFalling": true
   },
   "drawing-back-task": {
-    "labelKey": "Mending others",
+    "labelKey": "Mending Others",
     "giver": "npc:EdariaHealerHall/sana",
     "turnIn": "npc:EdariaHealerHall/sana",
     "needs": { "role": "healer" },
     "objectives": [{ "kind": "mend", "amount": 60, "labelKey": "Mend 60 health on other dreamers." }]
   },
   "newcomer-errand": {
-    "labelKey": "A newcomer's errand",
+    "labelKey": "A Newcomer's Errand",
     "giver": "npc:EdariaLibrary/libus",
     "turnIn": "npc:EdariaLibrary/libus",
     "objectives": [
@@ -51,28 +51,28 @@
     "reward": { "coins": 15 }
   },
   "word-for-memor-fighter": {
-    "labelKey": "A word for Memor",
+    "labelKey": "A Word for Memor",
     "giver": "npc:EdariaFighterHall/pugnax",
     "turnIn": "npc:Graveyard/memor",
     "needs": { "role": "fighter" },
     "objectives": [{ "kind": "visit", "carrier": "npc:Graveyard/memor", "labelKey": "Find Memor in the Graveyard." }]
   },
   "word-for-memor-healer": {
-    "labelKey": "A word for Memor",
+    "labelKey": "A Word for Memor",
     "giver": "npc:EdariaHealerHall/sana",
     "turnIn": "npc:Graveyard/memor",
     "needs": { "role": "healer" },
     "objectives": [{ "kind": "visit", "carrier": "npc:Graveyard/memor", "labelKey": "Find Memor in the Graveyard." }]
   },
   "word-for-memor-mystic": {
-    "labelKey": "A word for Memor",
+    "labelKey": "A Word for Memor",
     "giver": "npc:EdariaMysticTower/tacita",
     "turnIn": "npc:Graveyard/memor",
     "needs": { "role": "mystic" },
     "objectives": [{ "kind": "visit", "carrier": "npc:Graveyard/memor", "labelKey": "Find Memor in the Graveyard." }]
   },
   "restless-graves": {
-    "labelKey": "Restless graves",
+    "labelKey": "Restless Graves",
     "giver": "npc:Graveyard/memor",
     "turnIn": "npc:Graveyard/memor",
     "objectives": [
@@ -81,15 +81,15 @@
     "reward": { "coins": 60, "practice": 30 }
   },
   "cracked-skulls": {
-    "labelKey": "Cracked skulls",
+    "labelKey": "Cracked Skulls",
     "giver": "npc:Graveyard/memor",
     "turnIn": "npc:Graveyard/memor",
     "needs": { "quest": "restless-graves" },
-    "objectives": [{ "kind": "collect", "monsterKind": "skeleton-warrior", "count": 3, "labelKey": "Gather 3 cracked skulls from Skeleton Warriors." }],
+    "objectives": [{ "kind": "collect", "monsterKind": "skeleton-warrior", "count": 3, "labelKey": "Gather 3 Cracked Skulls from Skeleton Warriors." }],
     "reward": { "coins": 90, "practice": 40 }
   },
   "into-the-crypt": {
-    "labelKey": "Into the crypt",
+    "labelKey": "Into the Crypt",
     "giver": "npc:Graveyard/memor",
     "turnIn": "npc:Graveyard/memor",
     "needs": { "quest": "cracked-skulls" },

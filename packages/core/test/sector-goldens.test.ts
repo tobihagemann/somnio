@@ -9,7 +9,7 @@ import { findPath, rasterizeWalkable, walkRasterInputs } from '../src/pathfindin
 import { quest, reachedAt } from '../src/quests.ts';
 import { sectorPointInSpace, sectorRect, spawnArea } from '../src/sector.ts';
 import type { Sector } from '../src/sector.ts';
-import { OUTDOOR_SPACE_ID, buildWorld, doorContains, neighbourSectors, resolveDoor, sectorAt } from '../src/world.ts';
+import { OUTDOOR_SPACE_ID, buildWorld, doorContains, neighborSectors, resolveDoor, sectorAt } from '../src/world.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 
 /**
@@ -400,14 +400,14 @@ describe('the committed world', () => {
     "keeps every nightmare of %s beyond notice of the edges it shares and of Tacita's hidden places there",
     (name) => {
       const land = byName.get(name)!;
-      const neighbours = neighbourSectors(world.spaces.get(OUTDOOR_SPACE_ID)!, name);
+      const neighbors = neighborSectors(world.spaces.get(OUTDOOR_SPACE_ID)!, name);
       const places = quest('mystic-trial').objectives.flatMap((objective) =>
         objective.kind === 'reach' && objective.sector === name && objective.place !== undefined ? [objective.place] : [],
       );
       for (const spawn of land.monsterSpawns) {
         const area = spawnArea(land, spawn);
         const notice = monsterKind(spawn.kind).aggroRadius;
-        for (const neighbour of neighbours) expect(rectDistance(area, sectorRect(neighbour)), `${spawn.id} by ${neighbour.name}`).toBeGreaterThan(notice);
+        for (const neighbor of neighbors) expect(rectDistance(area, sectorRect(neighbor)), `${spawn.id} by ${neighbor.name}`).toBeGreaterThan(notice);
         for (const place of places) {
           expect(
             distanceToRect(sectorPointInSpace(land, place), area) - place.radius - EDGE_TOLERANCE,
@@ -458,12 +458,12 @@ describe('the committed world', () => {
     expect(byName.get('EdariaLibrary')?.spawn).toBeDefined();
 
     const outdoors = world.spaces.get(OUTDOOR_SPACE_ID)!;
-    const neighbours = (name: string): string[] => neighbourSectors(outdoors, name).map((sector) => sector.name);
-    expect(neighbours('EdariaSquare')).toEqual(['AutumnWood', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']);
-    expect(neighbours('NorthMeadow')).toEqual(['EdariaSquare', 'NorthWood']);
-    expect(neighbours('NorthWood')).toEqual(['NorthMeadow']);
-    for (const land of ['SouthMeadow', 'AutumnWood']) expect(neighbours(land)).toEqual(['EdariaSquare']);
-    expect(neighbours('WestMeadow')).toEqual(['EdariaSquare', 'Graveyard']);
-    expect(neighbours('Graveyard')).toEqual(['WestMeadow']);
+    const neighbors = (name: string): string[] => neighborSectors(outdoors, name).map((sector) => sector.name);
+    expect(neighbors('EdariaSquare')).toEqual(['AutumnWood', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']);
+    expect(neighbors('NorthMeadow')).toEqual(['EdariaSquare', 'NorthWood']);
+    expect(neighbors('NorthWood')).toEqual(['NorthMeadow']);
+    for (const land of ['SouthMeadow', 'AutumnWood']) expect(neighbors(land)).toEqual(['EdariaSquare']);
+    expect(neighbors('WestMeadow')).toEqual(['EdariaSquare', 'Graveyard']);
+    expect(neighbors('Graveyard')).toEqual(['WestMeadow']);
   });
 });

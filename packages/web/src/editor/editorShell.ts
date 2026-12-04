@@ -22,7 +22,7 @@ import {
   TAP_TRANSLATION_THRESHOLD_PT,
   facingHandlePoint,
   handleCenters,
-  metresPerViewportPoint,
+  metersPerViewportPoint,
 } from './drag/geometry';
 import type { DragContext } from './drag/geometry';
 import { applyMove, origins, turnable } from './drag/mutations';
@@ -46,7 +46,7 @@ import {
   selectionsEqual,
 } from './selection';
 import type { EditorSelection, RecordRename } from './selection';
-import { documentIssues, neighbours } from './surroundings';
+import { documentIssues, neighbors } from './surroundings';
 import type { DocumentIssues } from './surroundings';
 import { CursorReadout } from './ui/cursorReadout';
 import { InspectorPanel } from './ui/inspector';
@@ -105,11 +105,11 @@ export class EditorShell implements EditorCommandTarget {
   private renderer: THREE.WebGLRenderer | undefined;
   private lastFrameMs: number | undefined;
 
-  /** Every other sector the file API holds: the neighbours to draw and the sectors a door can lead to. */
+  /** Every other sector the file API holds: the neighbors to draw and the sectors a door can lead to. */
   private others: Sector[] = [];
-  /** The names the scene currently draws: the document's sector and its read-only neighbours. */
+  /** The names the scene currently draws: the document's sector and its read-only neighbors. */
   private drawnDocument: string | undefined;
-  private readonly drawnNeighbours = new Set<string>();
+  private readonly drawnNeighbors = new Set<string>();
   /** The model the placement tool stamps: that of the placement selected last. */
   private placementModelId: string;
   /** What the ground tool paints with. */
@@ -421,7 +421,7 @@ export class EditorShell implements EditorCommandTarget {
     });
   }
 
-  /** Arrow-key nudge: one centimetre, or one grid step with Shift, as one undo step per press. */
+  /** Arrow-key nudge: one centimeter, or one grid step with Shift, as one undo step per press. */
   nudgeSelection(key: string, shiftHeld: boolean): boolean {
     const delta = nudgeDelta(key, shiftHeld, currentGridSnap());
     const originals = origins(this.selection, this.document.sector);
@@ -488,13 +488,13 @@ export class EditorShell implements EditorCommandTarget {
     );
     if (this.document.sector.name !== name) return;
     this.others = loaded.filter((sector) => sector !== undefined);
-    for (const neighbour of this.drawnNeighbours) this.scene.removeSector(neighbour);
-    this.drawnNeighbours.clear();
+    for (const neighbor of this.drawnNeighbors) this.scene.removeSector(neighbor);
+    this.drawnNeighbors.clear();
     this.reconcile();
   }
 
   /**
-   * After a document change: redraw the document's sector and the neighbours it now has, clamp
+   * After a document change: redraw the document's sector and the neighbors it now has, clamp
    * the selection, recompute the issues, refresh the gizmos. A reconcile during a live drag
    * means an external change invalidated the session's snapshots — the session is dropped so a
    * resumed gesture can never write into records that are gone.
@@ -509,21 +509,21 @@ export class EditorShell implements EditorCommandTarget {
     this.selectionChanged();
   }
 
-  /** Neighbours are static, so one already drawn stays; the document's sector is rebuilt on every change. */
+  /** Neighbors are static, so one already drawn stays; the document's sector is rebuilt on every change. */
   private drawSectors(): void {
     const sector = this.document.sector;
     if (this.drawnDocument !== undefined && this.drawnDocument !== sector.name) this.scene.removeSector(this.drawnDocument);
     this.drawnDocument = undefined;
-    const adjoining = this.document.isUninitialized ? [] : neighbours(sector, this.others);
-    for (const name of [...this.drawnNeighbours]) {
-      if (adjoining.some((neighbour) => neighbour.name === name)) continue;
+    const adjoining = this.document.isUninitialized ? [] : neighbors(sector, this.others);
+    for (const name of [...this.drawnNeighbors]) {
+      if (adjoining.some((neighbor) => neighbor.name === name)) continue;
       this.scene.removeSector(name);
-      this.drawnNeighbours.delete(name);
+      this.drawnNeighbors.delete(name);
     }
-    for (const neighbour of adjoining) {
-      if (this.drawnNeighbours.has(neighbour.name)) continue;
-      this.scene.addSector(neighbour);
-      this.drawnNeighbours.add(neighbour.name);
+    for (const neighbor of adjoining) {
+      if (this.drawnNeighbors.has(neighbor.name)) continue;
+      this.scene.addSector(neighbor);
+      this.drawnNeighbors.add(neighbor.name);
     }
     if (this.document.isUninitialized) return;
     this.scene.addSector(sector, outdoorDoorIds(sector, this.others));
@@ -534,27 +534,27 @@ export class EditorShell implements EditorCommandTarget {
    * Overlay-only refresh — the scene's sectors are left alone. While a drag is live the preview
    * body wins, so move/resize/rotate render without a commit. Also re-run on every camera
    * change: the handle extents are screen-constant points, so their size on the ground depends
-   * on the live metres-per-point factor.
+   * on the live meters-per-point factor.
    */
   private refreshOverlay(): void {
     if (this.document.isUninitialized) return;
     const shown = this.dragPreview ?? this.document.sector;
     const context = this.dragContext();
-    const metresPerPoint = metresPerViewportPoint(context);
+    const metersPerPoint = metersPerViewportPoint(context);
     let resizeHandles: AuthoringHandleSet | undefined;
     let facingHandle: AuthoringFacingHandle | undefined;
     if (this.selection.length === 1) {
       const selected = this.selection[0]!;
       const rect = rectRecord(selected, shown);
       if (rect !== undefined) {
-        resizeHandles = { centers: handleCenters(rect).map((entry) => entry.point), extent: HANDLE_DRAW_EXTENT_PT * metresPerPoint };
+        resizeHandles = { centers: handleCenters(rect).map((entry) => entry.point), extent: HANDLE_DRAW_EXTENT_PT * metersPerPoint };
       }
       const turned = turnable(selected, shown, context);
       if (turned !== undefined) {
         facingHandle = {
           center: turned.center,
-          handle: facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metresPerPoint),
-          extent: HANDLE_DRAW_EXTENT_PT * metresPerPoint,
+          handle: facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metersPerPoint),
+          extent: HANDLE_DRAW_EXTENT_PT * metersPerPoint,
         };
       }
     }
@@ -591,7 +591,7 @@ export class EditorShell implements EditorCommandTarget {
     this.palette.render(
       this.tool,
       this.brush,
-      this.document.isUninitialized ? SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres : widestStroke(this.document.sector.size),
+      this.document.isUninitialized ? SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters : widestStroke(this.document.sector.size),
     );
     this.inspector.render(this.document.sector, this.selection, this.document.isUninitialized);
     this.readout.render(this.document.sector.name);
@@ -618,7 +618,7 @@ export class EditorShell implements EditorCommandTarget {
       this.groundPolygon.pop();
       this.closeGroundPolygon();
     });
-    // A cancelled pointer (palm rejection, app switch, capture loss) fires no `pointerup`, so
+    // A canceled pointer (palm rejection, app switch, capture loss) fires no `pointerup`, so
     // without this the drag session survives the gesture and the next move resumes it.
     this.canvas.addEventListener('pointercancel', () => this.cancelDragState());
     this.canvas.addEventListener('lostpointercapture', () => this.cancelDragState());

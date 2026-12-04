@@ -18,10 +18,10 @@ export const SWAP_COOLDOWN_SECONDS = 10;
 export const PUSH_COOLDOWN_SECONDS = 5;
 
 /** How far a push moves its target at most. */
-export const PUSH_METRES = 1;
+export const PUSH_METERS = 1;
 
-/** How long a drag's rope is, between the centres of the dragger and the body. */
-export const ROPE_METRES = 1.2;
+/** How long a drag's rope is, between the centers of the dragger and the body. */
+export const ROPE_METERS = 1.2;
 
 /** The step a cut of the rope backs off by, along its leg, to a point the leg reaches legally. */
 const ROPE_BACK_STEP = 0.01;
@@ -86,7 +86,7 @@ export type MoveRefusal =
 
 /**
  * Why the dreamer cannot make the move now, or `undefined` when they can: the one rule the server
- * judges a move by and the client greys it by.
+ * judges a move by and the client grays it by.
  *
  * The mover stands, sits on no seat, and drags no body. A floor pose is no refusal, since the move
  * ends it. The target is another dreamer on no seat, held by nobody. A drag takes only the fallen,
@@ -114,7 +114,7 @@ export function moveRefusal(state: MoveState, kind: MoveKind): MoveRefusal | und
 
 /**
  * Where a push moves a target standing at `from`: straight away from the pusher at `pusher`, or
- * along `pusherFacing` where their centres meet (`facingToward`), up to `PUSH_METRES` as
+ * along `pusherFacing` where their centers meet (`facingToward`), up to `PUSH_METERS` as
  * `marchedLanding` marches it. `bodies`, the other players and monsters, stop it, and it lands clear
  * of them and of the pusher. The pusher stops no step, since the target starts against them, so the
  * march may cross an overlap it is leaving but lands only clear. `undefined` where no step lands clear.
@@ -128,7 +128,7 @@ export function pushLanding(
   pusherFacing: Heading,
 ): Point | undefined {
   const heading = facingToward(pusher, from, pusherFacing);
-  return marchedLanding(collision, npcs, bodies, [...bodies, { ...pusher, radius: SOMNIO_CONSTANTS.playerRadius }], from, heading, PUSH_METRES);
+  return marchedLanding(collision, npcs, bodies, [...bodies, { ...pusher, radius: SOMNIO_CONSTANTS.playerRadius }], from, heading, PUSH_METERS);
 }
 
 /**
@@ -143,7 +143,7 @@ export function fallenLanding(collision: SpaceCollision, npcs: readonly Body[], 
 }
 
 /**
- * The farthest point up to `metres` from `from` along `heading`, marched in `MOVE_SUBSTEP` steps,
+ * The farthest point up to `meters` from `from` along `heading`, marched in `MOVE_SUBSTEP` steps,
  * short of the first step a body cannot take from `from` (`isLegalMove`) or that `bodies` stop
  * (`bodiesBlockLine`), and clear of every one of `clearOf`. `undefined` where no step lands clear.
  */
@@ -154,14 +154,14 @@ function marchedLanding(
   clearOf: readonly Body[],
   from: Point,
   heading: Heading,
-  metres: number,
+  meters: number,
 ): Point | undefined {
   const radius = SOMNIO_CONSTANTS.playerRadius;
   const turn = headingRadians(heading);
-  const count = Math.ceil(metres / MOVE_SUBSTEP);
+  const count = Math.ceil(meters / MOVE_SUBSTEP);
   let landing: Point | undefined;
   for (let index = 1; index <= count; index += 1) {
-    const length = (metres * index) / count;
+    const length = (meters * index) / count;
     const point = { x: from.x + Math.sin(turn) * length, z: from.z + Math.cos(turn) * length };
     if (!isLegalMove(collision, from, point, radius, npcs) || bodiesBlockLine(from, point, radius, bodies)) break;
     if (clearOf.every((body) => distance(point, body) >= radius + body.radius)) landing = point;
@@ -177,7 +177,7 @@ export type Rope = readonly Point[];
  *
  * The rope gains the dragger's new point and is pulled tight: from each point kept, the dragger's
  * first, it keeps the furthest later point a legal leg reaches both ways, else the next. While it is
- * longer than `ROPE_METRES`, the body moves along it toward the dragger by the excess, dropping each
+ * longer than `ROPE_METERS`, the body moves along it toward the dragger by the excess, dropping each
  * leg used up whole and cutting the leg it stops on.
  *
  * A cut stands only where the leg from it to the next point toward the dragger passes both ways, so
@@ -192,7 +192,7 @@ export function ropeAfter(collision: SpaceCollision, npcs: readonly Body[], rope
   const radius = SOMNIO_CONSTANTS.playerRadius;
   const legal = (a: Point, b: Point): boolean => isLegalMove(collision, a, b, radius, npcs) && isLegalMove(collision, b, a, radius, npcs);
   const pulled = tightened([draggerTo, ...rope], legal);
-  let excess = ropeLength(pulled) - ROPE_METRES;
+  let excess = ropeLength(pulled) - ROPE_METERS;
   while (excess > 0) {
     const start = pulled.at(-1)!;
     const toward = pulled.at(-2)!;
@@ -221,11 +221,11 @@ function tightened(points: readonly Point[], legal: (a: Point, b: Point) => bool
   return kept;
 }
 
-/** The point `metres` from `start` toward `toward` whose leg to `toward` is `legal`, else the first such point backing off toward `start`, else `start`. */
-function cutBack(start: Point, toward: Point, metres: number, legal: (a: Point, b: Point) => boolean): Point {
+/** The point `meters` from `start` toward `toward` whose leg to `toward` is `legal`, else the first such point backing off toward `start`, else `start`. */
+function cutBack(start: Point, toward: Point, meters: number, legal: (a: Point, b: Point) => boolean): Point {
   const length = distance(start, toward);
-  for (let back = 0; metres - back * ROPE_BACK_STEP > 0; back += 1) {
-    const share = (metres - back * ROPE_BACK_STEP) / length;
+  for (let back = 0; meters - back * ROPE_BACK_STEP > 0; back += 1) {
+    const share = (meters - back * ROPE_BACK_STEP) / length;
     const point = { x: start.x + (toward.x - start.x) * share, z: start.z + (toward.z - start.z) * share };
     if (legal(toward, point)) return point;
   }

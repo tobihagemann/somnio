@@ -10,7 +10,7 @@ import { questLines, questTitle, rewardNote, takeRefusal } from './questText';
 /**
  * What a player sees when a dreamer near them shares a quest: who shares it, the quest with what it
  * asks and pays and where it is turned in, the seconds left to answer, and the two answers. Take is
- * greyed out beside a line saying why while the player's own quest log is full or, for a bounty,
+ * grayed out beside a line saying why while the player's own quest log is full or, for a bounty,
  * once they have taken three of its day. Take is hidden while they hold the quest or have turned it
  * in. The prompt shows while the offer waits, and goes once it is answered, its seconds run out, or
  * the session lets it go.
@@ -22,7 +22,7 @@ export class QuestOfferPrompt {
   private readonly body: HTMLElement;
   private readonly secondsLeft: HTMLElement;
   private readonly actions: HTMLElement;
-  /** Why Take is greyed out, shown beside it while it is. */
+  /** Why Take is grayed out, shown beside it while it is. */
   private readonly refusal: HTMLElement;
   private readonly onAnswer: (offerId: number, take: boolean) => void;
   /** Names the carrier, by its id, that a quest is turned in at. */

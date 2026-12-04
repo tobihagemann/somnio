@@ -121,7 +121,7 @@ describe('smart loot', () => {
 });
 
 describe('set pieces', () => {
-  it.each(ROLES)("makes about half a boss's armour and jewellery for a %s a tier-3 epic of their line, and never a weapon", (role) => {
+  it.each(ROLES)("makes about half a boss's armor and jewelry for a %s a tier-3 epic of their line, and never a weapon", (role) => {
     const random = seededSequence(hashString(`set pieces ${role}`));
     const drops = Array.from({ length: SAMPLES }, () => rollDrops(3, 'boss', role, random)).flat();
     const wardrobe = drops.filter((drop) => isWardrobeBase(drop.baseId));
@@ -148,7 +148,7 @@ describe('set pieces', () => {
 });
 
 describe('rollQuestGear', () => {
-  it.each(ROLES)('pays a %s a set piece reward as an epic armour or jewellery piece of their line', (role) => {
+  it.each(ROLES)('pays a %s a set piece reward as an epic armor or jewelry piece of their line', (role) => {
     const random = seededSequence(hashString(`quest set piece ${role}`));
     const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, role, random, { setPiece: true }));
     expect(rolled.every((item) => item.rarity === 'epic' && item.line === role && item.tier === 3 && isWardrobeBase(item.baseId))).toBe(true);

@@ -4,7 +4,7 @@ import { element } from './dom';
 /**
  * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Most are those icons, in
  * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
- * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-bolt, a fallen dreamer, the
+ * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-Bolt, a fallen dreamer, the
  * elites' traits, the emotes, Stand up, Sheathe, Draw, and the moves on another dreamer) one is
  * drawn here on a 24-unit grid instead. Each is a CSS mask (`.hud-glyph` in `hud.css`), so it takes
  * the ink of the control it sits on. Items are drawn as pictures, not glyphs (`itemIcons.ts`).

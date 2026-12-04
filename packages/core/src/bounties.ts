@@ -48,12 +48,12 @@ export type BountyKindId = Exclude<MonsterKindId, BossKindId>;
  * bounty's land, which its title names; a trophy counts wherever its kind left it.
  */
 export const BOUNTY_KINDS: Record<BountyKindId, Record<BountyObjective, string>> = {
-  ghost: { driveOff: 'Drive off %@ Ghosts there.', collect: 'Gather %@ ghostly wisps from Ghosts.' },
-  wolf: { driveOff: 'Drive off %@ Wolves there.', collect: "Gather %@ wolf's fangs from Wolves." },
-  boar: { driveOff: 'Drive off %@ Boars there.', collect: "Gather %@ boar's tusks from Boars." },
-  bogey: { driveOff: 'Drive off %@ Bogeys there.', collect: "Gather %@ bogey's knots from Bogeys." },
-  'skeleton-minion': { driveOff: 'Drive off %@ Skeletons there.', collect: 'Gather %@ old bones from Skeletons.' },
-  'skeleton-warrior': { driveOff: 'Drive off %@ Skeleton Warriors there.', collect: 'Gather %@ cracked skulls from Skeleton Warriors.' },
+  ghost: { driveOff: 'Drive off %@ Ghosts there.', collect: 'Gather %@ Ghostly Wisps from Ghosts.' },
+  wolf: { driveOff: 'Drive off %@ Wolves there.', collect: "Gather %@ Wolf's Fangs from Wolves." },
+  boar: { driveOff: 'Drive off %@ Boars there.', collect: "Gather %@ Boar's Tusks from Boars." },
+  bogey: { driveOff: 'Drive off %@ Bogeys there.', collect: "Gather %@ Bogey's Knots from Bogeys." },
+  'skeleton-minion': { driveOff: 'Drive off %@ Skeletons there.', collect: 'Gather %@ Old Bones from Skeletons.' },
+  'skeleton-warrior': { driveOff: 'Drive off %@ Skeleton Warriors there.', collect: 'Gather %@ Cracked Skulls from Skeleton Warriors.' },
 };
 
 export function isBountyKindId(value: string): value is BountyKindId {

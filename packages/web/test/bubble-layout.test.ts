@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutBubbles, tailTip } from '@/scene/bubbleLayout';
 import type { BubbleLayoutInput, BubblePlacement, BubbleRequest, ScreenDisc, ScreenPoint, ScreenRect, ScreenSize } from '@/scene/bubbleLayout';
 
-/** A bubble's body, in metres on the screen. */
+/** A bubble's body, in meters on the screen. */
 const SIZE: ScreenSize = { width: 1.2, height: 0.4 };
 const HEAD_RADIUS = 0.15;
 /** The layout's own distances: the smallest gap from an anchor's rim, how far every bubble keeps inside the screen's edge, and how far a pinned or fixed bubble's tail reaches out. */
@@ -11,7 +11,7 @@ const INSET = 0.06;
 const TAIL_LENGTH = 0.16;
 
 function head(x: number, y: number, radius = HEAD_RADIUS): ScreenDisc {
-  return { centre: { x, y }, radius };
+  return { center: { x, y }, radius };
 }
 
 function bubble(overrides: Partial<BubbleRequest> = {}): BubbleRequest {
@@ -19,15 +19,15 @@ function bubble(overrides: Partial<BubbleRequest> = {}): BubbleRequest {
 }
 
 function hungFrom(anchor: ScreenDisc, overrides: Partial<BubbleRequest> = {}): BubbleRequest {
-  return bubble({ anchor, voice: anchor.centre, ...overrides });
+  return bubble({ anchor, voice: anchor.center, ...overrides });
 }
 
 function layout(bubbles: BubbleRequest[], overrides: Partial<BubbleLayoutInput> = {}): BubblePlacement[] {
   return layoutBubbles({ halfSize: { x: 4, y: 3 }, covered: [], heads: [], player: { x: 0, y: 0 }, bubbles, ...overrides });
 }
 
-function boxOf(centre: ScreenPoint, size: ScreenSize = SIZE): ScreenRect {
-  return { left: centre.x - size.width / 2, bottom: centre.y - size.height / 2, right: centre.x + size.width / 2, top: centre.y + size.height / 2 };
+function boxOf(center: ScreenPoint, size: ScreenSize = SIZE): ScreenRect {
+  return { left: center.x - size.width / 2, bottom: center.y - size.height / 2, right: center.x + size.width / 2, top: center.y + size.height / 2 };
 }
 
 function overlap(a: ScreenRect, b: ScreenRect): boolean {
@@ -35,16 +35,16 @@ function overlap(a: ScreenRect, b: ScreenRect): boolean {
 }
 
 function touchesHead(box: ScreenRect, disc: ScreenDisc): boolean {
-  const dx = Math.max(box.left - disc.centre.x, 0, disc.centre.x - box.right);
-  const dy = Math.max(box.bottom - disc.centre.y, 0, disc.centre.y - box.top);
+  const dx = Math.max(box.left - disc.center.x, 0, disc.center.x - box.right);
+  const dy = Math.max(box.bottom - disc.center.y, 0, disc.center.y - box.top);
   return Math.hypot(dx, dy) < disc.radius;
 }
 
 /** How far a body's nearest point lies from an anchor's rim. */
-function gapOf(centre: ScreenPoint, anchor: ScreenDisc, size: ScreenSize = SIZE): number {
-  const box = boxOf(centre, size);
-  const dx = Math.max(box.left - anchor.centre.x, 0, anchor.centre.x - box.right);
-  const dy = Math.max(box.bottom - anchor.centre.y, 0, anchor.centre.y - box.top);
+function gapOf(center: ScreenPoint, anchor: ScreenDisc, size: ScreenSize = SIZE): number {
+  const box = boxOf(center, size);
+  const dx = Math.max(box.left - anchor.center.x, 0, anchor.center.x - box.right);
+  const dy = Math.max(box.bottom - anchor.center.y, 0, anchor.center.y - box.top);
   return Math.hypot(dx, dy) - anchor.radius;
 }
 
@@ -54,15 +54,15 @@ function insideInset(box: ScreenRect, half: ScreenPoint): boolean {
 }
 
 describe('a bubble hung round its anchor', () => {
-  it('hangs over a lone anchor, its tail on the rim straight above its centre', () => {
+  it('hangs over a lone anchor, its tail on the rim straight above its center', () => {
     const anchor = head(1, -0.5);
 
     const [placed] = layout([hungFrom(anchor)]);
 
     expect(placed!.mode).toBe('anchored');
-    expect(placed!.centre.x).toBeCloseTo(1, 9);
-    expect(placed!.centre.y).toBeCloseTo(-0.5 + HEAD_RADIUS + RIM_GAP + SIZE.height / 2, 9);
-    const tip = tailTip(placed!.centre, SIZE, { anchor })!;
+    expect(placed!.center.x).toBeCloseTo(1, 9);
+    expect(placed!.center.y).toBeCloseTo(-0.5 + HEAD_RADIUS + RIM_GAP + SIZE.height / 2, 9);
+    const tip = tailTip(placed!.center, SIZE, { anchor })!;
     expect(tip.x).toBeCloseTo(1, 9);
     expect(tip.y).toBeCloseTo(-0.5 + HEAD_RADIUS, 9);
   });
@@ -93,7 +93,7 @@ describe('a bubble hung round its anchor', () => {
       { halfSize: half, covered: corners, heads },
     );
 
-    const boxes = placed.map((each, index) => boxOf(each.centre, sizes[index]));
+    const boxes = placed.map((each, index) => boxOf(each.center, sizes[index]));
     expect(placed.every((each) => each.mode === 'anchored')).toBe(true);
     boxes.forEach((box, index) => {
       expect(insideInset(box, half)).toBe(true);
@@ -110,9 +110,9 @@ describe('a bubble hung round its anchor', () => {
     const [placed] = layout([hungFrom(anchor)], { covered: [panel] });
 
     expect(placed!.mode).toBe('anchored');
-    expect(overlap(boxOf(placed!.centre), panel)).toBe(false);
+    expect(overlap(boxOf(placed!.center), panel)).toBe(false);
     const straightAbove = { x: 0, y: panel.top + INSET + SIZE.height / 2 };
-    expect(gapOf(placed!.centre, anchor)).toBeLessThan(gapOf(straightAbove, anchor));
+    expect(gapOf(placed!.center, anchor)).toBeLessThan(gapOf(straightAbove, anchor));
   });
 
   it('holds the spot it has while that stays free, and returns over its anchor once that is free', () => {
@@ -121,18 +121,18 @@ describe('a bubble hung round its anchor', () => {
     const blocker = (spot: ScreenPoint) => bubble({ fixed: spot, size: { width: 0.2, height: 0.2 } });
 
     const [, first] = layout([blocker(home), hungFrom(anchor)]);
-    const [, , displaced] = layout([blocker(home), blocker(first!.centre), hungFrom(anchor)]);
-    expect(displaced!.centre).not.toEqual(first!.centre);
-    const held = { x: displaced!.centre.x - anchor.centre.x, y: displaced!.centre.y - anchor.centre.y };
+    const [, , displaced] = layout([blocker(home), blocker(first!.center), hungFrom(anchor)]);
+    expect(displaced!.center).not.toEqual(first!.center);
+    const held = { x: displaced!.center.x - anchor.center.x, y: displaced!.center.y - anchor.center.y };
 
     // With the second blocker gone, a bubble holding nothing takes the spot it left.
-    expect(layout([blocker(home), hungFrom(anchor)])[1]!.centre).toEqual(first!.centre);
+    expect(layout([blocker(home), hungFrom(anchor)])[1]!.center).toEqual(first!.center);
     const [, kept] = layout([blocker(home), hungFrom(anchor, { held })]);
-    expect(kept!.centre).toEqual(displaced!.centre);
+    expect(kept!.center).toEqual(displaced!.center);
 
     const [back] = layout([hungFrom(anchor, { held })]);
-    expect(back!.centre.x).toBeCloseTo(home.x, 9);
-    expect(back!.centre.y).toBeCloseTo(home.y, 9);
+    expect(back!.center.x).toBeCloseTo(home.x, 9);
+    expect(back!.center.y).toBeCloseTo(home.y, 9);
   });
 
   it('finds a corridor between two panels beside its anchor', () => {
@@ -146,7 +146,7 @@ describe('a bubble hung round its anchor', () => {
     const [placed] = layout([hungFrom(anchor)], { covered });
 
     expect(placed!.mode).toBe('anchored');
-    const box = boxOf(placed!.centre);
+    const box = boxOf(placed!.center);
     expect(box.left).toBeGreaterThanOrEqual(1);
     expect(box.right).toBeLessThanOrEqual(1 + width);
   });
@@ -164,9 +164,9 @@ describe('a bubble hung round its anchor', () => {
     const [alone] = layout([hungFrom(anchor, { size })], { covered });
     const [, beside] = layout([between, hungFrom(anchor, { size })], { covered });
 
-    expect(alone!.centre.x).toBeGreaterThan(0);
-    expect(beside!.centre.x).toBeCloseTo(-alone!.centre.x, 9);
-    expect(beside!.centre.y).toBeCloseTo(alone!.centre.y, 9);
+    expect(alone!.center.x).toBeGreaterThan(0);
+    expect(beside!.center.x).toBeCloseTo(-alone!.center.x, 9);
+    expect(beside!.center.y).toBeCloseTo(alone!.center.y, 9);
   });
 
   it('prefers the spot that sits on no earlier tail between two equally near ones', () => {
@@ -184,24 +184,24 @@ describe('a bubble hung round its anchor', () => {
     const [alone] = layout([hungFrom(anchor, { size })], { covered });
     const [held, beside] = layout([earlier, hungFrom(anchor, { size })], { covered });
 
-    expect(held!.centre.x).toBeCloseTo(1.8, 9);
-    expect(held!.centre.y).toBeCloseTo(1.2, 9);
-    expect(alone!.centre.x).toBeGreaterThan(0);
-    expect(beside!.centre.x).toBeCloseTo(-alone!.centre.x, 9);
+    expect(held!.center.x).toBeCloseTo(1.8, 9);
+    expect(held!.center.y).toBeCloseTo(1.2, 9);
+    expect(alone!.center.x).toBeGreaterThan(0);
+    expect(beside!.center.x).toBeCloseTo(-alone!.center.x, 9);
   });
 });
 
 describe('a screen with no room', () => {
-  it('keeps a bubble over its anchor in a screen narrower than it, and centres a second one across the screen', () => {
+  it('keeps a bubble over its anchor in a screen narrower than it, and centers a second one across the screen', () => {
     const half = { x: 0.5, y: 3 };
 
     const [first, second] = layout([hungFrom(head(0.2, 0)), hungFrom(head(-0.3, 0))], { halfSize: half });
 
     expect(first!.mode).toBe('anchored');
-    expect(first!.centre.x).toBe(0);
-    expect(first!.centre.y).toBeCloseTo(HEAD_RADIUS + RIM_GAP + SIZE.height / 2, 9);
+    expect(first!.center.x).toBe(0);
+    expect(first!.center.y).toBeCloseTo(HEAD_RADIUS + RIM_GAP + SIZE.height / 2, 9);
     expect(second!.mode).toBe('anchored');
-    expect(second!.centre.x).toBe(0);
+    expect(second!.center.x).toBe(0);
   });
 
   it('never pins a bubble whose anchor is on screen, but keeps it inside the screen by its anchor', () => {
@@ -211,7 +211,7 @@ describe('a screen with no room', () => {
     const [placed] = layout([hungFrom(head(0, 2.9))], { halfSize: half, covered: [everything] });
 
     expect(placed!.mode).toBe('anchored');
-    expect(insideInset(boxOf(placed!.centre), half)).toBe(true);
+    expect(insideInset(boxOf(placed!.center), half)).toBe(true);
   });
 
   /** A walk out through the rings that does not stop where they leave the screen never returns here. */
@@ -221,7 +221,7 @@ describe('a screen with no room', () => {
     const [placed] = layout([hungFrom(anchor)], { covered: [{ left: -4, bottom: -3, right: 4, top: 3 }] });
 
     expect(placed!.mode).toBe('anchored');
-    expect(placed!.centre.y).toBeCloseTo(HEAD_RADIUS + RIM_GAP + SIZE.height / 2, 9);
+    expect(placed!.center.y).toBeCloseTo(HEAD_RADIUS + RIM_GAP + SIZE.height / 2, 9);
   });
 
   it('overlaps a bubble over its anchor when no spot is free and nothing covers that one', () => {
@@ -230,8 +230,8 @@ describe('a screen with no room', () => {
     const [first, second] = layout([hungFrom(head(0, -0.3)), hungFrom(head(0, -0.3))], { halfSize: half });
 
     expect(second!.mode).toBe('anchored');
-    expect(second!.centre.x).toBeCloseTo(first!.centre.x, 9);
-    expect(second!.centre.y).toBeCloseTo(first!.centre.y, 9);
+    expect(second!.center.x).toBeCloseTo(first!.center.x, 9);
+    expect(second!.center.y).toBeCloseTo(first!.center.y, 9);
   });
 
   it('overlaps a second bubble by its anchor rather than letting it leave a screen too small for both', () => {
@@ -240,8 +240,8 @@ describe('a screen with no room', () => {
     const placed = layout([hungFrom(head(-0.2, -0.3)), hungFrom(head(0.2, -0.3))], { halfSize: half });
 
     expect(placed.map((each) => each.mode)).toEqual(['anchored', 'anchored']);
-    expect(insideInset(boxOf(placed[1]!.centre), half)).toBe(true);
-    expect(overlap(boxOf(placed[0]!.centre), boxOf(placed[1]!.centre))).toBe(true);
+    expect(insideInset(boxOf(placed[1]!.center), half)).toBe(true);
+    expect(overlap(boxOf(placed[0]!.center), boxOf(placed[1]!.center))).toBe(true);
   });
 });
 
@@ -257,21 +257,21 @@ describe('a bubble with nothing on screen to hang from', () => {
     const [, placed] = layout([earlier, hungFrom(head(voice.x, voice.y))], { halfSize: half, heads: [inTheWay] });
 
     expect(placed!.mode).toBe('pinned');
-    expect(placed!.centre.y).toBeCloseTo(0, 9);
-    expect(placed!.centre.x).toBeGreaterThan(0);
-    expect(insideInset(boxOf(placed!.centre, grown), half)).toBe(true);
-    const tip = tailTip(placed!.centre, SIZE, { toward: voice })!;
+    expect(placed!.center.y).toBeCloseTo(0, 9);
+    expect(placed!.center.x).toBeGreaterThan(0);
+    expect(insideInset(boxOf(placed!.center, grown), half)).toBe(true);
+    const tip = tailTip(placed!.center, SIZE, { toward: voice })!;
     expect(tip.x).toBeLessThanOrEqual(half.x - INSET + 1e-9);
-    expect(overlap(boxOf(placed!.centre, grown), boxOf({ x: 3.1, y: 0 }, grown))).toBe(false);
-    expect(touchesHead(boxOf(placed!.centre, grown), inTheWay)).toBe(false);
+    expect(overlap(boxOf(placed!.center, grown), boxOf({ x: 3.1, y: 0 }, grown))).toBe(false);
+    expect(touchesHead(boxOf(placed!.center, grown), inTheWay)).toBe(false);
   });
 
   it("is pinned to the top for a voice on the player's own spot", () => {
     const [placed] = layout([bubble({ voice: { x: 0, y: 0 } })]);
 
     expect(placed!.mode).toBe('pinned');
-    expect(placed!.centre.x).toBeCloseTo(0, 9);
-    expect(placed!.centre.y).toBeCloseTo(3 - INSET - grown.height / 2, 9);
+    expect(placed!.center.x).toBeCloseTo(0, 9);
+    expect(placed!.center.y).toBeCloseTo(3 - INSET - grown.height / 2, 9);
   });
 
   /** Under a panel its text would be hidden; over a head, only the head is. */
@@ -281,9 +281,9 @@ describe('a bubble with nothing on screen to hang from', () => {
 
     const [placed] = layout([bubble({ voice: { x: -20, y: 0 } })], { covered: [panel], heads: [near] });
 
-    const box = boxOf(placed!.centre, grown);
+    const box = boxOf(placed!.center, grown);
     expect(placed!.mode).toBe('pinned');
-    expect(placed!.centre.y).toBeCloseTo(0, 9);
+    expect(placed!.center.y).toBeCloseTo(0, 9);
     expect(box.left).toBeGreaterThanOrEqual(panel.right + 0.06);
     // The first such spot from the edge, not one further on toward the player.
     expect(box.left).toBeLessThan(panel.right + 0.06 + 0.1);
@@ -299,31 +299,31 @@ describe('a bubble with nothing on screen to hang from', () => {
     const [placed] = layout([bubble({ size, voice: { x: -20, y: 0 } })], { covered: [panel], heads: [own] });
 
     expect(placed!.mode).toBe('pinned');
-    expect(placed!.centre.x).toBeCloseTo(0, 9);
-    expect(placed!.centre.y).toBeCloseTo(0, 9);
+    expect(placed!.center.x).toBeCloseTo(0, 9);
+    expect(placed!.center.y).toBeCloseTo(0, 9);
   });
 
   it('stays where the line toward its voice leaves the screen when a panel covers all of that line', () => {
     const [placed] = layout([bubble({ voice: { x: 10, y: 0 } })], { covered: [{ left: -4, bottom: -1, right: 4, top: 1 }] });
 
     expect(placed!.mode).toBe('pinned');
-    expect(placed!.centre.x).toBeCloseTo(4 - INSET - grown.width / 2, 9);
-    expect(placed!.centre.y).toBeCloseTo(0, 9);
+    expect(placed!.center.x).toBeCloseTo(4 - INSET - grown.width / 2, 9);
+    expect(placed!.center.y).toBeCloseTo(0, 9);
   });
 
-  /** Its fixed spot would leave it cut by the screen's edge; pinned, it is centred across the screen. */
+  /** Its fixed spot would leave it cut by the screen's edge; pinned, it is centered across the screen. */
   it('is pinned, not left at its fixed spot, in a screen narrower than it', () => {
     const [placed] = layout([bubble({ fixed: { x: 0.2, y: 1 }, voice: { x: 0, y: 5 } })], { halfSize: { x: 0.5, y: 3 } });
 
     expect(placed!.mode).toBe('pinned');
-    expect(placed!.centre.x).toBe(0);
+    expect(placed!.center.x).toBe(0);
   });
 
   it('takes a fixed spot that is free, and is pinned when that spot is off screen', () => {
     const [onScreen, offScreen] = layout([bubble({ fixed: { x: 1, y: 1 } }), bubble({ fixed: { x: 4.5, y: 0 }, voice: { x: 9, y: 0 } })]);
 
     expect(onScreen!.mode).toBe('fixed');
-    expect(onScreen!.centre).toEqual({ x: 1, y: 1 });
+    expect(onScreen!.center).toEqual({ x: 1, y: 1 });
     expect(offScreen!.mode).toBe('pinned');
   });
 });

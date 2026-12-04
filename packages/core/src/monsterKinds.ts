@@ -10,16 +10,16 @@ export interface MonsterKind {
   characterModelId: string;
   radius: number;
   /** How fast it moves in a fight, following its pack, and walking home. */
-  chaseMetresPerSecond: number;
+  chaseMetersPerSecond: number;
   /** How fast it wanders. */
-  strollMetresPerSecond: number;
+  strollMetersPerSecond: number;
   /** How close a player has to come for the monster to give chase. */
   aggroRadius: number;
   /**
    * The farthest it chases from where its fight began before giving up. A boss's is 0, unread: a
    * boss and its minions are leashed to the boss's chamber instead.
    */
-  leashMetres: number;
+  leashMeters: number;
   /** How long a spawn waits before it fills a free slot, though at most a minute for its first fill after its space starts. */
   respawnSeconds: number;
   health: number;
@@ -48,10 +48,10 @@ export const MONSTER_KINDS = {
     tier: 1,
     characterModelId: 'ghost',
     radius: 0.3,
-    chaseMetresPerSecond: 2.4,
-    strollMetresPerSecond: 1.2,
+    chaseMetersPerSecond: 2.4,
+    strollMetersPerSecond: 1.2,
     aggroRadius: 3.84,
-    leashMetres: 12,
+    leashMeters: 12,
     respawnSeconds: 60,
     health: 60,
     strikeSeconds: 1.5,
@@ -65,10 +65,10 @@ export const MONSTER_KINDS = {
     tier: 2,
     characterModelId: 'wolf',
     radius: 0.3,
-    chaseMetresPerSecond: 2.8,
-    strollMetresPerSecond: 1.4,
+    chaseMetersPerSecond: 2.8,
+    strollMetersPerSecond: 1.4,
     aggroRadius: 4.2,
-    leashMetres: 14,
+    leashMeters: 14,
     respawnSeconds: 50,
     health: 55,
     strikeSeconds: 1.1,
@@ -82,10 +82,10 @@ export const MONSTER_KINDS = {
     tier: 2,
     characterModelId: 'boar',
     radius: 0.35,
-    chaseMetresPerSecond: 2.3,
-    strollMetresPerSecond: 1.15,
+    chaseMetersPerSecond: 2.3,
+    strollMetersPerSecond: 1.15,
     aggroRadius: 3.6,
-    leashMetres: 13,
+    leashMeters: 13,
     respawnSeconds: 70,
     health: 130,
     strikeSeconds: 1.7,
@@ -99,10 +99,10 @@ export const MONSTER_KINDS = {
     tier: 2,
     characterModelId: 'bogey',
     radius: 0.4,
-    chaseMetresPerSecond: 1.9,
-    strollMetresPerSecond: 0.95,
+    chaseMetersPerSecond: 1.9,
+    strollMetersPerSecond: 0.95,
     aggroRadius: 4.5,
-    leashMetres: 12,
+    leashMeters: 12,
     respawnSeconds: 240,
     health: 260,
     strikeSeconds: 2.2,
@@ -116,10 +116,10 @@ export const MONSTER_KINDS = {
     tier: 3,
     characterModelId: 'skeleton-minion',
     radius: 0.3,
-    chaseMetresPerSecond: 2.6,
-    strollMetresPerSecond: 1.3,
+    chaseMetersPerSecond: 2.6,
+    strollMetersPerSecond: 1.3,
     aggroRadius: 4.5,
-    leashMetres: 15,
+    leashMeters: 15,
     respawnSeconds: 45,
     health: 70,
     strikeSeconds: 1.2,
@@ -133,10 +133,10 @@ export const MONSTER_KINDS = {
     tier: 3,
     characterModelId: 'skeleton-warrior',
     radius: 0.3,
-    chaseMetresPerSecond: 2.2,
-    strollMetresPerSecond: 1.1,
+    chaseMetersPerSecond: 2.2,
+    strollMetersPerSecond: 1.1,
     aggroRadius: 4.5,
-    leashMetres: 15,
+    leashMeters: 15,
     respawnSeconds: 75,
     health: 160,
     strikeSeconds: 1.8,
@@ -150,10 +150,10 @@ export const MONSTER_KINDS = {
     tier: 3,
     characterModelId: 'necromancer',
     radius: 0.3,
-    chaseMetresPerSecond: 2,
-    strollMetresPerSecond: 1,
+    chaseMetersPerSecond: 2,
+    strollMetersPerSecond: 1,
     aggroRadius: 6,
-    leashMetres: 0,
+    leashMeters: 0,
     respawnSeconds: 600,
     health: 900,
     strikeSeconds: 2,
@@ -176,12 +176,12 @@ export function monsterKind(id: MonsterKindId): MonsterKind {
 }
 
 /**
- * How a pack stirs. A nightmare at rest or wandering within `radiusMetres` of one that sets off,
+ * How a pack stirs. A nightmare at rest or wandering within `radiusMeters` of one that sets off,
  * starting a fight or starting to follow, becomes aware of it `delaySeconds` later and follows it, not
  * knowing whom or why. It starts a fight of its own only once a dreamer comes within its own notice,
- * and stirs its own neighbours as it starts following, each hop as much later.
+ * and stirs its own neighbors as it starts following, each hop as much later.
  */
-export const NIGHTMARE_AWARENESS = { radiusMetres: 4, delaySeconds: 1 } as const;
+export const NIGHTMARE_AWARENESS = { radiusMeters: 4, delaySeconds: 1 } as const;
 
 /**
  * How a nightmare at rest moves while some dreamer sees its sector: every `everySeconds`, a random
@@ -192,7 +192,7 @@ export const NIGHTMARE_WANDER = { everySeconds: { min: 6, max: 15 } } as const;
 
 /**
  * A move a nightmare telegraphs as a circle round where it stands. Once `seconds` have run it strikes
- * every dreamer inside, centre within `radius`, whom nightmares do not leave alone.
+ * every dreamer inside, center within `radius`, whom nightmares do not leave alone.
  */
 export interface Telegraph {
   radius: number;
@@ -211,14 +211,14 @@ export const TELEGRAPHS = {
  * when one stands within the wail's circle, `firstWailSeconds` into a fight and then
  * `wailEverySeconds` after its last wail struck, holding still until the wail strikes. Every
  * `callEverySeconds`, from the start of a fight, it calls up to `perCall` minions of the kind
- * `minions.kind` round it, within `withinMetres`, while fewer than `maxAlive` stand. Its fight ends
+ * `minions.kind` round it, within `withinMeters`, while fewer than `maxAlive` stand. Its fight ends
  * once it has had no one to chase for `giveUpSeconds`.
  */
 export interface BossMoves {
   giveUpSeconds: number;
   firstWailSeconds: number;
   wailEverySeconds: number;
-  minions: { kind: MonsterKindId; maxAlive: number; perCall: number; callEverySeconds: number; withinMetres: number };
+  minions: { kind: MonsterKindId; maxAlive: number; perCall: number; callEverySeconds: number; withinMeters: number };
 }
 
 /** The bosses' moves, by their kind. A nightmare of one of these kinds spawns as a boss and never as an elite. */
@@ -227,7 +227,7 @@ export const BOSS_MOVES = {
     giveUpSeconds: 5,
     firstWailSeconds: 4,
     wailEverySeconds: 10,
-    minions: { kind: 'skeleton-minion', maxAlive: 4, perCall: 2, callEverySeconds: 15, withinMetres: 3 },
+    minions: { kind: 'skeleton-minion', maxAlive: 4, perCall: 2, callEverySeconds: 15, withinMeters: 3 },
   },
 } as const satisfies Partial<Record<MonsterKindId, BossMoves>>;
 export type BossKindId = keyof typeof BOSS_MOVES;

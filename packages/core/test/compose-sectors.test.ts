@@ -123,7 +123,7 @@ describe('composing the lands', () => {
       .filter((sector) => sector.kind === 'outdoor')
       .flatMap((sector) => sector.monsterSpawns.map((spawn) => spawnArea(sector, spawn)));
     for (const crown of crowns(composed)) {
-      // Placements are written to the millimetre, a little off where they were judged.
+      // Placements are written to the millimeter, a little off where they were judged.
       const radius = crown.radius - 0.001;
       expect(margin(keepOuts, crown.point) - radius, crown.id).toBeGreaterThan(0);
       expect(Math.min(...clearings.map((clearing) => distance(crown.point, clearing) - clearing.radius)) - radius, crown.id).toBeGreaterThan(0);

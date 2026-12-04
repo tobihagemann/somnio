@@ -2,10 +2,10 @@ import type { Gait } from '@somnio/protocol';
 import { angularDistance } from './heading.ts';
 import type { Heading } from './heading.ts';
 
-const METRES_PER_SECOND: Record<Gait, number> = { walk: 1, jog: 2, run: 3 };
+const METERS_PER_SECOND: Record<Gait, number> = { walk: 1, jog: 2, run: 3 };
 
-export function gaitMetresPerSecond(gait: Gait): number {
-  return METRES_PER_SECOND[gait];
+export function gaitMetersPerSecond(gait: Gait): number {
+  return METERS_PER_SECOND[gait];
 }
 
 /**

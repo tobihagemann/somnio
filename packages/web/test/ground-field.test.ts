@@ -31,8 +31,8 @@ function land(
   return outdoorSector(name, origin, { size, ground: { backgroundMaterialId: background, marks } });
 }
 
-function field(sector: SectorView, neighbours: SectorView[] = []): GroundField {
-  return rasterizeGround({ sector, neighbours });
+function field(sector: SectorView, neighbors: SectorView[] = []): GroundField {
+  return rasterizeGround({ sector, neighbors });
 }
 
 /** The eight weights of the texel at a global grid index, or `undefined` outside the field. */
@@ -135,7 +135,7 @@ describe('the border between two outdoor sectors', () => {
     }
   });
 
-  it("computes in each sector's gutter exactly the neighbour's own texels", () => {
+  it("computes in each sector's gutter exactly the neighbor's own texels", () => {
     const shared = sharedTexels(westField, eastField);
     expect(shared.count).toBeGreaterThan(0);
     expect(shared.differing).toBe(0);
@@ -162,14 +162,14 @@ describe('the border between two outdoor sectors', () => {
     expect(sampleGroundField(fromEast, 20.05, 9.5)[COBBLE]).toBeCloseTo(1, 2);
   });
 
-  it("raises the neighbour's dirt where a road of one sector reaches across", () => {
+  it("raises the neighbor's dirt where a road of one sector reaches across", () => {
     const road = mark('road', 'dirt-path', { kind: 'stroke', radius: 0.5, points: [{ x: 19.5, z: 10 }] });
     const painted = land('West', { x: 0, z: 0 }, { width: 20, depth: 20 }, 'grass-meadow', [road]);
     expect(sampleGroundField(field(east, [painted]), 20.2, 10)[DIRT]).toBeGreaterThan(0);
     expect(sampleGroundField(field(east, [west]), 20.2, 10)[DIRT]).toBe(0);
   });
 
-  it("selects a mark whose noise-widened edge reaches into the neighbour's raster, and leaves out one that stops short", () => {
+  it("selects a mark whose noise-widened edge reaches into the neighbor's raster, and leaves out one that stops short", () => {
     const padded = groundRaster(east).column * groundRaster(east).texel;
     // Radius plus half the feather stops short of the padded raster; the edge noise reaches 0.375 m further.
     const reaching = mark('reaching', 'dirt-path', { kind: 'stroke', radius: 0.5, points: [{ x: padded - 0.5 - 0.3 - 0.1, z: 10 }] });
@@ -182,8 +182,8 @@ describe('the border between two outdoor sectors', () => {
     expect(sharedTexels(field(east, [shortPainted]), field(east, [west])).differing).toBe(0);
   });
 
-  /** The neighbour picks its marks against its padded raster, gutter included, not against its bare rect. */
-  it("paints a mark ending just short of the border into the neighbour's gutter as its own sector does", () => {
+  /** The neighbor picks its marks against its padded raster, gutter included, not against its bare rect. */
+  it("paints a mark ending just short of the border into the neighbor's gutter as its own sector does", () => {
     const strip = mark('strip', 'dirt-path', {
       kind: 'polygon',
       points: [
@@ -259,7 +259,7 @@ describe('layouts', () => {
 });
 
 describe('an interior', () => {
-  it('blends with no neighbour, whatever it is handed', () => {
+  it('blends with no neighbor, whatever it is handed', () => {
     const room = interiorSector('Room', { size: { width: 10, depth: 10 }, ground: { backgroundMaterialId: 'wood-warm', marks: [] } });
     const beside = land('Beside', { x: 10, z: 0 }, { width: 20, depth: 20 }, 'grass-meadow');
     const handed = field(room, [beside]);
@@ -287,9 +287,9 @@ describe('the committed world', () => {
 });
 
 describe('the ground shader', () => {
-  it('declares every colour function its materials are drawn by', () => {
-    const { declarations, colour } = groundFragmentChunks();
-    const called = [...colour.matchAll(/groundColour \+= \S+ \* (\w+)\(/g)].map((match) => match[1]);
+  it('declares every color function its materials are drawn by', () => {
+    const { declarations, color } = groundFragmentChunks();
+    const called = [...color.matchAll(/groundColor \+= \S+ \* (\w+)\(/g)].map((match) => match[1]);
     expect(called).toHaveLength(GROUND_MATERIAL_IDS.length);
     expect(called.filter((name) => !new RegExp(`\\bvec3 ${name}\\(`).test(declarations))).toEqual([]);
   });

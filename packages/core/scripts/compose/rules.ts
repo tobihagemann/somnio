@@ -164,7 +164,7 @@ export const LINKS: Link[] = [
 ];
 
 /** The square round the well, paved. */
-export const PLAZA = { id: 'gen-plaza', materialId: 'cobble-town', centre: { x: 20.48, z: 20.48 }, radius: 3.6 } as const;
+export const PLAZA = { id: 'gen-plaza', materialId: 'cobble-town', center: { x: 20.48, z: 20.48 }, radius: 3.6 } as const;
 
 /**
  * The splash reel's outdoor figures, walking where `packages/web/src/splash/reel.ts` has them walk

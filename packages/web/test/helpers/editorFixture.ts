@@ -51,7 +51,7 @@ export function blurOnRemoval(): void {
 }
 
 /** The control a label names, inside `root`. */
-export function labelled(root: HTMLElement, label: string): HTMLInputElement {
+export function labeled(root: HTMLElement, label: string): HTMLInputElement {
   const node = [...root.querySelectorAll('label')].find((candidate) => candidate.textContent === label)!;
   return document.getElementById(node.getAttribute('for')!) as HTMLInputElement;
 }

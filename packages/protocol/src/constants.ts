@@ -40,10 +40,10 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    */
   maxQuestIdUTF8Bytes: 352,
 
-  /** Bound on the absolute value of any coordinate, in metres. */
-  maxCoordinateMetres: 10_000,
-  /** Bound on a sector's width and depth, in metres. */
-  maxSectorExtentMetres: 512,
+  /** Bound on the absolute value of any coordinate, in meters. */
+  maxCoordinateMeters: 10_000,
+  /** Bound on a sector's width and depth, in meters. */
+  maxSectorExtentMeters: 512,
   maxSectorPlacements: 4096,
   maxSectorBlockers: 4096,
   maxSectorDoors: 4096,
@@ -52,14 +52,14 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxSectorGroundMarks: 512,
   maxSectorGroundPoints: 8192,
   /**
-   * How wide every ground mark's edge fades, centred on the edge. One constant rather than a value
+   * How wide every ground mark's edge fades, centered on the edge. One constant rather than a value
    * per mark, so no mark can be painted with a hard edge.
    */
-  markFeatherMetres: 0.6,
+  markFeatherMeters: 0.6,
   /** The most the noise that breaks a mark's edge moves it, past the feather. */
-  markEdgeNoiseMetres: 0.375,
+  markEdgeNoiseMeters: 0.375,
   /** The widest a stroke mark may be painted, either side of its line; a small sector caps it lower. */
-  maxMarkStrokeRadiusMetres: 10,
+  maxMarkStrokeRadiusMeters: 10,
   /** The most Healers who hold one raise at once, which bounds the list a `raising` frame names. */
   maxRaiseHealers: 32,
   /** The most items a dreamer's bag holds, which bounds the bag an `inventory` frame carries. */

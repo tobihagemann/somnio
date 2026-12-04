@@ -16,7 +16,7 @@ import {
   headingFromDrag,
   hitHandle,
   hitsHandle,
-  metresPerViewportPoint,
+  metersPerViewportPoint,
   placementBounds,
   resizedBounds,
 } from './geometry';
@@ -73,7 +73,7 @@ export function beginSession(
     const selected = selection[0]!;
     const turned = turnable(selected, sector, context);
     if (turned !== undefined) {
-      const handle = facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metresPerViewportPoint(context));
+      const handle = facingHandlePoint(turned.center, turned.reach, turned.facing, FACING_CLEARANCE_PT * metersPerViewportPoint(context));
       if (hitsHandle(location, handle, context)) return { session: { kind: 'rotate', selection: selected }, selection: [...selection] };
     }
     const rect = rectRecord(selected, sector);

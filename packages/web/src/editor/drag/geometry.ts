@@ -5,10 +5,10 @@ import { gridPoint, screenPoint } from '../canvasController';
 import type { PlacingTool } from '../canvasController';
 import { floorPointAtScreen } from '../picking';
 import type { ScreenPoint, ViewportSize } from '../picking';
-import { millimetres, quantize, stepOrFine } from '../preferences';
+import { millimeters, quantize, stepOrFine } from '../preferences';
 
 /**
- * The geometry of a canvas drag, in sector-relative metres: deltas, placement and resize rects,
+ * The geometry of a canvas drag, in sector-relative meters: deltas, placement and resize rects,
  * handle positions and hit-tests, the marquee's intersection test, and the facing handle.
  */
 
@@ -18,7 +18,7 @@ export const HANDLE_DRAW_EXTENT_PT = 8;
 const HANDLE_HIT_EXTENT_PT = 14;
 /** Screen clearance between a record and its facing handle. */
 export const FACING_CLEARANCE_PT = 24;
-/** A gesture travelling less than this is a tap: placement drops the tap size. */
+/** A gesture traveling less than this is a tap: placement drops the tap size. */
 export const TAP_TRANSLATION_THRESHOLD_PT = 4;
 
 /** What a tap with a rect tool places. */
@@ -51,11 +51,11 @@ export interface DragContext {
 }
 
 /**
- * Metres covered by one viewport point at the given framing: the orthographic scale is the
- * view volume's vertical HALF-height, so the viewport height spans `2 x scale` metres.
+ * Meters covered by one viewport point at the given framing: the orthographic scale is the
+ * view volume's vertical HALF-height, so the viewport height spans `2 x scale` meters.
  * Derived from the live camera so drawing and hit-testing cannot disagree.
  */
-export function metresPerViewportPoint(context: DragContext): number {
+export function metersPerViewportPoint(context: DragContext): number {
   if (context.viewport.height <= 0) return 1;
   return (context.camera.top * 2) / context.viewport.height;
 }
@@ -97,8 +97,8 @@ export function rubberBandBounds(anchor: Point, point: Point, minExtent: number)
   return {
     x: Math.min(anchor.x, point.x),
     z: Math.min(anchor.z, point.z),
-    width: millimetres(Math.max(Math.abs(point.x - anchor.x), minExtent)),
-    depth: millimetres(Math.max(Math.abs(point.z - anchor.z), minExtent)),
+    width: millimeters(Math.max(Math.abs(point.x - anchor.x), minExtent)),
+    depth: millimeters(Math.max(Math.abs(point.z - anchor.z), minExtent)),
   };
 }
 
@@ -112,7 +112,7 @@ export function resizedBounds(rect: Rect, handle: ResizeHandle, dx: number, dz: 
   if (movesRightEdge(handle)) maxX = Math.max(maxX + dx, minX + minExtent);
   if (movesTopEdge(handle)) minZ = Math.min(minZ + dz, maxZ - minExtent);
   if (movesBottomEdge(handle)) maxZ = Math.max(maxZ + dz, minZ + minExtent);
-  return { x: millimetres(minX), z: millimetres(minZ), width: millimetres(maxX - minX), depth: millimetres(maxZ - minZ) };
+  return { x: millimeters(minX), z: millimeters(minZ), width: millimeters(maxX - minX), depth: millimeters(maxZ - minZ) };
 }
 
 /**

@@ -26,7 +26,7 @@ export const EDITOR_ZOOM = { scale: 3, viewportHeight: 480, minFactor: 0.5, maxF
 
 /**
  * The orthographic scale the editor opens a sector at: `EDITOR_ZOOM.scale` at
- * `EDITOR_ZOOM.viewportHeight`, growing with the viewport so a metre keeps its size on screen and a
+ * `EDITOR_ZOOM.viewportHeight`, growing with the viewport so a meter keeps its size on screen and a
  * taller canvas shows more ground. Viewport-height dependent — this is why the opening scale is
  * not the whole-sector fit.
  */

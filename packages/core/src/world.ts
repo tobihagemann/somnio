@@ -4,7 +4,7 @@ import { reachDistance } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { EDGE_TOLERANCE, distance, distanceToRect, modelToWorld, rectContains, rectDistance, rectsOverlap, worldToModel } from './geometry.ts';
 import type { Point, Rect, Transform } from './geometry.ts';
-import { SECTOR_BORDER_SUPPORT_METRES, paddedRasterRect } from './ground.ts';
+import { SECTOR_BORDER_SUPPORT_METERS, paddedRasterRect } from './ground.ts';
 import { cardinalStep, heading } from './heading.ts';
 import type { Heading } from './heading.ts';
 import { objectModel } from './modelRegistry.ts';
@@ -77,7 +77,7 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
   }
   outdoor.forEach((sector, index) => {
     if (Math.min(sector.size.width, sector.size.depth) < SOMNIO_CONSTANTS.minOutdoorSectorExtent) {
-      throw new WorldError(`outdoor sector ${sector.name} is smaller than ${SOMNIO_CONSTANTS.minOutdoorSectorExtent} metres`);
+      throw new WorldError(`outdoor sector ${sector.name} is smaller than ${SOMNIO_CONSTANTS.minOutdoorSectorExtent} meters`);
     }
     const overlapped = outdoor.slice(index + 1).find((other) => rectsOverlap(sectorRect(sector), sectorRect(other)));
     if (overlapped !== undefined) throw new WorldError(`outdoor sectors ${sector.name} and ${overlapped.name} overlap`);
@@ -138,7 +138,7 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
     }
   }
   for (const space of groups) {
-    // Where a nightmare's centre can be: its area widened by EDGE_TOLERANCE on every side, as the simulation's containment test allows.
+    // Where a nightmare's center can be: its area widened by EDGE_TOLERANCE on every side, as the simulation's containment test allows.
     const grounds = space.sectors.flatMap((sector) =>
       sector.monsterSpawns.map((spawn) => {
         const area = spawnArea(sector, spawn);
@@ -174,7 +174,7 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
 /**
  * A client is sent only the sectors touching the player's, so it can blend a sector's ground only
  * with those. A sector that does not touch must therefore stand clear of everything the blend
- * computes for the other: its background paints `SECTOR_BORDER_SUPPORT_METRES` past its rect, and
+ * computes for the other: its background paints `SECTOR_BORDER_SUPPORT_METERS` past its rect, and
  * the other's raster reaches past its rect by the gutter. A pair too close is reported under each
  * of the two; the world still loads, and only its seam is uneven.
  */
@@ -182,17 +182,17 @@ function spacingIssues(outdoor: Sector[]): WorldIssue[] {
   const issues: WorldIssue[] = [];
   const space = { id: OUTDOOR_SPACE_ID, sectors: outdoor };
   for (const sector of outdoor) {
-    const touching = new Set(neighbourSectors(space, sector.name));
+    const touching = new Set(neighborSectors(space, sector.name));
     const raster = paddedRasterRect(sector);
     for (const other of outdoor) {
       if (other === sector || touching.has(other)) continue;
       const gap = Math.min(rectDistance(raster, sectorRect(other)), rectDistance(sectorRect(sector), paddedRasterRect(other)));
-      if (gap >= SECTOR_BORDER_SUPPORT_METRES) continue;
+      if (gap >= SECTOR_BORDER_SUPPORT_METERS) continue;
       issues.push({
         sector: sector.name,
         record: 'sector',
         id: other.name,
-        message: `stands ${gap.toFixed(2)} m from ${other.name} without touching it, closer than the ${SECTOR_BORDER_SUPPORT_METRES} m their grounds blend over`,
+        message: `stands ${gap.toFixed(2)} m from ${other.name} without touching it, closer than the ${SECTOR_BORDER_SUPPORT_METERS} m their grounds blend over`,
       });
     }
   }
@@ -205,7 +205,7 @@ export function sectorAt<S extends SectorView>(space: Space<S>, point: Point): S
 }
 
 /** The sectors whose ground touches the named sector's, along an edge or at a corner. */
-export function neighbourSectors<S extends SectorView>(space: Space<S>, sectorName: string): S[] {
+export function neighborSectors<S extends SectorView>(space: Space<S>, sectorName: string): S[] {
   const sector = space.sectors.find((candidate) => candidate.name === sectorName);
   if (sector === undefined) return [];
   const rect = sectorRect(sector);
@@ -278,7 +278,7 @@ export function outdoorDoorIds(sector: SectorView, sectors: readonly SectorView[
 
 /**
  * Whether a dreamer stands within speaking distance of a carrier, an NPC or a fixture's placement
- * centre: where an NPC greets them, where an `interact` is answered, and where a carrier's panel stays open.
+ * center: where an NPC greets them, where an `interact` is answered, and where a carrier's panel stays open.
  */
 export function withinSpeakingDistance(dreamer: Point, carrier: Point): boolean {
   return distance(dreamer, carrier) <= SOMNIO_CONSTANTS.speakingDistance;

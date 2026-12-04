@@ -304,7 +304,7 @@ const UNCOMMON_CAP: ItemInstance = {
 };
 const CAP_DROP = { kind: 'item', baseId: 'cap', tier: 3, rarity: 'uncommon' } as const;
 
-/** A piece of the Healers' set, whose line everyone who sees it worn is shown. */
+/** A piece of the Healers' Set, whose line everyone who sees it worn is shown. */
 const HEALER_GLOVES: ItemInstance = { id: '00000000-0000-7000-8000-00000000000a', ...setPieceItem('gloves', 3, 'healer') };
 
 /** Where the dreamer in West throws the uncommon cap from, and where it lands thrown east in the open. */

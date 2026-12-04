@@ -24,7 +24,7 @@ export const REFUSAL_PLATE_NAMES: Readonly<Record<Refusal['kind'], string>> = {
   noRoom: 'somnio-refusal-no-room',
 };
 
-/** How long a plate shows, the last `fadeSeconds` of it fading, and how far above a drop's model on screen it stands, in metres. */
+/** How long a plate shows, the last `fadeSeconds` of it fading, and how far above a drop's model on screen it stands, in meters. */
 export const REFUSAL_PLATE = { holdSeconds: 1.8, fadeSeconds: 0.35, gap: 0.15 } as const;
 
 const REFUSAL_PLATE_BACKGROUND = 'rgb(34, 34, 34)';

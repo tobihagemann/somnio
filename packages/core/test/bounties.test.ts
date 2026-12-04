@@ -184,7 +184,7 @@ describe('a bounty', () => {
     const [driveOff] = bountyQuest(ARENA).objectives;
     expect([drivesOff(driveOff!, 'ghost', 'EdariaArena'), drivesOff(driveOff!, 'ghost', 'NorthWood')]).toEqual([true, false]);
     expect(bountyQuest(GRAVEYARD).objectives).toEqual([
-      { kind: 'collect', count: 4, monsterKind: 'skeleton-warrior', labelKey: 'Gather %@ cracked skulls from Skeleton Warriors.' },
+      { kind: 'collect', count: 4, monsterKind: 'skeleton-warrior', labelKey: 'Gather %@ Cracked Skulls from Skeleton Warriors.' },
     ]);
   });
 

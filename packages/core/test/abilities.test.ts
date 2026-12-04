@@ -37,7 +37,7 @@ const ghost = (x: number): Named => ({ name: 'ghost', kind: 'nightmare', fallen:
 const npc: Named = { name: 'npc', kind: undefined, fallen: false, x: 1, z: 0, radius: 0.3 };
 const dreamer = (x: number, fallen = false): Named => ({ name: 'dreamer', kind: 'dreamer', fallen, x, z: 0, radius: 0.3 });
 
-/** One ability of each aim, each reaching 1 m beyond contact: 1.6 m centre to centre between two bodies of 0.3 m. */
+/** One ability of each aim, each reaching 1 m beyond contact: 1.6 m center to center between two bodies of 0.3 m. */
 const aimed = (aim: Ability['aim']): Ability => ({
   pool: 'spirit',
   cost: 0,
@@ -45,7 +45,7 @@ const aimed = (aim: Ability['aim']): Ability => ({
   aim,
   range: 1,
   hand: 'mainHand',
-  does: { kind: 'leap', metresPerSecond: 1 },
+  does: { kind: 'leap', metersPerSecond: 1 },
 });
 
 describe('the table', () => {
@@ -80,7 +80,7 @@ describe('the table', () => {
         aim: 'enemy',
         range: 3,
         hand: 'mainHand',
-        does: { kind: 'leap', metresPerSecond: 6 },
+        does: { kind: 'leap', metersPerSecond: 6 },
       },
       rally: {
         pool: 'balance',
@@ -156,12 +156,12 @@ describe('the table', () => {
     expect(taught('mystic')).toEqual(['ward', 'weaken', 'bind', 'dream-bolt', 'veil']);
   });
 
-  it('channels Deep mend alone, shorter at each rank, and lands every other ability at once', () => {
+  it('channels Deep Mend alone, shorter at each rank, and lands every other ability at once', () => {
     expect([1, 2, 3].map((rank) => abilityChannelSeconds('deep-mend', rank, NO_SET_BONUSES))).toEqual([1.5, 1.35, 1.2]);
     expect(ABILITY_IDS.filter((id) => abilityChannelSeconds(id, 1, NO_SET_BONUSES) !== undefined)).toEqual(['deep-mend']);
   });
 
-  it("shortens Lunge's cooldown and Deep mend's channel by the set, and no other ability's", () => {
+  it("shortens Lunge's cooldown and Deep Mend's channel by the set, and no other ability's", () => {
     const set: SetBonuses = { ...NO_SET_BONUSES, lungeCooldown: 0.5, deepMendChannel: 0.5 };
     expect(abilityCooldownSeconds('lunge', 2, set)).toBe(abilityCooldownSeconds('lunge', 2, NO_SET_BONUSES) * 0.5);
     expect(abilityChannelSeconds('deep-mend', 2, set)).toBe(abilityChannelSeconds('deep-mend', 2, NO_SET_BONUSES)! * 0.5);
@@ -260,7 +260,7 @@ describe('abilityRecipient', () => {
     expect(abilityRecipient(aimed('ally'), caster, target)?.name).toBe(ally);
   });
 
-  it('lands a self ability on the caster and centres an area ability on them, whatever is targeted', () => {
+  it('lands a self ability on the caster and centers an area ability on them, whatever is targeted', () => {
     for (const target of [ghost(1), npc, undefined, dreamer(1), dreamer(1, true), dreamer(40)]) {
       expect(abilityRecipient(aimed('self'), caster, target)).toBe(caster);
       expect(abilityRecipient(aimed('area'), caster, target)).toBe(caster);
@@ -287,7 +287,7 @@ describe('abilityAllowed', () => {
     now: 10,
     globalReadyAt: 10,
     readyAt: { lunge: 10 },
-    channelling: false,
+    channeling: false,
     dragging: false,
   };
   const inReach = ghost(1);
@@ -304,7 +304,7 @@ describe('abilityAllowed', () => {
     ['the pool is short of the cost', { energy: { balanceCurrent: ABILITIES.lunge.cost - 1, spiritCurrent: 100 } }, 'cost'],
     ['its own cooldown runs', { readyAt: { lunge: 10.1 } }, 'cooldown'],
     ['the global cooldown runs', { globalReadyAt: 10.1 }, 'cooldown'],
-    ['a channel of theirs is under way', { channelling: true }, 'channelling'],
+    ['a channel of theirs is under way', { channeling: true }, 'channeling'],
     ['they drag a body, a leap yanking it along', { dragging: true }, 'dragging'],
   ] as const)('refuses while %s, naming it', (_label, change, refusal) => {
     expect(abilityAllowed({ ...ready, ...change }, 'lunge', inReach)).toBeUndefined();
@@ -325,8 +325,8 @@ describe('abilityAllowed', () => {
 
   it('names the first need missed, in the order the rule checks them', () => {
     const moonstoneInMainHand = holding(common('moonstone'), undefined);
-    expect(abilityRefusal({ ...ready, channelling: true, dragging: true, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe(
-      'channelling',
+    expect(abilityRefusal({ ...ready, channeling: true, dragging: true, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe(
+      'channeling',
     );
     expect(abilityRefusal({ ...ready, dragging: true, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe('dragging');
     expect(abilityRefusal({ ...ready, hands: moonstoneInMainHand, globalReadyAt: 11 }, 'lunge', undefined)).toBe('hand');

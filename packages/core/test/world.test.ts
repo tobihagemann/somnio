@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { modelToWorld } from '../src/geometry.ts';
 import type { MonsterSpawn, Sector, SectorNPC } from '../src/sector.ts';
-import { OUTDOOR_SPACE_ID, WorldError, buildWorld, doorContains, doorOpenAt, neighbourSectors, outdoorDoorIds, resolveDoor, sectorAt } from '../src/world.ts';
+import { OUTDOOR_SPACE_ID, WorldError, buildWorld, doorContains, doorOpenAt, neighborSectors, outdoorDoorIds, resolveDoor, sectorAt } from '../src/world.ts';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from './support/worldFixture.ts';
 
 const HALL = { id: 'hall-1', modelId: 'hall', x: 10, z: 10, yaw: 270, elevation: 0 };
@@ -46,7 +46,7 @@ describe('buildWorld', () => {
 
   it('throws on an outdoor sector the camera could see past', () => {
     const narrow = outdoorSector('Strip', { x: 0, z: 0 }, { size: { width: SOMNIO_CONSTANTS.minOutdoorSectorExtent - 0.1, depth: 20 } });
-    expect(() => buildWorld([narrow], TEST_REGISTRY)).toThrow(/smaller than 16 metres/);
+    expect(() => buildWorld([narrow], TEST_REGISTRY)).toThrow(/smaller than 16 meters/);
     expect(() => buildWorld([interiorSector('Closet', { size: { width: 3, depth: 3 } })], TEST_REGISTRY)).not.toThrow();
   });
 
@@ -140,7 +140,7 @@ describe('buildWorld', () => {
     expect(buildWorld([hallTown, field, room()], TEST_REGISTRY).issues).toEqual([
       { sector: 'Town', record: 'door', id: 'to-room', message: 'the arrival point (109.10, -30.28) lies within notice of monster spawn "spawn-1" in Field' },
     ]);
-    // A nightmare's centre may stand EDGE_TOLERANCE past its area on either axis, so the notice is
+    // A nightmare's center may stand EDGE_TOLERANCE past its area on either axis, so the notice is
     // measured from the widened area: along a side and diagonally off a corner, just within it and just beyond.
     const issueCount = (monsterSpawn: MonsterSpawn): number => buildWorld(spawned(monsterSpawn), TEST_REGISTRY).issues.length;
     const southEdge = (z: number): MonsterSpawn => ({ ...spawn('spawn-1', z - 1), z: 1 });
@@ -202,7 +202,7 @@ describe('the spacing of outdoor sectors', () => {
 });
 
 describe('adjacency', () => {
-  // The committed outdoor layout, whose origins and sizes are decimal metres that do not sum exactly, plus a sector touching only at a corner.
+  // The committed outdoor layout, whose origins and sizes are decimal meters that do not sum exactly, plus a sector touching only at a corner.
   const town = outdoorSector('Town', { x: 0, z: 0 }, { size: { width: 40.96, depth: 40.96 } });
   const meadow = outdoorSector('Meadow', { x: 5.12, z: -30.72 }, { size: { width: 30.72, depth: 30.72 } });
   const forest = outdoorSector('Forest', { x: 5.12, z: -61.44 }, { size: { width: 30.72, depth: 30.72 } });
@@ -210,10 +210,10 @@ describe('adjacency', () => {
   const space = { id: OUTDOOR_SPACE_ID, sectors: [town, meadow, forest, corner] };
 
   it('finds the sectors sharing an edge or a corner, and no others', () => {
-    expect(neighbourSectors(space, 'Town')).toEqual([meadow, corner]);
-    expect(neighbourSectors(space, 'Meadow')).toEqual([town, forest]);
-    expect(neighbourSectors(space, 'Forest')).toEqual([meadow]);
-    expect(neighbourSectors(space, 'Nowhere')).toEqual([]);
+    expect(neighborSectors(space, 'Town')).toEqual([meadow, corner]);
+    expect(neighborSectors(space, 'Meadow')).toEqual([town, forest]);
+    expect(neighborSectors(space, 'Forest')).toEqual([meadow]);
+    expect(neighborSectors(space, 'Nowhere')).toEqual([]);
   });
 
   it('finds the sector under a point', () => {

@@ -4,7 +4,7 @@ import { element, iconButton, select, setHidden } from '@/ui/dom';
 import { EDITOR_TOOLS } from '../canvasController';
 import type { EditorTool } from '../canvasController';
 import type { GroundBrush } from '../groundMarks';
-import { millimetres } from '../preferences';
+import { millimeters } from '../preferences';
 import { EDITOR_ICON_PATHS, numberField, setSelectValue } from './editorDom';
 
 /**
@@ -45,7 +45,7 @@ export class ToolPalette {
       'Ground material',
       GROUND_MATERIAL_IDS.map((id) => ({ value: id, label: id })),
     );
-    const radius = numberField('Stroke radius (m)', { min: 0, max: SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres, step: 0.1, value: 0 });
+    const radius = numberField('Stroke radius (m)', { min: 0, max: SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters, step: 0.1, value: 0 });
     this.materialInput = material.input;
     this.radiusInput = radius.input;
     this.materialInput.addEventListener('change', () => onBrushChange({ materialId: this.materialInput.value }));
@@ -56,7 +56,7 @@ export class ToolPalette {
         return;
       }
       const value = Number(this.radiusInput.value);
-      if (Number.isFinite(value)) onBrushChange({ radius: millimetres(Math.min(Math.max(value, 0), Number(this.radiusInput.max))) });
+      if (Number.isFinite(value)) onBrushChange({ radius: millimeters(Math.min(Math.max(value, 0), Number(this.radiusInput.max))) });
     });
     this.brushRows = element('div', { className: 'editor-brush', children: [material.row, radius.row] });
     this.root = element('div', {

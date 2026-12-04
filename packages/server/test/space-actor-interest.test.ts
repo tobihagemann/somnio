@@ -4,9 +4,9 @@ import type { Sector } from '@somnio/core';
 import type { SpaceActorOptions } from '../src/world/spaceActor.ts';
 import { MOONSTONE, energy, energyOf, engage, lucidity, wearing } from './support/combat.ts';
 import { collectMessages, entities, entityMoves, vitalsOutbox } from './support/frames.ts';
-import { attachPlayer, landsAtCentre, makeClockedSpace, makeMonsterGround, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
+import { attachPlayer, landsAtCenter, makeClockedSpace, makeMonsterGround, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
 
-/** West (x 0 to 20), Middle (20 to 40), East (40 to 60): West and East are not neighbours. */
+/** West (x 0 to 20), Middle (20 to 40), East (40 to 60): West and East are not neighbors. */
 function line(overrides: { east?: Partial<Sector> } = {}, options: Partial<SpaceActorOptions> = {}) {
   const { clock, space } = makeClockedSpace(makeWorld(makeSectorLine(overrides)), undefined, options);
   const join = (name: string, x: number) => attachPlayer(space, { x, z: 10 }, name);
@@ -36,7 +36,7 @@ function sightings(messages: readonly SomnioMessage[], entityId: string): string
 }
 
 describe('interest on a line of three sectors', () => {
-  it('a join is sent its own sector and the neighbours, and the entities standing in them', async () => {
+  it('a join is sent its own sector and the neighbors, and the entities standing in them', async () => {
     const { join } = line();
     const far = join('far', 45);
     const near = join('near', 25);
@@ -65,7 +65,7 @@ describe('interest on a line of three sectors', () => {
 
   it('a stationary observer gets entity when a monster crosses from the third sector into the second, and leave when it crosses back', async () => {
     // Its spawn area reaches 4 m past East's west edge, into Middle.
-    const { clock, space, join, walk } = line({ east: { monsterSpawns: [makeMonsterGround({ x: 1, z: 10 }, 5)] } }, { random: landsAtCentre(5) });
+    const { clock, space, join, walk } = line({ east: { monsterSpawns: [makeMonsterGround({ x: 1, z: 10 }, 5)] } }, { random: landsAtCenter(5) });
     const observer = join('observer', 5);
     const bait = join('bait', 38.5);
     clock.ms = 60_000;

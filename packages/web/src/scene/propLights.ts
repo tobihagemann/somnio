@@ -9,11 +9,11 @@ import type { LightKind } from '@somnio/core';
 export const PROP_LIGHT_POOL_SIZE = 8;
 
 export const PROP_LIGHT_COLOR = 0xffa24f;
-/** How far a flame's pool reaches, in metres, and how it falls off over that reach. */
+/** How far a flame's pool reaches, in meters, and how it falls off over that reach. */
 export const PROP_LIGHT_DISTANCE = 4.2;
 export const PROP_LIGHT_DECAY = 1.4;
 
-/** Each kind's pool intensity, in three.js units, and the size of its halo, in metres. */
+/** Each kind's pool intensity, in three.js units, and the size of its halo, in meters. */
 export const PROP_LIGHT_PRESETS: Record<LightKind, { intensity: number; halo: number }> = {
   candle: { intensity: 1.3, halo: 0.35 },
   hearth: { intensity: 3.2, halo: 0.75 },

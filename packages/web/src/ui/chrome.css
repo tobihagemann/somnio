@@ -22,7 +22,7 @@
   --somnio-edge-bottom: max(var(--somnio-edge-padding), env(safe-area-inset-bottom, 0px));
   /* The width of a carrier's panel down the right edge, which a mouse's HUD windows stand beside. */
   --somnio-service-panel-width: 340px;
-  /* The width of the player's own frame at the top left, which whatever is centred at the top keeps clear of. */
+  /* The width of the player's own frame at the top left, which whatever is centered at the top keeps clear of. */
   --somnio-self-frame-width: 250px;
   --somnio-ink: #f2ead9;
   --somnio-ink-dim: #b9ae98;
@@ -33,7 +33,7 @@
   --somnio-chat-red: rgb(255 110 110);
   --somnio-chat-blue: rgb(130 180 255);
   --somnio-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Half the Sign Up card, the tallest pre-login card. Every card is centred on the middle. */
+  /* Half the Sign Up card, the tallest pre-login card. Every card is centered on the middle. */
   --somnio-splash-card-half: 147px;
 }
 
@@ -124,7 +124,7 @@ button {
   object-fit: contain;
 }
 
-/* Under the image and out of the band's centring, so the wordmark does not move when it appears. */
+/* Under the image and out of the band's centering, so the wordmark does not move when it appears. */
 .splash-wordmark__status {
   position: absolute;
   top: 100%;
@@ -284,7 +284,7 @@ button {
   appearance: none;
   width: 16px;
   height: 16px;
-  /* Centred on the 2px track, which WebKit lines the knob's top up with. */
+  /* Centered on the 2px track, which WebKit lines the knob's top up with. */
   margin-top: -7px;
   border: 2px solid #fff;
   border-radius: 50%;
@@ -439,7 +439,7 @@ button {
   white-space: nowrap;
 }
 
-/* Its rarity's colour, and the icon's edge and plate, are in `hud.css` with the item's tip. */
+/* Its rarity's color, and the icon's edge and plate, are in `hud.css` with the item's tip. */
 .ware-name {
   margin-right: auto;
 }
@@ -484,7 +484,7 @@ button {
   color: var(--somnio-ink-dim);
 }
 
-/* At the top edge, clear of the fallen body at the screen's centre and of whoever comes to raise it,
+/* At the top edge, clear of the fallen body at the screen's center and of whoever comes to raise it,
    in the target frame's place. In a narrow window it gives up width to keep clear of the player's own
    frame, narrowing on both sides alike, until its widest row no longer fits. */
 .fallen-notice {
@@ -532,7 +532,7 @@ button {
 }
 
 /*
- * The title centred between two divider strips whose end ornaments face the text. The strips
+ * The title centered between two divider strips whose end ornaments face the text. The strips
  * stretch; the ornaments do not, which is why each half is its own element with a mirrored copy of
  * the same texture rather than one rule behind the heading.
  */
@@ -588,8 +588,8 @@ button {
 }
 
 /*
- * The About panel's centred column. The heading and the rule stretch to the panel edges while
- * everything else centres, and the credits keep their own tighter 2px gap, so the gap cannot just
+ * The About panel's centered column. The heading and the rule stretch to the panel edges while
+ * everything else centers, and the credits keep their own tighter 2px gap, so the gap cannot just
  * be inherited by every descendant.
  */
 .about-panel {
@@ -628,7 +628,7 @@ button {
   color: var(--somnio-secondary-text);
 }
 
-/* The gap already spaces the button, which is centred rather than trailing-aligned. */
+/* The gap already spaces the button, which is centered rather than trailing-aligned. */
 .about-panel .form-actions {
   margin-top: 0;
 }

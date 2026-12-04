@@ -59,7 +59,7 @@ describe('gridPoint', () => {
     expect(gridPoint(context, screenPoint(context, point))).toEqual(point);
   });
 
-  it('rounds to the millimetre', () => {
+  it('rounds to the millimeter', () => {
     const context = dragContext();
     expect(gridPoint(context, screenPoint(context, { x: 2.00049, z: 3.99951 }))).toEqual({ x: 2, z: 4 });
   });

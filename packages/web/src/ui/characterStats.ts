@@ -35,7 +35,7 @@ export interface StatGroup {
   rows: StatRow[];
 }
 
-/** The nightmare the Defence lines measure strikes against, the one Edaria's lands start with. */
+/** The nightmare the Defense lines measure strikes against, the one Edaria's lands start with. */
 const MEASURED_NIGHTMARE = monsterKind('ghost');
 
 function percent(share: number): string {
@@ -72,7 +72,7 @@ export function statGroups(inventory: Inventory, lucidity: LucidityMessage): Sta
       ],
     },
     {
-      title: t('Offence'),
+      title: t('Offense'),
       rows:
         swing === undefined
           ? []
@@ -98,7 +98,7 @@ export function statGroups(inventory: Inventory, lucidity: LucidityMessage): Sta
             ],
     },
     {
-      title: t('Defence'),
+      title: t('Defense'),
       rows: [
         row('guard', t('Guard'), String(stats.guard), sources('guard')),
         row(

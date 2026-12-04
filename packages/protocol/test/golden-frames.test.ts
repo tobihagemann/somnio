@@ -68,7 +68,7 @@ describe('golden frames', () => {
 
   /**
    * The optional session-token field must survive its two distinct states through the fixture:
-   * absent stays absent, and present stays present. A decoder that materialised a default would
+   * absent stays absent, and present stays present. A decoder that materialized a default would
    * pass the canonicalized comparison while silently changing what a pre-token client's frame means.
    */
   it('preserves the absence of the optional session-token request', () => {
@@ -97,7 +97,7 @@ describe('golden frames', () => {
   });
 
   /**
-   * World time near year 500 is past 2^33 seconds, where neighbouring single-precision values are 1024
+   * World time near year 500 is past 2^33 seconds, where neighboring single-precision values are 1024
    * apart: a comparison that narrowed numbers would call a clock minutes off a match.
    */
   it('tells two world times one second apart near year 500', () => {

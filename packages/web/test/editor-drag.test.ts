@@ -10,7 +10,7 @@ import {
   gridDelta,
   headingFromDrag,
   hitHandle,
-  metresPerViewportPoint,
+  metersPerViewportPoint,
   placementBounds,
   projectedCorners,
   rectIntersectsConvexQuad,
@@ -66,7 +66,7 @@ describe('move', () => {
     expect(gridDelta(viewportPoint({ x: 5, z: 5 }, ctx), viewportPoint({ x: 6.3, z: 3.2 }, ctx), ctx)).toEqual({ dx: 1.5, dz: -2 });
   });
 
-  it('keeps a free-snap drag delta to the millimetre', () => {
+  it('keeps a free-snap drag delta to the millimeter', () => {
     const ctx = dragContext(0);
     expect(gridDelta(viewportPoint({ x: 5, z: 5 }, ctx), viewportPoint({ x: 5.123, z: 4.877 }, ctx), ctx)).toEqual({ dx: 0.123, dz: -0.123 });
   });
@@ -406,7 +406,7 @@ describe('session classification', () => {
     const ctx = dragContext();
     const body = emptySector({ placements: [box('box-1', 8, 8)] });
     const selection: EditorSelection[] = [{ kind: 'placement', id: 'box-1' }];
-    const handle = facingHandlePoint({ x: 8, z: 8 }, 1, 90, FACING_CLEARANCE_PT * metresPerViewportPoint(ctx));
+    const handle = facingHandlePoint({ x: 8, z: 8 }, 1, 90, FACING_CLEARANCE_PT * metersPerViewportPoint(ctx));
     expect(beginSession(viewportPoint(handle, ctx), 'select', false, body, selection, ctx).session).toEqual({ kind: 'rotate', selection: selection[0] });
     // The footprint's corner is where a rect record would carry a resize handle.
     expect(beginSession(viewportPoint({ x: 9, z: 8.5 }, ctx), 'select', false, body, selection, ctx).session?.kind).toBe('move');
@@ -416,7 +416,7 @@ describe('session classification', () => {
     const ctx = dragContext();
     const subject = npc({ x: 8, z: 8 });
     const body = emptySector({ npcs: [subject] });
-    const handle = facingHandlePoint(subject, SOMNIO_CONSTANTS.npcRadius, subject.facing, FACING_CLEARANCE_PT * metresPerViewportPoint(ctx));
+    const handle = facingHandlePoint(subject, SOMNIO_CONSTANTS.npcRadius, subject.facing, FACING_CLEARANCE_PT * metersPerViewportPoint(ctx));
     const begun = beginSession(viewportPoint(handle, ctx), 'select', false, body, [{ kind: 'npc', id: 'libus' }], ctx);
     expect(begun.session).toEqual({ kind: 'rotate', selection: { kind: 'npc', id: 'libus' } });
   });
@@ -660,8 +660,8 @@ describe('preview against the commit', () => {
 });
 
 describe('painting a mark', () => {
-  /** A side an odd number of millimetres long halves to half a millimetre, where the widest stroke's point bound would collapse between two millimetres. */
-  it('commits a stroke at the widest radius on a sector an odd number of millimetres across', () => {
+  /** A side an odd number of millimeters long halves to half a millimeter, where the widest stroke's point bound would collapse between two millimeters. */
+  it('commits a stroke at the widest radius on a sector an odd number of millimeters across', () => {
     const body = emptySector({ size: { width: 5.289, depth: 8 } });
     paintMark({ kind: 'stroke', radius: 10, points: [{ x: 2, z: 3 }] }, body, { materialId: 'dirt-path', radius: 10 });
     expect(new EditorDocument().commit('Paint ground', body)).toEqual({ accepted: true });

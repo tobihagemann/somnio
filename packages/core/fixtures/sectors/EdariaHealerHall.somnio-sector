@@ -34,7 +34,7 @@
           }
         },
         {
-          "text": "Mend them before they fall. Drawing back costs you far more.",
+          "text": "Mend them before they fall. Drawing Back costs you far more.",
           "when": {
             "role": "own"
           }

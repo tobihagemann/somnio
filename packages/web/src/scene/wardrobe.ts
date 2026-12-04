@@ -4,7 +4,7 @@
  * many pieces it wears. Each
  * of the body's region meshes and each worn piece is prepared on its own (`preparePiece`): moved into
  * the body's bind space, its joints mapped to the body's by name, its materials folded into a texture layer
- * and a vertex colour. The prepared parts are then joined (`bakeOutfit`). Every base-colour image
+ * and a vertex color. The prepared parts are then joined (`bakeOutfit`). Every base-color image
  * lives in one texture array (`WardrobeTextures`), which the shared `WardrobeMaterial` samples by
  * each vertex's layer. Copying an image into its layer, preparing a piece, and joining an outfit are
  * separate calls, so a caller can spread them over frames.
@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 
 /**
- * How many base-colour images the texture array holds: one per key (`keyOf`) across the four bodies
+ * How many base-color images the texture array holds: one per key (`keyOf`) across the four bodies
  * and every worn piece of the registry's wardrobe, neutral and role-line.
  * It is counted from the texture and image names in each of those models' glTF JSON, as three's
  * loader names a texture. Two images with identical bytes under two names take two layers.
@@ -39,7 +39,7 @@ export const BAKED_OUTFIT = 'somnio-baked-outfit';
 export const WARDROBE_STEP_MS = { copy: 1.5, prepare: 1.84, join: 4.66 } as const;
 
 /**
- * The texture array every dressed body samples, a layer per base-colour image. A texture is keyed by
+ * The texture array every dressed body samples, a layer per base-color image. A texture is keyed by
  * its name, which names one image across every model of the pack, so a second piece using it shares
  * its layer. A nameless texture is keyed by itself. Layers are never freed. A worn piece is never
  * drawn itself, so the images of its maps are let go of once their layer holds them (`adopt`).
@@ -82,7 +82,7 @@ export class WardrobeTextures {
     });
   }
 
-  /** The base-colour maps of `mesh`'s materials that have no layer yet and have not missed one, each one `place` to copy. */
+  /** The base-color maps of `mesh`'s materials that have no layer yet and have not missed one, each one `place` to copy. */
   unplaced(mesh: THREE.Mesh): THREE.Texture[] {
     const maps = materialsOf(mesh).flatMap((material) => (material.map ? [material.map] : []));
     return [...new Set(maps)].filter((texture) => !this.layers.has(keyOf(texture)) && !this.missed.has(keyOf(texture)));
@@ -129,8 +129,8 @@ function letGo(map: THREE.Texture): void {
 }
 
 /**
- * The one material every baked body draws with: its colour is the vertex colour times its layer of
- * the texture array at the vertex's uv, or the vertex colour alone where the layer is negative. Every
+ * The one material every baked body draws with: its color is the vertex color times its layer of
+ * the texture array at the vertex's uv, or the vertex color alone where the layer is negative. Every
  * published wardrobe material is matte and double-sided, so this one is too.
  */
 export class WardrobeMaterial extends THREE.MeshStandardMaterial {
@@ -177,7 +177,7 @@ const preparedPieces = new WeakMap<WardrobeTextures, WeakMap<THREE.BufferGeometr
  * `mesh`, a region of the body or a worn piece, prepared to join a bake bound to `body`'s skeleton
  * and bind matrix: the morph target named `hairFit` added first where the mesh carries it, then its
  * vertices moved from its own bind space into the body's, its joints mapped to the body's by name,
- * each material group's layer and base colour (times any vertex colour) set on its vertices, and zero
+ * each material group's layer and base color (times any vertex color) set on its vertices, and zero
  * uvs where it has none. `undefined` when one of its textures finds no layer or one of its joints is
  * not the body's. Cached per body model, geometry, and hair fit, so clones of a model share one.
  */
@@ -327,9 +327,9 @@ export function bakeOutfit(parts: readonly PreparedPiece[]): THREE.BufferGeometr
 
 const WHITE = new THREE.Color(1, 1, 1);
 
-type BaseColourMaterial = THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color };
+type BaseColorMaterial = THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color };
 
-function materialsOf(mesh: THREE.Mesh): BaseColourMaterial[] {
+function materialsOf(mesh: THREE.Mesh): BaseColorMaterial[] {
   return [mesh.material].flat();
 }
 

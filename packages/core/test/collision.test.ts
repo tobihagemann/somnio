@@ -108,13 +108,13 @@ describe('a clear strip', () => {
 describe('the world edge', () => {
   const lone = field();
 
-  it('blocks at a sector edge with no neighbour', () => {
+  it('blocks at a sector edge with no neighbor', () => {
     expect(isClear(lone, { x: 19.71, z: 10 }, RADIUS)).toBe(false);
     expect(isClear(lone, { x: 19.7, z: 10 }, RADIUS)).toBe(true);
     expect(isClear(lone, { x: 20.5, z: 10 }, RADIUS)).toBe(false);
   });
 
-  it('opens the stretch of an edge a neighbour shares and keeps the rest closed', () => {
+  it('opens the stretch of an edge a neighbor shares and keeps the rest closed', () => {
     const collision = buildSpaceCollision(
       { id: 'outdoors', sectors: [outdoorSector('West', { x: 0, z: 0 }), outdoorSector('East', { x: 20, z: 5 })] },
       TEST_REGISTRY,
@@ -128,7 +128,7 @@ describe('the world edge', () => {
   });
 
   it('treats origins that miss each other by a rounding error as one edge', () => {
-    // 5.12 + 30.72 is 35.839999999999996, a hair short of the neighbour's origin.
+    // 5.12 + 30.72 is 35.839999999999996, a hair short of the neighbor's origin.
     const collision = buildSpaceCollision(
       { id: 'outdoors', sectors: [outdoorSector('West', { x: 5.12, z: 0 }, { size: { width: 30.72, depth: 20 } }), outdoorSector('East', { x: 35.84, z: 0 })] },
       TEST_REGISTRY,
@@ -358,12 +358,12 @@ describe('the slide', () => {
 
     /**
      * Each face runs west to east with a joint at `joint`, and the body slides north-east along it
-     * from its south side. Pieces that should meet miss by a rounding error, as decimal metres do,
+     * from its south side. Pieces that should meet miss by a rounding error, as decimal meters do,
      * or by up to `EDGE_TOLERANCE`.
      */
     it.each<[string, SpaceCollision, Point, number]>([
       ['blockers', field([], [blocker('west', 1.03, 9, 8.87, 1), blocker('east', 9.9, 9, 10, 1)]), { x: 8.9, z: 10.3 }, 9.9],
-      ['blockers a millimetre apart', field([], [blocker('west', 1, 9, 8.9990005, 1), blocker('east', 10, 9, 9, 1)]), { x: 9, z: 10.3 }, 10],
+      ['blockers a millimeter apart', field([], [blocker('west', 1, 9, 8.9990005, 1), blocker('east', 10, 9, 9, 1)]), { x: 9, z: 10.3 }, 10],
       ['unturned models', field([placement('box-1', 'box', 9, 10), placement('box-2', 'box', 11, 10)]), { x: 9, z: 10.8 }, 10],
       [
         'sectors',
@@ -561,7 +561,7 @@ describe('the slide', () => {
 
   /**
    * Walks over the committed world as the predictor takes them, each call one `MOVE_SUBSTEP` step, from
-   * within half a metre of something solid so most of them meet it. A result the move rule
+   * within half a meter of something solid so most of them meet it. A result the move rule
    * refused from where the call began would be corrected by the server.
    */
   it('takes every step legal, no longer and never back, and moves wherever a full or axis step could', () => {
@@ -604,7 +604,7 @@ describe('the slide', () => {
 });
 
 describe('gaps narrower than the body', () => {
-  /** Two walls on the line x 9..10 leaving an opening of `gap` metres centred on z = 10. */
+  /** Two walls on the line x 9..10 leaving an opening of `gap` meters centered on z = 10. */
   function gapped(gap: number): SpaceCollision {
     return field([], [blocker('north', 9, 0, 1, 10 - gap / 2), blocker('south', 9, 10 + gap / 2, 1, 10 - gap / 2)]);
   }
@@ -652,9 +652,9 @@ describe('bodies', () => {
     expect(resolveMove(collision, { x: 9.8, z: 10 }, { x: 10, z: 10 }, RADIUS, [], [peer]).position).toEqual({ x: 9.8, z: 10 });
   });
 
-  it('block a line exactly where steps a millimetre apart along it would be blocked', () => {
+  it('block a line exactly where steps a millimeter apart along it would be blocked', () => {
     const peer = { x: 10, z: 10, radius: 0.3 };
-    const byMillimetre = (from: Point, to: Point, bodies: Body[]): boolean => {
+    const byMillimeter = (from: Point, to: Point, bodies: Body[]): boolean => {
       const count = Math.ceil(distance(from, to) / 0.001);
       let previous = from;
       for (let index = 1; index <= count; index += 1) {
@@ -664,7 +664,7 @@ describe('bodies', () => {
       }
       return false;
     };
-    /** Two bodies the walker at the peer's centre overlaps, on opposite sides of it, or skewed off one line. */
+    /** Two bodies the walker at the peer's center overlaps, on opposite sides of it, or skewed off one line. */
     const pressed = [-0.08, 0.08].map((offset) => ({ x: 10 + offset, z: 10, radius: 0.3 }));
     const skewed = [
       { x: 9.94, z: 9.945, radius: 0.3 },
@@ -687,7 +687,7 @@ describe('bodies', () => {
       ['leaves a body while still heading into another', { x: 10.05, z: 10 }, { x: 12, z: 10 }, [peer, { x: 10.75, z: 10.58, radius: 0.3 }], true],
     ];
     for (const [label, from, to, bodies, blocked] of legs) {
-      expect(byMillimetre(from, to, bodies), label).toBe(blocked);
+      expect(byMillimeter(from, to, bodies), label).toBe(blocked);
       expect(bodiesBlockLine(from, to, 0.3, bodies), label).toBe(blocked);
     }
   });

@@ -13,9 +13,9 @@ afterEach(() => setLocale('en'));
 
 const CANVAS = new DOMRect(0, 0, 800, 600);
 
-/** Mira lying east of the player at (10, 10), her marker `x` metres right of the screen's middle on a screen 8 by 6 metres. */
+/** Mira lying east of the player at (10, 10), her marker `x` meters right of the screen's middle on a screen 8 by 6 meters. */
 function placed(x = 3, at = { x: 30, z: 10 }): PlacedMarkers {
-  return { halfSize: { x: 4, y: 3 }, markers: [{ name: 'Mira', at, centre: { x, y: 0 }, toward: 0 }] };
+  return { halfSize: { x: 4, y: 3 }, markers: [{ name: 'Mira', at, center: { x, y: 0 }, toward: 0 }] };
 }
 
 const shownMarkers = (markers: SensedMarkers) => [...markers.root.querySelectorAll<HTMLElement>('.hud-sensed__marker:not(.hidden)')];

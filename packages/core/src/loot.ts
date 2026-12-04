@@ -16,8 +16,8 @@ import { TRIAL_REWARDS } from './lucidity.ts';
 import type { QuestReward } from './quests.ts';
 
 /**
- * How far from a dreamer's centre a drop lies at most for them to pick it up. It is wider than the
- * nearest a path comes to a standing body's centre, so a drop under a body is picked up from where
+ * How far from a dreamer's center a drop lies at most for them to pick it up. It is wider than the
+ * nearest a path comes to a standing body's center, so a drop under a body is picked up from where
  * the path stops beside it.
  */
 export const PICKUP_REACH = 1;
@@ -43,7 +43,7 @@ export function withinPickupReach(dreamer: Point, loot: Point): boolean {
 }
 
 /**
- * How far from a dreamer's centre an item they drop is thrown: clear of their body, and within their
+ * How far from a dreamer's center an item they drop is thrown: clear of their body, and within their
  * pickup reach where they stand. It lies just inside that reach rather than on its edge, where
  * rounding in the landing's coordinates would put about half of all throws a hair beyond it.
  */
@@ -56,19 +56,19 @@ export const SCATTER_DISTANCE = { min: 1, max: 2 } as const;
 const DROP_RADIUS = 0.1;
 
 /**
- * Where an item thrown from `from` along `heading` lands: the farthest point up to `metres` out
+ * Where an item thrown from `from` along `heading` lands: the farthest point up to `meters` out
  * that the throw reaches with room to lie all the way, and that a dreamer standing at `from`
  * comes within pickup reach of by a legal step along the throw. So it never passes through a
  * wall, a collider, or a ledge, or leaves the space, and lands short on the thrower's side of
  * whatever stops it, at `from` itself when nothing past it holds.
  */
-export function throwLanding(collision: SpaceCollision, from: Point, heading: Heading, metres: number, npcs: readonly Body[]): Point {
+export function throwLanding(collision: SpaceCollision, from: Point, heading: Heading, meters: number, npcs: readonly Body[]): Point {
   const turn = headingRadians(heading);
   const along = (length: number): Point => ({ x: from.x + Math.sin(turn) * length, z: from.z + Math.cos(turn) * length });
-  const count = Math.ceil(metres / MOVE_SUBSTEP);
+  const count = Math.ceil(meters / MOVE_SUBSTEP);
   let landing = from;
   for (let index = 1; index <= count; index += 1) {
-    const length = (metres * index) / count;
+    const length = (meters * index) / count;
     const point = along(length);
     if (!isClear(collision, point, DROP_RADIUS)) break;
     if (length > PICKUP_REACH && !isLegalMove(collision, from, along(length - PICKUP_REACH), SOMNIO_CONSTANTS.playerRadius, npcs)) break;
@@ -88,8 +88,8 @@ export function scatterLandings(collision: SpaceCollision, from: Point, count: n
   const spacing = 360 / count;
   return Array.from({ length: count }, (_, index) => {
     const heading = start + (index + random() / 2) * spacing;
-    const metres = SCATTER_DISTANCE.min + random() * (SCATTER_DISTANCE.max - SCATTER_DISTANCE.min);
-    return throwLanding(collision, from, heading, metres, npcs);
+    const meters = SCATTER_DISTANCE.min + random() * (SCATTER_DISTANCE.max - SCATTER_DISTANCE.min);
+    return throwLanding(collision, from, heading, meters, npcs);
   });
 }
 
@@ -120,8 +120,8 @@ export type DropRank = keyof typeof DROP_ODDS;
 
 /**
  * The bases a drop of the tier may be: every base of that tier or a lower one but the Moonstone,
- * which only the Healer's trial gives. Lower tiers count, so a further ring still drops the armour
- * and jewellery it has no bases of its own for.
+ * which only the Healer's trial gives. Lower tiers count, so a further ring still drops the armor
+ * and jewelry it has no bases of its own for.
  */
 export function droppableBases(tier: Tier): BaseItemId[] {
   return (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => baseItem(baseId).tier <= tier && baseItem(baseId).trialOnly !== true);
@@ -136,7 +136,7 @@ function offHandNeed(baseId: BaseItemId): HandNeed | undefined {
 }
 
 /**
- * Whether a dreamer of the role can use an item of the base. A main hand, armour, and jewellery
+ * Whether a dreamer of the role can use an item of the base. A main hand, armor, and jewelry
  * serve everyone. The off hand of a role whose trial gives an off-hand item is held by that kind of item
  * (the Healer's Moonstone, the Mystic's focus), and any other role's by an off hand no kit needs,
  * so a Fighter uses no focus, a Healer neither a focus nor a shield, and a Mystic no shield. A
@@ -148,14 +148,14 @@ export function usableBy(baseId: BaseItemId, role: Role | undefined): boolean {
   return offHandNeed(baseId) === (reward === undefined ? undefined : offHandNeed(reward));
 }
 
-/** The chance that a boss's drop of armour or jewellery for a dreamer with a role, at a tier of `SET_TIERS`, is a piece of that role's set. */
+/** The chance that a boss's drop of armor or jewelry for a dreamer with a role, at a tier of `SET_TIERS`, is a piece of that role's set. */
 export const SET_PIECE_CHANCE = 0.5;
 
 /**
  * What one dreamer of the role finds after a foe of the tier and rank is driven off, rolled apart
  * from every other dreamer's: for each of the rank's rolls, by its chance, an item rolled at the
  * tier, at a rarity by the weights, of a droppable base the role can use, or by the open share of
- * any droppable base, each base as likely as any other. A boss's drop of armour or jewellery for a
+ * any droppable base, each base as likely as any other. A boss's drop of armor or jewelry for a
  * dreamer with a role, at a tier of `SET_TIERS`, is by `SET_PIECE_CHANCE` a piece of the role's set
  * instead (`setPieceItem`). `random` gives rolls in `[0, 1)`.
  */
@@ -184,7 +184,7 @@ export const QUEST_GEAR_RARITIES = { common: 0, uncommon: 70, rare: 30 } as cons
  * The item a quest's gear reward gives a dreamer of the role: one rolled at the tier, of a droppable
  * base the role can use, at the reward's `gearRarity` when given, else by `QUEST_GEAR_RARITIES`. A
  * `setPiece` reward to a dreamer with a role, at a tier of `SET_TIERS`, is a piece of the role's set
- * instead, of a droppable armour or jewellery base (`setPieceItem`). `random` gives rolls in `[0, 1)`.
+ * instead, of a droppable armor or jewelry base (`setPieceItem`). `random` gives rolls in `[0, 1)`.
  */
 export function rollQuestGear(tier: Tier, role: Role | undefined, random: () => number, reward: Pick<QuestReward, 'gearRarity' | 'setPiece'> = {}): Item {
   if (reward.setPiece === true && role !== undefined && isSetTier(tier)) {

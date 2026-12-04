@@ -90,7 +90,7 @@ export function samePlacement(one: Pick<SeatRef, 'sector' | 'placementId'>, othe
  * clear, in placement order and each placement's places in order. Entries and turns are judged
  * against the sector's own static world (its colliders, blockers, ledges, and edges) as though the
  * sector were a space alone. So the server, which holds the whole space, and a client, which holds
- * some of its neighbours, find the same ones. An entry counts where a body is clear, and a turn where
+ * some of its neighbors, find the same ones. An entry counts where a body is clear, and a turn where
  * the sitter's legs have room past the seat's own footprint.
  */
 export function placedSeats(sector: SectorView, registry: ModelRegistry): PlacedSeat[] {
@@ -235,7 +235,7 @@ export function floorSitTurns(collision: SpaceCollision, at: Point, facing: Head
 /**
  * Whether the strip `LEGS` describes, ahead of hips at `hips` facing `facing`, is clear of the static
  * world (`isStripClear`) from `from` on: where the seat's own footprint ends that way, 0 on the
- * floor. Its first circle is centred at least its radius past `from`, so the seat's own collider
+ * floor. Its first circle is centered at least its radius past `from`, so the seat's own collider
  * never blocks it.
  */
 function legRoom(collision: SpaceCollision, hips: Point, facing: Heading, from: number): boolean {

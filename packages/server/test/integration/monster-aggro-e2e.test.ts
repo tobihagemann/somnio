@@ -4,7 +4,7 @@ import {
   SOMNIO_CONSTANTS,
   buildSpaceCollision,
   distance,
-  gaitMetresPerSecond,
+  gaitMetersPerSecond,
   headingFromVector,
   isLegalMove,
   monsterKind,
@@ -48,7 +48,7 @@ async function northWood() {
   return { clock, space, monster: { id: monster.id, x: monster.x, z: monster.z } };
 }
 
-/** The point `away` metres from `from` at compass step `step` of 16. */
+/** The point `away` meters from `from` at compass step `step` of 16. */
 function toward(from: Point, step: number, away: number): Point {
   const angle = (step * Math.PI) / 8;
   return { x: from.x + away * Math.sin(angle), z: from.z + away * Math.cos(angle) };
@@ -59,7 +59,7 @@ function clearLine(space: SpaceActor, from: Point, to: Point): boolean {
   return space.canStand(to) && isLegalMove(collision, from, to, WOLF.radius, []);
 }
 
-/** A point `away` metres from the monster that a player can stand on with a clear line between the two, searched from compass step `first`. */
+/** A point `away` meters from the monster that a player can stand on with a clear line between the two, searched from compass step `first`. */
 function clearLineFrom(space: SpaceActor, monster: Point, away: number, first = 0): Point {
   for (let step = first; step < first + 16; step += 1) {
     const candidate = toward(monster, step, away);
@@ -71,7 +71,7 @@ function clearLineFrom(space: SpaceActor, monster: Point, away: number, first = 
 /** The first compass step along which a player can lead the monster straight out past its leash, every point of the way clear. */
 function leashLine(space: SpaceActor, monster: Point): number {
   for (let step = 0; step < 16; step += 1) {
-    const far = toward(monster, step, WOLF.leashMetres + 2);
+    const far = toward(monster, step, WOLF.leashMeters + 2);
     if (clearLine(space, monster, far) && rectContains(GROUND, far) === false) return step;
   }
   throw new Error('no clear line out of the North Wood');
@@ -109,7 +109,7 @@ describe('monster aggro end to end', () => {
     for (let index = 1; index < distances.length; index += 1) {
       expect(distances[index]).toBeLessThan(distances[index - 1]!);
     }
-    expect(distances.at(-1)!).toBeCloseTo(3 - 7 * 0.05 * WOLF.chaseMetresPerSecond, 9);
+    expect(distances.at(-1)!).toBeCloseTo(3 - 7 * 0.05 * WOLF.chaseMetersPerSecond, 9);
   });
 
   it('targets the nearest of multiple players in the aggro radius', async () => {
@@ -139,21 +139,21 @@ describe('monster aggro end to end', () => {
       space.flushMoves();
     };
     // She jogs straight out, slower than it runs, so it closes on her and follows at her pace.
-    const pace = 0.05 * gaitMetresPerSecond('jog');
-    expect(pace).toBeLessThan(0.05 * WOLF.chaseMetresPerSecond);
-    for (let away = 3 + pace; away <= WOLF.leashMetres + 2; away += pace) {
+    const pace = 0.05 * gaitMetersPerSecond('jog');
+    expect(pace).toBeLessThan(0.05 * WOLF.chaseMetersPerSecond);
+    for (let away = 3 + pace; away <= WOLF.leashMeters + 2; away += pace) {
       space.handleMove({ ...toward(monster, step, away), facing: step * 22.5, gait: 'jog', placementRevision: 0 }, leader.entityId);
       tick();
     }
     // Home lies no farther than its leash and a stride, which it runs back over, with a second to spare.
-    const homeTicks = Math.ceil((WOLF.leashMetres + 0.05 * WOLF.chaseMetresPerSecond) / (0.05 * WOLF.chaseMetresPerSecond)) + 20;
+    const homeTicks = Math.ceil((WOLF.leashMeters + 0.05 * WOLF.chaseMetersPerSecond) / (0.05 * WOLF.chaseMetersPerSecond)) + 20;
     for (let pass = 0; pass < 10 + homeTicks; pass += 1) tick();
     const moves = entityMoves(await collectMessages(leader.outbox)).filter((move) => move.id === monster.id);
     expect(moves.some((move) => !rectContains(GROUND, move))).toBe(true);
     const aways = moves.map((move) => distance(move, monster));
     const farthest = Math.max(...aways);
-    expect(farthest).toBeGreaterThan(WOLF.leashMetres);
-    expect(farthest).toBeLessThanOrEqual(WOLF.leashMetres + 0.05 * WOLF.chaseMetresPerSecond);
+    expect(farthest).toBeGreaterThan(WOLF.leashMeters);
+    expect(farthest).toBeLessThanOrEqual(WOLF.leashMeters + 0.05 * WOLF.chaseMetersPerSecond);
     expect(aways.slice(aways.indexOf(farthest)).some((away) => away < 0.01)).toBe(true);
   });
 });

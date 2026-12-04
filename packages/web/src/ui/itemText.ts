@@ -32,13 +32,13 @@ const STAT_LINES: Record<StatId, (value: string) => string> = {
   healthMax: (value) => t('+%@ Health', value),
   balanceMax: (value) => t('+%@ Balance', value),
   spiritMax: (value) => t('+%@ Spirit', value),
-  damage: (value) => t('+%@ damage', value),
+  damage: (value) => t('+%@ Damage', value),
   guard: (value) => t('+%@ Guard', value),
-  swingSpeed: (value) => t('+%@%% swing speed', value),
-  balanceRecovery: (value) => t('+%@%% Balance recovery', value),
-  spiritRecovery: (value) => t('+%@%% Spirit recovery', value),
-  mendDepth: (value) => t('+%@ health a mend', value),
-  wardStrength: (value) => t('+%@%% ward strength', value),
+  swingSpeed: (value) => t('+%@%% Swing Speed', value),
+  balanceRecovery: (value) => t('+%@%% Balance Recovery', value),
+  spiritRecovery: (value) => t('+%@%% Spirit Recovery', value),
+  mendDepth: (value) => t('+%@ Health a Mend', value),
+  wardStrength: (value) => t('+%@%% Ward Strength', value),
 };
 
 export function rarityName(rarity: Rarity): string {
@@ -116,7 +116,7 @@ export function itemSetLines(item: Item, reader: ItemReader): TipSetLine[] {
 }
 
 /**
- * What an item's tip says: its icon, its name in its rarity's colour, its rarity and slot, what it
+ * What an item's tip says: its icon, its name in its rarity's color, its rarity and slot, what it
  * does, what the shopkeeper pays for it if he buys it, and anything after that. A set piece also
  * says who alone can wear it, in red for a reader who cannot, and its set (`itemSetLines`).
  */

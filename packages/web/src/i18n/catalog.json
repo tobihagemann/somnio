@@ -423,16 +423,16 @@
     "en": "+%@ Spirit",
     "de": "+%@ Willenskraft"
   },
-  "+%@ damage": {
-    "en": "+%@ damage",
+  "+%@ Damage": {
+    "en": "+%@ Damage",
     "de": "+%@ Schaden"
   },
   "+%@ gear": {
     "en": "+%@ gear",
     "de": "+%@ Ausrüstung"
   },
-  "+%@ health a mend": {
-    "en": "+%@ health a mend",
+  "+%@ Health a Mend": {
+    "en": "+%@ Health a Mend",
     "de": "+%@ Gesundheit pro Heilung"
   },
   "+%@ more": {
@@ -443,20 +443,20 @@
     "en": "+%@ ranks",
     "de": "+%@ Ränge"
   },
-  "+%@%% Balance recovery": {
-    "en": "+%@%% Balance recovery",
+  "+%@%% Balance Recovery": {
+    "en": "+%@%% Balance Recovery",
     "de": "+%@ %% Erholung des Gleichgewichts"
   },
-  "+%@%% Spirit recovery": {
-    "en": "+%@%% Spirit recovery",
+  "+%@%% Spirit Recovery": {
+    "en": "+%@%% Spirit Recovery",
     "de": "+%@ %% Erholung der Willenskraft"
   },
-  "+%@%% swing speed": {
-    "en": "+%@%% swing speed",
+  "+%@%% Swing Speed": {
+    "en": "+%@%% Swing Speed",
     "de": "+%@ %% Angriffstempo"
   },
-  "+%@%% ward strength": {
-    "en": "+%@%% ward strength",
+  "+%@%% Ward Strength": {
+    "en": "+%@%% Ward Strength",
     "de": "+%@ %% Stärke des Schutzzaubers"
   },
   "...with no Balance left": {
@@ -651,8 +651,8 @@
     "en": "Challenged",
     "de": "Herausgefordert"
   },
-  "Channelling %@": {
-    "en": "Channelling %@",
+  "Channeling %@": {
+    "en": "Channeling %@",
     "de": "Wirkt %@"
   },
   "Character": {
@@ -719,8 +719,8 @@
     "en": "Damage a swing",
     "de": "Schaden pro Schlag"
   },
-  "Defence": {
-    "en": "Defence",
+  "Defense": {
+    "en": "Defense",
     "de": "Abwehr"
   },
   "Delete": {
@@ -1199,8 +1199,8 @@
     "en": "Not while a quest forbids striking",
     "de": "Nicht, solange eine Quest das Zuschlagen verbietet"
   },
-  "Not while channelling": {
-    "en": "Not while channelling",
+  "Not while channeling": {
+    "en": "Not while channeling",
     "de": "Nicht, während du wirkst"
   },
   "Not while dragging": {
@@ -1223,8 +1223,8 @@
     "en": "Off hand",
     "de": "Nebenhand"
   },
-  "Offence": {
-    "en": "Offence",
+  "Offense": {
+    "en": "Offense",
     "de": "Angriff"
   },
   "Only Fighters can wear this.": {

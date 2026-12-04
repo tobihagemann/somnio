@@ -107,7 +107,7 @@ it('a dreamer who left fallen joins fallen, and cannot move', async () => {
   await pollUntil(() => Promise.resolve(server.server.worldRouter.loggedInPlayerCount() === 0 ? true : undefined));
 });
 
-it('a Mystic joins as stored, with the spirit their Spirit deepening gives and the fallen they sense, and leaves as they joined', async () => {
+it('a Mystic joins as stored, with the spirit their Spirit Deepening gives and the fallen they sense, and leaves as they joined', async () => {
   const lucidity: Lucidity = {
     role: 'mystic',
     ranks: [

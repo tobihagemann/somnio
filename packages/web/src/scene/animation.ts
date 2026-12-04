@@ -8,7 +8,7 @@ export type AnimationPose = 'idle' | 'sneaking' | 'walking' | 'running' | 'backp
  * Movement clip per gait and travel direction.
  *
  * For players the walk gait reads as sneaking and the run gait as running, but only when moving
- * forward. Backpedalling and strafing collapse to their single directional clip regardless of
+ * forward. Backpedaling and strafing collapse to their single directional clip regardless of
  * gait, because no tier-specific variants exist. NPCs amble on the plain walk clip whatever
  * their gait — the librarian must not skulk through its own room — and monsters run on the run
  * gait and walk on any other, so `direction` is ignored for both.
@@ -179,7 +179,7 @@ export function turnsOver(from: Pose, to: Pose): boolean {
 export const SEATED_CLIP = { hipsBehind: 0.1715, contactHeight: 0.1562 } as const;
 
 /**
- * How far a lying body is lifted, in metres, so no part of it passes under the floor: the depth of its
+ * How far a lying body is lifted, in meters, so no part of it passes under the floor: the depth of its
  * lowest skinned vertex, the face, at `Lie_Down`'s last frame and through the whole of `Lie_Idle`,
  * sampled every 1/240 s on the published bodies at `CHARACTER_SCALE` and the people's scale.
  */
@@ -195,7 +195,7 @@ export const FALL_TRAVEL = [0.1, 0.7] as const;
 export const FALL_LANDS = 0.66;
 
 /**
- * Where a posed body lies across the floor, in metres from its root, turned with the body: within
+ * Where a posed body lies across the floor, in meters from its root, turned with the body: within
  * `radius` of an axis along its facing, from `behind` behind the root to `ahead` in front of it (a
  * negative `ahead` ending behind it), `aside` to its left.
  */
@@ -288,9 +288,9 @@ export const BODY_TURN_SECONDS = 0.5;
 
 /**
  * How a swap is drawn: the swapper reaches out, and `reachSeconds` later both side-step on
- * `strafeClip` at `strafeSpeed` of its pace, each along a half circle at `metresPerSecond`.
+ * `strafeClip` at `strafeSpeed` of its pace, each along a half circle at `metersPerSecond`.
  */
-export const SWAP_DRAW = { reachSeconds: 0.45, strafeClip: 'strafeLeft', strafeSpeed: 0.5, metresPerSecond: 1 } as const;
+export const SWAP_DRAW = { reachSeconds: 0.45, strafeClip: 'strafeLeft', strafeSpeed: 0.5, metersPerSecond: 1 } as const;
 
 /**
  * Seconds into the shove at which its thrust meets the dreamer pushed, who flinches there and slides

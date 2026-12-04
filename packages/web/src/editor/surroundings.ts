@@ -1,4 +1,4 @@
-import { OUTDOOR_SPACE_ID, WorldError, buildSpaceCollision, buildWorld, neighbourSectors, rectsOverlap, sectorRect } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, WorldError, buildSpaceCollision, buildWorld, neighborSectors, rectsOverlap, sectorRect } from '@somnio/core';
 import type { ModelRegistry, Sector, WorldIssue } from '@somnio/core';
 
 /**
@@ -6,12 +6,12 @@ import type { ModelRegistry, Sector, WorldIssue } from '@somnio/core';
  * server would report about it at boot.
  */
 
-/** The other outdoor sectors whose ground touches an outdoor document's. One that overlaps it is a mistake to report, not a neighbour to draw. */
-export function neighbours(document: Sector, others: readonly Sector[]): Sector[] {
+/** The other outdoor sectors whose ground touches an outdoor document's. One that overlaps it is a mistake to report, not a neighbor to draw. */
+export function neighbors(document: Sector, others: readonly Sector[]): Sector[] {
   if (document.kind !== 'outdoor') return [];
   const outdoor = others.filter((other) => other.kind === 'outdoor' && other.name !== document.name);
-  return neighbourSectors({ id: OUTDOOR_SPACE_ID, sectors: [document, ...outdoor] }, document.name).filter(
-    (neighbour) => !rectsOverlap(sectorRect(neighbour), sectorRect(document)),
+  return neighborSectors({ id: OUTDOOR_SPACE_ID, sectors: [document, ...outdoor] }, document.name).filter(
+    (neighbor) => !rectsOverlap(sectorRect(neighbor), sectorRect(document)),
   );
 }
 
@@ -40,7 +40,7 @@ export function documentIssues(document: Sector, others: readonly Sector[], regi
     if (!(error instanceof WorldError)) throw error;
     return {
       error: error.message,
-      records: own(buildSpaceCollision({ id: document.name, sectors: [document, ...neighbours(document, others)] }, registry).issues),
+      records: own(buildSpaceCollision({ id: document.name, sectors: [document, ...neighbors(document, others)] }, registry).issues),
     };
   }
 }

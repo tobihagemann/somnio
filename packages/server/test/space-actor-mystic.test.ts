@@ -34,16 +34,16 @@ import {
 import { collectMessages, entities } from './support/frames.ts';
 import { attachPlayer, makeMonsterSpawn, makeNPC } from './support/sectorFactory.ts';
 
-/** A Mystic who has learned every ability and Sense the fallen at rank 1. */
+/** A Mystic who has learned every ability and Sense the Fallen at rank 1. */
 const MYSTIC: Partial<Character> = {
   lucidity: lucidity('mystic', { ward: 1, weaken: 1, bind: 1, 'dream-bolt': 1, veil: 1, 'sense-the-fallen': 1 }),
 };
 /** A Ghost's strike interval, in steps of 50 ms. */
 const STRIKE_STEPS = monsterKind('ghost').strikeSeconds * 20;
-/** Dream-bolt's reach: the Ghost's radius and the dreamer's, and its range beyond contact. */
+/** Dream-Bolt's reach: the Ghost's radius and the dreamer's, and its range beyond contact. */
 const BOLT_REACH = monsterKind('ghost').radius + SOMNIO_CONSTANTS.playerRadius + ability('dream-bolt').range;
-/** The steps of 50 ms a bolt flies to a nightmare `metres` off before its harm lands. */
-const flightSteps = (metres: number): number => Math.ceil(boltFlightSeconds(metres) * 20);
+/** The steps of 50 ms a bolt flies to a nightmare `meters` off before its harm lands. */
+const flightSteps = (meters: number): number => Math.ceil(boltFlightSeconds(meters) * 20);
 
 /** Where and how a dreamer who joins now is shown the Ghost. */
 async function ghostNow(space: SpaceActor): Promise<Point & { facing: number; condition: Condition }> {
@@ -370,7 +370,7 @@ describe('Bind', () => {
   });
 });
 
-describe('Dream-bolt', () => {
+describe('Dream-Bolt', () => {
   it('harms the nightmare from as far as its range beyond contact, whatever the Mystic holds, and no further', async () => {
     const { space, steps } = arena({}, { ground: 9 });
     const near = attachPlayer(space, { x: 10, z: 10 + BOLT_REACH - 0.05 }, 'near', { character: MYSTIC, inventory: wearing(CUDGEL, WAND) });
@@ -600,7 +600,7 @@ describe('Veil', () => {
   });
 });
 
-describe('Sense the fallen', () => {
+describe('Sense the Fallen', () => {
   it('shows a Mystic who senses where each fallen dreamer lies: at once on joining, and again on a fall and a going', async () => {
     const { space, steps } = arena();
     const alice = attachPlayer(space, { x: 2, z: 2 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });

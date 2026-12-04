@@ -1,9 +1,9 @@
 /**
  * The drops lying on the ground for the player, as Diablo draws them: the item's own model lying
- * where it fell, turned by a yaw of its own so neighbouring drops do not line up, and its name under
- * it on screen in its rarity's colour, through the world, since nothing has to be pressed to read it.
+ * where it fell, turned by a yaw of its own so neighboring drops do not line up, and its name under
+ * it on screen in its rarity's color, through the world, since nothing has to be pressed to read it.
  * The name stands clear of the model, and below the feet of a body standing on the drop, so a press
- * on it reaches a drop under a body. A rare or an epic drop raises a beam of light in its colour, and an
+ * on it reaches a drop under a body. A rare or an epic drop raises a beam of light in its color, and an
  * uncommon, a rare, or an epic one glows on the ground under its model. A trophy lies as its kind's model the same way. A
  * drop draws its name alone while its model is not loaded, and for good when it has none.
  *
@@ -19,11 +19,11 @@
  * The markers come from a pool of fixed size, which draws the drops nearest the player. A drop lies
  * as long as the server says, so with more lying than the pool holds, those further off wait
  * without a marker. The pool is chosen again as a drop comes or goes, and on any frame a waiting
- * drop lies nearer than a drawn one by more than `RECHOOSE_MARGIN_METRES`, so a drop that comes
+ * drop lies nearer than a drawn one by more than `RECHOOSE_MARGIN_METERS`, so a drop that comes
  * near, or one waiting when a far drop in the air lands, takes the marker of one now among the
  * furthest. A drop in the air keeps its marker until it lands, and one drawn from waiting lies
  * there without a flight. Every name draws with a clone of one material, every beam with one of two
- * materials, and every glow with one of three, which differ only in colour, so each program compiles
+ * materials, and every glow with one of three, which differ only in color, so each program compiles
  * once, in the scene's prewarm, and none adds a light. A flight moves the model alone, so it compiles nothing.
  *
  * A drop picked up goes at once. Any other that goes fades out where it lay over
@@ -56,14 +56,14 @@ export const LOOT_MARKER_POOL_SIZE = 16;
  * How much nearer the player a waiting drop must lie than a drawn one for the pool to choose again,
  * so two drops about as far do not trade the marker back and forth as the player shifts.
  */
-const RECHOOSE_MARGIN_METRES = 0.25;
+const RECHOOSE_MARGIN_METERS = 0.25;
 
-/** Each rarity's colour, in the name, the glow, and the beam, and on the HUD wherever an item is named: common white, uncommon green, rare blue, epic purple. */
+/** Each rarity's color, in the name, the glow, and the beam, and on the HUD wherever an item is named: common white, uncommon green, rare blue, epic purple. */
 export const RARITY_COLORS: Readonly<Record<Rarity, number>> = { common: 0xf2efe8, uncommon: 0x7aea4b, rare: 0x4998fe, epic: 0xd06fed };
 
 /** How far round a drop's model, as it lies, a mouse press still lands on it. */
-const LOOT_PICK_METRES = 0.1;
-/** How far under its model on screen the top edge of a drop's name stands, in metres: past where a mouse press lands on the model. */
+const LOOT_PICK_METERS = 0.1;
+/** How far under its model on screen the top edge of a drop's name stands, in meters: past where a mouse press lands on the model. */
 const LOOT_LABEL_GAP = 0.12;
 const LOOT_LABEL_BACKGROUND = 'rgb(24, 22, 30)';
 /** Drawn after every plaque, and through the world, as the target's plaque is. */
@@ -96,7 +96,7 @@ export const LOOT_FADE_SECONDS = 0.5;
 /** How long a drop hops as it lands. */
 const BOUNCE_SECONDS = 0.16;
 /** How near each vertex of a ground model must come to its hand model's, moved by one transform, for the two to be one piece. */
-const SAME_PIECE_METRES = 1e-4;
+const SAME_PIECE_METERS = 1e-4;
 const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
 const IDENTITY = new THREE.Matrix4();
 
@@ -259,7 +259,7 @@ export class LootMarkers {
     for (const marker of this.markers) if (marker.loot !== undefined && marker.model === undefined) this.layModel(marker, marker.loot);
   }
 
-  /** How many times its size in metres a name is drawn, as the plaques are. */
+  /** How many times its size in meters a name is drawn, as the plaques are. */
   setOverlayScale(scale: number): void {
     this.overlayScale = scale;
     for (const marker of this.markers) marker.label.scale.setScalar(scale);
@@ -322,7 +322,7 @@ export class LootMarkers {
   }
 
   /** The drop whose model, as it lies, the ray meets nearest the camera, within `reach` round it or, by default, a mouse's reach. */
-  modelAt(ray: THREE.Ray, reach = LOOT_PICK_METRES): string | undefined {
+  modelAt(ray: THREE.Ray, reach = LOOT_PICK_METERS): string | undefined {
     let picked: string | undefined;
     let nearest = Number.POSITIVE_INFINITY;
     const hit = new THREE.Vector3();
@@ -347,7 +347,7 @@ export class LootMarkers {
   }
 
   /**
-   * Where in the world a point `gap` metres up the screen from the highest point on screen of a drop's
+   * Where in the world a point `gap` meters up the screen from the highest point on screen of a drop's
    * model stands, or from the drop's point while it has none; `undefined` for a drop not drawn.
    */
   topOf(lootId: string, gap: number): THREE.Vector3 | undefined {
@@ -371,7 +371,7 @@ export class LootMarkers {
   }
 
   /**
-   * Whether the nearest waiting drop lies nearer the player, by more than `RECHOOSE_MARGIN_METRES`,
+   * Whether the nearest waiting drop lies nearer the player, by more than `RECHOOSE_MARGIN_METERS`,
    * than the furthest drawn drop the pool could give up, one in the air being kept.
    */
   private waitingLiesNearer(): boolean {
@@ -386,7 +386,7 @@ export class LootMarkers {
       drawnIds.add(loot.lootId);
       if (flight === undefined) furthestDrawn = Math.max(furthestDrawn, away(loot));
     }
-    for (const loot of this.shown.values()) if (!drawnIds.has(loot.lootId) && away(loot) + RECHOOSE_MARGIN_METRES < furthestDrawn) return true;
+    for (const loot of this.shown.values()) if (!drawnIds.has(loot.lootId) && away(loot) + RECHOOSE_MARGIN_METERS < furthestDrawn) return true;
     return false;
   }
 
@@ -458,7 +458,7 @@ export class LootMarkers {
     marker.plate.material.map?.dispose();
     marker.plate.material.map = texture;
     marker.plate.scale.set(width, height, 1);
-    // Its top edge at the label's origin, centred under the drop.
+    // Its top edge at the label's origin, centered under the drop.
     marker.plate.position.set(0, -height / 2, 0);
     marker.root.visible = true;
   }
@@ -686,7 +686,7 @@ function laidDown(hand: THREE.Object3D, ground: THREE.Object3D): THREE.Matrix4 |
   const fromHand = frame(lying).multiply(heldFrame.invert());
   if (fromHand.determinant() <= 0) return undefined;
   const moved = new THREE.Vector3();
-  return held.every((vertex, index) => moved.copy(vertex).applyMatrix4(fromHand).distanceTo(lying[index]!) <= SAME_PIECE_METRES) ? fromHand : undefined;
+  return held.every((vertex, index) => moved.copy(vertex).applyMatrix4(fromHand).distanceTo(lying[index]!) <= SAME_PIECE_METERS) ? fromHand : undefined;
 }
 
 /** Every vertex of a model, in the order its meshes and their geometry hold them, in the model's own frame. */

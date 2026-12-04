@@ -131,7 +131,7 @@ describe('commit', () => {
       'a mark painting past the sector',
       (sector) =>
         sector.ground.marks.push({ id: 'road', materialId: 'dirt-path', opacity: 1, shape: { kind: 'stroke', radius: 1, points: [{ x: -2, z: 5 }] } }),
-      /paints more than 1\.5 metres past the sector/,
+      /paints more than 1\.5 meters past the sector/,
     ],
   ])('refuses %s with the codec reason and leaves the document and its history alone', (_name, change, reason) => {
     const document = initializedDocument();
@@ -306,7 +306,7 @@ describe('file API round trips', () => {
 });
 
 describe('preferences', () => {
-  it('quantizes to the nearest step, to the millimetre, with a free-step identity', () => {
+  it('quantizes to the nearest step, to the millimeter, with a free-step identity', () => {
     expect(quantize(1.3, 0.5)).toBe(1.5);
     expect(quantize(1.2, 0.5)).toBe(1);
     expect(quantize(0.3, 0.1)).toBe(0.3);

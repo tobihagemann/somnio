@@ -40,7 +40,7 @@ export type AbilityDeed =
   /** A timed effect, holding for its seconds at the ability's rank. */
   | { kind: 'effect'; effectId: EffectId }
   /** A leap to the recipient, as far as the ability's range, which the caster's client moves them through. */
-  | { kind: 'leap'; metresPerSecond: number }
+  | { kind: 'leap'; metersPerSecond: number }
   /** Some of a pool given back at once. */
   | { kind: 'restore'; pool: AbilityPool; amount: Scaled }
   /** Health given back at once to each standing dreamer it lands on, up to their maximum. Only the raise stands a fallen one up. */
@@ -99,15 +99,15 @@ export const ABILITIES = {
     aim: 'enemy',
     range: 3,
     hand: 'mainHand',
-    does: { kind: 'leap', metresPerSecond: 6 },
+    does: { kind: 'leap', metersPerSecond: 6 },
   },
-  /** A shout heard as far as a said line carries, centre to centre. */
+  /** A shout heard as far as a said line carries, center to center. */
   rally: {
     pool: 'balance',
     cost: 10,
     cooldownSeconds: 30,
     aim: 'area',
-    range: SPEECH.say.reachMetres - 2 * SOMNIO_CONSTANTS.playerRadius,
+    range: SPEECH.say.reachMeters - 2 * SOMNIO_CONSTANTS.playerRadius,
     among: 'dreamer',
     hand: 'mainHand',
     does: { kind: 'restore', pool: 'balance', amount: { atRank1: 20, perRank: 5 } },
@@ -131,7 +131,7 @@ export const ABILITIES = {
     hand: 'moonstone',
     does: { kind: 'effect', effectId: 'renewing' },
   },
-  /** A light as far round the Healer as five metres, centre to centre. */
+  /** A light as far round the Healer as five meters, center to center. */
   radiance: {
     pool: 'spirit',
     cost: 22,
@@ -163,7 +163,7 @@ export const ABILITIES = {
     hand: 'focus',
     does: { kind: 'harm', damage: { atRank1: 12, perRank: 3 } },
   },
-  /** A mist as far round the Mystic as five metres, centre to centre. */
+  /** A mist as far round the Mystic as five meters, center to center. */
   veil: {
     pool: 'spirit',
     cost: 25,
@@ -180,16 +180,16 @@ export type AbilityId = keyof typeof ABILITIES;
 /**
  * A bolt's flight. It leaves the hand as the cast pushes out, `releaseSeconds` after the use: the
  * 0.35 share of the pack's 0.9167 s `Ranged_Magic_Shoot` clip at which the casting hand reaches
- * furthest (`STRIKE_AT` in the web client's combat effects). It then flies at `metresPerSecond`.
+ * furthest (`STRIKE_AT` in the web client's combat effects). It then flies at `metersPerSecond`.
  */
-const BOLT_FLIGHT = { releaseSeconds: 0.32, metresPerSecond: 22 } as const;
+const BOLT_FLIGHT = { releaseSeconds: 0.32, metersPerSecond: 22 } as const;
 
 /**
- * The seconds from a bolt's use until it arrives at a nightmare `metres` off, centre to centre, as
+ * The seconds from a bolt's use until it arrives at a nightmare `meters` off, center to center, as
  * they stand at the use: when the server lands its harm, and when the client draws it arriving.
  */
-export function boltFlightSeconds(metres: number): number {
-  return BOLT_FLIGHT.releaseSeconds + metres / BOLT_FLIGHT.metresPerSecond;
+export function boltFlightSeconds(meters: number): number {
+  return BOLT_FLIGHT.releaseSeconds + meters / BOLT_FLIGHT.metersPerSecond;
 }
 
 export function isAbilityId(value: string): value is AbilityId {
@@ -216,7 +216,7 @@ export function abilityCooldownSeconds(abilityId: AbilityId, rank: number, bonus
   return abilityId === 'lunge' ? seconds * bonuses.lungeCooldown : seconds;
 }
 
-/** How long the ability channels at the rank given, or `undefined` for one that lands at once. Deep mend's is shortened by the set's `deepMendChannel`. */
+/** How long the ability channels at the rank given, or `undefined` for one that lands at once. Deep Mend's is shortened by the set's `deepMendChannel`. */
 export function abilityChannelSeconds(abilityId: AbilityId, rank: number, bonuses: SetBonuses): number | undefined {
   const seconds = scaledOr(ability(abilityId).channelSeconds, rank, undefined);
   return seconds !== undefined && abilityId === 'deep-mend' ? seconds * bonuses.deepMendChannel : seconds;
@@ -249,7 +249,7 @@ export function areaRecipients<B extends AbilityBody>(ability: Ability, caster: 
 }
 
 /**
- * Who an ability lands on, or is centred on, from the caster's one target; `undefined` when there
+ * Who an ability lands on, or is centered on, from the caster's one target; `undefined` when there
  * is nobody. An `ally` ability falls back to the caster only when the target is no dreamer: at a
  * fallen dreamer, whom only slot 1 raises, or at one out of range, it lands on nobody.
  */
@@ -279,7 +279,7 @@ export interface AbilityState<B extends AbilityBody> {
   /** When each ability's own cooldown ends; an ability left out is ready. */
   readyAt: Partial<Record<AbilityId, number>>;
   /** Whether a channel of theirs is under way, during which no other ability is used. */
-  channelling: boolean;
+  channeling: boolean;
   /** Whether they drag a body, during which no leap is used, since it would yank the body along the rope. */
   dragging: boolean;
 }
@@ -291,7 +291,7 @@ export const POOL_FIELDS = {
 } as const satisfies Record<AbilityPool, { current: keyof Energy; max: keyof Energy }>;
 
 /** The first of `abilityAllowed`'s needs a dreamer misses. */
-export type AbilityRefusal = 'fallen' | 'channelling' | 'dragging' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient';
+export type AbilityRefusal = 'fallen' | 'channeling' | 'dragging' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient';
 
 /**
  * Why the dreamer cannot use the ability now, or who it lands on: they stand, channel nothing, drag
@@ -301,7 +301,7 @@ export type AbilityRefusal = 'fallen' | 'channelling' | 'dragging' | 'untaught' 
 function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: AbilityId, target: B | undefined): AbilityRefusal | { recipient: B } {
   const used = ability(abilityId);
   if (state.caster.fallen) return 'fallen';
-  if (state.channelling) return 'channelling';
+  if (state.channeling) return 'channeling';
   if (state.dragging && used.does.kind === 'leap') return 'dragging';
   if (abilityRank(state.ranks, abilityId) < 1) return 'untaught';
   if (!handAllows(used.hand, state.hands)) return 'hand';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { THROW_ARC } from '@/scene/lootMarkers';
-import { ROPE_COLOR, ROPE_DRAWN_METRES, ROPE_NAME, ROPE_POOL_SIZE, Ropes } from '@/scene/ropes';
+import { ROPE_COLOR, ROPE_DRAWN_METERS, ROPE_NAME, ROPE_POOL_SIZE, Ropes } from '@/scene/ropes';
 import type { RopeBody } from '@/scene/ropes';
 import { MOVING_SHADOW_LAYER } from '@/scene/sunSnapshots';
 
@@ -29,9 +29,9 @@ function rings(rope: THREE.Mesh): THREE.Vector3[] {
   const positions = rope.geometry.getAttribute('position');
   const sides = 6;
   return Array.from({ length: positions.count / sides }, (_, ring) => {
-    const centre = new THREE.Vector3();
-    for (let side = 0; side < sides; side += 1) centre.add(new THREE.Vector3().fromBufferAttribute(positions, ring * sides + side));
-    return centre.divideScalar(sides);
+    const center = new THREE.Vector3();
+    for (let side = 0; side < sides; side += 1) center.add(new THREE.Vector3().fromBufferAttribute(positions, ring * sides + side));
+    return center.divideScalar(sides);
   });
 }
 
@@ -56,9 +56,9 @@ describe('a rope', () => {
     ropes.tick(0, false, (id) => bodies.get(id));
 
     const [rope] = drawn(ropes);
-    const centres = rings(rope!);
-    expectAt(centres[0]!, { x: 1.8, y: 0.8, z: 3.1 });
-    expectAt(centres.at(-1)!, { x: 3.1, y: 0.06, z: 2.8 });
+    const centers = rings(rope!);
+    expectAt(centers[0]!, { x: 1.8, y: 0.8, z: 3.1 });
+    expectAt(centers.at(-1)!, { x: 3.1, y: 0.06, z: 2.8 });
     // Each triangle's front faces the way its first vertex's normal points: out from the rope.
     const positions = rope!.geometry.getAttribute('position');
     const normals = rope!.geometry.getAttribute('normal');
@@ -68,7 +68,7 @@ describe('a rope', () => {
     expect(face.dot(new THREE.Vector3().fromBufferAttribute(normals, index.getX(0)))).toBeGreaterThan(0);
     expect(
       new THREE.Vector3()
-        .subVectors(a!, centres[0]!)
+        .subVectors(a!, centers[0]!)
         .normalize()
         .dot(new THREE.Vector3().fromBufferAttribute(normals, index.getX(0))),
     ).toBeCloseTo(1, 6);
@@ -85,11 +85,11 @@ describe('a rope', () => {
       const ropes = new Ropes();
       ropes.show('brin', 'mira');
       ropes.tick(0, false, (id) => bodies.get(id));
-      const centres = rings(drawn(ropes)[0]!);
-      return centres[(centres.length - 1) / 2]!;
+      const centers = rings(drawn(ropes)[0]!);
+      return centers[(centers.length - 1) / 2]!;
     };
 
-    expectAt(middleOf(ROPE_DRAWN_METRES), { x: ROPE_DRAWN_METRES / 2, y: 0.5, z: 0 });
+    expectAt(middleOf(ROPE_DRAWN_METERS), { x: ROPE_DRAWN_METERS / 2, y: 0.5, z: 0 });
     expectAt(middleOf(1.5), { x: 0.75, y: 0.5, z: 0 });
     const slack = middleOf(0.8);
     const slacker = middleOf(0.3);
@@ -101,7 +101,7 @@ describe('a rope', () => {
   it("thrown, draws nothing until it leaves the hand, then flies its end out to the wrist along a drop throw's arc and hangs whole once there", () => {
     const bodies = new Map([
       ['mira', body({ x: 0, y: 0, z: 0 }, { handslotr: { x: 0, y: 0.5, z: 0 } })],
-      ['brin', body({ x: ROPE_DRAWN_METRES, y: 0, z: 0 }, { wristl: { x: 0, y: 0.5, z: 0 } })],
+      ['brin', body({ x: ROPE_DRAWN_METERS, y: 0, z: 0 }, { wristl: { x: 0, y: 0.5, z: 0 } })],
     ]);
     const ropes = new Ropes();
     ropes.show('brin', 'mira', 2);
@@ -111,10 +111,10 @@ describe('a rope', () => {
     ropes.tick(2 + THROW_ARC.seconds / 2, false, (id) => bodies.get(id));
     const flying = rings(drawn(ropes)[0]!);
     expectAt(flying[0]!, { x: 0, y: 0.5, z: 0 });
-    expectAt(flying.at(-1)!, { x: ROPE_DRAWN_METRES / 2, y: 0.5 + THROW_ARC.rise, z: 0 });
+    expectAt(flying.at(-1)!, { x: ROPE_DRAWN_METERS / 2, y: 0.5 + THROW_ARC.rise, z: 0 });
 
     ropes.tick(2 + THROW_ARC.seconds, false, (id) => bodies.get(id));
-    expectAt(rings(drawn(ropes)[0]!).at(-1)!, { x: ROPE_DRAWN_METRES, y: 0.5, z: 0 });
+    expectAt(rings(drawn(ropes)[0]!).at(-1)!, { x: ROPE_DRAWN_METERS, y: 0.5, z: 0 });
   });
 
   it('hangs a thrown rope whole at once in a stalled tab, and never throws it again after', () => {

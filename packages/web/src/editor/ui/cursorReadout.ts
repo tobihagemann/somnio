@@ -4,7 +4,7 @@ import { selectionFootprint } from '../selection';
 import type { EditorSelection } from '../selection';
 
 /**
- * The bottom-leading status strip: X/Z track the hovered ground point in the sector's metres,
+ * The bottom-leading status strip: X/Z track the hovered ground point in the sector's meters,
  * W/D mirror the single selection's footprint (a multi-selection has no one record size, so they
  * clear), plus the sector name.
  */
@@ -35,7 +35,7 @@ export class CursorReadout {
 
   render(sectorName: string): void {
     const name = sectorName === '' ? '' : `  ${sectorName}`;
-    const metres = (value: number): string => value.toFixed(2);
-    this.text.textContent = `X: ${metres(this.x)}  Z: ${metres(this.z)}  W: ${metres(this.width)}  D: ${metres(this.depth)}${name}`;
+    const meters = (value: number): string => value.toFixed(2);
+    this.text.textContent = `X: ${meters(this.x)}  Z: ${meters(this.z)}  W: ${meters(this.width)}  D: ${meters(this.depth)}${name}`;
   }
 }

@@ -3,7 +3,7 @@ import { clamp } from '@somnio/core';
 /**
  * Where each speech bubble goes on the screen, all of them at once, so that they keep apart.
  *
- * Everything is in metres of overlay art on the screen, `x` right and `y` up from its middle. A
+ * Everything is in meters of overlay art on the screen, `x` right and `y` up from its middle. A
  * bubble whose anchor is on screen goes straight above it when that spot is free. Otherwise it keeps
  * the spot it already has while that stays free, and failing that takes the nearest free spot round
  * the anchor, leaning toward above. A bubble with nothing on screen to hang from takes the fixed spot
@@ -31,7 +31,7 @@ export interface ScreenRect {
 
 /** A head as a circle, or a doorway spot with no radius. */
 export interface ScreenDisc {
-  centre: ScreenPoint;
+  center: ScreenPoint;
   radius: number;
 }
 
@@ -44,7 +44,7 @@ export interface BubbleRequest {
   fixed: ScreenPoint | undefined;
   /** Where the voice comes from, which a pinned bubble is put toward. */
   voice: ScreenPoint;
-  /** The offset from its anchor's centre the bubble held last tick, while hung round that same anchor. */
+  /** The offset from its anchor's center the bubble held last tick, while hung round that same anchor. */
   held: ScreenPoint | undefined;
 }
 
@@ -61,7 +61,7 @@ export interface BubbleLayoutInput {
 }
 
 export interface BubblePlacement {
-  centre: ScreenPoint;
+  center: ScreenPoint;
   mode: BubbleMode;
 }
 
@@ -76,9 +76,9 @@ const SCREEN_INSET = 0.06;
 const BUBBLE_MARGIN = 0.05;
 const COVERED_MARGIN = 0.06;
 const HEAD_MARGIN = 0.04;
-/** What a spot straight below its anchor costs over one straight above, in metres of gap. */
+/** What a spot straight below its anchor costs over one straight above, in meters of gap. */
 const LEAN = 0.24;
-/** What a tail passing behind a bubble, or a bubble sitting on a tail, costs in metres of gap. */
+/** What a tail passing behind a bubble, or a bubble sitting on a tail, costs in meters of gap. */
 const TAIL_TROUBLE = 0.3;
 const TAIL_TROUBLE_MARGIN = 0.02;
 /** The furthest a pinned bubble steps back toward the player at a time, looking for a free spot. */
@@ -93,27 +93,27 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
   const placed: ScreenRect[] = [];
   const tails: { from: ScreenPoint; to: ScreenPoint }[] = [];
 
-  /** Per axis, whether the body is larger than the screen inside its inset. On such an axis its centre is held at the screen's middle. */
+  /** Per axis, whether the body is larger than the screen inside its inset. On such an axis its center is held at the screen's middle. */
   const oversized = (size: ScreenSize) => ({ x: size.width > 2 * (screen.x - SCREEN_INSET), y: size.height > 2 * (screen.y - SCREEN_INSET) });
-  /** How far from the screen's middle the body's centre may lie and keep inside the inset. */
+  /** How far from the screen's middle the body's center may lie and keep inside the inset. */
   const limitFor = (size: ScreenSize): ScreenPoint => ({ x: screen.x - SCREEN_INSET - size.width / 2, y: screen.y - SCREEN_INSET - size.height / 2 });
   /** A pinned or fixed body grown by its tail on every side, so the tail shows whole whichever way it points. */
   const withTail = (size: ScreenSize): ScreenSize => ({ width: size.width + 2 * TAIL_LENGTH, height: size.height + 2 * TAIL_LENGTH });
-  const fitted = (centre: ScreenPoint, size: ScreenSize): ScreenPoint => {
+  const fitted = (center: ScreenPoint, size: ScreenSize): ScreenPoint => {
     const over = oversized(size);
-    return { x: over.x ? 0 : centre.x, y: over.y ? 0 : centre.y };
+    return { x: over.x ? 0 : center.x, y: over.y ? 0 : center.y };
   };
-  const insideAxis = (centre: number, extent: number, half: number, over: boolean) =>
-    over ? Math.abs(centre) <= half : Math.abs(centre) + extent / 2 <= half - SCREEN_INSET;
-  const inScreen = (centre: ScreenPoint, size: ScreenSize) => {
+  const insideAxis = (center: number, extent: number, half: number, over: boolean) =>
+    over ? Math.abs(center) <= half : Math.abs(center) + extent / 2 <= half - SCREEN_INSET;
+  const inScreen = (center: ScreenPoint, size: ScreenSize) => {
     const over = oversized(size);
-    return insideAxis(centre.x, size.width, screen.x, over.x) && insideAxis(centre.y, size.height, screen.y, over.y);
+    return insideAxis(center.x, size.width, screen.x, over.x) && insideAxis(center.y, size.height, screen.y, over.y);
   };
   const clearOfCovered = (box: ScreenRect) => input.covered.every((rect) => !overlaps(box, rect, COVERED_MARGIN));
-  const free = (centre: ScreenPoint, size: ScreenSize) => {
-    const box = boxAt(centre, size);
+  const free = (center: ScreenPoint, size: ScreenSize) => {
+    const box = boxAt(center, size);
     return (
-      inScreen(centre, size) &&
+      inScreen(center, size) &&
       clearOfCovered(box) &&
       input.heads.every((head) => !touches(box, head, HEAD_MARGIN)) &&
       placed.every((other) => !overlaps(box, other, BUBBLE_MARGIN))
@@ -125,45 +125,45 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
    * first. A spot costs at least its ring's gap, so the walk ends at the first ring whose gap is more
    * than the cheapest cost found. It also ends at a ring with no spot on screen.
    */
-  const nearestSpot = (anchor: ScreenDisc, size: ScreenSize, extraCost: (centre: ScreenPoint) => number | undefined): ScreenPoint | undefined => {
-    let best: { centre: ScreenPoint; cost: number } | undefined;
+  const nearestSpot = (anchor: ScreenDisc, size: ScreenSize, extraCost: (center: ScreenPoint) => number | undefined): ScreenPoint | undefined => {
+    let best: { center: ScreenPoint; cost: number } | undefined;
     for (let gap = RIM_GAP; best === undefined || gap <= best.cost; gap += GAP_STEP) {
       let anyOnScreen = false;
       for (const offset of ringOffsets(anchor.radius + gap, size)) {
-        const raw = { x: anchor.centre.x + offset.x, y: anchor.centre.y + offset.y };
+        const raw = { x: anchor.center.x + offset.x, y: anchor.center.y + offset.y };
         if (!inScreen(raw, size)) continue;
         anyOnScreen = true;
-        const centre = fitted(raw, size);
-        const extra = extraCost(centre);
+        const center = fitted(raw, size);
+        const extra = extraCost(center);
         if (extra === undefined) continue;
-        const cost = gap + lean({ x: centre.x - anchor.centre.x, y: centre.y - anchor.centre.y }) + extra;
-        if (best === undefined || cost < best.cost) best = { centre, cost };
+        const cost = gap + lean({ x: center.x - anchor.center.x, y: center.y - anchor.center.y }) + extra;
+        if (best === undefined || cost < best.cost) best = { center, cost };
       }
       if (!anyOnScreen) break;
     }
-    return best?.centre;
+    return best?.center;
   };
 
   /** What it costs that a bubble here would pass its tail behind a bubble before it, or sit on a tail before it. */
-  const tailTrouble = (centre: ScreenPoint, size: ScreenSize, anchor: ScreenDisc): number => {
-    const box = boxAt(centre, size);
-    const tip = rimPoint(anchor, centre);
-    const behind = placed.filter((other) => crosses(centre, tip, other, TAIL_TROUBLE_MARGIN)).length;
+  const tailTrouble = (center: ScreenPoint, size: ScreenSize, anchor: ScreenDisc): number => {
+    const box = boxAt(center, size);
+    const tip = rimPoint(anchor, center);
+    const behind = placed.filter((other) => crosses(center, tip, other, TAIL_TROUBLE_MARGIN)).length;
     const under = tails.filter((tail) => crosses(tail.from, tail.to, box, TAIL_TROUBLE_MARGIN)).length;
     return (behind + under) * TAIL_TROUBLE;
   };
 
-  const anchoredCentre = (bubble: BubbleRequest, anchor: ScreenDisc): ScreenPoint => {
+  const anchoredCenter = (bubble: BubbleRequest, anchor: ScreenDisc): ScreenPoint => {
     const { size } = bubble;
-    const home = fitted({ x: anchor.centre.x, y: anchor.centre.y + anchor.radius + RIM_GAP + size.height / 2 }, size);
+    const home = fitted({ x: anchor.center.x, y: anchor.center.y + anchor.radius + RIM_GAP + size.height / 2 }, size);
     if (free(home, size)) return home;
-    const kept = bubble.held === undefined ? undefined : fitted({ x: anchor.centre.x + bubble.held.x, y: anchor.centre.y + bubble.held.y }, size);
+    const kept = bubble.held === undefined ? undefined : fitted({ x: anchor.center.x + bubble.held.x, y: anchor.center.y + bubble.held.y }, size);
     if (kept !== undefined && free(kept, size)) return kept;
-    const nearest = nearestSpot(anchor, size, (centre) => (free(centre, size) ? tailTrouble(centre, size, anchor) : undefined));
+    const nearest = nearestSpot(anchor, size, (center) => (free(center, size) ? tailTrouble(center, size, anchor) : undefined));
     if (nearest !== undefined) return nearest;
     // No free spot: it overlaps by its anchor, at the nearest spot inside the screen that no panel covers, or just inside the screen when panels cover them all.
     if (inScreen(home, size) && clearOfCovered(boxAt(home, size))) return home;
-    const uncovered = nearestSpot(anchor, size, (centre) => (clearOfCovered(boxAt(centre, size)) ? 0 : undefined));
+    const uncovered = nearestSpot(anchor, size, (center) => (clearOfCovered(boxAt(center, size)) ? 0 : undefined));
     if (uncovered !== undefined) return uncovered;
     const over = oversized(size);
     const limit = limitFor(size);
@@ -174,9 +174,9 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
    * From where the line from the player toward the voice leaves the screen's inset, stepped back
    * toward the player to the first free spot, the player's own among them. With none free, it
    * overlaps at the first spot no panel covers, or at the edge when panels cover them all. Where the
-   * bubble is larger than the screen on an axis, it is centred there.
+   * bubble is larger than the screen on an axis, it is centered there.
    */
-  const pinnedCentre = (voice: ScreenPoint, size: ScreenSize): ScreenPoint => {
+  const pinnedCenter = (voice: ScreenPoint, size: ScreenSize): ScreenPoint => {
     const from = input.player;
     let dx = voice.x - from.x;
     let dy = voice.y - from.y;
@@ -195,32 +195,32 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
     const steps = Math.ceil(length / PIN_STEP);
     for (let index = 0; index <= steps; index += 1) {
       const fraction = steps === 0 ? 0 : index / steps;
-      const centre = fitted({ x: start.x + back.x * fraction, y: start.y + back.y * fraction }, size);
-      if (free(centre, size)) return centre;
-      if (uncovered === undefined && inScreen(centre, size) && clearOfCovered(boxAt(centre, size))) uncovered = centre;
+      const center = fitted({ x: start.x + back.x * fraction, y: start.y + back.y * fraction }, size);
+      if (free(center, size)) return center;
+      if (uncovered === undefined && inScreen(center, size) && clearOfCovered(boxAt(center, size))) uncovered = center;
     }
     return uncovered ?? start;
   };
 
   const place = (bubble: BubbleRequest): BubblePlacement => {
     const anchor = bubble.anchor;
-    if (anchor !== undefined && Math.abs(anchor.centre.x) <= screen.x && Math.abs(anchor.centre.y) <= screen.y) {
-      return { centre: anchoredCentre(bubble, anchor), mode: 'anchored' };
+    if (anchor !== undefined && Math.abs(anchor.center.x) <= screen.x && Math.abs(anchor.center.y) <= screen.y) {
+      return { center: anchoredCenter(bubble, anchor), mode: 'anchored' };
     }
     const grown = withTail(bubble.size);
     const over = oversized(grown);
     const fixed = bubble.fixed;
-    if (fixed !== undefined && !over.x && !over.y && free(fixed, grown)) return { centre: fixed, mode: 'fixed' };
-    return { centre: pinnedCentre(bubble.voice, grown), mode: 'pinned' };
+    if (fixed !== undefined && !over.x && !over.y && free(fixed, grown)) return { center: fixed, mode: 'fixed' };
+    return { center: pinnedCenter(bubble.voice, grown), mode: 'pinned' };
   };
 
   return input.bubbles.map((bubble) => {
     const placement = place(bubble);
     if (placement.mode === 'anchored') {
-      placed.push(boxAt(placement.centre, bubble.size));
-      tails.push({ from: placement.centre, to: rimPoint(bubble.anchor!, placement.centre) });
+      placed.push(boxAt(placement.center, bubble.size));
+      tails.push({ from: placement.center, to: rimPoint(bubble.anchor!, placement.center) });
     } else {
-      placed.push(boxAt(placement.centre, withTail(bubble.size)));
+      placed.push(boxAt(placement.center, withTail(bubble.size)));
     }
     return placement;
   });
@@ -228,27 +228,27 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
 
 /**
  * Where a bubble's tail ends. A bubble hung round an anchor reaches the anchor's rim on the side
- * facing it, and has no tail while it covers the anchor's centre. A pinned or fixed one points a
+ * facing it, and has no tail while it covers the anchor's center. A pinned or fixed one points a
  * short tail straight out of the edge the line toward its target crosses.
  */
-export function tailTip(centre: ScreenPoint, size: ScreenSize, target: { anchor: ScreenDisc } | { toward: ScreenPoint }): ScreenPoint | undefined {
+export function tailTip(center: ScreenPoint, size: ScreenSize, target: { anchor: ScreenDisc } | { toward: ScreenPoint }): ScreenPoint | undefined {
   if ('anchor' in target) {
     const anchor = target.anchor;
-    if (Math.abs(anchor.centre.x - centre.x) < size.width / 2 && Math.abs(anchor.centre.y - centre.y) < size.height / 2) return undefined;
-    return rimPoint(anchor, centre);
+    if (Math.abs(anchor.center.x - center.x) < size.width / 2 && Math.abs(anchor.center.y - center.y) < size.height / 2) return undefined;
+    return rimPoint(anchor, center);
   }
-  const dx = target.toward.x - centre.x;
-  const dy = target.toward.y - centre.y;
+  const dx = target.toward.x - center.x;
+  const dy = target.toward.y - center.y;
   if (dx === 0 && dy === 0) return undefined;
   const half = { x: size.width / 2, y: size.height / 2 };
   if (Math.abs(dx) * half.y >= Math.abs(dy) * half.x) {
-    return { x: centre.x + Math.sign(dx) * (half.x + TAIL_LENGTH), y: centre.y + (dy * half.x) / Math.abs(dx) };
+    return { x: center.x + Math.sign(dx) * (half.x + TAIL_LENGTH), y: center.y + (dy * half.x) / Math.abs(dx) };
   }
-  return { x: centre.x + (dx * half.y) / Math.abs(dy), y: centre.y + Math.sign(dy) * (half.y + TAIL_LENGTH) };
+  return { x: center.x + (dx * half.y) / Math.abs(dy), y: center.y + Math.sign(dy) * (half.y + TAIL_LENGTH) };
 }
 
 /**
- * The centres, sampled, where a body of `size` has its nearest edge or corner `distance` from a point: slid
+ * The centers, sampled, where a body of `size` has its nearest edge or corner `distance` from a point: slid
  * along each of its four edges, and round each corner.
  */
 function ringOffsets(distance: number, size: ScreenSize): ScreenPoint[] {
@@ -283,15 +283,15 @@ function lean(offset: ScreenPoint): number {
 
 /** The point on the anchor's rim facing `toward`. */
 function rimPoint(anchor: ScreenDisc, toward: ScreenPoint): ScreenPoint {
-  const dx = toward.x - anchor.centre.x;
-  const dy = toward.y - anchor.centre.y;
+  const dx = toward.x - anchor.center.x;
+  const dy = toward.y - anchor.center.y;
   const length = Math.hypot(dx, dy);
-  if (length === 0) return anchor.centre;
-  return { x: anchor.centre.x + (dx / length) * anchor.radius, y: anchor.centre.y + (dy / length) * anchor.radius };
+  if (length === 0) return anchor.center;
+  return { x: anchor.center.x + (dx / length) * anchor.radius, y: anchor.center.y + (dy / length) * anchor.radius };
 }
 
-function boxAt(centre: ScreenPoint, size: ScreenSize): ScreenRect {
-  return { left: centre.x - size.width / 2, bottom: centre.y - size.height / 2, right: centre.x + size.width / 2, top: centre.y + size.height / 2 };
+function boxAt(center: ScreenPoint, size: ScreenSize): ScreenRect {
+  return { left: center.x - size.width / 2, bottom: center.y - size.height / 2, right: center.x + size.width / 2, top: center.y + size.height / 2 };
 }
 
 function overlaps(a: ScreenRect, b: ScreenRect, margin: number): boolean {
@@ -299,8 +299,8 @@ function overlaps(a: ScreenRect, b: ScreenRect, margin: number): boolean {
 }
 
 function touches(box: ScreenRect, disc: ScreenDisc, margin: number): boolean {
-  const dx = Math.max(box.left - disc.centre.x, 0, disc.centre.x - box.right);
-  const dy = Math.max(box.bottom - disc.centre.y, 0, disc.centre.y - box.top);
+  const dx = Math.max(box.left - disc.center.x, 0, disc.center.x - box.right);
+  const dy = Math.max(box.bottom - disc.center.y, 0, disc.center.y - box.top);
   return Math.hypot(dx, dy) < disc.radius + margin;
 }
 

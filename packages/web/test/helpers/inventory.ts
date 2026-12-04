@@ -9,10 +9,10 @@ export function item(baseId: BaseItemId, id = `${baseId}-1`): NeutralInstance {
   return { id, baseId, tier: 1, rarity: 'common', affixes: [] };
 }
 
-/** A base for each armour and jewellery slot, in the order `carrying` wears them into those slots. */
+/** A base for each armor and jewelry slot, in the order `carrying` wears them into those slots. */
 const SET_BASES: readonly WardrobeBaseId[] = ['cap', 'shoulders', 'tunic', 'gloves', 'trousers', 'boots', 'amulet', 'bracelet', 'bracelet'];
 
-/** The first `count` pieces of the line's set, one for each armour and jewellery slot in turn, under ids named for them. */
+/** The first `count` pieces of the line's set, one for each armor and jewelry slot in turn, under ids named for them. */
 export function setOf(count: number, line: Role): ItemInstance[] {
   return SET_BASES.slice(0, count).map((baseId, index) => ({ id: `${baseId}-${line}-${index}`, ...setPieceItem(baseId, 3, line) }));
 }

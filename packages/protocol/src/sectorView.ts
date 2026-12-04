@@ -11,9 +11,9 @@ import {
   requireFloat,
   requireId,
   requireInt32,
-  requireMetres,
+  requireMeters,
   requireNested,
-  requirePositiveMetres,
+  requirePositiveMeters,
   requireString,
   requireStringEnum,
   requireUnitInterval,
@@ -22,7 +22,7 @@ import {
 
 /**
  * Everything a client needs from a sector, declared once: the wire carries this shape and the
- * sector file is this shape plus the server-side content. Lengths are metres, `x` runs east and
+ * sector file is this shape plus the server-side content. Lengths are meters, `x` runs east and
  * `z` south, and angles are degrees counter-clockwise seen from above. Property names are the
  * JSON keys verbatim, so renaming a property changes both the wire and the file.
  */
@@ -116,8 +116,8 @@ export interface SectorView {
 
 function decodeOrigin(container: Record<string, unknown>, path: string): NonNullable<SectorView['origin']> {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
   };
 }
 
@@ -137,21 +137,21 @@ function decodeSize(container: Record<string, unknown>, path: string): SectorVie
 }
 
 function requireSectorExtent(container: Record<string, unknown>, key: string, path: string): number {
-  const value = requirePositiveMetres(container, key, path);
-  if (value > SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMetres) {
-    throw new WireDecodingError(`${path}.${key}`, `exceeds ${SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMetres} metres (got ${value})`);
+  const value = requirePositiveMeters(container, key, path);
+  if (value > SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMeters) {
+    throw new WireDecodingError(`${path}.${key}`, `exceeds ${SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMeters} meters (got ${value})`);
   }
   return value;
 }
 
 /** How far past the sector's rect a mark's paint may reach. Far inside the border blend, so a mark paints only the sector and those touching it. */
-const MARK_INFLUENCE_MARGIN_METRES = 1.5;
+const MARK_INFLUENCE_MARGIN_METERS = 1.5;
 /** Rounding slack on the point bound, so a point a producer clamped onto it, or a radius capped at `maxMarkRadius`, is never refused. */
 const POINT_BOUND_SLACK = 1e-9;
 
 /** How far past its shape's edge a mark can paint: half the feather, plus the most the edge noise moves it. */
 export function markReach(): number {
-  return SOMNIO_PROTOCOL_CONSTANTS.markFeatherMetres / 2 + SOMNIO_PROTOCOL_CONSTANTS.markEdgeNoiseMetres;
+  return SOMNIO_PROTOCOL_CONSTANTS.markFeatherMeters / 2 + SOMNIO_PROTOCOL_CONSTANTS.markEdgeNoiseMeters;
 }
 
 /** The sector-relative rect a mark's shape covers: its points' bounds grown by its radius. */
@@ -173,7 +173,7 @@ export function markInfluence(shape: GroundShape): { x: number; z: number; width
 
 /** The widest stroke a sector of this size takes: the protocol's cap, or less where a wider one would have nowhere its points may lie. */
 export function maxMarkRadius(size: SectorView['size']): number {
-  return Math.min(SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres, Math.min(size.width, size.depth) / 2 + MARK_INFLUENCE_MARGIN_METRES - markReach());
+  return Math.min(SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters, Math.min(size.width, size.depth) / 2 + MARK_INFLUENCE_MARGIN_METERS - markReach());
 }
 
 /**
@@ -185,7 +185,7 @@ export function markPointBounds(
   size: SectorView['size'],
   shape: { kind: GroundShapeKind; radius?: number },
 ): { x: number; z: number; width: number; depth: number } | undefined {
-  const inset = (shape.kind === 'stroke' ? (shape.radius ?? 0) : 0) + markReach() - MARK_INFLUENCE_MARGIN_METRES;
+  const inset = (shape.kind === 'stroke' ? (shape.radius ?? 0) : 0) + markReach() - MARK_INFLUENCE_MARGIN_METERS;
   const width = size.width - 2 * inset;
   const depth = size.depth - 2 * inset;
   if (width < -POINT_BOUND_SLACK || depth < -POINT_BOUND_SLACK) return undefined;
@@ -193,7 +193,7 @@ export function markPointBounds(
 }
 
 function decodeGroundPoint(container: Record<string, unknown>, path: string): GroundPoint {
-  return { x: requireMetres(container, 'x', path), z: requireMetres(container, 'z', path) };
+  return { x: requireMeters(container, 'x', path), z: requireMeters(container, 'z', path) };
 }
 
 function decodeGroundShape(container: Record<string, unknown>, path: string, size: SectorView['size']): GroundShape {
@@ -203,9 +203,9 @@ function decodeGroundShape(container: Record<string, unknown>, path: string, siz
   if (points.length < fewest) throw new WireDecodingError(`${path}.points`, `a ${kind} needs at least ${fewest} points, got ${points.length}`);
   let shape: GroundShape;
   if (kind === 'stroke') {
-    const radius = requireMetres(container, 'radius', path);
-    if (radius < 0 || radius > SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres) {
-      throw new WireDecodingError(`${path}.radius`, `expected 0 to ${SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMetres} metres, got ${radius}`);
+    const radius = requireMeters(container, 'radius', path);
+    if (radius < 0 || radius > SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters) {
+      throw new WireDecodingError(`${path}.radius`, `expected 0 to ${SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters} meters, got ${radius}`);
     }
     shape = { kind, radius, points };
   } else {
@@ -221,7 +221,7 @@ function decodeGroundShape(container: Record<string, unknown>, path: string, siz
       point.z > bounds.z + bounds.depth + POINT_BOUND_SLACK,
   );
   if (outside !== -1) {
-    throw new WireDecodingError(`${path}.points[${outside}]`, `paints more than ${MARK_INFLUENCE_MARGIN_METRES} metres past the sector`);
+    throw new WireDecodingError(`${path}.points[${outside}]`, `paints more than ${MARK_INFLUENCE_MARGIN_METERS} meters past the sector`);
   }
   return shape;
 }
@@ -265,20 +265,20 @@ function decodePlacement(container: Record<string, unknown>, path: string): Plac
   return {
     id: requireId(container, 'id', path),
     modelId: requireString(container, 'modelId', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     yaw: isAbsent(container, 'yaw') ? 0 : requireFloat(container, 'yaw', path),
-    elevation: isAbsent(container, 'elevation') ? 0 : requireMetres(container, 'elevation', path),
+    elevation: isAbsent(container, 'elevation') ? 0 : requireMeters(container, 'elevation', path),
   };
 }
 
 function decodeBlocker(container: Record<string, unknown>, path: string): Blocker {
   return {
     id: requireId(container, 'id', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
-    width: requirePositiveMetres(container, 'width', path),
-    depth: requirePositiveMetres(container, 'depth', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
+    width: requirePositiveMeters(container, 'width', path),
+    depth: requirePositiveMeters(container, 'depth', path),
   };
 }
 

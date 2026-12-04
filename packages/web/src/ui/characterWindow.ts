@@ -393,7 +393,7 @@ export class CharacterWindow {
     this.shownStats = now;
   }
 
-  /** An item's part of the window: its icon, edged in its rarity's colour, its tip, and its name for assistive tech. */
+  /** An item's part of the window: its icon, edged in its rarity's color, its tip, and its name for assistive tech. */
   private itemButton(item: ItemInstance, source: ItemSource, items: Map<string, HTMLButtonElement>): HTMLButtonElement {
     const name = itemTitle(item);
     const node = element('button', {
@@ -450,7 +450,7 @@ export class CharacterWindow {
   /**
    * What the item's card offers: Equip, plus Drop for a droppable item and Sell at the shop for one
    * the shopkeeper buys, on an item in the bag, or Unequip on a worn one, which a full bag refuses.
-   * Equip is greyed out on an item the reader cannot wear.
+   * Equip is grayed out on an item the reader cannot wear.
    */
   private actionFor(item: ItemInstance, source: ItemSource): ItemAction {
     if ('slot' in source) {
@@ -559,7 +559,7 @@ export class CharacterWindow {
     this.hover(carry, this.targetAt(event.clientX, event.clientY));
   }
 
-  private release(event: PointerEvent, cancelled: boolean): void {
+  private release(event: PointerEvent, canceled: boolean): void {
     if (this.turning?.pointerId === event.pointerId) {
       this.turning = undefined;
       this.turn.pausedUntilMs = this.now() + SWAY.pauseMs;
@@ -571,7 +571,7 @@ export class CharacterWindow {
     this.endCarry(carry);
     if (!carry.lifted) return;
     this.swallowClick = true;
-    if (!cancelled) this.drop(carry, this.targetAt(event.clientX, event.clientY));
+    if (!canceled) this.drop(carry, this.targetAt(event.clientX, event.clientY));
   }
 
   /** The item leaves its place for the ghost; it dims there, and every slot its base fits shows it would take it. */

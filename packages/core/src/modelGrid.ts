@@ -7,7 +7,7 @@ import type { Point, Rect } from './geometry.ts';
  * it indexes, whose models it holds as the same objects.
  */
 
-/** A cell's side, in metres. */
+/** A cell's side, in meters. */
 const CELL = 2;
 
 /** A model as the grid files it: where it stands and how far its geometry reaches from there. */
@@ -80,8 +80,8 @@ function cellOf(at: number): number {
 }
 
 /**
- * Unique while every row lies within ±32,767 cells of the origin. `maxCoordinateMetres` bounds a
- * sector's origin and its records' positions, and the registry's models reach a few metres past
+ * Unique while every row lies within ±32,767 cells of the origin. `maxCoordinateMeters` bounds a
+ * sector's origin and its records' positions, and the registry's models reach a few meters past
  * them, so a model's rows stay far inside that.
  */
 function cellKey(column: number, row: number): number {

@@ -78,8 +78,8 @@ function legs(from: Point, path: FoundPath): [Point, Point][] {
   return path.waypoints.map((waypoint, index) => [index === 0 ? from : path.waypoints[index - 1]!, waypoint]);
 }
 
-function centreOfCell(point: Point): Point {
-  return cellCentre(Math.floor(point.x / CELL), Math.floor(point.z / CELL));
+function centerOfCell(point: Point): Point {
+  return cellCenter(Math.floor(point.x / CELL), Math.floor(point.z / CELL));
 }
 
 describe('known routes through the committed world', () => {
@@ -93,7 +93,7 @@ describe('known routes through the committed world', () => {
     { name: 'from the Library door to the well', space: 'outdoors', from: libraryDoor.arrival, to: { x: 20.5, z: 22.5 } },
     { name: 'from the square through the north gate into the North Meadow', space: 'outdoors', from: { x: 20.5, z: 23 }, to: { x: 20, z: -10 } },
     { name: 'across the inn round its table', space: 'EdariaInn', from: { x: 6.4, z: 2 }, to: { x: 1.75, z: 7.2 } },
-    // Each of these strips lies between two chairs tucked to the long table, too narrow for any cell centre within a cell of it.
+    // Each of these strips lies between two chairs tucked to the long table, too narrow for any cell center within a cell of it.
     { name: 'out from between the north chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 5.25, z: 5.01 }, to: { x: 3.4, z: 1.6 } },
     { name: 'out from between the south chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 5.25, z: 6.49 }, to: { x: 3.4, z: 1.6 } },
     { name: 'round the townhall', space: 'outdoors', from: { x: 31.5, z: 2 }, to: { x: 38, z: 9.5 } },
@@ -110,13 +110,13 @@ describe('known routes through the committed world', () => {
     expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
   });
 
-  it("steps from between two chairs tucked to the inn's long table onto the nearer chair's entry there, though its cell centre lies in what blocks", () => {
+  it("steps from between two chairs tucked to the inn's long table onto the nearer chair's entry there, though its cell center lies in what blocks", () => {
     const space = committed('EdariaInn');
     const from = { x: 5.25, z: 5.01 };
     const chair = placedSeats(space.sectors[0]!, BUNDLED).find((seat) => seat.ref.placementId === 'chair-2')!;
     const entry = chair.entries.reduce((nearest, candidate) => (distance(candidate.point, from) < distance(nearest.point, from) ? candidate : nearest)).point;
     expect(distance(entry, from)).toBeLessThan(0.1);
-    expect(isClear(space.collision, centreOfCell(entry), RADIUS)).toBe(false);
+    expect(isClear(space.collision, centerOfCell(entry), RADIUS)).toBe(false);
 
     const path = search(space, from, entry);
 
@@ -170,7 +170,7 @@ describe('known routes through the committed world', () => {
  * same graph, with every edge judged by `legWalkable` itself rather than by the rasters, inside the
  * same window. The start steps to the nine cells round it. Where none of those takes it and a raster
  * holds its own cell, it steps to the next ring out, up to `SEED_RINGS`. A cell steps to its eight
- * neighbours, a diagonal only between clear cells. A goal a body can stand on is reached where
+ * neighbors, a diagonal only between clear cells. A goal a body can stand on is reached where
  * `legWalkable` takes a leg to it from a reachable cell within `GOAL_APPROACH` of it, or from the
  * start once any cell is reachable. Any other goal is reached where its own cell is reachable.
  */
@@ -184,7 +184,7 @@ class FloodFill {
     this.space = space;
   }
 
-  /** The centres of the cells reachable from the start within the window of the start and the goal. */
+  /** The centers of the cells reachable from the start within the window of the start and the goal. */
   reachable(from: Point, to: Point): Map<string, Point> {
     const margin = PATHFINDING.windowMargin;
     const firstCell = (at: number): number => Math.ceil(at / CELL - 0.5);
@@ -193,7 +193,7 @@ class FloodFill {
     const reachable = new Map<string, Point>();
     const queue: [number, number][] = [];
     const enter = (column: number, row: number): void => {
-      reachable.set(`${column},${row}`, cellCentre(column, row));
+      reachable.set(`${column},${row}`, cellCenter(column, row));
       queue.push([column, row]);
     };
     const startColumn = Math.floor(from.x / CELL);
@@ -203,13 +203,13 @@ class FloodFill {
       for (let row = startRow - ring; row <= startRow + ring; row += 1) {
         for (let column = startColumn - ring; column <= startColumn + ring; column += 1) {
           if (ring > 1 && Math.max(Math.abs(row - startRow), Math.abs(column - startColumn)) < ring) continue;
-          if (this.clearCell(column, row) && legWalkable(this.space.collision, from, cellCentre(column, row), this.space.npcs)) enter(column, row);
+          if (this.clearCell(column, row) && legWalkable(this.space.collision, from, cellCenter(column, row), this.space.npcs)) enter(column, row);
         }
       }
     }
     while (queue.length > 0) {
       const [column, row] = queue.pop()!;
-      for (const [across, down] of NEIGHBOURS) {
+      for (const [across, down] of NEIGHBORS) {
         const nextColumn = column + across;
         const nextRow = row + down;
         if (nextColumn < columns[0] || nextColumn >= columns[1] || nextRow < rows[0] || nextRow >= rows[1] || reachable.has(`${nextColumn},${nextRow}`))
@@ -222,10 +222,10 @@ class FloodFill {
     return reachable;
   }
 
-  /** Whether the cell is one a raster holds, its centre in a sector's rect. */
+  /** Whether the cell is one a raster holds, its center in a sector's rect. */
   private heldCell(column: number, row: number): boolean {
-    const centre = cellCentre(column, row);
-    return this.space.sectors.some((sector) => inHalfOpen(sectorRect(sector), centre));
+    const center = cellCenter(column, row);
+    return this.space.sectors.some((sector) => inHalfOpen(sectorRect(sector), center));
   }
 
   /** Whether the cell is one a raster holds and a body is clear there. */
@@ -233,17 +233,17 @@ class FloodFill {
     const key = `${column},${row}`;
     let clear = this.clearCells.get(key);
     if (clear === undefined) {
-      const centre = cellCentre(column, row);
-      clear = this.heldCell(column, row) && isClear(this.tile(centre), centre, RADIUS);
+      const center = cellCenter(column, row);
+      clear = this.heldCell(column, row) && isClear(this.tile(center), center, RADIUS);
       this.clearCells.set(key, clear);
     }
     return clear;
   }
 
-  /** `legWalkable` between two neighbouring cells, judged once per edge over the features near it. */
+  /** `legWalkable` between two neighboring cells, judged once per edge over the features near it. */
   private clearEdge(column: number, row: number, nextColumn: number, nextRow: number): boolean {
-    const from = cellCentre(column, row);
-    const to = cellCentre(nextColumn, nextRow);
+    const from = cellCenter(column, row);
+    const to = cellCenter(nextColumn, nextRow);
     const key = `${column},${row}:${nextColumn},${nextRow}`;
     let clear = this.clearEdges.get(key);
     if (clear === undefined) {
@@ -273,7 +273,7 @@ const GOAL_APPROACH = 1;
 /** How many rings of cells round the start's own the search steps out to for its first cell, where a raster holds the start's cell. */
 const SEED_RINGS = 4;
 
-const NEIGHBOURS = [
+const NEIGHBORS = [
   [1, 0],
   [1, 1],
   [0, 1],
@@ -284,14 +284,14 @@ const NEIGHBOURS = [
   [1, -1],
 ] as const;
 
-function cellCentre(column: number, row: number): Point {
+function cellCenter(column: number, row: number): Point {
   return { x: (column + 0.5) * CELL, z: (row + 0.5) * CELL };
 }
 
 /**
  * The nearest point to the goal outside the margin round every body, as a search moves it there:
  * of the points on each margin's edge nearest the goal, or nearest the walker at `from` for a body
- * the goal is the centre of, and the points where two edges cross, the nearest outside them all, or
+ * the goal is the center of, and the points where two edges cross, the nearest outside them all, or
  * the goal itself where it lies outside them or none does.
  */
 function expectedGoal(to: Point, bodies: readonly Body[], from: Point): Point {
@@ -305,7 +305,7 @@ function expectedGoal(to: Point, bodies: readonly Body[], from: Point): Point {
     const crossings = bodies.slice(index + 1).flatMap((other) => {
       const apart = distance(body, other);
       if (apart >= edge(body) + edge(other) || apart <= Math.abs(edge(body) - edge(other))) return [];
-      // The law of cosines gives the angle at the body between the other's centre and either crossing.
+      // The law of cosines gives the angle at the body between the other's center and either crossing.
       const spread = Math.acos((apart ** 2 + edge(body) ** 2 - edge(other) ** 2) / (2 * apart * edge(body)));
       const toOther = Math.atan2(other.z - body.z, other.x - body.x);
       return [onEdge(body, toOther - spread), onEdge(body, toOther + spread)];
@@ -339,7 +339,7 @@ describe('the search against a flood fill over the same edge rule', () => {
       const space = committed(spaceId);
       const flood = new FloodFill(space);
       const random = seededSequence(hashString(`pathfinding ${spaceId}`));
-      // Every seat's entries start a query first, since some lie where no cell centre round them is clear, as between two chairs tucked to a table.
+      // Every seat's entries start a query first, since some lie where no cell center round them is clear, as between two chairs tucked to a table.
       const entries = space.sectors.flatMap((sector) => placedSeats(sector, BUNDLED).flatMap((seat) => seat.entries.map(({ point }) => point)));
       let queries = 0;
       let reached = 0;
@@ -361,11 +361,11 @@ describe('the search against a flood fill over the same edge rule', () => {
         const goal = expectedGoal(to, space.npcs, from);
         const reachable = flood.reachable(from, goal);
         const end = path.waypoints.at(-1) ?? from;
-        const centres = [...reachable.values()];
-        const nearest = Math.min(distance(from, goal), ...centres.map((centre) => distance(centre, goal)));
+        const centers = [...reachable.values()];
+        const nearest = Math.min(distance(from, goal), ...centers.map((center) => distance(center, goal)));
         const outside = space.npcs.every((npc) => distance(goal, npc) >= RADIUS + PATHFINDING.bodyMargin + npc.radius - 1e-6);
         if (outside && isClear(space.collision, goal, RADIUS)) {
-          const approaches = [...(reachable.size > 0 ? [from] : []), ...centres.filter((centre) => distance(centre, goal) <= GOAL_APPROACH)];
+          const approaches = [...(reachable.size > 0 ? [from] : []), ...centers.filter((center) => distance(center, goal) <= GOAL_APPROACH)];
           const arrives = approaches.some((approach) => legWalkable(space.collision, approach, goal, space.npcs));
           expect(path.reached).toBe(arrives);
           if (arrives) {
@@ -373,11 +373,11 @@ describe('the search against a flood fill over the same edge rule', () => {
             expectNear(end, goal);
           } else expect(distance(end, goal)).toBeCloseTo(nearest, 9);
         } else {
-          const goalCentre = reachable.get(`${Math.floor(goal.x / CELL)},${Math.floor(goal.z / CELL)}`);
-          expect(path.reached).toBe(goalCentre !== undefined);
-          if (goalCentre !== undefined) {
+          const goalCenter = reachable.get(`${Math.floor(goal.x / CELL)},${Math.floor(goal.z / CELL)}`);
+          expect(path.reached).toBe(goalCenter !== undefined);
+          if (goalCenter !== undefined) {
             reached += 1;
-            expectNear(end, goalCentre);
+            expectNear(end, goalCenter);
           } else expect(distance(end, goal)).toBeCloseTo(nearest, 9);
         }
       }
@@ -422,7 +422,7 @@ describe('the edge rule', () => {
     expect(distance(walk(space, shared, path, [dreamer]), to)).toBeLessThan(1e-9);
   });
 
-  it('ends a tap a few centimetres from a wall face at the centre of its cell, without running again', () => {
+  it('ends a tap a few centimeters from a wall face at the center of its cell, without running again', () => {
     const space = field([blocker('wall', 10.18, 5, 1, 10)]);
     const to = { x: 9.99, z: 8.1 };
     expect(canStand(space.collision, to, [])).toBe(false);
@@ -431,14 +431,14 @@ describe('the edge rule', () => {
 
     expect(path.reached).toBe(true);
     expect(path.retries).toBe(0);
-    expect(path.waypoints.at(-1)).toEqual(centreOfCell(to));
+    expect(path.waypoints.at(-1)).toEqual(centerOfCell(to));
   });
 
-  it('ends a tap a body can stand on beside a wall at the tap itself, though the centre of its cell lies in the wall', () => {
+  it('ends a tap a body can stand on beside a wall at the tap itself, though the center of its cell lies in the wall', () => {
     const space = field([blocker('wall', 10.4, 5, 1, 10)]);
     const to = { x: 10.05, z: 8.1 };
     expect(canStand(space.collision, to, [])).toBe(true);
-    expect(isClear(space.collision, centreOfCell(to), RADIUS)).toBe(false);
+    expect(isClear(space.collision, centerOfCell(to), RADIUS)).toBe(false);
     const from = { x: 5, z: 8.1 };
 
     const path = search(space, from, to);
@@ -448,10 +448,10 @@ describe('the edge rule', () => {
     expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
   });
 
-  it('ends a tap no body can stand on, whose cell centre lies in the wall too, at the reachable cell nearest it', () => {
+  it('ends a tap no body can stand on, whose cell center lies in the wall too, at the reachable cell nearest it', () => {
     const space = field([blocker('wall', 10.4, 5, 1, 10)]);
     const to = { x: 10.3, z: 8.1 };
-    expect(isClear(space.collision, to, RADIUS) || isClear(space.collision, centreOfCell(to), RADIUS)).toBe(false);
+    expect(isClear(space.collision, to, RADIUS) || isClear(space.collision, centerOfCell(to), RADIUS)).toBe(false);
     const from = { x: 5, z: 8.1 };
 
     const path = search(space, from, to);
@@ -472,8 +472,8 @@ describe('the edge rule', () => {
     }
   });
 
-  /** A leg through the body's centre nears it before leaving, which the follower's substeps refuse, so the path leaves the other way. */
-  it('walks out of a body it overlaps only away from its centre, and still arrives', () => {
+  /** A leg through the body's center nears it before leaving, which the follower's substeps refuse, so the path leaves the other way. */
+  it('walks out of a body it overlaps only away from its center, and still arrives', () => {
     const space = field();
     const body = { x: 10, z: 10, radius: SOMNIO_CONSTANTS.playerRadius };
     const from = { x: 10.01, z: 10 };
@@ -486,7 +486,7 @@ describe('the edge rule', () => {
     expect(distance(walk(space, from, path, [body]), to)).toBeLessThan(1e-9);
   });
 
-  /** Each leg runs along `z = lineZ`, which passes the body's centre within contact plus the margin but not within contact. */
+  /** Each leg runs along `z = lineZ`, which passes the body's center within contact plus the margin but not within contact. */
   describe('keeps the margin from a body only where a leg starts clear of it by the margin', () => {
     const body = { x: 10, z: 10, radius: RADIUS };
     const lineZ = body.z + RADIUS + body.radius + PATHFINDING.bodyMargin / 2;
@@ -509,7 +509,7 @@ describe('the edge rule', () => {
   });
 
   /**
-   * Every leg but one square across their line nears one of the two centres, so a rule judging each
+   * Every leg but one square across their line nears one of the two centers, so a rule judging each
    * body alone leaves almost no way out. Just clear of them, within the margin, a leg toward either
    * would come into contact.
    */
@@ -558,8 +558,8 @@ describe('the edge rule', () => {
     expectNear(walk(space, from, path, bodies), expectedGoal(tap, bodies, from));
   });
 
-  /** A walk toward a body heads for its centre, which lies as near every point of its edge. The body aside must not draw the goal to its own edge. */
-  it('ends a walk toward the centre of a body straight out from it toward the walker, within touch', () => {
+  /** A walk toward a body heads for its center, which lies as near every point of its edge. The body aside must not draw the goal to its own edge. */
+  it('ends a walk toward the center of a body straight out from it toward the walker, within touch', () => {
     const space = field();
     const target = { x: 14, z: 10, radius: RADIUS };
     const aside = { x: 10, z: 14, radius: RADIUS };
@@ -576,13 +576,13 @@ describe('the edge rule', () => {
   });
 
   /**
-   * Every point of the target's edge lies as near its centre, where the edges of the two bodies meet too,
+   * Every point of the target's edge lies as near its center, where the edges of the two bodies meet too,
    * so only a preference for the walker's side keeps the goal off the target's flank.
    */
   it.each([
     ['listed first', true],
     ['listed second', false],
-  ])('ends a walk toward the centre of a body straight out toward the walker though a body close beside it is %s', (_order, targetFirst) => {
+  ])('ends a walk toward the center of a body straight out toward the walker though a body close beside it is %s', (_order, targetFirst) => {
     const space = field();
     const target = { x: 14, z: 10, radius: RADIUS };
     const beside = { x: 14.6, z: 10.6, radius: RADIUS };

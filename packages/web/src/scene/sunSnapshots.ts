@@ -20,10 +20,10 @@ const CAPTURE_LAYER = 8;
 /** The merge caster that brings a capture's first half into its second. */
 const CAPTURE_MERGE_LAYER = 10;
 
-/** One snapshot of the static casters: the sun's direction it was taken from, the box's centre, and the static content as it stood. */
+/** One snapshot of the static casters: the sun's direction it was taken from, the box's center, and the static content as it stood. */
 export interface SnapshotKey {
   direction: THREE.Vector3;
-  centre: THREE.Vector3;
+  center: THREE.Vector3;
   version: number;
 }
 
@@ -34,15 +34,15 @@ export function snapshotTimes(worldSeconds: number): { earlier: number; later: n
   return { earlier, later: earlier + SUN_SHADOW.snapshotSeconds, fade: (worldSeconds - earlier) / SUN_SHADOW.snapshotSeconds };
 }
 
-/** The box's centre for a focus: the focus to the nearest whole step on every axis. */
-export function snapshotCentre(focus: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
-  const step = SUN_SHADOW.recentreStep;
+/** The box's center for a focus: the focus to the nearest whole step on every axis. */
+export function snapshotCenter(focus: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+  const step = SUN_SHADOW.recenterStep;
   return out.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step);
 }
 
 /** Whether a snapshot was taken from where another is wanted, whatever the static casters held. */
 function sameView(a: SnapshotKey | undefined, b: SnapshotKey): boolean {
-  return a !== undefined && a.direction.equals(b.direction) && a.centre.equals(b.centre);
+  return a !== undefined && a.direction.equals(b.direction) && a.center.equals(b.center);
 }
 
 function sameSnapshot(a: SnapshotKey | undefined, b: SnapshotKey): boolean {
@@ -79,7 +79,7 @@ export function outrunsSnapshots(worldStep: number, realSeconds: number): boolea
   return worldStep >= SUN_SHADOW.snapshotSeconds || worldStep > 2 * WORLD_TIME_RATE * realSeconds;
 }
 
-/** A shadow map's target: a 16-bit depth texture behind a one-byte colour attachment it never reads. */
+/** A shadow map's target: a 16-bit depth texture behind a one-byte color attachment it never reads. */
 function shadowTarget(compared: boolean): THREE.WebGLRenderTarget {
   const target = new THREE.WebGLRenderTarget(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize, { format: THREE.RedFormat });
   const depth = new THREE.DepthTexture(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize, THREE.UnsignedShortType);
@@ -118,8 +118,8 @@ function mergeCaster(layer: number): { mesh: THREE.Mesh; snapshot: THREE.IUnifor
   mesh.customDepthMaterial = new THREE.ShaderMaterial({
     uniforms: { snapshot },
     vertexShader: 'varying vec2 vUv;\nvoid main() {\n\tvUv = position.xy * 0.5 + 0.5;\n\tgl_Position = vec4( position.xy, 0.0, 1.0 );\n}',
-    // The colour no shadow reads is written all the same: on ANGLE's Metal backend a fragment shader
-    // that writes no colour writes no depth either.
+    // The color no shadow reads is written all the same: on ANGLE's Metal backend a fragment shader
+    // that writes no color writes no depth either.
     fragmentShader:
       'uniform sampler2D snapshot;\nvarying vec2 vUv;\nvoid main() {\n\tgl_FragDepth = texture2D( snapshot, vUv ).r;\n\tgl_FragColor = vec4( 1.0 );\n}',
   });
@@ -145,8 +145,8 @@ export class SunSnapshots {
   private snapshots: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [shadowTarget(false), shadowTarget(false)];
   private held: [SnapshotKey | undefined, SnapshotKey | undefined] = [undefined, undefined];
   private wanted: [SnapshotKey, SnapshotKey] = [
-    { direction: new THREE.Vector3(0, 1, 0), centre: new THREE.Vector3(), version: 0 },
-    { direction: new THREE.Vector3(0, 1, 0), centre: new THREE.Vector3(), version: 0 },
+    { direction: new THREE.Vector3(0, 1, 0), center: new THREE.Vector3(), version: 0 },
+    { direction: new THREE.Vector3(0, 1, 0), center: new THREE.Vector3(), version: 0 },
   ];
   /** Counts each change to the static casters, which no snapshot taken before it holds. */
   private version = 0;
@@ -194,16 +194,16 @@ export class SunSnapshots {
   }
 
   /**
-   * Asks for the snapshots from `earlier` and `later`, round the box centred on `centre`, and lights the
+   * Asks for the snapshots from `earlier` and `later`, round the box centered on `center`, and lights the
    * suns `fade` of the way from the first to the second.
    */
-  want(earlier: THREE.Vector3, later: THREE.Vector3, centre: THREE.Vector3, fade: number, intensity: number, color: THREE.Color): void {
+  want(earlier: THREE.Vector3, later: THREE.Vector3, center: THREE.Vector3, fade: number, intensity: number, color: THREE.Color): void {
     this.following = false;
     const [first, second] = this.wanted;
     first.direction.copy(earlier);
     second.direction.copy(later);
-    first.centre.copy(centre);
-    second.centre.copy(centre);
+    first.center.copy(center);
+    second.center.copy(center);
     first.version = second.version = this.version;
     this.intensity = intensity;
     this.fade = fade;
@@ -218,8 +218,8 @@ export class SunSnapshots {
    * wanted, taken from elsewhere or before the static casters changed, is let go, so the second sun stays
    * dark until it is captured again. One still as wanted, as at night or in a room, is kept.
    */
-  follow(direction: THREE.Vector3, centre: THREE.Vector3, intensity: number, color: THREE.Color): void {
-    this.want(direction, direction, centre, 0, intensity, color);
+  follow(direction: THREE.Vector3, center: THREE.Vector3, intensity: number, color: THREE.Color): void {
+    this.want(direction, direction, center, 0, intensity, color);
     this.following = true;
     if (this.held[1] === undefined || sameSnapshot(this.held[1], this.wanted[1])) return;
     this.held[1] = undefined;
@@ -322,10 +322,10 @@ export class SunSnapshots {
   }
 
   /**
-   * Points each sun from its held snapshot's direction at its centre, so its map and its matrix stay the
+   * Points each sun from its held snapshot's direction at its center, so its map and its matrix stay the
    * snapshot's, and shares the light between them by the fade. While one sun stands above the other
-   * (`standing`), it carries the whole light. The box's centre is no part of standing, since a snapshot
-   * taken round another centre shows the same shadows wherever the view reaches.
+   * (`standing`), it carries the whole light. The box's center is no part of standing, since a snapshot
+   * taken round another center shows the same shadows wherever the view reaches.
    */
   private aimSuns(): void {
     const first = this.standing(0);
@@ -352,7 +352,7 @@ export class SunSnapshots {
   }
 
   /**
-   * Carries a light's shadow volume to a snapshot's centre, quantized to whole texels in the light's
+   * Carries a light's shadow volume to a snapshot's center, quantized to whole texels in the light's
    * own plane: that is where the map's grid lives, so any other rounding leaves a fractional phase
    * that re-samples the same silhouette differently each time.
    */
@@ -362,7 +362,7 @@ export class SunSnapshots {
     // the basis `DirectionalLightShadow` builds from the light's real position.
     this.basis.lookAt(key.direction, ORIGIN, light.up);
     this.orientation.setFromRotationMatrix(this.basis);
-    const anchor = light.target.position.copy(key.centre).applyQuaternion(this.inverse.copy(this.orientation).invert());
+    const anchor = light.target.position.copy(key.center).applyQuaternion(this.inverse.copy(this.orientation).invert());
     // Only the two axes spanning the map; depth needs no snapping.
     anchor.x = Math.round(anchor.x / texel) * texel;
     anchor.y = Math.round(anchor.y / texel) * texel;
@@ -374,7 +374,7 @@ export class SunSnapshots {
 }
 
 function copyKey(key: SnapshotKey): SnapshotKey {
-  return { direction: key.direction.clone(), centre: key.centre.clone(), version: key.version };
+  return { direction: key.direction.clone(), center: key.center.clone(), version: key.version };
 }
 
 const ORIGIN = new THREE.Vector3();

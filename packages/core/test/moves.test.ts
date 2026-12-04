@@ -5,7 +5,7 @@ import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { distance } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
-import { ROPE_METRES, draggedFacing, moveRefusal, pushLanding, ropeAfter } from '../src/moves.ts';
+import { ROPE_METERS, draggedFacing, moveRefusal, pushLanding, ropeAfter } from '../src/moves.ts';
 import type { MoveKind, MoveRefusal, MoveState, Rope } from '../src/moves.ts';
 import type { Sector } from '../src/sector.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
@@ -152,7 +152,7 @@ describe('pushLanding', () => {
     expect(landing.z).toBeCloseTo(10, 9);
   });
 
-  it("pushes from coincident centres along the pusher's facing, landing clear of the pusher", () => {
+  it("pushes from coincident centers along the pusher's facing, landing clear of the pusher", () => {
     const landing = pushLanding(OPEN_FIELD, [], [], FROM, FROM, 270)!;
     expect(landing.x).toBeCloseTo(9, 9);
     expect(distance(landing, FROM)).toBeGreaterThanOrEqual(2 * RADIUS);
@@ -290,8 +290,8 @@ describe('ropeAfter', () => {
           ).toBe(true);
           expect(canStand(collision, after.body, npcs), label).toBe(true);
           const length = ropeLength(after.rope);
-          if (distance(after.body, body) > 0) expect(length, label).toBeGreaterThan(ROPE_METRES - 1e-9);
-          if (length > ROPE_METRES + 1e-9) expect(legalBothWays(collision, cutAt(after.rope, ROPE_METRES), after.rope.at(-2)!, npcs), label).toBe(false);
+          if (distance(after.body, body) > 0) expect(length, label).toBeGreaterThan(ROPE_METERS - 1e-9);
+          if (length > ROPE_METERS + 1e-9) expect(legalBothWays(collision, cutAt(after.rope, ROPE_METERS), after.rope.at(-2)!, npcs), label).toBe(false);
           rope = after.rope;
           body = after.body;
         }
@@ -300,9 +300,9 @@ describe('ropeAfter', () => {
   });
 });
 
-/** The point `metres` along the rope from the dragger. */
-function cutAt(rope: Rope, metres: number): Point {
-  let left = metres;
+/** The point `meters` along the rope from the dragger. */
+function cutAt(rope: Rope, meters: number): Point {
+  let left = meters;
   for (let index = 1; index < rope.length; index += 1) {
     const leg = distance(rope[index - 1]!, rope[index]!);
     if (left <= leg) {

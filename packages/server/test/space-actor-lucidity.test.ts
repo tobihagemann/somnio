@@ -145,7 +145,7 @@ function framed(log: QuestLog) {
 }
 
 /**
- * Puts the player at `to`, however far, by way of `via`: a fresh allowance covers a few metres at a
+ * Puts the player at `to`, however far, by way of `via`: a fresh allowance covers a few meters at a
  * time. Then it waits out the 2.5 s a 5 m stride at a jog holds recovery.
  */
 function walk(world: Town, entityId: string, to: Point, ...via: Point[]): void {
@@ -484,7 +484,7 @@ describe('studying', () => {
 });
 
 describe('a gate', () => {
-  it('starts a Follow-through count over when the dreamer falls, and keeps the count of a quest held that does not', () => {
+  it('starts a Follow-Through count over when the dreamer falls, and keeps the count of a quest held that does not', () => {
     const world = town();
     const quests: QuestLog = {
       active: [
@@ -501,7 +501,7 @@ describe('a gate', () => {
     expect(progressOf(world.space, alice.entityId, 'restless-graves')).toEqual([3]);
   });
 
-  it('counts nothing toward a Follow-through task for a nightmare driven off while the dreamer lies fallen from its fight, which they still share', () => {
+  it('counts nothing toward a Follow-Through task for a nightmare driven off while the dreamer lies fallen from its fight, which they still share', () => {
     const world = town();
     world.dice.hit = true;
     const character = { lucidity: lucidity('fighter', { strike: 5 }), quests: holding('follow-through-task', [0]), energy: energy({ healthCurrent: 9 }) };
@@ -537,7 +537,7 @@ describe('a gate', () => {
     expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['follow-through-task'] });
   });
 
-  it('teaches Drawing back from end to end: taken at Touch 2, earned by mending others, and only then does a touch raise', async () => {
+  it('teaches Drawing Back from end to end: taken at Touch 2, earned by mending others, and only then does a touch raise', async () => {
     const world = town();
     const novice = attachPlayer(world.space, AT_SANA, 'novice', { character: { lucidity: lucidity('healer', { touch: 1 }) }, inventory: wearing(MOONSTONE) });
     world.space.handleAcceptQuest(SANA, 'drawing-back-task', novice.entityId);
@@ -610,7 +610,7 @@ describe('a quest', () => {
     expect(progressOf(world.space, bob.entityId, 'newcomer-errand')).toEqual([1, 0, 0, 0, 0]);
   });
 
-  it("counts a read of the bounty board, a fixture, from within speaking distance of its placement's centre, and serves nothing it does not carry", () => {
+  it("counts a read of the bounty board, a fixture, from within speaking distance of its placement's center, and serves nothing it does not carry", () => {
     const world = graveyard();
     const alice = attachPlayer(world.space, AT_MERCUS, 'alice', {
       character: { quests: holding('newcomer-errand', [1, 0, 0, 0, 0]) },

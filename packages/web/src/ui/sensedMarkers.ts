@@ -39,8 +39,8 @@ export class SensedMarkers {
       const shown = markers[index];
       setHidden(marker.root, shown === undefined);
       if (shown === undefined || placed === undefined) return;
-      const left = canvas.left + ((shown.centre.x / placed.halfSize.x + 1) / 2) * canvas.width - SENSED_MARKER_PIXELS.width / 2;
-      const top = canvas.top + ((1 - shown.centre.y / placed.halfSize.y) / 2) * canvas.height - SENSED_MARKER_PIXELS.height / 2;
+      const left = canvas.left + ((shown.center.x / placed.halfSize.x + 1) / 2) * canvas.width - SENSED_MARKER_PIXELS.width / 2;
+      const top = canvas.top + ((1 - shown.center.y / placed.halfSize.y) / 2) * canvas.height - SENSED_MARKER_PIXELS.height / 2;
       marker.root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
       marker.arrow.style.transform = `rotate(${(-shown.toward * 180) / Math.PI}deg)`;
       const direction = from === undefined ? undefined : compassPoint(from, shown.at);

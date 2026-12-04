@@ -26,7 +26,7 @@ import {
 import { entities, entityMoves, recordingOutbox } from './support/frames.ts';
 import {
   attachPlayer,
-  landsAtCentre,
+  landsAtCenter,
   makeCharacter,
   makeClockedSpace,
   makeMonsterGround,
@@ -88,8 +88,8 @@ function chairArena() {
   return { ...arena({ placements }, { ghost: false, registry: SEATED_REGISTRY }), chair: chair! };
 }
 
-function offset(point: Point, metres: number): Point {
-  return { x: point.x + metres, z: point.z };
+function offset(point: Point, meters: number): Point {
+  return { x: point.x + meters, z: point.z };
 }
 
 describe('a posture', () => {
@@ -319,7 +319,7 @@ describe('a nightmare reaching a posed dreamer', () => {
 
   /** A Necromancer at (10, 10) in a chamber 6 m each way; once it stands no roll lands a strike. */
   function lair() {
-    const placing = landsAtCentre(6);
+    const placing = landsAtCenter(6);
     let standing = false;
     const sector = makeSector('Lair', { monsterSpawns: [{ ...makeMonsterGround({ x: 10, z: 10 }, 6), kind: 'necromancer' }] });
     const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, {

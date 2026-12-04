@@ -27,8 +27,8 @@
     "en": "%@ of Stillness",
     "de": "%@ der Stille"
   },
-  "%@ of Vigour": {
-    "en": "%@ of Vigour",
+  "%@ of Vigor": {
+    "en": "%@ of Vigor",
     "de": "%@ der Lebenskraft"
   },
   "%@ of Warding": {
@@ -39,32 +39,32 @@
     "en": "%@ of the Bulwark",
     "de": "%@ des Bollwerks"
   },
-  "A newcomer's errand": {
-    "en": "A newcomer's errand",
+  "A Newcomer's Errand": {
+    "en": "A Newcomer's Errand",
     "de": "Ein Botengang für Neulinge"
   },
-  "A word for Memor": {
-    "en": "A word for Memor",
+  "A Word for Memor": {
+    "en": "A Word for Memor",
     "de": "Ein Wort an Memor"
   },
-  "Antler tine": {
-    "en": "Antler tine",
+  "Antler Tine": {
+    "en": "Antler Tine",
     "de": "Geweihsprosse"
   },
-  "Balance recovery": {
-    "en": "Balance recovery",
+  "Balance Recovery": {
+    "en": "Balance Recovery",
     "de": "Gleichgewichtserholung"
   },
-  "Bark-grip gloves": {
-    "en": "Bark-grip gloves",
+  "Bark-Grip Gloves": {
+    "en": "Bark-Grip Gloves",
     "de": "Rindengriffhandschuhe"
   },
-  "Bear claw": {
-    "en": "Bear claw",
+  "Bear Claw": {
+    "en": "Bear Claw",
     "de": "Bärenkralle"
   },
-  "Beech leaf": {
-    "en": "Beech leaf",
+  "Beech Leaf": {
+    "en": "Beech Leaf",
     "de": "Buchenblatt"
   },
   "Bind": {
@@ -79,20 +79,20 @@
     "en": "Boar",
     "de": "Keiler"
   },
-  "Boar's tusk": {
-    "en": "Boar's tusk",
+  "Boar's Tusk": {
+    "en": "Boar's Tusk",
     "de": "Keilerhauer"
   },
   "Bogey": {
     "en": "Bogey",
     "de": "Waldschrat"
   },
-  "Bogey's knot": {
-    "en": "Bogey's knot",
+  "Bogey's Knot": {
+    "en": "Bogey's Knot",
     "de": "Schratknoten"
   },
-  "Bone dagger": {
-    "en": "Bone dagger",
+  "Bone Dagger": {
+    "en": "Bone Dagger",
     "de": "Knochendolch"
   },
   "Bounty: %@": {
@@ -107,32 +107,32 @@
     "en": "Brace lasts 2 s longer.",
     "de": "Wappnen hält 2 s länger an."
   },
-  "Brush trousers": {
-    "en": "Brush trousers",
+  "Brush Pants": {
+    "en": "Brush Pants",
     "de": "Buschhose"
   },
   "Buckler": {
     "en": "Buckler",
     "de": "Faustschild"
   },
-  "Burial hauberk": {
-    "en": "Burial hauberk",
+  "Burial Hauberk": {
+    "en": "Burial Hauberk",
     "de": "Grabkettenhemd"
   },
   "Calm": {
     "en": "Calm",
     "de": "Besänftigen"
   },
-  "Candle gloves": {
-    "en": "Candle gloves",
+  "Candle Gloves": {
+    "en": "Candle Gloves",
     "de": "Kerzenhandschuhe"
   },
   "Challenge": {
     "en": "Challenge",
     "de": "Herausfordern"
   },
-  "Chapel boots": {
-    "en": "Chapel boots",
+  "Chapel Boots": {
+    "en": "Chapel Boots",
     "de": "Kapellenstiefel"
   },
   "Cleave": {
@@ -143,52 +143,52 @@
     "en": "Cleave strikes each nightmare a fifth harder.",
     "de": "Rundhieb trifft jeden Albtraum um ein Fünftel härter."
   },
-  "Climbing boots": {
-    "en": "Climbing boots",
+  "Climbing Boots": {
+    "en": "Climbing Boots",
     "de": "Kletterstiefel"
   },
-  "Compass rose": {
-    "en": "Compass rose",
+  "Compass Rose": {
+    "en": "Compass Rose",
     "de": "Windrose"
   },
-  "Courier shoulders": {
-    "en": "Courier shoulders",
+  "Courier Shoulders": {
+    "en": "Courier Shoulders",
     "de": "Botenschulterstücke"
   },
-  "Courier straw hat": {
-    "en": "Courier straw hat",
+  "Courier Straw Hat": {
+    "en": "Courier Straw Hat",
     "de": "Botenstrohhut"
   },
-  "Courier tunic": {
-    "en": "Courier tunic",
+  "Courier Tunic": {
+    "en": "Courier Tunic",
     "de": "Botenwams"
   },
-  "Cracked skull": {
-    "en": "Cracked skull",
+  "Cracked Skull": {
+    "en": "Cracked Skull",
     "de": "Gesprungener Schädel"
   },
-  "Cracked skulls": {
-    "en": "Cracked skulls",
+  "Cracked Skulls": {
+    "en": "Cracked Skulls",
     "de": "Gesprungene Schädel"
   },
-  "Crypt chausses": {
-    "en": "Crypt chausses",
+  "Crypt Chausses": {
+    "en": "Crypt Chausses",
     "de": "Gruftbeinlinge"
   },
-  "Crypt gauntlets": {
-    "en": "Crypt gauntlets",
+  "Crypt Gauntlets": {
+    "en": "Crypt Gauntlets",
     "de": "Gruftpanzerhandschuhe"
   },
-  "Crypt grille": {
-    "en": "Crypt grille",
+  "Crypt Grille": {
+    "en": "Crypt Grille",
     "de": "Gruftgitter"
   },
-  "Crypt pauldrons": {
-    "en": "Crypt pauldrons",
+  "Crypt Pauldrons": {
+    "en": "Crypt Pauldrons",
     "de": "Gruftschulterplatten"
   },
-  "Crypt sabatons": {
-    "en": "Crypt sabatons",
+  "Crypt Sabatons": {
+    "en": "Crypt Sabatons",
     "de": "Gruftsabatons"
   },
   "Cudgel": {
@@ -199,40 +199,40 @@
     "en": "Dagger",
     "de": "Dolch"
   },
-  "Deck boots": {
-    "en": "Deck boots",
+  "Deck Boots": {
+    "en": "Deck Boots",
     "de": "Deckstiefel"
   },
-  "Deep mend": {
-    "en": "Deep mend",
+  "Deep Mend": {
+    "en": "Deep Mend",
     "de": "Tiefenheilung"
   },
-  "Deep mend's channel is a third shorter.": {
-    "en": "Deep mend's channel is a third shorter.",
+  "Deep Mend's channel is a third shorter.": {
+    "en": "Deep Mend's channel is a third shorter.",
     "de": "Die Wirkzeit von Tiefenheilung ist um ein Drittel kürzer."
   },
   "Depth": {
     "en": "Depth",
     "de": "Tiefe"
   },
-  "Dispatch gloves": {
-    "en": "Dispatch gloves",
+  "Dispatch Gloves": {
+    "en": "Dispatch Gloves",
     "de": "Kurierhandschuhe"
   },
-  "Dispatch wristband": {
-    "en": "Dispatch wristband",
+  "Dispatch Wristband": {
+    "en": "Dispatch Wristband",
     "de": "Kurierarmband"
   },
-  "Drawing back": {
-    "en": "Drawing back",
+  "Drawing Back": {
+    "en": "Drawing Back",
     "de": "Zurückholen"
   },
-  "Dream-bolt": {
-    "en": "Dream-bolt",
+  "Dream-Bolt": {
+    "en": "Dream-Bolt",
     "de": "Traumgeschoss"
   },
-  "Dream-bolt harms a fifth more.": {
-    "en": "Dream-bolt harms a fifth more.",
+  "Dream-Bolt harms a fifth more.": {
+    "en": "Dream-Bolt harms a fifth more.",
     "de": "Traumgeschoss richtet ein Fünftel mehr Schaden an."
   },
   "Drive off %@ Boars there.": {
@@ -275,28 +275,28 @@
     "en": "Drive off the Necromancer in the burial chamber.",
     "de": "Vertreibe den Nekromanten in der Grabkammer."
   },
-  "Fen boots": {
-    "en": "Fen boots",
+  "Fen Boots": {
+    "en": "Fen Boots",
     "de": "Moorstiefel"
   },
-  "Ferry guards": {
-    "en": "Ferry guards",
+  "Ferry Guards": {
+    "en": "Ferry Guards",
     "de": "Fährschutz"
   },
-  "Ferryman's raincoat": {
-    "en": "Ferryman's raincoat",
+  "Ferryman's Raincoat": {
+    "en": "Ferryman's Raincoat",
     "de": "Fährmannsregenmantel"
   },
-  "Field trousers": {
-    "en": "Field trousers",
+  "Field Pants": {
+    "en": "Field Pants",
     "de": "Feldhose"
   },
   "Fighter": {
     "en": "Fighter",
     "de": "Kämpfer"
   },
-  "Fighters' set (%1$@/6)": {
-    "en": "Fighters' set (%1$@/6)",
+  "Fighters' Set (%1$@/6)": {
+    "en": "Fighters' Set (%1$@/6)",
     "de": "Set der Kämpfer (%1$@/6)"
   },
   "Find Memor in the Graveyard.": {
@@ -311,52 +311,52 @@
     "en": "Find the hidden places Tacita speaks of.",
     "de": "Finde die verborgenen Orte, von denen Tacita spricht."
   },
-  "Follow-through": {
-    "en": "Follow-through",
+  "Follow-Through": {
+    "en": "Follow-Through",
     "de": "Nachsetzen"
   },
-  "Forester's feather band": {
-    "en": "Forester's feather band",
+  "Forester's Feather Band": {
+    "en": "Forester's Feather Band",
     "de": "Försterfederband"
   },
-  "Gather %@ boar's tusks from Boars.": {
-    "en": "Gather %@ boar's tusks from Boars.",
+  "Gather %@ Boar's Tusks from Boars.": {
+    "en": "Gather %@ Boar's Tusks from Boars.",
     "de": "Sammle %@ Keilerhauer von Keilern."
   },
-  "Gather %@ bogey's knots from Bogeys.": {
-    "en": "Gather %@ bogey's knots from Bogeys.",
+  "Gather %@ Bogey's Knots from Bogeys.": {
+    "en": "Gather %@ Bogey's Knots from Bogeys.",
     "de": "Sammle %@ Schratknoten von Waldschraten."
   },
-  "Gather %@ cracked skulls from Skeleton Warriors.": {
-    "en": "Gather %@ cracked skulls from Skeleton Warriors.",
+  "Gather %@ Cracked Skulls from Skeleton Warriors.": {
+    "en": "Gather %@ Cracked Skulls from Skeleton Warriors.",
     "de": "Sammle %@ gesprungene Schädel von Skelettkriegern."
   },
-  "Gather %@ ghostly wisps from Ghosts.": {
-    "en": "Gather %@ ghostly wisps from Ghosts.",
+  "Gather %@ Ghostly Wisps from Ghosts.": {
+    "en": "Gather %@ Ghostly Wisps from Ghosts.",
     "de": "Sammle %@ Geisterhauche von Gespenstern."
   },
-  "Gather %@ old bones from Skeletons.": {
-    "en": "Gather %@ old bones from Skeletons.",
+  "Gather %@ Old Bones from Skeletons.": {
+    "en": "Gather %@ Old Bones from Skeletons.",
     "de": "Sammle %@ alte Knochen von Skeletten."
   },
-  "Gather %@ wolf's fangs from Wolves.": {
-    "en": "Gather %@ wolf's fangs from Wolves.",
+  "Gather %@ Wolf's Fangs from Wolves.": {
+    "en": "Gather %@ Wolf's Fangs from Wolves.",
     "de": "Sammle %@ Wolfszähne von Wölfen."
   },
-  "Gather 3 cracked skulls from Skeleton Warriors.": {
-    "en": "Gather 3 cracked skulls from Skeleton Warriors.",
+  "Gather 3 Cracked Skulls from Skeleton Warriors.": {
+    "en": "Gather 3 Cracked Skulls from Skeleton Warriors.",
     "de": "Sammle 3 gesprungene Schädel von Skelettkriegern."
   },
   "Ghost": {
     "en": "Ghost",
     "de": "Gespenst"
   },
-  "Ghostly wisp": {
-    "en": "Ghostly wisp",
+  "Ghostly Wisp": {
+    "en": "Ghostly Wisp",
     "de": "Geisterhauch"
   },
-  "Grave iron kettle helm": {
-    "en": "Grave iron kettle helm",
+  "Grave Iron Kettle Helm": {
+    "en": "Grave Iron Kettle Helm",
     "de": "Grabeisen-Kesselhelm"
   },
   "Guard": {
@@ -367,36 +367,36 @@
     "en": "Healer",
     "de": "Heiler"
   },
-  "Healers' set (%1$@/6)": {
-    "en": "Healers' set (%1$@/6)",
+  "Healers' Set (%1$@/6)": {
+    "en": "Healers' Set (%1$@/6)",
     "de": "Set der Heiler (%1$@/6)"
   },
-  "Hide mitts": {
-    "en": "Hide mitts",
+  "Hide Mitts": {
+    "en": "Hide Mitts",
     "de": "Fellfäustlinge"
   },
-  "Into the crypt": {
-    "en": "Into the crypt",
+  "Into the Crypt": {
+    "en": "Into the Crypt",
     "de": "Hinab in die Gruft"
   },
-  "Iron buckler": {
-    "en": "Iron buckler",
+  "Iron Buckler": {
+    "en": "Iron Buckler",
     "de": "Eiserner Faustschild"
   },
-  "Lantern cage": {
-    "en": "Lantern cage",
+  "Lantern Cage": {
+    "en": "Lantern Cage",
     "de": "Laternenkäfig"
   },
-  "Leaf gaiters": {
-    "en": "Leaf gaiters",
+  "Leaf Gaiters": {
+    "en": "Leaf Gaiters",
     "de": "Blattgamaschen"
   },
-  "Leaf shoulder": {
-    "en": "Leaf shoulder",
+  "Leaf Shoulder": {
+    "en": "Leaf Shoulder",
     "de": "Laubschulterstück"
   },
-  "Linen wimple": {
-    "en": "Linen wimple",
+  "Linen Wimple": {
+    "en": "Linen Wimple",
     "de": "Leinenhaube"
   },
   "Lumina": {
@@ -415,32 +415,32 @@
     "en": "Mace",
     "de": "Streitkolben"
   },
-  "Maple twig": {
-    "en": "Maple twig",
+  "Maple Twig": {
+    "en": "Maple Twig",
     "de": "Ahornzweig"
   },
-  "Marsh boots": {
-    "en": "Marsh boots",
+  "Marsh Boots": {
+    "en": "Marsh Boots",
     "de": "Sumpfstiefel"
   },
-  "Marsh eye": {
-    "en": "Marsh eye",
+  "Marsh Eye": {
+    "en": "Marsh Eye",
     "de": "Sumpfauge"
   },
-  "Marsh shoulders": {
-    "en": "Marsh shoulders",
-    "de": "Sumpfschulterstücke"
-  },
-  "Marsh trousers": {
-    "en": "Marsh trousers",
+  "Marsh Pants": {
+    "en": "Marsh Pants",
     "de": "Sumpfhose"
   },
-  "Marsh veil": {
-    "en": "Marsh veil",
+  "Marsh Shoulders": {
+    "en": "Marsh Shoulders",
+    "de": "Sumpfschulterstücke"
+  },
+  "Marsh Veil": {
+    "en": "Marsh Veil",
     "de": "Sumpfschleier"
   },
-  "Marsh witch hat": {
-    "en": "Marsh witch hat",
+  "Marsh Witch Hat": {
+    "en": "Marsh Witch Hat",
     "de": "Sumpfhexenhut"
   },
   "Meet Pugnax and Sana in their halls.": {
@@ -451,8 +451,8 @@
     "en": "Mend 60 health on other dreamers.",
     "de": "Stelle bei anderen Träumern 60 Gesundheit wieder her."
   },
-  "Mending others": {
-    "en": "Mending others",
+  "Mending Others": {
+    "en": "Mending Others",
     "de": "Andere heilen"
   },
   "Moonstone": {
@@ -463,32 +463,32 @@
     "en": "Mystic",
     "de": "Mystiker"
   },
-  "Mystics' set (%1$@/6)": {
-    "en": "Mystics' set (%1$@/6)",
+  "Mystics' Set (%1$@/6)": {
+    "en": "Mystics' Set (%1$@/6)",
     "de": "Set der Mystiker (%1$@/6)"
   },
-  "Navigator's epaulettes": {
-    "en": "Navigator's epaulettes",
+  "Navigator's Epaulets": {
+    "en": "Navigator's Epaulets",
     "de": "Lotsenepauletten"
   },
   "Necromancer": {
     "en": "Necromancer",
     "de": "Nekromant"
   },
-  "Necromancer's sigil": {
-    "en": "Necromancer's sigil",
+  "Necromancer's Sigil": {
+    "en": "Necromancer's Sigil",
     "de": "Siegel des Nekromanten"
   },
-  "Oiled storm brim": {
-    "en": "Oiled storm brim",
+  "Oiled Storm Brim": {
+    "en": "Oiled Storm Brim",
     "de": "Geölte Sturmkrempe"
   },
-  "Old bone": {
-    "en": "Old bone",
+  "Old Bone": {
+    "en": "Old Bone",
     "de": "Alter Knochen"
   },
-  "Pelt guards": {
-    "en": "Pelt guards",
+  "Pelt Guards": {
+    "en": "Pelt Guards",
     "de": "Pelzschutz"
   },
   "Portcullis": {
@@ -511,16 +511,16 @@
     "en": "Read the bounty board on the square.",
     "de": "Lies die Kopfgeldtafel auf dem Platz."
   },
-  "Reed eye": {
-    "en": "Reed eye",
+  "Reed Eye": {
+    "en": "Reed Eye",
     "de": "Schilfauge"
   },
-  "Reed knot": {
-    "en": "Reed knot",
+  "Reed Knot": {
+    "en": "Reed Knot",
     "de": "Schilfknoten"
   },
-  "Reedwork gloves": {
-    "en": "Reedwork gloves",
+  "Reedwork Gloves": {
+    "en": "Reedwork Gloves",
     "de": "Schilfgeflechthandschuhe"
   },
   "Renewal": {
@@ -531,24 +531,24 @@
     "en": "Renewal lasts 4 s longer.",
     "de": "Erneuerung hält 4 s länger an."
   },
-  "Restless graves": {
-    "en": "Restless graves",
+  "Restless Graves": {
+    "en": "Restless Graves",
     "de": "Unruhige Gräber"
   },
-  "Round shield": {
-    "en": "Round shield",
+  "Round Shield": {
+    "en": "Round Shield",
     "de": "Rundschild"
   },
-  "Sabre": {
-    "en": "Sabre",
+  "Saber": {
+    "en": "Saber",
     "de": "Säbel"
   },
-  "Sailmaker's gloves": {
-    "en": "Sailmaker's gloves",
+  "Sailmaker's Gloves": {
+    "en": "Sailmaker's Gloves",
     "de": "Segelmacherhandschuhe"
   },
-  "Sense the fallen": {
-    "en": "Sense the fallen",
+  "Sense the Fallen": {
+    "en": "Sense the Fallen",
     "de": "Kampfunfähige spüren"
   },
   "Shielded Boar": {
@@ -575,12 +575,12 @@
     "en": "Shielded Wolf",
     "de": "Schildbewehrter Wolf"
   },
-  "Shore coat": {
-    "en": "Shore coat",
+  "Shore Coat": {
+    "en": "Shore Coat",
     "de": "Küstenmantel"
   },
-  "Short sword": {
-    "en": "Short sword",
+  "Short Sword": {
+    "en": "Short Sword",
     "de": "Kurzschwert"
   },
   "Skeleton": {
@@ -591,24 +591,24 @@
     "en": "Skeleton Warrior",
     "de": "Skelettkrieger"
   },
-  "Skull shield": {
-    "en": "Skull shield",
+  "Skull Shield": {
+    "en": "Skull Shield",
     "de": "Schädelschild"
   },
-  "Skull staff": {
-    "en": "Skull staff",
+  "Skull Staff": {
+    "en": "Skull Staff",
     "de": "Schädelstab"
   },
   "Sopors": {
     "en": "Sopors",
     "de": "Sopors"
   },
-  "Sounding weight": {
-    "en": "Sounding weight",
+  "Sounding Weight": {
+    "en": "Sounding Weight",
     "de": "Lotgewicht"
   },
-  "Spirit deepening": {
-    "en": "Spirit deepening",
+  "Spirit Deepening": {
+    "en": "Spirit Deepening",
     "de": "Willensstärke"
   },
   "Stony Boar": {
@@ -635,32 +635,32 @@
     "en": "Stony Wolf",
     "de": "Steinerner Wolf"
   },
-  "Storm trousers": {
-    "en": "Storm trousers",
+  "Storm Pants": {
+    "en": "Storm Pants",
     "de": "Sturmhose"
   },
   "Strike": {
     "en": "Strike",
     "de": "Schlag"
   },
-  "Tarred reed brim": {
-    "en": "Tarred reed brim",
+  "Tarred Reed Brim": {
+    "en": "Tarred Reed Brim",
     "de": "Geteerte Schilfkrempe"
   },
-  "The Fighters' trial": {
-    "en": "The Fighters' trial",
+  "The Fighters' Trial": {
+    "en": "The Fighters' Trial",
     "de": "Die Prüfung der Kämpfer"
   },
-  "The Healers' trial": {
-    "en": "The Healers' trial",
+  "The Healers' Trial": {
+    "en": "The Healers' Trial",
     "de": "Die Prüfung der Heiler"
   },
-  "The Mystics' trial": {
-    "en": "The Mystics' trial",
+  "The Mystics' Trial": {
+    "en": "The Mystics' Trial",
     "de": "Die Prüfung der Mystiker"
   },
-  "Three without a fall": {
-    "en": "Three without a fall",
+  "Three Without a Fall": {
+    "en": "Three Without a Fall",
     "de": "Drei ohne Sturz"
   },
   "Touch": {
@@ -671,24 +671,24 @@
     "en": "Toughening",
     "de": "Abhärtung"
   },
-  "Trail boots": {
-    "en": "Trail boots",
+  "Trail Boots": {
+    "en": "Trail Boots",
     "de": "Wanderstiefel"
   },
-  "Trail cape": {
-    "en": "Trail cape",
+  "Trail Cape": {
+    "en": "Trail Cape",
     "de": "Wanderumhang"
   },
-  "Trail leathers": {
-    "en": "Trail leathers",
+  "Trail Leathers": {
+    "en": "Trail Leathers",
     "de": "Lederne Wanderhose"
   },
-  "Trapper's baldric": {
-    "en": "Trapper's baldric",
+  "Trapper's Baldric": {
+    "en": "Trapper's Baldric",
     "de": "Fallenstellerbandelier"
   },
-  "Trapper's hide band": {
-    "en": "Trapper's hide band",
+  "Trapper's Hide Band": {
+    "en": "Trapper's Hide Band",
     "de": "Fallenstellerfellband"
   },
   "Umbrae": {
@@ -699,17 +699,17 @@
     "en": "Veil",
     "de": "Schleier"
   },
-  "Vigil shoulders": {
-    "en": "Vigil shoulders",
+  "Vigil Pants": {
+    "en": "Vigil Pants",
+    "de": "Nachtwachenhose"
+  },
+  "Vigil Shoulders": {
+    "en": "Vigil Shoulders",
     "de": "Nachtwachenschulterstücke"
   },
-  "Vigil stole": {
-    "en": "Vigil stole",
+  "Vigil Stole": {
+    "en": "Vigil Stole",
     "de": "Nachtwachenstola"
-  },
-  "Vigil trousers": {
-    "en": "Vigil trousers",
-    "de": "Nachtwachenhose"
   },
   "Vigils": {
     "en": "Vigils",
@@ -719,16 +719,16 @@
     "en": "Visit Mercus in his shop.",
     "de": "Besuche Mercus in seinem Laden."
   },
-  "Votive candle": {
-    "en": "Votive candle",
+  "Votive Candle": {
+    "en": "Votive Candle",
     "de": "Votivkerze"
   },
-  "Votive gloves": {
-    "en": "Votive gloves",
+  "Votive Gloves": {
+    "en": "Votive Gloves",
     "de": "Votivhandschuhe"
   },
-  "Wader trousers": {
-    "en": "Wader trousers",
+  "Wader Pants": {
+    "en": "Wader Pants",
     "de": "Wathose"
   },
   "Walk to the North Wood and come back.": {
@@ -739,8 +739,8 @@
     "en": "Wand",
     "de": "Zauberstab"
   },
-  "War axe": {
-    "en": "War axe",
+  "War Axe": {
+    "en": "War Axe",
     "de": "Kriegsaxt"
   },
   "Ward": {
@@ -751,24 +751,24 @@
     "en": "Ward holds a quarter more.",
     "de": "Schutzzauber fängt ein Viertel mehr ab."
   },
-  "Wax taper": {
-    "en": "Wax taper",
+  "Wax Taper": {
+    "en": "Wax Taper",
     "de": "Wachsstock"
   },
   "Weaken": {
     "en": "Weaken",
     "de": "Schwächen"
   },
-  "Wheat-ear pendant": {
-    "en": "Wheat-ear pendant",
+  "Wheat-Ear Pendant": {
+    "en": "Wheat-Ear Pendant",
     "de": "Ährenanhänger"
   },
   "Wolf": {
     "en": "Wolf",
     "de": "Wolf"
   },
-  "Wolf's fang": {
-    "en": "Wolf's fang",
+  "Wolf's Fang": {
+    "en": "Wolf's Fang",
     "de": "Wolfszahn"
   },
   "the Boar": {

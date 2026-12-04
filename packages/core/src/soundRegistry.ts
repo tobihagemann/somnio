@@ -53,7 +53,7 @@ export const FIXED_CUES = [
 ] as const;
 export type FixedCueId = (typeof FIXED_CUES)[number];
 
-export const EQUIP_KINDS = ['blade', 'club', 'mace', 'axe', 'shield', 'armour', 'jewel'] as const;
+export const EQUIP_KINDS = ['blade', 'club', 'mace', 'axe', 'shield', 'armor', 'jewel'] as const;
 export type EquipKind = (typeof EQUIP_KINDS)[number];
 
 export const HIT_CLASSES = ['blade', 'blunt'] as const;

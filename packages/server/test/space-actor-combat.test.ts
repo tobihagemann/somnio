@@ -49,7 +49,7 @@ import {
 import { collectMessages, entities, entityMoves, recordingOutbox, serverSays, vitalsOutbox } from './support/frames.ts';
 import {
   attachPlayer,
-  landsAtCentre,
+  landsAtCenter,
   makeClockedSpace,
   makeMonsterGround,
   makeMonsterSpawn,
@@ -696,7 +696,7 @@ describe('a nightmare noticing a dreamer', () => {
    * watcher in the east, which sees the middle but not the west, on a clock the test advances in 50 ms steps.
    */
   function inLine(side: 'west' | 'middle', at: Point) {
-    const placing = landsAtCentre(0);
+    const placing = landsAtCenter(0);
     const world = makeWorld(makeSectorLine({ [side]: { monsterSpawns: [makeMonsterSpawn(at)] } }));
     const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID, { random: placing, wanderRandom: placing });
     clock.ms = RESPAWN_MS;
@@ -1094,7 +1094,7 @@ describe('the Necromancer', () => {
   function lair(options: { high?: number; line?: boolean; drops?: boolean; lootRandom?: RandomSource; wanderRandom?: RandomSource } = {}) {
     const spawn = { ...makeMonsterGround(LAIR_AT, 6), kind: 'necromancer' as const };
     const sectors: Sector[] = options.line === true ? makeSectorLine({ west: { monsterSpawns: [spawn] } }) : [makeSector('Lair', { monsterSpawns: [spawn] })];
-    const placing = landsAtCentre(6);
+    const placing = landsAtCenter(6);
     const rolls = seededRandom(7);
     const odds = { low: 0.7, high: options.high ?? 1 };
     let standing = false;
@@ -1576,7 +1576,7 @@ describe('the Necromancer', () => {
     for (const striker of strikers) expect(payloads(striker.sent, 'loot')).toHaveLength(4);
   });
 
-  it("drops a sharer with a role pieces of their role's set among its armour and jewellery", () => {
+  it("drops a sharer with a role pieces of their role's set among its armor and jewelry", () => {
     const { space, steps } = lair({ high: 0.75, drops: true, lootRandom: seededRandom(3) });
     const strikers = ringOfStrikers(space);
     for (let step = 0; step < 400 && !endsOf(strikers[0]!.sent, [BOSS])[0]!.fallen; step += 1) steps(1);

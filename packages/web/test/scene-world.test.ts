@@ -16,7 +16,7 @@ import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection,
 import { SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
 import { PROP_LIGHT_PRESETS } from '@/scene/propLights';
 import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA } from '@/scene/animation';
-import { MAX_SHAKE_METRES, STRIKE_AT } from '@/scene/combatEffects';
+import { MAX_SHAKE_METERS, STRIKE_AT } from '@/scene/combatEffects';
 import { ELITE_AURA_NAME, ELITE_AURA_POOL_SIZE, ELITE_TRAIT_COLORS } from '@/scene/eliteAuras';
 import { QUEST_MARKER_NAME, QUEST_MARKER_POOL_SIZE, QuestMarkers } from '@/scene/questMarkers';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
@@ -39,7 +39,7 @@ import { PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
 import type { Scatterer } from '@/scene/scatterer';
 import {
   NAME_PLAQUE,
-  OVERLAY_METRES_PER_PIXEL,
+  OVERLAY_METERS_PER_PIXEL,
   OVERLAY_MIN_SCREEN_PIXELS,
   baselineBelowBoxTop,
   baselineInCenteredBox,
@@ -154,7 +154,7 @@ function said(entityId: string, lines: string[], lifetimeMs: number, overrides: 
   return voiced(entityId, lines, { x: 10, z: 10 }, { lifetimeMs, ...overrides });
 }
 
-/** Where a world point is drawn, in metres on the screen from its middle, as `placedBubbles` reports bubbles. */
+/** Where a world point is drawn, in meters on the screen from its middle, as `placedBubbles` reports bubbles. */
 function screenOf(scene: WorldScene, point: THREE.Vector3): ScreenPoint {
   scene.camera.updateMatrixWorld();
   const drawn = point.clone().project(scene.camera);
@@ -173,8 +173,8 @@ const HEAD_SHARE = 0.4;
 /** The top of the rim of a standing head, `headHeight` over `feet`, as drawn. A bubble straight over the head ends its tail there. */
 function standingHeadTop(scene: WorldScene, feet: THREE.Vector3, headHeight: number): ScreenPoint {
   const radius = (HEAD_SHARE * headHeight) / 2;
-  const centre = screenOf(scene, feet.clone().setY(feet.y + headHeight - radius));
-  return { x: centre.x, y: centre.y + radius };
+  const center = screenOf(scene, feet.clone().setY(feet.y + headHeight - radius));
+  return { x: center.x, y: center.y + radius };
 }
 
 /** A sector whose dais, a step (0.2 m) up, covers x and z 4..6. */
@@ -199,7 +199,7 @@ function groundMeshes(scene: WorldScene): THREE.Mesh[] {
   return found;
 }
 
-/** The ground mesh drawn over the sector whose rect is centred on (x, z) in its space. */
+/** The ground mesh drawn over the sector whose rect is centered on (x, z) in its space. */
 function groundAt(scene: WorldScene, x: number, z: number): THREE.Mesh | undefined {
   return groundMeshes(scene).find((mesh) => Math.abs(mesh.position.x - x) < 1e-9 && Math.abs(mesh.position.z - z) < 1e-9);
 }
@@ -363,7 +363,7 @@ describe('camera framing', () => {
     expect(scene.camera.position).toEqual(before);
   });
 
-  it('centres on the local player when it is placed, and follows it', () => {
+  it('centers on the local player when it is placed, and follows it', () => {
     const scene = makeScene();
     scene.addSector(sector());
 
@@ -503,13 +503,13 @@ describe('sectors entering and leaving in play', () => {
   /** How far across the ground the view reaches from a focus on the floor, at the default zoom in a square window, the shake included. */
   const FLAT_REACH = (() => {
     const bounds = frustumBounds(ORTHO_RIG.defaultScale, 1);
-    return Math.hypot(bounds.right, bounds.top / Math.sin(PITCH)) + (MAX_SHAKE_METRES * Math.SQRT2) / Math.sin(PITCH);
+    return Math.hypot(bounds.right, bounds.top / Math.sin(PITCH)) + (MAX_SHAKE_METERS * Math.SQRT2) / Math.sin(PITCH);
   })();
 
   /**
    * The game's scene with the local player standing at (10, 10). With `standing`, its sector is
    * entered first and the player stands where it says. The clock moves on only by each placement built
-   * (`buildMs`, by default `SECTOR_STEP_MS.build`) and each charged disposal. A box is `boxHeight` metres tall and a metre
+   * (`buildMs`, by default `SECTOR_STEP_MS.build`) and each charged disposal. A box is `boxHeight` meters tall and a meter
    * across, measured as soon as asked; a rug never loads. No field is ever answered, so a ground mesh
    * is only disposed as its sector is.
    */
@@ -551,7 +551,7 @@ describe('sectors entering and leaving in play', () => {
     return view.placements.filter((each) => scene.placementNode(view.name, each.id) !== undefined).length;
   }
 
-  /** Charges `ms`, by default a disposal's worst case, to the clock as the ground of the sector centred on (x, z) is disposed, and answers the spy. */
+  /** Charges `ms`, by default a disposal's worst case, to the clock as the ground of the sector centered on (x, z) is disposed, and answers the spy. */
   function chargeDisposal(scene: WorldScene, clock: { ms: number }, x: number, z: number, ms: number = SECTOR_STEP_MS.dispose) {
     const texture = weightTextures(groundAt(scene, x, z)!)[0]!;
     const dispose = texture.dispose.bind(texture);
@@ -666,7 +666,7 @@ describe('sectors entering and leaving in play', () => {
     const hall = sector({ placements: [placement('hall-1', 'hall', { x: 10, z: 10 })] });
     const builtFrom = (at: Point): number => {
       const { scene } = spreadingScene(0.01, { view: hall, at });
-      // Its near edge half a metre past where the view reaches from a focus on the floor.
+      // Its near edge half a meter past where the view reaches from a focus on the floor.
       const view = meadow('FarMeadow', { x: at.x + FLAT_REACH + 0.5, z: 0 }, 5, { x: 20, z: 20 });
       scene.addSector(view);
       scene.tick(MAX_TICK_DELTA);
@@ -731,7 +731,7 @@ describe('sectors entering and leaving in play', () => {
     /** How much further than a fixture's top the view shows its mark drawn at `scale` times its size, across the ground. */
     const markReach = (scale: number): number => up / Math.tan(PITCH) + (tall / Math.sin(PITCH) + across) * scale;
     // Boards 1 cm tall, which throw no shadow to speak of, in line with the player at their sector's west edge.
-    // Each one's crown reaches past the ground's edge and ends `short` metres beyond the view.
+    // Each one's crown reaches past the ground's edge and ends `short` meters beyond the view.
     const crown = 0.01 / Math.tan(PITCH) + Math.SQRT1_2;
     const placements = ['tree-0', 'tree-1', 'tree-2', 'board'].map((id) => placement(id, 'box', { x: 0.5, z: 10 }));
     const board = (short: number, fixtures: SectorView['fixtures']): SectorView =>
@@ -1048,7 +1048,7 @@ describe('the painted ground', () => {
     scene.tick(0.016);
 
     expect(held.jobs.map((job) => job.inputs.sector.name)).toEqual(['West', 'East']);
-    expect(held.jobs.map((job) => job.inputs.neighbours.map((neighbour) => neighbour.name))).toEqual([['East'], ['West']]);
+    expect(held.jobs.map((job) => job.inputs.neighbors.map((neighbor) => neighbor.name))).toEqual([['East'], ['West']]);
   });
 
   it('draws the field it has until the next one arrives, and drops a field for inputs that changed since it was asked', () => {
@@ -1074,7 +1074,7 @@ describe('the painted ground', () => {
     for (const spy of flatDisposes) expect(spy).toHaveBeenCalled();
   });
 
-  it('re-rasterizes a sector and its neighbour when a mark reaches across their border, and again when it is undone', () => {
+  it('re-rasterizes a sector and its neighbor when a mark reaches across their border, and again when it is undone', () => {
     const held = heldJobs(rasterizeGround);
     const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
@@ -1092,7 +1092,7 @@ describe('the painted ground', () => {
     expect(held.jobs.map((job) => job.inputs.sector.name).sort()).toEqual(['East', 'West']);
   });
 
-  it('asks nothing again for a sector re-added with its ground and its neighbours unchanged', () => {
+  it('asks nothing again for a sector re-added with its ground and its neighbors unchanged', () => {
     const held = heldJobs(rasterizeGround);
     const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
@@ -2040,10 +2040,10 @@ describe('the ground under a point of the viewport', () => {
     const pitch = (ORTHO_RIG.pitchDegrees * Math.PI) / 180;
     const yaw = (ORTHO_RIG.yawDegrees * Math.PI) / 180;
 
-    const centre = scene.groundPointAt(0, 0)!;
-    expect(centre.x).toBeCloseTo(FOCUS.x, 9);
-    expect(centre.z).toBeCloseTo(FOCUS.z, 9);
-    expect(centre.height).toBe(0);
+    const center = scene.groundPointAt(0, 0)!;
+    expect(center.x).toBeCloseTo(FOCUS.x, 9);
+    expect(center.z).toBeCloseTo(FOCUS.z, 9);
+    expect(center.height).toBe(0);
 
     // Up the screen runs away from the camera, stretched over the floor by the pitch.
     const up = scene.groundPointAt(0, 0.5)!;
@@ -2057,7 +2057,7 @@ describe('the ground under a point of the viewport', () => {
     expect(right.z).toBeCloseTo(FOCUS.z - across * Math.sin(yaw), 9);
   });
 
-  it('meets the top of a raised tread by its far edge, where the floor on the same line lies a metre beyond it', () => {
+  it('meets the top of a raised tread by its far edge, where the floor on the same line lies a meter beyond it', () => {
     const { scene, entered } = framed(hallSector);
     const onPorch = { x: 11.9, z: 9.8 };
     const drawn = viewportOf(scene, onPorch.x, 1.03, onPorch.z);
@@ -2193,7 +2193,7 @@ describe('the ground under a point of the viewport', () => {
 
 describe('post-prewarm self-heal', () => {
   /**
-   * An arrival that wins the race against prewarm must not keep grey boxes for the session.
+   * An arrival that wins the race against prewarm must not keep gray boxes for the session.
    */
   it('swaps placeholders for real models once the cache warms', async () => {
     const assets = emptyAssets();
@@ -2345,7 +2345,7 @@ describe('the model pack', () => {
     expect(assets.trophy('wolf')).toBeUndefined();
   });
 
-  it("lays armour as its design at the tier it rolled at, and a weapon as its base's ground model", async () => {
+  it("lays armor as its design at the tier it rolled at, and a weapon as its base's ground model", async () => {
     vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
       Promise.resolve(
         String(input instanceof Request ? input.url : input).includes('GroundTunic.glb') ? new Response(null, { status: 404 }) : new Response(skinnedGLB()),
@@ -2605,7 +2605,7 @@ describe('overlay quads', () => {
     expect(size.height).toBeCloseTo(art.heightPixels * 0.016, 12);
   });
 
-  /** Tone mapping would shift the painted plaque and the rings off the colours they mean. */
+  /** Tone mapping would shift the painted plaque and the rings off the colors they mean. */
   it('keeps the plaques and the rings out of tone mapping', () => {
     const scene = makeScene();
     scene.placeEntity(player());
@@ -2799,13 +2799,13 @@ describe('what a pointer is over, and the target', () => {
   });
 
   /**
-   * A point `metres` up the screen from a point of the world, which lies that far from it beside the
+   * A point `meters` up the screen from a point of the world, which lies that far from it beside the
    * camera's ray: the camera's up crosses the ray.
    */
-  function upScreenOf(scene: WorldScene, point: THREE.Vector3, metres: number): THREE.Vector3 {
+  function upScreenOf(scene: WorldScene, point: THREE.Vector3, meters: number): THREE.Vector3 {
     scene.camera.updateMatrixWorld();
     const up = new THREE.Vector3().setFromMatrixColumn(scene.camera.matrixWorld, 1);
-    return point.clone().addScaledVector(up, metres).project(scene.camera);
+    return point.clone().addScaledVector(up, meters).project(scene.camera);
   }
 
   /**
@@ -2855,13 +2855,13 @@ describe('what a pointer is over, and the target', () => {
   });
 
   /**
-   * A point beside a body's middle by `metres` across the screen, which lies that far from the
+   * A point beside a body's middle by `meters` across the screen, which lies that far from the
    * capsule a body is picked by: the camera's right is level, so it crosses both the ray and the body.
    */
-  function besideBody(scene: WorldScene, at: { x: number; z: number }, metres: number): THREE.Vector3 {
+  function besideBody(scene: WorldScene, at: { x: number; z: number }, meters: number): THREE.Vector3 {
     scene.camera.updateMatrixWorld();
     const right = new THREE.Vector3().setFromMatrixColumn(scene.camera.matrixWorld, 0);
-    return viewportOf(scene, at.x + right.x * metres, CHARACTER_SCALE / 2 + right.y * metres, at.z + right.z * metres);
+    return viewportOf(scene, at.x + right.x * meters, CHARACTER_SCALE / 2 + right.y * meters, at.z + right.z * meters);
   }
 
   /** A body is picked by the radius it is drawn with. A finger covers more than a body is wide, so under one it is picked from 0.6 m round it. */
@@ -2899,13 +2899,13 @@ describe('what a pointer is over, and the target', () => {
     const scene = makeScene({ ...emptyAssets(), character: (id) => (id === 'wide' ? root : undefined), hand: blade, clipsFor: () => [idle] });
     scene.placeEntity(player());
     scene.placeEntity(player({ id: 'peer', kind: 'peer', characterModelId: 'wide', position: { x: 13, z: 10 }, outfit: outfit({ mainHand: 'sword' }) }));
-    for (const [metres, picked] of [
+    for (const [meters, picked] of [
       [0.45, 'peer'],
       [-0.45, 'peer'],
       [0.55, undefined],
       [0.95, undefined],
     ] as const) {
-      const besidePeer = besideBody(scene, { x: 13, z: 10 }, metres);
+      const besidePeer = besideBody(scene, { x: 13, z: 10 }, meters);
       expect(scene.entityAt(besidePeer.x, besidePeer.y)).toBe(picked);
     }
   });
@@ -2965,7 +2965,7 @@ describe('what a pointer is over, and the target', () => {
       contents: { kind: 'item', baseId: 'dagger', tier: 1, rarity },
     });
 
-    /** A dagger as its ground model lies: low and long, its ground bounds centred on its origin. */
+    /** A dagger as its ground model lies: low and long, its ground bounds centered on its origin. */
     function lyingDagger(): THREE.Mesh {
       return new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.1).translate(0, 0.025, 0));
     }
@@ -3013,7 +3013,7 @@ describe('what a pointer is over, and the target', () => {
       expect(scene.pressTargetAt(ground.x, ground.y)).toMatchObject({ kind: 'ground', point: { x: expect.closeTo(7, 5), z: expect.closeTo(13, 5) } });
     });
 
-    it('stands its name centred under its model on screen, its top edge clear of the model, whatever way the model lies', () => {
+    it('stands its name centered under its model on screen, its top edge clear of the model, whatever way the model lies', () => {
       const laid: THREE.Mesh[] = [];
       const scene = dropsAround(makeScene({ ...emptyAssets(), ground: () => laid[laid.push(lyingDagger()) - 1] }));
       const plates: THREE.Mesh[] = [];
@@ -3032,7 +3032,7 @@ describe('what a pointer is over, and the target', () => {
       }
     });
 
-    it("stands a full bag's plate a gap clear above its model on screen, centred over it, a long model lying any way included", () => {
+    it("stands a full bag's plate a gap clear above its model on screen, centered over it, a long model lying any way included", () => {
       const laid: THREE.Mesh[] = [];
       const longFlat = (): THREE.Mesh => new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.12).translate(0, 0.025, 0));
       const scene = makeScene({ ...emptyAssets(), ground: () => laid[laid.push(longFlat()) - 1] });
@@ -3115,7 +3115,7 @@ describe('what a pointer is over, and the target', () => {
       expect(scene.pressTargetAt(model.x, model.y)).toEqual({ kind: 'loot', lootId: 'open' });
     });
 
-    it("lays armour as its design's ground model at the tier it rolled, a set piece as its line's", () => {
+    it("lays armor as its design's ground model at the tier it rolled, a set piece as its line's", () => {
       const scene = makeScene({ ...emptyAssets(), ground: (baseId, tier, line) => Object.assign(lyingDagger(), { name: `${baseId}:${tier}:${line ?? ''}` }) });
       scene.enterSpace(world());
       scene.placeEntity(player());
@@ -3126,14 +3126,14 @@ describe('what a pointer is over, and the target', () => {
       expect(['tunic:1:', 'tunic:3:', 'cap:3:', 'cap:3:healer'].map((name) => shown(scene, name).length)).toEqual([1, 1, 1, 1]);
     });
 
-    it("names a drop of armour after its design at the tier it rolled, a set piece after its line's", () => {
+    it("names a drop of armor after its design at the tier it rolled, a set piece after its line's", () => {
       const named = vi.spyOn(LootMarkers.prototype, 'show');
       const scene = makeScene(emptyAssets());
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.showLoot({ lootId: 'raincoat', x: 10, z: 13, contents: { kind: 'item', baseId: 'tunic', tier: 3, rarity: 'common' } });
       scene.showLoot({ lootId: 'wimple', x: 13, z: 10, contents: { kind: 'item', baseId: 'cap', tier: 3, rarity: 'epic', line: 'healer' } });
-      expect(named.mock.calls.map(([drop]) => drop.name)).toEqual(["Ferryman's raincoat", 'Linen wimple']);
+      expect(named.mock.calls.map(([drop]) => drop.name)).toEqual(["Ferryman's Raincoat", 'Linen Wimple']);
     });
 
     it("lays a trophy as its kind's model, and one whose kind has none as its name alone", () => {
@@ -3149,7 +3149,7 @@ describe('what a pointer is over, and the target', () => {
       expect(scene.pressTargetAt(fang.x, fang.y)).toEqual({ kind: 'loot', lootId: 'fang' });
     });
 
-    it('raises a beam from a rare and an epic drop, glows under an uncommon, a rare, and an epic one, and names each, all in its colour, a trophy as a common drop', () => {
+    it('raises a beam from a rare and an epic drop, glows under an uncommon, a rare, and an epic one, and names each, all in its color, a trophy as a common drop', () => {
       expect(RARITY_COLORS).toEqual({ common: 0xf2efe8, uncommon: 0x7aea4b, rare: 0x4998fe, epic: 0xd06fed });
       const scene = makeScene({ ...emptyAssets(), ground: lyingDagger, trophy: lyingDagger });
       scene.enterSpace(world());
@@ -3386,7 +3386,7 @@ describe('what a pointer is over, and the target', () => {
       expect(scene.pressTargetAt(first.x, first.y)).toEqual({ kind: 'loot', lootId: 'far-0' });
     });
 
-    it('chooses the drops it draws again once a waiting one lies a quarter metre nearer than a drawn one, and trades no marker over less', () => {
+    it('chooses the drops it draws again once a waiting one lies a quarter meter nearer than a drawn one, and trades no marker over less', () => {
       const scene = makeScene({ ...emptyAssets(), ground: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
@@ -3401,7 +3401,7 @@ describe('what a pointer is over, and the target', () => {
       ];
       expect(drawn()).toEqual([true, false]);
 
-      // Shifting either way by a tenth of a metre, the east drop is at most 0.2 m nearer, inside the margin, and the marker stays.
+      // Shifting either way by a tenth of a meter, the east drop is at most 0.2 m nearer, inside the margin, and the marker stays.
       for (const x of [10.1, 9.9, 10.1, 10, 10.1]) {
         scene.updatePosition('self', { x, z: 10 }, 0, 90);
         scene.tick(1 / 60);
@@ -3424,7 +3424,7 @@ describe('what a pointer is over, and the target', () => {
       const scene = makeScene({ ...emptyAssets(), ground: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
-      // Thrown drops lie about a metre round the player at (10, 10): one more than the pool holds, the newest waiting.
+      // Thrown drops lie about a meter round the player at (10, 10): one more than the pool holds, the newest waiting.
       const ring = Array.from({ length: LOOT_MARKER_POOL_SIZE + 1 }, (_, index) => {
         const angle = (index / (LOOT_MARKER_POOL_SIZE + 1)) * Math.PI * 2;
         return drop(`ring-${index}`, 10 + Math.cos(angle) * (1 + index * 0.01), 10 + Math.sin(angle) * (1 + index * 0.01));
@@ -3433,7 +3433,7 @@ describe('what a pointer is over, and the target', () => {
       const waiting = ring.at(-1)!;
       expect(scene._viewportPointOfLoot(waiting.lootId, 'label')).toBeUndefined();
 
-      // Six tenths of a metre toward it, it lies 0.56 m away and every drawn drop beyond it lies further.
+      // Six tenths of a meter toward it, it lies 0.56 m away and every drawn drop beyond it lies further.
       const toward = Math.atan2(waiting.z - 10, waiting.x - 10);
       scene.updatePosition('self', { x: 10 + Math.cos(toward) * 0.6, z: 10 + Math.sin(toward) * 0.6 }, 0, 0);
       scene.tick(1 / 60);
@@ -3515,7 +3515,7 @@ describe('what a pointer is over, and the target', () => {
       scene.placeEntity(player({ position: door.resolved.arrival }));
     }
 
-    /** Where a point is drawn, given metres out from the doorway, across it to its right, and up from the ground it stands on. */
+    /** Where a point is drawn, given meters out from the doorway, across it to its right, and up from the ground it stands on. */
     function doorPoint(scene: WorldScene, entered: ClientWorld, door: ClientDoor, out: number, across: number, up: number): THREE.Vector3 {
       const { doorway, arrival } = door.resolved;
       const away = distance(doorway, arrival);
@@ -3828,8 +3828,8 @@ describe('the queue behind the target', () => {
    */
   function expectBoundedByDots(trail: THREE.Mesh): void {
     const sphere = trail.geometry.boundingSphere!;
-    const centre = new THREE.Box3().setFromPoints(dots(trail)).getCenter(new THREE.Vector3());
-    expect(sphere.center.distanceTo(centre)).toBeCloseTo(0, 5);
+    const center = new THREE.Box3().setFromPoints(dots(trail)).getCenter(new THREE.Vector3());
+    expect(sphere.center.distanceTo(center)).toBeCloseTo(0, 5);
     const position = trail.geometry.getAttribute('position');
     const { start, count } = trail.geometry.drawRange;
     for (let vertex = start; vertex < start + count; vertex += 1) {
@@ -3850,7 +3850,7 @@ describe('the queue behind the target', () => {
     return found;
   }
 
-  it("rings each queued nightmare faintly in the target ring's colour, keeping the ring of one still queued", () => {
+  it("rings each queued nightmare faintly in the target ring's color, keeping the ring of one still queued", () => {
     const scene = queueing({ 'monster:1': { x: 12, z: 10 }, 'monster:2': { x: 12, z: 13 }, 'monster:3': { x: 8, z: 13 } });
     const drawn = (): { at: number[]; opacity: number; color: number }[] =>
       rings(scene).map((ring) => ({
@@ -4164,10 +4164,10 @@ describe('shadow casting survives every path a model can reach the scene by', ()
   /**
    * `enableShadows` is called on four paths. The heal is the one that matters most:
    * `refreshResolvedModels` exists precisely for the race where an entity or placement is drawn
-   * before its glTF finishes prewarming, and a clone that misses the enrolment renders shadowless —
+   * before its glTF finishes prewarming, and a clone that misses the enrollment renders shadowless —
    * which reads as the prop floating above the floor.
    */
-  it('enrols a character model resolved on the cold path', () => {
+  it('enrolls a character model resolved on the cold path', () => {
     // `resolvingAssets().character` answers a bare `Object3D` with no mesh under it, which nothing
     // can cast a shadow from — so this needs a rig that actually carries geometry.
     const scene = makeScene({ ...resolvingAssets(), character: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)) });
@@ -4177,7 +4177,7 @@ describe('shadow casting survives every path a model can reach the scene by', ()
     expect(boxes(scene).map(shadowLayers)).toEqual([[0, 5]]);
   });
 
-  it('enrols a placeholder standing in for an unresolved model', () => {
+  it('enrolls a placeholder standing in for an unresolved model', () => {
     const scene = makeScene();
     scene.placeEntity(player());
 
@@ -4199,7 +4199,7 @@ describe('shadow casting survives every path a model can reach the scene by', ()
     expect(layers).toEqual([[[0, 4]], [[0, 9]], [[0, 4]]]);
   });
 
-  it('enrols a placement model that resolves through the heal, not only on a cold load', async () => {
+  it('enrolls a placement model that resolves through the heal, not only on a cold load', async () => {
     const assets = emptyAssets();
     const scene = makeScene(assets);
     scene.addSector(sector({ placements: [placement('door-1', 'door')] }));
@@ -4359,12 +4359,12 @@ describe('movement poses', () => {
     scene.tick(0.016);
     expect(scene._poseFor('self')).toBe('running');
 
-    // Facing east while travelling west is a backpedal, whatever the gait.
+    // Facing east while traveling west is a backpedal, whatever the gait.
     scene.updatePosition('self', { x: 10, z: 10 }, 90, 270);
     scene.tick(0.016);
     expect(scene._poseFor('self')).toBe('backpedal');
 
-    // Facing south while travelling east is a step to the character's own left.
+    // Facing south while traveling east is a step to the character's own left.
     scene.updatePosition('self', { x: 10.1, z: 10 }, 0, 90);
     scene.tick(0.016);
     expect(scene._poseFor('self')).toBe('strafeLeft');
@@ -4588,7 +4588,7 @@ describe('blows, falls, and raises', () => {
    * which is the shape that matters — the shadow volume stops following the player, so every prop
    * more than half a shadow map from the origin loses its shadow entirely.
    *
-   * So this observes the endpoint itself: it must follow the focus in whole re-centring steps,
+   * So this observes the endpoint itself: it must follow the focus in whole re-centering steps,
    * landing within a texel of the step nearest the focus, and hold still while the focus stays
    * nearest the same step, since each move of the box captures the sun's snapshots again.
    */
@@ -4732,7 +4732,7 @@ describe('overlay artwork', () => {
     expect(lineBoxHeight(11)).toBe(14);
   });
 
-  it('centres a plaque line box rather than its em box', () => {
+  it('centers a plaque line box rather than its em box', () => {
     // `ceil(14 + 4)` is an 18-tall box around a 14-tall line box: 2 above, baseline at 2 + 11.
     expect(baselineInCenteredBox(18, 11)).toBe(13);
     // `textBaseline: 'middle'` at `height / 2` would put it at 9 — low by the half-difference
@@ -4752,7 +4752,7 @@ describe('elite auras', () => {
   const elite = (id: string, trait: ClientEntity['trait'], x = 4): ClientEntity =>
     player({ id, kind: 'monster', name: 'Ghost', position: { x, z: 6 }, rank: 'elite', trait });
 
-  it("stands round an elite where it stands, in its trait's colour, and round no ordinary nightmare", () => {
+  it("stands round an elite where it stands, in its trait's color, and round no ordinary nightmare", () => {
     const scene = makeScene();
     scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost' }));
     expect(auras(scene)).toEqual([]);
@@ -4834,7 +4834,7 @@ describe('quest marks', () => {
     expect([scene.questMarkerShown('npc:Hall/sana'), marks(scene)]).toEqual(['turnIn', [mark]]);
   });
 
-  it('draws a quest not finished yet as the ? in grey, in a material of its own beside the gold', () => {
+  it('draws a quest not finished yet as the ? in gray, in a material of its own beside the gold', () => {
     const scene = makeScene();
     scene.placeEntity(npc('npc:Hall/pugnax'));
     scene.placeEntity(npc('npc:Hall/sana', 8));
@@ -4862,9 +4862,9 @@ describe('quest marks', () => {
         ['?', '#ffcf40'],
         ['?', '#b8b8b8'],
       ]);
-      const [grey, gold] = marks(scene).map((mesh) => mesh.material as THREE.MeshBasicMaterial);
-      expect(grey).not.toBe(gold);
-      expect((grey!.map!.image as HTMLCanvasElement).width).toBe((gold!.map!.image as HTMLCanvasElement).width);
+      const [gray, gold] = marks(scene).map((mesh) => mesh.material as THREE.MeshBasicMaterial);
+      expect(gray).not.toBe(gold);
+      expect((gray!.map!.image as HTMLCanvasElement).width).toBe((gold!.map!.image as HTMLCanvasElement).width);
     } finally {
       vi.restoreAllMocks();
     }
@@ -5167,7 +5167,7 @@ describe('overlay art keeps a readable size', () => {
   /** A landscape phone. */
   const PHONE = { width: 844, height: 390 };
 
-  /** How many times its size in metres the scene draws a plaque, a bubble, and a shut door's plate. */
+  /** How many times its size in meters the scene draws a plaque, a bubble, and a shut door's plate. */
   function magnifications(scene: WorldScene): { plaque: number; bubble: number; refusal: number } {
     let plate: THREE.Object3D | undefined;
     scene.scene.traverse((object) => {
@@ -5180,13 +5180,13 @@ describe('overlay art keeps a readable size', () => {
 
   it('draws an overlay pixel across its smallest readable size on a phone at the farthest zoom', () => {
     const scale = scaleForZoomFactor(PLAYER_ZOOM.minFactor);
-    const natural = (OVERLAY_METRES_PER_PIXEL * PHONE.height) / (2 * scale);
+    const natural = (OVERLAY_METERS_PER_PIXEL * PHONE.height) / (2 * scale);
 
     expect(natural).toBeLessThan(OVERLAY_MIN_SCREEN_PIXELS);
     expect(natural * overlayMagnification(scale, PHONE.height)).toBeCloseTo(OVERLAY_MIN_SCREEN_PIXELS, 9);
   });
 
-  it('draws overlay art at its size in metres where that is already readable', () => {
+  it('draws overlay art at its size in meters where that is already readable', () => {
     expect(overlayMagnification(scaleForZoomFactor(PLAYER_ZOOM.maxFactor), 1440)).toBe(1);
   });
 
@@ -5241,7 +5241,7 @@ describe('scatter', () => {
     return scene.scene.children.flatMap((root) => root.children.filter((child) => child.name === 'somnio-scatter'));
   }
 
-  /** A character whose one foot bone stands `height` metres above its root. */
+  /** A character whose one foot bone stands `height` meters above its root. */
   function footed(height: number): THREE.Object3D {
     const root = new THREE.Object3D();
     const foot = new THREE.Object3D();
@@ -5564,7 +5564,7 @@ describe('scatter', () => {
     expect(instancesNear(westGroup, { x: 10, z: 10 }, 0.4)).toBe(0);
   });
 
-  it("keeps off a neighbour's placement whose footprint crosses the border, and off a neighbour's door moved with its placement", () => {
+  it("keeps off a neighbor's placement whose footprint crosses the border, and off a neighbor's door moved with its placement", () => {
     const scene = makeScene(scatterAssets());
     const west = outdoorSector('West', { x: 0, z: 0 });
     scene.addSector(west);
@@ -6063,14 +6063,14 @@ describe('speech bubbles leave as they are replaced and expire', () => {
     scene.placeEntity(player({ id: 'bren', kind: 'peer', position: { x: 12, z: 10 } }));
     scene.placeEntity(player({ id: 'cara', kind: 'peer', position: { x: 12, z: 10 } }));
     scene.showSpeechBubble(said('bren', ['Hallo'], 1000));
-    const over = bubbleSaying(scene, 'Hallo')!.centre;
+    const over = bubbleSaying(scene, 'Hallo')!.center;
 
     nowMs = 5000;
     scene.showSpeechBubble(said('cara', ['Tschüss'], 3000));
 
     expect(lines(scene)).toEqual(['Tschüss']);
-    expect(bubbleSaying(scene, 'Tschüss')!.centre.x).toBeCloseTo(over.x, 9);
-    expect(bubbleSaying(scene, 'Tschüss')!.centre.y).toBeCloseTo(over.y, 9);
+    expect(bubbleSaying(scene, 'Tschüss')!.center.x).toBeCloseTo(over.x, 9);
+    expect(bubbleSaying(scene, 'Tschüss')!.center.y).toBeCloseTo(over.y, 9);
   });
 });
 
@@ -6092,16 +6092,16 @@ describe('the fallen a Mystic senses', () => {
     expect(markers.map(({ name }) => name)).toEqual(['Mira']);
     const [marker] = markers;
     const toward = screenOf(scene, new THREE.Vector3(40, 0, 10));
-    expect(Math.atan2(marker!.centre.y, marker!.centre.x)).toBeCloseTo(Math.atan2(toward.y, toward.x), 6);
-    expect(marker!.toward).toBeCloseTo(Math.atan2(toward.y - marker!.centre.y, toward.x - marker!.centre.x), 9);
-    expect(Math.abs(marker!.centre.x)).toBeLessThan(halfSize.x);
-    expect(Math.max(Math.abs(marker!.centre.x) / halfSize.x, Math.abs(marker!.centre.y) / halfSize.y)).toBeGreaterThan(0.5);
+    expect(Math.atan2(marker!.center.y, marker!.center.x)).toBeCloseTo(Math.atan2(toward.y, toward.x), 6);
+    expect(marker!.toward).toBeCloseTo(Math.atan2(toward.y - marker!.center.y, toward.x - marker!.center.x), 9);
+    expect(Math.abs(marker!.center.x)).toBeLessThan(halfSize.x);
+    expect(Math.max(Math.abs(marker!.center.x) / halfSize.x, Math.abs(marker!.center.y) / halfSize.y)).toBeGreaterThan(0.5);
   });
 
   it('keeps a marker clear of what covers the screen, and a voice pinned the same way clear of the marker', () => {
     const scene = sensing();
     scene.showSensed([{ name: 'Mira', x: 40, z: 10 }]);
-    const open = scene.placedMarkers().markers[0]!.centre;
+    const open = scene.placedMarkers().markers[0]!.center;
     const { halfSize } = scene.placedMarkers();
     const panel = { left: open.x - 0.3, bottom: open.y - 0.3, right: open.x + 0.3, top: open.y + 0.3 };
     scene.setScreenOccluders([
@@ -6110,10 +6110,10 @@ describe('the fallen a Mystic senses', () => {
     scene.showSpeechBubble(voiced('bren', ['Hallo'], { x: 40, z: 10 }));
     scene.tick(MAX_TICK_DELTA);
 
-    const marker = scene.placedMarkers().markers[0]!.centre;
+    const marker = scene.placedMarkers().markers[0]!.center;
     expect(Math.hypot(marker.x - open.x, marker.y - open.y)).toBeGreaterThan(0.3);
     const bubble = bubbleSaying(scene, 'Hallo')!;
-    expect(Math.hypot(bubble.centre.x - marker.x, bubble.centre.y - marker.y)).toBeGreaterThan(0.3);
+    expect(Math.hypot(bubble.center.x - marker.x, bubble.center.y - marker.y)).toBeGreaterThan(0.3);
   });
 
   it('marks nothing in a new space until the server says again', () => {
@@ -6128,7 +6128,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
   /** A line as wide as a bubble gets. */
   const LONG = 'Hallo Welt, wie geht es dir heute?';
 
-  /** The player at (10, 10), and a peer `x` metres along. */
+  /** The player at (10, 10), and a peer `x` meters along. */
   function sceneWithPeer(x: number, aspect = 1, now?: () => number): WorldScene {
     const scene = new WorldScene(emptyAssets(), TEST_REGISTRY, aspect, false, now);
     scene.placeEntity(player());
@@ -6137,8 +6137,8 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
   }
 
   function bodyOf(bubble: PlacedBubble): { left: number; bottom: number; right: number; top: number } {
-    const { centre, size } = bubble;
-    return { left: centre.x - size.width / 2, bottom: centre.y - size.height / 2, right: centre.x + size.width / 2, top: centre.y + size.height / 2 };
+    const { center, size } = bubble;
+    return { left: center.x - size.width / 2, bottom: center.y - size.height / 2, right: center.x + size.width / 2, top: center.y + size.height / 2 };
   }
 
   function insideScreen(scene: WorldScene, bubble: PlacedBubble): boolean {
@@ -6160,7 +6160,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
     const bubble = bubbleSaying(scene, 'Hallo')!;
     const head = screenOf(scene, new THREE.Vector3(11, CHARACTER_SCALE, 10));
     expect(bubble.mode).toBe('anchored');
-    expect(bubble.centre.x).toBeCloseTo(head.x, 9);
+    expect(bubble.center.x).toBeCloseTo(head.x, 9);
     expect(bodyOf(bubble).bottom).toBeGreaterThan(head.y);
   });
 
@@ -6173,14 +6173,14 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
     const pinned = bubbleSaying(scene, 'Hallo')!;
     const { halfSize } = scene.placedBubbles();
     expect(pinned.mode).toBe('pinned');
-    expect(Math.max(Math.abs(pinned.centre.x) / halfSize.x, Math.abs(pinned.centre.y) / halfSize.y)).toBeGreaterThan(0.5);
+    expect(Math.max(Math.abs(pinned.center.x) / halfSize.x, Math.abs(pinned.center.y) / halfSize.y)).toBeGreaterThan(0.5);
     expect(insideScreen(scene, pinned)).toBe(true);
 
     scene.updatePosition('peer', { x: 11, z: 10 }, 0, undefined);
     scene.tick(MAX_TICK_DELTA);
     expect(bubbleSaying(scene, 'Hallo')!.mode).toBe('anchored');
     settle(scene);
-    expect(bubbleSaying(scene, 'Hallo')!.centre.x).toBeCloseTo(screenOf(scene, new THREE.Vector3(11, CHARACTER_SCALE, 10)).x, 6);
+    expect(bubbleSaying(scene, 'Hallo')!.center.x).toBeCloseTo(screenOf(scene, new THREE.Vector3(11, CHARACTER_SCALE, 10)).x, 6);
   });
 
   /** The camera is turned 35 degrees, so a voice due east is not drawn straight to the right. */
@@ -6191,7 +6191,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
     expect(scene.showSpeechBubble(voiced('bren', ['Hallo'], source))).toBe(true);
 
     const toward = screenOf(scene, new THREE.Vector3(source.x, 0, source.z));
-    const pinned = bubbleSaying(scene, 'Hallo')!.centre;
+    const pinned = bubbleSaying(scene, 'Hallo')!.center;
     expect(Math.abs(toward.y)).toBeGreaterThan(0.1);
     expect(Math.atan2(pinned.y, pinned.x)).toBeCloseTo(Math.atan2(toward.y, toward.x), 6);
   });
@@ -6245,7 +6245,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
     const bubble = bubbleSaying(scene, 'Hilfe!')!;
     const doorway = screenOf(scene, new THREE.Vector3(11, 2.2, 9));
     expect(bubble.mode).toBe('anchored');
-    expect(bubble.centre.x).toBeCloseTo(doorway.x, 9);
+    expect(bubble.center.x).toBeCloseTo(doorway.x, 9);
     expect(bodyOf(bubble).bottom).toBeGreaterThan(doorway.y);
     expect(bubble.tail!.y).toBeCloseTo(doorway.y, 9);
   });
@@ -6320,7 +6320,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
       const wall = screenOf(scene, new THREE.Vector3(source.x, 1.25, source.z));
       expect(bubble.mode).toBe('fixed');
       expect(tail.x < body.left || tail.x > body.right || tail.y < body.bottom || tail.y > body.top).toBe(true);
-      expect(Math.hypot(tail.x - wall.x, tail.y - wall.y)).toBeLessThan(Math.hypot(bubble.centre.x - wall.x, bubble.centre.y - wall.y));
+      expect(Math.hypot(tail.x - wall.x, tail.y - wall.y)).toBeLessThan(Math.hypot(bubble.center.x - wall.x, bubble.center.y - wall.y));
     });
 
     /** Its spot past the wall is the one place it can go, and a bubble round a head can go anywhere round it, so it takes its spot first. */
@@ -6358,14 +6358,14 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
   });
 
   /** At the closest zoom a 200 x 1000 window shows 2 m across, less than the 2.4 m a full bubble is wide. */
-  it('centres a pinned bubble across a window too narrow for it', () => {
+  it('centers a pinned bubble across a window too narrow for it', () => {
     const scene = sceneWithPeer(40, 0.2);
     scene.applyZoomFactor(1.4);
     expect(speechBubbleFrameSize([LONG], 'say').width * 0.016).toBeGreaterThan(2 * scene.placedBubbles().halfSize.x);
 
     expect(scene.showSpeechBubble(said('peer', [LONG], 3000))).toBe(true);
 
-    expect(bubbleSaying(scene, LONG)!.centre.x).toBe(0);
+    expect(bubbleSaying(scene, LONG)!.center.x).toBe(0);
   });
 
   it("keeps the bubbles with the outgoing space until the player lands, then carries the player's own through the door for the rest of its time", () => {
@@ -6383,7 +6383,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
     scene.placeEntity(player({ position: { x: 2, z: 2 } }));
     scene.placeEntity(player({ id: 'peer', kind: 'peer', position: { x: 3, z: 2 } }));
     expect(scene.placedBubbles().bubbles.map((bubble) => bubble.lines[0])).toEqual(['Hallo']);
-    expect(bubbleSaying(scene, 'Hallo')!.centre.x).toBeCloseTo(screenOf(scene, new THREE.Vector3(2, 0, 2)).x, 6);
+    expect(bubbleSaying(scene, 'Hallo')!.center.x).toBeCloseTo(screenOf(scene, new THREE.Vector3(2, 0, 2)).x, 6);
     nowMs = 2999;
     scene.tick(MAX_TICK_DELTA);
     expect(bubbleSaying(scene, 'Hallo')).toBeDefined();
@@ -6602,11 +6602,11 @@ describe('speech balloon art', () => {
     const recorded = recordingContext();
     const lines = ['Hallo Welt, wie geht es dir heute?'];
     const frame = speechBubbleFrameSize(lines, 'yell');
-    const size = { width: frame.width * OVERLAY_METRES_PER_PIXEL, height: frame.height * OVERLAY_METRES_PER_PIXEL };
+    const size = { width: frame.width * OVERLAY_METERS_PER_PIXEL, height: frame.height * OVERLAY_METERS_PER_PIXEL };
     // Toward a voice just under the frame's diagonal, judged on the frame: a side.
     const toward = { x: size.width, y: -size.height * 0.95 };
     const tip = tailTip({ x: 0, y: 0 }, size, { toward })!;
-    const overlayTip = { x: (tip.x + size.width / 2) / OVERLAY_METRES_PER_PIXEL, y: (size.height / 2 - tip.y) / OVERLAY_METRES_PER_PIXEL };
+    const overlayTip = { x: (tip.x + size.width / 2) / OVERLAY_METERS_PER_PIXEL, y: (size.height / 2 - tip.y) / OVERLAY_METERS_PER_PIXEL };
 
     paintSpeechBubble(recorded.context, lines, 'yell', overlayTip);
 
@@ -6635,7 +6635,7 @@ describe('speech balloon art', () => {
   });
 
   const placedBubble = (x: number, opacity = 1): PlacedBubble => ({
-    centre: { x, y: 0.5 },
+    center: { x, y: 0.5 },
     size: { width: 1, height: 0.4 },
     tail: { x, y: -0.6 },
     lines: ['Hallo'],
@@ -6668,7 +6668,7 @@ describe('speech balloon art', () => {
   });
 
   describe('a bubble off the pixel grid, its tail reaching past the edge of a wide screen', () => {
-    // 100 canvas pixels a metre. The frame runs from (2.003, 0.75) to (3.003, 0.25) on the screen,
+    // 100 canvas pixels a meter. The frame runs from (2.003, 0.75) to (3.003, 0.25) on the screen,
     // and the tail's tip lies 1 cm inside the right edge, so the outline round it reaches past.
     const pixelSize = { width: 800, height: 600 };
     const bubble: PlacedBubble = { ...placedBubble(2.503), size: { width: 1, height: 0.5 }, tail: { x: 3.99, y: -0.6 } };
@@ -6723,12 +6723,12 @@ describe('speech balloon art', () => {
     it('paints it with its frame at its place on the screen and its tail to the tip', () => {
       const { scratch } = painted();
 
-      const scale = 100 * OVERLAY_METRES_PER_PIXEL;
+      const scale = 100 * OVERLAY_METERS_PER_PIXEL;
       const [scaleX, skewY, skewX, scaleY, left, top] = scratch.transforms[1]!;
       expect([scaleX, skewY, skewX, scaleY]).toEqual([scale, 0, 0, scale]);
       expect(left).toBeCloseTo(600.3, 9);
       expect(top).toBeCloseTo(225, 9);
-      const tip = { x: (3.99 - 2.003) / OVERLAY_METRES_PER_PIXEL, y: (0.75 + 0.6) / OVERLAY_METRES_PER_PIXEL };
+      const tip = { x: (3.99 - 2.003) / OVERLAY_METERS_PER_PIXEL, y: (0.75 + 0.6) / OVERLAY_METERS_PER_PIXEL };
       expect(scratch.fills[0]!.points.some((point) => Math.abs(point.x - tip.x) < 1e-9 && Math.abs(point.y - tip.y) < 1e-9)).toBe(true);
     });
 

@@ -8,7 +8,7 @@ import type { Point } from '@somnio/core';
  * the projection matrix, so there is no mirrored math to keep honest. The inverse
  * (`screenAtFloorPoint`) **returns coordinates — it does not create elements**: handle
  * hit-testing happens in screen space by comparing the press point against projected handle
- * centres, so no parallel DOM handle layer exists to drift out of sync.
+ * centers, so no parallel DOM handle layer exists to drift out of sync.
  */
 
 export interface ViewportSize {

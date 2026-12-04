@@ -19,9 +19,9 @@ import {
   requireIdValue,
   requireIds,
   requireInt32,
-  requireMetres,
+  requireMeters,
   requireNested,
-  requirePositiveMetres,
+  requirePositiveMeters,
   requireString,
   requireStringEnum,
   requireUnitInterval,
@@ -87,7 +87,7 @@ export type Pose = (typeof POSES)[number];
 export const RAISING_STATES = ['holding', 'broken', 'done'] as const;
 export type RaisingState = (typeof RAISING_STATES)[number];
 
-/** Where a channelled ability stands: begun, under way as told to a dreamer who targets its user, landed, or broken off. */
+/** Where a channeled ability stands: begun, under way as told to a dreamer who targets its user, landed, or broken off. */
 export const ABILITY_PHASES = ['start', 'channel', 'done', 'broken'] as const;
 export type AbilityPhase = (typeof ABILITY_PHASES)[number];
 
@@ -408,7 +408,7 @@ export interface EntityMessage {
   characterModelId?: string;
   people?: string;
   name: string;
-  /** The body radius the server uses for this entity, in metres. */
+  /** The body radius the server uses for this entity, in meters. */
   radius: number;
   x: number;
   z: number;
@@ -778,7 +778,7 @@ export interface BlowMessage {
 
 /**
  * An entity used an ability. `targetId` is whom it landed on, absent when that is the user or the
- * ability lands round them. A channelled ability carries its `phase`, and an instant one none.
+ * ability lands round them. A channeled ability carries its `phase`, and an instant one none.
  * `seconds` is the channel's length on `start` and the seconds left on `channel`, and is carried
  * with no other phase. `evaded` is set on harm or an effect its nightmare evaded, landing nothing.
  */
@@ -896,7 +896,7 @@ export interface SessionTokenMessage {
   expiresInSeconds: number;
 }
 
-/** Acknowledgement that the presented token's row is gone. */
+/** Acknowledgment that the presented token's row is gone. */
 export interface SessionRevokedMessage {
   revoked: boolean;
 }
@@ -951,8 +951,8 @@ export function decodeDeleteCharacterMessage(container: Record<string, unknown>,
 
 export function decodeMoveMessage(container: Record<string, unknown>, path: string): MoveMessage {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     facing: requireFloat(container, 'facing', path),
     gait: requireStringEnum(container, 'gait', path, GAITS),
     placementRevision: requireNonNegative(requireInt32(container, 'placementRevision', path), `${path}.placementRevision`),
@@ -1217,9 +1217,9 @@ export function decodeEntityMessage(container: Record<string, unknown>, path: st
     kind,
     ...(kind === 'player' ? { people: requireId(container, 'people', path) } : { characterModelId: requireString(container, 'characterModelId', path) }),
     name: truncateToUTF8Bytes(requireString(container, 'name', path), PROTOCOL_BYTE_CAPS.identifier),
-    radius: requirePositiveMetres(container, 'radius', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    radius: requirePositiveMeters(container, 'radius', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     facing: requireFloat(container, 'facing', path),
     gait: requireStringEnum(container, 'gait', path, GAITS),
     condition: requireStringEnum(container, 'condition', path, CONDITIONS),
@@ -1285,8 +1285,8 @@ function decodeOutfitPiece(container: Record<string, unknown>, path: string): Ou
 function decodeEntityMove(container: Record<string, unknown>, path: string): EntityMove {
   return {
     id: requireEntityId(container, 'id', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     facing: requireFloat(container, 'facing', path),
     gait: requireStringEnum(container, 'gait', path, GAITS),
   };
@@ -1298,8 +1298,8 @@ export function decodeMovesMessage(container: Record<string, unknown>, path: str
 
 export function decodeCorrectionMessage(container: Record<string, unknown>, path: string): CorrectionMessage {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
   };
 }
 
@@ -1322,8 +1322,8 @@ export function decodeSayMessage(container: Record<string, unknown>, path: strin
     kind: requireStringEnum(container, 'kind', path, SPEECH_KINDS),
     text: requireWithinByteCap(requireString(container, 'text', path), PROTOCOL_BYTE_CAPS.say, `${path}.text`),
     clarity: requireUnitInterval(container, 'clarity', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
   };
 }
 
@@ -1466,8 +1466,8 @@ function decodeLootContentsMessage(container: Record<string, unknown>, path: str
 export function decodeLootMessage(container: Record<string, unknown>, path: string): LootMessage {
   return {
     lootId: requireId(container, 'lootId', path),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     contents: decodeLootContentsMessage(requireNested(container, 'contents', path), `${path}.contents`),
     ...(isAbsent(container, 'shared') ? {} : { shared: requireBool(container, 'shared', path) }),
     ...(isAbsent(container, 'from') ? {} : { from: decodeThrownFromMessage(requireNested(container, 'from', path), `${path}.from`) }),
@@ -1476,8 +1476,8 @@ export function decodeLootMessage(container: Record<string, unknown>, path: stri
 
 function decodeThrownFromMessage(container: Record<string, unknown>, path: string): ThrownFromMessage {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     ...(isAbsent(container, 'entityId') ? {} : { entityId: requireEntityId(container, 'entityId', path) }),
     ...(isAbsent(container, 'hand') ? {} : { hand: requireStringEnum(container, 'hand', path, HANDS) }),
   };
@@ -1685,8 +1685,8 @@ export function decodeMovedMessage(container: Record<string, unknown>, path: str
 
 function decodePointMessage(container: Record<string, unknown>, path: string): PointMessage {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
   };
 }
 
@@ -1706,8 +1706,8 @@ export function decodeHeldMessage(container: Record<string, unknown>, path: stri
 
 export function decodePlacedMessage(container: Record<string, unknown>, path: string): PlacedMessage {
   return {
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
     facing: requireFloat(container, 'facing', path),
     placementRevision: requireNonNegative(requireInt32(container, 'placementRevision', path), `${path}.placementRevision`),
   };
@@ -1822,9 +1822,9 @@ export function decodeTelegraphMessage(container: Record<string, unknown>, path:
     id: requireId(container, 'id', path),
     casterId: requireEntityId(container, 'casterId', path),
     kind: requireStringEnum(container, 'kind', path, TELEGRAPH_KINDS),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
-    radius: requirePositiveMetres(container, 'radius', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
+    radius: requirePositiveMeters(container, 'radius', path),
     seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
   };
 }
@@ -1836,8 +1836,8 @@ export function decodeNoticeMessage(container: Record<string, unknown>, path: st
 function decodeSensedBearingMessage(container: Record<string, unknown>, path: string): SensedBearingMessage {
   return {
     name: requireBoundedString(container, 'name', path, PROTOCOL_BYTE_CAPS.identifier),
-    x: requireMetres(container, 'x', path),
-    z: requireMetres(container, 'z', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
   };
 }
 

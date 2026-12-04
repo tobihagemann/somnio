@@ -82,7 +82,7 @@ const REGISTRY: ModelRegistry = {
   wardrobe: WARDROBE,
 };
 
-/** A rig as the pack's: hips, a head a metre up, and the main hand's slot, under a root of its own. */
+/** A rig as the pack's: hips, a head a meter up, and the main hand's slot, under a root of its own. */
 function rig(headTurn = 0): { root: THREE.Object3D; bones: THREE.Bone[] } {
   const root = new THREE.Object3D();
   const hips = Object.assign(new THREE.Bone(), { name: 'hips' });
@@ -161,7 +161,7 @@ function piecePrototype(stem: string): THREE.Object3D {
   return root;
 }
 
-/** A 2D context for the wardrobe's 512 px canvas alone, which copies a grey image, so a texture finds its layer. */
+/** A 2D context for the wardrobe's 512 px canvas alone, which copies a gray image, so a texture finds its layer. */
 function stubCanvas(): void {
   const context = {
     globalCompositeOperation: 'source-over',
@@ -582,7 +582,7 @@ describe('dressing a body', () => {
     expect(Math.max(...spent)).toBeLessThanOrEqual(DRESSING_BUDGET_MS);
   });
 
-  /** Three boxes of a metre standing at (10, 10) of a sector whose origin is `origin`. */
+  /** Three boxes of a meter standing at (10, 10) of a sector whose origin is `origin`. */
   const boxes = (name: string, origin: { x: number; z: number }) =>
     outdoorSector(name, origin, { placements: [0, 1, 2].map((index) => ({ id: `box-${index}`, modelId: 'box', x: 10, z: 10, yaw: 0, elevation: 0 })) });
 

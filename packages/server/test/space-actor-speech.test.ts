@@ -62,7 +62,7 @@ describe('speech carries by distance', () => {
   it('carries a whisper to 3 m, whole within 1.5 m', async () => {
     const { space } = speechSpace();
     const speaker = attachPlayer(space, { x: 5, z: 10 });
-    const listeners = [1, 2, 4].map((metres) => attachPlayer(space, { x: 5 + metres, z: 10 }));
+    const listeners = [1, 2, 4].map((meters) => attachPlayer(space, { x: 5 + meters, z: 10 }));
 
     space.handleSay(say('psst', 'whisper'), speaker.entityId);
 
@@ -72,7 +72,7 @@ describe('speech carries by distance', () => {
     expect(clarities[2]).toEqual([]);
   });
 
-  /** West and East are no neighbours, so neither is sent the other's sector. */
+  /** West and East are no neighbors, so neither is sent the other's sector. */
   it('carries a yell whole between sectors that do not touch', async () => {
     const { space } = speechSpace();
     const speaker = attachPlayer(space, { x: 15, z: 10 });
@@ -165,8 +165,8 @@ describe('a yell heard through a door', () => {
     const other = attachPlayer(space, { x: 5, z: 10 });
 
     space.hearThroughDoors({ voice: { entityId: 'saibot', name: 'Saibot', kind: 'yell', line: { words: LINE } }, rolls: [] }, [
-      { spaceId: OUTDOOR_SPACE_ID, source: { x: 5, z: 10 }, baseMetres: 50 },
-      { spaceId: OUTDOOR_SPACE_ID, source: { x: 15, z: 10 }, baseMetres: 44 },
+      { spaceId: OUTDOOR_SPACE_ID, source: { x: 5, z: 10 }, baseMeters: 50 },
+      { spaceId: OUTDOOR_SPACE_ID, source: { x: 15, z: 10 }, baseMeters: 44 },
     ]);
 
     expect(await heard(nearer.outbox)).toEqual([

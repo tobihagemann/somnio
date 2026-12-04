@@ -183,7 +183,7 @@ export interface ServiceCarrier {
   id: string;
   /** An NPC's name; a fixture goes by its service. */
   name: string | undefined;
-  /** Where it stands, a fixture at its placement's centre: speaking distance is measured from here. */
+  /** Where it stands, a fixture at its placement's center: speaking distance is measured from here. */
   position: Point;
   /** The service its record names. */
   service: Service | undefined;
@@ -311,7 +311,7 @@ export const TAP_SLOP_PX = 12;
 /** How long a finger or a pen rests on a part of the HUD before its tip shows, or on a body before it is selected without walking. */
 export const FINGER_HOLD_MS = 400;
 /** How far a body the player walks toward may move from where the walk heads before the walk is aimed at it again. */
-const FOLLOW_REAIM_METRES = 0.5;
+const FOLLOW_REAIM_METERS = 0.5;
 /** How far out from a doorway a press on the door walks the player, well inside its trigger, which then asks for the door. */
 const DOOR_PRESS_DEPTH = 0.45;
 /**
@@ -338,11 +338,11 @@ function doorPressPoint(collision: SpaceCollision, door: ResolvedDoor, from: Poi
   const away = distance(door.doorway, door.arrival);
   const out = { x: (door.arrival.x - door.doorway.x) / away, z: (door.arrival.z - door.doorway.z) / away };
   const middle = { x: door.doorway.x + out.x * DOOR_PRESS_DEPTH, z: door.doorway.z + out.z * DOOR_PRESS_DEPTH };
-  const across = (metres: number): Point => ({ x: middle.x - out.z * metres, z: middle.z + out.x * metres });
+  const across = (meters: number): Point => ({ x: middle.x - out.z * meters, z: middle.z + out.x * meters });
   const doorway = worldToModel(door.transform, door.doorway);
   const arrival = worldToModel(door.transform, door.arrival);
   const acrossX = Math.abs(arrival.x - doorway.x) < Math.abs(arrival.z - doorway.z);
-  const edge = (acrossX ? door.trigger.width : door.trigger.depth) / 2 - PATH_FOLLOWING.arrivalMetres;
+  const edge = (acrossX ? door.trigger.width : door.trigger.depth) / 2 - PATH_FOLLOWING.arrivalMeters;
   const blockers = [...npcs, ...bodies];
   const closed = blockers
     .flatMap((body) => {
@@ -550,7 +550,7 @@ export class GameplaySession {
   private awaitingUseUntilMs = 0;
   /** Until when a use of a leap waits for the player's own `ability` frame that starts it, or 0 with none awaited. */
   private awaitingLeapUntilMs = 0;
-  /** Until when a use of a channelled ability waits for its answer, or 0 with none awaited. */
+  /** Until when a use of a channeled ability waits for its answer, or 0 with none awaited. */
   private awaitingChannelUntilMs = 0;
   /** The pace the client holds the player's lines to, within the server's speech budget. */
   private readonly speechPace: SpeechPace;
@@ -1004,7 +1004,7 @@ export class GameplaySession {
    * Follows the body the press walks the player toward, after the step just taken. As the player first
    * stands in range of where it stands now, it acts and ends the walk, which a body coming to meet
    * them can bring about before the walk's own destination. Short of that, the press ring moves with
-   * the body, and the walk is aimed at it again once it has moved `FOLLOW_REAIM_METRES` from where
+   * the body, and the walk is aimed at it again once it has moved `FOLLOW_REAIM_METERS` from where
    * the walk heads. A walk that gave way to another, and a body gone from view, end the following,
    * and a nightmare driven off stops the walk where the player stands. The approach's own walk ending
    * of itself in that step (`walkedOwn`) ends the following too. It first acts where the walk ended
@@ -1031,13 +1031,13 @@ export class GameplaySession {
       return;
     }
     if (this.destinationMarked) this.controller.renderSurface.showPressMarker(body.position);
-    if (distance(body.position, approach.destination) > FOLLOW_REAIM_METRES) this.walkToward(approach, body.position);
+    if (distance(body.position, approach.destination) > FOLLOW_REAIM_METERS) this.walkToward(approach, body.position);
   }
 
   /**
    * A press on a fixture's drawn model. A fixture is no target, so the press walks the player into
-   * speaking distance of its placement's centre and uses it there, after the final `move`. The
-   * centre lies inside what the model blocks, so the walk stops short of it, wherever it comes in
+   * speaking distance of its placement's center and uses it there, after the final `move`. The
+   * center lies inside what the model blocks, so the walk stops short of it, wherever it comes in
    * range. From within speaking distance it is used at once.
    */
   pressFixture(carrierId: string): void {
@@ -1865,7 +1865,7 @@ export class GameplaySession {
     if (self === undefined) return 'recipient';
     const target = this.target === undefined ? undefined : this.controller.entities.get(this.target);
     const state = {
-      channelling: this.channels.has(self.id),
+      channeling: this.channels.has(self.id),
       dragging: this.holding,
       caster: abilityBody(self, self.position),
       ranks: this.lucidity.ranks,
@@ -1910,7 +1910,7 @@ export class GameplaySession {
     this.awaitingLeapUntilMs = 0;
     if (targetId === undefined) return;
     const recipient = this.controller.entities.get(targetId);
-    if (recipient !== undefined) this.predictor.leapAt(abilityBody(recipient, recipient.position), range, does.metresPerSecond);
+    if (recipient !== undefined) this.predictor.leapAt(abilityBody(recipient, recipient.position), range, does.metersPerSecond);
   }
 
   private stopEngaging(): void {

@@ -81,7 +81,7 @@ export function formatTemplate(template: string, args: readonly string[]): strin
  * Lives here, beside `formatTemplate` and the catalog types, so both `t`/`translate` and
  * `renderChatLine` share it without `chatLineText` having to import from the barrel that re-exports
  * it. The fallback chain is a single rule, so a change (a new locale, a different miss
- * behaviour) cannot land in one caller and not another.
+ * behavior) cannot land in one caller and not another.
  */
 export function lookupIn(tables: CatalogTables, locale: CatalogLocale, key: string, args: readonly string[]): string {
   const template = entry(tables[locale], key) ?? entry(tables.en, key) ?? key;

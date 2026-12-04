@@ -6,7 +6,7 @@ import type { ObjectModelRule, Size } from '@somnio/core';
  */
 
 /**
- * Uniform scale of every character model, and so a character's height in metres: the asset
+ * Uniform scale of every character model, and so a character's height in meters: the asset
  * pipeline stages each one 1 m tall.
  *
  * A constant, never measured from the loaded model. Skinned-mesh bounds include animation

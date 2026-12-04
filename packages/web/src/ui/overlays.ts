@@ -305,7 +305,7 @@ export class Overlays {
       ],
     });
 
-    // `AboutOverlayView`'s centred column: its own flanked `largeTitle` heading, the version and
+    // `AboutOverlayView`'s centered column: its own flanked `largeTitle` heading, the version and
     // copyright, the revival blurb, then the pack credits under a plain rule. The packs are named
     // in the order the world is built out of them, models first.
     const about = element('div', {

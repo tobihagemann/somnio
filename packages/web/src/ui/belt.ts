@@ -15,7 +15,7 @@ import type { ShareBar } from './unitFrames';
 /**
  * The controls the HUD's belt is built from: the Health and Spirit globes, the Balance meter, slot 1,
  * the ability slots, Run, and the line that says what the player studies. A mouse's belt sits
- * at the bottom centre; a finger's keeps slot 1 and Run under the right thumb and Balance as a bar.
+ * at the bottom center; a finger's keeps slot 1 and Run under the right thumb and Balance as a bar.
  */
 
 /**
@@ -27,10 +27,10 @@ const GLOBE_RING = { size: 110, radius: 54, bracketRadius: 58.5, bracketDegrees:
 
 function globeRing(): SVGSVGElement {
   const { size, radius, bracketRadius, bracketDegrees } = GLOBE_RING;
-  const centre = size / 2;
+  const center = size / 2;
   const point = (degrees: number): string => {
     const radians = (degrees * Math.PI) / 180;
-    return `${(centre + bracketRadius * Math.cos(radians)).toFixed(2)} ${(centre + bracketRadius * Math.sin(radians)).toFixed(2)}`;
+    return `${(center + bracketRadius * Math.cos(radians)).toFixed(2)} ${(center + bracketRadius * Math.sin(radians)).toFixed(2)}`;
   };
   const brackets = [90, 270].map((at) => `M${point(at - bracketDegrees / 2)}A${bracketRadius} ${bracketRadius} 0 0 1 ${point(at + bracketDegrees / 2)}`);
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
@@ -38,8 +38,8 @@ function globeRing(): SVGSVGElement {
   svg.setAttribute('aria-hidden', 'true');
   svg.classList.add('hud-globe__ring');
   const circle = document.createElementNS(SVG_NAMESPACE, 'circle');
-  circle.setAttribute('cx', String(centre));
-  circle.setAttribute('cy', String(centre));
+  circle.setAttribute('cx', String(center));
+  circle.setAttribute('cy', String(center));
   circle.setAttribute('r', String(radius));
   const arcs = document.createElementNS(SVG_NAMESPACE, 'path');
   arcs.setAttribute('d', brackets.join(''));
@@ -169,7 +169,7 @@ function attackRefusalLine(refusal: AttackRefusal): string {
 
 /**
  * Slot 1's toggle, named and drawn for what it does at the target, lit and pressed while it is on,
- * and greyed out while it can do nothing there, keeping its last look then. At a nightmare it cannot
+ * and grayed out while it can do nothing there, keeping its last look then. At a nightmare it cannot
  * attack it looks like Attack, and its tip says why not. It stays one element, its glyph swapped in
  * place, so a click is never lost to a repaint.
  */
@@ -267,25 +267,25 @@ export function runButton(onPress: () => void, orb: boolean): HTMLButtonElement 
   return node;
 }
 
-/** A number of seconds or metres as the player's language writes it, to two places at most. */
+/** A number of seconds or meters as the player's language writes it, to two places at most. */
 export function decimal(value: number): string {
   return new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 }).format(value);
 }
 
-/** Who an ability lands on and how far it reaches, from its aim: beyond contact, or centre to centre round the caster for dreamers. */
+/** Who an ability lands on and how far it reaches, from its aim: beyond contact, or center to center round the caster for dreamers. */
 function abilityReach(used: Ability): string {
-  const metres = decimal(used.range);
+  const meters = decimal(used.range);
   switch (used.aim) {
     case 'enemy':
-      return t('The nightmare you target, up to %@ m away', metres);
+      return t('The nightmare you target, up to %@ m away', meters);
     case 'ally':
-      return t('The dreamer you target, up to %@ m away, or yourself', metres);
+      return t('The dreamer you target, up to %@ m away, or yourself', meters);
     case 'self':
       return t('Yourself');
     case 'area':
       if (used.does.kind === 'strike') return t('Nightmares in reach, in front of you');
-      if (used.among === 'nightmare') return t('Nightmares up to %@ m around you', metres);
-      // Every dreamer's body is the same size, so their reach reads as the rule's own number, centre to centre.
+      if (used.among === 'nightmare') return t('Nightmares up to %@ m around you', meters);
+      // Every dreamer's body is the same size, so their reach reads as the rule's own number, center to center.
       return t('You and dreamers up to %@ m around you', decimal(used.range + 2 * SOMNIO_CONSTANTS.playerRadius));
   }
 }
@@ -310,8 +310,8 @@ function refusalLine(used: Ability, refusal: AbilityRefusal): string | undefined
   switch (refusal) {
     case 'fallen':
       return t('Not while fallen');
-    case 'channelling':
-      return t('Not while channelling');
+    case 'channeling':
+      return t('Not while channeling');
     case 'dragging':
       return t('Not while dragging');
     case 'hand':
@@ -348,7 +348,7 @@ function abilityTip(abilityId: AbilityId, state: AbilitySlotState, key: string |
 }
 
 /**
- * An ability's slot, named and drawn for it, greyed out while the server would not act on it, and
+ * An ability's slot, named and drawn for it, grayed out while the server would not act on it, and
  * swept dark while it waits on a cooldown. The sweep is a CSS animation timed from when the server
  * says the cooldown began, so the slot keeps its elements while what it shows is unchanged, and only
  * a new cooldown starts a new sweep. Its own cooldown counts down in whole seconds; the short global
@@ -393,7 +393,7 @@ export class AbilitySlot {
     const usable = state.refusal === undefined;
     const cooling = state.cooldown !== undefined;
     this.root.disabled = !usable || cooling;
-    this.root.classList.toggle('hud-ability--greyed', !usable);
+    this.root.classList.toggle('hud-ability--grayed', !usable);
     if (cooling) this.root.setAttribute('aria-description', t('cooling down'));
     else this.root.removeAttribute('aria-description');
     if (JSON.stringify(state.cooldown ?? null) !== JSON.stringify(this.cooldown ?? null)) this.startSweep(state.cooldown, nowMs);

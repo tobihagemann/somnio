@@ -36,7 +36,7 @@ describe('the pre-login limit over a live socket', () => {
     });
   });
 
-  /** Without a trusted proxy the header is the client's to write, so honouring it would hand out a budget per request. */
+  /** Without a trusted proxy the header is the client's to write, so honoring it would hand out a budget per request. */
   it('counts every client against the socket address without a trusted proxy', async () => {
     await withLimitedServer({ trustProxy: false }, async (server) => {
       for (let attempt = 0; attempt < 10; attempt += 1) expect(await failedLoginFrom(server, `198.51.100.${attempt}`)).toBe('badCredentials');

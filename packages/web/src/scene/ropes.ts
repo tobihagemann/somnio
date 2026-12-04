@@ -10,7 +10,7 @@
  * light.
  */
 import * as THREE from 'three';
-import { ROPE_METRES } from '@somnio/core';
+import { ROPE_METERS } from '@somnio/core';
 import { THROW_ARC } from './lootMarkers';
 import { MOVING_SHADOW_LAYER } from './sunSnapshots';
 
@@ -20,8 +20,8 @@ export const ROPE_NAME = 'somnio-rope';
 /** How many holds in view draw a rope at once. */
 export const ROPE_POOL_SIZE = 4;
 
-/** How long a rope is drawn from hand to wrist, in metres: the rule's length between the two bodies' centres, less what the hand and the wrist take of it. */
-export const ROPE_DRAWN_METRES = ROPE_METRES - 0.1;
+/** How long a rope is drawn from hand to wrist, in meters: the rule's length between the two bodies' centers, less what the hand and the wrist take of it. */
+export const ROPE_DRAWN_METERS = ROPE_METERS - 0.1;
 
 /** A rope's warm brown. */
 export const ROPE_COLOR = 0x8a6a42;
@@ -120,7 +120,7 @@ export class Ropes {
       endOf(held, 'held', this.to);
       held.modelHolder.getWorldPosition(this.floor);
       if (flown < 1) flyTo(this.from, this.to, flown);
-      layRope(rope.geometry, this.from, this.to, this.floor.y, Math.min(flown, 1) * ROPE_DRAWN_METRES);
+      layRope(rope.geometry, this.from, this.to, this.floor.y, Math.min(flown, 1) * ROPE_DRAWN_METERS);
     }
   }
 

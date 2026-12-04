@@ -94,7 +94,7 @@ function standsIn(pose: Pose | undefined): Emote | undefined {
 }
 
 /**
- * Why a move on `name` is greyed out, by the first need `moveRefusal` says it misses, with the whole
+ * Why a move on `name` is grayed out, by the first need `moveRefusal` says it misses, with the whole
  * seconds left on its cooldown. None out of reach, since the move walks the player up first.
  */
 function moveRefusalLine(refusal: MoveRefusal, name: string, readyAtMs: number | undefined, nowMs: number): string | undefined {
@@ -166,7 +166,7 @@ interface Spoke {
 /**
  * The wheel, a ring of round spokes round the cursor with a hub that chooses nothing. It takes no
  * pointer: the place lit is the one whose direction from the middle lies nearest the pointer's,
- * once the pointer has moved since the wheel opened and stands outside the hub. A greyed-out spoke
+ * once the pointer has moved since the wheel opened and stands outside the hub. A grayed-out spoke
  * lit says why in the hub and is not chosen.
  */
 export class EmoteWheel {
@@ -175,7 +175,7 @@ export class EmoteWheel {
   private readonly spokeLayer: HTMLElement;
   private spokes: Spoke[] = [];
   private shown: string | undefined;
-  private centre = { x: 0, y: 0 };
+  private center = { x: 0, y: 0 };
   /** Where the pointer was last seen on the page since the wheel opened. */
   private pointer: { x: number; y: number } | undefined;
   private lit: Spoke | undefined;
@@ -197,9 +197,9 @@ export class EmoteWheel {
   /** Opens round a point of the page, kept whole inside the window, with nothing lit until the pointer moves. */
   open(at: { x: number; y: number }, places: readonly EmotePlace[]): void {
     const reach = WHEEL.radius + WHEEL.spokeHalf;
-    this.centre = { x: clamp(at.x, reach, window.innerWidth - reach), y: clamp(at.y, reach, window.innerHeight - reach) };
-    this.root.style.left = `${this.centre.x}px`;
-    this.root.style.top = `${this.centre.y}px`;
+    this.center = { x: clamp(at.x, reach, window.innerWidth - reach), y: clamp(at.y, reach, window.innerHeight - reach) };
+    this.root.style.left = `${this.center.x}px`;
+    this.root.style.top = `${this.center.y}px`;
     this.pointer = undefined;
     this.render(places);
     setHidden(this.root, false);
@@ -207,7 +207,7 @@ export class EmoteWheel {
 
   /**
    * The spokes for these places, each at its place clockwise from the top. They are rebuilt only when
-   * what a place offers, or whether it is greyed out, changed. A refusal's line, which may count down,
+   * what a place offers, or whether it is grayed out, changed. A refusal's line, which may count down,
    * is read again each time.
    */
   render(places: readonly EmotePlace[]): void {
@@ -232,7 +232,7 @@ export class EmoteWheel {
     this.light();
   }
 
-  /** Closes the wheel, answering the choice lit as it closed, if any and not greyed out. */
+  /** Closes the wheel, answering the choice lit as it closed, if any and not grayed out. */
   close(): EmoteChoice | undefined {
     const chosen = this.lit?.place.refused === undefined ? this.lit?.place.choice : undefined;
     setHidden(this.root, true);
@@ -252,15 +252,15 @@ export class EmoteWheel {
 
   private pointedAt(): Spoke | undefined {
     if (this.pointer === undefined) return undefined;
-    const dx = this.pointer.x - this.centre.x;
-    const dy = this.pointer.y - this.centre.y;
+    const dx = this.pointer.x - this.center.x;
+    const dy = this.pointer.y - this.center.y;
     if (Math.hypot(dx, dy) < WHEEL.hub) return undefined;
     const places = Math.round(((Math.atan2(dy, dx) + Math.PI / 2) * WHEEL_PLACES) / (2 * Math.PI));
     return this.spokes[((places % WHEEL_PLACES) + WHEEL_PLACES) % WHEEL_PLACES];
   }
 }
 
-/** A spoke drawn at a place, dashed for a move, and greyed out while refused. */
+/** A spoke drawn at a place, dashed for a move, and grayed out while refused. */
 function spokeAt(place: EmotePlace, index: number): Spoke {
   const { choice, refused } = place;
   const node = element('div', {
@@ -276,7 +276,7 @@ function spokeAt(place: EmotePlace, index: number): Spoke {
 
 /**
  * The finger's Emotes window's choices, each done by a tap while the window stays open: the body's own
- * two to a row, then the moves three to a row under "On your target", a refused one greyed out with a
+ * two to a row, then the moves three to a row under "On your target", a refused one grayed out with a
  * tip saying why.
  */
 export class EmoteGrid {

@@ -5,7 +5,7 @@ import type { Service } from '@somnio/protocol';
 import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
 import { button, checkbox, element, endsLine, field, replaceChildren, select, setOptions } from '@/ui/dom';
 import { maxStrokeRadius } from '../groundMarks';
-import { millimetres } from '../preferences';
+import { millimeters } from '../preferences';
 import { byId, isValidId, isValidSelection, selectionKey, setFixtureService } from '../selection';
 import type { EditorSelection, RecordRename } from '../selection';
 import { issueMessages } from '../surroundings';
@@ -363,7 +363,7 @@ export class InspectorPanel {
         ? []
         : [
             this.numberField('Radius', stroke, 'radius', actionName, (value) =>
-              millimetres(Math.min(Math.max(value, 0), maxStrokeRadius(this.shown.size, mark(this.shown)?.shape.points ?? []))),
+              millimeters(Math.min(Math.max(value, 0), maxStrokeRadius(this.shown.size, mark(this.shown)?.shape.points ?? []))),
             ),
           ]),
     ]);
@@ -488,7 +488,7 @@ export class InspectorPanel {
   }
 
   /**
-   * A number of the record `find` names, under `key`. Lengths round to the millimetre; a field
+   * A number of the record `find` names, under `key`. Lengths round to the millimeter; a field
    * that is not a length passes its own `normalize`.
    */
   private numberField<K extends string>(
@@ -496,7 +496,7 @@ export class InspectorPanel {
     find: Find<Record<K, number>>,
     key: K,
     actionName: string,
-    normalize: (value: number) => number = millimetres,
+    normalize: (value: number) => number = millimeters,
   ): DraftField {
     return this.draftField(
       label,

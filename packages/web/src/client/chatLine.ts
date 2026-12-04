@@ -7,7 +7,7 @@ import type { CompassPoint } from './compass';
  *
  * Structured rather than pre-rendered strings: the message text and the sentence around it are
  * localized separately, and the category drives the row's
- * colour. Appending a formatted string at the call site would bake one language into state the UI
+ * color. Appending a formatted string at the call site would bake one language into state the UI
  * has to re-render when the locale changes.
  */
 
@@ -75,7 +75,7 @@ export type ChatLine =
   | { kind: 'reconnecting' };
 
 /**
- * The visual-treatment bucket that selects a line's colour and weight.
+ * The visual-treatment bucket that selects a line's color and weight.
  *
  * `credentialSaveFailed` covers the player having ticked "Remember password" while the credential
  * write failed, when nothing else would tell them. The write is `localStorage.setItem`, which

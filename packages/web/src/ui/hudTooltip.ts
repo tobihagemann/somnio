@@ -11,7 +11,7 @@ import { itemIcon } from './itemIcons';
  * presses nothing. A tap, or a hold that slides past `TAP_SLOP_PX` first, presses as usual.
  */
 
-/** One fact in a row of them, in its pool's colour when it is a cost, and in the warning's red when it rules the reader out. */
+/** One fact in a row of them, in its pool's color when it is a cost, and in the warning's red when it rules the reader out. */
 interface TipFact {
   text: string;
   pool?: AbilityPool;
@@ -26,9 +26,9 @@ export interface TipSetLine {
 
 export interface Tip {
   title: string;
-  /** An item's rarity, whose colour the title takes. */
+  /** An item's rarity, whose color the title takes. */
   rarity?: Rarity;
-  /** An item's base, tier, and line, whose icon leads the tip, edged in the rarity's colour. */
+  /** An item's base, tier, and line, whose icon leads the tip, edged in the rarity's color. */
   icon?: ItemDesign;
   /** Beside the title: the key that works the part, or the seconds an effect has left. */
   aside?: string;
@@ -186,7 +186,7 @@ export class HUDTooltip {
 }
 
 /**
- * Places `node`, shown in `container`, centred over `anchor`, or under it where there is no room
+ * Places `node`, shown in `container`, centered over `anchor`, or under it where there is no room
  * above, and inside the container: where it fits neither way, it rises over the anchor rather than
  * past the container's foot.
  */
@@ -195,8 +195,8 @@ export function placeBeside(node: HTMLElement, anchor: HTMLElement, container: H
   const part = anchor.getBoundingClientRect();
   const width = node.offsetWidth;
   const height = node.offsetHeight;
-  const centred = part.left + part.width / 2 - width / 2 - bounds.left;
-  const left = Math.max(TIP_GAP_PX, Math.min(centred, bounds.width - width - TIP_GAP_PX));
+  const centered = part.left + part.width / 2 - width / 2 - bounds.left;
+  const left = Math.max(TIP_GAP_PX, Math.min(centered, bounds.width - width - TIP_GAP_PX));
   const above = part.top - bounds.top - TIP_GAP_PX - height;
   const below = part.bottom - bounds.top + TIP_GAP_PX;
   const top = above >= TIP_GAP_PX ? above : Math.max(TIP_GAP_PX, Math.min(below, bounds.height - height - TIP_GAP_PX));

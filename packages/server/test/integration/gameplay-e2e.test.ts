@@ -212,8 +212,8 @@ describe('gameplay end to end', () => {
     const listening = standableNear(library(), furthest, 1);
     const afar = await joinFreshPlayerAt(server, 'afar', { space: STARTER_SECTOR, position: listening });
     expect(selfPosition(afar)).toEqual(listening);
-    expect(distance(listening, libus)).toBeGreaterThan(SPEECH.say.clearMetres);
-    expect(distance(listening, libus)).toBeLessThan(SPEECH.say.reachMetres);
+    expect(distance(listening, libus)).toBeGreaterThan(SPEECH.say.clearMeters);
+    expect(distance(listening, libus)).toBeLessThan(SPEECH.say.reachMeters);
     afar.client.send(frame({ tag: 'interact', payload: { carrierId: LIBUS } }));
     // The drain is answered behind the `interact`, so the one from afar is handled before the one from beside.
     expect(await drainFrames(afar.client)).toEqual([]);

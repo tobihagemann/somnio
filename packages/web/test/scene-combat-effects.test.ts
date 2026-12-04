@@ -18,7 +18,7 @@ import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
 import { ROPE_NAME } from '@/scene/ropes';
 import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
 import { offsetDirection } from '@/scene/cameraRig';
-import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METRES_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
+import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import { ClientWorld } from '@/client';
@@ -29,7 +29,7 @@ import { clientEntity, outfit } from './helpers/worldFixture';
 
 const CLIP_SECONDS = 1;
 const SLICE = 'Melee_1H_Attack_Slice_Horizontal';
-/** Deep mend's long cast, as long as the pack's, so its push comes later than the channel is long. */
+/** Deep Mend's long cast, as long as the pack's, so its push comes later than the channel is long. */
 const LONG_CAST = new THREE.AnimationClip('Ranged_Magic_Spellcasting_Long', 2.5, []);
 const CLIPS = [
   ...[
@@ -165,8 +165,8 @@ function marks(scene: WorldScene): THREE.Sprite[] {
   return effects(scene).children.filter((child): child is THREE.Sprite => (child as THREE.Sprite).isSprite === true);
 }
 
-/** How wide a Challenge mark is drawn once whole, done popping: its art's width in metres. */
-const WHOLE_MARK_WIDTH = renderOutlinedText('!', CHALLENGE_MARK).widthPixels * OVERLAY_METRES_PER_PIXEL;
+/** How wide a Challenge mark is drawn once whole, done popping: its art's width in meters. */
+const WHOLE_MARK_WIDTH = renderOutlinedText('!', CHALLENGE_MARK).widthPixels * OVERLAY_METERS_PER_PIXEL;
 
 /** The meshes drawn over bodies: the flash on their front faces, the outline on their back faces. */
 function hulls(scene: WorldScene, side: THREE.Side): THREE.Mesh[] {
@@ -194,7 +194,7 @@ function jolt(model: THREE.Object3D): THREE.Object3D {
   return model.parent!.parent!;
 }
 
-/** The rings drawn on the ground, waves and pulses alike, and the colour each is drawn in. */
+/** The rings drawn on the ground, waves and pulses alike, and the color each is drawn in. */
 function rings(scene: WorldScene): THREE.Mesh[] {
   return effects(scene).children.filter((child): child is THREE.Mesh => ringUniforms(child as THREE.Mesh)?.['uMax'] !== undefined);
 }
@@ -203,7 +203,7 @@ function ringUniforms(mesh: THREE.Mesh): Record<string, THREE.IUniform> | undefi
   return (mesh.material as THREE.ShaderMaterial | undefined)?.uniforms;
 }
 
-/** The rings and the motes of the Moonstone's light that show, by their colour. */
+/** The rings and the motes of the Moonstone's light that show, by their color. */
 function moonlit(scene: WorldScene): THREE.Mesh[] {
   return visible([...rings(scene), ...motes(scene)]).filter((mesh) => (ringUniforms(mesh)!['uColor']!.value as THREE.Color).getHex() === 0xd8e6ff);
 }
@@ -230,7 +230,7 @@ function saying(words: MissWord[], key: 'miss' | 'evaded'): MissWord[] {
   return words.filter((word) => (word.material.map!.image as HTMLCanvasElement).width === width);
 }
 
-/** The Challenge pulses showing at the nightmares' feet, by their colour. */
+/** The Challenge pulses showing at the nightmares' feet, by their color. */
 function pulses(scene: WorldScene): THREE.Mesh[] {
   return visible(rings(scene)).filter((ring) => (ringUniforms(ring)!['uColor']!.value as THREE.Color).getHex() === 0xff7a5a);
 }
@@ -1303,14 +1303,14 @@ describe("the Moonstone's light", () => {
     const gold = (): THREE.Mesh[] => visible(rings(scene)).filter((ring) => (ringUniforms(ring)!['uColor']!.value as THREE.Color).getHex() === 0xffd27a);
     const arc = (): number => ringUniforms(gold()[0]!)!['uArc']!.value as number;
 
-    // A lone Healer channelling for 1.5 s of the 6 left.
+    // A lone Healer channeling for 1.5 s of the 6 left.
     scene.showRaising('peer', { progress: 0.25, seconds: 6, pausedSeconds: [1.5] });
     run(scene, 1.4);
     expect(arc()).toBe(0.25);
     run(scene, 1.1);
     expect(arc()).toBeCloseTo(0.25 + 1 / 6, 2);
 
-    // Two, one channelling for a second: one pace until then, two after.
+    // Two, one channeling for a second: one pace until then, two after.
     scene.showRaising('peer', { progress: 0.25, seconds: 2.75, pausedSeconds: [0, 1] });
     run(scene, 1);
     const before = arc();
@@ -1346,8 +1346,8 @@ describe("the Moonstone's light", () => {
   });
 });
 
-describe('Deep mend', () => {
-  function channelling(options: { reducedMotion?: boolean } = {}) {
+describe('Deep Mend', () => {
+  function channeling(options: { reducedMotion?: boolean } = {}) {
     const combat = combatScene(options);
     place(combat.scene, 'self', { x: 10, z: 10 });
     place(combat.scene, 'peer', { x: 13, z: 10 });
@@ -1356,7 +1356,7 @@ describe('Deep mend', () => {
   }
 
   it("plays the long cast started as far in as puts its push at the channel's end, with a beam to the dreamer and light gathering round them", () => {
-    const { scene } = channelling();
+    const { scene } = channeling();
     const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
 
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
@@ -1378,7 +1378,7 @@ describe('Deep mend', () => {
   });
 
   it('bursts on the dreamer as it lands, lifting them, while its beam fades out', () => {
-    const { scene, models } = channelling();
+    const { scene, models } = channeling();
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
     run(scene, 1.5);
     const before = moonlit(scene).length;
@@ -1396,7 +1396,7 @@ describe('Deep mend', () => {
   });
 
   it('gathers round the Healer with no beam on themselves, and lifts no one under reduced motion', () => {
-    const { scene, models } = channelling({ reducedMotion: true });
+    const { scene, models } = channeling({ reducedMotion: true });
     scene.showAbility('self', 'deep-mend', undefined, { phase: 'start', seconds: 1.5 });
     scene.tick(0.01);
     expect(visible(beams(scene))).toEqual([]);
@@ -1410,7 +1410,7 @@ describe('Deep mend', () => {
   });
 
   it("breaks off: the beam fades, the cast gives way to the Healer's pose, and nothing bursts", () => {
-    const { scene, models } = channelling();
+    const { scene, models } = channeling();
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
     run(scene, 0.5);
     const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
@@ -1424,7 +1424,7 @@ describe('Deep mend', () => {
   });
 
   it('shows one learned of under way for the seconds it has left', () => {
-    const { scene } = channelling();
+    const { scene } = channeling();
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'channel', seconds: 0.4 });
     scene.tick(0.01);
     expect(visible(beams(scene))).toHaveLength(1);
@@ -1433,7 +1433,7 @@ describe('Deep mend', () => {
   });
 
   it('starts nothing while stalled, and ends one that landed while hidden with no burst on the return', () => {
-    const { scene, hide } = channelling();
+    const { scene, hide } = channeling();
     hide(2000);
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
     scene.tick(0.01);
@@ -1845,12 +1845,12 @@ describe('Ward', () => {
   });
 });
 
-describe('Dream-bolt', () => {
-  /** The seconds from the bolt's use until the nightmare `metres` east of the Mystic flinches, ticked by `step`. */
-  function flight(metres: number, step = 0.01, options: { reducedMotion?: boolean } = {}) {
+describe('Dream-Bolt', () => {
+  /** The seconds from the bolt's use until the nightmare `meters` east of the Mystic flinches, ticked by `step`. */
+  function flight(meters: number, step = 0.01, options: { reducedMotion?: boolean } = {}) {
     const combat = combatScene(options);
     place(combat.scene, 'self', { x: 10, z: 10 });
-    place(combat.scene, 'monster:1', { x: 10 + metres, z: 10 });
+    place(combat.scene, 'monster:1', { x: 10 + meters, z: 10 });
     combat.scene.tick(0.01);
     const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
     combat.scene.showAbility('self', 'dream-bolt', 'monster:1');
@@ -2496,7 +2496,7 @@ describe('a look the server times', () => {
 describe('a telegraph', () => {
   const WAIL = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, radius: 4, seconds: 2.5 } as const;
 
-  /** A Necromancer drawn a little off the circle's centre, as one still gliding to where it stands, and the player beside it, a frame drawn. */
+  /** A Necromancer drawn a little off the circle's center, as one still gliding to where it stands, and the player beside it, a frame drawn. */
   function wailing(options: { reducedMotion?: boolean } = {}) {
     const combat = combatScene(options);
     place(combat.scene, 'self', { x: 12, z: 10 });
@@ -3071,7 +3071,7 @@ describe('the sounds of combat', () => {
     ]);
   });
 
-  it('keeps one Deep mend cast through the channel told again, stops it as the channel breaks or lands, and sounds the landing on the dreamer', () => {
+  it('keeps one Deep Mend cast through the channel told again, stops it as the channel breaks or lands, and sounds the landing on the dreamer', () => {
     const { scene, ear } = fighting();
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'start', seconds: 1.5 });
     run(scene, 0.5);
@@ -3332,7 +3332,7 @@ describe('the sounds of combat', () => {
     expect(ear.spacesLeft).toBe(1);
   });
 
-  it("sounds a mend, a nightmare's notice, and a minion crumbling from their start, one call for minions called together and another for one called later, and a Dream-bolt from release through flight to impact", () => {
+  it("sounds a mend, a nightmare's notice, and a minion crumbling from their start, one call for minions called together and another for one called later, and a Dream-Bolt from release through flight to impact", () => {
     const { scene, ear } = fighting();
     place(scene, 'monster:2', { x: 16, z: 10 }, { characterModelId: 'necromancer' });
     place(scene, 'monster:3', { x: 16, z: 12 }, { characterModelId: 'skeleton-minion' });
@@ -3504,7 +3504,7 @@ describe('footsteps', () => {
   it.each([
     { pose: 'walking', gait: 'jog', travel: 90, facing: 90, clip: 'Walking_A' },
     { pose: 'running', gait: 'run', travel: 90, facing: 90, clip: 'Running_A' },
-    { pose: 'backpedalling', gait: 'run', travel: 270, facing: 90, clip: 'Walking_Backwards' },
+    { pose: 'backpedaling', gait: 'run', travel: 270, facing: 90, clip: 'Walking_Backwards' },
     { pose: 'strafing left', gait: 'run', travel: 90, facing: 0, clip: 'Running_Strafe_Left' },
     { pose: 'strafing right', gait: 'run', travel: 270, facing: 0, clip: 'Running_Strafe_Right' },
   ] as const)('puts each foot down once a cycle, as its clip sets it down, $pose', ({ gait, travel, facing, clip }) => {

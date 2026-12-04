@@ -11,7 +11,7 @@ import type { GameplaySocket, GameplaySocketFactory } from '@/transport';
  *
  * Honest accounting of what each part buys, because they are not equal:
  *
- * - The close-behaviour cases re-test the *server*, which the server package's own live and
+ * - The close-behavior cases re-test the *server*, which the server package's own live and
  *   integration suites already cover. They are a cheap regression net, not a check on the
  *   browser client — every one of them constructs raw frames by hand, so none traverses the real
  *   TypeScript encoder.
@@ -129,7 +129,7 @@ describe('server handshake conformance', () => {
    *
    * An abnormal closure is accepted alongside 1009, because the client is still writing a ~1 MiB
    * payload when the server refuses it: whether the close frame arrives before the reset is transport
-   * timing, not server behaviour. Sampled over 12 connections against a live server this came back
+   * timing, not server behavior. Sampled over 12 connections against a live server this came back
    * 10x 1009 and 2x 1006, so asserting 1009 alone is flaky by roughly one run in six.
    *
    * The assertion keeps its discriminating power. Every outcome that would mean a real defect still

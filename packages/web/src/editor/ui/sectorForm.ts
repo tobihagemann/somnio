@@ -7,7 +7,7 @@ import { isValidSectorName } from '../sectorName';
 import { numberField, setSelectValue } from './editorDom';
 
 /**
- * The sector form, shared by New Map and Sector Settings: name, kind, size in metres, the
+ * The sector form, shared by New Map and Sector Settings: name, kind, size in meters, the
  * origin of an outdoor sector, the brightness of an interior, and the ground's background material,
  * plus the inline validation line gating OK/Apply.
  */
@@ -20,12 +20,12 @@ export function validationMessage(values: SectorSettings): string | undefined {
   // a name the API serves.
   if (!isValidSectorName(values.name)) return 'Invalid sector name!';
   const extents = [values.width, values.depth];
-  if (!extents.every((extent) => extent > 0 && extent <= SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMetres)) return 'Invalid sector size!';
+  if (!extents.every((extent) => extent > 0 && extent <= SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMeters)) return 'Invalid sector size!';
   if (values.kind === 'interior') return undefined;
   if (Math.min(...extents) < SOMNIO_CONSTANTS.minOutdoorSectorExtent) {
     return `An outdoor sector is at least ${SOMNIO_CONSTANTS.minOutdoorSectorExtent} m wide and deep!`;
   }
-  if (![values.originX, values.originZ].every((coordinate) => Math.abs(coordinate) <= SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres)) {
+  if (![values.originX, values.originZ].every((coordinate) => Math.abs(coordinate) <= SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters)) {
     return 'Invalid sector origin!';
   }
   return undefined;
@@ -47,8 +47,8 @@ export class SectorForm {
   private readonly validationLine: HTMLElement;
 
   constructor(onChanged: () => void) {
-    const extent = { min: 0, max: SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMetres, step: 0.01 };
-    const coordinate = { min: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres, max: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMetres, step: 0.01, value: 0 };
+    const extent = { min: 0, max: SOMNIO_PROTOCOL_CONSTANTS.maxSectorExtentMeters, step: 0.01 };
+    const coordinate = { min: -SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters, max: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters, step: 0.01, value: 0 };
     const name = field('Sector name');
     const kind = select(
       'Kind',

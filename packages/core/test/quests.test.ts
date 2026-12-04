@@ -185,7 +185,7 @@ describe('turning a quest in', () => {
     const bounty: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120, gear: 3 } };
     expect(turnInGrant({ questId: 'healer-trial', progress: [1] })).toEqual({ role: 'healer', teaches: 'touch', trialItem: 'moonstone', paysInventory: true });
     expect(turnInGrant({ questId: 'mystic-trial', progress: [1, 1, 1] })).toEqual({ role: 'mystic', teaches: 'ward', trialItem: 'wand', paysInventory: true });
-    // The Fighters' trial gives no item and pays nothing, so no `inventory` frame follows it.
+    // The Fighters' Trial gives no item and pays nothing, so no `inventory` frame follows it.
     expect(turnInGrant({ questId: 'fighter-trial', progress: [1] })).toEqual({
       role: 'fighter',
       teaches: 'strike',
@@ -276,7 +276,7 @@ describe('progress', () => {
   });
 
   it("names each kind's trophy, and none of a kind this build does not know", () => {
-    expect([trophyLabelKey('skeleton-warrior'), trophyLabelKey('dragon'), trophyLabelKey('toString')]).toEqual(['Cracked skull', undefined, undefined]);
+    expect([trophyLabelKey('skeleton-warrior'), trophyLabelKey('dragon'), trophyLabelKey('toString')]).toEqual(['Cracked Skull', undefined, undefined]);
   });
 });
 

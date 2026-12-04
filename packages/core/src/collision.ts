@@ -26,7 +26,7 @@ export const MOVE_SUBSTEP = 0.05;
 /** A distance this close to a radius is contact, and contact is clear, so a slide along a wall does not stick. */
 const CONTACT_TOLERANCE = 1e-6;
 
-/** The rounding allowed in the overlap's rise, per metre walked: a step along the line between two bodies the walker overlaps leaves the rise at 0 only up to rounding. */
+/** The rounding allowed in the overlap's rise, per meter walked: a step along the line between two bodies the walker overlaps leaves the rise at 0 only up to rounding. */
 const OVERLAP_RISE_TOLERANCE = 1e-9;
 
 /** How far a glide may still lean into a face that refused its step: rounding residue, not a push into a wedge. */
@@ -35,7 +35,7 @@ const WEDGE_TOLERANCE = 1e-9;
 /** A glide shorter than this is what clipping leaves of a head-on step, and would only creep. */
 const NEGLIGIBLE_GLIDE = 1e-4;
 
-/** Rounding in a sum or a turn, per metre from the origin: how far a point or a face may miss a face's line and still lie on it. */
+/** Rounding in a sum or a turn, per meter from the origin: how far a point or a face may miss a face's line and still lie on it. */
 const FACE_ROUNDOFF = 128 * Number.EPSILON;
 
 /** Something round that stands in the way: an NPC, a player, or a monster. */
@@ -59,7 +59,7 @@ export interface PlacedModel {
 export interface SpaceCollision {
   /** The walkable area is the union of these. */
   sectors: Rect[];
-  /** The stretches of sector edge with no neighbouring sector, which block. */
+  /** The stretches of sector edge with no neighboring sector, which block. */
   edges: Segment[];
   blockers: Rect[];
   models: PlacedModel[];
@@ -152,16 +152,16 @@ export function walkSurfaceLedges(surfaces: readonly WalkSurface[]): Segment[] {
 
 /**
  * The stretches of a rect's four edges that no other rect passing `joins` adjoins from outside.
- * Segment ends come from the rects' own edges, never from sampling: an end off by a centimetre
+ * Segment ends come from the rects' own edges, never from sampling: an end off by a centimeter
  * leaves a corner a sliding body wedges in.
  */
 function openEdges<R extends Rect>(rect: R, others: readonly R[], joins: (other: R) => boolean): Segment[] {
   const maxX = rect.x + rect.width;
   const maxZ = rect.z + rect.depth;
-  const neighbours = others.filter((other) => other !== rect && joins(other));
+  const neighbors = others.filter((other) => other !== rect && joins(other));
   const segments: Segment[] = [];
   const edge = (gap: (other: R) => number, span: (other: R) => [number, number], from: number, to: number, at: (along: number) => Point): void => {
-    const covers = neighbours.filter((other) => Math.abs(gap(other)) <= EDGE_TOLERANCE).map(span);
+    const covers = neighbors.filter((other) => Math.abs(gap(other)) <= EDGE_TOLERANCE).map(span);
     for (const [start, end] of uncovered(from, to, covers)) segments.push({ a: at(start), b: at(end) });
   };
   const spanX = (other: R): [number, number] => [other.x, other.x + other.width];
@@ -300,7 +300,7 @@ function inModel(transform: Transform, feature: Feature): Feature {
 
 /**
  * Whether `visit` accepts one of the edges, blockers, colliders, and ledges that a circle of
- * `radius` centred on the point touches. The walk stops at the first it accepts.
+ * `radius` centered on the point touches. The walk stops at the first it accepts.
  */
 function someFeatureTouched(collision: SpaceCollision, point: Point, radius: number, visit: (feature: Feature) => boolean): boolean {
   const reach = radius - CONTACT_TOLERANCE;
@@ -328,7 +328,7 @@ function pointRect(point: Point): Rect {
 }
 
 /**
- * The part of the collision a circle of up to `reach` centred in the rect can touch, so `isClear`
+ * The part of the collision a circle of up to `reach` centered in the rect can touch, so `isClear`
  * judges such a circle the same on either and the part tests fewer features.
  */
 export function collisionNear(collision: SpaceCollision, rect: Rect, reach: number): SpaceCollision {
@@ -349,7 +349,7 @@ export function collisionNear(collision: SpaceCollision, rect: Rect, reach: numb
   };
 }
 
-/** True when a circle of `radius` centred on the point lies inside the space and touches no blocker, collider, or ledge. */
+/** True when a circle of `radius` centered on the point lies inside the space and touches no blocker, collider, or ledge. */
 export function isClear(collision: SpaceCollision, point: Point, radius: number): boolean {
   return collision.sectors.some((rect) => rectContains(rect, point, EDGE_TOLERANCE)) && !someFeatureTouched(collision, point, radius, () => true);
 }
@@ -401,7 +401,7 @@ function overlap(point: Point, radius: number, body: Body): number {
 /**
  * Whether other bodies stop a step: they do where it deepens the overlap with all of them taken
  * together. A step into a body the walker is clear of deepens it. With one body overlapped, a step
- * deepens it only by bringing the centres closer, so an overlapping pair can always separate.
+ * deepens it only by bringing the centers closer, so an overlapping pair can always separate.
  * Judged body by body, a walker overlapping two on opposite sides would near one of them with every
  * step but one square across their line. Taken together, a step between them leaves one as far as
  * it nears the other.
@@ -415,7 +415,7 @@ export function bodiesBlock(from: Point, to: Point, radius: number, bodies: read
 /**
  * Whether bodies stop some step along the straight line from `from` to `to`, by `bodiesBlock`'s
  * rule at any spacing of steps: the overlap rises somewhere along the line. Its rate is the sum,
- * over the bodies the line is inside, of how squarely the line heads at each centre. That only
+ * over the bodies the line is inside, of how squarely the line heads at each center. That only
  * falls while the line stays inside the same bodies, so it can first rise only at the start or
  * where the line enters or leaves a body.
  */
@@ -591,12 +591,12 @@ function contactNormals(
     runs.push(...(run === undefined ? normal : [run]));
     return false;
   });
-  const centres = [
+  const centers = [
     ...npcs.filter((npc) => touches(probe, radius, [npc])),
     ...bodies.filter((body) => overlap(probe, radius, body) > overlap(at, radius, body)),
   ];
-  const fromCentres = centres.flatMap((centre) => outFrom(centre, at));
-  return { runs: [...runs, ...fromCentres], own: [...own, ...fromCentres] };
+  const fromCenters = centers.flatMap((center) => outFrom(center, at));
+  return { runs: [...runs, ...fromCenters], own: [...own, ...fromCenters] };
 }
 
 /**

@@ -3,7 +3,7 @@ import type { Point, Rect } from '@somnio/core';
 import { markPointBounds, maxMarkRadius } from '@somnio/protocol';
 import type { GroundMark, GroundShape, SectorView } from '@somnio/protocol';
 import { shapeDistance } from '@/scene/groundField';
-import { millimetres } from './preferences';
+import { millimeters } from './preferences';
 
 /**
  * What the ground tool and the editing of a mark need: points kept where the sector codec accepts
@@ -21,7 +21,7 @@ export interface GroundBrush {
 
 export const DEFAULT_GROUND_BRUSH: GroundBrush = { materialId: 'dirt-path', radius: 0.8 };
 
-/** A shape's points clamped into where the codec accepts them, to the millimetre. A stroke's radius is capped first. */
+/** A shape's points clamped into where the codec accepts them, to the millimeter. A stroke's radius is capped first. */
 export function boundedShape(size: SectorView['size'], shape: GroundShape): GroundShape {
   const capped = cappedShape(size, shape);
   const bounds = markPointBounds(size, capped)!;
@@ -34,15 +34,15 @@ function cappedShape(size: SectorView['size'], shape: GroundShape): GroundShape 
   return shape.kind === 'stroke' ? { ...shape, radius: Math.min(shape.radius, widestStroke(size)) } : shape;
 }
 
-/** `maxMarkRadius` to the millimetre below, so the point bound of a stroke that wide never falls between two millimetres. */
+/** `maxMarkRadius` to the millimeter below, so the point bound of a stroke that wide never falls between two millimeters. */
 export function widestStroke(size: SectorView['size']): number {
   return Math.floor(maxMarkRadius(size) * 1000 + 1e-6) / 1000;
 }
 
-/** To the millimetre, and inside the bound: its edges are rounded inward, so a clamped point is a short decimal the codec accepts. */
+/** To the millimeter, and inside the bound: its edges are rounded inward, so a clamped point is a short decimal the codec accepts. */
 function clampPoint(point: Point, bounds: Rect): Point {
   const inward = (value: number, round: (scaled: number) => number, slack: number): number => round(value * 1000 + slack) / 1000;
-  const within = (value: number, low: number, high: number): number => clamp(millimetres(value), inward(low, Math.ceil, -1e-6), inward(high, Math.floor, 1e-6));
+  const within = (value: number, low: number, high: number): number => clamp(millimeters(value), inward(low, Math.ceil, -1e-6), inward(high, Math.floor, 1e-6));
   return { x: within(point.x, bounds.x, bounds.x + bounds.width), z: within(point.z, bounds.z, bounds.z + bounds.depth) };
 }
 

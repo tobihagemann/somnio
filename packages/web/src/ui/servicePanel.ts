@@ -141,7 +141,7 @@ function actionRow(...actions: HTMLElement[]): HTMLElement {
   return element('div', { className: 'teaching-action', children: actions });
 }
 
-/** A row of the shop: the item's icon edged and its name in its rarity's colour, with its rarity unless common, what it does, a set piece's set as its tip says it, and the button that trades it. */
+/** A row of the shop: the item's icon edged and its name in its rarity's color, with its rarity unless common, what it does, a set piece's set as its tip says it, and the button that trades it. */
 function tradeRow(attributes: Record<string, string>, item: Item, reader: ItemReader, notes: readonly HTMLElement[], action: HTMLButtonElement): HTMLElement {
   const icon = itemIcon(item);
   icon.classList.add('ware-icon', `hud-rarity--${item.rarity}`);
@@ -347,7 +347,7 @@ export class ServicePanel {
 
   /**
    * A bounty: what it asks and pays, and where the dreamer stands with it. Not held, it offers a way
-   * to take it, greyed out while `mayTakeBounty` refuses it. Held, it shows how far it has come and a
+   * to take it, grayed out while `mayTakeBounty` refuses it. Held, it shows how far it has come and a
    * way to give it up, and once done a way to turn it in. Turned in, it says so. A bounty's title
    * names only its land, so each button's accessible name also says what the bounty asks.
    */
@@ -419,7 +419,7 @@ export class ServicePanel {
   }
 
   /**
-   * A quest held: how far it has come, and the way to turn it in once it is done here, greyed out
+   * A quest held: how far it has come, and the way to turn it in once it is done here, grayed out
    * while the item it pays has nowhere to go. A quest given elsewhere names who gave it.
    */
   private heldQuestRow(carrier: QuestCarrier, name: string, held: ActiveQuest, quests: QuestLog, lucidity: LucidityMessage, roomForGear: boolean): HTMLElement {
@@ -442,7 +442,7 @@ export class ServicePanel {
     ];
   }
 
-  /** The button that turns a quest done in, under its accessible `name`, greyed out while the item it pays has nowhere to go. */
+  /** The button that turns a quest done in, under its accessible `name`, grayed out while the item it pays has nowhere to go. */
   private turnInButton(held: ActiveQuest, name: string, reward: QuestReward | undefined, roomForGear: boolean): HTMLButtonElement {
     const action = button(t('Turn in'), () => this.callbacks.onTurnInQuest(held.questId));
     action.setAttribute('aria-label', name);
@@ -577,14 +577,14 @@ export class ServicePanel {
     ];
   }
 
-  /** The button that takes a quest on, greyed out while the quest log is full. */
+  /** The button that takes a quest on, grayed out while the quest log is full. */
   private offerButton(label: string, questId: QuestOrBountyId, quests: QuestLog): HTMLButtonElement {
     const offer = button(label, () => this.callbacks.onAcceptQuest(questId));
     offer.disabled = questLogFull(quests);
     return offer;
   }
 
-  /** Why an offer beside it is greyed out (`takeRefusal`), `bounty` being the bounty offered, if one is. */
+  /** Why an offer beside it is grayed out (`takeRefusal`), `bounty` being the bounty offered, if one is. */
   private refusalNote(quests: QuestLog, bounty?: Bounty): HTMLElement[] {
     const refusal = takeRefusal(bounty, quests);
     return refusal === undefined ? [] : [paragraph(refusal, 'form-error')];

@@ -25,7 +25,7 @@ export class HUDWindow {
 }
 
 /**
- * A window's title, centred over its whole width, with `count` after it when given, and the ✕ that
+ * A window's title, centered over its whole width, with `count` after it when given, and the ✕ that
  * closes it, a small chrome button on the panel's top-right corner. The ✕ is returned beside the
  * head, not in it, so the panel positions it.
  */

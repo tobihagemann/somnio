@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECTOR_BORDER_SUPPORT_METRES, SOMNIO_CONSTANTS, bundledModelRegistry, objectModel, rectContains, resolveDoor, worldToModel } from '@somnio/core';
+import { SECTOR_BORDER_SUPPORT_METERS, SOMNIO_CONSTANTS, bundledModelRegistry, objectModel, rectContains, resolveDoor, worldToModel } from '@somnio/core';
 import type { SectorView } from '@somnio/protocol';
 import { rasterizeGround, sampleGroundField } from '@/scene/groundField';
 import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
@@ -72,7 +72,7 @@ const wood = (backgroundMaterialId: GroundMaterialId = 'forest-floor'): SectorVi
       placements: [{ id: 'oak', modelId: 'tree-1-c', x: 0.4, z: 15, yaw: 0, elevation: 0 }],
     },
   );
-/** Neighbours to the north and west, each with a tree whose footprint crosses into the meadow. */
+/** Neighbors to the north and west, each with a tree whose footprint crosses into the meadow. */
 const north = (): SectorView =>
   outdoorSector(
     'North',
@@ -94,12 +94,12 @@ const west = (): SectorView =>
     },
   );
 
-function grow(sector: SectorView, neighbours: SectorView[]): Scatter {
-  return scatterSector({ sector, neighbours, field: rasterizeGround({ sector, neighbours }), registry });
+function grow(sector: SectorView, neighbors: SectorView[]): Scatter {
+  return scatterSector({ sector, neighbors, field: rasterizeGround({ sector, neighbors }), registry });
 }
 
 describe('scatter', () => {
-  it('grows the same from the same sector and neighbours', () => {
+  it('grows the same from the same sector and neighbors', () => {
     const first = grow(meadow(), [wood()]);
     expect(first.tufts.length).toBeGreaterThan(100);
     expect(first.flowers.length).toBeGreaterThan(0);
@@ -116,22 +116,22 @@ describe('scatter', () => {
     expect(litter.pebbles).toEqual(forest.pebbles);
   });
 
-  it('changes only near the border when a neighbour leaves', () => {
+  it('changes only near the border when a neighbor leaves', () => {
     const key = (scatter: Scatter): Set<string> => new Set([...scatter.tufts, ...scatter.pebbles, ...scatter.flowers].map((item) => `${item.x},${item.z}`));
     const withWood = key(grow(meadow(), [wood()]));
     const alone = key(grow(meadow(), []));
     const differing = [...withWood].filter((item) => !alone.has(item)).concat([...alone].filter((item) => !withWood.has(item)));
     expect(differing.length).toBeGreaterThan(0);
-    for (const item of differing) expect(Number(item.split(',')[0])).toBeGreaterThan(20 - SECTOR_BORDER_SUPPORT_METRES);
+    for (const item of differing) expect(Number(item.split(',')[0])).toBeGreaterThan(20 - SECTOR_BORDER_SUPPORT_METERS);
   });
 
   it('keeps off the paving, the footprints that block, and the door triggers, here and next door', () => {
     const sector = meadow();
-    const neighbours = [wood(), north(), west()];
-    const field = rasterizeGround({ sector, neighbours });
-    const scatter = scatterSector({ sector, neighbours, field, registry });
+    const neighbors = [wood(), north(), west()];
+    const field = rasterizeGround({ sector, neighbors });
+    const scatter = scatterSector({ sector, neighbors, field, registry });
     const paved = (['dirt-path', 'cobble-town'] as const).map((id) => GROUND_MATERIAL_IDS.indexOf(id));
-    const blocking = [sector, ...neighbours].flatMap((each) =>
+    const blocking = [sector, ...neighbors].flatMap((each) =>
       each.placements.map((placement) => ({
         transform: { x: each.origin!.x + placement.x, z: each.origin!.z + placement.z, yaw: placement.yaw },
         rule: objectModel(registry, placement.modelId)!,

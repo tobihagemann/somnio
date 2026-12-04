@@ -6,13 +6,13 @@ import { installEditorDebugAPI } from '@/editor/debugApi';
 import type { EditorShell } from '@/editor/editorShell';
 import { screenAtFloorPoint } from '@/editor/picking';
 import { SUN_SHADOW } from '@/scene/dayNightSun';
-import { documentIssues, issueMessages, neighbours } from '@/editor/surroundings';
+import { documentIssues, issueMessages, neighbors } from '@/editor/surroundings';
 import { SECTOR_FIXTURE_NAMES, loadSectorFixtures, readSectorFixture } from '../../core/test/support/sectorFixture.ts';
 import type { SectorFixtureName } from '../../core/test/support/sectorFixture.ts';
-import { SETTINGS, headlessShell, labelled, shellWithDocument } from './helpers/editorFixture';
+import { SETTINGS, headlessShell, labeled, shellWithDocument } from './helpers/editorFixture';
 
 /**
- * The editor among the other sectors (which neighbours it draws, what the world would report
+ * The editor among the other sectors (which neighbors it draws, what the world would report
  * about the document) and the shell's commands, wheel navigation, and overlay commits over a
  * headless composition.
  */
@@ -69,7 +69,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('neighbours', () => {
+describe('neighbors', () => {
   const sectors = loadSectorFixtures();
   const others = (name: string): Sector[] => sectors.filter((sector) => sector.name !== name);
 
@@ -83,13 +83,13 @@ describe('neighbours', () => {
     ['AutumnWood', ['EdariaSquare']],
     ['EdariaShop', []],
   ] as const)('of %s are %j', (name, expected) => {
-    const found = neighbours(fixture(name), others(name)).map((sector) => sector.name);
+    const found = neighbors(fixture(name), others(name)).map((sector) => sector.name);
     expect(found.sort()).toEqual([...expected].sort());
   });
 
   it('follow the document origin, and leave out a sector the document overlaps', () => {
     const meadow = fixture('NorthMeadow');
-    const names = (document: Sector): string[] => neighbours(document, others('NorthMeadow')).map((sector) => sector.name);
+    const names = (document: Sector): string[] => neighbors(document, others('NorthMeadow')).map((sector) => sector.name);
     expect(names({ ...meadow, origin: { x: 40.96, z: 0 } })).toEqual(['EdariaSquare']);
     expect(names({ ...meadow, origin: { x: 200, z: 0 } })).toEqual([]);
     // Deep enough to reach into EdariaSquare, which it then overlaps instead of bordering.
@@ -225,8 +225,8 @@ describe('sun shadow', () => {
     const shell = shellWithDocument();
     const sun = shell.scene.scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
     const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
-    // The box follows in whole steps, so its centre lies at most half a step off the focus on each axis.
-    const reach = Math.SQRT2 * (SUN_SHADOW.recentreStep / 2) + 2 * texel;
+    // The box follows in whole steps, so its center lies at most half a step off the focus on each axis.
+    const reach = Math.SQRT2 * (SUN_SHADOW.recenterStep / 2) + 2 * texel;
     const anchorOffFocus = (): number => {
       const { x, z } = shell.camera.framing.focus;
       return sun.target.position.distanceTo(new THREE.Vector3(x, 0, z));
@@ -287,7 +287,7 @@ describe('sector settings', () => {
   function apply(shell: EditorShell, values: Record<string, string>): void {
     shell.present('sectorSettings');
     const form = dialog('Sector Settings');
-    for (const [label, value] of Object.entries(values)) labelled(form, label).value = value;
+    for (const [label, value] of Object.entries(values)) labeled(form, label).value = value;
     press(form, 'Apply');
   }
 
@@ -368,7 +368,7 @@ describe('unsaved changes', () => {
       shell.inspector.render(shell.document.sector, shell.selection, false);
     };
     mercus();
-    const box = (): HTMLInputElement => labelled(shell.inspector.root, 'New step');
+    const box = (): HTMLInputElement => labeled(shell.inspector.root, 'New step');
     box().value = 'Mind the shelves.';
     box().dispatchEvent(new Event('input'));
     // The line typed in the box leaves the document clean, so no question stands in the way.
@@ -395,7 +395,7 @@ describe('unsaved changes', () => {
     vi.stubGlobal('confirm', confirm);
     shell.present('newMap');
     const form = dialog('Create new map');
-    labelled(form, 'Sector name').value = 'Fresh';
+    labeled(form, 'Sector name').value = 'Fresh';
     press(form, 'OK');
     expect(confirm.mock.calls).toEqual([['Discard unsaved changes?']]);
     expect(shell.document.sector.name).toBe('Test');
@@ -491,7 +491,7 @@ describe('commands', () => {
     expect(shell.selection).toEqual([]);
   });
 
-  it('nudges by a centimetre, by the grid step with shift, and not at all for a door on its own', () => {
+  it('nudges by a centimeter, by the grid step with shift, and not at all for a door on its own', () => {
     const shell = withRecords();
     shell.selection = [{ kind: 'blocker', id: 'blocker-1' }];
     expect(shell.nudgeSelection('ArrowRight', false)).toBe(true);
@@ -505,7 +505,7 @@ describe('commands', () => {
   });
 
   function typeId(shell: EditorShell, id: string): void {
-    const field = labelled(shell.inspector.root, 'Id');
+    const field = labeled(shell.inspector.root, 'Id');
     field.focus();
     field.value = id;
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
@@ -517,7 +517,7 @@ describe('commands', () => {
     shell.inspector.render(shell.document.sector, shell.selection, false);
     const mutate = vi.spyOn(shell.document, 'mutate');
     const depth = shell.document.undoDepth;
-    const field = labelled(shell.inspector.root, 'Id');
+    const field = labeled(shell.inspector.root, 'Id');
     typeId(shell, 'north-wall');
     expect(field.isConnected).toBe(true);
     expect(mutate).toHaveBeenCalledTimes(1);
@@ -538,7 +538,7 @@ describe('commands', () => {
     typeId(shell, 'fence');
     expect(shell.document.sector.blockers.map((blocker) => blocker.id)).toEqual(['blocker-1', 'fence']);
     expect(shell.selection).toEqual([{ kind: 'blocker', id: 'blocker-1' }]);
-    expect(labelled(shell.inspector.root, 'Id').value).toBe('blocker-1');
+    expect(labeled(shell.inspector.root, 'Id').value).toBe('blocker-1');
     expect(shell.document.undoDepth).toBe(depth);
     expect(banner().classList.contains('hidden')).toBe(false);
   });
@@ -553,17 +553,17 @@ describe('commands', () => {
     expect(shell.selection).toEqual([{ kind: 'blocker', id: 'north-wall' }]);
     shell.undo();
     expect(shell.selection).toEqual([{ kind: 'blocker', id: 'blocker-1' }]);
-    expect(labelled(shell.inspector.root, 'Id').value).toBe('blocker-1');
+    expect(labeled(shell.inspector.root, 'Id').value).toBe('blocker-1');
     shell.redo();
     expect(shell.selection).toEqual([{ kind: 'blocker', id: 'north-wall' }]);
-    expect(labelled(shell.inspector.root, 'Id').value).toBe('north-wall');
+    expect(labeled(shell.inspector.root, 'Id').value).toBe('north-wall');
   });
 
   it("keeps an NPC's new step with it through a rename, back through undo and forward through redo", () => {
     const shell = withRecords();
     shell.selection = [{ kind: 'npc', id: 'npc-1' }];
     shell.inspector.render(shell.document.sector, shell.selection, false);
-    const box = (): HTMLInputElement => labelled(shell.inspector.root, 'New step');
+    const box = (): HTMLInputElement => labeled(shell.inspector.root, 'New step');
     box().value = 'Ready for your trial?';
     box().dispatchEvent(new Event('input'));
     typeId(shell, 'libus');
@@ -585,7 +585,7 @@ describe('commands', () => {
       shell.selection = [{ kind: 'npc', id }];
       shell.inspector.render(shell.document.sector, shell.selection, false);
     };
-    const box = (): HTMLInputElement => labelled(shell.inspector.root, 'New step');
+    const box = (): HTMLInputElement => labeled(shell.inspector.root, 'New step');
     select('npc-1');
     box().value = 'Ready for your trial?';
     box().dispatchEvent(new Event('input'));
@@ -602,7 +602,7 @@ describe('commands', () => {
     const shell = shellWithDocument();
     const saveAs = vi.spyOn(shell.document, 'saveAs').mockResolvedValue();
     shell.present('saveAs');
-    const name = labelled(dialog('Save As'), 'Sector name');
+    const name = labeled(dialog('Save As'), 'Sector name');
     name.focus();
     name.value = 'Copy';
     for (const init of [{ isComposing: true }, { keyCode: 229 }]) {

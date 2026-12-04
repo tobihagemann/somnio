@@ -7,11 +7,11 @@ import { SOMNIO_CONSTANTS } from './constants.ts';
  * band out to its reach, and is not heard at all past it.
  */
 export const SPEECH = {
-  whisper: { clearMetres: 1.5, reachMetres: 3 },
-  say: { clearMetres: 6, reachMetres: 12 },
-  yell: { clearMetres: 40, reachMetres: 80 },
+  whisper: { clearMeters: 1.5, reachMeters: 3 },
+  say: { clearMeters: 6, reachMeters: 12 },
+  yell: { clearMeters: 40, reachMeters: 80 },
   /** What a door adds to a yell's way through it. Larger than a yell's clear radius, so a voice through a door always crumbles. */
-  doorMuffleMetres: 44,
+  doorMuffleMeters: 44,
 } as const;
 
 /** How fast the client lets a player speak: a burst of lines, then `perSecond` more each second. */
@@ -43,11 +43,11 @@ const MISSED = '...';
 const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** 1 within the clear radius, falling to 0 across the band, and `undefined` from the reach on: nothing is heard. */
-export function speechClarity(kind: SpeechKind, metres: number): number | undefined {
-  const { clearMetres, reachMetres } = SPEECH[kind];
-  if (metres >= reachMetres) return undefined;
-  if (metres <= clearMetres) return 1;
-  return (reachMetres - metres) / (reachMetres - clearMetres);
+export function speechClarity(kind: SpeechKind, meters: number): number | undefined {
+  const { clearMeters, reachMeters } = SPEECH[kind];
+  if (meters >= reachMeters) return undefined;
+  if (meters <= clearMeters) return 1;
+  return (reachMeters - meters) / (reachMeters - clearMeters);
 }
 
 /** How long a line takes to read, which is how long its bubble lasts, for every speaker. */

@@ -1,4 +1,4 @@
-/** The game's fixed numbers. Lengths are metres. */
+/** The game's fixed numbers. Lengths are meters. */
 export const SOMNIO_CONSTANTS = {
   playerRadius: 0.3,
   npcRadius: 0.3,
@@ -8,7 +8,7 @@ export const SOMNIO_CONSTANTS = {
   maxStepHeight: 0.3,
   /** How far a door's trigger reaches out from its anchor: deeper than a body's radius, shallower than the arrival offset. */
   doorTriggerDepth: 0.58,
-  /** How far from a carrier, an NPC or a fixture's placement centre, a dreamer can act on it and keep its panel open. */
+  /** How far from a carrier, an NPC or a fixture's placement center, a dreamer can act on it and keep its panel open. */
   speakingDistance: 2,
   /** How far outside a door's trigger the server still accepts a `useDoor`. */
   doorUseSlack: 1.0,
@@ -27,7 +27,7 @@ export const SOMNIO_CONSTANTS = {
   npcDialogSkipFloorSeconds: 1,
   /** How long after greeting a dreamer an NPC does not greet them again, however often they come back while they stay in its space. */
   npcGreetingPauseSeconds: 30,
-  /** An outdoor sector narrower than this would let the camera see past its neighbour. */
+  /** An outdoor sector narrower than this would let the camera see past its neighbor. */
   minOutdoorSectorExtent: 16,
 
   speechBubbleWidthPixels: 150,

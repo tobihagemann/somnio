@@ -4,7 +4,7 @@
  * and when the user blocks site data).
  */
 
-/** Grid steps in metres; 0 is free placement. */
+/** Grid steps in meters; 0 is free placement. */
 export const GRID_SNAP_PRESETS = [1, 0.5, 0.25, 0.1, 0] as const;
 export type GridSnap = (typeof GRID_SNAP_PRESETS)[number];
 
@@ -22,14 +22,14 @@ export const FINE_STEP = 0.01;
  */
 let sessionGridSnap: GridSnap | undefined;
 
-/** Rounds a length to the millimetre, so authored records stay short decimals. Adding 0 folds a negative zero into zero. */
-export function millimetres(value: number): number {
+/** Rounds a length to the millimeter, so authored records stay short decimals. Adding 0 folds a negative zero into zero. */
+export function millimeters(value: number): number {
   return Math.round(value * 1000) / 1000 + 0;
 }
 
-/** Snaps `value` to the nearest multiple of `step`, to the millimetre. `step === 0` means free placement. */
+/** Snaps `value` to the nearest multiple of `step`, to the millimeter. `step === 0` means free placement. */
 export function quantize(value: number, step: number): number {
-  return millimetres(step === 0 ? value : Math.round(value / step) * step);
+  return millimeters(step === 0 ? value : Math.round(value / step) * step);
 }
 
 /** The grid step, or the fine step while the grid is free. */

@@ -1,7 +1,7 @@
 import {
-  SECTOR_BORDER_BLEND_METRES,
-  SECTOR_BORDER_NOISE_METRES,
-  SECTOR_BORDER_SUPPORT_METRES,
+  SECTOR_BORDER_BLEND_METERS,
+  SECTOR_BORDER_NOISE_METERS,
+  SECTOR_BORDER_SUPPORT_METERS,
   fbm,
   groundRaster,
   hashString,
@@ -17,7 +17,7 @@ import { GROUND_MATERIAL_IDS, MAX_GROUND_MATERIALS, groundMaterialChannel } from
 
 /**
  * A sector's painted ground as material weights: each texel's share of every floor material,
- * from the sector's background blended with its touching neighbours' and the marks painted over
+ * from the sector's background blended with its touching neighbors' and the marks painted over
  * them. Pure, so the scene can run it in a worker and a test can call it directly.
  *
  * Two touching sectors of equal texel size compute identical weights at every texel both
@@ -30,7 +30,7 @@ import { GROUND_MATERIAL_IDS, MAX_GROUND_MATERIALS, groundMaterialChannel } from
 /** What a sector's ground is rasterized from: the sector and the sectors touching it. */
 export interface GroundFieldInputs {
   sector: SectorView;
-  neighbours: readonly SectorView[];
+  neighbors: readonly SectorView[];
 }
 
 export interface GroundField {
@@ -39,18 +39,16 @@ export interface GroundField {
   weights: [Uint8Array, Uint8Array];
 }
 
-/** The part of a sector its ground, and its neighbours' grounds, depend on. Placements and doors do not paint. */
+/** The part of a sector its ground, and its neighbors' grounds, depend on. Placements and doors do not paint. */
 export function groundFieldKey(inputs: GroundFieldInputs): string {
   const part = (sector: SectorView): unknown => [sector.name, sector.kind, sectorOrigin(sector), sector.size, sector.ground];
-  return JSON.stringify([part(inputs.sector), ...blendedNeighbours(inputs).map(part)]);
+  return JSON.stringify([part(inputs.sector), ...blendedNeighbors(inputs).map(part)]);
 }
 
 /** An interior blends with nothing, and outdoors only another outdoor sector's background blends in. */
-function blendedNeighbours(inputs: GroundFieldInputs): SectorView[] {
+function blendedNeighbors(inputs: GroundFieldInputs): SectorView[] {
   if (inputs.sector.kind === 'interior') return [];
-  return inputs.neighbours
-    .filter((neighbour) => neighbour.kind === 'outdoor' && neighbour.name !== inputs.sector.name)
-    .toSorted((a, b) => compare(a.name, b.name));
+  return inputs.neighbors.filter((neighbor) => neighbor.kind === 'outdoor' && neighbor.name !== inputs.sector.name).toSorted((a, b) => compare(a.name, b.name));
 }
 
 interface Background {
@@ -126,7 +124,7 @@ export function rasterizeGround(inputs: GroundFieldInputs): GroundField {
 
 /**
  * The material weights at one point of a sector's field as rasterized, bilinear between texel
- * centres, as the shader reads them. Clamped to the raster's edge.
+ * centers, as the shader reads them. Clamped to the raster's edge.
  */
 export function sampleGroundField(field: GroundField, x: number, z: number): number[] {
   const { texel, column, row, columns, rows } = field.raster;
@@ -148,13 +146,13 @@ export function sampleGroundField(field: GroundField, x: number, z: number): num
 
 /**
  * Every input that can paint the sector's raster, in the one paint order both sides of a border
- * share: the sector's and its blended neighbours' backgrounds, and every mark of theirs whose
+ * share: the sector's and its blended neighbors' backgrounds, and every mark of theirs whose
  * influence reaches the raster, by sector name and then array index.
  */
 function paintInputs(inputs: GroundFieldInputs): { backgrounds: Background[]; own: number; marks: PaintedMark[] } {
   const padded = paddedRasterRect(inputs.sector);
   // In name order, so both sides of a border sum the same raw weights in the same order.
-  const sectors = [inputs.sector, ...blendedNeighbours(inputs)].toSorted((a, b) => compare(a.name, b.name));
+  const sectors = [inputs.sector, ...blendedNeighbors(inputs)].toSorted((a, b) => compare(a.name, b.name));
   const own = sectors.indexOf(inputs.sector);
   const backgrounds = sectors.map((sector): Background => {
     let material = groundMaterialChannel(sector.ground.backgroundMaterialId);
@@ -208,22 +206,22 @@ function backgroundWeights(
 }
 
 /**
- * A smoothstep across `SECTOR_BORDER_BLEND_METRES`, from half of it outside the rect to half of
+ * A smoothstep across `SECTOR_BORDER_BLEND_METERS`, from half of it outside the rect to half of
  * it inside, of the distance to the rect broken by low-frequency noise keyed to the sector.
  */
 function backgroundRawWeight(background: Background, x: number, z: number): number {
   const distance = signedRectDistance(background.rect, x, z);
-  if (distance >= SECTOR_BORDER_SUPPORT_METRES) return 0;
-  if (distance <= -SECTOR_BORDER_SUPPORT_METRES) return 1;
+  if (distance >= SECTOR_BORDER_SUPPORT_METERS) return 0;
+  if (distance <= -SECTOR_BORDER_SUPPORT_METERS) return 1;
   const noise =
-    (0.75 * (fbm(x * 0.22, z * 0.22, background.seed) - 0.5) + 0.25 * (fbm(x * 0.8, z * 0.8, background.seed + 1) - 0.5)) * 2 * SECTOR_BORDER_NOISE_METRES;
-  const half = SECTOR_BORDER_BLEND_METRES / 2;
+    (0.75 * (fbm(x * 0.22, z * 0.22, background.seed) - 0.5) + 0.25 * (fbm(x * 0.8, z * 0.8, background.seed + 1) - 0.5)) * 2 * SECTOR_BORDER_NOISE_METERS;
+  const half = SECTOR_BORDER_BLEND_METERS / 2;
   return smoothstep(-half, half, -(distance + noise));
 }
 
 /**
  * How much of the mark's material the point takes: its opacity inside, nothing outside, and a
- * fade `markFeatherMetres` wide centred on the edge, which noise keyed to the mark breaks up.
+ * fade `markFeatherMeters` wide centered on the edge, which noise keyed to the mark breaks up.
  */
 function markAlpha(painted: PaintedMark, x: number, z: number): number {
   const distance = shapeDistance(painted.mark.shape, x, z, painted.points);
@@ -233,8 +231,8 @@ function markAlpha(painted: PaintedMark, x: number, z: number): number {
   const noise =
     (0.72 * (fbm(x * 0.7, z * 0.7, painted.seed) - 0.5) + 0.28 * (fbm(x * 2.6, z * 2.6, painted.seed + 1) - 0.5)) *
     2 *
-    SOMNIO_PROTOCOL_CONSTANTS.markEdgeNoiseMetres;
-  const half = SOMNIO_PROTOCOL_CONSTANTS.markFeatherMetres / 2;
+    SOMNIO_PROTOCOL_CONSTANTS.markEdgeNoiseMeters;
+  const half = SOMNIO_PROTOCOL_CONSTANTS.markFeatherMeters / 2;
   return painted.mark.opacity * (1 - smoothstep(-half, half, distance + noise));
 }
 

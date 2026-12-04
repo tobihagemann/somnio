@@ -45,7 +45,7 @@ export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 let controlSequence = 0;
 
 /**
- * A DOM id for a labelled control.
+ * A DOM id for a labeled control.
  *
  * The label text alone is not unique enough: slugifying drops punctuation, so "Email" on the login
  * card and "Email:" on Sign Up collapse to the same slug — both `<label for>`s then point at the
@@ -110,7 +110,7 @@ export interface FieldOptions {
 }
 
 /**
- * A labelled input row.
+ * A labeled input row.
  *
  * `maxlength` counts UTF-16 code units, so it cannot express a UTF-8 byte cap: 200 emoji satisfy
  * `maxlength="256"` and are then refused by the server. It is set anyway as a cheap upper bound,
@@ -148,7 +148,7 @@ export function checkbox(labelText: string, checked: boolean): { row: HTMLElemen
   };
 }
 
-/** A labelled range from 0 to 100, moved in whole steps. */
+/** A labeled range from 0 to 100, moved in whole steps. */
 export function slider(labelText: string): { row: HTMLElement; input: HTMLInputElement } {
   const input = element('input', { className: 'fantasy-range', attributes: { type: 'range', min: 0, max: 100, step: 1 } });
   const label = element('label', { text: labelText });

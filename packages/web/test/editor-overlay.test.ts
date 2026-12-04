@@ -10,7 +10,7 @@ import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
 import { SETTINGS, emptySector, headlessShell, stubEmptySectorAPI } from './helpers/editorFixture';
 
 /**
- * The authoring overlay (what it draws for each record and where, the issue colour, the labels,
+ * The authoring overlay (what it draws for each record and where, the issue color, the labels,
  * the grid-line cap, the zero-extent guard) and the Esc state table — the latter through a
  * headless `EditorShell`, which also smoke-tests the whole composition without a renderer.
  */
