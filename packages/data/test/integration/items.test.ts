@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newItemId, commonInstance } from '@somnio/core';
+import { newItemId, commonInstance, setPieceItem } from '@somnio/core';
 import type { Character, Inventory, ItemInstance } from '@somnio/core';
 import { PostgresAccountRepository } from '../../src/repositories/accounts.ts';
 import { PostgresCharacterRepository } from '../../src/repositories/characters.ts';
@@ -75,22 +75,25 @@ describe('item repository', () => {
 
   it('saves and reloads a set piece with its line', async () => {
     const character = await newCharacter();
-    const wimple: ItemInstance = {
-      id: newItemId(),
-      baseId: 'cap',
-      tier: 3,
-      rarity: 'epic',
-      line: 'healer',
-      affixes: [
-        { affixId: 'health', value: 14 },
-        { affixId: 'balance', value: 11 },
-        { affixId: 'guard', value: 5 },
-        { affixId: 'balance-recovery', value: 20 },
-      ],
-    };
+    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer') };
     const inventory: Inventory = { coins: 0, equipped: { head: wimple }, bag: [] };
     await checkpoint(character, inventory);
     expect(await items.load(character.id)).toEqual(inventory);
+  });
+
+  it('loads a set piece saved with rolled lines, one no longer known included, without them, and saves it so', async () => {
+    const character = await newCharacter();
+    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer') };
+    await checkpoint(character, { coins: 0, equipped: { head: wimple }, bag: [] });
+    await sql`UPDATE items SET affixes = ${JSON.stringify([
+      { affixId: 'health', value: 14 },
+      { affixId: 'retired-line', value: 3 },
+    ])}::jsonb WHERE id = ${wimple.id}`.execute(harness.db);
+    const loaded = await items.load(character.id);
+    expect(loaded.equipped.head).toEqual(wimple);
+    await checkpoint(character, loaded);
+    const { rows } = await sql<{ affixes: unknown }>`SELECT affixes FROM items WHERE id = ${wimple.id}`.execute(harness.db);
+    expect(rows).toEqual([{ affixes: [] }]);
   });
 
   it('replaces the items with each checkpoint, an empty one included', async () => {

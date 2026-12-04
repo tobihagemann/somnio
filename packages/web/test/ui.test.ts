@@ -2157,20 +2157,28 @@ describe('the service panel', () => {
     });
 
     it("says a set piece's set to buy back, lighting each step a reader of the line's role wears enough for", () => {
+      const WIMPLE_LINES = [
+        ['+18 Health', true],
+        ['+18 Balance', true],
+        ['+7 Guard', true],
+        ['+30% Balance recovery', true],
+        ['+5% Spirit recovery', true],
+        ['+7 health a mend', true],
+      ];
       const p = mount();
       const setSays = () =>
         [...p.panel.root.querySelectorAll('[data-item="wimple"] > p')].map((line) => [line.textContent, !line.classList.contains('service-text--off')]);
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 100, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
+      p.render(mercus(), { ranks: [] }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
-        ['+5% Spirit recovery', true],
+        ...WIMPLE_LINES,
         ["Healers' set (3/6)", true],
         ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
       ]);
-      p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 100, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
+      p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
-        ['+5% Spirit recovery', true],
+        ...WIMPLE_LINES,
         ["Healers' set (3/6)", true],
         ['(2) Renewal lasts 4 s longer.', true],
         ["(4) Deep mend's channel is a third shorter.", false],

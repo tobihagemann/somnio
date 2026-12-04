@@ -1,9 +1,9 @@
-import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
+import { ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
-import { AFFIXES } from '../src/affixes.ts';
+import { AFFIXES, affix } from '../src/affixes.ts';
 import type { AffixId } from '../src/affixes.ts';
 import type { Inventory } from '../src/domain/inventory.ts';
-import { BASE_ITEMS, baseItem, commonInstance, commonItem } from '../src/items.ts';
+import { BASE_ITEMS, baseItem, commonInstance, commonItem, isWardrobeBase, setPieceItem } from '../src/items.ts';
 import type { BaseItemId, ItemInstance } from '../src/items.ts';
 import { WARES, buyBackable, canBuy, isWare, itemValue, price, salePrice, sellable, sellableItem, soldToShopAfterSale } from '../src/shop.ts';
 import { bagOf } from './support/items.ts';
@@ -53,6 +53,29 @@ describe('the shop', () => {
     };
     expect(itemValue(trousers)).toBe(40 + 3 * AFFIXES.health.worth + 2 * AFFIXES.guard.worth);
     expect(salePrice(trousers)).toBe(Math.floor((40 + 15 + 26) / 2));
+  });
+
+  it("values a set piece at one and a half times its base and its design's lines", () => {
+    const eye = setPieceItem('amulet', 3, 'mystic');
+    const lines =
+      18 * AFFIXES.spirit.worth +
+      30 * AFFIXES['spirit-recovery'].worth +
+      30 * AFFIXES['ward-strength'].worth +
+      30 * AFFIXES['balance-recovery'].worth +
+      18 * AFFIXES.health.worth;
+    expect(itemValue(eye)).toBe((70 + lines) * 1.5);
+    expect(salePrice(eye)).toBe(390);
+  });
+
+  it('sells every set piece above the best rare of its base at its tier', () => {
+    for (const baseId of (Object.keys(BASE_ITEMS) as BaseItemId[]).filter(isWardrobeBase)) {
+      const tops = (Object.keys(AFFIXES) as AffixId[])
+        .filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot))
+        .map((affixId) => AFFIXES[affixId].tiers[3][1] * AFFIXES[affixId].worth)
+        .sort((a, b) => b - a);
+      const bestRare = baseItem(baseId).value + tops.slice(0, 4).reduce((sum, worth) => sum + worth, 0);
+      for (const role of ROLES) expect(itemValue(setPieceItem(baseId, 3, role)), `${role} ${baseId}`).toBeGreaterThan(bestRare);
+    }
   });
 
   it('never pays less for a line that rolled higher', () => {

@@ -10,7 +10,7 @@ import {
   isWardrobeBase,
   monsterKind,
   reachDistance,
-  rollSetPiece,
+  setPieceItem,
 } from '@somnio/core';
 import type { Character, EliteTraitId, Inventory, ItemInstance, Point, Sector } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
@@ -1920,7 +1920,7 @@ describe('wearing and putting away', () => {
   });
 
   it("refuses another role's set piece, changing nothing and answering nothing, and wears it for its role", async () => {
-    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000060', ...rollSetPiece('cap', 3, 'healer', () => 0.5) };
+    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000060', ...setPieceItem('cap', 3, 'healer') };
     const { space } = arena({}, { ghost: false });
     const fighter = attachPlayer(space, { x: 5, z: 5 }, 'fighter', { character: STRIKER, inventory: carrying({ bag: [wimple] }) });
     const healer = attachPlayer(space, { x: 6, z: 5 }, 'healer', { character: { lucidity: lucidity('healer') }, inventory: carrying({ bag: [wimple] }) });
@@ -1932,7 +1932,7 @@ describe('wearing and putting away', () => {
   });
 
   it("changes places between a worn piece and a set piece in the bag for the set's role alone", () => {
-    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000061', ...rollSetPiece('cap', 3, 'healer', () => 0.5) };
+    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000061', ...setPieceItem('cap', 3, 'healer') };
     const { space } = arena({}, { ghost: false });
     const worn = carrying({ worn: [CAP], bag: [wimple] });
     const fighter = attachPlayer(space, { x: 5, z: 5 }, 'fighter', { character: STRIKER, inventory: worn });

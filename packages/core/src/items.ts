@@ -238,12 +238,12 @@ export interface NeutralItem {
   line?: undefined;
 }
 
-/** A piece of a role's set: epic, of armour or jewellery, at a tier its line has a design at. */
+/** A piece of a role's set: epic, of armour or jewellery, at a tier its line has a design at. Its stat lines are its design's (`itemAffixes`), so it holds none of its own. */
 export interface SetPiece {
   baseId: WardrobeBaseId;
   tier: SetTier;
   rarity: 'epic';
-  affixes: readonly RolledAffix[];
+  affixes: readonly [];
   /** The role whose set the item is a piece of. */
   line: Role;
 }
@@ -285,6 +285,11 @@ export function commonItem(baseId: BaseItemId): NeutralItem {
   return { baseId, tier: baseItem(baseId).tier, rarity: 'common', affixes: [] };
 }
 
+/** A piece of the role's set of the base, at the tier: the one way an epic is made. */
+export function setPieceItem(baseId: WardrobeBaseId, tier: SetTier, role: Role): SetPiece {
+  return { baseId, tier, rarity: 'epic', affixes: [], line: role };
+}
+
 /** A common item of the base, at the base's tier, under a new id. */
 export function commonInstance(baseId: BaseItemId): NeutralInstance {
   return { id: newItemId(), ...commonItem(baseId) };
@@ -292,12 +297,19 @@ export function commonInstance(baseId: BaseItemId): NeutralInstance {
 
 /**
  * The item of the fields, read from outside: with a line exactly when it is epic, and then only of
- * armour or jewellery at a tier set pieces are made at, so every item it gives has a design. Any
- * other fields make no item.
+ * armour or jewellery at a tier set pieces are made at, so every item it gives has a design. An
+ * epic comes without the affixes given, since its lines are its design's, so the lines a set piece
+ * once rolled drop out as it is read. Any other fields make no item.
  */
-export function itemOf({ baseId, tier, rarity, affixes, line }: Omit<Item, 'rarity' | 'line'> & { rarity: Rarity; line: Role | undefined }): Item | undefined {
+export function itemOf({
+  baseId,
+  tier,
+  rarity,
+  affixes,
+  line,
+}: Pick<Item, 'baseId' | 'tier'> & { rarity: Rarity; affixes: readonly RolledAffix[]; line: Role | undefined }): Item | undefined {
   if (line === undefined) return rarity === 'epic' ? undefined : { baseId, tier, rarity, affixes };
-  return rarity === 'epic' && isWardrobeBase(baseId) && isSetTier(tier) ? { baseId, tier, rarity, affixes, line } : undefined;
+  return rarity === 'epic' && isWardrobeBase(baseId) && isSetTier(tier) ? setPieceItem(baseId, tier, line) : undefined;
 }
 
 /** What a dreamer wears, by slot. */

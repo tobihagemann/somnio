@@ -179,10 +179,15 @@ function itemMessage(item: ItemInstance): ItemMessage {
   return { id: item.id, ...designOf(item), rarity: item.rarity, affixes: item.affixes.map(({ affixId, value }) => ({ affixId, value })) };
 }
 
-/** An item is known only of a base, a tier, and affixes this build knows, and as `itemOf` makes it, so every item past it has a design. */
+/**
+ * An item is known only of a base, a tier, and affixes this build knows, and as `itemOf` makes it,
+ * so every item past it has a design. An epic's lines are its design's, so the affixes it is sent
+ * with are passed over unread.
+ */
 function knownItem({ id, baseId, tier, rarity, affixes, line }: ItemMessage): ItemInstance | undefined {
-  const known = affixes.flatMap(({ affixId, value }) => (isAffixId(affixId) ? [{ affixId, value }] : []));
-  if (!isBaseItemId(baseId) || !isTier(tier) || known.length < affixes.length) return undefined;
+  const rolled = rarity === 'epic' ? [] : affixes;
+  const known = rolled.flatMap(({ affixId, value }) => (isAffixId(affixId) ? [{ affixId, value }] : []));
+  if (!isBaseItemId(baseId) || !isTier(tier) || known.length < rolled.length) return undefined;
   const item = itemOf({ baseId, tier, rarity, affixes: known, line });
   return item === undefined ? undefined : { id, ...item };
 }

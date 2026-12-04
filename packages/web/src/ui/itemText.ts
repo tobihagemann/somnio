@@ -56,7 +56,7 @@ export function statLine(stat: StatId, value: number): string {
 
 /**
  * What an item does, a line each: a weapon's swing, its rolled damage with it, or what the off
- * hand's tools allow, then one total for each stat its base and its rolled lines add to.
+ * hand's tools allow, then one total for each stat its base and its lines (`itemAffixes`) add to.
  */
 export function itemLines(item: Item): string[] {
   const totals = itemStats(item);

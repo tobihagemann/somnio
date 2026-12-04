@@ -1,18 +1,20 @@
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { affix } from './affixes.ts';
+import { affix, itemAffixes } from './affixes.ts';
 import { bagHasRoom } from './domain/inventory.ts';
 import type { Inventory } from './domain/inventory.ts';
 import { baseItem } from './items.ts';
 import type { BaseItemId, Item, ItemInstance } from './items.ts';
 
 /**
- * What the shopkeeper sells, common and at tier 1, in shelf order, and the share of an item's value
- * he pays for it. The share is tuned in play, as `COMBAT`'s numbers are.
+ * What the shopkeeper sells, common and at tier 1, in shelf order, the share of an item's value he
+ * pays for it, and the multiple of its base and lines an epic is worth. The numbers are tuned in
+ * play, as `COMBAT`'s are.
  */
 export const SHOP = {
   wares: ['dagger', 'cudgel', 'sword', 'mace', 'buckler', 'shield', 'wand', 'cap', 'shoulders', 'tunic', 'gloves', 'trousers', 'boots', 'amulet', 'bracelet'],
   saleShare: 0.5,
-} as const satisfies { wares: readonly BaseItemId[]; saleShare: number };
+  epicWorth: 1.5,
+} as const satisfies { wares: readonly BaseItemId[]; saleShare: number; epicWorth: number };
 export type Ware = (typeof SHOP.wares)[number];
 
 export const WARES: readonly Ware[] = SHOP.wares;
@@ -26,9 +28,10 @@ export function price(ware: Ware): number {
   return baseItem(ware).value;
 }
 
-/** What an item is worth: its base's value, and each line it rolled by how high it rolled. */
+/** What an item is worth: its base's value and each of its lines (`itemAffixes`) by how high it is, the whole times `SHOP.epicWorth` for an epic. */
 export function itemValue(item: Item): number {
-  return item.affixes.reduce((value, line) => value + line.value * affix(line.affixId).worth, baseItem(item.baseId).value);
+  const value = itemAffixes(item).reduce((sum, line) => sum + line.value * affix(line.affixId).worth, baseItem(item.baseId).value);
+  return item.rarity === 'epic' ? value * SHOP.epicWorth : value;
 }
 
 /** What the shopkeeper pays for the item: his share of its value, rounded down. */

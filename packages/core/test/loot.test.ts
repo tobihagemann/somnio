@@ -127,7 +127,7 @@ describe('set pieces', () => {
     const wardrobe = drops.filter((drop) => isWardrobeBase(drop.baseId));
     const epics = drops.filter((drop) => drop.rarity === 'epic');
     expect(epics.length / wardrobe.length).toBeCloseTo(SET_PIECE_CHANCE, 1);
-    expect(epics.every((drop) => isWardrobeBase(drop.baseId) && drop.tier === 3 && drop.line === role && drop.affixes.length === 4)).toBe(true);
+    expect(epics.every((drop) => isWardrobeBase(drop.baseId) && drop.tier === 3 && drop.line === role && drop.affixes.length === 0)).toBe(true);
     expect(drops.filter((drop) => drop.rarity !== 'epic').every((drop) => drop.line === undefined)).toBe(true);
   });
 

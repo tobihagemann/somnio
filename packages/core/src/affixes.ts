@@ -1,6 +1,6 @@
 import type { Role } from '@somnio/protocol';
-import { baseItem, itemDesignLabelKey } from './items.ts';
-import type { BaseItemId, Item, NeutralItem, NeutralRarity, Rarity, RolledAffix, SetPiece, SetTier, SlotKind, StatId, Tier, WardrobeBaseId } from './items.ts';
+import { BASE_ITEMS, baseItem, itemDesignLabelKey } from './items.ts';
+import type { BaseItemId, Item, NeutralItem, NeutralRarity, RolledAffix, SlotKind, StatId, Tier, WardrobeBaseId } from './items.ts';
 
 /** A stat line an item may roll. */
 interface Affix {
@@ -84,7 +84,7 @@ export function affix(affixId: AffixId): Affix {
 }
 
 /** The fewest and the most affixes an item of each rarity rolls. */
-const AFFIX_COUNTS = { common: [0, 0], uncommon: [1, 2], rare: [3, 4], epic: [4, 4] } as const satisfies Record<Rarity, readonly [number, number]>;
+const AFFIX_COUNTS = { common: [0, 0], uncommon: [1, 2], rare: [3, 4] } as const satisfies Record<NeutralRarity, readonly [number, number]>;
 
 /** A whole number from the least to the most, both included, by a roll in `[0, 1)`. */
 function rollWithin([least, most]: readonly [number, number], random: () => number): number {
@@ -95,7 +95,7 @@ function rollWithin([least, most]: readonly [number, number], random: () => numb
  * As many affixes as the rarity rolls for an item of the base at the tier, each one allowed on the
  * base's slot at that tier and none twice, each with a value in its range.
  */
-function rollAffixes(baseId: BaseItemId, tier: Tier, rarity: Rarity, random: () => number): RolledAffix[] {
+function rollAffixes(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, random: () => number): RolledAffix[] {
   const base = baseItem(baseId);
   const pool = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(base.slot) && affix(affixId).tiers[tier] !== undefined);
   const count = rollWithin(AFFIX_COUNTS[rarity], random);
@@ -117,12 +117,54 @@ export function rollItem(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, 
   return { baseId, tier, rarity, affixes: rollAffixes(baseId, tier, rarity, random) };
 }
 
+type WardrobeSlot = (typeof BASE_ITEMS)[WardrobeBaseId]['slot'];
+
+/** The kinds of slot a set piece's stat lines are chosen by. */
+type SetPieceGroup = 'armour' | 'hands' | 'jewellery';
+
+const SET_PIECE_GROUPS: Record<WardrobeSlot, SetPieceGroup> = {
+  head: 'armour',
+  shoulders: 'armour',
+  chest: 'armour',
+  hands: 'hands',
+  legs: 'armour',
+  feet: 'armour',
+  neck: 'jewellery',
+  bracelet: 'jewellery',
+};
+
 /**
- * A piece of the role's set of the base, rolled at the tier: epic, with the affixes an epic rolls.
- * It is the one way an epic is made. `random` gives rolls in `[0, 1)`.
+ * The stat lines a role's set piece carries, by its kind of slot: every line a rare of that slot
+ * rolls that the role uses, then more of the role's own, five in all. Each is carried at the most
+ * it rolls at the piece's tier, so a set piece outdoes every rare of its slot and tier for its role
+ * on its lines alone.
  */
-export function rollSetPiece(baseId: WardrobeBaseId, tier: SetTier, role: Role, random: () => number): SetPiece {
-  return { baseId, tier, rarity: 'epic', affixes: rollAffixes(baseId, tier, 'epic', random), line: role };
+const SET_PIECE_AFFIXES: Record<Role, Record<SetPieceGroup, readonly AffixId[]>> = {
+  fighter: {
+    armour: ['health', 'balance', 'guard', 'balance-recovery', 'damage'],
+    hands: ['health', 'balance', 'guard', 'damage', 'swing-speed'],
+    jewellery: ['damage', 'balance-recovery', 'health', 'balance', 'guard'],
+  },
+  healer: {
+    armour: ['health', 'balance', 'guard', 'balance-recovery', 'mend-depth'],
+    hands: ['health', 'balance', 'guard', 'mend-depth', 'spirit'],
+    jewellery: ['spirit', 'spirit-recovery', 'mend-depth', 'balance-recovery', 'health'],
+  },
+  mystic: {
+    armour: ['health', 'balance', 'guard', 'balance-recovery', 'ward-strength'],
+    hands: ['health', 'balance', 'guard', 'ward-strength', 'spirit'],
+    jewellery: ['spirit', 'spirit-recovery', 'ward-strength', 'balance-recovery', 'health'],
+  },
+};
+
+/**
+ * The stat lines an item adds. A set piece's are its design's, read from `SET_PIECE_AFFIXES` rather
+ * than saved, so a change reaches every piece already carried. Any other item's are those it rolled.
+ */
+export function itemAffixes(item: Item): readonly RolledAffix[] {
+  if (item.rarity !== 'epic') return item.affixes;
+  const group = SET_PIECE_GROUPS[BASE_ITEMS[item.baseId].slot];
+  return SET_PIECE_AFFIXES[item.line][group].map((affixId) => ({ affixId, value: AFFIXES[affixId].tiers[item.tier][1] }));
 }
 
 /**
@@ -144,9 +186,9 @@ function strongestRoll(item: Item): RolledAffix | undefined {
   return strongest?.line;
 }
 
-/** The catalog keys of an item's name: its base's at its tier in its line, and the suffix of its strongest roll when it has one. An epic takes no suffix, since it goes by its design alone. */
+/** The catalog keys of an item's name: its base's at its tier in its line, and the suffix of its strongest roll when it has one. An epic rolled nothing, so it goes by its design alone. */
 export function itemNameKeys(item: Item): { labelKey: string; suffixKey?: string } {
   const labelKey = itemDesignLabelKey(item);
-  const strongest = item.rarity === 'epic' ? undefined : strongestRoll(item);
+  const strongest = strongestRoll(item);
   return strongest === undefined ? { labelKey } : { labelKey, suffixKey: affix(strongest.affixId).nameKey };
 }

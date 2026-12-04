@@ -1,6 +1,5 @@
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
-import { rollSetPiece } from '../src/affixes.ts';
 import {
   bagHasRoom,
   buyBackOf,
@@ -15,8 +14,7 @@ import {
   withItem,
 } from '../src/domain/inventory.ts';
 import type { Inventory } from '../src/domain/inventory.ts';
-import { hashString, seededSequence } from '../src/hash.ts';
-import { equipSlot, commonInstance, slotsFor } from '../src/items.ts';
+import { equipSlot, commonInstance, setPieceItem, slotsFor } from '../src/items.ts';
 import type { ItemInstance } from '../src/items.ts';
 import { bagOf } from './support/items.ts';
 
@@ -181,7 +179,7 @@ describe('equipping and unequipping', () => {
 
 describe('the wear rule', () => {
   const cap = item('cap', 'cap');
-  const wimple = { id: 'wimple', ...rollSetPiece('cap', 3, 'healer', seededSequence(hashString('wimple'))) };
+  const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer') };
   const inventory: Inventory = { coins: 0, equipped: { head: cap }, bag: [{ place: 4, item: wimple }] };
   const swapped = { coins: 0, equipped: { head: wimple }, bag: [{ place: 4, item: cap }] };
 
@@ -231,7 +229,7 @@ describe('the slots', () => {
 
 describe('the inventory frame', () => {
   const sword = { ...commonInstance('sword'), rarity: 'uncommon' as const, affixes: [{ affixId: 'damage' as const, value: 2 }] };
-  const wimple = { id: 'wimple', ...rollSetPiece('cap', 3, 'healer', seededSequence(hashString('wimple'))) };
+  const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer') };
   const inventory: Inventory = {
     coins: 42,
     equipped: { bracelet2: commonInstance('bracelet'), offHand: commonInstance('moonstone'), mainHand: sword },
@@ -267,6 +265,19 @@ describe('the inventory frame', () => {
       ],
     });
     expect(read).toEqual(inventory);
+  });
+
+  it('reads a set piece sent with rolled lines, one this build does not know included, without them', () => {
+    const message = inventoryMessage(inventory);
+    const { item: setPiece } = message.bag[1]!;
+    const sent = {
+      ...setPiece,
+      affixes: [
+        { affixId: 'health', value: 14 },
+        { affixId: 'luck', value: 1 },
+      ],
+    };
+    expect(inventoryOf({ ...message, bag: [message.bag[0]!, { place: 4, item: sent }] })).toEqual(inventory);
   });
 
   it('carries what the shopkeeper holds to buy back while he holds anything, and reads back the items it knows, in order', () => {

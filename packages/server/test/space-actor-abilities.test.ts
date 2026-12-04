@@ -372,8 +372,8 @@ describe("the Fighters' set", () => {
   it.each([
     // A landed cudgel swing's 11 at Cleave's first rank, 6.6, taken whole as 7 of the Ghost's 60.
     ['no set', undefined, 0.88],
-    // A fifth harder, 7.92, taken whole as 8.
-    ['two pieces', 'fighter', 0.87],
+    // The two pieces' 14 Damage make the swing 25 and Cleave's share 15, and a fifth harder, 18.
+    ['two pieces', 'fighter', 0.7],
   ] as const)('strikes each nightmare with Cleave by its share of the swing: %s', async (_label, line, health) => {
     const { space, steps } = arena();
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {

@@ -52,7 +52,7 @@ export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 export const HANDS = ['mainHand', 'offHand'] as const satisfies readonly EquipSlot[];
 export type Hand = (typeof HANDS)[number];
 
-/** How many stat lines an item rolls beyond its base: common none, uncommon one or two, rare three or four, epic four. */
+/** How many stat lines an item rolls beyond its base: common none, uncommon one or two, rare three or four, and epic none, its lines being its design's. */
 export const RARITIES = ['common', 'uncommon', 'rare', 'epic'] as const;
 export type Rarity = (typeof RARITIES)[number];
 

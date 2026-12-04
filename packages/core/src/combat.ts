@@ -7,7 +7,7 @@ import { clamp, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import { angularDistance, headingFromVector } from './heading.ts';
 import type { Heading } from './heading.ts';
-import { affix } from './affixes.ts';
+import { affix, itemAffixes } from './affixes.ts';
 import { NO_STATS, baseItem } from './items.ts';
 import type { BaseItemId, Equipment, Hands, Item, StatId, Stats } from './items.ts';
 import { rankOf } from './lucidity.ts';
@@ -165,12 +165,12 @@ export function statsOf(equipment: Equipment, { role, ranks }: { role?: Role | u
   return stats;
 }
 
-/** What one item adds to a dreamer's stats: its base's own stats and every line it rolled. */
+/** What one item adds to a dreamer's stats: its base's own stats and each of its lines (`itemAffixes`). */
 export function itemStats(item: Item): Stats {
   const stats: Stats = { ...NO_STATS };
   const implicit: Partial<Stats> = baseItem(item.baseId).implicit ?? {};
   for (const stat of Object.keys(implicit) as StatId[]) stats[stat] += implicit[stat]!;
-  for (const { affixId, value } of item.affixes) stats[affix(affixId).stat] += value;
+  for (const { affixId, value } of itemAffixes(item)) stats[affix(affixId).stat] += value;
   return stats;
 }
 

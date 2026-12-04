@@ -1,4 +1,4 @@
-import { inventoryMessage, rollSetPiece } from '@somnio/core';
+import { inventoryMessage, setPieceItem } from '@somnio/core';
 import type { BaseItemId, Inventory, InventoryChange, ItemInstance, NeutralInstance, WardrobeBaseId } from '@somnio/core';
 import type { Role, SomnioMessage } from '@somnio/protocol';
 
@@ -14,7 +14,7 @@ const SET_BASES: readonly WardrobeBaseId[] = ['cap', 'shoulders', 'tunic', 'glov
 
 /** The first `count` pieces of the line's set, one for each armour and jewellery slot in turn, under ids named for them. */
 export function setOf(count: number, line: Role): ItemInstance[] {
-  return SET_BASES.slice(0, count).map((baseId, index) => ({ id: `${baseId}-${line}-${index}`, ...rollSetPiece(baseId, 3, line, () => 0.5) }));
+  return SET_BASES.slice(0, count).map((baseId, index) => ({ id: `${baseId}-${line}-${index}`, ...setPieceItem(baseId, 3, line) }));
 }
 
 /** The `inventory` frame the server sends for the inventory, with what changed hands to produce it and what the shopkeeper holds to buy back. */

@@ -1,4 +1,15 @@
-import { COMBAT, ELITE_TRAIT_IDS, FALLEN_BODY_BEHIND, NO_LUCIDITY, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromVector, monsterKind } from '@somnio/core';
+import {
+  COMBAT,
+  ELITE_TRAIT_IDS,
+  FALLEN_BODY_BEHIND,
+  NO_LUCIDITY,
+  NO_STATS,
+  OUTDOOR_SPACE_ID,
+  fullPools,
+  headingFromVector,
+  monsterKind,
+  setPieceItem,
+} from '@somnio/core';
 import type { Character, EliteTraitId, Inventory, ItemInstance, Lucidity, ModelRegistry, NeutralInstance, Point, Sector, TeachingId } from '@somnio/core';
 import type { Energy, Role, SomnioMessage } from '@somnio/protocol';
 import { carrying, common } from '../../../core/test/support/items.ts';
@@ -27,16 +38,13 @@ export { carrying };
 const SET_BASES = ['cap', 'shoulders', 'tunic', 'trousers', 'boots', 'amulet'] as const;
 
 /**
- * The first `pieces` of `SET_BASES` at tier 3 with no stat lines: Epics of the role's line, or
- * Commons of none for `undefined`. A pair of cases wearing the two differ in the set alone.
+ * The first `pieces` of `SET_BASES` at tier 3: set pieces of the role's line, with their design's
+ * stat lines, or Commons with none for `undefined`.
  */
 export function setWorn(pieces: 2 | 4 | 6, line: Role | undefined): ItemInstance[] {
   return SET_BASES.slice(0, pieces).map((baseId, index) => ({
     id: `00000000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
-    baseId,
-    tier: 3,
-    affixes: [],
-    ...(line === undefined ? { rarity: 'common' } : { rarity: 'epic', line }),
+    ...(line === undefined ? { ...common(baseId), tier: 3 } : setPieceItem(baseId, 3, line)),
   }));
 }
 

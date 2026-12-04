@@ -106,11 +106,11 @@ describe('Ward', () => {
 
   it.each([
     ['no set nor ward strength', undefined, 0, 12],
-    // A quarter more.
-    ['two pieces of the set', 'mystic', 0, 15],
+    // The two pieces' 60 ward strength, and a quarter more.
+    ['two pieces of the set', 'mystic', 0, 24],
     ['ward strength of 25', undefined, 25, 15],
-    // Both, multiplied.
-    ['two pieces and ward strength of 25', 'mystic', 25, 18.75],
+    // Both ward strengths added, then a quarter more.
+    ['two pieces and ward strength of 25', 'mystic', 25, 27.75],
   ] as const)('puts up a shield as strong as the set and the ward strength worn make it: %s', (_label, line, wardStrength, shield) => {
     const { space } = arena();
     const wand: ItemInstance = wardStrength === 0 ? WAND : { ...WAND, rarity: 'uncommon', affixes: [{ affixId: 'ward-strength', value: wardStrength }] };

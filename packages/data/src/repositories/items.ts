@@ -46,13 +46,19 @@ type ItemRecord = {
   affixes: unknown;
 };
 
-/** An item is stored as `itemOf` makes it, with a line exactly when it is epic. */
+/** An item is stored as `itemOf` makes it, with a line exactly when it is epic. An epic's lines are its design's, so the lines a row of one holds are passed over unread. */
 function decodeItem(row: ItemRecord): ItemInstance {
   if (!isBaseItemId(row.base_id)) throw new RepositoryDecodingError('base_id', row.base_id);
   if (!isTier(row.tier)) throw new RepositoryDecodingError('tier', String(row.tier));
   if (!isRarity(row.rarity)) throw new RepositoryDecodingError('rarity', row.rarity);
   if (row.line !== null && !isRole(row.line)) throw new RepositoryDecodingError('line', row.line);
-  const item = itemOf({ baseId: row.base_id, tier: row.tier, rarity: row.rarity, affixes: decodeAffixes(row.affixes), line: row.line ?? undefined });
+  const item = itemOf({
+    baseId: row.base_id,
+    tier: row.tier,
+    rarity: row.rarity,
+    affixes: row.rarity === 'epic' ? [] : decodeAffixes(row.affixes),
+    line: row.line ?? undefined,
+  });
   if (item === undefined) throw new RepositoryDecodingError('line', String(row.line));
   return { id: row.id, ...item };
 }

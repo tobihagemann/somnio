@@ -24,7 +24,7 @@ import {
   bountyIdOf,
   heldQuest,
   objectiveLines,
-  rollSetPiece,
+  setPieceItem,
   setBonusesOf,
 } from '@somnio/core';
 import type { AbilityId, ActiveQuest, ItemInstance, QuestLog, SetBonuses } from '@somnio/core';
@@ -1525,12 +1525,12 @@ describe('the Character window', () => {
     hud.renderCharacter(carrying(), { role: 'mystic', ranks: [] }, undefined);
     expect(says().at(-1)).toEqual(['Warding', 'Ward strength | 100%']);
 
-    // A piece of the role's set counts toward it, its first step taking hold at two, Ward's included in Ward strength.
+    // A piece of the role's set adds its Warding line at once. Its set's first step takes hold at two pieces, Ward's share included in Ward strength.
     hud.renderCharacter(carrying({ worn: setOf(1, 'mystic') }), { role: 'mystic', ranks: [] }, undefined);
-    expect(says().slice(-2)).toEqual([['Warding', 'Ward strength | 100%'], ["Mystics' set (1/6)"]]);
+    expect(says().slice(-2)).toEqual([['Warding', 'Ward strength | 130% | +30% ward strength'], ["Mystics' set (1/6)"]]);
     hud.renderCharacter(carrying({ worn: setOf(2, 'mystic') }), { role: 'mystic', ranks: [] }, undefined);
     expect(says().slice(-2)).toEqual([
-      ['Warding', 'Ward strength | 125%'],
+      ['Warding', 'Ward strength | 200% | +60% ward strength'],
       ["Mystics' set (2/6)", '(2) Ward holds a quarter more. | '],
     ]);
     // A piece in every armour and jewellery slot still counts to the set's six.
@@ -1897,7 +1897,7 @@ describe('the Character window', () => {
   });
 
   describe("another role's set piece", () => {
-    const wimple: ItemInstance = { id: 'wimple-1', ...rollSetPiece('cap', 3, 'healer', () => 0.5) };
+    const wimple: ItemInstance = { id: 'wimple-1', ...setPieceItem('cap', 3, 'healer') };
     const HEALER_READER: LucidityMessage = { role: 'healer', ranks: [] };
     /** Who alone can wear the set piece in a tip or a card, and whether it rules the reader out. */
     const restriction = (part: Element | null): [string | null, boolean] | undefined => {

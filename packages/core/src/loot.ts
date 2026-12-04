@@ -1,5 +1,5 @@
 import type { NightmareRank, Role } from '@somnio/protocol';
-import { rollItem, rollSetPiece } from './affixes.ts';
+import { rollItem } from './affixes.ts';
 import { MOVE_SUBSTEP, isClear, isLegalMove } from './collision.ts';
 import type { Body, SpaceCollision } from './collision.ts';
 import { handAllows } from './combat.ts';
@@ -10,7 +10,7 @@ import { EDGE_TOLERANCE, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import { headingRadians } from './heading.ts';
 import type { Heading } from './heading.ts';
-import { BASE_ITEMS, NEUTRAL_RARITIES, baseItem, isSetTier, isWardrobeBase, commonItem } from './items.ts';
+import { BASE_ITEMS, NEUTRAL_RARITIES, baseItem, isSetTier, isWardrobeBase, commonItem, setPieceItem } from './items.ts';
 import type { BaseItemId, Item, ItemInstance, NeutralRarity, Tier } from './items.ts';
 import { TRIAL_REWARDS } from './lucidity.ts';
 import type { QuestReward } from './quests.ts';
@@ -157,7 +157,7 @@ export const SET_PIECE_CHANCE = 0.5;
  * tier, at a rarity by the weights, of a droppable base the role can use, or by the open share of
  * any droppable base, each base as likely as any other. A boss's drop of armour or jewellery for a
  * dreamer with a role, at a tier of `SET_TIERS`, is by `SET_PIECE_CHANCE` a piece of the role's set
- * instead (`rollSetPiece`). `random` gives rolls in `[0, 1)`.
+ * instead (`setPieceItem`). `random` gives rolls in `[0, 1)`.
  */
 export function rollDrops(tier: Tier, rank: DropRank, role: Role | undefined, random: () => number): Item[] {
   const odds: DropOdds = DROP_ODDS[rank];
@@ -169,7 +169,7 @@ export function rollDrops(tier: Tier, rank: DropRank, role: Role | undefined, ra
     const from = random() < odds.openShare ? bases : usable;
     const baseId = from[Math.floor(random() * from.length)]!;
     if (rank === 'boss' && role !== undefined && isSetTier(tier) && isWardrobeBase(baseId) && random() < SET_PIECE_CHANCE) {
-      drops.push(rollSetPiece(baseId, tier, role, random));
+      drops.push(setPieceItem(baseId, tier, role));
     } else {
       drops.push(rollItem(baseId, tier, rarityBy(odds.rarities, random()), random));
     }
@@ -184,12 +184,12 @@ export const QUEST_GEAR_RARITIES = { common: 0, uncommon: 70, rare: 30 } as cons
  * The item a quest's gear reward gives a dreamer of the role: one rolled at the tier, of a droppable
  * base the role can use, at the reward's `gearRarity` when given, else by `QUEST_GEAR_RARITIES`. A
  * `setPiece` reward to a dreamer with a role, at a tier of `SET_TIERS`, is a piece of the role's set
- * instead, of a droppable armour or jewellery base (`rollSetPiece`). `random` gives rolls in `[0, 1)`.
+ * instead, of a droppable armour or jewellery base (`setPieceItem`). `random` gives rolls in `[0, 1)`.
  */
 export function rollQuestGear(tier: Tier, role: Role | undefined, random: () => number, reward: Pick<QuestReward, 'gearRarity' | 'setPiece'> = {}): Item {
   if (reward.setPiece === true && role !== undefined && isSetTier(tier)) {
     const wardrobe = droppableBases(tier).filter(isWardrobeBase);
-    return rollSetPiece(wardrobe[Math.floor(random() * wardrobe.length)]!, tier, role, random);
+    return setPieceItem(wardrobe[Math.floor(random() * wardrobe.length)]!, tier, role);
   }
   const usable = droppableBases(tier).filter((baseId) => usableBy(baseId, role));
   const baseId = usable[Math.floor(random() * usable.length)]!;

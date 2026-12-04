@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { inventoryMessage, rollSetPiece } from '@somnio/core';
+import { inventoryMessage, setPieceItem } from '@somnio/core';
 import type { Character, Inventory, ItemInstance, Point, Sector } from '@somnio/core';
 import { common } from '../../core/test/support/items.ts';
 import { COINS, CUDGEL, MOONSTONE, arena, carrying, characterOf, energy, lucidity, payloads } from './support/combat.ts';
@@ -174,7 +174,7 @@ describe('buying back from the shopkeeper', () => {
   });
 
   it("says a set piece's line on what was sold and bought back, and gives it back with its line", async () => {
-    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000009', ...rollSetPiece('cap', 3, 'healer', () => 0.5) };
+    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000009', ...setPieceItem('cap', 3, 'healer') };
     const s = shop(AT_MERCUS, { inventory: carrying({ coins: COINS, bag: [wimple] }) });
     s.world.space.handleSell(MERCUS, wimple.id, s.dreamer.entityId);
     s.world.space.handleBuyBack(MERCUS, wimple.id, s.dreamer.entityId);
