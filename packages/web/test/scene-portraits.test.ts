@@ -7,8 +7,7 @@ import type { DeviceRect, PortraitRenderer, PortraitSlot } from '@/scene/portrai
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { sunState } from '@/scene/dayNightSun';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
-import { FIXED_LIGHTS } from './helpers/fixedLights';
-import { drawnDirection } from './helpers/groundLight';
+import { FIXED_LIGHTS, drawnDirection } from './helpers/fixedLights';
 import { recordingRenderer } from './helpers/recordingRenderer';
 import { clientEntity, outfit } from './helpers/worldFixture';
 

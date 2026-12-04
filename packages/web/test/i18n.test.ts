@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { WEB_ROOT } from './helpers/paths';
+import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
 import { describe, expect, it } from 'vitest';
 import {
   CATALOG_LOCALES,
@@ -16,7 +16,7 @@ import {
   translate,
   webCatalog,
 } from '@/i18n';
-import { COMPASS_POINTS } from '@/client';
+import { COMPASS_POINTS, parseChatInput } from '@/client';
 import type { ChatLine, EmoteTarget } from '@/client';
 import { EMOTES, QUEST_SHARE_OUTCOMES } from '@somnio/protocol';
 import type { Emote, QuestShareOutcome } from '@somnio/protocol';
@@ -77,6 +77,19 @@ describe('catalog coverage', () => {
       expect(catalogTables[locale][key] ?? '').not.toContain('\u2026');
     }
   });
+
+  /**
+   * A catalog writes each soft hyphen as the escape, since a raw one is invisible in a diff or an
+   * editor. A rewrite through `JSON.stringify` writes it raw, which this catches.
+   */
+  it.each(['packages/core/data/catalog.json', 'packages/core/data/dialog.json', 'packages/web/src/i18n/catalog.json', 'packages/cli/src/catalog.json'])(
+    'writes no raw soft hyphen in %s',
+    (path) => {
+      const lines = readFileSync(resolve(REPO_ROOT, path), 'utf8').split('\n');
+      const raw = lines.flatMap((line, index) => (line.includes('\u00AD') ? [index + 1] : []));
+      expect(raw, 'write each soft hyphen on these lines as the escape \\u00AD').toEqual([]);
+    },
+  );
 
   it('has no key defined by more than one catalog', () => {
     // Merge order is Core, UI, App, browser with later winning. A collision means two catalogs
@@ -408,6 +421,27 @@ describe('renderChatLine', () => {
   ])('renders %j in both locales', (line, english, german) => {
     expect(renderChatLine(line, catalogTables, 'en')).toBe(english);
     expect(renderChatLine(line, catalogTables, 'de')).toBe(german);
+  });
+
+  /**
+   * The unknown-command line and the emote list name their commands by hand in both languages, so
+   * each has to be one the chat takes. The unknown command the line echoes is left out.
+   */
+  const unknown = '/tanz';
+  it.each<ChatLine>([
+    { kind: 'unknownCommand', command: unknown, finger: false },
+    { kind: 'unknownCommand', command: unknown, finger: true },
+    { kind: 'emoteList', finger: false },
+    { kind: 'emoteList', finger: true },
+  ])('names only commands the chat takes in %j', (line) => {
+    for (const locale of CATALOG_LOCALES) {
+      // A command is a slash at the start of a word, up to a space or the comma or full stop after it.
+      const named = [...renderChatLine(line, catalogTables, locale).matchAll(/(?<!\S)\/[^\s,.]+/g)]
+        .map(([command]) => command)
+        .filter((command) => command !== unknown);
+      expect(named.length, locale).toBeGreaterThan(0);
+      for (const command of named) expect(parseChatInput(command), `${locale} ${command}`).not.toEqual({ unknownCommand: command });
+    }
   });
 });
 

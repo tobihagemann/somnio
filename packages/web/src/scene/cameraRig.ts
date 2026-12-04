@@ -69,15 +69,21 @@ export function worldMovement(screenDX: number, screenDY: number): { dx: number;
   };
 }
 
+/**
+ * The unit direction `elevation` radians above the ground at `bearing` radians round the up axis,
+ * measured as a body's yaw is, from +z toward +x.
+ */
+export function directionAt(bearing: number, elevation: number): Vec3 {
+  return {
+    x: Math.cos(elevation) * Math.sin(bearing),
+    y: Math.sin(elevation),
+    z: Math.cos(elevation) * Math.cos(bearing),
+  };
+}
+
 /** Unit direction from the focus point toward the camera, from the fixed pitch and yaw. */
 export function offsetDirection(): Vec3 {
-  const pitch = (ORTHO_RIG.pitchDegrees * Math.PI) / 180;
-  const yaw = (ORTHO_RIG.yawDegrees * Math.PI) / 180;
-  return {
-    x: Math.cos(pitch) * Math.sin(yaw),
-    y: Math.sin(pitch),
-    z: Math.cos(pitch) * Math.cos(yaw),
-  };
+  return directionAt((ORTHO_RIG.yawDegrees * Math.PI) / 180, (ORTHO_RIG.pitchDegrees * Math.PI) / 180);
 }
 
 export function cameraPosition(focus: Vec3): Vec3 {

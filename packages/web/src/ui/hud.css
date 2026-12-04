@@ -1476,24 +1476,40 @@
   color: var(--somnio-chat-red);
 }
 
-/* A finger's Emotes window: two choices to a row, each its glyph and its name, Stand up lit while the body holds a pose. */
+/*
+ * A finger's Emotes window: two emotes to a row, each its glyph and its name, with Stand up lit while
+ * the body holds a pose. The moves follow three to a row, so a phone on its side shows them all without
+ * scrolling.
+ */
 .hud-emotes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px 8px;
   min-height: 0;
   overflow-y: auto;
 }
 
 .hud-emotes .hud-emote {
+  grid-column: span 3;
   grid-template-columns: 24px 1fr;
   place-items: center start;
   gap: 8px;
   min-width: 0;
-  min-height: 52px;
+  min-height: 44px;
   padding: 0 12px;
   font-size: 14px;
   text-align: left;
+}
+
+/* A third of the row is too narrow for a name beside its glyph, so a move's name stands under it. */
+.hud-emotes .hud-emote--move {
+  grid-column: span 2;
+  grid-template-columns: 1fr;
+  place-items: center;
+  gap: 2px;
+  padding: 4px;
+  font-size: 13px;
+  text-align: center;
 }
 
 .hud-emotes .hud-emote .hud-glyph {
@@ -1505,7 +1521,7 @@
   background-image: linear-gradient(var(--hud-lit-plate), var(--hud-lit-plate));
 }
 
-/* The moves on the dreamer targeted, under a heading across both columns. */
+/* The moves on the dreamer targeted, under a heading across the window. */
 .hud-emotes__heading {
   grid-column: 1 / -1;
   margin: 4px 0 0;

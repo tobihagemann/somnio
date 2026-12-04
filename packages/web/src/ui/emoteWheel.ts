@@ -275,8 +275,9 @@ function spokeAt(place: EmotePlace, index: number): Spoke {
 }
 
 /**
- * The finger's Emotes window's choices, two to a row, each done by a tap while the window stays open:
- * the body's own, then the moves under "On your target", a refused one greyed out with a tip saying why.
+ * The finger's Emotes window's choices, each done by a tap while the window stays open: the body's own
+ * two to a row, then the moves three to a row under "On your target", a refused one greyed out with a
+ * tip saying why.
  */
 export class EmoteGrid {
   readonly root: HTMLElement;
@@ -305,7 +306,7 @@ export class EmoteGrid {
 
   private button({ choice, refused }: EmotePlace): HTMLButtonElement {
     const node = element('button', {
-      className: `fantasy-button hud-emote${choice === 'stand' ? ' hud-emote--stand' : ''}`,
+      className: `fantasy-button hud-emote${choice === 'stand' ? ' hud-emote--stand' : ''}${MOVE_CHOICES.has(choice) ? ' hud-emote--move' : ''}`,
       attributes: { type: 'button', disabled: refused !== undefined },
       children: choiceNodes(choice),
     });

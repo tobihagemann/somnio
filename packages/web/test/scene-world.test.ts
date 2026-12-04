@@ -75,8 +75,8 @@ import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/su
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
 import { recordingRenderer } from './helpers/recordingRenderer';
-import { NIGHT_GROUND_LIGHT, drawnDirection, luminance } from './helpers/groundLight';
-import { FIXED_LIGHTS } from './helpers/fixedLights';
+import { NIGHT_GROUND_LIGHT, luminance } from './helpers/groundLight';
+import { FIXED_LIGHTS, drawnDirection } from './helpers/fixedLights';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
 import { recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, headingRadians, sectorView } from '@somnio/core';
-import type { People, PlacedSeat, Point } from '@somnio/core';
+import type { Heading, People, PlacedSeat, Point } from '@somnio/core';
 import { decodeSomnioMessage } from '@somnio/protocol';
 import type { Posture, SectorView } from '@somnio/protocol';
 import { WorldScene } from '@/scene/worldScene';
@@ -2828,9 +2828,9 @@ describe('one dreamer moving another', () => {
     return end.divideScalar(6);
   }
 
-  /** What `moves` says after a move: each body stands where the server put it. */
-  function arrive(scene: WorldScene, ...placed: [string, Point][]): void {
-    for (const [entityId, at] of placed) scene.updatePosition(entityId, at, 0, undefined);
+  /** What `moves` says after a move: each body stands where the server put it, facing south unless told otherwise. */
+  function arrive(scene: WorldScene, ...placed: [string, Point, Heading?][]): void {
+    for (const [entityId, at, facing = 0] of placed) scene.updatePosition(entityId, at, facing, undefined);
   }
 
   it('holds both bodies of a swap where they were drawn while the positions arrive, then side-steps them half way round the point between them, facing each other, to where the server put them', () => {
@@ -2903,14 +2903,16 @@ describe('one dreamer moving another', () => {
     expectNear(drawnAt(scene, 'brin'), MIRA, 9);
   });
 
-  it('stands both bodies where the server put them at once under reduced motion, the swapper still reaching out', () => {
+  it('stands both bodies where the server put them at once under reduced motion, facing each other, the swapper still reaching out', () => {
     const scene = standingPair(true);
     const play = spyOnPlay();
     scene.showMove('swap', 'mira', 'brin', BRIN, MIRA);
-    arrive(scene, ['mira', BRIN], ['brin', MIRA]);
+    arrive(scene, ['mira', BRIN, 270], ['brin', MIRA, 90]);
     scene.tick(0.01);
     expectNear(drawnAt(scene, 'mira'), BRIN, 9);
     expectNear(drawnAt(scene, 'brin'), MIRA, 9);
+    expect(Math.cos(scene._yawFor('mira')! - headingRadians(270))).toBeCloseTo(1, 9);
+    expect(Math.cos(scene._yawFor('brin')! - headingRadians(90))).toBeCloseTo(1, 9);
     expect(scene.drawnMoving('mira')).toBe(false);
     expect(startedOn(scene, play, 'mira')).toEqual(['Interact']);
   });

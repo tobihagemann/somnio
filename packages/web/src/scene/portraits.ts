@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { clamp } from '@somnio/core';
-import { applyFrustum } from './cameraRig';
+import { applyFrustum, directionAt } from './cameraRig';
 
 /** The frames' two circles, and `body`, the Character window's whole body, drawn in a rect. */
 export const PORTRAIT_SLOTS = ['own', 'target', 'body'] as const;
@@ -91,11 +91,15 @@ export interface PortraitFraming {
   key: Vector;
 }
 
+/** Where a portrait's camera stands: `PORTRAIT.distance` from `focus` along `bearing` and `elevation`. */
+function eyeAt(focus: Vector, bearing: number, elevation: number): Vector {
+  const toward = directionAt(bearing, elevation);
+  return { x: focus.x + toward.x * PORTRAIT.distance, y: focus.y + toward.y * PORTRAIT.distance, z: focus.z + toward.z * PORTRAIT.distance };
+}
+
 /** The unit direction toward the key light for a body turned `yaw`, whatever the camera. */
 function keyDirection(yaw: number): Vector {
-  const bearing = yaw + THREE.MathUtils.degToRad(PORTRAIT.keyBearingDegrees);
-  const elevation = THREE.MathUtils.degToRad(PORTRAIT.keyElevationDegrees);
-  return { x: Math.sin(bearing) * Math.cos(elevation), y: Math.sin(elevation), z: Math.cos(bearing) * Math.cos(elevation) };
+  return directionAt(yaw + THREE.MathUtils.degToRad(PORTRAIT.keyBearingDegrees), THREE.MathUtils.degToRad(PORTRAIT.keyElevationDegrees));
 }
 
 /**
@@ -116,10 +120,8 @@ export function portraitFraming(subject: PortraitSubject): PortraitFraming {
   const up = subject.headUp ?? { x: 0, y: upright, z: 0 };
   const focus = { x: subject.head.x - up.x * down, y: subject.head.y - up.y * down, z: subject.head.z - up.z * down };
   const elevation = THREE.MathUtils.degToRad(PORTRAIT.lyingElevationDegrees + (PORTRAIT.elevationDegrees - PORTRAIT.lyingElevationDegrees) * upright);
-  const bearing = subject.yaw + THREE.MathUtils.degToRad(PORTRAIT.sideDegrees);
-  const across = Math.cos(elevation) * PORTRAIT.distance;
   return {
-    eye: { x: focus.x + Math.sin(bearing) * across, y: focus.y + Math.sin(elevation) * PORTRAIT.distance, z: focus.z + Math.cos(bearing) * across },
+    eye: eyeAt(focus, subject.yaw + THREE.MathUtils.degToRad(PORTRAIT.sideDegrees), elevation),
     focus,
     halfHeight: shown.across / 2,
     key: keyDirection(subject.yaw),
@@ -147,10 +149,8 @@ export function bodyFraming(subject: PortraitSubject, turn: number): PortraitFra
   const raised = ((BODY_VIEW.headroom - BODY_VIEW.footroom) / 2) * height * upright;
   const focus = { x: (subject.head.x + subject.feet.x) / 2, y: (subject.head.y + subject.feet.y) / 2 + raised, z: (subject.head.z + subject.feet.z) / 2 };
   const elevation = THREE.MathUtils.degToRad(PORTRAIT.lyingElevationDegrees + (BODY_VIEW.elevationDegrees - PORTRAIT.lyingElevationDegrees) * upright);
-  const bearing = subject.yaw + THREE.MathUtils.degToRad(BODY_VIEW.sideDegrees) + turn;
-  const across = Math.cos(elevation) * PORTRAIT.distance;
   return {
-    eye: { x: focus.x + Math.sin(bearing) * across, y: focus.y + Math.sin(elevation) * PORTRAIT.distance, z: focus.z + Math.cos(bearing) * across },
+    eye: eyeAt(focus, subject.yaw + THREE.MathUtils.degToRad(BODY_VIEW.sideDegrees) + turn, elevation),
     focus,
     halfHeight: ((1 + BODY_VIEW.headroom + BODY_VIEW.footroom) * height) / 2,
     key: keyDirection(subject.yaw),

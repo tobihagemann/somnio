@@ -20,6 +20,7 @@ import {
   closestOnSegment,
   distance,
   distanceToRect,
+  facingToward,
   fixtureCarrierId,
   groundHeightAt,
   heading,
@@ -1826,15 +1827,22 @@ export class WorldScene implements WorldRenderSurface {
    * `SWAP_DRAW.reachSeconds` later both side-step half way round, facing each other, over half the
    * longer of their circles at `SWAP_DRAW.metresPerSecond`. A push's mover shoves, and at its contact
    * the body pushed flinches and slides over `PUSH_SLIDE_SECONDS`. Under reduced motion the mover's
-   * clip plays and the bodies stand where the server put them at once, and a stalled tab plays
-   * nothing.
+   * clip plays and the bodies stand where the server put them at once, a swap's two already facing
+   * each other. A stalled tab plays nothing.
    */
   showMove(move: ForcedMove, actorId: string, targetId: string, actorTo: Point | undefined, targetTo: Point): void {
     if (this.effects.stalled(this.now())) return;
     const actor = this.entityStates.get(actorId);
     const target = this.entityStates.get(targetId);
     if (actor !== undefined) this.playOneShot(actor, move === 'swap' ? 'reach' : 'shove');
-    if (this.reducedMotion || target === undefined) return;
+    if (this.reducedMotion) {
+      if (move === 'swap' && actorTo !== undefined) {
+        if (target !== undefined) this.faceAtOnce(target, facingToward(targetTo, actorTo, target.facing));
+        if (actor !== undefined) this.faceAtOnce(actor, facingToward(actorTo, targetTo, actor.facing));
+      }
+      return;
+    }
+    if (target === undefined) return;
     if (move === 'push') {
       this.drawMove(target, PUSH_CONTACT_SECONDS, PUSH_SLIDE_SECONDS, { to: targetTo, round: false, ease: easeOutCubic, faces: undefined, plays: 'flinch' });
       return;
@@ -1847,6 +1855,18 @@ export class WorldScene implements WorldRenderSurface {
     const seconds = (Math.PI * longest) / 2 / SWAP_DRAW.metresPerSecond;
     for (const { state, to, faces } of draws)
       this.drawMove(state, SWAP_DRAW.reachSeconds, seconds, { to, round: true, ease: easeInOutQuad, faces, plays: 'strafe' });
+  }
+
+  /** Faces the body `facing` and draws it so at once, leaving the yaw slew nothing to turn. */
+  private faceAtOnce(state: EntityRenderState, facing: Heading): void {
+    state.facing = facing;
+    this.snapYaw(state);
+  }
+
+  /** Draws the body turned the way it is drawn facing, with no eased turn. */
+  private snapYaw(state: EntityRenderState): void {
+    state.currentYaw = headingRadians(this.drawnFacing(state));
+    state.modelHolder.rotation.y = state.currentYaw;
   }
 
   drawnMoving(entityId: string): boolean {
@@ -3251,8 +3271,7 @@ export class WorldScene implements WorldRenderSurface {
     state.posing = { ...this.sittingOf(pose, posture), phase: 'idle', action: idle };
     state.postureShift = { from: this.postureShiftTarget(state), startsAt: this.sceneClock, seconds: 0, window: WHOLE_CLIP };
     state.bodyTurn = undefined;
-    state.currentYaw = headingRadians(this.drawnFacing(state));
-    state.modelHolder.rotation.y = state.currentYaw;
+    this.snapYaw(state);
     this.showHands(state);
   }
 
