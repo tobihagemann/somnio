@@ -119,7 +119,10 @@ export class QuestFeedback {
       className: 'hud-quest-banner__said',
       children: [
         ...(kicker === undefined ? [] : [element('p', { className: 'hud-quest-banner__kicker', text: kicker })]),
-        element('p', { className: 'overlay-title hud-quest-banner__title', text: title }),
+        element('p', {
+          className: 'overlay-title hud-quest-banner__title',
+          children: [element('span', { className: 'hud-quest-banner__title-text', text: title })],
+        }),
         ...lines,
       ],
     });

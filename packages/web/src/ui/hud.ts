@@ -1,4 +1,4 @@
-import { calendarFromWorldSeconds, heldQuest, hourOfDay, sunIsUp } from '@somnio/core';
+import { calendarFromWorldSeconds, clamp, heldQuest, hourOfDay, sunIsUp } from '@somnio/core';
 import type { AbilityId, AttackRefusal, Bounty, EngageAction, Inventory, QuestLog, QuestOrBountyId } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
 import type { Energy, EquipSlot, LucidityMessage, Role } from '@somnio/protocol';
@@ -163,10 +163,16 @@ const BESIDE_CARRIER_PANEL_WIDTH = 12 + 340 + 8 + 388 + 12;
  */
 const TRACKER_FIT = { fixed: 8 + 12, scaled: 250 / 2 + 270, carrierPanel: 340 + 8, character: 388 + 8, players: 280 + 8 } as const;
 
+/**
+ * The least a mouse's HUD shrinks to. `hud.css` divides by the scale, so a window too small for any
+ * HUD would otherwise divide by nothing or flip it.
+ */
+const MIN_HUD_SCALE = 0.25;
+
 /** How much a mouse's HUD shrinks to fit a window of this size: 1 where it fits whole, to a thousandth, rounded down. */
 function hudScale(width: number, height: number): number {
-  const fits = Math.min(1, (width - FIT.across.fixed) / FIT.across.scaled, (height - FIT.down.fixed) / FIT.down.scaled);
-  return Math.floor(fits * 1000) / 1000;
+  const fits = Math.min((width - FIT.across.fixed) / FIT.across.scaled, (height - FIT.down.fixed) / FIT.down.scaled);
+  return clamp(Math.floor(fits * 1000) / 1000, MIN_HUD_SCALE, 1);
 }
 
 function placeOnThumb(node: HTMLElement, at: { x: number; y: number }): HTMLElement {
@@ -505,9 +511,18 @@ export class GameHUD {
     return this.chat.isOpen;
   }
 
-  /** Stands a prompt at the head of the column under the target frame, which scales with the HUD and stands over the windows. */
+  /** Stands a prompt at the head of the column under the target frame, which scales with the HUD and stands over the windows and a carrier's panel. */
   standUnderTarget(prompt: HTMLElement): void {
     this.underTarget.prepend(prompt);
+  }
+
+  /**
+   * Stands a carrier's panel among the HUD's parts, in the stacking `hud.css` gives it, so the prompt,
+   * the line, and the banner under the target frame stand over it. A press on its buttons hands the
+   * keyboard back to the world, as on every HUD part.
+   */
+  standCarrierPanel(panel: HTMLElement): void {
+    this.root.append(panel);
   }
 
   /** A mouse's HUD shrinks evenly to fit a window too small for it. A finger's layout keeps its size. */

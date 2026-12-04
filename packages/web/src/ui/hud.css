@@ -435,8 +435,9 @@
  * Under the target frame, a column: a quest a dreamer near the player shares, then the line or the
  * banner, which stand under it while it shows. It ends above the belt, so a tall prompt scrolls
  * rather than leaving the window. It is never shorter than 232 px, so a small window still shows
- * some of what the quest asks. It stands over the windows, as a prompt waiting for an answer. The
- * pointer passes through all but the prompt.
+ * some of what the quest asks. It stands over the windows and a carrier's panel, which the HUD holds
+ * for that (`GameHUD.standCarrierPanel`). The prompt waits for an answer there, and the line and the
+ * banner say what would otherwise go unseen. The pointer passes through all but the prompt.
  */
 .hud-under-target {
   /* While the quest tracker shows, the column narrows on both sides by the tracker's width and what stands beside it (`--hud-tracker-beside`, from `GameHUD.placeTracker`). */
@@ -460,13 +461,37 @@
   --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-width));
 }
 
-/* White, with the counts and titles in the gold of the markers over the carriers. */
+/*
+ * White, with the counts and titles in the gold of the markers over the carriers. Each spans the
+ * column and clips its band at the column's sides, so a band never frosts the tracker beside it,
+ * while the prompt above keeps its own width.
+ */
 .hud-under-target > :is(.hud-quest-line, .hud-quest-banner) {
+  display: flex;
   flex-shrink: 0;
+  align-self: stretch;
+  justify-content: center;
   margin: 0;
+  overflow-x: clip;
   color: #fff;
   text-align: center;
-  white-space: nowrap;
+}
+
+/*
+ * A square-edged band behind what is said, blurring and dimming the world or the window behind it,
+ * reaching past the text's ends and fading out there. Its margins take back its padding, so the
+ * column lays out the text alone. The text wraps 16 px inside the column's sides, so some of the band
+ * always shows past it.
+ */
+.hud-quest-line__said,
+.hud-quest-banner__said {
+  --hud-said-band-reach: 90px;
+
+  max-width: calc(100% - 2 * 16px + 2 * var(--hud-said-band-reach));
+  margin: -8px calc(-1 * var(--hud-said-band-reach));
+  padding: 8px var(--hud-said-band-reach);
+  backdrop-filter: blur(7px) brightness(0.55);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--hud-said-band-reach), #000 calc(100% - var(--hud-said-band-reach)), transparent);
 }
 
 .hud-quest-line {
@@ -479,7 +504,6 @@
 }
 
 .hud-quest-line__said {
-  margin: 0;
   /* Its length is the saying's, set where it is said (`QuestFeedback`). */
   animation: hud-quest-line ease-out forwards;
 }
@@ -531,9 +555,15 @@
   color: var(--hud-quest-gold);
 }
 
-/* The window titles' divider flanks, short and slim beside the larger title. */
+/*
+ * The window titles' divider flanks, short and slim beside the larger title, shrinking before it
+ * wraps. They stop at the divider's two end pieces (`chrome.css`), which squash any narrower.
+ */
 .hud-quest-banner .hud-quest-banner__title {
-  gap: 14px;
+  --hud-quest-banner-flank-gap: 14px;
+  --hud-quest-banner-flank-min: 36px;
+
+  gap: var(--hud-quest-banner-flank-gap);
   margin: 0;
   font-size: 28px;
   color: var(--hud-quest-gold);
@@ -541,10 +571,16 @@
 
 .hud-quest-banner__title::before,
 .hud-quest-banner__title::after {
-  flex: none;
-  width: 70px;
+  flex: 0 1 70px;
+  min-width: var(--hud-quest-banner-flank-min);
   height: 12px;
   filter: drop-shadow(0 0 2px #000);
+}
+
+/* The title keeps its width, wrapping only once the flanks are at their least. */
+.hud-quest-banner__title-text {
+  flex: none;
+  max-width: calc(100% - 2 * (var(--hud-quest-banner-flank-min) + var(--hud-quest-banner-flank-gap)));
 }
 
 .hud-quest-banner__line {
@@ -1215,6 +1251,15 @@
 /* A mouse's windows stand to the left of a carrier's panel down the right edge (`chrome.css`), so neither hides the other (`GameHUD.setCarrierPanelOpen`). */
 .hud--beside-carrier-panel {
   --hud-windows-right: calc(var(--somnio-edge-padding) + var(--somnio-service-panel-width) + 8px);
+}
+
+/*
+ * A carrier's panel, which the HUD holds (`GameHUD.standCarrierPanel`), stands over the frames, the
+ * belt, and a mouse's chat, and under a finger's open chat and sheet, the windows, and the column
+ * under the target frame.
+ */
+.hud > .service-panel {
+  z-index: 20;
 }
 
 /* The title alone in its row, centred over the window, clear of the ✕ on the corner. */
@@ -2295,18 +2340,14 @@
   white-space: normal;
 }
 
-/*
- * Lower and smaller than a mouse's, clear of the strip along the top, wrapping short of the tracker,
- * and ending above the chat's icon and Balance at the foot.
- */
+/* Lower and smaller than a mouse's, clear of the strip along the top, and ending above the chat's icon and Balance at the foot. */
 .hud--coarse .hud-under-target {
   top: 92px;
   height: calc(100% - 92px - var(--somnio-edge-bottom) - 44px);
 }
 
-.hud--coarse .hud-under-target > :is(.hud-quest-line, .hud-quest-banner) {
-  max-width: 100%;
-  white-space: normal;
+.hud--coarse :is(.hud-quest-line__said, .hud-quest-banner__said) {
+  --hud-said-band-reach: 56px;
 }
 
 .hud--coarse .hud-quest-line {
@@ -2318,13 +2359,14 @@
 }
 
 .hud--coarse .hud-quest-banner .hud-quest-banner__title {
-  gap: 10px;
+  --hud-quest-banner-flank-gap: 10px;
+
   font-size: 21px;
 }
 
 .hud--coarse .hud-quest-banner__title::before,
 .hud--coarse .hud-quest-banner__title::after {
-  width: 44px;
+  flex-basis: 44px;
 }
 
 .hud--coarse .hud-quest-banner__kicker {

@@ -1844,12 +1844,6 @@ describe('the service panel', () => {
       expect(p.quest('newcomer-errand')).toContain('Read the bounty board on the square. 0 of 1');
       expect(p.quest('newcomer-errand')).toContain('Meet Pugnax and Sana in their halls. 0 of 2');
       expect(p.quest('newcomer-errand')).toContain("Find the Mystics' tower on the square. 0 of 1");
-      // The panel stands outside the HUD, so it paints the HUD's colours itself, among them the markers' grey its met lines are struck through in.
-      expect(['--hud-dream', '--hud-rarity-uncommon', '--hud-quest-grey'].map((name) => p.panel.root.style.getPropertyValue(name))).toEqual([
-        '#c4a8ff',
-        '#7aea4b',
-        '#b8b8b8',
-      ]);
       expect(p.buttons()).toEqual(['Close']);
       p.holding(libus(), { ranks: [] }, 'newcomer-errand', [1, 1, 1, 1, 1]);
       expect(p.quest('newcomer-errand')).toContain('You did what Libus asked.');
@@ -5322,6 +5316,15 @@ describe('the play field and the panels through the shell', () => {
       const column = prompt().parentElement!;
       expect(column.matches('.hud > .hud-under-target')).toBe(true);
       expect([...column.children]).toEqual([prompt(), container.querySelector('.hud-quest-line'), container.querySelector('.hud-quest-banner')]);
+    });
+
+    it('stands over a carrier panel, which the HUD holds as one of its own parts, painting it in its colours', () => {
+      playing();
+      const panel = container.querySelector<HTMLElement>('.service-panel')!;
+      // The column's z-index lifts it over the panel only while both stand in the HUD's stacking context.
+      expect(panel.matches('.hud > .service-panel')).toBe(true);
+      // The panel takes the HUD's colours from it, among them the markers' grey its met lines are struck through in.
+      expect(panel.parentElement!.style.getPropertyValue('--hud-quest-grey')).toBe('#b8b8b8');
     });
 
     const held = QUEST_IDS.filter((questId) => questId !== 'restless-graves')

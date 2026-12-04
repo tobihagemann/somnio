@@ -1345,6 +1345,8 @@ describe("a mouse's HUD", () => {
       '0.628',
       '0.908',
     ]);
+    // A window too small for any HUD keeps it at a quarter rather than dividing by nothing or less.
+    expect([scaleAt(1280, 142), scaleAt(1280, 100), scaleAt(40, 600)]).toEqual(['0.25', '0.25', '0.25']);
   });
 
   it('names the globes Gesundheit and Willenskraft in German', () => {

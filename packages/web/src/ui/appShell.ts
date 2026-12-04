@@ -365,7 +365,8 @@ export class AppShell {
       (carrierId) => this.session.carrierName(carrierId),
     );
     this.hud.standUnderTarget(this.questOfferPrompt.root);
-    this.loadingCover = new LoadingCover([this.hud.root, this.servicePanel.root, this.fallenNotice.root], () => this.scene?.retryOwnOutfit());
+    this.hud.standCarrierPanel(this.servicePanel.root);
+    this.loadingCover = new LoadingCover([this.hud.root, this.fallenNotice.root], () => this.scene?.retryOwnOutfit());
 
     this.overlays = new Overlays({
       // The overlay stays up until the world actually arrives: `submitLogin` does not touch
@@ -436,7 +437,6 @@ export class AppShell {
       this.splashVeil,
       this.hud.root,
       this.emoteWheel.root,
-      this.servicePanel.root,
       this.fallenNotice.root,
       this.loadingCover.root,
       this.overlays.root,
