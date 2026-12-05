@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GameHUD } from '@/ui/hud';
 import { CHAT_IDLE_MS } from '@/ui/chatPane';
 import { TAB_SPRING_MS } from '@/ui/characterWindow';
@@ -1219,6 +1219,40 @@ describe("a mouse's HUD", () => {
     expect(beside()).toBe('0px');
     hud.setCarrierPanelOpen(true);
     expect(beside()).toBe(undefined);
+  });
+
+  it('counts the tracker by its heading alone while its list is hidden, laid out once per count it says', () => {
+    const { hud, $, button } = makeHUD();
+    const tracker = $('.hud-tracker');
+    const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this === tracker ? 120 : 0;
+    });
+    onTestFinished(() => measured.mockRestore());
+    const placed = () => [tracker.classList.contains('hidden'), hud.root.style.getPropertyValue('--hud-tracker-across')];
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], undefined, undefined);
+    hud.setViewport(1600, 1000);
+    button('Character').click();
+    const listShown = placed();
+    $<HTMLButtonElement>('.hud-tracker__head').click();
+    const headingAlone = placed();
+    const layouts = () => measured.mock.contexts.filter((node) => node === tracker).length;
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [3] }], done: [] }, [], undefined, undefined);
+    const sameCount = layouts();
+    hud.renderQuests(
+      {
+        active: [
+          { questId: 'restless-graves', progress: [3] },
+          { questId: 'cracked-skulls', progress: [1] },
+        ],
+        done: [],
+      },
+      [],
+      undefined,
+      undefined,
+    );
+    const newCount = layouts();
+    $<HTMLButtonElement>('.hud-tracker__head').click();
+    expect([listShown, headingAlone, sameCount, newCount, placed()]).toEqual([[true, ''], [false, '120px'], 1, 2, [true, '']]);
   });
 
   it('marks the HUD while the tracker shows, so what stands under the target frame keeps clear of it', () => {

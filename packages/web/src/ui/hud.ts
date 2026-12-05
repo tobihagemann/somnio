@@ -155,13 +155,14 @@ const FIT = { across: { fixed: 2 * (12 + 8), scaled: 700 }, down: { fixed: 12 + 
 const BESIDE_CARRIER_PANEL_WIDTH = 12 + 340 + 8 + 388 + 12;
 
 /**
- * What a mouse's quest tracker needs across, in px, mirroring `hud.css` and `chrome.css`: right of the
- * window's middle, the right half of the 250 px target frame and its own 270 px
- * (`--hud-tracker-width`), scaled, then an 8 px gap and the edge, unscaled, and the room each thing
- * open down the right edge takes with its 8 px gap: a carrier's panel, the Character window, and the
+ * What a mouse's quest tracker needs across, in px, right of the window's middle, mirroring `hud.css`
+ * and `chrome.css`. Scaled with the HUD are the right half of the 250 px target frame and the
+ * tracker's own 270 px (`--hud-tracker-width`), which its measured width replaces while its list is
+ * hidden (`QuestTracker.measureCollapsedWidth`). Unscaled are the 8 px gap and the edge, and each
+ * thing open down the right edge with its 8 px gap: a carrier's panel, the Character window, and the
  * Players window.
  */
-const TRACKER_FIT = { fixed: 8 + 12, scaled: 250 / 2 + 270, carrierPanel: 340 + 8, character: 388 + 8, players: 280 + 8 } as const;
+const TRACKER_FIT = { fixed: 8 + 12, targetHalf: 250 / 2, tracker: 270, carrierPanel: 340 + 8, character: 388 + 8, players: 280 + 8 } as const;
 
 /**
  * The least a mouse's HUD shrinks to. `hud.css` divides by the scale, so a window too small for any
@@ -330,6 +331,7 @@ export class GameHUD {
       this.coarse,
       (carrierId) => callbacks.carrierName(carrierId),
       () => this.openWindow('quests', true),
+      () => this.placeTracker(),
     );
     this.emotes = new EmoteGrid((choice) => callbacks.onEmote(choice));
     this.windows = {
@@ -568,14 +570,19 @@ export class GameHUD {
     const open = (id: HUDWindowId): boolean => this.openWindows.includes(id);
     let beside = 0;
     let room = !this.carrierPanelOpen && this.openWindows.length === 0;
+    const collapsedWidth = this.tracker.empty || isHidden(this.root) ? undefined : this.tracker.measureCollapsedWidth();
+    const trackerWidth = collapsedWidth ?? TRACKER_FIT.tracker;
     if (!this.coarse) {
       if (this.carrierPanelOpen) beside += TRACKER_FIT.carrierPanel;
       if (open('character')) beside += TRACKER_FIT.character;
       if (open('players')) beside += TRACKER_FIT.players;
       room =
-        (!this.carrierPanelOpen || this.windowsBesideCarrierPanel) && TRACKER_FIT.fixed + TRACKER_FIT.scaled * this.scale + beside <= this.viewportWidth / 2;
+        (!this.carrierPanelOpen || this.windowsBesideCarrierPanel) &&
+        TRACKER_FIT.fixed + (TRACKER_FIT.targetHalf + trackerWidth) * this.scale + beside <= this.viewportWidth / 2;
     }
     this.root.style.setProperty('--hud-tracker-beside', `${beside}px`);
+    if (collapsedWidth === undefined) this.root.style.removeProperty('--hud-tracker-across');
+    else this.root.style.setProperty('--hud-tracker-across', `${collapsedWidth}px`);
     const shown = !this.tracker.empty && !open('quests') && room;
     setHidden(this.tracker.root, !shown);
     this.root.classList.toggle('hud--tracker-shown', shown);

@@ -1,7 +1,7 @@
 import { heldQuest, objectiveLines, questComplete } from '@somnio/core';
 import type { ActiveQuest, QuestLog, QuestOrBountyId } from '@somnio/core';
 import { t } from '@/i18n';
-import { element, setHidden } from './dom';
+import { element, isHidden, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import { countdown, lineMet, objectiveCount, questLogCount, questTitle, returnLine, runsOutAt, tickCountdowns } from './questText';
 import type { Countdown } from './questText';
@@ -55,9 +55,11 @@ export class QuestTracker {
   private tracked: readonly TrackedQuest[] = [];
   private held = 0;
   private countdowns: Countdown[] = [];
+  /** The tracker's collapsed width as last laid out, with the count its heading said then. */
+  private measured: { count: string; width: number } | undefined;
 
-  /** `onOpenLog` opens the Quest log, from "+N more". */
-  constructor(coarse: boolean, carrierName: (carrierId: string) => string, onOpenLog: () => void) {
+  /** `onOpenLog` opens the Quest log, from "+N more", and `onToggleList` hears the heading hide or show the list. */
+  constructor(coarse: boolean, carrierName: (carrierId: string) => string, onOpenLog: () => void, onToggleList: () => void) {
     this.coarse = coarse;
     this.carrierName = carrierName;
     this.heldCount = element('span', { className: 'hud-tracker__held' });
@@ -75,6 +77,7 @@ export class QuestTracker {
       this.listHidden = !this.listHidden;
       writeHidden(this.listHidden);
       this.showState();
+      onToggleList();
     });
     this.list = element('div', { className: 'hud-tracker__list', attributes: { role: 'list' } });
     this.more = element('button', { className: 'hud-tracker__more', attributes: { type: 'button' } });
@@ -105,6 +108,25 @@ export class QuestTracker {
   /** Whether the list shows under the heading, rather than the heading alone. */
   get listShown(): boolean {
     return !this.listHidden;
+  }
+
+  /**
+   * How wide the tracker stands, in px before the HUD's scale, while its list is hidden and it is its
+   * heading alone, shown or not. The heading's width changes only with its count, so it is laid out
+   * once per count rather than on every render. `undefined` while the list shows, or while the tracker
+   * lays out at no width.
+   */
+  measureCollapsedWidth(): number | undefined {
+    if (!this.listHidden) return undefined;
+    const count = questLogCount(this.held);
+    if (this.measured?.count === count) return this.measured.width;
+    const hidden = isHidden(this.root);
+    setHidden(this.root, false);
+    const width = this.root.offsetWidth;
+    setHidden(this.root, hidden);
+    if (width === 0) return undefined;
+    this.measured = { count, width };
+    return width;
   }
 
   /** Whether a finger's list shows its first quest alone. */

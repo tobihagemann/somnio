@@ -440,7 +440,7 @@
  * banner say what would otherwise go unseen. The pointer passes through all but the prompt.
  */
 .hud-under-target {
-  /* While the quest tracker shows, the column narrows on both sides by the tracker's width and what stands beside it (`--hud-tracker-beside`, from `GameHUD.placeTracker`). */
+  /* While the quest tracker shows, the column narrows on both sides by the tracker's width and what stands beside it (`--hud-tracker-beside`). While its list is hidden, that width is what the tracker takes with its heading alone (`--hud-tracker-across`). `GameHUD.placeTracker` sets both. */
   --hud-under-target-tracker: 0px;
 
   position: absolute;
@@ -458,7 +458,7 @@
 }
 
 .hud--tracker-shown .hud-under-target {
-  --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-width));
+  --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)));
 }
 
 /*
@@ -2057,7 +2057,7 @@
 }
 
 .hud--fine.hud--tracker-shown .hud-under-target {
-  --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-width) * var(--hud-scale));
+  --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale));
 }
 
 .hud--fine .hud-tracker {
