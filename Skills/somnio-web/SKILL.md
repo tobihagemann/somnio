@@ -1,6 +1,6 @@
 ---
 name: somnio-web
-description: "Serve the Three.js browser client locally against the dev server and drive it with agent-browser — log in, walk, screenshot, and read world state headlessly for automated verification. Use when the user asks to run, open, test, or screenshot the web/browser client, or to verify a gameplay or UI change in the browser."
+description: "Serve the Three.js browser client locally against the dev server and drive it with agent-browser — log in, walk, screenshot, and read world state headlessly. Use when the user asks to run, open, test, or screenshot the web/browser client, to verify a gameplay or UI change in the browser, or before starting any Vite here, probes included."
 ---
 
 # Run Browser Client (Local Dev)
@@ -579,6 +579,8 @@ agent-browser eval --stdin < "$TMPDIR/npc-wrap.js"
 ```
 
 The wrap breaks only at spaces, which is all an NPC line needs; `wrapSpeech` also breaks a word wider than a line between its graphemes.
+
+**Compare variants of a drawn look.** To let the owner pick among values for a look the client paints, such as a speech bubble's margins or a plaque's padding, render each variant with the real painter rather than a mockup. Put a throwaway page and module beside `packages/web/index.html` that import the painter (for a bubble `paintSpeechBubble` and `speechBubbleFrameSize` from `/src/scene/overlayArt.ts`, and `wrapSpeech` from `/src/scene/speechBubbleText.ts`) and draw sample content on a 2D canvas at a zoom: for a bubble a short line, a long one that wraps, a yell, and a whisper. It needs no gameplay server. Start Vite as Step 2 says. For each variant, set its values in the source and confirm the served module carries them, as Step 2 checks: a field of an object reads `name: value`, and a core value such as the bubble's width is served under `/@fs/`. Restart Vite when the check fails. Then open `http://localhost:<port>/<probe>.html` again and screenshot it. Stack the screenshots into one image, each labeled with its values, and send it to the owner. Before committing, delete the probe files and set the values the owner chose.
 
 **Portraits.** The HUD frames' portraits are drawn on the world canvas, in the circles the frames leave open (`.hud-portrait`, `GameHUD.portraits`), so only a screenshot shows them. To time the pass, wrap `WorldScene.prototype.drawPortraits` as the bubble recipe wraps `placedBubbles`, and repeat the pass inside the wrapper until frames slow. On Apple's ANGLE Metal renderer, `EXT_disjoint_timer_query_webgl2` overstates the pass many times over, so do not time it that way.
 
