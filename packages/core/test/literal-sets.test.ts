@@ -606,7 +606,7 @@ describe('constants', () => {
       npcDialogSkipFloorSeconds: 1,
       npcGreetingPauseSeconds: 30,
       minOutdoorSectorExtent: 16,
-      speechBubbleWidthPixels: 150,
+      speechBubbleWidthPixels: 156,
       speechBubbleFontSize: 10,
       speechReadBaseSeconds: 1,
       speechReadGraphemesPerSecond: 15,

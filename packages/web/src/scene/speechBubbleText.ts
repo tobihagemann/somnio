@@ -5,8 +5,8 @@ import { SOMNIO_CONSTANTS } from '@somnio/core';
  * font metrics.
  */
 
-/** How far a line keeps from each side of the bubble, so no letter touches its outline. */
-export const BUBBLE_TEXT_INSET = 5;
+/** How far a line keeps from each side of the bubble, no less than its corner radius in `overlayArt.ts`, so no letter runs into a rounded corner. */
+export const BUBBLE_TEXT_INSET = 8;
 /** The widest a line may be. */
 export const BUBBLE_TEXT_WIDTH = SOMNIO_CONSTANTS.speechBubbleWidthPixels - 2 * BUBBLE_TEXT_INSET;
 const BUBBLE_FONT_SIZE = SOMNIO_CONSTANTS.speechBubbleFontSize;

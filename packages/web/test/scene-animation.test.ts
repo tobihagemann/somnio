@@ -392,7 +392,7 @@ describe('speech bubble wrap', () => {
     expect(wrapSpeech('hallo', tenPerChar)).toEqual(['hallo']);
   });
 
-  /** 5px short of each side of the 150px bubble, so no letter touches its outline. */
+  /** 8px short of each side of the 156px bubble. */
   it('wraps greedily inside the bubble', () => {
     expect(BUBBLE_TEXT_WIDTH).toBe(140);
     const lines = wrapSpeech('aaaaa bbbbb ccccc ddddd', tenPerChar);

@@ -30,7 +30,7 @@ export const SOMNIO_CONSTANTS = {
   /** An outdoor sector narrower than this would let the camera see past its neighbor. */
   minOutdoorSectorExtent: 16,
 
-  speechBubbleWidthPixels: 150,
+  speechBubbleWidthPixels: 156,
   speechBubbleFontSize: 10,
   /** A line's reading time, which its bubble lasts and an NPC waits out: the base plus a second per `speechReadGraphemesPerSecond` graphemes, at least the minimum. */
   speechReadBaseSeconds: 1,

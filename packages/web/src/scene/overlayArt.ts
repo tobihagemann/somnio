@@ -48,7 +48,8 @@ const SPEECH_BUBBLE = {
   lineHeight: 12,
   /** Half the stretch of the body's edge a tail leaves from. */
   tailHalfMouth: 6,
-  bodyPadding: 5,
+  /** Above and below the lines; the sides keep `BUBBLE_TEXT_INSET`. */
+  verticalPadding: 7,
   cornerRadius: 8,
   /** `casing` is the width of a black edge stroked under the line, so a yellow outline still reads against the world. */
   outline: {
@@ -106,7 +107,7 @@ export function speechBubbleFrameSize(lines: readonly string[], kind: SpeechKind
   const body = clamp(widest + 2 * BUBBLE_TEXT_INSET, 3 * SPEECH_BUBBLE.cornerRadius, SPEECH_BUBBLE.widthPixels);
   return {
     width: body + 2 * frameMargin(kind),
-    height: Math.max(lines.length, 1) * SPEECH_BUBBLE.lineHeight + 2 * SPEECH_BUBBLE.bodyPadding + 2 * frameMargin(kind),
+    height: Math.max(lines.length, 1) * SPEECH_BUBBLE.lineHeight + 2 * SPEECH_BUBBLE.verticalPadding + 2 * frameMargin(kind),
   };
 }
 
@@ -292,7 +293,7 @@ export function paintSpeechBubble(context: CanvasRenderingContext2D, lines: read
   context.textBaseline = 'alphabetic';
   context.textAlign = 'center';
   lines.forEach((line, index) => {
-    const boxTop = body.top + SPEECH_BUBBLE.bodyPadding + index * SPEECH_BUBBLE.lineHeight;
+    const boxTop = body.top + SPEECH_BUBBLE.verticalPadding + index * SPEECH_BUBBLE.lineHeight;
     context.fillText(line, (body.left + body.right) / 2, baselineBelowBoxTop(boxTop, SPEECH_BUBBLE.fontSize), BUBBLE_TEXT_WIDTH);
   });
   context.restore();

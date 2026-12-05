@@ -4648,11 +4648,11 @@ describe('blows, falls, and raises', () => {
 });
 
 describe('overlay artwork', () => {
-  /** The body grows a line at a time and its two paddings are fixed, so the frame is `lines * 12 + 10` tall. */
+  /** The body grows a line at a time and its two paddings are fixed, so the frame is `lines * 12 + 14` tall. */
   it.each([
-    [1, 22],
-    [2, 34],
-    [4, 58],
+    [1, 26],
+    [2, 38],
+    [4, 62],
   ])('frames %i bubble line(s) at %ipx tall', (count, height) => {
     expect(speechBubbleFrameSize(Array<string>(count).fill('Hallo'), 'say').height).toBe(height);
   });
@@ -4667,18 +4667,18 @@ describe('overlay artwork', () => {
    * Without a canvas to measure on, a character is taken as 6.6px wide.
    */
   it('fits the width of a bubble to its text', () => {
-    expect(speechBubbleFrameSize(['Ja'], 'say').width).toBe(24);
+    expect(speechBubbleFrameSize(['J'], 'say').width).toBe(24);
     const short = speechBubbleFrameSize(['Hallo'], 'say').width;
     const longer = speechBubbleFrameSize(['Hallo', 'Hallo Welt'], 'say').width;
     expect(short).toBeGreaterThan(24);
     expect(longer).toBeGreaterThan(short);
-    expect(longer).toBeLessThan(150);
-    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'say').width).toBe(150);
+    expect(longer).toBeLessThan(156);
+    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'say').width).toBe(156);
   });
 
   /** A yell's teeth stand 5px out on every side. */
   it('frames a yell with room for its teeth', () => {
-    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'yell')).toEqual({ width: 160, height: 32 });
+    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'yell')).toEqual({ width: 166, height: 36 });
   });
 
   it.each([
