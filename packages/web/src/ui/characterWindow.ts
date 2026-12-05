@@ -562,6 +562,7 @@ export class CharacterWindow {
   private release(event: PointerEvent, canceled: boolean): void {
     if (this.turning?.pointerId === event.pointerId) {
       this.turning = undefined;
+      document.documentElement.classList.remove('hud-grabbing');
       this.turn.pausedUntilMs = this.now() + SWAY.pauseMs;
       this.turn.swayFromMs = this.turn.pausedUntilMs;
       return;
@@ -580,6 +581,7 @@ export class CharacterWindow {
     this.card.close();
     this.clearRefusal();
     this.onLift();
+    document.documentElement.classList.add('hud-grabbing');
     const from = this.root.querySelector(`[data-source="${sourceKey(carry.source)}"]`)?.getBoundingClientRect();
     this.ghost.className = `hud-ghost hud-rarity--${carry.item.rarity}`;
     this.ghost.style.width = `${from?.width ?? 0}px`;
@@ -603,6 +605,7 @@ export class CharacterWindow {
     if (carry.tab !== undefined) clearTimeout(carry.tab.timer);
     if (!carry.lifted) return;
     setHidden(this.ghost, true);
+    document.documentElement.classList.remove('hud-grabbing');
     for (const node of this.root.querySelectorAll('.hud-item--lifted, .hud-place--fits, .hud-place--over, .hud-place--refuse')) {
       node.classList.remove('hud-item--lifted', 'hud-place--fits', 'hud-place--over', 'hud-place--refuse');
     }
@@ -720,6 +723,7 @@ export class CharacterWindow {
     const radians = this.bodyTurn(this.now());
     this.turn.radians = radians;
     this.turning = { pointerId: event.pointerId, x: event.clientX, radians };
+    document.documentElement.classList.add('hud-grabbing');
     event.preventDefault();
   }
 }

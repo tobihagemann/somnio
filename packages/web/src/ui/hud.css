@@ -1717,8 +1717,10 @@
   touch-action: none;
 }
 
-.hud-body:active {
-  cursor: grabbing;
+/* While the body is turned or an item is carried, the cursor is a grabbing hand over the whole page. `!important` overrides the cursor the world's canvas sets inline. */
+:root.hud-grabbing,
+:root.hud-grabbing * {
+  cursor: grabbing !important;
 }
 
 .hud-place {

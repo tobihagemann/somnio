@@ -157,6 +157,7 @@ function makeHUD(coarse = false) {
 
 afterEach(() => {
   for (const root of mounted.splice(0)) root.remove();
+  document.documentElement.classList.remove('hud-grabbing');
   setLocale('en');
   localStorage.clear();
 });
@@ -2112,6 +2113,23 @@ describe('the Character window', () => {
     }
   });
 
+  it('marks the whole document as grabbing from the lift until the item is let go or Escape lets go of it, so the grabbing hand shows over the world too', () => {
+    const { hud } = makeHUD();
+    hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined);
+    hud.openWindow('character');
+    const carryingNow = (): boolean => document.documentElement.classList.contains('hud-grabbing');
+    point(itemIn(bagPlace(hud.root, 0)), 'pointerdown', { clientX: 10, clientY: 10 });
+    const pressed = carryingNow();
+    point(document.body, 'pointerup', { clientX: 10, clientY: 10 });
+    lift(itemIn(bagPlace(hud.root, 0)), bagPlace(hud.root, 4));
+    const lifted = carryingNow();
+    point(document.body, 'pointerup', { clientX: 60, clientY: 70 });
+    const letGo = carryingNow();
+    lift(itemIn(bagPlace(hud.root, 0)), bagPlace(hud.root, 4));
+    hud.escape();
+    expect([pressed, lifted, letGo, carryingNow()]).toEqual([false, true, false, false]);
+  });
+
   it('lets go of an item carried on Escape, before the card and the window', () => {
     const { hud, named } = makeHUD();
     hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined);
@@ -2132,6 +2150,16 @@ describe('the Character window', () => {
     expect(hud.bodyTurn(clock + 3000)).toBeCloseTo(0.6, 6);
     // A quarter of the sway's period after the hold, it stands at the sway's far side.
     expect(hud.bodyTurn(clock + 3500 + 3500)).toBeCloseTo(0.6 + (40 * Math.PI) / 180, 6);
+  });
+
+  it('marks the whole document as grabbing while the body is turned by a drag, until the drag lets go', () => {
+    const { hud } = makeHUD();
+    const grabbing = (): boolean => document.documentElement.classList.contains('hud-grabbing');
+    point(hud.portraits.body, 'pointerdown', { clientX: 100 });
+    point(document.body, 'pointermove', { clientX: 150 });
+    const turning = grabbing();
+    point(document.body, 'pointerup', { clientX: 150 });
+    expect([turning, grabbing()]).toEqual([true, false]);
   });
 
   it("leaves the window's plate open over the body's rect, and closes it while the body is not shown", () => {
