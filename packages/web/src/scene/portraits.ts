@@ -97,6 +97,18 @@ function eyeAt(focus: Vector, bearing: number, elevation: number): Vector {
   return { x: focus.x + toward.x * PORTRAIT.distance, y: focus.y + toward.y * PORTRAIT.distance, z: focus.z + toward.z * PORTRAIT.distance };
 }
 
+/**
+ * The standing height a body is framed by, how far up it stands of that height, and the camera's
+ * elevation in radians, eased from `PORTRAIT.lyingElevationDegrees` over a body that lies to
+ * `standingElevationDegrees` over one that stands.
+ */
+function stance(subject: PortraitSubject, standingElevationDegrees: number): { height: number; upright: number; elevation: number } {
+  const height = Math.max(subject.height, PORTRAIT.minHeight);
+  const upright = clamp((subject.head.y - subject.feet.y) / height, 0, 1);
+  const elevation = THREE.MathUtils.degToRad(PORTRAIT.lyingElevationDegrees + (standingElevationDegrees - PORTRAIT.lyingElevationDegrees) * upright);
+  return { height, upright, elevation };
+}
+
 /** The unit direction toward the key light for a body turned `yaw`, whatever the camera. */
 function keyDirection(yaw: number): Vector {
   return directionAt(yaw + THREE.MathUtils.degToRad(PORTRAIT.keyBearingDegrees), THREE.MathUtils.degToRad(PORTRAIT.keyElevationDegrees));
@@ -109,8 +121,7 @@ function keyDirection(yaw: number): Vector {
  * comes down.
  */
 export function portraitFraming(subject: PortraitSubject): PortraitFraming {
-  const height = Math.max(subject.height, PORTRAIT.minHeight);
-  const upright = clamp((subject.head.y - subject.feet.y) / height, 0, 1);
+  const { height, upright, elevation } = stance(subject, PORTRAIT.elevationDegrees);
   const span = subject.headSpan === undefined ? undefined : subject.headSpan * (1 + (PORTRAIT.lyingHeadScale - 1) * (1 - upright));
   const shown =
     span === undefined
@@ -119,7 +130,6 @@ export function portraitFraming(subject: PortraitSubject): PortraitFraming {
   const down = shown.across / 2 - shown.headroom;
   const up = subject.headUp ?? { x: 0, y: upright, z: 0 };
   const focus = { x: subject.head.x - up.x * down, y: subject.head.y - up.y * down, z: subject.head.z - up.z * down };
-  const elevation = THREE.MathUtils.degToRad(PORTRAIT.lyingElevationDegrees + (PORTRAIT.elevationDegrees - PORTRAIT.lyingElevationDegrees) * upright);
   return {
     eye: eyeAt(focus, subject.yaw + THREE.MathUtils.degToRad(PORTRAIT.sideDegrees), elevation),
     focus,
@@ -144,11 +154,9 @@ export const BODY_VIEW = {
 
 /** A whole body three-quarters from the front, turned `turn` radians further round it, as the Character window shows it. */
 export function bodyFraming(subject: PortraitSubject, turn: number): PortraitFraming {
-  const height = Math.max(subject.height, PORTRAIT.minHeight);
-  const upright = clamp((subject.head.y - subject.feet.y) / height, 0, 1);
+  const { height, upright, elevation } = stance(subject, BODY_VIEW.elevationDegrees);
   const raised = ((BODY_VIEW.headroom - BODY_VIEW.footroom) / 2) * height * upright;
   const focus = { x: (subject.head.x + subject.feet.x) / 2, y: (subject.head.y + subject.feet.y) / 2 + raised, z: (subject.head.z + subject.feet.z) / 2 };
-  const elevation = THREE.MathUtils.degToRad(PORTRAIT.lyingElevationDegrees + (BODY_VIEW.elevationDegrees - PORTRAIT.lyingElevationDegrees) * upright);
   return {
     eye: eyeAt(focus, subject.yaw + THREE.MathUtils.degToRad(BODY_VIEW.sideDegrees) + turn, elevation),
     focus,

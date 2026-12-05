@@ -40,7 +40,7 @@ import { raiseShownAt } from '@/client/renderSurface';
 import type { AbilityShown, RaiseOutcome, RaiseProgress } from '@/client/renderSurface';
 import { FALL_LANDS, easeOutCubic as easeOut } from './animation';
 import type { OneShot } from './animation';
-import { offsetDirection } from './cameraRig';
+import { directionAt, offsetDirection } from './cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, footPlate, overlayMaterial, overlayTexture, renderOutlinedText } from './overlayArt';
 import type { FootPlate, OverlayTexture } from './overlayArt';
 import { BAKED_OUTFIT } from './wardrobe';
@@ -3136,7 +3136,7 @@ const SPARK_GEOMETRY = (() => {
   for (let streak = 0; streak < SPARK_STREAKS; streak += 1) {
     const yaw = (random() - 0.5) * 2.2;
     const pitch = (random() - 0.25) * 1.1;
-    const direction = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+    const { x, y, z } = directionAt(yaw, pitch);
     const speed = 0.55 + random() * 0.6;
     for (const corner of [
       [0, -1],
@@ -3144,7 +3144,7 @@ const SPARK_GEOMETRY = (() => {
       [1, -1],
       [1, 1],
     ]) {
-      directions.push(...direction);
+      directions.push(x, y, z);
       corners.push(...corner);
       speeds.push(speed);
     }
