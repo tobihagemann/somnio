@@ -76,6 +76,7 @@ export type GameplayMessage = Extract<
       | 'emoted'
       | 'moved'
       | 'held'
+      | 'followed'
       | 'placed'
       | 'adminSay';
   }
@@ -668,6 +669,7 @@ export class ConnectionController {
       case 'emoted':
       case 'moved':
       case 'held':
+      case 'followed':
       case 'placed':
       case 'adminSay':
         this.onGameplayMessage?.(message);
@@ -916,6 +918,9 @@ export class ConnectionController {
    */
   onEntityReset: ((entityId: string) => void) | undefined;
 
+  /** Fires when another dreamer in view leaves it, with the `leave` that said so, which names the door when they took one. */
+  onPeerLeft: ((leave: LeaveMessage) => void) | undefined;
+
   private handleEntity(message: Extract<SomnioMessage, { tag: 'entity' }>): void {
     const payload = message.payload;
     const kind = entityKind(payload.kind, payload.id === this.selfId);
@@ -1031,7 +1036,8 @@ export class ConnectionController {
    * an easy tag to miss. A minion whose boss's fight ended crumbles on screen before it goes, and
    * any other nightmare fades out, its lie over, out of view, or gone from the space standing.
    */
-  private handleLeave({ entityId, leftGame, crumbled }: LeaveMessage): void {
+  private handleLeave(leave: LeaveMessage): void {
+    const { entityId, leftGame, crumbled } = leave;
     if (entityId === this.selfId && leftGame) {
       // The server ended *our* session, so the world on screen is dead. Recovering rather than
       // tearing down bare: this arrives while attached, so a bare teardown would leave the last
@@ -1052,6 +1058,7 @@ export class ConnectionController {
       // A peer walking out of view or through a door leaves with `leftGame: false`; only a real
       // disconnect is a "left the game" event.
       if (leftGame) this.appendChat({ kind: 'left', playerName: leaving.name });
+      this.onPeerLeft?.(leave);
     }
   }
 

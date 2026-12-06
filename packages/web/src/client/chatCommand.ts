@@ -42,16 +42,25 @@ const MOVE_COMMANDS = new Map<string, MoveKind>([
 ]);
 
 const STAND_COMMANDS = new Set(['stand', 'aufstehen']);
+/** The commands that follow the dreamer targeted, or stop following. */
+const FOLLOW_COMMANDS = new Set(['follow', 'folgen']);
 const LIST_EMOTES_COMMANDS = new Set(['emotes', 'gesten']);
 
 export type ChatInput =
-  { kind: SpeechKind; text: string } | { emote: Emote } | { move: MoveKind } | { stand: true } | { listEmotes: true } | { unknownCommand: string };
+  | { kind: SpeechKind; text: string }
+  | { emote: Emote }
+  | { move: MoveKind }
+  | { follow: true }
+  | { stand: true }
+  | { listEmotes: true }
+  | { unknownCommand: string };
 
 /**
  * What the chat field asks for: a line said plainly, or as the kind its leading command names, an
- * emote, a move on the dreamer targeted, standing up, or the list of emotes. An emote command, a move
- * command, `/stand`, and `/emotes` ignore what follows them. `undefined` sends nothing: a blank
- * line, a `/` with no command right after it, or a speech command with no text.
+ * emote, a move on the dreamer targeted, following them or stopping, standing up, or the list of
+ * emotes. An emote command, a move command, `/follow`, `/stand`, and `/emotes` ignore what follows
+ * them. `undefined` sends nothing: a blank line, a `/` with no command right after it, or a speech
+ * command with no text.
  */
 export function parseChatInput(raw: string): ChatInput | undefined {
   const line = raw.trim();
@@ -63,6 +72,7 @@ export function parseChatInput(raw: string): ChatInput | undefined {
   if (emote !== undefined) return { emote };
   const move = MOVE_COMMANDS.get(name);
   if (move !== undefined) return { move };
+  if (FOLLOW_COMMANDS.has(name)) return { follow: true };
   if (STAND_COMMANDS.has(name)) return { stand: true };
   if (LIST_EMOTES_COMMANDS.has(name)) return { listEmotes: true };
   const kind = SPEECH_COMMANDS.get(name);

@@ -56,6 +56,12 @@ export function headingRadians(value: Heading): number {
   return (value * Math.PI) / 180;
 }
 
+/** The point `meters` from `from` along `facing`. */
+export function pointAhead(from: Point, facing: Heading, meters: number): Point {
+  const radians = headingRadians(facing);
+  return { x: from.x + Math.sin(radians) * meters, z: from.z + Math.cos(radians) * meters };
+}
+
 /** The unit step on the ground along a cardinal heading: one of `x` and `z` is ±1 and the other 0. */
 export function cardinalStep(value: Heading): Point {
   const radians = headingRadians(value);

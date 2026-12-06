@@ -3,7 +3,7 @@ import type { MoveKind, MoveRefusal } from '@somnio/core';
 import { EMOTES } from '@somnio/protocol';
 import type { Emote, Pose, Posture } from '@somnio/protocol';
 import { wholeSecondsLeft } from '@/client';
-import type { MoveSpokeState } from '@/client';
+import type { FollowRefusal, MoveSpokeState } from '@/client';
 import { t } from '@/i18n';
 import { element, isHidden, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
@@ -15,7 +15,8 @@ import { setTip } from './hudTooltip';
  * on the ≡ sheet's Emotes window of the same choices. Every choice keeps its place, and both follow
  * how the player's own body stands: Stand up takes the place of the pose it holds, and Sheathe turns
  * to Draw while the hands are put away. After them come the moves on the dreamer targeted, Swap,
- * Push, and Drag, or Let go while the player drags someone.
+ * Push, and Drag, or Let go while the player drags someone, then Follow, or Stop following while the
+ * player follows someone.
  */
 
 /** Held, it opens the wheel. Let go, it does the choice the pointer points at. */
@@ -29,9 +30,10 @@ export const SHEATHE_KEYS: readonly string[] = ['y', 'z'];
 
 /**
  * What a choice on the wheel or in the window does: an emote, standing up, putting away or drawing
- * what the hands hold, a move on the dreamer targeted, or letting go of the one dragged.
+ * what the hands hold, a move on the dreamer targeted, letting go of the one dragged, or following
+ * the dreamer targeted or stopping.
  */
-export type EmoteChoice = Emote | 'stand' | 'sheathe' | 'draw' | MoveKind | 'letGo';
+export type EmoteChoice = Emote | 'stand' | 'sheathe' | 'draw' | MoveKind | 'letGo' | 'follow' | 'stopFollowing';
 
 /** Each choice's name, a thunk so `t` runs in the locale of the moment, and its glyph. */
 const CHOICES: Record<EmoteChoice, { label: () => string; art: HUDGlyph }> = {
@@ -48,10 +50,12 @@ const CHOICES: Record<EmoteChoice, { label: () => string; art: HUDGlyph }> = {
   push: { label: () => t('Push'), art: HUD_ICONS.push },
   drag: { label: () => t('Drag'), art: HUD_ICONS.drag },
   letGo: { label: () => t('Let go'), art: HUD_ICONS.letGo },
+  follow: { label: () => t('Follow'), art: HUD_ICONS.follow },
+  stopFollowing: { label: () => t('Stop following'), art: HUD_ICONS.stopFollowing },
 };
 
 /** The choices that act on another dreamer, which the wheel draws dashed and the Emotes window lists under their own heading. */
-const MOVE_CHOICES: ReadonlySet<EmoteChoice> = new Set<EmoteChoice>([...MOVE_KINDS, 'letGo']);
+const MOVE_CHOICES: ReadonlySet<EmoteChoice> = new Set<EmoteChoice>([...MOVE_KINDS, 'letGo', 'follow', 'stopFollowing']);
 
 /** A place on the wheel and in the Emotes window: its choice, and while a move is refused, the line saying why. */
 export interface EmotePlace {
@@ -65,7 +69,10 @@ export interface TargetMoves {
   targetName: string | undefined;
   /** Whether the player drags someone, whom Let go lets go of in Drag's place. */
   holding: boolean;
+  /** Whether the player follows someone, whom Stop following stops following in Follow's place. */
+  following: boolean;
   state: (kind: MoveKind) => MoveSpokeState;
+  follow: MoveSpokeState<FollowRefusal>;
   /** Now, on the clock the moves' cooldowns end on. */
   nowMs: number;
 }
@@ -73,8 +80,9 @@ export interface TargetMoves {
 /**
  * The places offered to a body that stands as `posture` says, `undefined` standing with its hands
  * drawn, in their order: the emotes, then Sheathe or Draw, then Swap, Push, and Drag, or Let go in
- * Drag's place while the player drags someone. While posed, Stand up takes the place of the emote
- * whose pose the body holds (`standsIn`). A move refused but by reach carries why.
+ * Drag's place while the player drags someone, then Follow, or Stop following in its place while the
+ * player follows someone. While posed, Stand up takes the place of the emote whose pose the body
+ * holds (`standsIn`). A move refused but by reach carries why.
  */
 export function emoteChoices(posture: Posture | undefined, moves: TargetMoves): EmotePlace[] {
   const standing = standsIn(posture?.pose);
@@ -84,7 +92,19 @@ export function emoteChoices(posture: Posture | undefined, moves: TargetMoves): 
     const refused = refusal === undefined ? undefined : moveRefusalLine(refusal, moves.targetName ?? '', readyAtMs, moves.nowMs);
     return refused === undefined ? { choice: kind } : { choice: kind, refused };
   };
-  return [...own.map((choice) => ({ choice })), move('swap'), move('push'), moves.holding ? { choice: 'letGo' } : move('drag')];
+  const follow = (): EmotePlace => {
+    const { refusal, readyAtMs } = moves.follow;
+    return refusal === undefined
+      ? { choice: 'follow' }
+      : { choice: 'follow', refused: followRefusalLine(refusal, moves.targetName ?? '', readyAtMs, moves.nowMs) };
+  };
+  return [
+    ...own.map((choice) => ({ choice })),
+    move('swap'),
+    move('push'),
+    moves.holding ? { choice: 'letGo' } : move('drag'),
+    moves.following ? { choice: 'stopFollowing' } : follow(),
+  ];
 }
 
 /** The emote whose place Stand up takes while the body holds `pose`: the one that takes it, and Sit for a seat, which no emote takes. */
@@ -118,12 +138,31 @@ function moveRefusalLine(refusal: MoveRefusal, name: string, readyAtMs: number |
     case 'targetDragging':
       return t('%@ is dragging someone.', name);
     case 'cooldown':
-      return t('Ready in %@ s', String(wholeSecondsLeft(readyAtMs ?? nowMs, nowMs)));
+      return cooldownLine(readyAtMs, nowMs);
     case 'reach':
       return undefined;
     case 'wall':
       return t('A wall is in the way.');
   }
+}
+
+/** Why Follow is grayed out, by `followRefusal`, with the whole seconds left on its cooldown. */
+function followRefusalLine(refusal: FollowRefusal, name: string, readyAtMs: number | undefined, nowMs: number): string {
+  switch (refusal) {
+    case 'fallen':
+      return t('Not while fallen');
+    case 'target':
+      return t('Target another dreamer first.');
+    case 'targetFollows':
+      return t('%@ is following you.', name);
+    case 'cooldown':
+      return cooldownLine(readyAtMs, nowMs);
+  }
+}
+
+/** A cooldown's whole seconds left, as a refused move says them. */
+function cooldownLine(readyAtMs: number | undefined, nowMs: number): string {
+  return t('Ready in %@ s', String(wholeSecondsLeft(readyAtMs ?? nowMs, nowMs)));
 }
 
 /** The key two places share when they offer the same, whatever their refusal lines say, since a line may count down. */
@@ -139,13 +178,14 @@ function choiceNodes(choice: EmoteChoice): HTMLElement[] {
 
 /**
  * The wheel's sizes, in px: how far the spokes stand from the middle, half a spoke, and the hub,
- * inside which the pointer points at nothing. Half a spoke and the hub mirror `.hud-wheel__spoke` and
- * `.hud-wheel__hub` in `hud.css`.
+ * inside which the pointer points at nothing. The radius leaves eleven 74 px spokes apart, and
+ * `.hud-wheel__ring` in `hud.css` circles 32 px outside it. Half a spoke and the hub mirror
+ * `.hud-wheel__spoke` and `.hud-wheel__hub` there.
  */
-const WHEEL = { radius: 128, spokeHalf: 37, hub: 46 } as const;
+const WHEEL = { radius: 140, spokeHalf: 37, hub: 46 } as const;
 
 /** How many places the wheel lays out, whatever is offered, so no place moves with the target. */
-const WHEEL_PLACES = 10;
+const WHEEL_PLACES = 11;
 
 /** The direction a place stands in from the middle, in radians clockwise on the page from the right: the first at the top. */
 function placeAngle(index: number): number {
@@ -276,7 +316,7 @@ function spokeAt(place: EmotePlace, index: number): Spoke {
 
 /**
  * The finger's Emotes window's choices, each done by a tap while the window stays open: the body's own
- * two to a row, then the moves three to a row under "On your target", a refused one grayed out with a
+ * two to a row, then the moves four to a row under "On your target", a refused one grayed out with a
  * tip saying why.
  */
 export class EmoteGrid {

@@ -1453,10 +1453,10 @@
 
 .hud-wheel__ring {
   position: absolute;
-  left: -160px;
-  top: -160px;
-  width: 320px;
-  height: 320px;
+  left: -172px;
+  top: -172px;
+  width: 344px;
+  height: 344px;
   border: 2px dashed rgb(255 255 255 / 0.25);
   border-radius: 50%;
 }
@@ -1523,19 +1523,19 @@
 
 /*
  * A finger's Emotes window: two emotes to a row, each its glyph and its name, with Stand up lit while
- * the body holds a pose. The moves follow three to a row, so a phone on its side shows them all without
- * scrolling.
+ * the body holds a pose. The moves follow four to a row, so a phone on its side shows them all without
+ * scrolling. A name too wide for its button breaks onto a second line at the catalog's soft hyphen.
  */
 .hud-emotes {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px 8px;
   min-height: 0;
   overflow-y: auto;
 }
 
 .hud-emotes .hud-emote {
-  grid-column: span 3;
+  grid-column: span 2;
   grid-template-columns: 24px 1fr;
   place-items: center start;
   gap: 8px;
@@ -1546,14 +1546,19 @@
   text-align: left;
 }
 
-/* A third of the row is too narrow for a name beside its glyph, so a move's name stands under it. */
+/*
+ * A quarter of the row is too narrow for a name beside its glyph, so a move's name stands under it. A name
+ * can take three lines ("Nicht mehr folgen"), so its lines sit close under the glyph, which keeps the window
+ * clear of scrolling on a phone on its side.
+ */
 .hud-emotes .hud-emote--move {
-  grid-column: span 2;
+  grid-column: span 1;
   grid-template-columns: 1fr;
   place-items: center;
-  gap: 2px;
+  gap: 0;
   padding: 4px;
   font-size: 13px;
+  line-height: 1.1;
   text-align: center;
 }
 
@@ -1569,7 +1574,7 @@
 /* The moves on the dreamer targeted, under a heading across the window. */
 .hud-emotes__heading {
   grid-column: 1 / -1;
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--somnio-ink-dim);
   font-size: 13px;
   font-weight: 600;
@@ -2483,12 +2488,15 @@
   font-weight: 600;
 }
 
-.hud-orb--lock {
+/* The lock, and the next-target and pickup orbs over it and Run: Run's size, with a glyph. */
+.hud-orb--lock,
+.hud-orb--next-target,
+.hud-orb--pickup {
   width: 52px;
   height: 52px;
 }
 
-.hud-orb--lock .fantasy-icon {
+:is(.hud-orb--lock, .hud-orb--next-target, .hud-orb--pickup) .fantasy-icon {
   width: 24px;
   height: 24px;
 }

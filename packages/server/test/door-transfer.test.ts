@@ -6,7 +6,7 @@ import { CLOSE_GOING_AWAY, ConnectionActor } from '../src/connection/connectionA
 import { TRANSFER_LOST, handleUseDoor } from '../src/handlers/gameplay.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { MOONSTONE, characterOf, energy, energyOf, engage, face, lucidity, payloads, wearing, wounded } from './support/combat.ts';
-import { collectMessages } from './support/frames.ts';
+import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { SEATED_REGISTRY, attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 import { StubCharacterRepository } from './support/stubRepositories.ts';
@@ -64,6 +64,14 @@ describe('handleUseDoor', () => {
       tag: 'enterSpace',
       payload: { spaceId: 'Hall', selfId: w.entityId, people: PEOPLE, worldSeconds: WORLD_SECONDS, placementRevision: 1 },
     });
+  });
+
+  it('names the door taken on the leave everyone who saw the player is sent', () => {
+    const w = attachedAt(town(), { x: 10, z: 9.7 });
+    const viewer = recordingOutbox();
+    attachPlayer(w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, { x: 12, z: 9 }, 'viewer', { outbox: viewer.outbox });
+    w.useDoor('Town', 'inside');
+    expect(payloads(viewer.sent, 'leave')).toEqual([{ entityId: w.entityId, leftGame: false, door: { sector: 'Town', doorId: 'inside' } }]);
   });
 
   it('accepts a player within the slack around the trigger and refuses one beyond it', () => {
@@ -470,6 +478,19 @@ describe('handleUseDoor', () => {
       expect(d.hall.positionOf(bob)).toBeUndefined();
       expect(d.hall.positionOf(alice)).toBeDefined();
       expect(d.hall.holdOf(alice)).toBeUndefined();
+    });
+
+    it("names the door on the leave of the body brought through as on the dragger's", () => {
+      const d = besideTheFallen();
+      const viewer = recordingOutbox();
+      attachPlayer(d.square, { x: 12, z: 9 }, 'viewer', { outbox: viewer.outbox });
+      d.drag();
+      d.useDoor();
+      const door = { sector: 'Town', doorId: 'inside' };
+      expect(payloads(viewer.sent, 'leave')).toEqual([
+        { entityId: d.alice.entityId, leftGame: false, door },
+        { entityId: d.bob.entityId, leftGame: false, door },
+      ]);
     });
 
     it('moves neither through a door that refuses the dragger', () => {

@@ -21,9 +21,14 @@ export function isBagPlace(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value < SOMNIO_PROTOCOL_CONSTANTS.maxBagItems;
 }
 
+/** How many more items the dreamer's bag takes before it holds `maxBagItems`. */
+export function bagFreePlaces(inventory: Inventory): number {
+  return SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - inventory.bag.length;
+}
+
 /** Whether the dreamer's bag takes one more item: the one rule every way into the bag reads, so the bag never passes `maxBagItems`. */
 export function bagHasRoom(inventory: Inventory): boolean {
-  return inventory.bag.length < SOMNIO_PROTOCOL_CONSTANTS.maxBagItems;
+  return bagFreePlaces(inventory) > 0;
 }
 
 /** The first place in the bag that holds nothing, where a new item goes; `undefined` in a full bag. */

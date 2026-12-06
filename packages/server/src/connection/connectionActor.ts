@@ -16,6 +16,7 @@ import {
   handleEngage,
   handleInteract,
   handleEquip,
+  handleFollow,
   handleMove,
   handleMoveItem,
   handlePickUp,
@@ -35,6 +36,7 @@ import {
   handleUseAbility,
   handleUseDoor,
   handleWake,
+  stopFollowing,
 } from '../handlers/gameplay.ts';
 import type { TransferOutcome } from '../handlers/gameplay.ts';
 import { handleLogin } from '../handlers/login.ts';
@@ -138,6 +140,11 @@ export class ConnectionActor {
   sessionToken: string | undefined;
   /** The language NPCs speak to this player in, as their login or resume named it. */
   locale: Locale = 'en';
+  /**
+   * The dreamer this player follows, the leader's session the follow was started with, and the
+   * player's own name the leader is told it by. Held here rather than in a space, so a door keeps it.
+   */
+  following: { leader: ConnectionActor; leaderId: string; name: string } | undefined;
   private readonly dependencies: ConnectionDependencies;
   private readonly logger: Logger;
   /** The slot among sockets not yet in the world, given up once the player is in the world or the connection has ended. */
@@ -351,6 +358,7 @@ export class ConnectionActor {
         case 'swap':
         case 'push':
         case 'drag':
+        case 'follow':
         case 'equip':
         case 'unequip':
         case 'moveItem':
@@ -403,6 +411,7 @@ export class ConnectionActor {
         case 'moved':
         case 'held':
         case 'placed':
+        case 'followed':
         case 'vitals':
         case 'effects':
         case 'blow':
@@ -452,6 +461,7 @@ export class ConnectionActor {
         case 'swap':
         case 'push':
         case 'drag':
+        case 'follow':
         case 'equip':
         case 'unequip':
         case 'moveItem':
@@ -502,6 +512,7 @@ export class ConnectionActor {
         case 'moved':
         case 'held':
         case 'placed':
+        case 'followed':
         case 'vitals':
         case 'effects':
         case 'blow':
@@ -551,6 +562,9 @@ export class ConnectionActor {
         return { kind: 'keepOpen' };
       case 'drag':
         handleDrag(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'follow':
+        handleFollow(message.payload, state.entityId, state.spaceId, this, this.dependencies);
         return { kind: 'keepOpen' };
       case 'equip':
         handleEquip(message.payload, state.entityId, state.spaceId, this.dependencies);
@@ -654,6 +668,7 @@ export class ConnectionActor {
       case 'moved':
       case 'held':
       case 'placed':
+      case 'followed':
       case 'vitals':
       case 'effects':
       case 'blow':
@@ -748,9 +763,11 @@ export class ConnectionActor {
    * row from before, or rows a drop save is about to replace. A write that fails, one the pool timed
    * out included, is logged and releases the account all the same, so a stalled database holds a
    * dreamer out of the world only as long as the pool's timeouts. A connection still choosing a
-   * character has nothing to write.
+   * character has nothing to write. A follow ends first, whatever the state, so the leader is told
+   * of a lost transfer's close too.
    */
   private async snapshotAndCleanup(leftGame: boolean): Promise<void> {
+    stopFollowing(this, this.dependencies);
     const state = this.state;
     if (state.kind === 'authenticated') {
       this.dependencies.worldRouter.unregister(state.accountId);

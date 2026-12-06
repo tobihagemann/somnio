@@ -12,6 +12,7 @@ import type {
   EquipSlot,
   ForcedMove,
   HeldMessage,
+  LeaveMessage,
   LootContentsMessage,
   LootMessage,
   LucidityMessage,
@@ -29,11 +30,13 @@ import type {
   SomnioMessage,
   TelegraphMessage,
   TradeMessage,
+  UseDoorMessage,
 } from '@somnio/protocol';
 import {
   BODY_CLEARANCE,
   COMBAT,
   EMOTE_POSES,
+  FOLLOW_COOLDOWN_SECONDS,
   GLOBAL_COOLDOWN_SECONDS,
   PICKUP_REACH,
   PUSH_COOLDOWN_SECONDS,
@@ -50,6 +53,7 @@ import {
   abilityRank,
   angularDistance,
   attackRefusal,
+  bagFreePlaces,
   bagHasRoom,
   buyBackOf,
   bountiesOf,
@@ -66,9 +70,9 @@ import {
   gaitAllowed,
   handAllows,
   heading,
+  headingFromVector,
   heldQuest,
   facingToward,
-  headingRadians,
   inventoryOf,
   isAbilityId,
   isBountyId,
@@ -86,6 +90,7 @@ import {
   objectiveLines,
   offeredBounty,
   outsideMargins,
+  pointAhead,
   poolShare,
   pushLanding,
   quest,
@@ -141,6 +146,7 @@ import type {
 import { canvasWidthMeasurer, wrapSpeech } from '@/scene/speechBubbleText';
 import { wheelDeltaToZoomDelta } from '@/scene/cameraRig';
 import { HEAD_LOOK, POSE_FOOTPRINTS } from '@/scene/animation';
+import type { PressTarget } from '@/scene/worldScene';
 import { committedNPCNames } from '@/splash/sectors';
 import { parseChatInput } from './chatCommand';
 import { abilityBody, drivenOff, engageKind } from './clientWorld';
@@ -213,12 +219,18 @@ export interface AbilitySlotState {
   cooldown: CooldownSpan | undefined;
 }
 
-/** What a move on the target shows: why the server would not make it now, and for a swap or a push when its cooldown ends. */
-export interface MoveSpokeState {
-  refusal: MoveRefusal | undefined;
+/** What a move on the target shows: why the server would not make it now, and for a swap, a push, or a follow when its cooldown ends. */
+export interface MoveSpokeState<Refusal = MoveRefusal> {
+  refusal: Refusal | undefined;
   /** When the move's own cooldown ends on the session's clock, while it runs. */
   readyAtMs: number | undefined;
 }
+
+/**
+ * Why the player cannot follow the dreamer targeted now: they lie fallen, they target no other
+ * dreamer in view, the one targeted follows them, or the follow cooldown runs.
+ */
+export type FollowRefusal = 'fallen' | 'target' | 'targetFollows' | 'cooldown';
 
 /** How long each forced move waits before it is made again. */
 const MOVE_COOLDOWN_SECONDS: Readonly<Record<ForcedMove, number>> = { swap: SWAP_COOLDOWN_SECONDS, push: PUSH_COOLDOWN_SECONDS };
@@ -321,6 +333,61 @@ const DOOR_PRESS_DEPTH = 0.45;
  * short of the point.
  */
 const DOOR_PRESS_CLEARANCE = 0.05;
+/** Within this distance of the player, a point aimed at gives no heading, so the aim falls back on the player's facing, or on a Tab cycle's own heading. */
+const AIM_DEADZONE_METERS = 1.5;
+/** How far the aim swings from the heading a Tab cycle was aimed along before the next Tab starts a cycle afresh. */
+const CYCLE_REAIM_DEGREES = 20;
+/** How long a `pickUp` sent waits for the `lootGone` that answers it. A refused one gets none, so its drop may be asked for again after it. */
+const PICKUP_ANSWER_MS = 2000;
+/** How far from where the player stands the pickup key gathers their own drops. */
+const PICKUP_KEY_REACH_METERS = 10;
+/** How far behind the leader a follower walks, along the way the leader last travelled. */
+const FOLLOW_GAP_METERS = 1.5;
+/** How near the point behind the leader a follower comes before the walk there ends. */
+const FOLLOW_ARRIVAL_METERS = 0.3;
+/** How near the point behind a standing leader a follower stands still. */
+const FOLLOW_STANDS_WITHIN_METERS = 0.5;
+/** How long a follower has to come through the door the leader took before the leader counts as lost. */
+const FOLLOW_DOOR_MS = 5000;
+/** How long a follower who came through a door waits for the leader to be in view there before the leader counts as lost. */
+const FOLLOW_REACQUIRE_MS = 3000;
+
+/**
+ * Who moves the player. At most one does at a time: a press (held, or the walk it made), autorun,
+ * the pickup queue, or Follow. The player takes it for one at the input boundary, which ends the rest.
+ */
+type MovementOwner = 'press' | 'autorun' | 'pickup' | 'follow';
+
+/** How a follow ends: by the follower's own input, the leader lost, the leader leaving the game in view, or the follower's fall. */
+type FollowEnd = 'own' | 'lost' | 'leftGame' | 'fallen';
+
+/**
+ * The dreamer the player follows. Where they stood at the last tick, unknown in a space until they
+ * are first seen there, and their last travel direction, taken from their facing until they are seen
+ * moving. The door they took while the follower has
+ * yet to come through it, and since when the follower waits: for the door, or after it for the leader to be in view.
+ */
+interface Following {
+  leaderId: string;
+  leaderName: string;
+  lastHeading: Heading;
+  lastPosition: Point | undefined;
+  viaDoor?: UseDoorMessage;
+  awaitSinceMs?: number;
+}
+
+/** The order Tab steps through the nightmares in, frozen with the heading it was aimed along, and the one it made the target last. */
+interface TargetCycle {
+  aim: Heading;
+  order: readonly string[];
+  picked: string;
+}
+
+/** The ids of `bodies`, ordered by how far the way to each from `from` turns off `aim`, the nearer first where two turn alike. */
+function byAim(from: Point, aim: Heading, bodies: readonly ClientEntity[]): string[] {
+  const turn = (body: ClientEntity): number => Math.abs(angularDistance(aim, facingToward(from, body.position, aim)));
+  return [...bodies].sort((a, b) => turn(a) - turn(b) || distance(from, a.position) - distance(from, b.position)).map(({ id }) => id);
+}
 
 /**
  * Where a press on a door walks the player from `from`: `DOOR_PRESS_DEPTH` out from the doorway, or
@@ -370,7 +437,24 @@ function doorPressPoint(collision: SpaceCollision, door: ResolvedDoor, from: Poi
 }
 
 /** What a finger's or a pen's press still down rests on, other than the ground. */
-type HeldOn = { kind: 'entity'; entityId: string } | { kind: 'door'; sector: string; doorId: string };
+type HeldOn = Exclude<PressTarget, { kind: 'ground' }>;
+
+/** A drop, a fixture, a seat, or a door, which a press acts on as a mouse's lands on it or a finger's lifts from it. */
+type PressedThing = Exclude<HeldOn, { kind: 'entity' }>;
+
+/** A press still down, as `GameplaySession.hold` says. */
+interface PressHeld {
+  landed: Point | undefined;
+  point: Point | undefined;
+  startedAtMs: number;
+  steering: boolean;
+  /**
+   * Whether it has resolved and taken over the walk a press made (`takeOverWalk`): a mouse's as it
+   * lands, and a finger's as it resolves as a tap or a steer. Until then it has changed nothing.
+   */
+  tookOver: boolean;
+  on?: HeldOn;
+}
 
 /** The body a press walks the player toward. */
 interface Approach {
@@ -468,6 +552,8 @@ export class GameplaySession {
    * stands without a target: losing the target takes up the first, or clears it where the player cannot act.
    */
   queue: readonly string[] = [];
+  /** The Tab cycle under way, while the target is still the one it made. */
+  private targetCycle: TargetCycle | undefined;
   /** Whether Run is on. A winded player walks whatever it says, and one an effect holds below a run jogs. */
   running = false;
   /**
@@ -482,7 +568,7 @@ export class GameplaySession {
    * so it sets `winded` from the balance alone and announces nothing; every later one is compared
    * with the one before.
    */
-  private seen = { energy: false, inventory: false, lucidity: false, quests: false };
+  private seen = { energy: false, inventory: false, lucidity: false, quests: false, cooldowns: false };
   /** A quest turned in whose news waits for the `inventory` frame of what it paid. */
   private turningIn: Omit<QuestTurnedIn, 'coins' | 'items'> | undefined;
   /** The fallen dreamers whose raise this player was last told they hold on to. */
@@ -499,11 +585,13 @@ export class GameplaySession {
   /**
    * A press still down: where on the ground it landed, where on the ground it points now, when it
    * began, and whether it steers. It points nowhere from a new space's `enterSpace` until the
-   * player stands there. A finger's or a pen's press on a body or a door names it instead of where it
-   * landed until it lifts, rests long enough to select a body, or slides into a steer.
+   * player stands there. A finger's or a pen's press on anything but the ground names it instead of
+   * where it landed until it lifts, rests long enough to select a body, or slides into a steer.
    */
-  private hold: { landed: Point | undefined; point: Point | undefined; startedAtMs: number; steering: boolean; on?: HeldOn } | undefined;
+  private hold: PressHeld | undefined;
   private approach: Approach | undefined;
+  /** The nightmare the queue took up during a leap, to be walked up to once the leap lands, until the player takes their movement. */
+  private takenUpInLeap: string | undefined;
   /** Whether the press ring lies at the destination of the walk a press let go of, until that walk ends. */
   private destinationMarked = false;
   /**
@@ -580,6 +668,22 @@ export class GameplaySession {
   private readonly telegraphs = new Map<string, TelegraphMessage & { endsAtMs: number }>();
   /** The drops lying on the ground for the player, or for anyone, by id, from each `loot` frame until its `lootGone` or a new space. */
   readonly loot = new Map<string, LootMessage>();
+  /** The player's own drops the pickup key reserved, in the order they are walked to and picked up. */
+  private pickupQueue: readonly string[] = [];
+  /** Where the walk to the head of the pickup queue heads, which tells that walk from any other. */
+  private pickupDestination: Point | undefined;
+  /** Each drop a `pickUp` was sent for, with when, until its `lootGone` or `PICKUP_ANSWER_MS` pass. */
+  private readonly pickupsAsked = new Map<string, number>();
+  /** The drop a `pickUp` was last sent for. */
+  private lastPickupAsked: string | undefined;
+  /** The dreamer the player follows. It lasts through doors, so a new space leaves it. */
+  private following: Following | undefined;
+  /** Where the walk Follow made heads, the point behind the leader or the leader's door, which tells that walk from any other. */
+  private followAim: Point | undefined;
+  /** When a follow may be started again on the session's clock, from the last start or the cooldown a join gives. */
+  private followReadyAt = 0;
+  /** The names of the dreamers who follow the player, from the `followed` frames. */
+  private readonly followers = new Set<string>();
 
   constructor(options: GameplaySessionOptions) {
     this.controller = options.controller;
@@ -594,8 +698,9 @@ export class GameplaySession {
       renderSurface: this.controller.renderSurface,
       interpolation: this.interpolation,
       send: this.send,
-      lookAt: () => this.lookAt(),
-      running: () => this.running,
+      lookAt: (travelling) => this.lookAt(travelling),
+      // A follower matches the leader's gait: a run while they run, and otherwise a jog, whatever the follower's own Run says.
+      running: () => (this.following === undefined ? this.running : this.controller.entities.get(this.following.leaderId)?.gait === 'run'),
       winded: () => this.winded,
       effects: () => this.ownEffects,
       fallen: () => this.fallen,
@@ -610,11 +715,29 @@ export class GameplaySession {
     this.controller.onSpaceEntered = (placementRevision) => {
       this.resetSpaceState();
       this.predictor.adoptPlacement(placementRevision);
-      // A press held through a door steers on in the space it leads to. What it pointed at belongs
-      // to the space left, so it waits for the ground under the pointer there. A door held belongs to the space left too, so that press is dropped.
-      if (this.hold?.on?.kind === 'door') this.hold = undefined;
-      else if (this.hold !== undefined) this.hold = { ...this.hold, point: undefined, steering: true };
+      // A drop, a fixture, a seat, or a door held belongs to the space left, so that press is dropped. A
+      // press held through a door that has taken over steers on in the space it leads to. A finger's
+      // still to resolve stays so, as a press on the ground there, and resolves as any does, so a pinch it
+      // begins leaves Follow and the rest as they are. What either pointed at belongs to the space left,
+      // so it waits for the ground under the pointer there.
+      const hold = this.hold;
+      if (hold?.on !== undefined && hold.on.kind !== 'entity') this.hold = undefined;
+      else if (hold !== undefined) {
+        hold.point = undefined;
+        if (hold.tookOver) this.steerHold(hold);
+        else {
+          delete hold.on;
+          hold.landed = undefined;
+        }
+      }
       this.cursorFacing = undefined;
+      // The leader is looked for afresh in the space entered, and the wait for them to come into view starts now.
+      this.followAim = undefined;
+      if (this.following !== undefined) {
+        this.following.lastPosition = undefined;
+        delete this.following.viaDoor;
+        this.following.awaitSinceMs = this.now();
+      }
       if (this.waking) this.controller.appendChat({ kind: 'wokeWeakened' });
       this.waking = false;
     };
@@ -646,11 +769,16 @@ export class GameplaySession {
       if (entityId === this.controller.selfId) this.onStateChanged?.();
     };
     this.controller.onSelfConditionChanged = (condition) => this.handleOwnCondition(condition);
+    this.controller.onPeerLeft = (leave) => this.leaderLeft(leave);
     this.controller.onPostureChanged = (entityId, previous, next, seatMove) => this.handlePostureChanged(entityId, previous, next, seatMove);
     this.controller.onSectorArrived = () => this.showQuestMarkers();
     this.controller.onTeardown = () => {
       this.letGo();
       this.resetSpaceState();
+      // The server tells the leader on the disconnect, so nothing is sent.
+      this.following = undefined;
+      this.followReadyAt = 0;
+      this.followers.clear();
       this.running = false;
       this.facingFree = false;
       this.energy = ZERO_ENERGY;
@@ -679,7 +807,7 @@ export class GameplaySession {
     this.liftDestinationMarker();
     this.predictor.releaseDoor(true);
     this.interpolation.clear();
-    this.seen = { energy: false, inventory: false, lucidity: false, quests: false };
+    this.seen = { energy: false, inventory: false, lucidity: false, quests: false, cooldowns: false };
     this.turningIn = undefined;
     this.servicePanel = undefined;
     this.heldRaises.clear();
@@ -689,6 +817,7 @@ export class GameplaySession {
     this.tradeLockedUntilMs = 0;
     // The server holds the target per space, so a new space starts with nothing targeted there either.
     this.target = undefined;
+    this.takenUpInLeap = undefined;
     this.clearQueue();
     this.engaged = false;
     this.targetHealth = undefined;
@@ -700,6 +829,8 @@ export class GameplaySession {
     this.telegraphs.clear();
     // A join sends again the dreamer's own drops lying in the space they enter and what lies for anyone in view.
     this.loot.clear();
+    this.clearPickupQueue();
+    this.pickupsAsked.clear();
     this.cooldowns = NO_COOLDOWNS;
     this.moveReadyAt = {};
     this.heldBy.clear();
@@ -719,14 +850,23 @@ export class GameplaySession {
   /** The per-tick body, run on each frame and, in a hidden tab, by its timer. Injected timestamp, so a test drives it directly. */
   runTick(timestampMs: number): void {
     const hold = this.hold;
+    // A finger's press resolves here once it has rested long enough, and so takes over the player's movement then.
     if (hold?.on?.kind === 'entity') {
-      if (timestampMs - hold.startedAtMs >= FINGER_HOLD_MS) this.selectHeldEntity(hold.on.entityId);
-    } else if (hold !== undefined && hold.on === undefined && timestampMs - hold.startedAtMs >= HOLD_TO_STEER_MS) hold.steering = true;
+      if (timestampMs - hold.startedAtMs >= FINGER_HOLD_MS) {
+        this.takeMovement('press');
+        this.selectHeldEntity(hold.on.entityId);
+      }
+    } else if (hold !== undefined && hold.on === undefined && !hold.steering && timestampMs - hold.startedAtMs >= HOLD_TO_STEER_MS) {
+      this.steerHold(hold);
+    }
     if (this.hold?.steering === true && this.hold.point !== undefined) this.predictor.steerToward(this.hold.point);
     if (this.walkWaitsForChannel && !this.channelUnderWay) this.walkWaitsForChannel = false;
     const walkedOwn = this.walkingOwnApproach;
     this.predictor.runTick(timestampMs);
+    if (this.takenUpInLeap !== undefined) this.walkToTakenUp(this.takenUpInLeap);
     this.followApproach(walkedOwn);
+    this.followPickupWalk();
+    this.followLeader();
     this.turnToLook();
     this.standToWalk();
     // However the walk a press let go of ends, its ring goes with it.
@@ -835,9 +975,9 @@ export class GameplaySession {
   }
 
   /**
-   * The target was lost: the first nightmare still queued is taken up as a left press takes it, though
-   * no walk starts while a press held on the ground steers. Where the player cannot act, or is taking
-   * a door, the queue is cleared instead.
+   * The target was lost: the first nightmare still queued is taken up as a left press takes it, and
+   * walked up to (`walkToTakenUp`). Where the player cannot act, or is taking a door, the queue is
+   * cleared instead.
    */
   private advanceQueue(): void {
     if (this.queue.length === 0) return;
@@ -849,9 +989,22 @@ export class GameplaySession {
     const next = this.queue[0];
     if (next === undefined) return;
     this.engageBody(next);
+    this.walkToTakenUp(next);
+  }
+
+  /**
+   * Walks the player up to the nightmare the queue took up, while it is still the target, unless
+   * something else moves them (`drivenElsewhere`). A leap under way runs on (`walkUnasked`), and the
+   * walk starts on the first tick after it lands.
+   */
+  private walkToTakenUp(next: string): void {
+    this.takenUpInLeap = undefined;
     const body = this.controller.entities.get(next);
-    if (body === undefined || this.groundPressHeld) return;
-    this.approachEntity(next, reachDistance(body.radius));
+    if (body === undefined || next !== this.target || !this.acting || this.drivenElsewhere) return;
+    if (!this.walkUnasked(() => this.approachEntity(next, reachDistance(body.radius)))) {
+      this.takenUpInLeap = next;
+      return;
+    }
     // No press asked for this walk, so the player's own channel under way keeps it waiting until it lands or breaks.
     this.walkWaitsForChannel = this.channelUnderWay;
   }
@@ -884,10 +1037,12 @@ export class GameplaySession {
   /**
    * A nightmare's blow at a player who stands still, can act, has nothing targeted, and is not taking
    * a door: the nightmare becomes the target, the facing held on it, and slot 1 switches on where it
-   * can act on it.
+   * can act on it. The leader a follower targets counts as nothing targeted, so a follower standing
+   * behind them fights back and follows on.
    */
   private answerStrike(attackerId: string, targetId: string): void {
-    if (targetId !== this.controller.selfId || this.target !== undefined || !this.acting || !this.standingStill || this.predictor.doorPending) return;
+    const target = this.target === this.following?.leaderId ? undefined : this.target;
+    if (targetId !== this.controller.selfId || target !== undefined || !this.acting || !this.standingStill || this.predictor.doorPending) return;
     const attacker = this.controller.entities.get(attackerId);
     if (attacker?.kind !== 'monster' || drivenOff(attacker)) return;
     this.engageBody(attackerId);
@@ -900,18 +1055,35 @@ export class GameplaySession {
    */
   holdEntity(entityId: string, timestampMs: number): void {
     if (!this.acting || !this.controller.entities.has(entityId)) return;
-    this.seatInFlight = undefined;
-    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, on: { kind: 'entity', entityId } };
+    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, tookOver: false, on: { kind: 'entity', entityId } };
   }
 
   /**
-   * A finger's or a pen's press on a door. It presses the door as it lifts, however long it rested,
-   * and walks nowhere until then. Sliding past `TAP_SLOP_PX` first, it steers as a press on the ground does.
+   * A finger's or a pen's press on a drop, a fixture, a seat, or a door. It presses what it landed on
+   * as it lifts, however long it rested, and walks nowhere until then. Sliding past `TAP_SLOP_PX`
+   * first, it steers as a press on the ground does.
    */
-  holdDoor(sector: string, doorId: string, timestampMs: number): void {
+  holdPress(on: PressedThing, timestampMs: number): void {
     if (!this.acting) return;
-    this.seatInFlight = undefined;
-    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, on: { kind: 'door', sector, doorId } };
+    this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, tookOver: false, on };
+  }
+
+  /** A press on a drop, a fixture, a seat, or a door, as a mouse's lands on it or a finger's lifts from it. */
+  pressOn(on: PressedThing): void {
+    switch (on.kind) {
+      case 'loot':
+        this.pressLoot(on.lootId);
+        return;
+      case 'fixture':
+        this.pressFixture(on.carrierId);
+        return;
+      case 'seat':
+        this.pressSeat(on.seat);
+        return;
+      case 'door':
+        this.pressDoor(on.sector, on.doorId);
+        return;
+    }
   }
 
   /** A finger rested on a body long enough: it becomes the target, and the press then presses nothing. */
@@ -925,6 +1097,71 @@ export class GameplaySession {
     if (!this.acting || !this.controller.entities.has(entityId)) return;
     this.seatInFlight = undefined;
     this.select(entityId);
+  }
+
+  /**
+   * Tab, or with `step` -1 Shift+Tab: makes the next nightmare on screen the target as a left press on
+   * it does, its facing held and slot 1 on where it can attack, but without walking. Every nightmare in
+   * view and not driven off counts, and one slot 1 cannot attack is only selected.
+   *
+   * A fresh cycle orders them by how far the way to each turns off the way to `aim`, then by how far
+   * each lies. It takes the first, or the last for -1, and the one after it where that is already the
+   * target, so a press always moves the target while there is another. That order holds, so each
+   * further press steps on from the target, those gone dropped and those come appended. A cycle starts
+   * afresh once the aim swings more than `CYCLE_REAIM_DEGREES` from its own, or once anything else
+   * changes the target. With no aim, or one within `AIM_DEADZONE_METERS` of the player, a cycle under
+   * way keeps its heading, so the facing turning to its pick never starts it afresh, and a new one aims
+   * ahead of the player's facing.
+   */
+  cycleTarget(step: 1 | -1, aim: Point | undefined, onScreen: (entityId: string) => boolean): void {
+    const self = this.self;
+    if (self === undefined || !this.acting) return;
+    const candidates = this.nightmaresOnScreen(onScreen);
+    if (candidates.length === 0) return;
+    const heading = this.aimHeading(self, aim);
+    const cycle = this.targetCycle;
+    if (cycle === undefined || cycle.picked !== this.target || (heading !== undefined && Math.abs(angularDistance(cycle.aim, heading)) > CYCLE_REAIM_DEGREES)) {
+      const along = heading ?? self.facing;
+      const order = byAim(self.position, along, candidates);
+      const first = step === 1 ? 0 : order.length - 1;
+      const picked = order[first] === this.target && order.length > 1 ? order[first + step]! : order[first]!;
+      this.targetCycle = { aim: along, order, picked };
+    } else {
+      const ids = candidates.map(({ id }) => id);
+      const kept = cycle.order.filter((id) => id === cycle.picked || ids.includes(id));
+      const come = candidates.filter(({ id }) => !kept.includes(id));
+      const stepped = [...kept, ...byAim(self.position, cycle.aim, come)];
+      const next = stepped[(stepped.indexOf(cycle.picked) + step + stepped.length) % stepped.length]!;
+      this.targetCycle = { aim: cycle.aim, order: stepped.filter((id) => ids.includes(id)), picked: next };
+    }
+    const picked = this.targetCycle.picked;
+    this.seatInFlight = undefined;
+    this.select(picked);
+    if (this.engageable) this.engageBody(picked);
+  }
+
+  /**
+   * Q: lines up behind the target, as a Shift press on it does, the first nightmare on screen that slot
+   * 1 can attack and that is neither the target nor queued, in the order a fresh Tab cycle takes them.
+   * With no target it presses it.
+   */
+  chainTarget(aim: Point | undefined, onScreen: (entityId: string) => boolean): void {
+    const self = this.self;
+    if (self === undefined || !this.acting) return;
+    const next = byAim(self.position, this.aimHeading(self, aim) ?? self.facing, this.nightmaresOnScreen(onScreen)).find(
+      (id) => id !== this.target && !this.queue.includes(id) && this.queueable(id),
+    );
+    if (next !== undefined) this.queueEntity(next);
+  }
+
+  /** The nightmares in view, not driven off, that `onScreen` finds drawn on the screen. */
+  private nightmaresOnScreen(onScreen: (entityId: string) => boolean): ClientEntity[] {
+    return [...this.controller.entities.values()].filter((entity) => entity.kind === 'monster' && !drivenOff(entity) && onScreen(entity.id));
+  }
+
+  /** The heading from the player toward `aim`, or none with no aim or one within `AIM_DEADZONE_METERS` of them. */
+  private aimHeading(self: ClientEntity, aim: Point | undefined): Heading | undefined {
+    return aim === undefined || distance(self.position, aim) <= AIM_DEADZONE_METERS ? undefined : facingToward(self.position, aim, self.facing);
   }
 
   /**
@@ -1083,7 +1320,7 @@ export class GameplaySession {
     if (sameSeat(sitting, ref)) return;
     const entries = seat.entries.filter((entry) => this.reaches(entry, ref));
     if (this.seatHeld(ref) || entries.length === 0) {
-      this.stopWalk();
+      this.halt();
       this.refuseSeat(ref);
       return;
     }
@@ -1208,9 +1445,12 @@ export class GameplaySession {
     return fixture === undefined ? undefined : { id: carrierId, name: undefined, position: fixture.position, service: fixture.fixture.service };
   }
 
-  /** Whether the player faces their target: their facing held, and a target there to face that is not themselves. */
+  /**
+   * Whether the player's facing is locked on their target: their facing held, and a target there to
+   * face. A nightmare is faced walking and standing, another dreamer or an NPC only standing (`lookAt`).
+   */
   get gazeLocked(): boolean {
-    return !this.facingFree && this.target !== this.controller.selfId && this.gazeHolds;
+    return this.gazeTarget !== undefined;
   }
 
   /**
@@ -1228,10 +1468,11 @@ export class GameplaySession {
     this.controller.renderSurface.showSelection(this.target, { locked: this.gazeLocked, acting: this.engaged });
   }
 
-  /** Whether the target is still there to face: in view, and not a nightmare driven off. */
-  private get gazeHolds(): boolean {
+  /** The target the held facing turns to: not the player themselves, in view, and not a nightmare driven off. */
+  private get gazeTarget(): ClientEntity | undefined {
+    if (this.facingFree || this.target === this.controller.selfId) return undefined;
     const target = this.target === undefined ? undefined : this.controller.entities.get(this.target);
-    return target !== undefined && !drivenOff(target);
+    return target === undefined || drivenOff(target) ? undefined : target;
   }
 
   /** A press on the player's own frame: they target themselves. */
@@ -1272,27 +1513,49 @@ export class GameplaySession {
   }
 
   /**
-   * A press on open ground at `point`. A tap walks to where it landed; held past `HOLD_TO_STEER_MS`,
-   * or moved past `TAP_SLOP_PX`, the player steers toward the ground under the pointer.
+   * A mouse's press on open ground at `point`, which takes over the walk a press made as it lands. A
+   * tap walks to where it landed; held past `HOLD_TO_STEER_MS`, or moved past `TAP_SLOP_PX`, the
+   * player steers toward the ground under the pointer.
    */
   pressGround(point: Point, timestampMs: number): void {
     if (!this.acting) return;
-    this.seatInFlight = undefined;
-    this.takeOverWalk();
-    this.hold = { landed: point, point, startedAtMs: timestampMs, steering: false };
-    this.controller.renderSurface.showPressMarker(point);
+    this.takeOverWalk(this.landOnGround(point, timestampMs));
   }
 
-  /** A press on the ground is to decide where the player walks next. */
-  private takeOverWalk(): void {
+  /**
+   * A finger's or a pen's press on open ground at `point`, as a mouse's, but it changes nothing as it
+   * lands: the walk a press made goes on as it was, to pick up or toward a body, with its ring, and a
+   * place to sit asked for stays asked for, until the press resolves as a tap or a steer.
+   */
+  holdGround(point: Point, timestampMs: number): void {
+    if (!this.acting) return;
+    this.landOnGround(point, timestampMs);
+  }
+
+  private landOnGround(point: Point, timestampMs: number): PressHeld {
+    this.hold = { landed: point, point, startedAtMs: timestampMs, steering: false, tookOver: false };
+    return this.hold;
+  }
+
+  /**
+   * The press is to decide where the player walks next, once: as a mouse's lands, and as a finger's
+   * resolves as a tap or a steer. The place to sit asked for is given up, and the press ring moves from
+   * the walk under way to where the press lands, or to where it points once it steers.
+   */
+  private takeOverWalk(hold: PressHeld): void {
+    if (hold.tookOver) return;
+    hold.tookOver = true;
+    this.seatInFlight = undefined;
     this.liftDestinationMarker();
+    const ring = hold.steering ? hold.point : hold.landed;
+    if (ring !== undefined) this.controller.renderSurface.showPressMarker(ring);
     // A walk waiting for the player's channel ends, so the walk this press makes breaks the channel.
     if (this.walkWaitsForChannel) {
       this.walkWaitsForChannel = false;
       this.predictor.stop();
     }
-    // The walk under way goes on until the press lets go, but no longer to pick anything up or toward a body.
-    this.predictor.dropArrival();
+    // A press's walk under way goes on until the press lets go, but no longer to pick anything up or toward a body.
+    if (this.walkOwner === 'press') this.predictor.dropArrival();
     this.approach = undefined;
   }
 
@@ -1304,17 +1567,19 @@ export class GameplaySession {
     if (hold.steering) this.controller.renderSurface.showPressMarker(point);
   }
 
-  /** The press still down moved too far to be a tap, so the player steers from now on, a finger's press on a body or a door as one on the ground. */
+  /** The press still down moved too far to be a tap, so the player steers from now on, a finger's press on anything but the ground as one on the ground. */
   steer(): void {
     const hold = this.hold;
-    if (hold === undefined) return;
-    if (hold.on !== undefined) {
-      if (!this.acting) return;
-      delete hold.on;
-      this.takeOverWalk();
-      if (hold.point !== undefined) this.controller.renderSurface.showPressMarker(hold.point);
-    }
+    if (hold === undefined || (hold.on !== undefined && !this.acting)) return;
+    this.steerHold(hold);
+  }
+
+  /** The press still down resolves as a steer, whatever it rests on: it takes the player's movement and the walk a press made, if it has not yet. */
+  private steerHold(hold: PressHeld): void {
+    if (!hold.steering) this.takeMovement('press');
+    delete hold.on;
     hold.steering = true;
+    this.takeOverWalk(hold);
   }
 
   /**
@@ -1328,39 +1593,140 @@ export class GameplaySession {
     this.walkToAct({ x: loot.x, z: loot.z }, { within: PICKUP_REACH, act: () => this.pickUp(lootId) });
   }
 
-  /** Asks for a drop still lying there. A full bag, which the server would refuse an item for, is said in chat and over the drop instead, and the drop stays. */
+  /**
+   * Asks for a drop still lying there, and keeps that it was asked for until its answer. A full bag,
+   * which the server would refuse an item for, is said in chat and over the drop instead, and the drop stays.
+   */
   private pickUp(lootId: string): void {
     const loot = this.loot.get(lootId);
     if (loot === undefined || this.holding) return;
     if (loot.contents.kind === 'item' && !bagHasRoom(this.inventory)) {
-      this.controller.appendChat({ kind: 'bagFull' });
-      this.controller.renderSurface.showRefusal({ kind: 'bagFull', lootId });
-      this.onInterfaceSound?.('ui-error');
+      this.refuseFullBag(lootId);
       return;
     }
     this.send({ tag: 'pickUp', payload: { lootId } });
+    this.pickupsAsked.set(lootId, this.now());
+    this.lastPickupAsked = lootId;
+  }
+
+  /** A full bag is said in chat and over the drop, with the error cue. */
+  private refuseFullBag(lootId: string): void {
+    this.controller.appendChat({ kind: 'bagFull' });
+    this.controller.renderSurface.showRefusal({ kind: 'bagFull', lootId });
+    this.onInterfaceSound?.('ui-error');
+  }
+
+  /**
+   * The pickup key: the nearest of the player's own drops within `PICKUP_KEY_REACH_METERS` of where
+   * they stand, neither queued nor asked for, joins the pickup queue, to be walked to and picked up as
+   * a press on it is. Nearest is measured from the drop queued or asked for last in this run of
+   * presses, else from the player. While the bag has no room past the items queued and asked for,
+   * items are passed over and the nearest of them is said to be refused, but a trophy is still taken.
+   * Nothing happens while the player cannot act or drags a body.
+   */
+  queuePickup(): void {
+    const self = this.self;
+    if (self === undefined || !this.acting || this.holding) return;
+    const now = this.now();
+    for (const [lootId, askedAtMs] of this.pickupsAsked) if (now - askedAtMs >= PICKUP_ANSWER_MS) this.pickupsAsked.delete(lootId);
+    const reserved = new Set([...this.pickupQueue, ...this.pickupsAsked.keys()]);
+    const itemsReserved = [...reserved].filter((lootId) => this.loot.get(lootId)?.contents.kind === 'item').length;
+    const room = bagFreePlaces(this.inventory) > itemsReserved;
+    const origin = this.pickupOrigin(self.position);
+    const candidates = [...this.loot.values()]
+      .filter((loot) => loot.shared !== true && !reserved.has(loot.lootId) && distance(self.position, loot) <= PICKUP_KEY_REACH_METERS)
+      .sort((a, b) => distance(origin, a) - distance(origin, b));
+    const refused = room ? undefined : candidates.find((loot) => loot.contents.kind === 'item');
+    if (refused !== undefined) this.refuseFullBag(refused.lootId);
+    const next = candidates.find((loot) => room || loot.contents.kind !== 'item');
+    if (next === undefined) return;
+    this.pickupQueue = [...this.pickupQueue, next.lootId];
+    if (this.walkOwner !== 'pickup') this.walkToPickup();
+  }
+
+  /** Where the run of pickup presses goes on from: the drop queued last, else the drop asked for last while its answer is awaited, else the player. */
+  private pickupOrigin(from: Point): Point {
+    const asked = this.lastPickupAsked !== undefined && this.pickupsAsked.has(this.lastPickupAsked) ? this.lastPickupAsked : undefined;
+    const lootId = this.pickupQueue.at(-1) ?? asked;
+    return (lootId === undefined ? undefined : this.loot.get(lootId)) ?? from;
+  }
+
+  /** Walks to the drop at the head of the pickup queue to pick it up there, and with none queued stands the player where the walk to one has brought them. */
+  private walkToPickup(): void {
+    const lootId = this.pickupQueue[0];
+    const loot = lootId === undefined ? undefined : this.loot.get(lootId);
+    if (lootId === undefined || loot === undefined) {
+      this.clearPickupQueue();
+      return;
+    }
+    const destination = { x: loot.x, z: loot.z };
+    this.walkToAct(destination, { within: PICKUP_REACH, act: () => this.pickUpHead(lootId) });
+    this.pickupDestination = destination;
+  }
+
+  /** The walk to the head of the pickup queue arrived: it is asked for, and the walk goes on to the next. */
+  private pickUpHead(lootId: string): void {
+    if (this.pickupQueue[0] !== lootId) return;
+    this.pickupQueue = this.pickupQueue.slice(1);
+    this.pickUp(lootId);
+    this.walkUnasked(() => this.walkToPickup());
+  }
+
+  /**
+   * Keeps the pickup queue walking after the step just taken. A walk to the head that ended of itself
+   * short of reach, as near as the player comes, passes it over for the next, and one ended any other
+   * way, by a correction, a door, or a leap, walks to it again, after the leap (`walkUnasked`).
+   */
+  private followPickupWalk(): void {
+    if (this.pickupQueue.length === 0 || this.walkOwner === 'pickup') return;
+    this.walkUnasked(() => {
+      if (this.predictor.walkEnded === 'short') this.pickupQueue = this.pickupQueue.slice(1);
+      this.walkToPickup();
+    });
+  }
+
+  /** A drop gone, by anyone's hand: it is asked for and queued no more, and a head gone walks the queue on to the next. */
+  private forgetPickup(lootId: string): void {
+    this.pickupsAsked.delete(lootId);
+    if (!this.pickupQueue.includes(lootId)) return;
+    const head = this.pickupQueue[0] === lootId;
+    this.pickupQueue = this.pickupQueue.filter((id) => id !== lootId);
+    if (head) this.walkUnasked(() => this.walkToPickup());
+  }
+
+  /** Empties the pickup queue, the player standing where its walk has brought them. What was asked for stays asked for until its answer. */
+  clearPickupQueue(): void {
+    if (this.walkOwner === 'pickup') this.haltWalk();
+    this.pickupQueue = [];
+    this.pickupDestination = undefined;
   }
 
   /**
    * The press came up, with the pointer over `point` on the ground. A tap walks along a path to
    * where it landed, and a steer walks on to where it let go. The ring stays at that destination
    * until the walk ends. A finger's press on a body lifted within `FINGER_HOLD_MS` presses it, and
-   * one rested that long only selects it, though no frame has run since. One on a door presses it
-   * however long it rested.
+   * one rested that long only selects it, though no frame has run since. One on a drop, a fixture, a
+   * seat, or a door presses it however long it rested.
    */
   release(point: Point | undefined): void {
     const hold = this.hold;
     if (hold === undefined) return;
     this.hold = undefined;
-    if (hold.on?.kind === 'entity') {
-      if (this.now() - hold.startedAtMs >= FINGER_HOLD_MS) this.selectEntity(hold.on.entityId);
-      else this.pressEntity(hold.on.entityId);
+    // A finger's press takes over the player's movement as it resolves, so a pinch's leaves it as it is.
+    this.takeMovement('press');
+    const on = hold.on;
+    if (on?.kind === 'entity') {
+      if (this.now() - hold.startedAtMs >= FINGER_HOLD_MS) this.selectEntity(on.entityId);
+      else this.pressEntity(on.entityId);
       return;
     }
-    if (hold.on?.kind === 'door') {
-      this.pressDoor(hold.on.sector, hold.on.doorId);
+    if (on !== undefined) {
+      // It gives up the place to sit asked for as a mouse's press does, even where what it rested on is gone by the lift.
+      this.seatInFlight = undefined;
+      this.pressOn(on);
       return;
     }
+    this.takeOverWalk(hold);
     const destination = !this.acting ? undefined : hold.steering ? (point ?? hold.point) : hold.landed;
     if (destination === undefined) {
       this.controller.renderSurface.liftPressMarker();
@@ -1383,47 +1749,279 @@ export class GameplaySession {
     this.controller.renderSurface.liftPressMarker();
   }
 
-  /** Whether a press on the ground is held, steering or about to, rather than a finger resting on a body or a door. */
+  /** Whether a press on the ground is held, steering or about to, rather than a finger resting on anything but the ground. */
   get groundPressHeld(): boolean {
     return this.hold !== undefined && this.hold.on === undefined;
   }
 
   /**
-   * Stops the walk under way where the player stands, a held press's steer and a walk toward a body
-   * included, and answers whether there was one. A leap is an ability's, not a walk, and runs on.
+   * Escape's walk step. Stops the walk under way where the player stands, a held press's steer, a walk
+   * toward a body, and autorun included, and ends Follow and the pickup queue. Answers whether any of
+   * them was under way, a follower standing still included. A leap is an ability's, not a walk, and
+   * runs on.
    */
   stopWalk(): boolean {
+    const following = this.following !== undefined;
+    if (following) this.endFollow('own');
+    const queued = this.pickupQueue.length > 0;
+    this.clearPickupQueue();
+    return this.halt() || following || queued;
+  }
+
+  /** Stops the walk under way where the player stands, as `stopWalk` does, but leaves Follow and the pickup queue, and answers whether there was one. */
+  private halt(): boolean {
     const walk = this.predictor.walk;
     if (walk === undefined || walk.kind === 'leap') return false;
-    this.letGo();
+    this.letGoOfResolved();
     this.approach = undefined;
+    this.haltWalk();
+    return true;
+  }
+
+  /** Stands the player where they are, the walk under way ended and its ring lifted. */
+  private haltWalk(): void {
     this.walkWaitsForChannel = false;
     this.predictor.stop();
     this.liftDestinationMarker();
-    return true;
+  }
+
+  /**
+   * The player takes their movement for `owner`, at the input boundary before the action is done,
+   * whether or not it then walks. Every other owner ends: a held press lets go and a walk toward a body
+   * is dropped, another owner's walk stops (a leap excepted), the pickup queue empties, and Follow ends.
+   * The owner's own state stays, so the pickup key adds to its run and autorun aims again. What was
+   * asked for stays asked for until its answer.
+   */
+  takeMovement(owner: MovementOwner): void {
+    const walkOwner = this.walkOwner;
+    if (owner !== 'press') {
+      this.letGo();
+      this.approach = undefined;
+    }
+    this.takenUpInLeap = undefined;
+    if (walkOwner !== undefined && walkOwner !== owner) this.haltWalk();
+    if (owner !== 'pickup') this.clearPickupQueue();
+    if (owner !== 'follow') this.endFollow('own');
+  }
+
+  /** Whose walk is under way: autorun's, the pickup queue's or Follow's by where it heads, and otherwise a press's; none for no walk or a leap. */
+  private get walkOwner(): MovementOwner | undefined {
+    const walk = this.predictor.walk;
+    if (walk === undefined || walk.kind === 'leap') return undefined;
+    if (walk.kind === 'autorun') return 'autorun';
+    if (walk.kind === 'path' && walk.destination === this.pickupDestination) return 'pickup';
+    if (walk.kind === 'path' && walk.destination === this.followAim) return 'follow';
+    return 'press';
+  }
+
+  /**
+   * Whether autorun, the pickup queue, Follow, or a press held on the ground moves the player, so
+   * nothing else starts a walk. A finger's press still to resolve moves nothing yet, so a pinch leaves
+   * a walk started under it as it is.
+   */
+  private get drivenElsewhere(): boolean {
+    return this.predictor.walk?.kind === 'autorun' || this.pickupQueue.length > 0 || this.following !== undefined || this.hold?.tookOver === true;
+  }
+
+  /**
+   * Autorun: the player walks on along the heading from them toward `aim`, or ahead of their facing
+   * with no aim or one within `AIM_DEADZONE_METERS` of them, until something stops it. A press again aims it again.
+   */
+  startAutorun(aim: Point | undefined): void {
+    const self = this.self;
+    if (self === undefined || !this.acting) return;
+    this.seatInFlight = undefined;
+    this.liftDestinationMarker();
+    this.walkWaitsForChannel = false;
+    this.predictor.autorun(this.aimHeading(self, aim) ?? self.facing);
+  }
+
+  /** Ends autorun where the player stands, while it runs. */
+  endAutorun(): void {
+    if (this.predictor.walk?.kind === 'autorun') this.predictor.stop();
+  }
+
+  /**
+   * Follows the dreamer targeted, while they are in view and the server would take it: the player
+   * acts, their last start is `FOLLOW_COOLDOWN_SECONDS` behind them, and the one targeted
+   * does not follow the player (`followRefusal`). One followed already goes on as it is, and another
+   * followed before ends first.
+   */
+  startFollow(): void {
+    const leader = this.target === undefined ? undefined : this.controller.entities.get(this.target);
+    if (leader === undefined || !this.acting || this.followRefusal() !== undefined) return;
+    if (this.following?.leaderId === leader.id) return;
+    this.endFollow('own');
+    this.send({ tag: 'follow', payload: { on: true, leaderId: leader.id } });
+    this.followReadyAt = this.now() + FOLLOW_COOLDOWN_SECONDS * 1000;
+    this.following = { leaderId: leader.id, leaderName: leader.name, lastHeading: leader.facing, lastPosition: undefined };
+    this.controller.appendChat({ kind: 'following', name: leader.name });
+    this.onStateChanged?.();
+  }
+
+  /** Stops following by the follower's own choice, which is itself their input, so nothing else ends with it. */
+  stopFollowing(): void {
+    this.endFollow('own');
+  }
+
+  get followsLeader(): boolean {
+    return this.following !== undefined;
+  }
+
+  /**
+   * Why the player cannot follow the dreamer targeted now, by the checks the server makes.
+   */
+  private followRefusal(): FollowRefusal | undefined {
+    const leader = this.target === undefined ? undefined : this.controller.entities.get(this.target);
+    if (this.fallen) return 'fallen';
+    if (leader?.kind !== 'peer' || leader.id === this.controller.selfId) return 'target';
+    if (this.followers.has(leader.name)) return 'targetFollows';
+    if (this.now() < this.followReadyAt) return 'cooldown';
+    return undefined;
+  }
+
+  /**
+   * Ends the follow under way, the walk it made stopping where the player stands, and tells the
+   * server. The follower's own input says they stop following, and a lost leader that they lost sight
+   * of. A leader leaving the game in view says so in a line of its own, and a fall says nothing more.
+   */
+  private endFollow(reason: FollowEnd): void {
+    const following = this.following;
+    if (following === undefined) return;
+    if (this.walkOwner === 'follow') this.haltWalk();
+    this.following = undefined;
+    this.followAim = undefined;
+    this.send({ tag: 'follow', payload: { on: false } });
+    switch (reason) {
+      case 'own':
+        this.controller.appendChat({ kind: 'stoppedFollowing', name: following.leaderName });
+        break;
+      case 'lost':
+        this.controller.appendChat({ kind: 'lostSightOf', name: following.leaderName });
+        break;
+      case 'leftGame':
+      case 'fallen':
+        break;
+    }
+    this.onStateChanged?.();
+  }
+
+  /**
+   * Follows the leader after the step just taken. In view, the follower walks to a point
+   * `FOLLOW_GAP_METERS` behind them along the way they last travelled, or the way they face before
+   * they are seen moving in this space, aimed again once that point moves `FOLLOW_REAIM_METERS`, and
+   * stands still once there behind a leader standing. Out of view, the follower takes the leader's door
+   * while it waits, and the leader is lost once `FOLLOW_DOOR_MS` pass without the door taken, once
+   * `FOLLOW_REACQUIRE_MS` pass through it without them in view, or at once otherwise.
+   */
+  private followLeader(): void {
+    const following = this.following;
+    const self = this.self;
+    if (following === undefined || self === undefined) return;
+    const leader = this.controller.entities.get(following.leaderId);
+    if (leader === undefined) {
+      const waitedMs = following.awaitSinceMs === undefined ? Number.POSITIVE_INFINITY : this.now() - following.awaitSinceMs;
+      if (waitedMs >= (following.viaDoor === undefined ? FOLLOW_REACQUIRE_MS : FOLLOW_DOOR_MS)) this.endFollow('lost');
+      else if (following.viaDoor !== undefined && this.walkOwner !== 'follow') this.walkThroughLeadersDoor(following.viaDoor);
+      return;
+    }
+    delete following.viaDoor;
+    delete following.awaitSinceMs;
+    const at = leader.position;
+    const last = following.lastPosition;
+    const moved = last !== undefined && (last.x !== at.x || last.z !== at.z);
+    if (moved) following.lastHeading = headingFromVector(at.x - last.x, at.z - last.z);
+    else if (last === undefined) following.lastHeading = leader.facing;
+    following.lastPosition = { x: at.x, z: at.z };
+    // Under an overlay no walk goes, so the point is walked to afresh once it is gone.
+    if (!this.acting) {
+      this.followAim = undefined;
+      return;
+    }
+    const behind = pointAhead(at, following.lastHeading, -FOLLOW_GAP_METERS);
+    if (distance(self.position, behind) <= FOLLOW_STANDS_WITHIN_METERS) {
+      if (!moved && this.walkOwner === 'follow') this.haltWalk();
+      return;
+    }
+    // The walk to a point that has not moved goes on, and one that ended short of it, in a wall or
+    // under a body, is not searched again. One ended any other way, by a correction, a door, or a leap, walks again.
+    const aimHolds = this.followAim !== undefined && distance(behind, this.followAim) <= FOLLOW_REAIM_METERS;
+    if (aimHolds && (this.walkOwner === 'follow' || this.predictor.walkEnded === 'short')) return;
+    this.walkUnasked(() => {
+      this.followAim = behind;
+      this.walkWaitsForChannel = false;
+      this.predictor.walkTo(behind, { within: FOLLOW_ARRIVAL_METERS, act: standStill, throughDoors: false });
+    });
+  }
+
+  /** Takes the door the leader took, as a press on it does, and keeps the walk there as Follow's own. A leap under way runs on, and the door is taken after it (`walkUnasked`). */
+  private walkThroughLeadersDoor(door: UseDoorMessage): void {
+    this.walkUnasked(() => {
+      this.pressDoor(door.sector, door.doorId);
+      const walk = this.predictor.walk;
+      this.followAim = walk?.kind === 'path' ? walk.destination : undefined;
+    });
+  }
+
+  /**
+   * Another dreamer left the player's view. The leader taking a door is followed through it, the
+   * leader leaving the game ends the follow with only the line that says so, and the leader walking
+   * out of view is lost.
+   */
+  private leaderLeft({ entityId, leftGame, door }: LeaveMessage): void {
+    const following = this.following;
+    if (following?.leaderId !== entityId) return;
+    if (leftGame) this.endFollow('leftGame');
+    else if (door === undefined) this.endFollow('lost');
+    else {
+      following.viaDoor = door;
+      following.awaitSinceMs = this.now();
+      this.followAim = undefined;
+      this.walkThroughLeadersDoor(door);
+    }
   }
 
   /** The pointer was lost, or the world gave up the input: a held press and a steer stop, and a walk along a path goes on. */
   letGo(): void {
-    // A finger resting on a body or a door drops no ring of its own, so the ring of the walk under way stays.
-    if (this.hold !== undefined && this.hold.on === undefined) this.controller.renderSurface.liftPressMarker();
+    // A finger's press still to resolve drops no ring of its own, so the ring of the walk under way stays.
+    if (this.hold?.tookOver === true) this.controller.renderSurface.liftPressMarker();
     this.hold = undefined;
     if (this.predictor.walk?.kind === 'steer') this.predictor.stop();
   }
 
   /**
+   * A held press that has taken over lets go, and a finger's still to resolve is left as it is, so it
+   * acts as it lifts, rests, or slides, whatever moved the player meanwhile.
+   */
+  private letGoOfResolved(): void {
+    if (this.hold?.tookOver === true) this.letGo();
+  }
+
+  /**
    * Stands the player still where they are, for a request the server judges there: every held press
-   * let go, the walk under way stopped, and the report the heartbeat holds back sent.
+   * that has taken over let go, the walk under way stopped, and the report the heartbeat holds back sent.
    */
   private settleMovement(): void {
-    this.letGo();
-    this.stopWalk();
+    this.letGoOfResolved();
+    this.halt();
     this.predictor.flush();
   }
 
   /** Whether the player leaps, an ability's walk that runs on whatever else asks. */
   private get leaping(): boolean {
     return this.predictor.walk?.kind === 'leap';
+  }
+
+  /**
+   * Starts a walk no input of the player's asks for now (the pickup queue moving on, Follow, or the
+   * queue taking up its next nightmare), and answers whether it did. Nothing automatic cuts a leap
+   * short, so while one runs this starts nothing, and the walk's owner starts it again on a tick after
+   * the leap lands.
+   */
+  private walkUnasked(start: () => void): boolean {
+    if (this.leaping) return false;
+    start();
+    return true;
   }
 
   /** How the player's own body stands, as their own posture last said: `undefined` standing with drawn hands. */
@@ -1453,7 +2051,9 @@ export class GameplaySession {
     const walk = this.predictor.walk;
     if (!this.posed || walk === undefined || walk.kind === 'leap' || !this.acting) return;
     if (this.standSentAtMs !== undefined && this.now() - this.standSentAtMs < STAND_RESEND_MS) return;
-    this.sendStand(this.exitToward(walk.kind === 'path' ? walk.destination : walk.toward));
+    const self = this.self;
+    if (self === undefined) return;
+    this.sendStand(this.exitToward(whereWalkHeads(walk, self.position)));
   }
 
   /**
@@ -1496,6 +2096,8 @@ export class GameplaySession {
         if (this.posed) this.sendStand();
         this.face(facing);
       }
+      // The player chose the pose, so a finger still resting lets go as a mouse's held press does, and cannot steer them up out of it.
+      this.letGo();
       this.settleMovement();
       this.poseAsked = { facing, atMs: this.now() };
     }
@@ -1564,11 +2166,17 @@ export class GameplaySession {
 
   /**
    * What each move on the target shows now: why the server would not make it, by the `moveRefusal` rule
-   * it judges with, and its cooldown, judged over one reading of the bodies.
+   * it judges with, and its cooldown, judged over one reading of the bodies, and what Follow shows by
+   * `followRefusal`.
    */
-  moveStates(): Record<MoveKind, MoveSpokeState> {
+  moveStates(): Record<MoveKind, MoveSpokeState> & { follow: MoveSpokeState<FollowRefusal> } {
     const state = this.moveStateNow();
-    return { swap: this.spokeState(state, 'swap'), push: this.spokeState(state, 'push'), drag: this.spokeState(state, 'drag') };
+    return {
+      swap: this.spokeState(state, 'swap'),
+      push: this.spokeState(state, 'push'),
+      drag: this.spokeState(state, 'drag'),
+      follow: { refusal: this.followRefusal(), readyAtMs: this.followReadyAt > this.now() ? this.followReadyAt : undefined },
+    };
   }
 
   private spokeState(state: MoveState | undefined, kind: MoveKind): MoveSpokeState {
@@ -1922,8 +2530,9 @@ export class GameplaySession {
   /** Acts on `entityId` from now on, or on nothing, marks it, and tells the server when that is a change. */
   select(entityId: string | undefined): void {
     if (entityId === this.target) return;
-    // The walk toward a body is for acting on it as the target, so another target ends it.
+    // The walk toward a body is for acting on it as the target, so another target ends it, as it does the walk held back for a leap.
     if (this.approach !== undefined && this.approach.entityId !== entityId) this.endApproach();
+    this.takenUpInLeap = undefined;
     if (this.target !== undefined && this.target !== this.controller.selfId) this.heldEffects.delete(this.target);
     this.targetHealth = undefined;
     this.target = entityId;
@@ -1982,6 +2591,9 @@ export class GameplaySession {
       // Falling switches slot 1 off here as it does on the server, which sends no frame to say so.
       this.engaged = false;
       this.clearQueue();
+      this.clearPickupQueue();
+      this.pickupsAsked.clear();
+      this.endFollow('fallen');
       this.markTarget();
       this.controller.appendChat({ kind: 'fell' });
     } else {
@@ -2013,21 +2625,20 @@ export class GameplaySession {
   /**
    * What the player faces. A body holding a pose other than a sit faces nothing, so it never turns on
    * the spot. While the emote wheel holds the facing, they face that way, and while they wait for a
-   * pose they asked for, the way it was asked at (`poseFacing`). Otherwise they face their target where
-   * it is drawn while the gaze is locked on it, and the cursor on a fine pointer while the facing is
-   * free. Failing those they face nothing, so they face the way they walk and keep their facing while
-   * they stand. A freed finger has no cursor, so it faces the walk. A sitter's facing is their look,
-   * which their head follows and their body turns toward (`turnToLook`).
+   * pose they asked for, the way it was asked at (`poseFacing`). Otherwise, while the gaze is locked,
+   * they face their target where it is drawn: a nightmare always, and another dreamer or an NPC only on
+   * a tick they do not travel. While the facing is free, they face the cursor on a fine pointer.
+   * Failing those they face nothing, so they face the way they walk and keep their facing while they
+   * stand. A freed finger has no cursor, so it faces the walk. A sitter's facing is their look, which
+   * their head follows and their body turns toward (`turnToLook`).
    */
-  private lookAt(): Point | undefined {
+  private lookAt(travelling: boolean): Point | undefined {
     if (this.posed && !looksAround(this.ownPosture?.pose)) return undefined;
     const self = this.self;
     const held = this.heldFacing ?? this.poseFacing;
-    if (held !== undefined && self !== undefined) {
-      const radians = headingRadians(held);
-      return { x: self.position.x + Math.sin(radians), z: self.position.z + Math.cos(radians) };
-    }
-    if (this.gazeLocked) return this.target === undefined ? undefined : this.controller.entities.get(this.target)?.position;
+    if (held !== undefined && self !== undefined) return pointAhead(self.position, held, 1);
+    const gaze = this.gazeTarget;
+    if (gaze !== undefined && (gaze.kind === 'monster' || !travelling)) return gaze.position;
     return this.facesCursor ? this.cursorFacing : undefined;
   }
 
@@ -2101,8 +2712,8 @@ export class GameplaySession {
    * passes a `.length <= 256` check and is then refused. An unknown command sends nothing and is answered in chat.
    *
    * An emote command emotes, and a move command moves the dreamer targeted, though `/drag` lets go
-   * instead while the player drags a body. `/stand` stands the player up, and `/emotes` lists the
-   * emotes in chat.
+   * instead while the player drags a body. `/follow` follows the dreamer targeted, or stops following
+   * while the player follows someone. `/stand` stands the player up, and `/emotes` lists the emotes in chat.
    *
    * A line past `SPEECH_PACE` is not sent either, an emote's included: chat says
    * the player speaks too fast, and `false` tells the field to keep the line. Every other line is
@@ -2122,13 +2733,26 @@ export class GameplaySession {
       return true;
     }
     if ('stand' in input) {
+      this.takeMovement('press');
       this.standUp();
       return true;
     }
-    if ('emote' in input) return this.emote(input.emote);
+    if ('emote' in input) {
+      this.takeMovement('press');
+      return this.emote(input.emote);
+    }
     if ('move' in input) {
+      this.takeMovement('press');
       if (input.move === 'drag' && this.holding) this.releaseHold();
       else this.moveOn(input.move);
+      return true;
+    }
+    if ('follow' in input) {
+      if (this.following !== undefined) this.stopFollowing();
+      else {
+        this.takeMovement('follow');
+        this.startFollow();
+      }
       return true;
     }
     if (!this.speechPace.spend(this.now())) {
@@ -2300,11 +2924,14 @@ export class GameplaySession {
       case 'correction':
         this.predictor.correct(message.payload);
         return;
-      case 'doorRefused':
+      case 'doorRefused': {
         this.predictor.releaseDoor(false);
         this.explainRefusedDoor(message.payload);
         this.onInterfaceSound?.('ui-error');
+        const door = this.following?.viaDoor;
+        if (door?.sector === message.payload.sector && door.doorId === message.payload.doorId) this.endFollow('lost');
         return;
+      }
       case 'serverSay':
         this.handleServerSay(message.payload);
         return;
@@ -2352,6 +2979,7 @@ export class GameplaySession {
       case 'lootGone':
         this.loot.delete(message.payload.lootId);
         this.controller.renderSurface.removeLoot(message.payload.lootId, message.payload.taken === true);
+        this.forgetPickup(message.payload.lootId);
         return;
       case 'lucidity':
         if (this.seen.lucidity) this.announceLucidity(this.lucidity, message.payload);
@@ -2421,6 +3049,17 @@ export class GameplaySession {
       case 'held':
         this.handleHeld(message.payload);
         return;
+      case 'followed': {
+        const { name, on } = message.payload;
+        if (on) this.followers.add(name);
+        else this.followers.delete(name);
+        this.controller.appendChat({ kind: on ? 'followsYou' : 'stoppedFollowingYou', name });
+        // Two dreamers who chose to follow each other within one round trip: the server took the other's
+        // start and refused this one's silently, so this one ends rather than chasing its follower.
+        if (on && this.following?.leaderName === name) this.endFollow('own');
+        this.onStateChanged?.();
+        return;
+      }
       case 'placed':
         this.handlePlaced(message.payload);
         return;
@@ -2459,6 +3098,9 @@ export class GameplaySession {
       case 'cooldowns':
         this.cooldowns = this.cooldownsFrom(message.payload);
         this.moveReadyAt = movesReadyAt(message.payload.moves, this.now());
+        // The join's frame gives the follow's cooldown, and within a space the start the player sent keeps its own.
+        if (!this.seen.cooldowns) this.followReadyAt = this.now() + (message.payload.moves?.followSeconds ?? 0) * 1000;
+        this.seen.cooldowns = true;
         this.awaitingUseUntilMs = 0;
         this.awaitingChannelUntilMs = 0;
         this.onStateChanged?.();
@@ -2877,6 +3519,21 @@ function moveRequest(kind: MoveKind, targetId: string): SomnioMessage {
       return { tag: 'drag', payload: { on: true, targetId } };
   }
 }
+
+/** Where a walk from `from` heads: a path's destination, a steer's point, or a step along autorun's heading. A leap is no walk a posed body stands up for. */
+function whereWalkHeads(walk: Exclude<Readonly<Walk>, { kind: 'leap' }>, from: Point): Point {
+  switch (walk.kind) {
+    case 'path':
+      return walk.destination;
+    case 'steer':
+      return walk.toward;
+    case 'autorun':
+      return pointAhead(from, walk.heading, 1);
+  }
+}
+
+/** What the walk Follow makes does on arriving behind the leader: it only ends there. */
+function standStill(): void {}
 
 /** Whether a place another body just took is the place the player is on their way to sit on, or one their walk to it passes. */
 function blocksPendingSeat(taken: SeatRef, pending: PendingSeat): boolean {

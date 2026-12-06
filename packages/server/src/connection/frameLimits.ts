@@ -48,7 +48,9 @@ export const FRAME_BUDGETS: Budgets<FrameKind> = { limits: FRAME_LIMITS, keyFiel
  * cooldown paces `useAbility`, an NPC's reading time and its skip floor `interact`, the swing and touch timers
  * `engage`, having to fall first `wake`, and a quest turned in only once the gift a trial's
  * `turnInQuest` hands. The budgeted `shareQuest` paces `answerQuestOffer`, since each answer
- * settles one offer a share made. A `posture` that `engage`, `interact`, or `useAbility` sends by
+ * settles one offer a share made. The follow cooldown paces a `follow` that starts. One that stops
+ * tells the leader only of a follow a start recorded, so it needs no budget of its own, and none
+ * ever drops the stop a leader is owed. A `posture` that `engage`, `interact`, or `useAbility` sends by
  * standing the dreamer up or drawing their hands is paced by the budgeted frame that posed them or
  * sheathed their hands.
  */
@@ -68,6 +70,7 @@ export const FRAME_KINDS: Record<ClientToServerTag, FrameKind | undefined> = {
   swap: 'posture',
   push: 'posture',
   drag: 'posture',
+  follow: undefined,
   equip: 'items',
   unequip: 'items',
   moveItem: 'items',

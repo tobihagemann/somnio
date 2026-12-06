@@ -66,6 +66,11 @@ export type ChatLine =
   | { kind: 'raiseBrokenOther'; targetName: string }
   | { kind: 'movedYou'; name: string; move: ForcedMove }
   | { kind: 'heldYou'; name: string }
+  | { kind: 'following'; name: string }
+  | { kind: 'stoppedFollowing'; name: string }
+  | { kind: 'lostSightOf'; name: string }
+  | { kind: 'followsYou'; name: string }
+  | { kind: 'stoppedFollowingYou'; name: string }
   | { kind: 'wokeWeakened' }
   | { kind: 'doorOpensAtNight' }
   | { kind: 'credentialSaveFailed' }
@@ -141,6 +146,11 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
     case 'raiseBrokenOther':
     case 'movedYou':
     case 'heldYou':
+    case 'following':
+    case 'stoppedFollowing':
+    case 'lostSightOf':
+    case 'followsYou':
+    case 'stoppedFollowingYou':
     case 'wokeWeakened':
     case 'doorOpensAtNight':
     case 'loggedOutOtherBrowsers':

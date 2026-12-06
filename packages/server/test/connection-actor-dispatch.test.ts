@@ -52,6 +52,7 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'pre-login swap', message: { tag: 'swap', payload: { targetId: 'peer' } }, state: 'awaitingLogin' },
   { label: 'pre-login push', message: { tag: 'push', payload: { targetId: 'peer' } }, state: 'awaitingLogin' },
   { label: 'pre-login drag', message: { tag: 'drag', payload: { on: true, targetId: 'peer' } }, state: 'awaitingLogin' },
+  { label: 'pre-login follow', message: { tag: 'follow', payload: { on: true, leaderId: 'peer' } }, state: 'awaitingLogin' },
   { label: 'pre-login equip', message: { tag: 'equip', payload: { itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login unequip', message: { tag: 'unequip', payload: { slot: 'mainHand' } }, state: 'awaitingLogin' },
   { label: 'pre-login moveItem', message: { tag: 'moveItem', payload: { itemId: CUDGEL.id, place: 5 } }, state: 'awaitingLogin' },
@@ -121,6 +122,7 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'post-attach held', message: { tag: 'held', payload: { targetId: 'player' } }, state: 'attached' },
   { label: 'pre-login placed', message: { tag: 'placed', payload: { x: 10, z: 21, facing: 0, placementRevision: 1 } }, state: 'awaitingLogin' },
   { label: 'post-attach placed', message: { tag: 'placed', payload: { x: 10, z: 21, facing: 0, placementRevision: 1 } }, state: 'attached' },
+  { label: 'post-attach followed', message: { tag: 'followed', payload: { name: 'peer', on: true } }, state: 'attached' },
   {
     label: 'post-attach questOffer',
     message: { tag: 'questOffer', payload: { offerId: 1, fromName: 'peer', questId: 'restless-graves' } },
@@ -192,6 +194,7 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'choosing swap', message: { tag: 'swap', payload: { targetId: 'peer' } }, state: 'authenticated' },
   { label: 'choosing push', message: { tag: 'push', payload: { targetId: 'peer' } }, state: 'authenticated' },
   { label: 'choosing drag', message: { tag: 'drag', payload: { on: false } }, state: 'authenticated' },
+  { label: 'choosing follow', message: { tag: 'follow', payload: { on: false } }, state: 'authenticated' },
   { label: 'choosing target', message: { tag: 'target', payload: {} }, state: 'authenticated' },
   { label: 'choosing engage', message: { tag: 'engage', payload: { on: true } }, state: 'authenticated' },
   { label: 'choosing useAbility', message: { tag: 'useAbility', payload: { abilityId: 'brace' } }, state: 'authenticated' },

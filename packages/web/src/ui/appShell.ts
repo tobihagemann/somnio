@@ -1,5 +1,5 @@
 import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, isMoveKind, sunIsUp } from '@somnio/core';
-import type { Point } from '@somnio/core';
+import type { AbilityId, Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import type { CharacterRequest, OverlayKind } from '@/client';
 import { assertNever } from '@somnio/protocol';
@@ -29,7 +29,7 @@ import { SensedMarkers } from './sensedMarkers';
 import { FrameStats } from './frameStats';
 import type { FramePart } from './frameStats';
 import { GameHUD, WINDOW_KEYS } from './hud';
-import { GAZE_LOCK_KEY, RUN_KEY } from './belt';
+import { AUTORUN_KEY, CHAIN_TARGET_KEY, GAZE_LOCK_KEY, PICKUP_KEY, RUN_KEY } from './belt';
 import { EMOTE_WHEEL_KEY, EmoteWheel, SHEATHE_KEYS, SIT_KEY, emoteChoices } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
 import type { HUDClock, HUDWindowId } from './hud';
@@ -46,6 +46,11 @@ import { element, prefersReducedMotion, setHidden } from './dom';
  */
 function plainKey(event: KeyboardEvent): string | undefined {
   return event.metaKey || event.ctrlKey || event.altKey ? undefined : event.key.toLowerCase();
+}
+
+/** Whether a key goes to a control that takes keys itself, as a focused button, a field, or an item row does. */
+function onControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('button, input, select, textarea, [tabindex]') !== null;
 }
 
 /** Mutes and unmutes the sound wherever the world or the Options overlay has the keyboard. */
@@ -328,8 +333,10 @@ export class AppShell {
         onRefused: () => this.sound.play('ui-error'),
         onToggleRun: () => this.session.toggleRun(),
         onToggleGazeLock: () => this.session.toggleGazeLock(),
-        onToggleEngage: () => this.session.toggleEngage(),
-        onUseAbility: (abilityId) => this.session.useAbility(abilityId),
+        onNextTarget: () => this.session.cycleTarget(1, undefined, (entityId) => this.onScreen(entityId)),
+        onPickUp: () => this.queuePickup(),
+        onToggleEngage: () => this.toggleEngage(),
+        onUseAbility: (abilityId) => this.useAbility(abilityId),
         onPressPlayer: (name) => this.session.pressPlayerName(name),
         onPressOwnFrame: () => this.session.pressOwnFrame(),
         onClearTarget: () => this.session.clearTarget(),
@@ -452,8 +459,13 @@ export class AppShell {
     this.controller.onSessionIdentityEnded = () => this.overlays.clearCredentialForms();
     this.controller.onOverlayChanged = (overlay) => {
       // The gate reads `presentedOverlay`, so a held press has to go the moment an overlay appears —
-      // otherwise a press held when the menu opens resumes steering when it closes.
-      if (overlay !== undefined) this.session.letGo();
+      // otherwise a press held when the menu opens resumes steering when it closes. Autorun and the
+      // pickup queue end with it, so neither walks on once it closes.
+      if (overlay !== undefined) {
+        this.session.letGo();
+        this.session.endAutorun();
+        this.session.clearPickupQueue();
+      }
       this.render();
     };
     this.session.onStateChanged = () => this.render();
@@ -541,11 +553,18 @@ export class AppShell {
         this.toggleMute();
         return;
       }
+      // Tab cycles the nightmares on screen while the world has the keys, so the focus never walks from
+      // the world into the HUD, a held Tab's repeats included. From a focused control it moves the focus.
+      if (plainKey(event) === 'tab') {
+        if (!this.worldHasKeys || onControl(event.target)) return;
+        event.preventDefault();
+        if (!event.repeat) this.session.cycleTarget(event.shiftKey ? -1 : 1, this.cursorGround, (entityId) => this.onScreen(entityId));
+        return;
+      }
       if (event.repeat || !this.worldHasKeys) return;
       // Enter opens the chat, unless a control has the keyboard and takes Enter itself, as a focused button or an item row does.
       if (event.key === 'Enter') {
-        const onControl = event.target instanceof Element && event.target.closest('button, input, select, textarea, [tabindex]') !== null;
-        if (onControl || !this.controller.inWorld) return;
+        if (onControl(event.target) || !this.controller.inWorld) return;
         event.preventDefault();
         this.hud.openChat();
         return;
@@ -553,12 +572,22 @@ export class AppShell {
       const key = plainKey(event);
       if (key === undefined) return;
       const windowId = windowOnKey(key);
-      if (event.code === 'Digit1') this.session.toggleEngage();
+      if (event.code === 'Digit1') this.toggleEngage();
       else if (key === GAZE_LOCK_KEY) this.session.toggleGazeLock();
       else if (key === RUN_KEY) this.session.toggleRun();
-      else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
-      else if (key === SIT_KEY) this.session.sitOrStand();
-      else if (SHEATHE_KEYS.includes(key)) this.session.toggleSheathe();
+      else if (key === PICKUP_KEY) this.queuePickup();
+      else if (key === AUTORUN_KEY) {
+        this.session.takeMovement('autorun');
+        this.session.startAutorun(this.cursorGround);
+      } else if (key === CHAIN_TARGET_KEY) {
+        // With no target, Q presses the nightmare as a left press does, so it takes the player's movement as one.
+        if (this.session.target === undefined) this.session.takeMovement('press');
+        this.session.chainTarget(this.cursorGround, (entityId) => this.onScreen(entityId));
+      } else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
+      else if (key === SIT_KEY) {
+        this.session.takeMovement('press');
+        this.session.sitOrStand();
+      } else if (SHEATHE_KEYS.includes(key)) this.session.toggleSheathe();
       else if (windowId !== undefined) this.hud.toggleWindow(windowId);
       else this.useAbilityOnKey(event.code);
     });
@@ -579,6 +608,7 @@ export class AppShell {
         this.closeEmoteWheel(false);
         this.forgetDownPointers();
         this.session.handleVisibilityLoss();
+        this.session.endAutorun();
         this.startHiddenTicks();
         this.hideSound();
       } else {
@@ -693,31 +723,29 @@ export class AppShell {
     // A press with no move before it still records where it lands, which a freed facing on a mouse turns to.
     this.faceCursorUnder(event);
     const target = this.pressTargetUnder(event);
+    // A finger's or a pen's press takes over the player's movement and acts only as it resolves, so a
+    // slide steers instead, and one a second finger turns into a pinch leaves everything as it is.
+    const resolvesLater = event.pointerType === 'touch' || event.pointerType === 'pen';
+    if (target !== undefined && !resolvesLater) this.session.takeMovement('press');
     switch (target?.kind) {
       case undefined:
         return;
-      case 'loot':
-        this.session.pressLoot(target.lootId);
-        return;
       case 'entity':
         // A finger or a pen has no right press, so it selects by resting on the body instead.
-        if (event.pointerType === 'touch' || event.pointerType === 'pen') this.session.holdEntity(target.entityId, performance.now());
+        if (resolvesLater) this.session.holdEntity(target.entityId, performance.now());
         else if (event.shiftKey && this.controller.entities.get(target.entityId)?.kind === 'monster') this.session.queueEntity(target.entityId);
         else this.session.pressEntity(target.entityId);
         return;
+      case 'loot':
       case 'fixture':
-        this.session.pressFixture(target.carrierId);
-        return;
       case 'seat':
-        this.session.pressSeat(target.seat);
-        return;
       case 'door':
-        // A finger or a pen takes the door as it lifts, so a slide steers and a second finger pinches instead.
-        if (event.pointerType === 'touch' || event.pointerType === 'pen') this.session.holdDoor(target.sector, target.doorId, performance.now());
-        else this.session.pressDoor(target.sector, target.doorId);
+        if (resolvesLater) this.session.holdPress(target, performance.now());
+        else this.session.pressOn(target);
         return;
       case 'ground':
-        this.session.pressGround(target.point, performance.now());
+        if (resolvesLater) this.session.holdGround(target.point, performance.now());
+        else this.session.pressGround(target.point, performance.now());
         return;
     }
   }
@@ -812,6 +840,13 @@ export class AppShell {
     return this.pagePointAt(this.scene?._viewportPointOfGround(position));
   }
 
+  /** Whether an entity's body is drawn on the canvas. */
+  private onScreen(entityId: string): boolean {
+    const point = this.pagePointOf(entityId);
+    const rect = this.canvas.getBoundingClientRect();
+    return point !== undefined && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+  }
+
   /** A point in normalized device coordinates, on the page in CSS pixels. */
   private pagePointAt(point: { x: number; y: number } | undefined): { x: number; y: number } | undefined {
     if (point === undefined) return undefined;
@@ -859,6 +894,11 @@ export class AppShell {
   private pressTargetUnder(pointer: PagePoint): PressTarget | undefined {
     const point = this.viewportPointOf(pointer);
     return point === undefined ? undefined : this.scene?.pressTargetAt(point.x, point.y);
+  }
+
+  /** The ground drawn under the cursor's last place over the play field, if any. */
+  private get cursorGround(): Point | undefined {
+    return this.cursorPoint === undefined ? undefined : this.groundUnder(this.cursorPoint);
   }
 
   /** The ground drawn under the pointer, if any. */
@@ -1304,7 +1344,9 @@ export class AppShell {
     return emoteChoices(this.session.ownPosture, {
       targetName: target?.kind === 'peer' ? target.name : undefined,
       holding: this.session.holding,
+      following: this.session.followsLeader,
       state: (kind) => states[kind],
+      follow: states.follow,
       nowMs: performance.now(),
     });
   }
@@ -1320,10 +1362,23 @@ export class AppShell {
     this.session.holdFacing(false);
   }
 
-  /** Does what a choice on the wheel or in a finger's Emotes window names. */
+  /**
+   * Does what a choice on the wheel or in a finger's Emotes window names. Every choice but Sheathe,
+   * Draw, and Stop following takes over the player's movement, Follow for itself. Stop following is
+   * itself the follower's input.
+   */
   private chooseEmote(choice: EmoteChoice): void {
+    if (choice === 'sheathe' || choice === 'draw') {
+      this.session.toggleSheathe();
+      return;
+    }
+    if (choice === 'stopFollowing') {
+      this.session.stopFollowing();
+      return;
+    }
+    this.session.takeMovement(choice === 'follow' ? 'follow' : 'press');
     if (choice === 'stand') this.session.standUp();
-    else if (choice === 'sheathe' || choice === 'draw') this.session.toggleSheathe();
+    else if (choice === 'follow') this.session.startFollow();
     else if (isMoveKind(choice)) this.session.moveOn(choice);
     else if (choice === 'letGo') this.session.releaseHold();
     else this.session.emote(choice);
@@ -1333,7 +1388,25 @@ export class AppShell {
   private useAbilityOnKey(code: string): void {
     const key = /^Digit([2-6])$/.exec(code)?.[1];
     const abilityId = key === undefined ? undefined : this.session.abilities[Number(key) - 2];
-    if (abilityId !== undefined) this.session.useAbility(abilityId);
+    if (abilityId !== undefined) this.useAbility(abilityId);
+  }
+
+  /** Slot 1's button or the 1 key, which take over the player's movement first. */
+  private toggleEngage(): void {
+    this.session.takeMovement('press');
+    this.session.toggleEngage();
+  }
+
+  /** An ability's slot or key, which take over the player's movement first. */
+  private useAbility(abilityId: AbilityId): void {
+    this.session.takeMovement('press');
+    this.session.useAbility(abilityId);
+  }
+
+  /** G or the pickup orb, which take over the player's movement for the pickup queue first. */
+  private queuePickup(): void {
+    this.session.takeMovement('pickup');
+    this.session.queuePickup();
   }
 
   /**

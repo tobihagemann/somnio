@@ -64,6 +64,8 @@ function recording() {
     onRefused: record('onRefused'),
     onToggleRun: record('onToggleRun'),
     onToggleGazeLock: record('onToggleGazeLock'),
+    onNextTarget: record('onNextTarget'),
+    onPickUp: record('onPickUp'),
     onToggleEngage: record('onToggleEngage'),
     onUseAbility: record('onUseAbility'),
     onPressPlayer: record('onPressPlayer'),
@@ -2404,8 +2406,8 @@ describe("a finger's HUD", () => {
     expect(hud.root.style.getPropertyValue('--hud-scale')).toBe('');
   });
 
-  it('puts slot 1 under the right thumb, slots 2 to 6 on an arc round it, Run at its end, and the gaze lock beyond Run', () => {
-    const { hud, $ } = makeHUD(true);
+  it('puts slot 1 under the right thumb, slots 2 to 6 on an arc round it, Run at its end, the gaze lock beyond Run, and the next target and the pickup over the lock and Run', () => {
+    const { hud, $, button, named } = makeHUD(true);
     const thumb = $('.hud-thumb');
     const orbs = [...thumb.children] as HTMLElement[];
     expect(orbs.map((orb) => orb.className)).toEqual([
@@ -2413,6 +2415,8 @@ describe("a finger's HUD", () => {
       ...Array(5).fill('hud-orb hud-orb--empty'),
       'hud-orb hud-orb--run',
       'hud-orb hud-orb--lock',
+      'hud-orb hud-orb--next-target',
+      'hud-orb hud-orb--pickup',
     ]);
     expect(orbs.slice(1, 6).map((orb) => orb.textContent)).toEqual(['2', '3', '4', '5', '6']);
     // Each orb on the arc lies the arc's radius from slot 1.
@@ -2423,9 +2427,27 @@ describe("a finger's HUD", () => {
     // The lock stands beyond Run from slot 1, and among what covers the play field.
     expect(at(orbs[7]!).x).toBeLessThan(at(orbs[6]!).x);
     expect(hud.occluders).toContain(orbs[7]);
+    // The next target stands straight over the lock and the pickup over Run, each a 52 px orb and the arc's gap higher, clear of the arc.
+    const arcGap = Math.hypot(at(orbs[2]!).x - at(orbs[1]!).x, at(orbs[2]!).y - at(orbs[1]!).y) - 48;
+    for (const [over, under] of [
+      [orbs[8]!, orbs[7]!],
+      [orbs[9]!, orbs[6]!],
+    ] as const) {
+      expect([at(over).x, at(under).y - at(over).y]).toEqual([at(under).x, expect.closeTo(52 + arcGap, 0)]);
+      for (const slot of orbs.slice(1, 6)) expect(Math.hypot(at(over).x - at(slot).x, at(over).y - at(slot).y)).toBeGreaterThan(52 / 2 + 48 / 2);
+      expect(hud.occluders).toContain(over);
+    }
+    button('Next target').click();
+    button('Pick up').click();
+    expect([named('onNextTarget'), named('onPickUp')]).toEqual([[[]], [[]]]);
     hud.renderSlotOne(false, 'mend', false, undefined);
     expect(orbs[0]!.getAttribute('aria-label')).toBe('Mend');
     expect(hud.root.querySelector('.hud-menu')).toBeNull();
+  });
+
+  it('shows a mouse no next-target or pickup orb, since Tab and G serve it', () => {
+    const { hud } = makeHUD();
+    expect(hud.root.querySelector('.hud-orb--next-target, .hud-orb--pickup')).toBeNull();
   });
 
   it("puts an ability's round button at its slot's place on the arc, among what covers the play field", () => {
@@ -2475,7 +2497,14 @@ describe("a finger's HUD", () => {
 
   /** The Emotes window's places for a body that stands as `posture` says, with no other dreamer targeted. */
   const ownPlaces = (posture: Posture | undefined): ReturnType<typeof emoteChoices> =>
-    emoteChoices(posture, { targetName: undefined, holding: false, state: () => ({ refusal: 'target', readyAtMs: undefined }), nowMs: 0 });
+    emoteChoices(posture, {
+      targetName: undefined,
+      holding: false,
+      following: false,
+      state: () => ({ refusal: 'target', readyAtMs: undefined }),
+      follow: { refusal: 'target', readyAtMs: undefined },
+      nowMs: 0,
+    });
 
   it('offers the emotes in a window of two columns that follows how the body stands, and keeps it open on a tap', () => {
     const { hud, $, button, named } = makeHUD(true);
@@ -2484,7 +2513,7 @@ describe("a finger's HUD", () => {
     const window = $('.hud-window--emotes');
     const choices = (): string[] => [...window.querySelectorAll('.hud-emote')].map((node) => node.textContent ?? '');
     expect([window.classList.contains('hidden'), window.getAttribute('aria-label')]).toEqual([false, 'Emotes']);
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
     expect(hud.occluders).toContain(window);
 
     const shown = [...window.querySelectorAll('.hud-emote')];
@@ -2495,11 +2524,11 @@ describe("a finger's HUD", () => {
 
     // Each tile keeps its place: Stand up takes the pose held's, and Sheathe turns to Draw.
     hud.renderEmotes(ownPlaces({ pose: 'lying', sheathed: true }));
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Stand up', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag']);
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Stand up', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
     expect(window.querySelector('.hud-emote--stand')?.textContent).toBe('Stand up');
     // A seat is no pose an emote takes, so Stand up takes Sit's place.
     hud.renderEmotes(ownPlaces({ pose: 'seated', seat: { sector: 'Inn', placementId: 'chair-1', place: 0 } }));
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
+    expect(choices()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
 
     button('Close Emotes').click();
     expect(hud.isWindowOpen('emotes')).toBe(false);

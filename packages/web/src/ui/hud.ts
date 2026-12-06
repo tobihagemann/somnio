@@ -11,7 +11,19 @@ import { QUEST_MARKER_GOLD, QUEST_MARKER_GRAY } from '@/scene/questMarkers';
 import { cssColor } from '@/scene/overlayArt';
 import { ROPE_COLOR } from '@/scene/ropes';
 import type { PageRect, PortraitSlot } from '@/scene/portraits';
-import { AbilitySlot, BalanceMeter, GazeLockButton, PoolGlobe, SlotOneButton, emptySlot, runButton, showStudyLine, studyLine } from './belt';
+import {
+  AbilitySlot,
+  BalanceMeter,
+  GazeLockButton,
+  PoolGlobe,
+  SlotOneButton,
+  emptySlot,
+  nextTargetButton,
+  pickupButton,
+  runButton,
+  showStudyLine,
+  studyLine,
+} from './belt';
 import { ChatPane } from './chatPane';
 import { EmoteGrid } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
@@ -60,6 +72,10 @@ export interface HUDCallbacks {
   onRefused: () => void;
   onToggleRun: () => void;
   onToggleGazeLock: () => void;
+  /** A tap on a finger's next-target orb. */
+  onNextTarget: () => void;
+  /** A tap on a finger's pickup orb. */
+  onPickUp: () => void;
   onToggleEngage: () => void;
   onUseAbility: (abilityId: AbilityId) => void;
   /** A press on a dreamer's name in the Players window. */
@@ -119,7 +135,9 @@ export interface HUDClock {
 
 /**
  * The thumb's corner box, in px, and where a finger's slots lie in it: slot 1, then 2 to 6 on an arc
- * round it, Run at the arc's end, and the gaze lock beyond Run, a little higher.
+ * round it, Run at the arc's end, and the gaze lock beyond Run, a little higher. The next-target orb
+ * stands over the lock and the pickup orb over Run, each higher by one 52 px orb (`hud.css`) and
+ * about the arc's 9 px gap.
  */
 const THUMB = {
   width: 388,
@@ -127,6 +145,8 @@ const THUMB = {
   act: { x: 350, y: 192 },
   run: { x: 146, y: 204 },
   lock: { x: 58, y: 178 },
+  nextTarget: { x: 58, y: 117 },
+  pickup: { x: 146, y: 143 },
   radius: 145,
   firstDegrees: 92,
   stepDegrees: 22.5,
@@ -375,6 +395,8 @@ export class GameHUD {
         }),
       );
       this.sheetToggle.setAttribute('aria-expanded', 'false');
+      const nextTarget = nextTargetButton(() => callbacks.onNextTarget());
+      const pickup = pickupButton(() => callbacks.onPickUp());
       const strip = element('div', {
         className: 'hud-strip',
         children: [this.ownFrame.root, this.targetFrame.root, element('span', { className: 'hud-strip__spacer' }), this.clock, this.sheetToggle],
@@ -386,6 +408,8 @@ export class GameHUD {
           ...this.emptySlots.map((slot, index) => placeOnArc(slot, index)),
           placeOnThumb(this.run, THUMB.run),
           placeOnThumb(this.gazeLock.root, THUMB.lock),
+          placeOnThumb(nextTarget, THUMB.nextTarget),
+          placeOnThumb(pickup, THUMB.pickup),
         ],
       });
       layout = [strip, this.sheet, this.tracker.root, this.balance.root, thumb, this.chat.root];
@@ -400,6 +424,8 @@ export class GameHUD {
         this.slotOne.root,
         this.run,
         this.gazeLock.root,
+        nextTarget,
+        pickup,
       ];
       this.trackHover(strip, thumb, this.sheet, this.tracker.root, this.balance.root);
     } else {

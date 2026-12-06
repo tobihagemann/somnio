@@ -4,7 +4,7 @@ import type { LucidityMessage } from '@somnio/protocol';
 import { wholeSecondsLeft } from '@/client';
 import type { AbilitySlotState, CooldownSpan } from '@/client';
 import { abilityName, currentLocale, t } from '@/i18n';
-import { SVG_NAMESPACE, element, setHidden } from './dom';
+import { SVG_NAMESPACE, element, iconButton, setHidden } from './dom';
 import { ABILITY_GLYPHS, HUD_ICONS, glyph, showGlyph } from './hudIcons';
 import { setTip } from './hudTooltip';
 import type { Tip } from './hudTooltip';
@@ -218,6 +218,15 @@ export const GAZE_LOCK_KEY = 'f';
 /** The key that turns Run on and off. */
 export const RUN_KEY = 'r';
 
+/** The key that gathers the player's own drops nearby, one more each press. */
+export const PICKUP_KEY = 'g';
+
+/** The key that walks the player on toward where the mouse points, without a press held. */
+export const AUTORUN_KEY = 't';
+
+/** The key that lines up behind the target the next nightmare toward where the mouse points, or presses it with no target. */
+export const CHAIN_TARGET_KEY = 'q';
+
 /**
  * The facing lock's toggle, drawn as the target's ring and lit as its reticle while the facing is held.
  * It is never disabled, since what it holds decides how the next target is faced. It stays one element,
@@ -265,6 +274,16 @@ export function runButton(onPress: () => void, orb: boolean): HTMLButtonElement 
       );
   node.addEventListener('click', onPress);
   return node;
+}
+
+/** A finger's orb that targets the next nightmare on screen, as Tab does on a keyboard. */
+export function nextTargetButton(onPress: () => void): HTMLButtonElement {
+  return setTip(iconButton(t('Next target'), glyph(HUD_ICONS.nextTarget), onPress, { className: 'hud-orb hud-orb--next-target' }));
+}
+
+/** A finger's orb that gathers the player's own drops nearby, one more each press, as `PICKUP_KEY` does on a keyboard. */
+export function pickupButton(onPress: () => void): HTMLButtonElement {
+  return setTip(iconButton(t('Pick up'), glyph(HUD_ICONS.pickup), onPress, { className: 'hud-orb hud-orb--pickup' }));
 }
 
 /** A number of seconds or meters as the player's language writes it, to two places at most. */

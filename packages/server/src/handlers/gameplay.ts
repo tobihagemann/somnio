@@ -11,6 +11,7 @@ import type {
   EmoteMessage,
   EngageMessage,
   EquipMessage,
+  FollowMessage,
   ForcedMoveMessage,
   InteractMessage,
   MoveItemMessage,
@@ -91,6 +92,46 @@ export function handleDrag(message: DragMessage, entityId: string, spaceId: stri
   dependencies.worldRouter.space(spaceId)?.handleDrag(message.on, message.targetId, entityId);
 }
 
+/**
+ * Starts or stops following. A start the space accepts ends any follow of another leader and tells
+ * the new leader. A start for the leader already followed in the same session of theirs, for a
+ * leader who follows this session of the sender's, or for one with no session in the world, changes
+ * nothing. The follow lives on the connection, so a door keeps it.
+ */
+export function handleFollow(
+  message: FollowMessage,
+  entityId: string,
+  spaceId: string,
+  connection: ConnectionActor,
+  dependencies: ConnectionDependencies,
+): void {
+  const leaderId = message.leaderId;
+  if (!message.on || leaderId === undefined) {
+    stopFollowing(connection, dependencies);
+    return;
+  }
+  const leader = dependencies.worldRouter.connectionOf(leaderId);
+  if (leader === undefined || connection.following?.leader === leader || leader.following?.leader === connection) return;
+  const name = dependencies.worldRouter.space(spaceId)?.startFollow(entityId, leaderId);
+  if (name === undefined) return;
+  stopFollowing(connection, dependencies);
+  connection.following = { leader, leaderId, name };
+  leader.outbox.sendEncoded({ tag: 'followed', payload: { name, on: true } }, dependencies.logger);
+}
+
+/**
+ * Ends the connection's follow, telling the leader while the session it was started with is still
+ * theirs in the world, so a session the leader came back in never hears of a follow it was not told
+ * of. A connection following no one does nothing.
+ */
+export function stopFollowing(connection: ConnectionActor, dependencies: ConnectionDependencies): void {
+  const following = connection.following;
+  if (following === undefined) return;
+  connection.following = undefined;
+  if (dependencies.worldRouter.connectionOf(following.leaderId) !== following.leader) return;
+  following.leader.outbox.sendEncoded({ tag: 'followed', payload: { name: following.name, on: false } }, dependencies.logger);
+}
+
 export function handleEquip(message: EquipMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
   dependencies.worldRouter.space(spaceId)?.handleEquip(message.itemId, message.slot, entityId);
 }
@@ -169,7 +210,7 @@ export function handleBuyBack(message: BuyBackMessage, entityId: string, spaceId
  * arrives with them, and a failed attach puts them back where they came from. The effects and
  * cooldowns the source hands back go with the player either way. The restoring `enterSpace` is
  * what releases a client waiting on the transfer. If even the restore fails, the loss is reported
- * so the actor closes.
+ * so the actor closes. `door` names the door taken on the `leave` everyone in the source is sent.
  */
 function transferPlayer(
   entityId: string,
@@ -177,11 +218,12 @@ function transferPlayer(
   arrive: (character: Character) => Character,
   connection: ConnectionActor,
   dependencies: ConnectionDependencies,
+  door?: UseDoorMessage,
 ): TransferOutcome | typeof TRANSFER_LOST {
   const logger = dependencies.logger;
   const oldSpace = dependencies.worldRouter.space(spaceId)!;
   const worldSeconds = dependencies.worldClock.currentWorldSeconds();
-  const { checkpoint, transient } = oldSpace.handOver(entityId, false)!;
+  const { checkpoint, transient } = oldSpace.handOver(entityId, false, door)!;
   const moved = arrive(checkpoint.character);
   try {
     dependencies.worldRouter.space(moved.space)!.attach(moved, checkpoint.inventory, connection.outbox, worldSeconds, connection.locale, transient);
@@ -230,29 +272,32 @@ export function handleUseDoor(
   }
   const { spaceId: newSpaceId, resolved: arrival } = counterpartOf(world, source.door);
   const arrive = (character: Character): Character => ({ ...character, space: newSpaceId, position: arrival.arrival, facing: arrival.facing });
+  const door = { sector: message.sector, doorId: message.doorId };
   // Read before the transfer, since the dragger's leaving lets go of the body.
   const heldId = oldSpace.holdOf(entityId);
-  const outcome = transferPlayer(entityId, spaceId, arrive, connection, dependencies);
-  if (heldId !== undefined && outcome !== TRANSFER_LOST && outcome.arrived) bringHeldThrough(heldId, entityId, spaceId, arrive, dependencies);
+  const outcome = transferPlayer(entityId, spaceId, arrive, connection, dependencies, door);
+  if (heldId !== undefined && outcome !== TRANSFER_LOST && outcome.arrived) bringHeldThrough(heldId, entityId, spaceId, arrive, door, dependencies);
   return outcome;
 }
 
 /**
  * Brings the fallen dreamer a dragger held through the door after them, to the same point, where
- * the dragger takes hold again. It spends none of the fallen dreamer's door budget. A dreamer the
- * dragger's leaving raised, or who is gone from the space, stays where they are. When the fallen
- * dreamer is put back where they lay, or is lost, the dragger goes on alone.
+ * the dragger takes hold again, their `leave` naming the same door. It spends none of the fallen
+ * dreamer's door budget. A dreamer the dragger's leaving raised, or who is gone from the space,
+ * stays where they are. When the fallen dreamer is put back where they lay, or is lost, the dragger
+ * goes on alone.
  */
 function bringHeldThrough(
   heldId: string,
   holderId: string,
   spaceId: string,
   arrive: (character: Character) => Character,
+  door: UseDoorMessage,
   dependencies: ConnectionDependencies,
 ): void {
   const connection = dependencies.worldRouter.connectionOf(heldId);
   if (connection === undefined || !dependencies.worldRouter.space(spaceId)!.isFallen(heldId)) return;
-  const outcome = transferPlayer(heldId, spaceId, arrive, connection, dependencies);
+  const outcome = transferPlayer(heldId, spaceId, arrive, connection, dependencies, door);
   connection.carriedTo(outcome);
   if (outcome !== TRANSFER_LOST && outcome.arrived) dependencies.worldRouter.space(outcome.spaceId)!.takeHoldAfterDoor(holderId, heldId);
 }

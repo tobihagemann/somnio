@@ -1,6 +1,7 @@
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  bagFreePlaces,
   bagHasRoom,
   buyBackOf,
   equipItem,
@@ -26,6 +27,7 @@ describe('the bag', () => {
   it('has room below its cap and none at it', () => {
     expect(bagHasRoom({ coins: 0, equipped: {}, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1) })).toBe(true);
     expect(bagHasRoom({ coins: 0, equipped: {}, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) })).toBe(false);
+    expect(bagFreePlaces({ coins: 0, equipped: {}, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 3) })).toBe(3);
   });
 
   it('takes a granted item into its empty slot, else into the bag, else nowhere', () => {

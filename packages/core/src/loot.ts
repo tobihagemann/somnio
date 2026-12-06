@@ -8,7 +8,7 @@ import type { HandNeed } from './combat.ts';
 import type { Inventory } from './domain/inventory.ts';
 import { EDGE_TOLERANCE, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
-import { headingRadians } from './heading.ts';
+import { pointAhead } from './heading.ts';
 import type { Heading } from './heading.ts';
 import { BASE_ITEMS, NEUTRAL_RARITIES, baseItem, isSetTier, isWardrobeBase, commonItem, setPieceItem } from './items.ts';
 import type { BaseItemId, Item, ItemInstance, NeutralRarity, Tier } from './items.ts';
@@ -63,15 +63,13 @@ const DROP_RADIUS = 0.1;
  * whatever stops it, at `from` itself when nothing past it holds.
  */
 export function throwLanding(collision: SpaceCollision, from: Point, heading: Heading, meters: number, npcs: readonly Body[]): Point {
-  const turn = headingRadians(heading);
-  const along = (length: number): Point => ({ x: from.x + Math.sin(turn) * length, z: from.z + Math.cos(turn) * length });
   const count = Math.ceil(meters / MOVE_SUBSTEP);
   let landing = from;
   for (let index = 1; index <= count; index += 1) {
     const length = (meters * index) / count;
-    const point = along(length);
+    const point = pointAhead(from, heading, length);
     if (!isClear(collision, point, DROP_RADIUS)) break;
-    if (length > PICKUP_REACH && !isLegalMove(collision, from, along(length - PICKUP_REACH), SOMNIO_CONSTANTS.playerRadius, npcs)) break;
+    if (length > PICKUP_REACH && !isLegalMove(collision, from, pointAhead(from, heading, length - PICKUP_REACH), SOMNIO_CONSTANTS.playerRadius, npcs)) break;
     landing = point;
   }
   return landing;

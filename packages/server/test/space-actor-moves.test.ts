@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PUSH_COOLDOWN_SECONDS, SWAP_COOLDOWN_SECONDS, placedSeats } from '@somnio/core';
+import { FOLLOW_COOLDOWN_SECONDS, PUSH_COOLDOWN_SECONDS, SWAP_COOLDOWN_SECONDS, placedSeats } from '@somnio/core';
 import type { Character, Inventory, MoveKind, PlacedSeat, Point, Sector } from '@somnio/core';
 import type { SomnioMessage } from '@somnio/protocol';
 import { outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -447,6 +447,92 @@ describe('a move cooldown', () => {
     clock.ms = 1000;
     space.handleUseAbility('brace', a.entityId);
     expect(payloads(a.sent, 'cooldowns').at(-1)!.moves).toEqual({ pushSeconds: PUSH_COOLDOWN_SECONDS - 1 });
+  });
+});
+
+describe('starting to follow', () => {
+  it("starts following the dreamer targeted, answering the follower's name, and starts the cooldown", () => {
+    const { a, b, space } = trio();
+    expect(space.startFollow(a.entityId, b.entityId)).toBe('alice');
+    expect(space.handOver(a.entityId, false)!.transient.followSeconds).toBe(FOLLOW_COOLDOWN_SECONDS);
+  });
+
+  /** Each way a start is refused, set up so that only it refuses: who would follow whom. */
+  const refusals: [string, () => { space: SpaceActor; followerId: string; leaderId: string }][] = [
+    [
+      'a leader of the same space out of view',
+      () => {
+        const f = field({}, { sectors: makeSectorLine().slice(1) });
+        const alice = f.join({ x: 5, z: 5 }, 'alice');
+        const bob = f.join({ x: 39.5, z: 10 }, 'bob');
+        f.space.handleTarget(bob.entityId, alice.entityId);
+        // Into East, which Alice in TestSector does not see.
+        walk(f.space, bob.entityId, { x: 40.5, z: 10 });
+        return { space: f.space, followerId: alice.entityId, leaderId: bob.entityId };
+      },
+    ],
+    [
+      'a leader in view but not targeted',
+      () => {
+        const t = trio();
+        return { space: t.space, followerId: t.a.entityId, leaderId: t.c.entityId };
+      },
+    ],
+    [
+      'the follower themselves',
+      () => {
+        const t = trio();
+        t.space.handleTarget(t.a.entityId, t.a.entityId);
+        return { space: t.space, followerId: t.a.entityId, leaderId: t.a.entityId };
+      },
+    ],
+    [
+      'a fallen follower',
+      () => {
+        const t = trio({ a: FALLEN });
+        return { space: t.space, followerId: t.a.entityId, leaderId: t.b.entityId };
+      },
+    ],
+    [
+      'a start inside the cooldown',
+      () => {
+        const t = trio();
+        t.space.startFollow(t.a.entityId, t.b.entityId);
+        t.clock.ms += FOLLOW_COOLDOWN_SECONDS * 1000 - 1;
+        return { space: t.space, followerId: t.a.entityId, leaderId: t.b.entityId };
+      },
+    ],
+    [
+      'a start inside the cooldown after a reconnect',
+      () => {
+        const t = trio();
+        t.space.startFollow(t.a.entityId, t.b.entityId);
+        t.clock.ms = 1000;
+        const departures = new Departures(() => t.clock.ms);
+        const { checkpoint, transient } = t.space.handOver(t.a.entityId, true)!;
+        departures.leave(t.a.entityId, transient);
+        t.clock.ms = 2000;
+        t.space.attach(checkpoint.character, checkpoint.inventory, recordingOutbox().outbox, 0, 'en', departures.takeReturning(t.a.entityId));
+        t.space.handleTarget(t.b.entityId, t.a.entityId);
+        t.clock.ms = FOLLOW_COOLDOWN_SECONDS * 1000 - 1;
+        return { space: t.space, followerId: t.a.entityId, leaderId: t.b.entityId };
+      },
+    ],
+  ];
+
+  it.each(refusals)('refuses %s', (_label, setUp) => {
+    const { space, followerId, leaderId } = setUp();
+    expect(space.startFollow(followerId, leaderId)).toBeUndefined();
+  });
+
+  it('takes a start once the cooldown has run, and says what is left of it in the cooldowns frame', () => {
+    const { a, b, space, clock } = trio({ a: FIGHTER });
+    space.startFollow(a.entityId, b.entityId);
+    clock.ms = 1000;
+    space.handleUseAbility('brace', a.entityId);
+    expect(payloads(a.sent, 'cooldowns').at(-1)!.moves).toEqual({ followSeconds: FOLLOW_COOLDOWN_SECONDS - 1 });
+    clock.ms = FOLLOW_COOLDOWN_SECONDS * 1000;
+    expect(space.startFollow(a.entityId, b.entityId)).toBe('alice');
   });
 });
 

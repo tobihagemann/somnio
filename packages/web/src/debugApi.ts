@@ -40,8 +40,13 @@ export interface SomnioDebugAPI {
   connectionState(): string;
   /** `undefined` until the entity stream places the player. Meters, in the space's coordinates. */
   player(): { x: number; z: number; facing: number; gait: string; name: string } | undefined;
-  /** Where the player is walking: a path's destination and the waypoints left, the point a held pointer steers toward, or where a leap ends. */
-  walk(): { kind: 'path'; destination: Point; waypoints: Point[] } | { kind: 'steer'; toward: Point } | { kind: 'leap'; end: Point } | undefined;
+  /** Where the player is walking: a path's destination and the waypoints left, the point a held pointer steers toward, where a leap ends, or autorun's heading. */
+  walk():
+    | { kind: 'path'; destination: Point; waypoints: Point[] }
+    | { kind: 'steer'; toward: Point }
+    | { kind: 'leap'; end: Point }
+    | { kind: 'autorun'; heading: number }
+    | undefined;
   spaceId(): string | undefined;
   /** The sector the predicted position stands in. */
   sectorName(): string | undefined;
@@ -110,7 +115,7 @@ export interface SomnioDebugAPI {
   servicePanel(): string | undefined;
   /** The id of the entity the player has selected. */
   target(): string | undefined;
-  /** Whether the player faces their target: their facing held, and a target there to face that is not themselves. */
+  /** Whether the player's facing is locked on their target: their facing held, and a target that is not themselves there to face. */
   gazeLocked(): boolean;
   /** The nightmares lined up behind the target, in the order they will be taken up. */
   queue(): readonly string[];
@@ -222,6 +227,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
       if (walk === undefined) return undefined;
       if (walk.kind === 'steer') return { kind: 'steer', toward: { ...walk.toward } };
       if (walk.kind === 'leap') return { kind: 'leap', end: { ...walk.end } };
+      if (walk.kind === 'autorun') return { kind: 'autorun', heading: walk.heading };
       return { kind: 'path', destination: { ...walk.destination }, waypoints: walk.waypoints.map((point) => ({ ...point })) };
     },
     spaceId: () => shell.controller.world?.spaceId,

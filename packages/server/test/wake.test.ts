@@ -5,8 +5,8 @@ import { STARTER_SECTOR } from '@somnio/data';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import { handleUseDoor, handleWake } from '../src/handlers/gameplay.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
-import { energy } from './support/combat.ts';
-import { collectMessages } from './support/frames.ts';
+import { energy, payloads } from './support/combat.ts';
+import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeDoor, makeNPC, makeSector } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 
@@ -82,6 +82,14 @@ describe('handleWake', () => {
     const w = attached(FALLEN, [makeSector(INN, { spawn: { x: 4, z: 4, facing: 0 } })]);
     expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: true });
     expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toMatchObject({ position: { x: 4, z: 4 }, energy: { healthCurrent: 25 } });
+  });
+
+  it('names no door on the leave everyone who saw the dreamer is sent', () => {
+    const w = attached(FALLEN);
+    const viewer = recordingOutbox();
+    attachPlayer(w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, { x: 12, z: 9 }, 'viewer', { outbox: viewer.outbox });
+    handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies);
+    expect(payloads(viewer.sent, 'leave')).toEqual([{ entityId: w.entityId, leftGame: false }]);
   });
 
   it('does nothing for a standing dreamer', async () => {

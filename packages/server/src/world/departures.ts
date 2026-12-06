@@ -48,6 +48,7 @@ export class Departures {
       cooldowns: transient.cooldowns.flatMap((cooldown) => (cooldown.seconds > away ? [{ ...cooldown, seconds: cooldown.seconds - away }] : [])),
       swapSeconds: left(transient.swapSeconds),
       pushSeconds: left(transient.pushSeconds),
+      followSeconds: left(transient.followSeconds),
       swingSeconds: left(transient.swingSeconds),
       mendSeconds: left(transient.mendSeconds),
       runningSeconds: left(transient.runningSeconds),

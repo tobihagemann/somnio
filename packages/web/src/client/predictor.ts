@@ -9,6 +9,7 @@ import {
   gaitMetersPerSecond,
   headingFromVector,
   isLegalMove,
+  pointAhead,
   relativeDirection,
   resolveMove,
   speedMultiplier,
@@ -65,6 +66,8 @@ const STEER_STANDS_WITHIN_METERS = 0.25;
 const FACING_DEADZONE_METERS = 0.05;
 /** Less than this nearer a waypoint in a tick is no progress. */
 const PROGRESS_METERS = 1e-3;
+/** How far ahead along its heading autorun aims each tick. */
+const AUTORUN_AIM_METERS = 8;
 
 /** What a walk does once the player stands within `within` meters of its destination, at most once. */
 export interface Arrival {
@@ -83,13 +86,16 @@ export interface Arrival {
    * margin. The body still stops the player at contact.
    */
   towardId?: string;
+  /** Whether the walk takes a door whose trigger it ends in, as a press on that door means; `false` keeps a walk that only ends there from asking for it. */
+  throughDoors?: boolean;
 }
 
 /**
  * Where the player is walking. A path is followed waypoint by waypoint to a destination, and
  * searched again round what stops it. One with an arrival acts as it comes in range, there or short
  * of it. A steer heads straight for a point a held pointer moves. A leap heads straight for its end
- * at a speed of its own, and ends where it stops.
+ * at a speed of its own, and ends where it stops. Autorun heads on along its heading, and ends where
+ * it stops.
  */
 export type Walk =
   | {
@@ -108,7 +114,8 @@ export type Walk =
       arrive: Arrival | undefined;
     }
   | { kind: 'steer'; toward: Point }
-  | { kind: 'leap'; end: Point; metersPerSecond: number };
+  | { kind: 'leap'; end: Point; metersPerSecond: number }
+  | { kind: 'autorun'; heading: Heading };
 
 /** The heading from `from` toward `to`, or `undefined` when there is no `to` or it is too near to face. */
 function headingToward(from: Point, to: Point | undefined): Heading | undefined {
@@ -173,8 +180,8 @@ export interface PredictorOptions {
   renderSurface: WorldRenderSurface;
   interpolation: RemoteInterpolation;
   send: (message: SomnioMessage) => void;
-  /** The point the player faces, or `undefined` to face the way they walk. */
-  lookAt: () => Point | undefined;
+  /** The point the player faces, given whether they travel this tick, or `undefined` to face the way they walk. */
+  lookAt: (travelling: boolean) => Point | undefined;
   /** Whether Run is on. */
   running: () => boolean;
   /** Whether the player's balance gave out: until it is back, only the slow gait moves them. */
@@ -196,7 +203,7 @@ export class GameplayPredictor {
   private readonly renderSurface: WorldRenderSurface;
   private readonly interpolation: RemoteInterpolation;
   private readonly send: (message: SomnioMessage) => void;
-  private readonly lookAt: () => Point | undefined;
+  private readonly lookAt: (travelling: boolean) => Point | undefined;
   private readonly running: () => boolean;
   private readonly winded: () => boolean;
   private readonly effects: () => readonly EffectId[];
@@ -211,6 +218,7 @@ export class GameplayPredictor {
   /** The placement revision of the last seat move the server made of the player that this client applied, which every report names. */
   private placementRevision = 0;
   private walking: Walk | undefined;
+  private ended: 'short' | undefined;
   /** Set from sending `useDoor` until the server answers it. */
   private awaitingDoor = false;
   /** The door last asked for, held until a step lands outside every trigger, so leaning on it asks once. */
@@ -236,13 +244,28 @@ export class GameplayPredictor {
   }
 
   /**
+   * How the last walk ended while no walk has started since and the player stands where it left them:
+   * `short` once a walk with an arrival ended of itself without acting, out of its range or not yet
+   * ready, its path run out of searches or walked to its end as near as the player comes. A correction or a placement
+   * forgets it, since it was found from where the player no longer stands.
+   */
+  get walkEnded(): 'short' | undefined {
+    return this.ended;
+  }
+
+  private begin(walk: Walk): void {
+    this.walking = walk;
+    this.ended = undefined;
+  }
+
+  /**
    * Walks to `destination` along a path searched on the next tick, in place of any walk under way.
    * With `arrive`, the walk ends on the first tick the player stands within its range of the
    * destination, short of it or where the path stops, and `act` runs then, after the report that
    * brought them there. A walk that ends out of range, or that something else ends first, never acts.
    */
   walkTo(destination: Point, arrive?: Arrival): void {
-    this.walking = {
+    this.begin({
       kind: 'path',
       destination,
       waypoints: [],
@@ -251,7 +274,7 @@ export class GameplayPredictor {
       searchAtMs: Number.NEGATIVE_INFINITY,
       progressAtMs: Number.NEGATIVE_INFINITY,
       arrive,
-    };
+    });
   }
 
   /** The walk under way goes on, but does nothing on arriving. */
@@ -266,7 +289,15 @@ export class GameplayPredictor {
    */
   steerToward(point: Point): void {
     if (this.walking?.kind === 'steer') this.walking.toward = point;
-    else if (this.walking?.kind !== 'leap') this.walking = { kind: 'steer', toward: point };
+    else if (this.walking?.kind !== 'leap') this.begin({ kind: 'steer', toward: point });
+  }
+
+  /**
+   * Walks on along `heading` from the next tick, in place of any walk, a leap included, as a walk the
+   * player starts replaces one. A step that brings the player no further ends it.
+   */
+  autorun(heading: Heading): void {
+    this.begin({ kind: 'autorun', heading });
   }
 
   /**
@@ -280,7 +311,7 @@ export class GameplayPredictor {
     const away = distance(from, target);
     const length = clamp(away - self.radius - target.radius, 0, meters);
     const end = away === 0 ? from : { x: from.x + ((target.x - from.x) / away) * length, z: from.z + ((target.z - from.z) / away) * length };
-    this.walking = { kind: 'leap', end, metersPerSecond };
+    this.begin({ kind: 'leap', end, metersPerSecond });
   }
 
   stop(): void {
@@ -364,6 +395,7 @@ export class GameplayPredictor {
     const selfId = this.session.selfId;
     const entity = selfId === undefined ? undefined : this.session.entities.get(selfId);
     if (entity === undefined) return;
+    this.ended = undefined;
     const walking = this.walking;
     if (walking?.kind === 'path') {
       walking.waypoints = [];
@@ -416,12 +448,12 @@ export class GameplayPredictor {
     // preserves the renderer's held travel direction.
     const travel = course === undefined ? undefined : headingFromVector(course.x - selfEntity.position.x, course.z - selfEntity.position.z);
     // Refreshed every tick, so a player standing still keeps turning to their target, or with the cursor while their facing is free.
-    selfEntity.facing = headingToward(selfEntity.position, this.lookAt()) ?? travel ?? selfEntity.facing;
+    selfEntity.facing = headingToward(selfEntity.position, this.lookAt(travel !== undefined)) ?? travel ?? selfEntity.facing;
     selfEntity.gait = course === undefined ? 'jog' : gait;
     if (travel !== undefined) {
       const pace = speedMultiplier(relativeDirection(travel, selfEntity.facing)) * (this.slowed(nowMs) ? COMBAT.swingSlow.factor : 1);
       const metersPerSecond = this.walking?.kind === 'leap' ? this.walking.metersPerSecond : gaitMetersPerSecond(gait) * pace;
-      selfEntity.position = this.follow(world, selfEntity, metersPerSecond * (elapsedMs / 1000), nowMs);
+      selfEntity.position = this.follow(world, selfEntity, course!, metersPerSecond * (elapsedMs / 1000), nowMs);
     }
 
     this.session.entities.set(selfId, selfEntity);
@@ -454,7 +486,10 @@ export class GameplayPredictor {
     const arrive = walk.arrive;
     if (arrive === undefined || this.doorPending || (this.walking !== walk && this.walking !== undefined)) return;
     if (arrive.seat !== undefined && heldStill) return;
-    if (distance(position, walk.destination) > arrive.within || arrive.ready?.() === false) return;
+    if (distance(position, walk.destination) > arrive.within || arrive.ready?.() === false) {
+      if (this.walking === undefined) this.ended = 'short';
+      return;
+    }
     walk.arrive = undefined;
     if (this.walking === walk) this.walking = undefined;
     this.flush();
@@ -474,7 +509,7 @@ export class GameplayPredictor {
     }
   }
 
-  /** The point this tick heads for: the steer's, or the next waypoint once any search due has run. `undefined` stands the player still. */
+  /** The point this tick heads for: the steer's, the leap's end, a point ahead along autorun's heading, or the next waypoint once any search due has run. `undefined` stands the player still. */
   private course(world: ClientWorld, self: ClientEntity, nowMs: number): Point | undefined {
     const walking = this.walking;
     if (walking === undefined) return undefined;
@@ -484,6 +519,7 @@ export class GameplayPredictor {
       this.walking = undefined;
       return undefined;
     }
+    if (walking.kind === 'autorun') return pointAhead(self.position, walking.heading, AUTORUN_AIM_METERS);
     if (walking.searchAtMs !== undefined && nowMs >= walking.searchAtMs) this.search(world, self, walking, nowMs);
     if (this.walking !== walking) return undefined;
     while (walking.waypoints.length > 0 && distance(self.position, walking.waypoints[0]!) <= PATH_FOLLOWING.arrivalMeters) walking.waypoints.shift();
@@ -515,17 +551,16 @@ export class GameplayPredictor {
   }
 
   /**
-   * Walks `meters` of the walk: straight for a steer's point or a leap's end, or through the path's
-   * waypoints in turn, dropping each once there. A leg that brings the player no nearer its
-   * waypoint for `stallMs`, as when a body steps into it, has the path searched again; a path
-   * walked to its end ends the walk, and so does a leap that is stopped.
+   * Walks `meters` of the walk: straight for the tick's `course` on a steer, a leap, or autorun, or
+   * through the path's waypoints in turn, dropping each once there. A leg that brings the player no
+   * nearer its waypoint for `stallMs`, as when a body steps into it, has the path searched again; a
+   * path walked to its end ends the walk, and so do a leap and autorun that are stopped.
    */
-  private follow(world: ClientWorld, self: ClientEntity, meters: number, nowMs: number): Point {
+  private follow(world: ClientWorld, self: ClientEntity, course: Point, meters: number, nowMs: number): Point {
     const walking = this.walking!;
-    if (walking.kind === 'steer') return this.stepToward(world, self, self.position, walking.toward, meters);
-    if (walking.kind === 'leap') {
-      const position = this.stepToward(world, self, self.position, walking.end, meters);
-      if (meters > 0 && position.x === self.position.x && position.z === self.position.z) this.walking = undefined;
+    if (walking.kind !== 'path') {
+      const position = this.stepToward(world, self, self.position, course, meters);
+      if (walking.kind !== 'steer' && meters > 0 && position.x === self.position.x && position.z === self.position.z) this.walking = undefined;
       return position;
     }
     const leg = walking.waypoints[0]!;
@@ -602,16 +637,17 @@ export class GameplayPredictor {
 
   /**
    * Whether a substep from `from` to `to`, which lands in the door's trigger, heads through the door.
-   * A path does only where it ends, and a leap, which heads for a body, never does. A steer does on
-   * entering the trigger, and within it only toward the doorway, so a player standing in a trigger a
-   * path walked them into can steer back out.
+   * A path does only where it ends, and not even there when its arrival keeps it from doors, and a
+   * leap, which heads for a body, never does. A steer and autorun do on entering the trigger, and
+   * within it only toward the doorway, so a player standing in a trigger a path walked them into can
+   * steer back out.
    */
   private headsThrough(door: ResolvedDoor, from: Point, to: Point): boolean {
     const walking = this.walking;
     if (walking?.kind === 'leap') return false;
     if (walking?.kind === 'path') {
       const end = walking.waypoints.at(-1);
-      return end !== undefined && doorContains(door, end, 0);
+      return walking.arrive?.throughDoors !== false && end !== undefined && doorContains(door, end, 0);
     }
     return !doorContains(door, from, 0) || distance(to, door.doorway) < distance(from, door.doorway);
   }

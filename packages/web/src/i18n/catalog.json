@@ -163,13 +163,13 @@
     "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.",
     "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten oder halte E gedrückt."
   },
-  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.": {
-    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Halte E gedrückt, um eine zu wählen."
+  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.": {
+    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.",
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen."
   },
-  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.": {
-    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Öffne ≡ › Gesten."
+  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.": {
+    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.",
+    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten."
   },
   "You wave.": {
     "en": "You wave.",
@@ -299,6 +299,10 @@
     "en": "%@ is dragging someone.",
     "de": "%@ schleppt gerade jemanden."
   },
+  "%@ is following you.": {
+    "en": "%@ is following you.",
+    "de": "%@ folgt dir schon."
+  },
   "%@ is sitting.": {
     "en": "%@ is sitting.",
     "de": "%@ sitzt."
@@ -330,6 +334,26 @@
   "%@ takes hold of you.": {
     "en": "%@ takes hold of you.",
     "de": "%@ packt dich."
+  },
+  "You follow %@.": {
+    "en": "You follow %@.",
+    "de": "Du folgst %@."
+  },
+  "You stop following %@.": {
+    "en": "You stop following %@.",
+    "de": "Du folgst %@ nicht mehr."
+  },
+  "You lost sight of %@.": {
+    "en": "You lost sight of %@.",
+    "de": "Du hast %@ aus den Augen verloren."
+  },
+  "%@ follows you.": {
+    "en": "%@ follows you.",
+    "de": "%@ folgt dir."
+  },
+  "%@ stopped following you.": {
+    "en": "%@ stopped following you.",
+    "de": "%@ folgt dir nicht mehr."
   },
   "%@ min": {
     "en": "%@ min",
@@ -873,11 +897,15 @@
   },
   "Drag": {
     "en": "Drag",
-    "de": "Schleppen"
+    "de": "Schlep\u00adpen"
   },
   "Dragged by %@": {
     "en": "Dragged by %@",
     "de": "Geschleppt von %@"
+  },
+  "Follow": {
+    "en": "Follow",
+    "de": "Folgen"
   },
   "Give up": {
     "en": "Give up",
@@ -1001,7 +1029,7 @@
   },
   "Let go": {
     "en": "Let go",
-    "de": "Loslassen"
+    "de": "Los\u00adlassen"
   },
   "Let go of E to choose": {
     "en": "Let go of E to choose",
@@ -1147,6 +1175,10 @@
     "en": "New Dreamer",
     "de": "Neuer Träumer"
   },
+  "Next target": {
+    "en": "Next target",
+    "de": "Nächstes Ziel"
+  },
   "Nightmares in reach, in front of you": {
     "en": "Nightmares in reach, in front of you",
     "de": "Albträume in Reichweite vor dir"
@@ -1249,7 +1281,7 @@
   },
   "Push-ups": {
     "en": "Push-ups",
-    "de": "Liegestütze"
+    "de": "Liege\u00adstütze"
   },
   "Seat taken": {
     "en": "Seat taken",
@@ -1283,6 +1315,10 @@
     "en": "People:",
     "de": "Volk:"
   },
+  "Pick up": {
+    "en": "Pick up",
+    "de": "Aufheben"
+  },
   "Play": {
     "en": "Play",
     "de": "Spielen"
@@ -1301,7 +1337,7 @@
   },
   "Push": {
     "en": "Push",
-    "de": "Schubsen"
+    "de": "Schub\u00adsen"
   },
   "Quest accepted": {
     "en": "Quest accepted",
@@ -1437,7 +1473,7 @@
   },
   "Sheathe": {
     "en": "Sheathe",
-    "de": "Wegstecken"
+    "de": "Weg\u00adstecken"
   },
   "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.": {
     "en": "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.",
@@ -1531,6 +1567,10 @@
     "en": "Stirs the nightmares' anger half as much.",
     "de": "Zieht nur halb so viel Zorn der Albträume auf sich."
   },
+  "Stop following": {
+    "en": "Stop fol\u00adlowing",
+    "de": "Nicht mehr folgen"
+  },
   "Stony": {
     "en": "Stony",
     "de": "Steinern"
@@ -1557,7 +1597,7 @@
   },
   "Swap": {
     "en": "Swap",
-    "de": "Tauschen"
+    "de": "Tau\u00adschen"
   },
   "Take %1$@. %2$@": {
     "en": "Take %1$@. %2$@",

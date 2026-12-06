@@ -201,6 +201,12 @@ export interface DragMessage {
   targetId?: string;
 }
 
+/** Starts following `leaderId`, the dreamer the sender targets, or with `on` false stops following whoever the sender follows, naming none. */
+export interface FollowMessage {
+  on: boolean;
+  leaderId?: string;
+}
+
 /**
  * Wears an item in a slot its base fits: `slot` when given, else the free one of a bracelet's two,
  * else its first. From the bag, whatever the slot wore takes the item's place there. A bracelet worn
@@ -592,11 +598,15 @@ export interface LootGoneMessage {
   taken?: boolean;
 }
 
-/** `crumbled` is set on a minion that crumbles where it stands as its boss's fight ends, rather than falling. */
+/**
+ * `crumbled` is set on a minion that crumbles where it stands as its boss's fight ends, rather than falling.
+ * `door` names the door a dreamer took out of the space, or was dragged through after their dragger, and is absent on any other leave.
+ */
 export interface LeaveMessage {
   entityId: string;
   leftGame: boolean;
   crumbled?: boolean;
+  door?: UseDoorMessage;
 }
 
 export interface TeachingRankMessage {
@@ -750,6 +760,12 @@ export interface PlacedMessage {
   placementRevision: number;
 }
 
+/** The dreamer named `name` started following the dreamer it is sent to, or with `on` false stopped. */
+export interface FollowedMessage {
+  name: string;
+  on: boolean;
+}
+
 /** The health of the dreamer's target, as a share of its maximum. Sent to that dreamer alone. */
 export interface VitalsMessage {
   entityId: string;
@@ -796,10 +812,11 @@ export interface AbilityCooldownMessage {
   seconds: number;
 }
 
-/** The seconds left on each forced move's cooldown. A move left out is ready. */
+/** The seconds left on each forced move's cooldown, and on following's. A move left out is ready. */
 export interface MoveCooldownsMessage {
   swapSeconds?: number;
   pushSeconds?: number;
+  followSeconds?: number;
 }
 
 /**
@@ -999,6 +1016,12 @@ export function decodeDragMessage(container: Record<string, unknown>, path: stri
   const on = requireBool(container, 'on', path);
   if (!on && !isAbsent(container, 'targetId')) throw new WireDecodingError(`${path}.targetId`, 'expected no target on letting go');
   return on ? { on, targetId: requireEntityId(container, 'targetId', path) } : { on };
+}
+
+export function decodeFollowMessage(container: Record<string, unknown>, path: string): FollowMessage {
+  const on = requireBool(container, 'on', path);
+  if (!on && !isAbsent(container, 'leaderId')) throw new WireDecodingError(`${path}.leaderId`, 'expected no leader on stopping');
+  return on ? { on, leaderId: requireEntityId(container, 'leaderId', path) } : { on };
 }
 
 export function decodeEquipMessage(container: Record<string, unknown>, path: string): EquipMessage {
@@ -1495,6 +1518,7 @@ export function decodeLeaveMessage(container: Record<string, unknown>, path: str
     entityId: requireEntityId(container, 'entityId', path),
     leftGame: requireBool(container, 'leftGame', path),
     ...(isAbsent(container, 'crumbled') ? {} : { crumbled: requireBool(container, 'crumbled', path) }),
+    ...(isAbsent(container, 'door') ? {} : { door: decodeUseDoorMessage(requireNested(container, 'door', path), `${path}.door`) }),
   };
 }
 
@@ -1713,6 +1737,13 @@ export function decodePlacedMessage(container: Record<string, unknown>, path: st
   };
 }
 
+export function decodeFollowedMessage(container: Record<string, unknown>, path: string): FollowedMessage {
+  return {
+    name: requireBoundedString(container, 'name', path, PROTOCOL_BYTE_CAPS.identifier),
+    on: requireBool(container, 'on', path),
+  };
+}
+
 export function decodeVitalsMessage(container: Record<string, unknown>, path: string): VitalsMessage {
   return {
     entityId: requireEntityId(container, 'entityId', path),
@@ -1780,6 +1811,7 @@ function decodeMoveCooldownsMessage(container: Record<string, unknown>, path: st
   return {
     ...(isAbsent(container, 'swapSeconds') ? {} : { swapSeconds: seconds('swapSeconds') }),
     ...(isAbsent(container, 'pushSeconds') ? {} : { pushSeconds: seconds('pushSeconds') }),
+    ...(isAbsent(container, 'followSeconds') ? {} : { followSeconds: seconds('followSeconds') }),
   };
 }
 

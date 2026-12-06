@@ -6,7 +6,7 @@ import { reaches } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
-import { facingToward, headingRadians } from './heading.ts';
+import { facingToward, pointAhead } from './heading.ts';
 import type { Heading } from './heading.ts';
 import { FALLEN_BODY_BEHIND } from './people.ts';
 import type { People } from './people.ts';
@@ -16,6 +16,9 @@ export const SWAP_COOLDOWN_SECONDS = 10;
 
 /** How long a dreamer waits between two pushes. */
 export const PUSH_COOLDOWN_SECONDS = 5;
+
+/** How long a dreamer waits between starting to follow one dreamer and starting again. */
+export const FOLLOW_COOLDOWN_SECONDS = 5;
 
 /** How far a push moves its target at most. */
 export const PUSH_METERS = 1;
@@ -157,12 +160,11 @@ function marchedLanding(
   meters: number,
 ): Point | undefined {
   const radius = SOMNIO_CONSTANTS.playerRadius;
-  const turn = headingRadians(heading);
   const count = Math.ceil(meters / MOVE_SUBSTEP);
   let landing: Point | undefined;
   for (let index = 1; index <= count; index += 1) {
     const length = (meters * index) / count;
-    const point = { x: from.x + Math.sin(turn) * length, z: from.z + Math.cos(turn) * length };
+    const point = pointAhead(from, heading, length);
     if (!isLegalMove(collision, from, point, radius, npcs) || bodiesBlockLine(from, point, radius, bodies)) break;
     if (clearOf.every((body) => distance(point, body) >= radius + body.radius)) landing = point;
   }

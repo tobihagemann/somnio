@@ -429,13 +429,13 @@ describe('renderChatLine', () => {
     ],
     [
       { kind: 'emoteList', finger: false },
-      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Hold E to choose one.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Halte E gedrückt, um eine zu wählen.',
+      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen.',
     ],
     [
       { kind: 'emoteList', finger: true },
-      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag. Open ≡ › Emotes.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen. Öffne ≡ › Gesten.',
+      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.',
+      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten.',
     ],
   ])('renders %j in both locales', (line, english, german) => {
     expect(renderChatLine(line, catalogTables, 'en')).toBe(english);

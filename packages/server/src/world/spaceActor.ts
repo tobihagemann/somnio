@@ -28,12 +28,14 @@ import type {
   SomnioMessage,
   SpeechKind,
   ThrownFromMessage,
+  UseDoorMessage,
 } from '@somnio/protocol';
 import {
   COMBAT,
   EDGE_TOLERANCE,
   ELITE_TRAIT_IDS,
   EMOTE_POSES,
+  FOLLOW_COOLDOWN_SECONDS,
   GLOBAL_COOLDOWN_SECONDS,
   MAX_SHARED_DROPS,
   MOVE_ALLOWANCE_SECONDS,
@@ -326,9 +328,10 @@ interface PlayerSlot {
   /** When the global cooldown ends, and when each ability's own does; an ability left out is ready. */
   globalReadyAt: number;
   readyAt: Partial<Record<AbilityId, number>>;
-  /** When the dreamer may next swap places with another, and push another. */
+  /** When the dreamer may next swap places with another, push another, and start following another. */
   swapReadyAt: number;
   pushReadyAt: number;
+  followReadyAt: number;
   /** The channel under way, during which slot 1 holds and no other ability is used. */
   channel: Channel | undefined;
 }
@@ -595,6 +598,7 @@ export interface PlayerTransient {
   cooldowns: { abilityId: AbilityId; seconds: number }[];
   swapSeconds: number;
   pushSeconds: number;
+  followSeconds: number;
   swingSeconds: number;
   mendSeconds: number;
   runningSeconds: number;
@@ -655,6 +659,7 @@ export const NO_TRANSIENT: PlayerTransient = {
   cooldowns: [],
   swapSeconds: 0,
   pushSeconds: 0,
+  followSeconds: 0,
   swingSeconds: 0,
   mendSeconds: 0,
   runningSeconds: 0,
@@ -675,6 +680,7 @@ export function settledAfterSeconds(transient: PlayerTransient): number {
     transient.globalSeconds,
     transient.swapSeconds,
     transient.pushSeconds,
+    transient.followSeconds,
     transient.swingSeconds,
     transient.mendSeconds,
     transient.runningSeconds,
@@ -1153,6 +1159,7 @@ export class SpaceActor {
       readyAt: Object.fromEntries(transient.cooldowns.map(({ abilityId, seconds }) => [abilityId, now + seconds * 1000])),
       swapReadyAt: now + transient.swapSeconds * 1000,
       pushReadyAt: now + transient.pushSeconds * 1000,
+      followReadyAt: now + transient.followSeconds * 1000,
       channel: undefined,
     };
     const interest = this.interest.get(sector.name)!;
@@ -1197,18 +1204,19 @@ export class SpaceActor {
 
   /**
    * Takes the player out of the space, `leftGame` `true` for a disconnect and `false` for a
-   * transfer: a door, or waking. Hands back their checkpoint and what they carry on, as of now.
+   * transfer: a door, which `door` names on everyone's `leave`, or waking. Hands back their
+   * checkpoint and what they carry on, as of now.
    * Their effects are settled before the checkpoint is read, so a heal tick that fell due as they
    * leave is in it, whoever then saves it or attaches it elsewhere.
    */
-  handOver(entityId: string, leftGame: boolean): PlayerHandOver | undefined {
+  handOver(entityId: string, leftGame: boolean, door?: UseDoorMessage): PlayerHandOver | undefined {
     const slot = this.players.get(entityId);
     if (slot === undefined) return undefined;
-    const transient = this.detach(slot, leftGame);
+    const transient = this.detach(slot, leftGame, door);
     return { checkpoint: this.checkpointOf(slot, new Date()), transient };
   }
 
-  private detach(slot: PlayerSlot, leftGame: boolean): PlayerTransient {
+  private detach(slot: PlayerSlot, leftGame: boolean, door: UseDoorMessage | undefined): PlayerTransient {
     const entityId = slot.character.id;
     this.settleEffects([slot]);
     this.breakChannelsOn(slot);
@@ -1225,7 +1233,7 @@ export class SpaceActor {
       npc.near.delete(entityId);
       npc.greetedAt.delete(entityId);
     }
-    this.broadcast({ tag: 'leave', payload: { entityId, leftGame } }, slot.sector);
+    this.broadcast({ tag: 'leave', payload: { entityId, leftGame, ...(door === undefined ? {} : { door }) } }, slot.sector);
     // A Healer who leaves drops out at once, so one back under the same id before the next step holds on only once they take hold again.
     for (const [target, raise] of this.raisesHeldBy(entityId)) this.releaseRaise(target, raise);
     if (isFallen(slot)) this.fallenChanged();
@@ -1246,6 +1254,7 @@ export class SpaceActor {
       cooldowns,
       swapSeconds: secondsLeft(slot.swapReadyAt, now),
       pushSeconds: secondsLeft(slot.pushReadyAt, now),
+      followSeconds: secondsLeft(slot.followReadyAt, now),
       swingSeconds: secondsLeft(slot.swingReadyAt, now),
       mendSeconds: secondsLeft(slot.mendReadyAt, now),
       runningSeconds: secondsLeft(slot.movingUntil.run, now),
@@ -1734,6 +1743,29 @@ export class SpaceActor {
     dragger.paceCredit = Math.min(dragger.paceCredit, PACE_CREDIT_CAP_SECONDS);
     fallen.held = { holderId: entityId, rope: [dragger.character.position, fallen.character.position] };
     this.broadcastToViewersOf(heldMessage(fallen, true), [fallen.sector, dragger.sector]);
+  }
+
+  /**
+   * Starts the dreamer following their target, another dreamer in their view, while they are not
+   * fallen and are past the follow cooldown, which it then starts. Answers the follower's name, or `undefined` for
+   * a refusal. The server moves no one: the follower's client walks after the leader.
+   */
+  startFollow(followerId: string, leaderId: string): string | undefined {
+    const follower = this.players.get(followerId);
+    const now = this.now();
+    if (
+      follower === undefined ||
+      leaderId === followerId ||
+      leaderId !== follower.target ||
+      !this.players.has(leaderId) ||
+      !this.seesEntity(follower, leaderId) ||
+      isFallen(follower) ||
+      now < follower.followReadyAt
+    ) {
+      return undefined;
+    }
+    follower.followReadyAt = now + FOLLOW_COOLDOWN_SECONDS * 1000;
+    return follower.character.name;
   }
 
   /**
@@ -2413,17 +2445,22 @@ export class SpaceActor {
     slot.outbox.sendEncoded({ tag: 'effects', payload }, this.logger);
   }
 
-  /** The seconds left on the dreamer's global cooldown, on each of their abilities' own still running, and on each forced move's. */
+  /** The seconds left on the dreamer's global cooldown, on each of their abilities' own still running, on each forced move's, and on following's. */
   private cooldownsLeft(slot: PlayerSlot): Pick<PlayerTransient, 'globalSeconds' | 'cooldowns'> & Pick<CooldownsMessage, 'moves'> {
     const now = this.now();
     const running = (Object.keys(slot.readyAt) as AbilityId[]).filter((abilityId) => slot.readyAt[abilityId]! > now);
     const swapSeconds = secondsLeft(slot.swapReadyAt, now);
     const pushSeconds = secondsLeft(slot.pushReadyAt, now);
-    const moves = { ...(swapSeconds > 0 ? { swapSeconds } : {}), ...(pushSeconds > 0 ? { pushSeconds } : {}) };
+    const followSeconds = secondsLeft(slot.followReadyAt, now);
+    const moves = {
+      ...(swapSeconds > 0 ? { swapSeconds } : {}),
+      ...(pushSeconds > 0 ? { pushSeconds } : {}),
+      ...(followSeconds > 0 ? { followSeconds } : {}),
+    };
     return {
       globalSeconds: secondsLeft(slot.globalReadyAt, now),
       cooldowns: running.map((abilityId) => ({ abilityId, seconds: secondsLeft(slot.readyAt[abilityId]!, now) })),
-      ...(swapSeconds > 0 || pushSeconds > 0 ? { moves } : {}),
+      ...(Object.keys(moves).length > 0 ? { moves } : {}),
     };
   }
 

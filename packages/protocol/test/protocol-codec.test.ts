@@ -458,6 +458,13 @@ describe('runtime validation the erased types cannot do', () => {
     ['a buy-back without its shopkeeper', 'buyBack', { itemId: 'cap-1' }, /carrierId: expected a string, got nothing/],
     ['an over-cap leaving entity id', 'leave', { entityId: overCapEntityId, leftGame: true }, /entityId: exceeds 320 UTF-8 bytes/],
     ['a crumble that is no bool', 'leave', { entityId: 'monster:8', leftGame: false, crumbled: 1 }, /crumbled: expected a bool/],
+    ['a leave through a door that is no object', 'leave', { entityId: 'a', leftGame: false, door: 'gate' }, /door: expected an object/],
+    [
+      'a leave through a door without its id',
+      'leave',
+      { entityId: 'a', leftGame: false, door: { sector: 'EdariaSquare' } },
+      /door\.doorId: expected a string, got nothing/,
+    ],
     ['an unknown condition on an entity', 'entity', { ...entity, condition: 'dying' }, /unknown value "dying"/],
     ['an unknown service', 'entity', { ...entity, service: 'banker' }, /unknown value "banker"/],
     ['an unknown nightmare rank', 'entity', { ...entity, rank: 'champion' }, /rank: unknown value "champion"/],
@@ -495,6 +502,12 @@ describe('runtime validation the erased types cannot do', () => {
     ['a drag without its on', 'drag', { targetId: 'a' }, /on: expected a bool/],
     ['a hold taken of no one', 'drag', { on: true }, /targetId: expected a string, got nothing/],
     ['a let go naming a body', 'drag', { on: false, targetId: 'a' }, /targetId: expected no target on letting go/],
+    ['a follow without its on', 'follow', { leaderId: 'a' }, /on: expected a bool/],
+    ['a follow of no one', 'follow', { on: true }, /leaderId: expected a string, got nothing/],
+    ['a stop naming a leader', 'follow', { on: false, leaderId: 'a' }, /leaderId: expected no leader on stopping/],
+    ['a follower without a name', 'followed', { on: true }, /name: expected a string, got nothing/],
+    ['a follower name past the identifier cap', 'followed', { name: 'x'.repeat(65), on: true }, /name: exceeds 64 UTF-8 bytes/],
+    ['a follow notice without its on', 'followed', { name: 'Lyra' }, /on: expected a bool/],
     ['an unknown pose', 'posture', { entityId: 'a', posture: { pose: 'kneeling' } }, /pose: unknown value "kneeling"/],
     ['a seated pose without its seat', 'posture', { entityId: 'a', posture: { pose: 'seated' } }, /posture\.seat: expected the seat of a seated pose/],
     ['a seat on another pose', 'posture', { entityId: 'a', posture: { pose: 'lying', seat } }, /posture\.seat: expected no seat outside the seated pose/],
@@ -795,6 +808,12 @@ describe('runtime validation the erased types cannot do', () => {
       'cooldowns',
       { globalSeconds: 0, cooldowns: [], moves: { swapSeconds: -1 } },
       /moves\.swapSeconds: expected a non-negative number/,
+    ],
+    [
+      'a follow cooldown with negative time left',
+      'cooldowns',
+      { globalSeconds: 0, cooldowns: [], moves: { followSeconds: -1 } },
+      /moves\.followSeconds: expected a non-negative number/,
     ],
     ['move cooldowns that are no object', 'cooldowns', { globalSeconds: 0, cooldowns: [], moves: 5 }, /moves: expected an object/],
     [
@@ -1172,7 +1191,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(31);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);

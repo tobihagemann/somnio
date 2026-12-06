@@ -145,7 +145,7 @@ describe('gameplay end to end', () => {
     await listener.client.close();
   });
 
-  it('a door transfer moves the player in front of the counterpart door and broadcasts leave', async () => {
+  it('a door transfer moves the player in front of the counterpart door and broadcasts a leave naming the door', async () => {
     const stayer = await joinFreshPlayer(server.url, 'stay');
     const walker = await joinFreshPlayerAt(server, 'walk', { space: STARTER_SECTOR, position: libraryExit.arrival });
     walker.client.send(frame({ tag: 'useDoor', payload: { sector: STARTER_SECTOR, doorId: 'exit' } }));
@@ -156,7 +156,7 @@ describe('gameplay end to end', () => {
     const self = arrival.find((message) => message.tag === 'entity' && message.payload.id === walker.entityId);
     expect(self).toMatchObject({ payload: { x: townhallDoor.arrival.x, z: townhallDoor.arrival.z, facing: townhallDoor.facing } });
     const { target: leave } = await stayer.client.until('leave');
-    expect(leave).toEqual({ tag: 'leave', payload: { entityId: walker.entityId, leftGame: false } });
+    expect(leave).toEqual({ tag: 'leave', payload: { entityId: walker.entityId, leftGame: false, door: { sector: STARTER_SECTOR, doorId: 'exit' } } });
     await walker.client.close();
     await stayer.client.close();
   });

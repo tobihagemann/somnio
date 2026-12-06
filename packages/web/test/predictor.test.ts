@@ -452,6 +452,17 @@ describe('re-planning', () => {
     expect(rig.self().position).toEqual(START);
   });
 
+  it('says a walk with an arrival ended short once it ran out of searches out of range, until another walk starts', () => {
+    const rig = boxedIn();
+    rig.predictor.walkTo({ x: 14, z: 10 }, { within: 0.5, act: () => {} });
+    for (let time = 0; rig.predictor.walk !== undefined; time += 50) {
+      rig.predictor.runTick(time);
+      expect(rig.predictor.walk === undefined ? 'short' : undefined).toBe(rig.predictor.walkEnded);
+    }
+    rig.predictor.walkTo({ x: 14, z: 10 });
+    expect(rig.predictor.walkEnded).toBeUndefined();
+  });
+
   it('walks on once the bodies boxing it in step away', () => {
     const rig = boxedIn();
     const destination = { x: 14, z: 10 };
@@ -1059,6 +1070,40 @@ describe('a leap', () => {
     rig.predictor.leapAt({ ...ghost.position, radius: ghost.radius }, 3, 6);
     tickUntilWalkEnds(rig, 100);
     expectAt(rig.self().position, along(UP_SCREEN, 3));
+  });
+});
+
+describe('autorun', () => {
+  const EAST = { x: 1, z: 0 };
+
+  it('heads on along its heading at the gait Run gives, in place of the walk under way', () => {
+    const rig = makeRig();
+    rig.predictor.walkTo(along(DOWN_SCREEN, 5));
+    rig.predictor.autorun(90);
+
+    runTicks(rig, 2, 100);
+    expectAt(rig.self().position, along(EAST, 0.4));
+    expect(rig.self().facing).toBe(90);
+    rig.running = true;
+    runTicks(rig, 1, 100);
+    expectAt(rig.self().position, along(EAST, 0.7));
+    expect(rig.predictor.walk).toEqual({ kind: 'autorun', heading: 90 });
+    expectLegalReports(rig, START);
+  });
+
+  it('slides along a wall it meets at a slant, and ends where a step brings it no further', () => {
+    const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10 };
+    const rig = makeRig({ sector: { blockers: [westWall] } });
+    rig.predictor.autorun(225);
+    runTicks(rig, 1, 100);
+    expect(rig.self().position.z).toBeLessThan(START.z);
+    expect(rig.predictor.walk?.kind).toBe('autorun');
+
+    rig.predictor.autorun(270);
+    const at = rig.self().position;
+    runTicks(rig, 1, 100);
+    expect(rig.self().position).toEqual(at);
+    expect(rig.predictor.walk).toBeUndefined();
   });
 });
 

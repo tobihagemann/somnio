@@ -28,6 +28,8 @@ import type {
   EnterSpaceMessage,
   EntityMessage,
   EquipMessage,
+  FollowedMessage,
+  FollowMessage,
   ForcedMoveMessage,
   HeldMessage,
   HelloMessage,
@@ -102,6 +104,7 @@ export type SomnioMessage =
   | { tag: 'swap'; payload: ForcedMoveMessage }
   | { tag: 'push'; payload: ForcedMoveMessage }
   | { tag: 'drag'; payload: DragMessage }
+  | { tag: 'follow'; payload: FollowMessage }
   | { tag: 'equip'; payload: EquipMessage }
   | { tag: 'unequip'; payload: UnequipMessage }
   | { tag: 'moveItem'; payload: MoveItemMessage }
@@ -155,6 +158,7 @@ export type SomnioMessage =
   | { tag: 'moved'; payload: MovedMessage }
   | { tag: 'held'; payload: HeldMessage }
   | { tag: 'placed'; payload: PlacedMessage }
+  | { tag: 'followed'; payload: FollowedMessage }
   | { tag: 'vitals'; payload: VitalsMessage }
   | { tag: 'effects'; payload: EffectsMessage }
   | { tag: 'blow'; payload: BlowMessage }

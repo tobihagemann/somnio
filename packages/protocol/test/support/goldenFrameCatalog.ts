@@ -151,6 +151,8 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'push', message: { tag: 'push', payload: { targetId: FALLEN_PLAYER_ID } } },
   { name: 'drag', message: { tag: 'drag', payload: { on: true, targetId: FALLEN_PLAYER_ID } } },
   { name: 'drag-let-go', message: { tag: 'drag', payload: { on: false } } },
+  { name: 'follow', message: { tag: 'follow', payload: { on: true, leaderId: OTHER_PLAYER_ID } } },
+  { name: 'follow-stop', message: { tag: 'follow', payload: { on: false } } },
   { name: 'equip', message: { tag: 'equip', payload: { itemId: SWORD_ID } } },
   { name: 'equip-into-slot', message: { tag: 'equip', payload: { itemId: BRACELET_ID, slot: 'bracelet2' } } },
   { name: 'unequip', message: { tag: 'unequip', payload: { slot: 'offHand' } } },
@@ -571,6 +573,10 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'leave', message: { tag: 'leave', payload: { entityId: PLAYER_ID, leftGame: true } } },
   { name: 'leave-crumbled', message: { tag: 'leave', payload: { entityId: 'monster:8', leftGame: false, crumbled: true } } },
   {
+    name: 'leave-through-door',
+    message: { tag: 'leave', payload: { entityId: OTHER_PLAYER_ID, leftGame: false, door: { sector: 'EdariaSquare', doorId: 'to-edarialibrary' } } },
+  },
+  {
     name: 'lucidity',
     message: {
       tag: 'lucidity',
@@ -711,6 +717,8 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'held-taken', message: { tag: 'held', payload: { targetId: FALLEN_PLAYER_ID, holderId: OTHER_PLAYER_ID, taken: true } } },
   { name: 'held-let-go', message: { tag: 'held', payload: { targetId: FALLEN_PLAYER_ID } } },
   { name: 'placed', message: { tag: 'placed', payload: { x: 11.75, z: 8.5, facing: 292.5, placementRevision: 8 } } },
+  { name: 'followed', message: { tag: 'followed', payload: { name: 'Lyra', on: true } } },
+  { name: 'followed-stopped', message: { tag: 'followed', payload: { name: 'Lyra', on: false } } },
   { name: 'vitals', message: { tag: 'vitals', payload: { entityId: 'monster:7', health: 0.42 } } },
   { name: 'effects', message: { tag: 'effects', payload: { entityId: PLAYER_ID, effects: [{ effectId: 'braced', seconds: 3.25 }] } } },
   {
@@ -774,6 +782,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     message: { tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [], moves: { swapSeconds: 7.5, pushSeconds: 2.25 } } },
   },
   { name: 'cooldowns-push-only', message: { tag: 'cooldowns', payload: { globalSeconds: 0.5, cooldowns: [], moves: { pushSeconds: 4 } } } },
+  { name: 'cooldowns-follow-only', message: { tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [], moves: { followSeconds: 3.5 } } } },
   {
     name: 'raising',
     message: {

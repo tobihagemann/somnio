@@ -42,6 +42,7 @@ import { interiorSector, outdoorSector } from '../../core/test/support/worldFixt
 import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, sectorFrame } from './helpers/worldFixture';
 import type { ChatLine, ClientEntity, ServiceCarrier } from '@/client';
+import type { PressTarget } from '@/scene/worldScene';
 
 /**
  * The DOM layer, against `happy-dom`.
@@ -3008,7 +3009,7 @@ describe('the play field and the panels through the shell', () => {
     expect(selection.mock.calls.at(-1)).toEqual(['monster:1', { locked: true, acting: true }]);
 
     press('bren', right);
-    expect([p.shell.session.target, p.shell.session.gazeLocked]).toEqual(['bren', true]);
+    expect([p.shell.session.target, p.shell.session.facingFree, p.shell.session.gazeLocked]).toEqual(['bren', false, true]);
     expect(selection.mock.calls.at(-1)).toEqual(['bren', { locked: true, acting: false }]);
     expect(p.sent().filter((message) => message.tag === 'target' || message.tag === 'engage')).toEqual([
       { tag: 'target', payload: { targetId: 'monster:1' } },
@@ -3182,19 +3183,6 @@ describe('the play field and the panels through the shell', () => {
     window.dispatchEvent(pointer('pointerup', ghost));
     expect(p.shell.session.target).toBe('monster:1');
     expect(show.mock.calls).toEqual([[{ x: 12, z: 10 }]]);
-    expect(lift.mock.calls).toEqual([[]]);
-  });
-
-  it('lifts the press ring when a second finger lands', () => {
-    const p = playing();
-    const pointer = onCanvas(p);
-    const lift = vi.spyOn(p.shell.scene!, 'liftPressMarker');
-    const finger = (pointerId: number) => ({ pointerType: 'touch', pointerId, isPrimary: pointerId === 1 });
-
-    p.canvas.dispatchEvent(pointer('pointerdown', { x: 170, y: 60 }, finger(1)));
-    expect(lift).not.toHaveBeenCalled();
-    p.canvas.dispatchEvent(pointer('pointerdown', { x: 190, y: 90 }, finger(2)));
-
     expect(lift.mock.calls).toEqual([[]]);
   });
 
@@ -3600,7 +3588,7 @@ describe('the play field and the panels through the shell', () => {
         onCanvas(p);
         key('keydown', 'e');
         expect(wheelOpen()).toBe(true);
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
         pointAt('Cheer');
         expect(wheel().querySelector('.hud-wheel__spoke--lit')?.textContent).toBe('Cheer');
         key('keyup', 'e');
@@ -3620,11 +3608,11 @@ describe('the play field and the panels through the shell', () => {
         onCanvas(p);
         posture(p, { pose: 'sitting', facing: 0 });
         key('keydown', 'e');
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
         posture(p, { pose: 'sitting', facing: 0, sheathed: true });
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
         posture(p, { pose: 'pushups', sheathed: true });
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Stand up', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag']);
+        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Stand up', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
         pointAt('Stand up');
         key('keyup', 'e');
         expect(asked(p)).toEqual([{ tag: 'stand', payload: {} }]);
@@ -3715,13 +3703,13 @@ describe('the play field and the panels through the shell', () => {
         expect(wheelAt()).toEqual({ x: 600, y: 420 });
         key('keyup', 'e');
 
-        // Its spokes reach 128 + 37 px from its middle.
+        // Its spokes reach 140 + 37 px from its middle.
         pointerTo(window.innerWidth - 10, 20);
         key('keydown', 'e');
-        expect(wheelAt()).toEqual({ x: window.innerWidth - 165, y: 165 });
+        expect(wheelAt()).toEqual({ x: window.innerWidth - 177, y: 177 });
       });
 
-      it("lays out ten places clockwise from the top, each at its own angle, Let go in Drag's while dragging", () => {
+      it("lays out eleven places clockwise from the top, each at its own angle, Let go in Drag's while dragging", () => {
         const p = playing();
         onCanvas(p);
         /** Each spoke's place clockwise from the top, in degrees. */
@@ -3732,15 +3720,15 @@ describe('the play field and the panels through the shell', () => {
               return [node.textContent ?? '', Math.round((degrees + 450) % 360)];
             }),
           );
-        const own = { Wave: 0, Cheer: 36, Sit: 72, 'Lie down': 108, 'Push-ups': 144, 'Sit-ups': 180, Sheathe: 216, Swap: 252, Push: 288 };
+        const own = { Wave: 0, Cheer: 33, Sit: 65, 'Lie down': 98, 'Push-ups': 131, 'Sit-ups': 164, Sheathe: 196, Swap: 229, Push: 262, Follow: 327 };
         key('keydown', 'e');
-        expect(places()).toEqual({ ...own, Drag: 324 });
+        expect(places()).toEqual({ ...own, Drag: 295 });
         key('keyup', 'e');
 
         brenInTouch(p, 'fallen');
         p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
         key('keydown', 'e');
-        expect(places()).toEqual({ ...own, 'Let go': 324 });
+        expect(places()).toEqual({ ...own, 'Let go': 295 });
       });
 
       it("offers every move, grayed out with why until it can be made, and Let go in Drag's place while dragging", () => {
@@ -3750,8 +3738,8 @@ describe('the play field and the panels through the shell', () => {
         key('keydown', 'e');
         p.shell.session.selectEntity(PUGNAX);
         expect([spokes(), grayed()]).toEqual([
-          [...own, 'Swap', 'Push', 'Drag'],
-          ['Swap', 'Push', 'Drag'],
+          [...own, 'Swap', 'Push', 'Drag', 'Follow'],
+          ['Swap', 'Push', 'Drag', 'Follow'],
         ]);
         pointAt('Swap');
         expect(hub()).toBe('Target another dreamer first.');
@@ -3762,19 +3750,19 @@ describe('the play field and the panels through the shell', () => {
         p.deliver({ tag: 'condition', payload: { entityId: 'bren', condition: 'fallen' } });
         frame(p);
         expect([spokes(), grayed()]).toEqual([
-          [...own, 'Swap', 'Push', 'Drag'],
+          [...own, 'Swap', 'Push', 'Drag', 'Follow'],
           ['Swap', 'Push'],
         ]);
 
         p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
         expect([spokes(), grayed()]).toEqual([
-          [...own, 'Swap', 'Push', 'Let go'],
-          ['Swap', 'Push'],
+          [...own, 'Swap', 'Push', 'Let go', 'Follow'],
+          ['Swap', 'Push', 'Follow'],
         ]);
         p.shell.session.clearTarget();
         expect([spokes(), grayed()]).toEqual([
-          [...own, 'Swap', 'Push', 'Let go'],
-          ['Swap', 'Push'],
+          [...own, 'Swap', 'Push', 'Let go', 'Follow'],
+          ['Swap', 'Push', 'Follow'],
         ]);
         pointAt('Let go');
         key('keyup', 'e');
@@ -3814,6 +3802,91 @@ describe('the play field and the panels through the shell', () => {
         key('keyup', 'e');
         expect(moves(p)).toEqual([{ tag: 'push', payload: { targetId: 'bren' } }]);
       });
+
+      const follows = (p: ReturnType<typeof playing>): SomnioMessage[] => p.sent().filter(({ tag }) => tag === 'follow');
+      const START = { tag: 'follow', payload: { on: true, leaderId: 'bren' } };
+      const STOP = { tag: 'follow', payload: { on: false } };
+      /** Chooses a spoke of the wheel by E. */
+      const choose = (label: string): void => {
+        key('keydown', 'e');
+        pointAt(label);
+        key('keyup', 'e');
+      };
+
+      it('follows the dreamer targeted from its place, which reads Stop following while they follow, grayed with its cooldown after a start and a stop', () => {
+        const p = playing();
+        onCanvas(p);
+        p.shell.session.selectEntity('bren');
+        p.deliver({ tag: 'followed', payload: { name: 'Bren', on: true } });
+        key('keydown', 'e');
+        pointAt('Follow');
+        expect([grayed(), hub()]).toEqual([['Drag', 'Follow'], 'Bren is following you.']);
+        key('keyup', 'e');
+        expect(follows(p)).toEqual([]);
+
+        p.deliver({ tag: 'followed', payload: { name: 'Bren', on: false } });
+        choose('Follow');
+        expect(follows(p)).toEqual([START]);
+        key('keydown', 'e');
+        expect(spokes().at(-1)).toBe('Stop fol\u00adlowing');
+        key('keyup', 'e');
+        choose('Stop fol\u00adlowing');
+        expect(follows(p)).toEqual([START, STOP]);
+
+        key('keydown', 'e');
+        pointAt('Follow');
+        expect([grayed(), hub()]).toEqual([['Drag', 'Follow'], 'Ready in 5 s']);
+      });
+
+      it('keeps following as Sheathe is chosen', () => {
+        const p = playing();
+        onCanvas(p);
+        p.deliver(entityFrame({ id: 'bren', name: 'Bren', x: 10, z: 11.5 }));
+        p.shell.session.selectEntity('bren');
+        choose('Follow');
+        choose('Sheathe');
+        expect(p.sent().filter(({ tag }) => tag === 'sheathe')).toEqual([{ tag: 'sheathe', payload: {} }]);
+        expect(follows(p)).toEqual([START]);
+      });
+
+      it.each<[string, (p: ReturnType<typeof playing>) => void]>([
+        ['autorun', () => key('keydown', 't')],
+        [
+          'the pickup queue',
+          (p) => {
+            p.deliver({ tag: 'loot', payload: { lootId: 'far', x: 5, z: 13, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+            key('keydown', 'g');
+          },
+        ],
+      ])('ends %s as Follow is chosen, and Follow as a move is chosen', (_label, drive) => {
+        const p = playing();
+        onCanvas(p);
+        // Bren stands just ahead, so the player stands behind him already and Follow walks nowhere.
+        p.deliver(entityFrame({ id: 'bren', name: 'Bren', x: 10, z: 11.5 }));
+        p.shell.session.selectEntity('bren');
+        drive(p);
+        choose('Follow');
+        for (let frames = 0; frames < 40; frames += 1) frame(p);
+        expect(p.shell.session.predictor.walk?.kind).not.toBe('autorun');
+        expect(p.sent().filter(({ tag }) => tag === 'pickUp')).toEqual([]);
+        expect(follows(p)).toEqual([START]);
+
+        choose('Swap');
+        expect(follows(p)).toEqual([START, STOP]);
+      });
+    });
+
+    it.each([
+      ['en-US', ['Aurel follows you.', 'Aurel stopped following you.']],
+      ['de-DE', ['Aurel folgt dir.', 'Aurel folgt dir nicht mehr.']],
+    ])('tells the leader in %s chat as a dreamer out of view starts and stops following them', (language, lines) => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue([language]);
+      onTestFinished(() => setLocale('en'));
+      const p = playing();
+      p.deliver({ tag: 'followed', payload: { name: 'Aurel', on: true } });
+      p.deliver({ tag: 'followed', payload: { name: 'Aurel', on: false } });
+      p.shell.render();
+      expect([...container.querySelectorAll('.chat-scrollback .chat-line')].map((node) => node.textContent).slice(-2)).toEqual(lines);
     });
 
     it('sends a sheathe for each press of Z or Y, the key beside X on either keyboard', () => {
@@ -3935,22 +4008,22 @@ describe('the play field and the panels through the shell', () => {
         return [...shown.querySelectorAll('.hud-tip__title, .hud-tip__warning')].map((node) => node.textContent ?? '');
       };
       const own = ['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe'];
-      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag']);
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag', 'Follow']);
       expect([button('Swap').disabled, button('Push').disabled, button('Drag').disabled]).toEqual([true, true, false]);
       expect(tip('Push')).toEqual(['Push', 'Bren lies fallen. Drag them instead.']);
       p.press('Drag');
       expect(p.sent().at(-1)).toEqual({ tag: 'drag', payload: { on: true, targetId: 'bren' } });
 
       p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
-      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Let go']);
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Let go', 'Follow']);
       expect(tip('Push')).toEqual(['Push', 'Not while dragging']);
       p.press('Let go');
       expect(p.sent().at(-1)).toEqual({ tag: 'drag', payload: { on: false } });
 
       p.shell.session.clearTarget();
-      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Let go']);
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Let go', 'Follow']);
       p.deliver({ tag: 'held', payload: { targetId: 'bren' } });
-      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag']);
+      expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag', 'Follow']);
       expect([button('Swap').disabled, button('Push').disabled, button('Drag').disabled]).toEqual([true, true, true]);
       expect(tip('Drag')).toEqual(['Drag', 'Target another dreamer first.']);
     });
@@ -4305,6 +4378,436 @@ describe('the play field and the panels through the shell', () => {
     expect(clock.querySelector('.hud-clock__time')?.textContent).toBe('☾00:00');
     container.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!.click();
     expect(p.shell.controller.presentedOverlay?.kind).toBe('gameMenu');
+  });
+
+  describe('the movement keys', () => {
+    const mouse = { pointerType: 'mouse' };
+    let clock: number;
+
+    beforeEach(() => {
+      clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    });
+
+    /** A frame drawn 0.1 s after the last, as the browser's frames come. */
+    const frame = (p: ReturnType<typeof playing>): void => {
+      clock += 100;
+      (p.shell as unknown as { onFrame(timestamp: number): void }).onFrame(clock);
+    };
+    const press = (key: string, init: KeyboardEventInit = {}): boolean =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, cancelable: true, ...init }));
+    const self = (p: ReturnType<typeof playing>): { x: number; z: number } => ({ ...p.shell.controller.entities.get('self')!.position });
+    const pickUps = (p: ReturnType<typeof playing>): string[] => p.sent().flatMap((message) => (message.tag === 'pickUp' ? [message.payload.lootId] : []));
+    const follows = (p: ReturnType<typeof playing>): SomnioMessage[] => p.sent().filter((message) => message.tag === 'follow');
+    /** The ground under a page point of the canvas `onCanvas` lays out. */
+    const groundUnder = (p: ReturnType<typeof playing>, at: { x: number; y: number }): { x: number; z: number } =>
+      p.shell.scene!.groundPointAt(at.x / 100 - 1, 1 - at.y / 50)!;
+    const heading = (from: { x: number; z: number }, to: { x: number; z: number }): number => headingFromVector(to.x - from.x, to.z - from.z);
+
+    it('gathers one drop of their own a press of G while the world has the keyboard, and none with a modifier, held, or the chat open', () => {
+      const p = playing();
+      for (const [lootId, x] of [
+        ['near', 9.5],
+        ['next', 9],
+      ] as const)
+        p.deliver({ tag: 'loot', payload: { lootId, x, z: 10.5, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+      press('g', { ctrlKey: true });
+      press('g', { repeat: true });
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      press('g');
+      frame(p);
+      expect(pickUps(p)).toEqual([]);
+
+      p.shell.hud.closeChat();
+      press('g');
+      press('g', { repeat: true });
+      for (let frames = 0; frames < 20; frames += 1) frame(p);
+      expect(pickUps(p)).toEqual(['near']);
+    });
+
+    it('empties the pickup queue as an overlay opens, so nothing is walked to once it closes', () => {
+      const p = playing();
+      p.deliver({ tag: 'loot', payload: { lootId: 'far', x: 5, z: 13, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+      press('g');
+      frame(p);
+      frame(p);
+      p.shell.controller.presentedOverlay = { kind: 'gameMenu' };
+      p.shell.controller.presentedOverlay = undefined;
+      const at = self(p);
+      for (let frames = 0; frames < 40; frames += 1) frame(p);
+      expect([self(p), pickUps(p)]).toEqual([at, []]);
+    });
+
+    it('walks on toward the ground under the cursor on T, aimed again by T and never by the mouse alone, and not with a modifier, held, or the chat open', () => {
+      const p = playing();
+      const pointer = onCanvas(p);
+      const first = { x: 30, y: 80 };
+      p.canvas.dispatchEvent(pointer('pointermove', first, mouse));
+      press('t', { altKey: true });
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      press('t');
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+      p.shell.hud.closeChat();
+
+      press('t');
+      const aimed = heading({ x: 10, z: 10 }, groundUnder(p, first));
+      expect(p.shell.session.predictor.walk).toEqual({ kind: 'autorun', heading: expect.closeTo(aimed, 6) });
+      const second = { x: 170, y: 20 };
+      p.canvas.dispatchEvent(pointer('pointermove', second, mouse));
+      press('t', { repeat: true });
+      frame(p);
+      frame(p);
+      expect(p.shell.session.predictor.walk).toEqual({ kind: 'autorun', heading: expect.closeTo(aimed, 6) });
+
+      press('t');
+      expect(p.shell.session.predictor.walk).toEqual({ kind: 'autorun', heading: expect.closeTo(heading(self(p), groundUnder(p, second)), 6) });
+    });
+
+    it.each<[string, (p: ReturnType<typeof playing>) => void]>([
+      [
+        'an overlay opened and closed between frames',
+        (p) => {
+          p.shell.controller.presentedOverlay = { kind: 'gameMenu' };
+          p.shell.controller.presentedOverlay = undefined;
+        },
+      ],
+      [
+        'the tab hidden and shown again',
+        () => {
+          tabTo('hidden');
+          tabTo('visible');
+        },
+      ],
+    ])('ends autorun on %s', (_label, interrupt) => {
+      const p = playing();
+      press('t');
+      frame(p);
+      frame(p);
+      expect(p.shell.session.predictor.walk?.kind).toBe('autorun');
+      interrupt(p);
+      const at = self(p);
+      for (let frames = 0; frames < 5; frames += 1) frame(p);
+      expect(self(p)).toEqual(at);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+    });
+
+    /** A player following Bren, who stands a step east of them, standing behind him. */
+    function following() {
+      const p = playing();
+      p.shell.session.selectEntity('bren');
+      p.shell.session.takeMovement('follow');
+      p.shell.session.startFollow();
+      for (let frames = 0; frames < 40; frames += 1) frame(p);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+      return p;
+    }
+
+    it('stops a standing follower on Escape, keeping the target and opening no menu', () => {
+      const p = following();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(follows(p).at(-1)).toEqual({ tag: 'follow', payload: { on: false } });
+      expect([p.shell.session.target, p.shell.controller.presentedOverlay]).toEqual(['bren', undefined]);
+    });
+
+    it('keeps following through F and a window key, and stops on the 1 key', () => {
+      const p = following();
+      press('f');
+      press('o');
+      expect(follows(p)).toHaveLength(1);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', cancelable: true }));
+      expect(follows(p).at(-1)).toEqual({ tag: 'follow', payload: { on: false } });
+    });
+
+    describe.each<[string, () => ReturnType<typeof playing>, (p: ReturnType<typeof playing>) => boolean]>([
+      ['a follow', () => following(), (p) => follows(p).length === 1],
+      [
+        'autorun',
+        () => {
+          const p = playing();
+          press('t');
+          frame(p);
+          return p;
+        },
+        (p) => p.shell.session.predictor.walk?.kind === 'autorun',
+      ],
+    ])('from %s', (_label, drive, drivenOn) => {
+      it.each<[string, (p: ReturnType<typeof playing>) => void]>([
+        [
+          "a mouse's press on a nightmare",
+          (p) => {
+            p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 13, z: 12 }));
+            vi.spyOn(p.shell.scene!, 'pressTargetAt').mockReturnValueOnce({ kind: 'entity', entityId: 'monster:1' });
+            p.canvas.dispatchEvent(onCanvas(p)('pointerdown', { x: 30, y: 20 }, { ...mouse, pointerId: 1, isPrimary: true }));
+          },
+        ],
+        [
+          "a mouse's press on the ground",
+          (p) => p.canvas.dispatchEvent(onCanvas(p)('pointerdown', { x: 170, y: 60 }, { ...mouse, pointerId: 1, isPrimary: true })),
+        ],
+        [
+          'the 2 key with an ability taught',
+          (p) => {
+            p.deliver({ tag: 'lucidity', payload: { role: 'fighter', ranks: [{ teachingId: 'brace', rank: 1, practice: 0 }] } });
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', code: 'Digit2', cancelable: true }));
+          },
+        ],
+      ])('ends it on %s', (_input, input) => {
+        const p = drive();
+        expect(drivenOn(p)).toBe(true);
+        input(p);
+        expect(drivenOn(p)).toBe(false);
+      });
+    });
+
+    it('picks up a drop a finger taps as it lifts', () => {
+      const p = playing();
+      p.deliver({ tag: 'loot', payload: { lootId: 'near', x: 10, z: 10.5, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+      vi.spyOn(p.shell.scene!, 'pressTargetAt').mockReturnValue({ kind: 'loot', lootId: 'near' });
+      const pointer = onCanvas(p);
+      const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true };
+      p.canvas.dispatchEvent(pointer('pointerdown', { x: 170, y: 60 }, touch));
+      frame(p);
+      expect(pickUps(p)).toEqual([]);
+      window.dispatchEvent(pointer('pointerup', { x: 170, y: 60 }, touch));
+      for (let frames = 0; frames < 10; frames += 1) frame(p);
+      expect(pickUps(p)).toEqual(['near']);
+    });
+
+    describe('a pinch of two fingers', () => {
+      const CHAIR = { sector: 'Meadow', placementId: 'chair-1', place: 0 };
+      const chairMeadow = outdoorSector('Meadow', { x: 0, z: 0 }, { placements: [{ id: 'chair-1', modelId: 'chair', x: 14, z: 10, yaw: 0, elevation: 0 }] });
+      const FAR: SomnioMessage = { tag: 'loot', payload: { lootId: 'far', x: 10, z: 13, contents: { kind: 'trophy', monsterKind: 'ghost' } } };
+      const gathered = (p: ReturnType<typeof playing>): void => {
+        for (let frames = 0; frames < 30; frames += 1) frame(p);
+        expect(pickUps(p)).toEqual(['far']);
+      };
+
+      /** A pinch whose first finger lands on `target` and rests a frame before the second lands, with a frame between each step. */
+      function pinch(p: ReturnType<typeof playing>, target: PressTarget): void {
+        vi.spyOn(p.shell.scene!, 'pressTargetAt').mockReturnValueOnce(target);
+        const pointer = onCanvas(p);
+        const finger = (pointerId: number) => ({ pointerType: 'touch', pointerId, isPrimary: pointerId === 1 });
+        p.canvas.dispatchEvent(pointer('pointerdown', { x: 170, y: 60 }, finger(1)));
+        frame(p);
+        p.canvas.dispatchEvent(pointer('pointerdown', { x: 180, y: 60 }, finger(2)));
+        window.dispatchEvent(pointer('pointermove', { x: 182, y: 60 }, { ...finger(2), buttons: 1 }));
+        frame(p);
+        window.dispatchEvent(pointer('pointerup', { x: 182, y: 60 }, finger(2)));
+        window.dispatchEvent(pointer('pointerup', { x: 170, y: 60 }, finger(1)));
+        frame(p);
+      }
+
+      describe.each<[string, PressTarget]>([
+        ['a drop', { kind: 'loot', lootId: 'far' }],
+        ['a fixture', { kind: 'fixture', carrierId: 'fixture:Meadow/board' }],
+        ['a seat', { kind: 'seat', seat: CHAIR }],
+        ['a door', { kind: 'door', sector: 'Meadow', doorId: 'exit' }],
+        ['the ground', { kind: 'ground', point: { x: 12, z: 12 } }],
+        ['a body', { kind: 'entity', entityId: PUGNAX }],
+      ])('whose first finger lands on %s', (_target, target) => {
+        it.each<[string, () => ReturnType<typeof playing>, (p: ReturnType<typeof playing>) => void]>([
+          [
+            'the walk a press made to a drop and its ring, which picks the drop up on arrival',
+            () => {
+              const p = playing();
+              p.deliver(FAR);
+              p.shell.session.takeMovement('press');
+              p.shell.session.pressLoot('far');
+              frame(p);
+              return p;
+            },
+            gathered,
+          ],
+          [
+            'the place to sit asked for, which is pressed again as another dreamer takes it',
+            () => {
+              const p = playing(chairMeadow);
+              p.shell.session.takeMovement('press');
+              p.shell.session.pressSeat(CHAIR);
+              for (let frames = 0; frames < 60 && !p.tags().includes('takeSeat'); frames += 1) frame(p);
+              expect(p.tags()).toContain('takeSeat');
+              return p;
+            },
+            (p) => {
+              const refusal = vi.spyOn(p.shell.scene!, 'showRefusal');
+              p.deliver({ tag: 'posture', payload: { entityId: 'bren', posture: { pose: 'seated', seat: CHAIR } } });
+              expect(refusal).toHaveBeenCalledWith({ kind: 'seatTaken', seat: CHAIR });
+            },
+          ],
+          [
+            'a follow',
+            following,
+            (p) => expect([follows(p), p.shell.session.followsLeader]).toEqual([[{ tag: 'follow', payload: { on: true, leaderId: 'bren' } }], true]),
+          ],
+          [
+            'autorun',
+            () => {
+              const p = playing();
+              press('t');
+              frame(p);
+              return p;
+            },
+            (p) => {
+              frame(p);
+              expect(p.shell.session.predictor.walk?.kind).toBe('autorun');
+            },
+          ],
+          [
+            'the pickup queue and its ring',
+            () => {
+              const p = playing();
+              p.deliver(FAR);
+              press('g');
+              frame(p);
+              return p;
+            },
+            gathered,
+          ],
+        ])('zooms, keeps %s, and sends nothing', (_state, drive, goesOn) => {
+          const p = drive();
+          const rings = [vi.spyOn(p.shell.scene!, 'showPressMarker'), vi.spyOn(p.shell.scene!, 'liftPressMarker')];
+          const sentBefore = p.sent().length;
+          const zoomBefore = p.shell.session.zoom.factor;
+          pinch(p, target);
+          expect(p.shell.session.zoom.factor).toBeCloseTo(zoomBefore * 1.2, 9);
+          expect(
+            p
+              .sent()
+              .slice(sentBefore)
+              .filter((message) => message.tag !== 'move'),
+          ).toEqual([]);
+          expect(rings.map((ring) => ring.mock.calls)).toEqual([[], []]);
+          goesOn(p);
+        });
+      });
+    });
+
+    it('stops following on Q with nothing targeted, and walks up to the nightmare it presses', () => {
+      const p = following();
+      onCanvas(p);
+      p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 13, z: 12 }));
+      p.shell.session.clearTarget();
+      press('q');
+      expect(follows(p).at(-1)).toEqual({ tag: 'follow', payload: { on: false } });
+      expect([p.shell.session.target, p.shell.session.engaged]).toEqual(['monster:1', true]);
+      expect(p.shell.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 13, z: 12 } });
+    });
+
+    it('keeps following through Tab and through Q with a target', () => {
+      const p = following();
+      onCanvas(p);
+      p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 13, z: 12 }));
+      p.deliver(entityFrame({ id: 'monster:2', kind: 'monster', x: 9, z: 12 }));
+      press('Tab');
+      press('q');
+      expect(follows(p)).toHaveLength(1);
+      expect([p.shell.session.target, ...p.shell.session.queue].sort()).toEqual(['monster:1', 'monster:2']);
+    });
+
+    it("gathers the nearest drop of their own from a finger's pickup orb, ending Follow", () => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      onTestFinished(() => {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+      });
+      const p = following();
+      for (const [lootId, x] of [
+        ['near', 9.5],
+        ['next', 9],
+      ] as const)
+        p.deliver({ tag: 'loot', payload: { lootId, x, z: 10.5, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+      container.querySelector<HTMLButtonElement>('button[aria-label="Pick up"]')!.click();
+      expect(follows(p).at(-1)).toEqual({ tag: 'follow', payload: { on: false } });
+      for (let frames = 0; frames < 20; frames += 1) frame(p);
+      expect(pickUps(p)).toEqual(['near']);
+    });
+
+    it("ends autorun from a finger's pickup orb with no drop of their own nearby", () => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      onTestFinished(() => {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+      });
+      const p = playing();
+      p.shell.session.takeMovement('autorun');
+      p.shell.session.startAutorun(undefined);
+      container.querySelector<HTMLButtonElement>('button[aria-label="Pick up"]')!.click();
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+    });
+  });
+
+  describe('Tab and Q', () => {
+    const keyDown = (key: string, target: EventTarget = window, init: KeyboardEventInit = {}): boolean =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+
+    /** A player at (10, 10) facing south, with a nightmare 2 m south and another 2 m east, both on the canvas `onCanvas` lays out. */
+    function amongNightmares() {
+      const p = playing();
+      onCanvas(p);
+      p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 10, z: 12 }));
+      p.deliver(entityFrame({ id: 'monster:2', kind: 'monster', x: 12, z: 10 }));
+      return p;
+    }
+
+    it('cycles the nightmares on screen on Tab in the world, keeping the focus where it is on a press and on its repeats', () => {
+      const p = amongNightmares();
+      expect(keyDown('Tab')).toBe(false);
+      expect(p.shell.session.target).toBe('monster:1');
+      expect(keyDown('Tab', window, { repeat: true })).toBe(false);
+      expect(p.shell.session.target).toBe('monster:1');
+      expect(keyDown('Tab')).toBe(false);
+      expect(p.shell.session.target).toBe('monster:2');
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+    });
+
+    it('leaves Tab to move the focus from a focused HUD button and from the chat field', () => {
+      const p = amongNightmares();
+      const run = container.querySelector<HTMLButtonElement>('button[aria-label="Run"]')!;
+      run.focus();
+      expect(keyDown('Tab', run)).toBe(true);
+      keyDown('Enter');
+      expect(p.shell.controller.isChatInputFocused).toBe(true);
+      expect(keyDown('Tab', p.shell.hud.chatInput)).toBe(true);
+      expect(p.shell.session.target).toBeUndefined();
+    });
+
+    it("targets the next nightmare on screen from a finger's next-target orb, walking nowhere", () => {
+      Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+      onTestFinished(() => {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+      });
+      const p = amongNightmares();
+      p.deliver(entityFrame({ id: 'monster:3', kind: 'monster', x: 60, z: 60 }));
+      const orb = container.querySelector<HTMLButtonElement>('button[aria-label="Next target"]')!;
+      const picked = [1, 2, 3].map(() => {
+        orb.click();
+        return p.shell.session.target;
+      });
+      expect(picked).toEqual(['monster:1', 'monster:2', 'monster:1']);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+    });
+
+    it('does nothing on Tab with no nightmare on the screen', () => {
+      const p = playing();
+      onCanvas(p);
+      p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 60, z: 60 }));
+      keyDown('Tab');
+      expect(p.shell.session.target).toBeUndefined();
+      expect(p.tags()).not.toContain('target');
+    });
+
+    it('presses the nightmare toward the aim on Q with nothing targeted and lines up the next behind it, and not with a modifier, held, or the chat open', () => {
+      const p = amongNightmares();
+      keyDown('q', window, { ctrlKey: true });
+      keyDown('q', window, { repeat: true });
+      keyDown('Enter');
+      keyDown('q', p.shell.hud.chatInput);
+      expect(p.shell.session.target).toBeUndefined();
+
+      p.shell.hud.closeChat();
+      keyDown('q');
+      expect([p.shell.session.target, p.shell.session.engaged, p.shell.session.queue]).toEqual(['monster:1', true, []]);
+      keyDown('q');
+      expect(p.shell.session.queue).toEqual(['monster:2']);
+    });
   });
 
   describe('the slot 1 toggle', () => {

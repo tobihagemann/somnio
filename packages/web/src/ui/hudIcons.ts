@@ -5,9 +5,10 @@ import { element } from './dom';
  * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Most are those icons, in
  * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
  * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-Bolt, a fallen dreamer, the
- * elites' traits, the emotes, Stand up, Sheathe, Draw, and the moves on another dreamer) one is
- * drawn here on a 24-unit grid instead. Each is a CSS mask (`.hud-glyph` in `hud.css`), so it takes
- * the ink of the control it sits on. Items are drawn as pictures, not glyphs (`itemIcons.ts`).
+ * elites' traits, the emotes, Stand up, Sheathe, Draw, the moves on another dreamer, Follow, Stop
+ * following, and a finger's next target and pickup) one is drawn here on a 24-unit grid instead. Each is a CSS mask
+ * (`.hud-glyph` in `hud.css`), so it takes the ink of the control it sits on. Items are drawn as
+ * pictures, not glyphs (`itemIcons.ts`).
  */
 export interface HUDGlyph {
   /** The mask image, a CSS `url()`. */
@@ -42,6 +43,12 @@ function head(cx: number, cy: number): string {
 /** The weight of a figure's limbs, a little lighter than an icon's strokes so a whole body fits the square. */
 const LIMB = 2.2;
 
+/** Two figures walking one behind the other, with `between` drawn in the gap between them. */
+function twoWalking(between: string): HUDGlyph {
+  const walker = (x: number): string => head(x, 4.5) + line(`M${x} 7.5v6.5M${x} 14l-2.5 6M${x} 14l2.5 6M${x} 10l-2.5 3M${x} 10l2.5 3`, LIMB);
+  return drawn(walker(5.5) + walker(18.5) + between);
+}
+
 export const HUD_ICONS = {
   /** A speech balloon with its tail on the lower left and three dots cut out. */
   chat: drawn(
@@ -60,6 +67,12 @@ export const HUD_ICONS = {
   gazeFree: drawn(line('M12 5.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z')),
   /** The ring with four ticks pointing in, the reticle a locked gaze marks the target with. */
   gazeLocked: drawn(line('M12 5.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13zM12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4')),
+  /** The target's ring with an arrowhead beside it pointing on to the next. */
+  nextTarget: drawn(line('M9 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11zM17 7.5l4.5 4.5-4.5 4.5')),
+  /** A tied sack with an arrow cut out of it pointing up, off the ground. */
+  pickup: drawn(
+    '<path d="M9 3h6l-2 4h-2zM10 7.5h4c4 2 6.5 6 6.5 9.5 0 3-2 4.5-4.5 4.5h-8C5.5 21.5 3.5 20 3.5 17c0-3.5 2.5-7.5 6.5-9.5zM12 10.5l3.5 3.5h-2.2v4.5h-2.6V14H8.5z"/>',
+  ),
   attack: packed('/assets/UI/icon-sword.png'),
   /** The Moonstone: a smooth stone with a crescent cut into it. */
   mend: drawn('<path d="M12 2c5.8 0 9 4.6 9 10.4C21 18 17.2 22 12 22s-9-4-9-9.6C3 6.6 6.2 2 12 2zM10.95 8.4A4.8 4.8 0 1 0 15.48 14.93 4 4 0 0 1 10.95 8.4z"/>'),
@@ -128,6 +141,10 @@ export const HUD_ICONS = {
   drag: drawn(head(17, 5) + line('M17 8v6M17 14l-2 6M17 14l2 6M17 10l-6 4M3 19h6M3 19l2-2', LIMB) + '<circle cx="10" cy="17" r="1.6"/>'),
   /** A line with its two ends pulling apart. */
   letGo: drawn(line('M5 12h14M8 8l-4 4 4 4M16 8l4 4-4 4', LIMB)),
+  /** Two figures walking one behind the other, an arrowhead between them pointing on. */
+  follow: twoWalking(line('M10.5 9l2.5 2.5-2.5 2.5', LIMB)),
+  /** The two figures with a bar standing between them. */
+  stopFollowing: twoWalking(line('M12 7v10', LIMB)),
 } as const satisfies Record<string, HUDGlyph>;
 
 /** Each ability's glyph on its belt slot. */

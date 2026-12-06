@@ -210,6 +210,16 @@
     },
     "tag": "cooldowns"
   },
+  "cooldowns-follow-only": {
+    "payload": {
+      "cooldowns": [],
+      "globalSeconds": 0,
+      "moves": {
+        "followSeconds": 3.5
+      }
+    },
+    "tag": "cooldowns"
+  },
   "cooldowns-none": {
     "payload": {
       "cooldowns": [],
@@ -621,6 +631,33 @@
     },
     "tag": "equip"
   },
+  "follow": {
+    "payload": {
+      "leaderId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+      "on": true
+    },
+    "tag": "follow"
+  },
+  "follow-stop": {
+    "payload": {
+      "on": false
+    },
+    "tag": "follow"
+  },
+  "followed": {
+    "payload": {
+      "name": "Lyra",
+      "on": true
+    },
+    "tag": "followed"
+  },
+  "followed-stopped": {
+    "payload": {
+      "name": "Lyra",
+      "on": false
+    },
+    "tag": "followed"
+  },
   "held": {
     "payload": {
       "holderId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
@@ -644,7 +681,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 31
+      "protocolVersion": 32
     },
     "tag": "hello"
   },
@@ -957,6 +994,17 @@
     "payload": {
       "crumbled": true,
       "entityId": "monster:8",
+      "leftGame": false
+    },
+    "tag": "leave"
+  },
+  "leave-through-door": {
+    "payload": {
+      "door": {
+        "doorId": "to-edarialibrary",
+        "sector": "EdariaSquare"
+      },
+      "entityId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
       "leftGame": false
     },
     "tag": "leave"
