@@ -337,6 +337,8 @@ const DOOR_PRESS_CLEARANCE = 0.05;
 const AIM_DEADZONE_METERS = 1.5;
 /** How far the aim swings from the heading a Tab cycle was aimed along before the next Tab starts a cycle afresh. */
 const CYCLE_REAIM_DEGREES = 20;
+/** The turn off the aim that doubles how far Tab and Q count a nightmare from the player, the stretch growing in step with the turn. */
+const AIM_TURN_DOUBLING_DEGREES = 60;
 /** How long a `pickUp` sent waits for the `lootGone` that answers it. A refused one gets none, so its drop may be asked for again after it. */
 const PICKUP_ANSWER_MS = 2000;
 /** How far from where the player stands the pickup key gathers their own drops. */
@@ -383,10 +385,19 @@ interface TargetCycle {
   picked: string;
 }
 
-/** The ids of `bodies`, ordered by how far the way to each from `from` turns off `aim`, the nearer first where two turn alike. */
+/**
+ * The ids of `bodies`, nearest first by how far each lies from `from`, stretched by how far the way to
+ * it turns off `aim`: one `AIM_TURN_DOUBLING_DEGREES` off counts twice as far.
+ */
 function byAim(from: Point, aim: Heading, bodies: readonly ClientEntity[]): string[] {
-  const turn = (body: ClientEntity): number => Math.abs(angularDistance(aim, facingToward(from, body.position, aim)));
-  return [...bodies].sort((a, b) => turn(a) - turn(b) || distance(from, a.position) - distance(from, b.position)).map(({ id }) => id);
+  const stretched = (body: ClientEntity): number => {
+    const turn = Math.abs(angularDistance(aim, facingToward(from, body.position, aim)));
+    return distance(from, body.position) * (1 + turn / AIM_TURN_DOUBLING_DEGREES);
+  };
+  return bodies
+    .map((body) => ({ id: body.id, counted: stretched(body) }))
+    .sort((a, b) => a.counted - b.counted)
+    .map(({ id }) => id);
 }
 
 /**
@@ -1037,12 +1048,10 @@ export class GameplaySession {
   /**
    * A nightmare's blow at a player who stands still, can act, has nothing targeted, and is not taking
    * a door: the nightmare becomes the target, the facing held on it, and slot 1 switches on where it
-   * can act on it. The leader a follower targets counts as nothing targeted, so a follower standing
-   * behind them fights back and follows on.
+   * can act on it. The leader a follower targets counts as nothing targeted (`ownTarget`).
    */
   private answerStrike(attackerId: string, targetId: string): void {
-    const target = this.target === this.following?.leaderId ? undefined : this.target;
-    if (targetId !== this.controller.selfId || target !== undefined || !this.acting || !this.standingStill || this.predictor.doorPending) return;
+    if (targetId !== this.controller.selfId || this.ownTarget !== undefined || !this.acting || !this.standingStill || this.predictor.doorPending) return;
     const attacker = this.controller.entities.get(attackerId);
     if (attacker?.kind !== 'monster' || drivenOff(attacker)) return;
     this.engageBody(attackerId);
@@ -1100,13 +1109,12 @@ export class GameplaySession {
   }
 
   /**
-   * Tab, or with `step` -1 Shift+Tab: makes the next nightmare on screen the target as a left press on
-   * it does, its facing held and slot 1 on where it can attack, but without walking. Every nightmare in
-   * view and not driven off counts, and one slot 1 cannot attack is only selected.
+   * Tab, or with `step` -1 Shift+Tab: takes the next nightmare on screen (`takeWithoutWalking`). Every
+   * nightmare in view and not driven off counts, and one slot 1 cannot attack is only selected.
    *
-   * A fresh cycle orders them by how far the way to each turns off the way to `aim`, then by how far
-   * each lies. It takes the first, or the last for -1, and the one after it where that is already the
-   * target, so a press always moves the target while there is another. That order holds, so each
+   * A fresh cycle orders them as `byAim` does along the way to `aim`. It takes the first, or the last
+   * for -1, and the one after it where that is already the target, so a press always moves the target
+   * while there is another. That order holds, so each
    * further press steps on from the target, those gone dropped and those come appended. A cycle starts
    * afresh once the aim swings more than `CYCLE_REAIM_DEGREES` from its own, or once anything else
    * changes the target. With no aim, or one within `AIM_DEADZONE_METERS` of the player, a cycle under
@@ -1134,16 +1142,14 @@ export class GameplaySession {
       const next = stepped[(stepped.indexOf(cycle.picked) + step + stepped.length) % stepped.length]!;
       this.targetCycle = { aim: cycle.aim, order: stepped.filter((id) => ids.includes(id)), picked: next };
     }
-    const picked = this.targetCycle.picked;
-    this.seatInFlight = undefined;
-    this.select(picked);
-    if (this.engageable) this.engageBody(picked);
+    this.takeWithoutWalking(this.targetCycle.picked);
   }
 
   /**
    * Q: lines up behind the target, as a Shift press on it does, the first nightmare on screen that slot
    * 1 can attack and that is neither the target nor queued, in the order a fresh Tab cycle takes them.
-   * With no target it presses it.
+   * With no target of the player's own (`ownTarget`), it makes that nightmare the target as Tab does,
+   * without walking.
    */
   chainTarget(aim: Point | undefined, onScreen: (entityId: string) => boolean): void {
     const self = this.self;
@@ -1151,7 +1157,23 @@ export class GameplaySession {
     const next = byAim(self.position, this.aimHeading(self, aim) ?? self.facing, this.nightmaresOnScreen(onScreen)).find(
       (id) => id !== this.target && !this.queue.includes(id) && this.queueable(id),
     );
-    if (next !== undefined) this.queueEntity(next);
+    if (next === undefined) return;
+    if (this.ownTarget === undefined) this.takeWithoutWalking(next);
+    else this.queueEntity(next);
+  }
+
+  /**
+   * Makes a body the target without walking, keeping the queue: its facing held and slot 1 on where
+   * slot 1 can act on it, else only selected. Slot 1 is judged once it is the target.
+   */
+  private takeWithoutWalking(entityId: string): void {
+    this.selectEntity(entityId);
+    if (this.engageable) this.engageBody(entityId);
+  }
+
+  /** The target, with the leader a follower targets counting as none, so a follower fights on and follows on. */
+  private get ownTarget(): string | undefined {
+    return this.target === this.following?.leaderId ? undefined : this.target;
   }
 
   /** The nightmares in view, not driven off, that `onScreen` finds drawn on the screen. */

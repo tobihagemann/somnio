@@ -579,11 +579,8 @@ export class AppShell {
       else if (key === AUTORUN_KEY) {
         this.session.takeMovement('autorun');
         this.session.startAutorun(this.cursorGround);
-      } else if (key === CHAIN_TARGET_KEY) {
-        // With no target, Q presses the nightmare as a left press does, so it takes the player's movement as one.
-        if (this.session.target === undefined) this.session.takeMovement('press');
-        this.session.chainTarget(this.cursorGround, (entityId) => this.onScreen(entityId));
-      } else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
+      } else if (key === CHAIN_TARGET_KEY) this.session.chainTarget(this.cursorGround, (entityId) => this.onScreen(entityId));
+      else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
       else if (key === SIT_KEY) {
         this.session.takeMovement('press');
         this.session.sitOrStand();

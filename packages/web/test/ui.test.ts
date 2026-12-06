@@ -4682,15 +4682,14 @@ describe('the play field and the panels through the shell', () => {
       });
     });
 
-    it('stops following on Q with nothing targeted, and walks up to the nightmare it presses', () => {
+    it('keeps following through Q with the leader targeted, which takes the nightmare as with nothing targeted, walking nowhere', () => {
       const p = following();
       onCanvas(p);
       p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 13, z: 12 }));
-      p.shell.session.clearTarget();
       press('q');
-      expect(follows(p).at(-1)).toEqual({ tag: 'follow', payload: { on: false } });
-      expect([p.shell.session.target, p.shell.session.engaged]).toEqual(['monster:1', true]);
-      expect(p.shell.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 13, z: 12 } });
+      expect([follows(p), p.shell.session.followsLeader]).toEqual([[{ tag: 'follow', payload: { on: true, leaderId: 'bren' } }], true]);
+      expect([p.shell.session.target, p.shell.session.engaged, p.shell.session.queue]).toEqual(['monster:1', true, []]);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
     });
 
     it('keeps following through Tab and through Q with a target', () => {
@@ -4794,7 +4793,7 @@ describe('the play field and the panels through the shell', () => {
       expect(p.tags()).not.toContain('target');
     });
 
-    it('presses the nightmare toward the aim on Q with nothing targeted and lines up the next behind it, and not with a modifier, held, or the chat open', () => {
+    it('takes the nightmare toward the aim on Q with nothing targeted and lines up the next behind it, and not with a modifier, held, or the chat open', () => {
       const p = amongNightmares();
       keyDown('q', window, { ctrlKey: true });
       keyDown('q', window, { repeat: true });

@@ -224,7 +224,7 @@ export const PICKUP_KEY = 'g';
 /** The key that walks the player on toward where the mouse points, without a press held. */
 export const AUTORUN_KEY = 't';
 
-/** The key that lines up behind the target the next nightmare toward where the mouse points, or presses it with no target. */
+/** The key that lines up behind the target the next nightmare toward where the mouse points, or with no target makes it the target without walking. */
 export const CHAIN_TARGET_KEY = 'q';
 
 /**

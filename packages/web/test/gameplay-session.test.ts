@@ -35,6 +35,7 @@ import {
   entryNearest,
   fullPools,
   headingFromVector,
+  pointAhead,
   reachDistance,
   samePlacement,
   sameSeat,
@@ -4213,6 +4214,7 @@ describe('the queue', () => {
 describe('Tab and Q', () => {
   // From (10, 10): two nightmares due south at 3 m and 6 m, one south-east, one east, one west, and one north that is off the screen.
   const [NEAR_SOUTH, FAR_SOUTH, SOUTH_EAST, EAST, WEST, OFF_SCREEN] = ['monster:1', 'monster:2', 'monster:3', 'monster:4', 'monster:5', 'monster:6'];
+  const PLAYER = { x: 10, z: 10 };
   const SOUTH_AIM = { x: 10, z: 20 };
   const onScreen = (entityId: string): boolean => entityId !== OFF_SCREEN;
   const tab = (rig: Rig, step: 1 | -1 = 1, aim: Point = SOUTH_AIM): string | undefined => {
@@ -4239,7 +4241,7 @@ describe('Tab and Q', () => {
     return rig;
   }
 
-  it('takes the nightmare on screen nearest the aim, then each outward in turn before any again, and back on Shift+Tab, walking nowhere', () => {
+  it('takes the nightmare on screen nearest the aim, then each further in turn before any again, and back on Shift+Tab, walking nowhere', () => {
     const rig = among();
     expect([1, 2, 3, 4, 5, 6].map(() => tab(rig))).toEqual([NEAR_SOUTH, FAR_SOUTH, SOUTH_EAST, EAST, WEST, NEAR_SOUTH]);
     expect([tab(rig, -1), tab(rig, -1)]).toEqual([WEST, EAST]);
@@ -4251,11 +4253,19 @@ describe('Tab and Q', () => {
     const rig = among();
     expect(tab(rig, -1)).toBe(WEST);
     // East-south-east, 15 degrees off due east: within the swing of a cycle aimed due east, but not of one aimed south.
+    // A fresh cycle aimed east-south-east takes south-east, then the near one due south; one aimed due east would take east first.
     const eastish = { x: 20, z: 10 + 10 * Math.tan((15 * Math.PI) / 180) };
-    expect(tab(rig, 1, eastish)).toBe(EAST);
-    expect(tab(rig, 1, { x: 20, z: 10 })).toBe(SOUTH_EAST);
+    expect(tab(rig, 1, eastish)).toBe(SOUTH_EAST);
+    expect(tab(rig, 1, { x: 20, z: 10 })).toBe(NEAR_SOUTH);
     rig.session.selectEntity(NEAR_SOUTH);
     expect(tab(rig, -1)).toBe(WEST);
+  });
+
+  it('counts a nightmare nearer the player against how far it turns off the aim', () => {
+    // Aimed 30 degrees east of south, the one 3 m south (30 degrees off) comes before the one 4.2 m south-east (15 degrees off).
+    expect(tab(among(), 1, pointAhead(PLAYER, 30, 10))).toBe(NEAR_SOUTH);
+    // Aimed due west, the one 7 m west comes before the one 3 m south, which turns 90 degrees off.
+    expect(tab(among(), 1, { x: 0, z: 10 })).toBe(WEST);
   });
 
   it('steps past the target when a fresh cycle would take it first', () => {
@@ -4279,12 +4289,16 @@ describe('Tab and Q', () => {
     expect(rig.session.predictor.walk).toBeUndefined();
   });
 
-  it('switches slot 1 on at the nightmare it takes and holds a freed facing on it, as a left press does, without walking', () => {
+  it.each<[string, (rig: Rig) => void]>([
+    ['Tab', (rig) => rig.session.cycleTarget(1, SOUTH_AIM, onScreen)],
+    ['Q with nothing targeted', (rig) => rig.session.chainTarget(SOUTH_AIM, onScreen)],
+  ])('switches slot 1 on at the nightmare %s takes and holds a freed facing on it, as a left press does, without walking', (_key, take) => {
     const rig = among();
     rig.session.toggleGazeLock();
     expect([rig.session.facingFree, rig.session.engaged]).toEqual([true, false]);
 
-    expect(tab(rig)).toBe(NEAR_SOUTH);
+    take(rig);
+    expect([rig.session.target, rig.session.queue]).toEqual([NEAR_SOUTH, []]);
     expect([rig.session.facingFree, rig.session.engaged, rig.session.gazeLocked]).toEqual([false, true, true]);
     expect(rig.sent.filter((message) => message.tag === 'engage')).toEqual([{ tag: 'engage', payload: { on: true } }]);
     expect(rig.session.predictor.walk).toBeUndefined();
@@ -4306,14 +4320,17 @@ describe('Tab and Q', () => {
     ['with no aim, as the orb gives', undefined],
     ['aimed at the ground beside the player', { x: 10, z: 9.5 }],
   ])('takes two nightmares on two presses %s, the facing turned to the first between them', (_label, aim) => {
-    // Facing 60 degrees: south-east turns 15 degrees off it and east 30.
+    // Facing 60 degrees, one more nightmare, 4.8 m away at 70 degrees, comes after south-east and before the near one due south.
+    // Facing 45, as after the first press, a fresh cycle would take the near one due south after south-east instead.
     const rig = among(60);
+    const turnedAway = 'monster:7';
+    rig.controller.dispatch(entityFrame({ id: turnedAway, kind: 'monster', name: 'Ghost', ...pointAhead(PLAYER, 70, 4.8) }));
     rig.session.cycleTarget(1, aim, onScreen);
     expect(rig.session.target).toBe(SOUTH_EAST);
     rig.session.runTick(0);
     expect(rig.controller.entities.get('self')!.facing).toBeCloseTo(45, 9);
     rig.session.cycleTarget(1, aim, onScreen);
-    expect(rig.session.target).toBe(EAST);
+    expect(rig.session.target).toBe(turnedAway);
   });
 
   it('lines up the next nightmare toward the aim that is neither the target nor queued', () => {
@@ -4323,13 +4340,6 @@ describe('Tab and Q', () => {
     rig.session.chainTarget(SOUTH_AIM, onScreen);
     rig.session.chainTarget(SOUTH_AIM, onScreen);
     expect([rig.session.target, rig.session.queue]).toEqual([NEAR_SOUTH, [FAR_SOUTH, SOUTH_EAST, EAST]]);
-  });
-
-  it('presses the nightmare nearest the aim with nothing targeted, walking up to it with slot 1 on', () => {
-    const rig = among();
-    rig.session.chainTarget(SOUTH_AIM, onScreen);
-    expect([rig.session.target, rig.session.engaged, rig.session.queue]).toEqual([NEAR_SOUTH, true, []]);
-    expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 10, z: 13 } });
   });
 });
 
