@@ -162,6 +162,8 @@ import { Ropes } from './ropes';
 import { REFUSAL_PLATE, RefusalPlates } from './refusalPlates';
 import { BURST_ARC, LootMarkers, THROW_ARC } from './lootMarkers';
 import type { LootThrow } from './lootMarkers';
+import { DottedTrail } from './dottedTrail';
+import type { TrailMark } from './dottedTrail';
 import type { BubbleMode, BubbleRequest, ScreenDisc, ScreenPoint, ScreenRect, ScreenSize } from './bubbleLayout';
 import type { PlacedBubble, PlacedBubbles } from './bubbleLayer';
 import {
@@ -465,20 +467,6 @@ interface PressMarker {
   droppedAtMs: number;
   /** When it begins to rise again; `undefined` while it is down. */
   liftsAtMs: number | undefined;
-}
-
-/** A body the queue's trail passes through: its feet as drawn, and how far from them the dots keep. */
-interface TrailMark {
-  at: Point;
-  clearance: number;
-}
-
-/** A leg of the queue's trail as last placed: its ends, their clearances, and its dots, each as x, y, z. */
-interface TrailLeg {
-  from: Point;
-  to: Point;
-  clearances: readonly [number, number];
-  dots: number[];
 }
 
 interface PlacedModel {
@@ -863,19 +851,12 @@ export class WorldScene implements WorldRenderSurface {
   private selection: { id: string; mesh: THREE.Mesh; mark: TargetMark } | undefined;
   /** The faint ring under each nightmare lined up behind the target, by id in the queue's order. */
   private queueRings = new Map<string, THREE.Mesh>();
-  /**
-   * The dotted trail from the target through the queue, in the space's coordinates. It hangs on the
-   * scene only while it has dots, and draws with a ring's settings, so it shares its program.
-   */
-  private readonly queueTrail = new THREE.Mesh(
-    queueTrailGeometry(TRAIL_DOT_CAPACITY),
-    groundRingMaterial(SELECTION_RING_COLOR, RING_OPACITY * QUEUE_RING_OPACITY_SHARE),
-  );
-  /** The trail's legs as last placed, so a leg whose ends have not moved samples no ground again. */
-  private trailLegs: TrailLeg[] = [];
-  /** What `layTrailDots` bounds the dots it writes with, kept from frame to frame. */
-  private readonly trailBounds = new THREE.Box3();
-  private readonly trailDot = new THREE.Vector3();
+  /** The dotted trail from the target through the queue, in the space's coordinates, drawing with a ring's settings. */
+  private readonly queueTrail: DottedTrail;
+  /** The faint ring under each drop the pickup queue walks to after the first, by id in the queue's order. */
+  private pickupRings = new Map<string, THREE.Mesh>();
+  /** The dotted trail from the drop the pickup queue walks to through those queued after it. */
+  private readonly pickupTrail: DottedTrail;
   /**
    * The rings presses dropped, the one held last and those still lifting away. They hang on the
    * scene rather than the space root, so a press held through a door keeps its ring.
@@ -970,6 +951,10 @@ export class WorldScene implements WorldRenderSurface {
     const bounds = frustumBounds(ORTHO_RIG.defaultScale, aspect);
     this.camera = new THREE.OrthographicCamera(bounds.left, bounds.right, bounds.top, bounds.bottom, ORTHO_RIG.nearClip, ORTHO_RIG.farClip);
     this.configureDoorSpill();
+    const makeTrail = (): DottedTrail =>
+      new DottedTrail(this.scene, groundRingMaterial(SELECTION_RING_COLOR, RING_OPACITY * QUEUE_RING_OPACITY_SHARE), (point) => this.groundHeight(point));
+    this.queueTrail = makeTrail();
+    this.pickupTrail = makeTrail();
     this.loot = new LootMarkers(
       OVERLAY_ORIENTATION,
       (contents) => {
@@ -1210,8 +1195,10 @@ export class WorldScene implements WorldRenderSurface {
     this.refusals.clear();
     this.selection = undefined;
     this.queueRings.clear();
-    this.trailLegs = [];
-    this.queueTrail.removeFromParent();
+    this.queueTrail.clear();
+    for (const ring of this.pickupRings.values()) disposeSubtree(ring);
+    this.pickupRings.clear();
+    this.pickupTrail.clear();
     this.cameraFollowId = undefined;
     this.spaceBrightness = undefined;
     this.room = undefined;
@@ -2118,18 +2105,13 @@ export class WorldScene implements WorldRenderSurface {
 
   /** A ring already under a nightmare still queued stays as it is; the trail follows on the next tick. */
   showQueue(queued: readonly string[]): void {
-    const rings = new Map<string, THREE.Mesh>();
-    for (const entityId of queued) {
+    this.queueRings = keepQueueRings(this.queueRings, queued, (entityId) => {
       const state = this.entityStates.get(entityId);
-      let ring = this.queueRings.get(entityId);
-      if (ring === undefined && state !== undefined) {
-        ring = groundRingMesh(state.radius * SELECTION_RING_RADII, this.queueColor(), RING_OPACITY * QUEUE_RING_OPACITY_SHARE);
-        state.node.add(ring);
-      }
-      if (ring !== undefined) rings.set(entityId, ring);
-    }
-    for (const [entityId, ring] of this.queueRings) if (!rings.has(entityId)) disposeSubtree(ring);
-    this.queueRings = rings;
+      if (state === undefined) return undefined;
+      const ring = groundRingMesh(state.radius * SELECTION_RING_RADII, this.queueColor(), RING_OPACITY * QUEUE_RING_OPACITY_SHARE);
+      state.node.add(ring);
+      return ring;
+    });
     this.colorQueue();
   }
 
@@ -2140,110 +2122,45 @@ export class WorldScene implements WorldRenderSurface {
 
   private colorQueue(): void {
     const color = this.queueColor();
-    for (const mesh of [...this.queueRings.values(), this.queueTrail]) (mesh.material as THREE.MeshBasicMaterial).color.setHex(color);
+    for (const ring of this.queueRings.values()) (ring.material as THREE.MeshBasicMaterial).color.setHex(color);
+    this.queueTrail.setColor(color);
   }
 
-  /**
-   * Lays the trail's dots along its legs, from the target's feet through each queued nightmare's in
-   * order, clear of each mark. A leg whose ends and clearances are as the last frame left them keeps
-   * its dots, so a standing fight scans no ground and uploads nothing.
-   */
+  /** Lays the trail from the target's feet through each queued nightmare's in order, clear of each ring. */
   private placeQueueTrail(): void {
-    if (this.queueRings.size === 0 && this.trailLegs.length === 0) return;
     const marks: TrailMark[] = [];
     const target = this.selection === undefined ? undefined : this.entityStates.get(this.selection.id);
     if (target !== undefined) {
       const tick = this.selection?.mark.locked === true ? LOCK_TICK_LENGTH : 0;
-      marks.push({ at: target.node.position, clearance: target.radius * SELECTION_RING_RADII + GROUND_RING_WIDTH + tick + TRAIL_CLEARANCE });
+      marks.push({ at: target.node.position, reach: target.radius * SELECTION_RING_RADII + GROUND_RING_WIDTH + tick });
     }
     for (const entityId of this.queueRings.keys()) {
       const state = this.entityStates.get(entityId);
-      if (state !== undefined) marks.push({ at: state.node.position, clearance: state.radius * SELECTION_RING_RADII + GROUND_RING_WIDTH + TRAIL_CLEARANCE });
+      if (state !== undefined) marks.push({ at: state.node.position, reach: state.radius * SELECTION_RING_RADII + GROUND_RING_WIDTH });
     }
-    const legs: TrailLeg[] = [];
-    let changed = Math.max(marks.length - 1, 0) !== this.trailLegs.length;
-    for (let index = 1; index < marks.length; index += 1) {
-      const from = marks[index - 1]!;
-      const to = marks[index]!;
-      const last = this.trailLegs[index - 1];
-      const still =
-        last !== undefined &&
-        last.from.x === from.at.x &&
-        last.from.z === from.at.z &&
-        last.to.x === to.at.x &&
-        last.to.z === to.at.z &&
-        last.clearances[0] === from.clearance &&
-        last.clearances[1] === to.clearance;
-      if (still) {
-        legs.push(last);
-        continue;
-      }
-      legs.push(this.trailLeg(from, to));
-      changed = true;
-    }
-    this.trailLegs = legs;
-    if (changed) this.layTrailDots(marks);
-  }
-
-  /** The dots of the leg between two marks, every `TRAIL_DOT_SPACING` and centered between their clearances, each on the ground under it. */
-  private trailLeg(from: TrailMark, to: TrailMark): TrailLeg {
-    const dx = to.at.x - from.at.x;
-    const dz = to.at.z - from.at.z;
-    const length = Math.hypot(dx, dz);
-    // Ends whose clearances meet exactly leave room for one dot, however the sum rounds.
-    const room = Math.max(length - to.clearance - from.clearance, 0);
-    const dots: number[] = [];
-    if (length - to.clearance - from.clearance >= -EDGE_TOLERANCE) {
-      const count = Math.floor(room / TRAIL_DOT_SPACING) + 1;
-      const first = from.clearance + (room - (count - 1) * TRAIL_DOT_SPACING) / 2;
-      for (let index = 0; index < count; index += 1) {
-        const along = (first + index * TRAIL_DOT_SPACING) / length;
-        const point = { x: from.at.x + dx * along, z: from.at.z + dz * along };
-        dots.push(point.x, this.groundHeight(point) + GROUND_RING_LIFT, point.z);
-      }
-    }
-    return { from: { x: from.at.x, z: from.at.z }, to: { x: to.at.x, z: to.at.z }, clearances: [from.clearance, to.clearance], dots };
+    this.queueTrail.place(marks);
   }
 
   /**
-   * Writes every leg's dots clear of every mark into the trail's buffer, growing it when they
-   * outnumber its room. A leg keeps clear of its own ends, and a dot within another mark's
-   * clearance is left out, as where a queued nightmare stands on the leg between two others. The
-   * buffer's bounding sphere is set from the dots written, since three culls and sorts the trail by it.
+   * A faint ring under each queued drop after the first, and a dotted trail from the first through
+   * the rest in order, as the queue behind a target is marked, always in the press ring's green. The
+   * first gets no ring of its own, since the walk to it drops the press ring there. A ring under a
+   * drop still queued stays as it is, and a drop the scene does not show gets none.
    */
-  private layTrailDots(marks: readonly TrailMark[]): void {
-    const count = this.trailLegs.reduce((sum, leg) => sum + leg.dots.length / 3, 0);
-    const room = (this.queueTrail.geometry.getAttribute('position') as THREE.BufferAttribute).count / TRAIL_DOT_CORNERS.length;
-    if (count > room) {
-      this.queueTrail.geometry.dispose();
-      this.queueTrail.geometry = queueTrailGeometry(Math.max(count, room * 2));
-    }
-    const positions = this.queueTrail.geometry.getAttribute('position') as THREE.BufferAttribute;
-    // Leg `index` runs from mark `index` to the next, which its own sampling keeps clear of already.
-    const clear = (index: number, x: number, z: number): boolean =>
-      marks.every((mark, at) => at === index || at === index + 1 || Math.hypot(x - mark.at.x, z - mark.at.z) >= mark.clearance);
-    this.trailBounds.makeEmpty();
-    let vertex = 0;
-    for (const [index, { dots }] of this.trailLegs.entries()) {
-      for (let dot = 0; dot < dots.length; dot += 3) {
-        const [x, y, z] = [dots[dot]!, dots[dot + 1]!, dots[dot + 2]!];
-        if (!clear(index, x, z)) continue;
-        this.trailBounds.expandByPoint(this.trailDot.set(x, y, z));
-        for (const corner of TRAIL_DOT_CORNERS) {
-          positions.setXYZ(vertex, x + corner.x, y, z + corner.z);
-          vertex += 1;
-        }
-      }
-    }
-    if (vertex === 0) {
-      this.queueTrail.removeFromParent();
-      return;
-    }
-    if (this.queueTrail.parent === null) this.scene.add(this.queueTrail);
-    positions.needsUpdate = true;
-    this.queueTrail.geometry.setDrawRange(0, vertex);
-    this.queueTrail.geometry.boundingSphere ??= new THREE.Sphere();
-    this.trailBounds.expandByScalar(TRAIL_DOT_RADIUS).getBoundingSphere(this.queueTrail.geometry.boundingSphere);
+  showPickupQueue(lootIds: readonly string[]): void {
+    this.pickupRings = keepQueueRings(this.pickupRings, lootIds.slice(1), (lootId) => {
+      const at = this.loot.groundPointOf(lootId);
+      if (at === undefined) return undefined;
+      const ring = groundRingMesh(PRESS_MARKER_RADIUS, SELECTION_RING_COLOR, RING_OPACITY * QUEUE_RING_OPACITY_SHARE);
+      ring.position.set(at.x, at.height + GROUND_RING_LIFT, at.z);
+      this.scene.add(ring);
+      return ring;
+    });
+    const marks = lootIds.flatMap((lootId) => {
+      const at = this.loot.groundPointOf(lootId);
+      return at === undefined ? [] : [{ at, reach: PRESS_MARKER_RADIUS + GROUND_RING_WIDTH }];
+    });
+    this.pickupTrail.place(marks);
   }
 
   showPressMarker(point: Point): void {
@@ -5000,21 +4917,8 @@ const ACTING_RING_COLOR = darker(RAISE_COLOR, 0.18);
  */
 const LOCK_TICK_LENGTH = 0.2;
 const LOCK_TICK_WIDTH = 0.14;
-/** The share of a ring's opacity a queued nightmare's faint ring and the queue's trail show at. */
+/** The share of a ring's opacity a queued nightmare's or drop's faint ring and its queue's trail show at. */
 const QUEUE_RING_OPACITY_SHARE = 0.4;
-/** How far apart the dots of the queue's trail lie, each one's radius, and how far past a mark's outer edge their centers stop, in meters. */
-const TRAIL_DOT_SPACING = 0.3;
-const TRAIL_DOT_RADIUS = 0.05;
-const TRAIL_CLEARANCE = 0.12;
-/** How many dots the trail's buffer holds at first; it grows when a frame needs more. */
-const TRAIL_DOT_CAPACITY = 64;
-/** A dot's flat octagon as a fan of six triangles, by corner in the ground plane. */
-const TRAIL_DOT_CORNERS = [1, 2, 3, 4, 5, 6]
-  .flatMap((corner) => [0, corner, corner + 1])
-  .map((corner) => {
-    const angle = (corner * Math.PI) / 4;
-    return { x: Math.cos(angle) * TRAIL_DOT_RADIUS, z: Math.sin(angle) * TRAIL_DOT_RADIUS };
-  });
 /** The inner radius of the ring a press on the ground drops, in meters. */
 const PRESS_MARKER_RADIUS = 0.22;
 /** How long it takes to drop onto the ground, and to rise off it again. */
@@ -5140,7 +5044,7 @@ function darker(color: number, by: number): number {
   return new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l - by, THREE.SRGBColorSpace).getHex();
 }
 
-/** What a ground ring draws with, which the queue's trail draws with too, so both share one program. */
+/** What a ground ring draws with, which the queues' trails draw with too, so all share one program. */
 function groundRingMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
@@ -5161,6 +5065,24 @@ function groundRingMesh(innerRadius: number, color: number, opacity = RING_OPACI
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = GROUND_RING_LIFT;
   return mesh;
+}
+
+/**
+ * The faint rings of a queue, by id in its order: the ring under an id still queued kept, one made
+ * by `make` for an id newly queued, or none where it makes none, and each ring no longer queued disposed.
+ */
+function keepQueueRings(
+  rings: ReadonlyMap<string, THREE.Mesh>,
+  queued: readonly string[],
+  make: (id: string) => THREE.Mesh | undefined,
+): Map<string, THREE.Mesh> {
+  const kept = new Map<string, THREE.Mesh>();
+  for (const id of queued) {
+    const ring = rings.get(id) ?? make(id);
+    if (ring !== undefined) kept.set(id, ring);
+  }
+  for (const [id, ring] of rings) if (!kept.has(id)) disposeSubtree(ring);
+  return kept;
 }
 
 /** The selection ring with a tick at each cardinal point pointing in at it, drawn with the ring's own material. */
@@ -5185,25 +5107,6 @@ function lockReticleMesh(innerRadius: number, color: number): THREE.Mesh {
   markOwned(ticks, { geometry: true, material: false });
   ring.add(ticks);
   return ring;
-}
-
-/**
- * Room for `dots` of the trail's flat octagons, written in place as the trail moves. Its normals
- * point up, unread by the material, since three keys a program on a geometry having them, and a
- * ring has them.
- */
-function queueTrailGeometry(dots: number): THREE.BufferGeometry {
-  const vertices = dots * TRAIL_DOT_CORNERS.length;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  geometry.setAttribute(
-    'normal',
-    new THREE.BufferAttribute(
-      new Float32Array(vertices * 3).map((_, index) => (index % 3 === 1 ? 1 : 0)),
-      3,
-    ),
-  );
-  return geometry;
 }
 
 function flameHaloTexture(): THREE.Texture {

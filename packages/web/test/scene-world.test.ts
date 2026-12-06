@@ -217,7 +217,7 @@ function planeSize(mesh: THREE.Mesh): { width: number; height: number } {
 /** The target's mark with slot 1 off and the gaze free. */
 const PLAIN_MARK: TargetMark = { locked: false, acting: false };
 
-/** Every ground ring in the scene: round the target, round a fallen body being raised, a mend's pulse, and a press's ring. */
+/** Every ground ring in the scene: round the target and each queued body or drop, round a fallen body being raised, a mend's pulse, and a press's ring. */
 function rings(scene: WorldScene): THREE.Mesh[] {
   const found: THREE.Mesh[] = [];
   scene.scene.traverse((object) => {
@@ -3804,7 +3804,7 @@ describe('the queue behind the target', () => {
     return scene;
   }
 
-  /** The trail from the target through the queue: a mesh hung straight on the scene whose dots are written in place. */
+  /** Each queue's trail: a mesh hung straight on the scene whose dots are written in place. */
   function trails(scene: WorldScene): THREE.Mesh[] {
     return scene.scene.children.filter(
       (child): child is THREE.Mesh =>
@@ -4035,6 +4035,64 @@ describe('the queue behind the target', () => {
     expect(rings(scene)).toHaveLength(1);
     expect(again).not.toBe(kept);
     scene.tick(0.016);
+    expect(trails(scene)).toEqual([]);
+  });
+
+  /** The drops lie along z = 5: the first at x 2, the next at x 7.8 past the dais that spans x 4..6, and the last at x 12. */
+  it('rings each drop the pickup queue walks to after the first faintly, and runs one trail from the first through them, until the queue empties', () => {
+    const scene = sceneWithGround();
+    scene.placeEntity(player());
+    for (const [lootId, x] of [
+      ['first', 2],
+      ['next', 7.8],
+      ['last', 12],
+    ] as const)
+      scene.showLoot({ lootId, x, z: 5, contents: { kind: 'trophy', monsterKind: 'ghost' } });
+    const drawn = (): { at: number[]; opacity: number }[] =>
+      rings(scene).map((ring) => ({ at: [ring.position.x, ring.position.z], opacity: (ring.material as THREE.MeshBasicMaterial).opacity }));
+
+    scene.showPickupQueue(['first', 'next', 'last']);
+
+    expect(drawn()).toEqual([
+      { at: [7.8, 5], opacity: expect.closeTo(0.36, 9) },
+      { at: [12, 5], opacity: expect.closeTo(0.36, 9) },
+    ]);
+    const [dropped, kept] = rings(scene);
+    expect((kept!.geometry as THREE.RingGeometry).parameters.innerRadius).toBeCloseTo(0.22, 9);
+    const [trail] = trails(scene);
+    const laid = dots(trail!);
+    for (const dot of laid) expect(dot.z).toBeCloseTo(5, 5);
+    expect(laid[0]!.x - 2 - DOT_RADIUS).toBeGreaterThan(reachOf(kept!));
+    expect(laid.at(-1)!.x).toBeGreaterThan(7.8);
+
+    const disposeDropped = vi.spyOn(dropped!.geometry, 'dispose');
+    scene.showPickupQueue(['next', 'last']);
+    expect(rings(scene)).toEqual([kept]);
+    expect(disposeDropped).toHaveBeenCalled();
+    expect(dots(trails(scene)[0]!).every((dot) => dot.x > 7.8 && dot.x < 12)).toBe(true);
+
+    scene.showPickupQueue(['last']);
+    expect(rings(scene)).toEqual([]);
+    expect(trails(scene)).toEqual([]);
+  });
+
+  it("lets the pickup queue's rings and trail go with the space", () => {
+    const scene = sceneWithGround();
+    scene.placeEntity(player());
+    for (const [lootId, x] of [
+      ['first', 12],
+      ['next', 14],
+    ] as const)
+      scene.showLoot({ lootId, x, z: 10, contents: { kind: 'trophy', monsterKind: 'ghost' } });
+    scene.showPickupQueue(['first', 'next']);
+    const [ring] = rings(scene);
+    const dispose = vi.spyOn(ring!.geometry, 'dispose');
+    expect(trails(scene)).toHaveLength(1);
+
+    scene.enterSpace(world());
+
+    expect(dispose).toHaveBeenCalled();
+    expect(rings(scene)).toEqual([]);
     expect(trails(scene)).toEqual([]);
   });
 });

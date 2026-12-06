@@ -96,6 +96,8 @@ interface Rig {
   selectionMarks: TargetMark[];
   /** Every `showQueue` call. */
   queues: (readonly string[])[];
+  /** Every `showPickupQueue` call. */
+  pickupQueues: (readonly string[])[];
   /** Every `showBlow`, `showAbility`, `showEffects`, `showEmote`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, `showRefusal`, and `updateCondition` call, by name. */
   shown: unknown[][];
   /** Every `showQuestMarkers` call. */
@@ -128,6 +130,7 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
   const selections: Rig['selections'] = [];
   const selectionMarks: Rig['selectionMarks'] = [];
   const queues: Rig['queues'] = [];
+  const pickupQueues: Rig['pickupQueues'] = [];
   const shown: Rig['shown'] = [];
   const questMarkers: Rig['questMarkers'] = [];
   const bubbles: Rig['bubbles'] = [];
@@ -148,6 +151,7 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
         selectionMarks.push(mark);
       },
       showQueue: (queued) => queues.push([...queued]),
+      showPickupQueue: (lootIds) => pickupQueues.push([...lootIds]),
       showBlow: (...blow) => shown.push(['showBlow', ...blow]),
       showRaising: (...raising) => shown.push(['showRaising', ...raising]),
       showMend: (...mend) => shown.push(['showMend', ...mend]),
@@ -184,6 +188,7 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
     selections,
     selectionMarks,
     queues,
+    pickupQueues,
     shown,
     questMarkers,
     bubbles,
@@ -6963,6 +6968,22 @@ describe('the pickup key', () => {
     pressG(rig);
     tickUntil(rig, 50, 3000, () => false);
     expect(pickUps(rig)).toEqual(['near', 'far']);
+  });
+
+  it('marks the queue as each press lines a drop up, and as each is reached, until it empties', () => {
+    const rig = amongDrops({ plus4: 14, plus6: 16, plus8: 18 }, { plus4: TROPHY, plus6: TROPHY, plus8: TROPHY });
+    pressG(rig);
+    pressG(rig);
+    pressG(rig);
+    expect(rig.pickupQueues).toEqual([['plus4'], ['plus4', 'plus6'], ['plus4', 'plus6', 'plus8']]);
+
+    tickUntil(rig, 0, 8000, () => pickUps(rig).length === 1);
+    expect(rig.pickupQueues.at(-1)).toEqual(['plus6', 'plus8']);
+    rig.controller.dispatch({ tag: 'lootGone', payload: { lootId: 'plus8' } });
+    expect(rig.pickupQueues.at(-1)).toEqual(['plus6']);
+
+    expect(rig.session.stopWalk()).toBe(true);
+    expect(rig.pickupQueues.at(-1)).toEqual([]);
   });
 
   it('walks to the drop again when a correction ends the walk there', () => {

@@ -175,6 +175,8 @@ export interface WorldRenderSurface {
   showSelection(entityId: string | undefined, mark: TargetMark): void;
   /** Marks the nightmares lined up behind the target, in order: a faint ring under each, and a dotted trail from the target through them. An empty list marks none. */
   showQueue(queued: readonly string[]): void;
+  /** Marks the drops the pickup queue walks to, in order: a faint ring under each after the first, and a dotted trail from the first through them. An empty list marks none. */
+  showPickupQueue(lootIds: readonly string[]): void;
   /** A ring where a press holds the ground, or on what the walk a press made heads for, a body it follows included: it drops onto `point` the first time, and follows it after. */
   showPressMarker(point: Point): void;
   /** The ring rises away from where it lies, once it has landed. */
@@ -226,6 +228,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   showRefusal: () => {},
   showSelection: () => {},
   showQueue: () => {},
+  showPickupQueue: () => {},
   showPressMarker: () => {},
   liftPressMarker: () => {},
   setClock: () => {},

@@ -1662,7 +1662,7 @@ export class GameplaySession {
     if (refused !== undefined) this.refuseFullBag(refused.lootId);
     const next = candidates.find((loot) => room || loot.contents.kind !== 'item');
     if (next === undefined) return;
-    this.pickupQueue = [...this.pickupQueue, next.lootId];
+    this.setPickupQueue([...this.pickupQueue, next.lootId]);
     if (this.walkOwner !== 'pickup') this.walkToPickup();
   }
 
@@ -1689,7 +1689,7 @@ export class GameplaySession {
   /** The walk to the head of the pickup queue arrived: it is asked for, and the walk goes on to the next. */
   private pickUpHead(lootId: string): void {
     if (this.pickupQueue[0] !== lootId) return;
-    this.pickupQueue = this.pickupQueue.slice(1);
+    this.setPickupQueue(this.pickupQueue.slice(1));
     this.pickUp(lootId);
     this.walkUnasked(() => this.walkToPickup());
   }
@@ -1702,7 +1702,7 @@ export class GameplaySession {
   private followPickupWalk(): void {
     if (this.pickupQueue.length === 0 || this.walkOwner === 'pickup') return;
     this.walkUnasked(() => {
-      if (this.predictor.walkEnded === 'short') this.pickupQueue = this.pickupQueue.slice(1);
+      if (this.predictor.walkEnded === 'short') this.setPickupQueue(this.pickupQueue.slice(1));
       this.walkToPickup();
     });
   }
@@ -1712,15 +1712,22 @@ export class GameplaySession {
     this.pickupsAsked.delete(lootId);
     if (!this.pickupQueue.includes(lootId)) return;
     const head = this.pickupQueue[0] === lootId;
-    this.pickupQueue = this.pickupQueue.filter((id) => id !== lootId);
+    this.setPickupQueue(this.pickupQueue.filter((id) => id !== lootId));
     if (head) this.walkUnasked(() => this.walkToPickup());
   }
 
   /** Empties the pickup queue, the player standing where its walk has brought them. What was asked for stays asked for until its answer. */
   clearPickupQueue(): void {
     if (this.walkOwner === 'pickup') this.haltWalk();
-    this.pickupQueue = [];
+    // Every change of who moves the player clears the queue, so an empty one tells the scene nothing.
+    if (this.pickupQueue.length > 0) this.setPickupQueue([]);
     this.pickupDestination = undefined;
+  }
+
+  /** Every change to the pickup queue goes through here, so its marks on the ground follow it. */
+  private setPickupQueue(queue: readonly string[]): void {
+    this.pickupQueue = queue;
+    this.controller.renderSurface.showPickupQueue(queue);
   }
 
   /**

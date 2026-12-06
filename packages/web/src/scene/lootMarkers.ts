@@ -337,6 +337,11 @@ export class LootMarkers {
     return picked;
   }
 
+  /** Where a drop shown lies on the ground, whether or not the pool draws it; `undefined` for one not shown. */
+  groundPointOf(lootId: string): ShownLoot['at'] | undefined {
+    return this.shown.get(lootId)?.at;
+  }
+
   /** Where in the world the middle of a drop's name, or of its model, is drawn; `undefined` for a drop not drawn, or for its model while it has none. */
   pointOf(lootId: string, part: 'label' | 'model'): THREE.Vector3 | undefined {
     const marker = this.markerOf(lootId);

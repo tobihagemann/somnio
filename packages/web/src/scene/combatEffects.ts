@@ -262,8 +262,8 @@ export const RAISE_RING_RADII = 2;
 /** The width of the rings drawn flat on the ground: the selection ring, the lock's reticle, the press marker, and a raise's ring. */
 export const GROUND_RING_WIDTH = 0.08;
 /**
- * How far above the ground every mark drawn on it lies: the rings under a body, the press ring, a
- * telegraph's circle, and a drop's glow. It clears the top of every flat floor covering, a rug's and
+ * How far above the ground every mark drawn on it lies: the rings under a body and a queued drop, the
+ * press ring, the queues' trails, a telegraph's circle, and a drop's glow. It clears the top of every flat floor covering, a rug's and
  * a door mat's 4.3 cm, so a mark over one is drawn on it while a body, a prop, or a wall still hides it.
  */
 export const GROUND_RING_LIFT = 0.06;
