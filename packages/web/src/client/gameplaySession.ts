@@ -1778,9 +1778,14 @@ export class GameplaySession {
     this.controller.renderSurface.liftPressMarker();
   }
 
-  /** Whether a press on the ground is held, steering or about to, rather than a finger resting on anything but the ground. */
+  /** Whether a press held on the ground has taken over the walk, steering or about to. */
   get groundPressHeld(): boolean {
-    return this.hold !== undefined && this.hold.on === undefined;
+    return this.hold !== undefined && this.hold.on === undefined && this.hold.tookOver;
+  }
+
+  /** Whether a finger's or a pen's press is down and has not yet resolved as a tap, a hold, or a steer, so it has changed nothing. */
+  private get pressUnresolved(): boolean {
+    return this.hold !== undefined && !this.hold.tookOver;
   }
 
   /**
@@ -2668,7 +2673,8 @@ export class GameplaySession {
     if (held !== undefined && self !== undefined) return pointAhead(self.position, held, 1);
     const gaze = this.gazeTarget;
     if (gaze !== undefined && (gaze.kind === 'monster' || !travelling)) return gaze.position;
-    return this.facesCursor ? this.cursorFacing : undefined;
+    // A finger's or a pen's press still to resolve turns no one, though the cursor it moves is kept.
+    return this.facesCursor && !this.pressUnresolved ? this.cursorFacing : undefined;
   }
 
   /**

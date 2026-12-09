@@ -953,7 +953,8 @@ export class AppShell {
       }
       if (this.hud.escape() || this.closeCarrierPanel()) return;
       // A walk under way stops next, then the target clears, and only then does the menu open. A press
-      // held on the ground is the player walking on purpose, so Escape passes over it to the target.
+      // held on the ground that has taken over the walk is the player walking on purpose, so Escape
+      // passes over it to the target. A finger's or a pen's still to resolve has changed nothing.
       if (!this.session.groundPressHeld && this.session.stopWalk()) return;
       if (this.session.target !== undefined) {
         this.session.clearTarget();

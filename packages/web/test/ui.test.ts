@@ -3125,6 +3125,21 @@ describe('the play field and the panels through the shell', () => {
     expect(self().facing).toBeCloseTo(headingFromVector(aim.x - self().position.x, aim.z - self().position.z), 6);
   });
 
+  it("turns a freed facing for no pen press until it resolves, landing or sliding within a tap's reach", () => {
+    const p = playing();
+    const pointer = onCanvas(p);
+    const self = (): ClientEntity => p.shell.controller.entities.get('self')!;
+    const pen = { pointerType: 'pen', pointerId: 1, isPrimary: true };
+    p.shell.session.toggleGazeLock();
+    const faceTo = p.shell.pagePointOfGround({ x: 10.45, z: 9.55 })!;
+
+    p.canvas.dispatchEvent(pointer('pointerdown', faceTo, pen));
+    p.canvas.dispatchEvent(pointer('pointermove', { x: faceTo.x + TAP_SLOP_PX / 2, y: faceTo.y }, { ...pen, buttons: 1 }));
+    p.shell.session.runTick(performance.now());
+
+    expect(self().facing).toBe(0);
+  });
+
   /** With another button still down, the left one coming up fires no `pointerup`, only a move, wherever the pointer is by then. */
   it('ends a held press when a move of that pointer shows the left button is up, over the play field or not', () => {
     let clock = 1000;
@@ -4093,6 +4108,19 @@ describe('the play field and the panels through the shell', () => {
 
     escape();
     expect([p.shell.session.predictor.walk?.kind, p.shell.session.target]).toEqual(['steer', undefined]);
+  });
+
+  it('stops the walk on Escape while a finger rests on the ground unresolved, since that press has changed nothing yet', () => {
+    const p = playing();
+    const escape = (): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    p.shell.session.selectEntity('bren');
+    p.shell.session.pressGround({ x: 10, z: 4 }, 0);
+    p.shell.session.release({ x: 10, z: 4 });
+    p.shell.session.holdGround({ x: 12, z: 10 }, 0);
+    expect([p.shell.session.predictor.walk?.kind, p.shell.session.groundPressHeld]).toEqual(['path', false]);
+
+    escape();
+    expect([p.shell.session.predictor.walk, p.shell.session.target]).toEqual([undefined, 'bren']);
   });
 
   it('takes one step on a held Escape, however long it repeats, and keeps every repeat from the browser', () => {
