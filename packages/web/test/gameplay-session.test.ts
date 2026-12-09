@@ -98,6 +98,8 @@ interface Rig {
   queues: (readonly string[])[];
   /** Every `showPickupQueue` call. */
   pickupQueues: (readonly string[])[];
+  /** Every `showPickupQueue` call's `headMarked`, in step with `pickupQueues`. */
+  pickupHeadMarks: boolean[];
   /** Every `showBlow`, `showAbility`, `showEffects`, `showEmote`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, `showRefusal`, and `updateCondition` call, by name. */
   shown: unknown[][];
   /** Every `showQuestMarkers` call. */
@@ -131,6 +133,7 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
   const selectionMarks: Rig['selectionMarks'] = [];
   const queues: Rig['queues'] = [];
   const pickupQueues: Rig['pickupQueues'] = [];
+  const pickupHeadMarks: Rig['pickupHeadMarks'] = [];
   const shown: Rig['shown'] = [];
   const questMarkers: Rig['questMarkers'] = [];
   const bubbles: Rig['bubbles'] = [];
@@ -151,7 +154,10 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
         selectionMarks.push(mark);
       },
       showQueue: (queued) => queues.push([...queued]),
-      showPickupQueue: (lootIds) => pickupQueues.push([...lootIds]),
+      showPickupQueue: (lootIds, headMarked) => {
+        pickupQueues.push([...lootIds]);
+        pickupHeadMarks.push(headMarked);
+      },
       showBlow: (...blow) => shown.push(['showBlow', ...blow]),
       showRaising: (...raising) => shown.push(['showRaising', ...raising]),
       showMend: (...mend) => shown.push(['showMend', ...mend]),
@@ -189,6 +195,7 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
     selectionMarks,
     queues,
     pickupQueues,
+    pickupHeadMarks,
     shown,
     questMarkers,
     bubbles,
@@ -6976,13 +6983,16 @@ describe('the pickup key', () => {
     pressG(rig);
     pressG(rig);
     expect(rig.pickupQueues).toEqual([['plus4'], ['plus4', 'plus6'], ['plus4', 'plus6', 'plus8']]);
+    expect(rig.pickupHeadMarks).toEqual([true, true, true]);
 
-    tickUntil(rig, 0, 8000, () => pickUps(rig).length === 1);
+    const time = tickUntil(rig, 0, 8000, () => pickUps(rig).length === 1);
     expect(rig.pickupQueues.at(-1)).toEqual(['plus6', 'plus8']);
     rig.controller.dispatch({ tag: 'lootGone', payload: { lootId: 'plus8' } });
+    rig.session.runTick(time + 50);
     expect(rig.pickupQueues.at(-1)).toEqual(['plus6']);
 
     expect(rig.session.stopWalk()).toBe(true);
+    rig.session.runTick(time + 100);
     expect(rig.pickupQueues.at(-1)).toEqual([]);
   });
 
@@ -7040,6 +7050,23 @@ describe('the pickup key', () => {
     expect(rig.session.predictor.walk?.kind).toBe('leap');
     tickUntil(rig, time + 50, time + 6000, () => pickUps(rig).length > 0);
     expect(pickUps(rig)).toEqual(['far']);
+  });
+
+  it('rings a new head of its own while a leap holds the walk to it back, until that walk starts', () => {
+    const rig = amongDrops({ near: 13, far: 16 }, { near: TROPHY, far: TROPHY });
+    pressG(rig);
+    pressG(rig);
+    const time = tickUntil(rig, 0, 200, () => false);
+    expect([rig.pickupQueues.at(-1), rig.pickupHeadMarks.at(-1)]).toEqual([['near', 'far'], true]);
+    rig.session.predictor.leapAt({ x: 10, z: 13, radius: 0.3 }, 2, 6);
+    rig.session.runTick(time);
+
+    rig.controller.dispatch({ tag: 'lootGone', payload: { lootId: 'near' } });
+    rig.session.runTick(time + 50);
+    expect([rig.session.predictor.walk?.kind, rig.pickupQueues.at(-1), rig.pickupHeadMarks.at(-1)]).toEqual(['leap', ['far'], false]);
+
+    tickUntil(rig, time + 100, time + 3000, () => rig.session.predictor.walk?.kind === 'path');
+    expect([rig.pickupQueues.at(-1), rig.pickupHeadMarks.at(-1)]).toEqual([['far'], true]);
   });
 
   it('passes over a drop its walk cannot reach for the next', () => {

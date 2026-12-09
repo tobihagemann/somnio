@@ -681,8 +681,10 @@ export class GameplaySession {
   readonly loot = new Map<string, LootMessage>();
   /** The player's own drops the pickup key reserved, in the order they are walked to and picked up. */
   private pickupQueue: readonly string[] = [];
-  /** Where the walk to the head of the pickup queue heads, which tells that walk from any other. */
-  private pickupDestination: Point | undefined;
+  /** The drop the pickup queue's walk was last sent to, and where that walk heads, which tells it from any other. */
+  private pickupWalk: { lootId: string; destination: Point } | undefined;
+  /** The pickup queue as its marks on the ground last showed it, and whether the press ring stood under its head. */
+  private pickupMarks: { queue: readonly string[]; headMarked: boolean } | undefined;
   /** Each drop a `pickUp` was sent for, with when, until its `lootGone` or `PICKUP_ANSWER_MS` pass. */
   private readonly pickupsAsked = new Map<string, number>();
   /** The drop a `pickUp` was last sent for. */
@@ -896,6 +898,7 @@ export class GameplaySession {
       this.shownAbilitySlots = abilitySlots;
       this.onStateChanged?.();
     }
+    this.showPickupMarks();
   }
 
   private get self(): ClientEntity | undefined {
@@ -969,8 +972,7 @@ export class GameplaySession {
     if (entityId === this.target) return;
     if (!this.dequeue(entityId)) {
       if (!this.queueable(entityId)) return;
-      this.queue = [...this.queue, entityId];
-      this.showQueue();
+      this.setQueue([...this.queue, entityId]);
     }
     this.onStateChanged?.();
   }
@@ -1023,26 +1025,25 @@ export class GameplaySession {
   private pruneQueue(): void {
     const queued = this.queue.filter((id) => this.queueable(id));
     if (queued.length === this.queue.length) return;
-    this.queue = queued;
-    this.showQueue();
+    this.setQueue(queued);
   }
 
   /** Takes a body out of the queue, and says whether it was there. */
   private dequeue(entityId: string): boolean {
     if (!this.queue.includes(entityId)) return false;
-    this.queue = this.queue.filter((id) => id !== entityId);
-    this.showQueue();
+    this.setQueue(this.queue.filter((id) => id !== entityId));
     return true;
   }
 
   private clearQueue(): void {
     if (this.queue.length === 0) return;
-    this.queue = [];
-    this.showQueue();
+    this.setQueue([]);
   }
 
-  private showQueue(): void {
-    this.controller.renderSurface.showQueue(this.queue);
+  /** Every change to the queue goes through here, so its marks on the ground follow it. */
+  private setQueue(queue: readonly string[]): void {
+    this.queue = queue;
+    this.controller.renderSurface.showQueue(queue);
   }
 
   /**
@@ -1662,8 +1663,9 @@ export class GameplaySession {
     if (refused !== undefined) this.refuseFullBag(refused.lootId);
     const next = candidates.find((loot) => room || loot.contents.kind !== 'item');
     if (next === undefined) return;
-    this.setPickupQueue([...this.pickupQueue, next.lootId]);
+    this.pickupQueue = [...this.pickupQueue, next.lootId];
     if (this.walkOwner !== 'pickup') this.walkToPickup();
+    this.showPickupMarks();
   }
 
   /** Where the run of pickup presses goes on from: the drop queued last, else the drop asked for last while its answer is awaited, else the player. */
@@ -1682,14 +1684,14 @@ export class GameplaySession {
       return;
     }
     const destination = { x: loot.x, z: loot.z };
+    this.pickupWalk = { lootId, destination };
     this.walkToAct(destination, { within: PICKUP_REACH, act: () => this.pickUpHead(lootId) });
-    this.pickupDestination = destination;
   }
 
   /** The walk to the head of the pickup queue arrived: it is asked for, and the walk goes on to the next. */
   private pickUpHead(lootId: string): void {
     if (this.pickupQueue[0] !== lootId) return;
-    this.setPickupQueue(this.pickupQueue.slice(1));
+    this.pickupQueue = this.pickupQueue.slice(1);
     this.pickUp(lootId);
     this.walkUnasked(() => this.walkToPickup());
   }
@@ -1702,7 +1704,7 @@ export class GameplaySession {
   private followPickupWalk(): void {
     if (this.pickupQueue.length === 0 || this.walkOwner === 'pickup') return;
     this.walkUnasked(() => {
-      if (this.predictor.walkEnded === 'short') this.setPickupQueue(this.pickupQueue.slice(1));
+      if (this.predictor.walkEnded === 'short') this.pickupQueue = this.pickupQueue.slice(1);
       this.walkToPickup();
     });
   }
@@ -1712,22 +1714,30 @@ export class GameplaySession {
     this.pickupsAsked.delete(lootId);
     if (!this.pickupQueue.includes(lootId)) return;
     const head = this.pickupQueue[0] === lootId;
-    this.setPickupQueue(this.pickupQueue.filter((id) => id !== lootId));
+    this.pickupQueue = this.pickupQueue.filter((id) => id !== lootId);
     if (head) this.walkUnasked(() => this.walkToPickup());
   }
 
   /** Empties the pickup queue, the player standing where its walk has brought them. What was asked for stays asked for until its answer. */
   clearPickupQueue(): void {
     if (this.walkOwner === 'pickup') this.haltWalk();
-    // Every change of who moves the player clears the queue, so an empty one tells the scene nothing.
-    if (this.pickupQueue.length > 0) this.setPickupQueue([]);
-    this.pickupDestination = undefined;
+    // Every change of who moves the player clears the queue, so an empty one is kept and its marks are left as they are.
+    if (this.pickupQueue.length > 0) this.pickupQueue = [];
+    this.pickupWalk = undefined;
   }
 
-  /** Every change to the pickup queue goes through here, so its marks on the ground follow it. */
-  private setPickupQueue(queue: readonly string[]): void {
-    this.pickupQueue = queue;
-    this.controller.renderSurface.showPickupQueue(queue);
+  /**
+   * Marks the pickup queue on the ground once a tick, and as the pickup key lines a drop up, after the
+   * walk each step starts. The head is ringed faintly unless the press ring stands under it, as it does
+   * once the walk to that drop has started, so a head that changes while a leap holds its walk back has
+   * a ring of its own meanwhile.
+   */
+  private showPickupMarks(): void {
+    const head = this.pickupQueue[0];
+    const headMarked = head !== undefined && this.destinationMarked && this.pickupWalk?.lootId === head;
+    if (this.pickupMarks?.queue === this.pickupQueue && this.pickupMarks.headMarked === headMarked) return;
+    this.pickupMarks = { queue: this.pickupQueue, headMarked };
+    this.controller.renderSurface.showPickupQueue(this.pickupQueue, headMarked);
   }
 
   /**
@@ -1843,7 +1853,7 @@ export class GameplaySession {
     const walk = this.predictor.walk;
     if (walk === undefined || walk.kind === 'leap') return undefined;
     if (walk.kind === 'autorun') return 'autorun';
-    if (walk.kind === 'path' && walk.destination === this.pickupDestination) return 'pickup';
+    if (walk.kind === 'path' && walk.destination === this.pickupWalk?.destination) return 'pickup';
     if (walk.kind === 'path' && walk.destination === this.followAim) return 'follow';
     return 'press';
   }

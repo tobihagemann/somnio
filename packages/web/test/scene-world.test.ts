@@ -4051,7 +4051,7 @@ describe('the queue behind the target', () => {
     const drawn = (): { at: number[]; opacity: number }[] =>
       rings(scene).map((ring) => ({ at: [ring.position.x, ring.position.z], opacity: (ring.material as THREE.MeshBasicMaterial).opacity }));
 
-    scene.showPickupQueue(['first', 'next', 'last']);
+    scene.showPickupQueue(['first', 'next', 'last'], true);
 
     expect(drawn()).toEqual([
       { at: [7.8, 5], opacity: expect.closeTo(0.36, 9) },
@@ -4066,14 +4066,31 @@ describe('the queue behind the target', () => {
     expect(laid.at(-1)!.x).toBeGreaterThan(7.8);
 
     const disposeDropped = vi.spyOn(dropped!.geometry, 'dispose');
-    scene.showPickupQueue(['next', 'last']);
+    scene.showPickupQueue(['next', 'last'], true);
     expect(rings(scene)).toEqual([kept]);
     expect(disposeDropped).toHaveBeenCalled();
     expect(dots(trails(scene)[0]!).every((dot) => dot.x > 7.8 && dot.x < 12)).toBe(true);
 
-    scene.showPickupQueue(['last']);
+    scene.showPickupQueue(['last'], true);
     expect(rings(scene)).toEqual([]);
     expect(trails(scene)).toEqual([]);
+  });
+
+  it('rings the first drop faintly too while the press ring does not stand under it, and drops that ring once it does', () => {
+    const scene = sceneWithGround();
+    scene.placeEntity(player());
+    for (const [lootId, x] of [
+      ['first', 2],
+      ['next', 12],
+    ] as const)
+      scene.showLoot({ lootId, x, z: 5, contents: { kind: 'trophy', monsterKind: 'ghost' } });
+    const ringedAt = (): number[] => rings(scene).map((ring) => ring.position.x);
+
+    scene.showPickupQueue(['first', 'next'], false);
+    expect(ringedAt()).toEqual([2, 12]);
+
+    scene.showPickupQueue(['first', 'next'], true);
+    expect(ringedAt()).toEqual([12]);
   });
 
   it("lets the pickup queue's rings and trail go with the space", () => {
@@ -4084,7 +4101,7 @@ describe('the queue behind the target', () => {
       ['next', 14],
     ] as const)
       scene.showLoot({ lootId, x, z: 10, contents: { kind: 'trophy', monsterKind: 'ghost' } });
-    scene.showPickupQueue(['first', 'next']);
+    scene.showPickupQueue(['first', 'next'], true);
     const [ring] = rings(scene);
     const dispose = vi.spyOn(ring!.geometry, 'dispose');
     expect(trails(scene)).toHaveLength(1);

@@ -853,7 +853,7 @@ export class WorldScene implements WorldRenderSurface {
   private queueRings = new Map<string, THREE.Mesh>();
   /** The dotted trail from the target through the queue, in the space's coordinates, drawing with a ring's settings. */
   private readonly queueTrail: DottedTrail;
-  /** The faint ring under each drop the pickup queue walks to after the first, by id in the queue's order. */
+  /** The faint ring under each drop the pickup queue walks to, but the first while the press ring stands under it, by id in the queue's order. */
   private pickupRings = new Map<string, THREE.Mesh>();
   /** The dotted trail from the drop the pickup queue walks to through those queued after it. */
   private readonly pickupTrail: DottedTrail;
@@ -2142,13 +2142,13 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * A faint ring under each queued drop after the first, and a dotted trail from the first through
-   * the rest in order, as the queue behind a target is marked, always in the press ring's green. The
-   * first gets no ring of its own, since the walk to it drops the press ring there. A ring under a
-   * drop still queued stays as it is, and a drop the scene does not show gets none.
+   * A faint ring under each queued drop, and a dotted trail from the first through the rest in
+   * order, as the queue behind a target is marked, always in the press ring's green. The first gets
+   * no ring of its own while `headMarked`, since the walk to it drops the press ring there. A ring
+   * under a drop still queued stays as it is, and a drop the scene does not show gets none.
    */
-  showPickupQueue(lootIds: readonly string[]): void {
-    this.pickupRings = keepQueueRings(this.pickupRings, lootIds.slice(1), (lootId) => {
+  showPickupQueue(lootIds: readonly string[], headMarked: boolean): void {
+    this.pickupRings = keepQueueRings(this.pickupRings, headMarked ? lootIds.slice(1) : lootIds, (lootId) => {
       const at = this.loot.groundPointOf(lootId);
       if (at === undefined) return undefined;
       const ring = groundRingMesh(PRESS_MARKER_RADIUS, SELECTION_RING_COLOR, RING_OPACITY * QUEUE_RING_OPACITY_SHARE);
