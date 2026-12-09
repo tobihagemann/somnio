@@ -56,6 +56,15 @@ function onControl(target: EventTarget | null): boolean {
 /** Mutes and unmutes the sound wherever the world or the Options overlay has the keyboard. */
 const MUTE_KEY = 'm';
 
+/** The Keyboard Lock API, which Chromium offers and the DOM typings lack. */
+interface KeyboardLock {
+  lock(codes: readonly string[]): Promise<void>;
+  unlock(): void;
+}
+
+/** The fullscreen request's keyboard lock, which Firefox and Safari offer and the DOM typings lack. */
+type KeyboardLockFullscreenOptions = FullscreenOptions & { keyboardLock?: 'browser' | 'none' };
+
 /** The window a plain key opens and closes, if any. */
 function windowOnKey(key: string): HUDWindowId | undefined {
   return (Object.keys(WINDOW_KEYS) as (keyof typeof WINDOW_KEYS)[]).find((id) => WINDOW_KEYS[id].includes(key));
@@ -532,12 +541,14 @@ export class AppShell {
     // Captured on the document, so a press on the login card's controls lets the sound start too.
     for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true });
 
-    // Fullscreen is never entered automatically, since in fullscreen the browser takes Esc to leave
-    // it and the key would stop reaching the game. The player enters it by the Options toggle or Alt+Enter.
+    // Fullscreen is never entered automatically, since a browser that cannot lock Esc takes the key to
+    // leave fullscreen. The player enters it by the Options toggle or Alt+Enter.
     window.addEventListener('keydown', (event) => {
+      // Every Esc is prevented, since Safari's keyboard lock holds only one the page prevents. A held
+      // Esc is how the player leaves a locked fullscreen, so its repeats take no further step.
       if (event.key === 'Escape') {
         event.preventDefault();
-        this.handleEscape();
+        if (!event.repeat) this.handleEscape();
         return;
       }
       // Alt+Enter enters and leaves fullscreen, as in many games, since the browser keeps F11 for its own.
@@ -596,6 +607,8 @@ export class AppShell {
       this.lastPointer = { x: event.clientX, y: event.clientY };
       this.emoteWheel.pointAt(event.clientX, event.clientY);
     });
+
+    document.addEventListener('fullscreenchange', () => this.followFullscreenKeys());
 
     // A `pointerup` missed while hidden would leave a press held and the character steering on
     // return, so a hidden tab lets go of every press. A path walks on, ticked by a timer, since
@@ -1007,8 +1020,21 @@ export class AppShell {
    * simply did nothing. A denied toggle is not an error worth reporting, so it is swallowed here.
    */
   private toggleFullscreen(): void {
-    const request = document.fullscreenElement === null ? this.container.requestFullscreen?.() : document.exitFullscreen?.();
+    // Firefox and Safari lock Esc by this request itself.
+    const options: KeyboardLockFullscreenOptions = { keyboardLock: 'browser' };
+    const request = document.fullscreenElement === null ? this.container.requestFullscreen?.(options) : document.exitFullscreen?.();
     request?.catch(() => {});
+  }
+
+  /**
+   * Locks Esc by the Keyboard Lock API, Chromium's way, while the game holds fullscreen, so a tap walks
+   * its Escape ladder and a long press leaves fullscreen, as the browser's notice says. A refused lock
+   * leaves Esc to the browser, and the fullscreen F11 enters is the browser's, which no page can lock.
+   */
+  private followFullscreenKeys(): void {
+    const keyboard = (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+    if (document.fullscreenElement === this.container) keyboard?.lock(['Escape']).catch(() => {});
+    else keyboard?.unlock();
   }
 
   /** Whether the world or the Options overlay has the keyboard, and no text field, the chat's included, has it. */

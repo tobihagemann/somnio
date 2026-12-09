@@ -4095,6 +4095,19 @@ describe('the play field and the panels through the shell', () => {
     expect([p.shell.session.predictor.walk?.kind, p.shell.session.target]).toEqual(['steer', undefined]);
   });
 
+  it('takes one step on a held Escape, however long it repeats, and keeps every repeat from the browser', () => {
+    const p = playing();
+    const escape = (repeat: boolean): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat, cancelable: true }));
+    p.shell.session.selectEntity('bren');
+
+    expect(escape(false)).toBe(false);
+    expect(p.shell.session.target).toBeUndefined();
+    for (let held = 0; held < 30; held += 1) {
+      expect(escape(true)).toBe(false);
+      expect(p.shell.controller.presentedOverlay).toBeUndefined();
+    }
+  });
+
   it('stops the walk on Escape while a finger rests on a body, unlike a press held on the ground, then clears the target, then opens the menu', () => {
     const p = playing();
     const escape = (): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
@@ -4263,6 +4276,32 @@ describe('the play field and the panels through the shell', () => {
       true,
       expect.not.arrayContaining([expect.objectContaining({ tag: 'clientSay' })]),
     ]);
+  });
+
+  it('locks Escape while the game holds fullscreen, by whichever way the browser offers, and lets it go once out of it', () => {
+    playing();
+    let fullscreen: Element | null = null;
+    const requestFullscreen = vi.fn(() => Promise.resolve());
+    container.requestFullscreen = requestFullscreen;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreen });
+    const keyboard = { lock: vi.fn(() => Promise.reject(new Error('refused'))), unlock: vi.fn() };
+    Object.defineProperty(navigator, 'keyboard', { configurable: true, value: keyboard });
+    onTestFinished(() => {
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+      delete (navigator as { keyboard?: unknown }).keyboard;
+    });
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, cancelable: true }));
+    expect(requestFullscreen).toHaveBeenCalledWith({ keyboardLock: 'browser' });
+    fullscreen = container;
+    document.dispatchEvent(new Event('fullscreenchange'));
+    // Earlier tests' shells still listen, and each lets go for a container of its own.
+    expect(keyboard.lock.mock.calls).toEqual([[['Escape']]]);
+
+    const unlocked = keyboard.unlock.mock.calls.length;
+    fullscreen = null;
+    document.dispatchEvent(new Event('fullscreenchange'));
+    expect([keyboard.lock.mock.calls.length, keyboard.unlock.mock.calls.length > unlocked]).toEqual([1, true]);
   });
 
   describe('the sound settings', () => {
