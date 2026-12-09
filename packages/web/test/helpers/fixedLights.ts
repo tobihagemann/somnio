@@ -17,3 +17,9 @@ export const FIXED_LIGHTS = [
 export function drawnDirection(light: THREE.DirectionalLight): THREE.Vector3 {
   return new THREE.Vector3().setFromMatrixPosition(light.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(light.target.matrixWorld)).normalize();
 }
+
+/** Where a directional light casts its shadows from, as the renderer's shadow pass stands its shadow camera. */
+export function castDirection(light: THREE.DirectionalLight): THREE.Vector3 {
+  light.shadow.updateMatrices(light);
+  return light.shadow.camera.position.clone().sub(light.target.position).normalize();
+}

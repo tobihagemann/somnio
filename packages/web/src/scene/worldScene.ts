@@ -771,8 +771,8 @@ export class WorldScene implements WorldRenderSurface {
   private litDoor = false;
   /** Holds the flames steady. */
   private readonly reducedMotion: boolean;
-  /** Where the sun stands now, which measures how far a sector's shadows reach and which a followed sun shines from. */
-  private readonly sunDirection = new THREE.Vector3(0, 1, 0);
+  /** Where the sun casts its shadows from now. */
+  private readonly shadowDirection = new THREE.Vector3(0, 1, 0);
   /** Retained so `repositionSun` can re-center the shadows without recomputing the day/night state. */
   private sunIntensity = 0;
   private readonly sunColor = new THREE.Color();
@@ -4126,9 +4126,9 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Builds the rest of every queued sector the view could show at the next render: its ground, a
-   * prop's crown, a prop's shadow under the light as it stands, or the quest mark over a fixture's
+   * prop's crown, a prop's shadow as the sun casts it now, or the quest mark over a fixture's
    * top. It reads only what the scene holds as it ticks (the focus, the frustum's size, and the
-   * light's direction), never a matrix three refreshes at render. Answers whether it built anything.
+   * direction the sun casts from), never a matrix three refreshes at render. Answers whether it built anything.
    */
   private buildInReach(): boolean {
     let built = false;
@@ -4136,7 +4136,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const drawn of this.sectors.values()) {
       if (drawn.extent === undefined || !this.unbuilt(drawn)) continue;
       const sectorReach = drawn.view.fixtures.length === 0 ? reach : reach + this.markReach();
-      if (this.sunDirection.y > 0 && distanceToRect(this.focus, this.shadowed(drawn.extent)) > sectorReach) continue;
+      if (distanceToRect(this.focus, this.shadowed(drawn.extent)) > sectorReach) continue;
       this.buildRest(drawn);
       built = true;
     }
@@ -4166,11 +4166,11 @@ export class WorldScene implements WorldRenderSurface {
     return up / Math.tan(pitch) + tall / Math.sin(pitch) + across;
   }
 
-  /** The rect round the extent's rect and a copy of it shifted away from the light by the shadow its highest top throws under the light as it stands. */
+  /** The rect round the extent's rect and a copy of it shifted away from the light by the shadow its highest top throws as the sun casts it now. */
   private shadowed(extent: SectorExtent): Rect {
-    const along = extent.height / this.sunDirection.y;
+    const along = extent.height / this.shadowDirection.y;
     const { x, z, width, depth } = extent.rect;
-    return rectUnion(extent.rect, { x: x - this.sunDirection.x * along, z: z - this.sunDirection.z * along, width, depth });
+    return rectUnion(extent.rect, { x: x - this.shadowDirection.x * along, z: z - this.shadowDirection.z * along, width, depth });
   }
 
   /**
@@ -4332,13 +4332,13 @@ export class WorldScene implements WorldRenderSurface {
     this.sunReading = { worldSeconds, atMs };
     const drawn = this.drawnSunReading;
     if (drawn !== undefined && outrunsSnapshots(Math.abs(worldSeconds - drawn.worldSeconds), (atMs - drawn.atMs) / 1000)) {
-      this.sun.follow(this.sunDirection, snapshotCenter(this.focus, this.shadowCenter), this.sunIntensity, this.sunColor);
+      this.sun.follow(this.shadowDirection, snapshotCenter(this.focus, this.shadowCenter), this.sunIntensity, this.sunColor);
       return;
     }
     const { earlier, later, fade } = snapshotTimes(worldSeconds);
     this.sun.want(
-      this.sunAt(earlier, this.earlierSun),
-      this.sunAt(later, this.laterSun),
+      this.shadowDirectionAt(earlier, this.earlierSun),
+      this.shadowDirectionAt(later, this.laterSun),
       snapshotCenter(this.focus, this.shadowCenter),
       fade,
       this.sunIntensity,
@@ -4346,10 +4346,10 @@ export class WorldScene implements WorldRenderSurface {
     );
   }
 
-  /** Where the sun stands at a world time. */
-  private sunAt(worldSeconds: number, out: THREE.Vector3): THREE.Vector3 {
-    const { direction } = sunState(hourOfDay(worldSeconds), this.litBrightness);
-    return out.set(direction.x, direction.y, direction.z);
+  /** Where the sun casts its shadows from at a world time. */
+  private shadowDirectionAt(worldSeconds: number, out: THREE.Vector3): THREE.Vector3 {
+    const { shadowDirection } = sunState(hourOfDay(worldSeconds), this.litBrightness);
+    return out.set(shadowDirection.x, shadowDirection.y, shadowDirection.z);
   }
 
   /** The world time at `atMs`, by default now; noon on a scene with no clock. */
@@ -4369,10 +4369,8 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Lifts the hemisphere fill outdoors wherever the two suns, as the snapshots last split and aimed
-   * them, would leave open ground darker than full night, as across a day/night switch and under a
-   * low sun. It reads the suns as drawn rather than the hour, since a capture under way, or a clock
-   * that outruns the snapshots, draws them other than the hour says. A room keeps the table's fill.
+   * Lifts the hemisphere fill outdoors wherever the two suns as drawn would leave open ground darker than
+   * full night, as across a day/night switch and under a low sun. A room keeps the table's fill.
    */
   private floorFill(): void {
     if (this.litBrightness !== undefined) {
@@ -4400,7 +4398,8 @@ export class WorldScene implements WorldRenderSurface {
   private relight(): void {
     const hour = hourOfDay(this.worldSeconds());
     const state = sunState(hour, this.litBrightness);
-    this.sunDirection.set(state.direction.x, state.direction.y, state.direction.z);
+    this.shadowDirection.set(state.shadowDirection.x, state.shadowDirection.y, state.shadowDirection.z);
+    this.sun.shine(state.direction, state.shadowStrength);
     this.sunIntensity = state.sunIntensity;
     this.sunColor.setRGB(state.sunColor.r, state.sunColor.g, state.sunColor.b);
     this.repositionSun();

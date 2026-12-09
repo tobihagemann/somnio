@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SUN_SHADOW } from '@/scene/dayNightSun';
 import { SunSnapshots, nextCapture, outrunsSnapshots, snapshotCenter, snapshotTimes } from '@/scene/sunSnapshots';
 import type { SnapshotKey } from '@/scene/sunSnapshots';
+import { castDirection } from './helpers/fixedLights';
 import { recordingRenderer } from './helpers/recordingRenderer';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
 
@@ -149,7 +150,7 @@ describe('the sun snapshots', () => {
     snapshots.want(LATER, EVEN_LATER, CENTER, 0, 1, new THREE.Color());
     snapshots.capture(renderer, scene);
     expect(shown(snapshots)).toEqual([second, first]);
-    expect(from(snapshots.suns[0])).toEqual(expect.objectContaining({ x: expect.closeTo(LATER.x, 9), y: expect.closeTo(LATER.y, 9) }));
+    expect(castDirection(snapshots.suns[0])).toEqual(expect.objectContaining({ x: expect.closeTo(LATER.x, 9), y: expect.closeTo(LATER.y, 9) }));
     expect(renderer.renders).toHaveLength(5);
 
     snapshots.capture(renderer, scene);
@@ -334,6 +335,23 @@ describe('the sun snapshots', () => {
       snapshots.capture(renderer, scene);
       expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1, 1]);
     }
+  });
+
+  it('lights the scene from where the sun stands while each sun casts its shadow from its snapshot, as under a sun below the floor', () => {
+    const { snapshots, scene, renderer } = staged();
+    const low = new THREE.Vector3(1, 0.1, 0).normalize();
+    snapshots.shine(low, 0.25);
+    snapshots.want(MORNING, LATER, CENTER, 0.5, 2, new THREE.Color());
+    settle(snapshots, scene, renderer);
+
+    for (const sun of snapshots.suns) {
+      expect(from(sun).distanceTo(low)).toBeLessThan(1e-9);
+      expect(sun.shadow.intensity).toBe(0.25);
+    }
+    expect(castDirection(snapshots.suns[0]).distanceTo(MORNING)).toBeLessThan(1e-9);
+    expect(castDirection(snapshots.suns[1]).distanceTo(LATER)).toBeLessThan(1e-9);
+    // The capture's camera stands where the sun's does, so the snapshot's depth lines up with the map the sun samples.
+    expect(renderer.renders.at(-1)!.shadows[0]!.from.toArray()).toEqual(snapshots.suns[1].shadow.camera.position.toArray());
   });
 
   it('shares the sun between its two lights by how far the fade has gone', () => {

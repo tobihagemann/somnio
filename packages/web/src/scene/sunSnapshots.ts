@@ -20,7 +20,7 @@ const CAPTURE_LAYER = 8;
 /** The merge caster that brings a capture's first half into its second. */
 const CAPTURE_MERGE_LAYER = 10;
 
-/** One snapshot of the static casters: the sun's direction it was taken from, the box's center, and the static content as it stood. */
+/** One snapshot of the static casters: the direction the sun cast from as it was taken, the box's center, and the static content as it stood. */
 export interface SnapshotKey {
   direction: THREE.Vector3;
   center: THREE.Vector3;
@@ -91,18 +91,41 @@ function shadowTarget(compared: boolean): THREE.WebGLRenderTarget {
   return target;
 }
 
-function shadowLight(): THREE.DirectionalLight {
-  const light = new THREE.DirectionalLight(0xffffff, 0);
-  light.castShadow = true;
-  light.shadow.mapSize.set(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize);
-  light.shadow.normalBias = SUN_SHADOW.normalBias;
-  const camera = light.shadow.camera;
-  camera.near = SUN_SHADOW.near;
-  camera.far = SUN_SHADOW.far;
-  camera.left = camera.bottom = -SUN_SHADOW.orthographicScale;
-  camera.right = camera.top = SUN_SHADOW.orthographicScale;
-  camera.updateProjectionMatrix();
-  return light;
+/**
+ * A sun's shadow, cast from `castFrom` in the world rather than from where its light stands, so a low sun
+ * lights the scene from where it stands while its shadows fall from no lower than the floor (`sunState`'s
+ * `shadowDirection`). three stands a shadow camera where the light it is given stands, so it is given a
+ * stand-in standing at `castFrom` that shares the real light's target.
+ */
+class CastShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
+  readonly isDirectionalLightShadow = true;
+  readonly castFrom = new THREE.Vector3(0, 1, 0);
+  private readonly standIn = new THREE.DirectionalLight();
+
+  constructor() {
+    const scale = SUN_SHADOW.orthographicScale;
+    super(new THREE.OrthographicCamera(-scale, scale, scale, -scale, SUN_SHADOW.near, SUN_SHADOW.far));
+    this.mapSize.set(SUN_SHADOW.mapSize, SUN_SHADOW.mapSize);
+    this.normalBias = SUN_SHADOW.normalBias;
+  }
+
+  override updateMatrices(light: THREE.DirectionalLight): void {
+    this.standIn.target = light.target;
+    this.standIn.position.copy(this.castFrom);
+    this.standIn.updateMatrixWorld();
+    super.updateMatrices(this.standIn);
+  }
+}
+
+/** A sun light, dark until lit, whose shadow is cast from a point of its own (`CastShadow`). */
+class SunLight extends THREE.DirectionalLight {
+  declare shadow: CastShadow;
+
+  constructor() {
+    super(0xffffff, 0);
+    this.shadow = new CastShadow();
+    this.castShadow = true;
+  }
 }
 
 /**
@@ -137,10 +160,15 @@ function mergeCaster(layer: number): { mesh: THREE.Mesh; snapshot: THREE.IUnifor
  * A map drawn every frame from a sun that turns slides every receiver across its texels, so each
  * shadow edge flips pixels back and forth as it moves. Here the static casters are captured only
  * at fixed directions, and each pixel changes one way between two of them as the light fades.
+ *
+ * Only the shadows come from the snapshots' directions. Both suns light the scene from where the sun
+ * stands (`shine`), which for a low sun lies below the floor its shadows are cast from.
  */
 export class SunSnapshots {
   /** The earlier snapshot's sun, then the later one's. */
-  readonly suns: readonly [THREE.DirectionalLight, THREE.DirectionalLight] = [shadowLight(), shadowLight()];
+  readonly suns: readonly [SunLight, SunLight] = [new SunLight(), new SunLight()];
+  /** Where the sun stands, which the suns light the scene from. */
+  private readonly shading = new THREE.Vector3(0, 1, 0);
   /** The held snapshots, each the static casters' depth from its sun. */
   private snapshots: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [shadowTarget(false), shadowTarget(false)];
   private held: [SnapshotKey | undefined, SnapshotKey | undefined] = [undefined, undefined];
@@ -162,7 +190,7 @@ export class SunSnapshots {
   private pending: { target: THREE.WebGLRenderTarget; key: SnapshotKey } | undefined;
   private readonly firstHalf = shadowTarget(false);
   private readonly firstHalfMerge = mergeCaster(CAPTURE_MERGE_LAYER);
-  private readonly captureLight = shadowLight();
+  private readonly captureLight = new SunLight();
   private readonly captureCamera = new THREE.OrthographicCamera();
   private readonly captureTarget = new THREE.WebGLRenderTarget(1, 1);
   /** The canvas whose restored context `capture` listens for. */
@@ -193,9 +221,16 @@ export class SunSnapshots {
     return [...this.suns.flatMap((sun) => [sun, sun.target]), this.helpers];
   }
 
+  /** Lights the scene from `direction`, where the sun stands, and has the suns' shadows fall `shadowStrength` dark. */
+  shine(direction: THREE.Vector3Like, shadowStrength: number): void {
+    this.shading.copy(direction);
+    for (const sun of this.suns) sun.shadow.intensity = shadowStrength;
+    this.aimSuns();
+  }
+
   /**
-   * Asks for the snapshots from `earlier` and `later`, round the box centered on `center`, and lights the
-   * suns `fade` of the way from the first to the second.
+   * Asks for the snapshots cast from `earlier` and `later`, round the box centered on `center`, and
+   * shares the light between the suns `fade` of the way from the first to the second.
    */
   want(earlier: THREE.Vector3, later: THREE.Vector3, center: THREE.Vector3, fade: number, intensity: number, color: THREE.Color): void {
     this.following = false;
@@ -212,7 +247,7 @@ export class SunSnapshots {
   }
 
   /**
-   * Lights the first sun alone from `direction`, for a clock that outruns the snapshots (`outrunsSnapshots`).
+   * Lights the first sun alone, its snapshot cast from `direction`, for a clock that outruns the snapshots (`outrunsSnapshots`).
    * No snapshot could be captured in halves before the next is due, and a sun sweeping that fast shows no
    * flicker, so its snapshot is captured whole each frame it is stale. A second snapshot no longer as
    * wanted, taken from elsewhere or before the static casters changed, is let go, so the second sun stays
@@ -322,10 +357,11 @@ export class SunSnapshots {
   }
 
   /**
-   * Points each sun from its held snapshot's direction at its center, so its map and its matrix stay the
-   * snapshot's, and shares the light between them by the fade. While one sun stands above the other
-   * (`standing`), it carries the whole light. The box's center is no part of standing, since a snapshot
-   * taken round another center shows the same shadows wherever the view reaches.
+   * Casts each sun's shadow from its held snapshot's direction at its center, so its map and its matrix
+   * stay the snapshot's. Each sun lights the scene from `shading`, and the two share the light by the
+   * fade. While one sun's snapshot ranks above the other's (`standing`), it carries the whole light. The
+   * box's center is no part of that rank, since a snapshot taken round another center shows the same
+   * shadows wherever the view reaches.
    */
   private aimSuns(): void {
     const first = this.standing(0);
@@ -340,7 +376,10 @@ export class SunSnapshots {
       const merge = this.merges[index]!;
       merge.mesh.visible = key !== undefined;
       merge.snapshot.value = this.snapshots[index].depthTexture;
-      this.aim(this.suns[index], key ?? this.wanted[index]);
+      const sun = this.suns[index];
+      this.aim(sun, key ?? this.wanted[index]);
+      sun.position.copy(sun.target.position).addScaledVector(this.shading, SUN_SHADOW.distance);
+      sun.updateMatrixWorld();
     }
   }
 
@@ -352,14 +391,14 @@ export class SunSnapshots {
   }
 
   /**
-   * Carries a light's shadow volume to a snapshot's center, quantized to whole texels in the light's
-   * own plane: that is where the map's grid lives, so any other rounding leaves a fractional phase
-   * that re-samples the same silhouette differently each time.
+   * Carries a light's shadow volume to a snapshot's center, quantized to whole texels in the plane square
+   * to the direction it is cast from. That is where the map's grid lives, so any other rounding leaves a
+   * fractional phase that re-samples the same silhouette differently each time.
    */
-  private aim(light: THREE.DirectionalLight, key: SnapshotKey): void {
+  private aim(light: SunLight, key: SnapshotKey): void {
     const texel = (2 * SUN_SHADOW.orthographicScale) / SUN_SHADOW.mapSize;
     // `Matrix4.lookAt` only uses `eye - target` normalized, so the direction against the origin yields
-    // the basis `DirectionalLightShadow` builds from the light's real position.
+    // the basis the shadow camera's own `lookAt` builds from where it stands.
     this.basis.lookAt(key.direction, ORIGIN, light.up);
     this.orientation.setFromRotationMatrix(this.basis);
     const anchor = light.target.position.copy(key.center).applyQuaternion(this.inverse.copy(this.orientation).invert());
@@ -368,8 +407,7 @@ export class SunSnapshots {
     anchor.y = Math.round(anchor.y / texel) * texel;
     anchor.applyQuaternion(this.orientation);
     light.target.updateMatrixWorld();
-    light.position.copy(anchor).addScaledVector(key.direction, SUN_SHADOW.distance);
-    light.updateMatrixWorld();
+    light.shadow.castFrom.copy(anchor).addScaledVector(key.direction, SUN_SHADOW.distance);
   }
 }
 

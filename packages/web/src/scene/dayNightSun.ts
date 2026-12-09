@@ -3,10 +3,17 @@
  * world, all read from one table by the hour.
  */
 import { DAY_END_HOUR, DAY_START_HOUR, WORLD_TIME_RATE, sunIsUp } from '@somnio/core';
-import { worldMovement } from './cameraRig';
+import { directionAt, worldMovement, type Vec3 } from './cameraRig';
 
 const DAY_NIGHT = {
   maximumElevationRadians: (55 * Math.PI) / 180,
+  /**
+   * The lowest the sun casts its shadows from. Below it they stop lengthening and fade instead, as low
+   * sunlight weakens and the sky's fill takes over. Walls and the ground keep the real low sun's light.
+   * A shadow cast from lower would be many times its caster's height. It would reach into view from
+   * casters past the shadow box and the sectors drawn, and pop as they come and go.
+   */
+  shadowFloorRadians: (30 * Math.PI) / 180,
   /**
    * How far round the sun's bearing turns from sunrise to sunset, at an even pace, so shadows
    * wheel round their casters all day. It rises behind the camera, where the low sun throws long
@@ -32,7 +39,7 @@ const DAY_NIGHT = {
  */
 export const SUN_SHADOW = {
   near: 1,
-  far: 60,
+  far: 74,
   /**
    * Half-extent of the shadow camera: 3 m past the 24 m the view needs, more than the 2.83 m the focus
    * strays from the box's center across level ground, half a step's diagonal. The center is stepped in
@@ -41,8 +48,14 @@ export const SUN_SHADOW = {
    * corner of the widest view then falls up to 0.46 m outside the box.
    */
   orthographicScale: 27,
-  /** Distance the light is placed back along its own direction from the focus. */
-  distance: 30,
+  /**
+   * How far back along the direction it casts from the shadow camera stands from the box's center, so the
+   * box reaches 43 m toward the sun and 30 m away from it. Toward the sun, that holds the whole shadow of
+   * the tallest prop of the committed lands, the 9.3 m town hall, cast from `shadowFloorRadians`. A top h
+   * high whose shadow ends on ground r across from the center stands 2h + r cos 30° toward the sun. With
+   * the 24 m the view needs and the focus straying up to 3.46 m (see `orthographicScale`), that is 42.3 m.
+   */
+  distance: 44,
   /** Texels to a side, which with `orthographicScale` makes each 2.34 cm. */
   mapSize: 2304,
   /** How far apart, in meters, the box's center stands as the focus moves. */
@@ -69,6 +82,10 @@ interface LinearColor {
 export interface SunState {
   /** Unit direction from the scene toward the light. */
   direction: { x: number; y: number; z: number };
+  /** Unit direction the light casts its shadows from: `direction` at its bearing, lifted to at least `shadowFloorRadians`. */
+  shadowDirection: { x: number; y: number; z: number };
+  /** How dark its shadows fall, from 0 for none to 1 for whole. */
+  shadowStrength: number;
   /** In three.js units, as the scene applies it. */
   sunIntensity: number;
   sunColor: LinearColor;
@@ -78,6 +95,11 @@ export interface SunState {
   /** What shows past the edge of the world. */
   backdropColor: LinearColor;
 }
+
+/** Where the light stands and casts its shadows from, which the light table leaves to the hour. */
+type SunPlacement = Pick<SunState, 'direction' | 'shadowDirection' | 'shadowStrength'>;
+/** What the light table gives for an hour. */
+type TableLight = Omit<SunState, keyof SunPlacement>;
 
 /** One row of the light table: what lights the scene at an hour. Colors are sRGB hex, as authored. */
 interface LightAnchor {
@@ -150,7 +172,7 @@ function twilightFactor(hourOfDay: number): number {
 
 /** Ground direction toward the camera, where the sun rises. */
 const TOWARD_CAMERA = worldMovement(0, 1);
-const SUNRISE_BEARING = Math.atan2(TOWARD_CAMERA.dz, TOWARD_CAMERA.dx);
+const SUNRISE_BEARING = Math.atan2(TOWARD_CAMERA.dx, TOWARD_CAMERA.dz);
 
 /** Fixed key direction for interior sectors: steeper than any sun, so ceiling lights read right. */
 const INDOOR_DIRECTION = normalize({ x: -0.4, y: 1, z: 0.28 });
@@ -198,33 +220,42 @@ export function sunState(hourOfDay: number, brightness: number | undefined): Sun
   if (brightness !== undefined) {
     const level = brightness / 100;
     const light = lightOf(INTERIOR);
-    return { ...light, direction: INDOOR_DIRECTION, sunIntensity: level * light.sunIntensity, hemisphereIntensity: level * light.hemisphereIntensity };
+    return {
+      ...light,
+      ...placedAt(INDOOR_DIRECTION),
+      sunIntensity: level * light.sunIntensity,
+      hemisphereIntensity: level * light.hemisphereIntensity,
+    };
   }
 
   const light = outdoorLight(hourOfDay);
   const sunIntensity = light.sunIntensity * twilightFactor(hourOfDay);
   if (!sunIsUp(hourOfDay)) {
-    return { ...light, direction: NIGHT_DIRECTION, sunIntensity };
+    return { ...light, ...placedAt(NIGHT_DIRECTION), sunIntensity };
   }
 
   const progress = (hourOfDay - DAY_START_HOUR) / (DAY_END_HOUR - DAY_START_HOUR);
   const elevation = DAY_NIGHT.maximumElevationRadians * Math.sin(progress * Math.PI);
-  const bearing = SUNRISE_BEARING + progress * DAY_NIGHT.sweepRadians;
-  const horizontal = { x: Math.cos(bearing), z: Math.sin(bearing) };
-  const elevationCosine = Math.cos(elevation);
+  const bearing = SUNRISE_BEARING - progress * DAY_NIGHT.sweepRadians;
+  return { ...light, ...placedAt(directionAt(bearing, elevation)), sunIntensity };
+}
+
+/** Where a light standing in `direction` lights the scene from, and where it casts its shadows from and how dark. */
+function placedAt(direction: Vec3): SunPlacement {
+  const elevation = Math.asin(direction.y);
+  if (elevation >= DAY_NIGHT.shadowFloorRadians) return { direction, shadowDirection: direction, shadowStrength: 1 };
+  const across = Math.cos(DAY_NIGHT.shadowFloorRadians) / Math.hypot(direction.x, direction.z);
+  // Smoothstep from no shadow at the horizon to a whole one at the floor.
+  const risen = Math.max(0, elevation) / DAY_NIGHT.shadowFloorRadians;
   return {
-    ...light,
-    direction: {
-      x: horizontal.x * elevationCosine,
-      y: Math.sin(elevation),
-      z: horizontal.z * elevationCosine,
-    },
-    sunIntensity,
+    direction,
+    shadowDirection: { x: direction.x * across, y: Math.sin(DAY_NIGHT.shadowFloorRadians), z: direction.z * across },
+    shadowStrength: risen * risen * (3 - 2 * risen),
   };
 }
 
 /** The outdoor table read at an hour, before the sun's fade across the day/night switch. */
-function outdoorLight(hourOfDay: number): Omit<SunState, 'direction'> {
+function outdoorLight(hourOfDay: number): TableLight {
   const { from, to, amount } = anchorsAround(OUTDOOR_ANCHORS, hourOfDay);
   const start = lightOf(from);
   const end = lightOf(to);
@@ -246,7 +277,7 @@ function anchorsAround<T>(anchors: readonly (readonly [hour: number, light: T])[
   return { from, to, amount: (hourOfDay - fromHour) / (toHour - fromHour) };
 }
 
-function lightOf(anchor: LightAnchor): Omit<SunState, 'direction'> {
+function lightOf(anchor: LightAnchor): TableLight {
   return {
     sunIntensity: anchor.sun,
     sunColor: linearColor(anchor.sunColor),

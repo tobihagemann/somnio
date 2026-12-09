@@ -6,9 +6,10 @@ interface RecordedRender {
   target: THREE.WebGLRenderTarget | null;
   /**
    * Each shadow pass three would run for the camera: every visible shadow-casting light on its layers
-   * whose shadow is due, with the layers its shadow camera draws and the map it draws them into.
+   * whose shadow is due, with the layers its shadow camera draws, the map it draws them into, and where
+   * the pass stands its shadow camera.
    */
-  shadows: { layers: number; map: THREE.RenderTarget | null }[];
+  shadows: { layers: number; map: THREE.RenderTarget | null; from: THREE.Vector3 }[];
 }
 
 export type RecordingRenderer = THREE.WebGLRenderer & { renders: RecordedRender[] };
@@ -36,7 +37,8 @@ export function recordingRenderer(): RecordingRenderer {
         shadow.needsUpdate = false;
         // A shadow camera on no layer but 0 draws with the viewing camera's layers.
         const layers = (shadow.camera.layers.mask & ~1) !== 0 ? shadow.camera.layers.mask : camera.layers.mask;
-        shadows.push({ layers, map: shadow.map });
+        shadow.updateMatrices(light);
+        shadows.push({ layers, map: shadow.map, from: shadow.camera.position.clone() });
       });
       renders.push({ camera, target, shadows });
     },

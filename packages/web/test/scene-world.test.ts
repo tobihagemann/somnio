@@ -76,7 +76,7 @@ import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
 import { recordingRenderer } from './helpers/recordingRenderer';
 import { NIGHT_GROUND_LIGHT, luminance } from './helpers/groundLight';
-import { FIXED_LIGHTS, drawnDirection } from './helpers/fixedLights';
+import { FIXED_LIGHTS, castDirection, drawnDirection } from './helpers/fixedLights';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
 import { recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
@@ -632,17 +632,17 @@ describe('sectors entering and leaving in play', () => {
     const towardLight = (hour: number): SectorView => {
       const { x, z } = sunState(hour, undefined).direction;
       const across = Math.hypot(x, z);
-      // Its middle 40 m from the player toward the light, so the shadows of its 6 m props fall back toward them.
+      // Its middle 40 m from the player toward the light, so the shadows of its 12 m props fall back toward them.
       return meadow('FarMeadow', { x: 10 + (x / across) * 40 - 10, z: 10 + (z / across) * 40 - 10 }, 5);
     };
-    const early = spreadingScene(6);
+    const early = spreadingScene(12);
     early.scene.setClock(7 * 3600);
     const lowSun = towardLight(7);
     early.scene.addSector(lowSun);
     early.scene.tick(MAX_TICK_DELTA);
     expect(built(early.scene, lowSun)).toBe(5);
 
-    const noon = spreadingScene(6);
+    const noon = spreadingScene(12);
     noon.scene.setClock(12 * 3600);
     const highSun = towardLight(12);
     noon.scene.addSector(highSun);
@@ -650,7 +650,7 @@ describe('sectors entering and leaving in play', () => {
     expect(built(noon.scene, highSun)).toBe(STEPS_PER_TICK);
 
     // The same sector as the morning's, part-built at noon, is built whole once the sun is that low.
-    const sinking = spreadingScene(6);
+    const sinking = spreadingScene(12);
     sinking.scene.setClock(12 * 3600);
     const turned = towardLight(7);
     sinking.scene.addSector(turned);
@@ -1544,8 +1544,8 @@ describe('the world clock', () => {
 
   /**
    * The suns as drawn, not the hour, decide the floor: across a switch half the light can go to a sun
-   * on the horizon, a capture under way can draw both suns from directions the clock has left, and a
-   * time-lapse draws the first sun alone.
+   * on the horizon, a capture under way can give the whole light to the sun whose snapshot is held, and
+   * a time-lapse draws the first sun alone.
    */
   it('never lights open ground outdoors darker than full night, however the suns are split and aimed', () => {
     const minutes = (from: number, to: number): number[] => Array.from({ length: (to - from) * 60 + 1 }, (_, minute) => at(from) + minute * 60);
@@ -1560,19 +1560,16 @@ describe('the world clock', () => {
       }
     }
 
-    // Settled at 06:01:35.8, the next frame passes the 06:01:36 tick and captures half its next snapshot,
-    // and a frame just short of a span later finds both snapshots held from where the clock has left.
+    // Settled at 06:01:35.8, the next frame passes the 06:01:36 tick and captures half its next snapshot.
+    // A frame just short of a span later finds both suns lighting the ground from where the sun stands at
+    // 06:03:12.1, whatever snapshots they hold.
     const delayed = settledAt(at(6) + 95.8 - 3.2);
     delayed.frame(400 / 24);
     expectNoDarkerThanNight(delayed.scene);
     delayed.frame(3995.8);
-    const [first, second] = sunLights(delayed.scene);
-    const wanted = (seconds: number): THREE.Vector3 => {
-      const { direction } = sunState(hourOfDay(seconds), undefined);
-      return new THREE.Vector3(direction.x, direction.y, direction.z);
-    };
-    expect(drawnDirection(first!).y).toBeLessThan(wanted(at(6) + 192).y);
-    expect(drawnDirection(second!).y).toBeLessThan(wanted(at(6) + 288).y);
+    const { direction } = sunState(hourOfDay(at(6) + 192.1), undefined);
+    for (const sun of sunLights(delayed.scene))
+      expect(drawnDirection(sun).distanceTo(new THREE.Vector3(direction.x, direction.y, direction.z))).toBeLessThan(1e-6);
     expectNoDarkerThanNight(delayed.scene);
 
     // A time-lapse frame outrunning the snapshots draws the sinking sun alone, at 19:59:12 as it is drawn.
@@ -4643,9 +4640,9 @@ describe('blows, falls, and raises', () => {
     const phases: number[] = [];
     for (let step = 0; step < 40; step += 1) {
       scene.placeEntity(player({ position: { x: 10 + step * 0.14, z: 10 + step * 0.06 } }));
-      // Derived from the light's own placement, not from the scene's internals, so a wrong basis in
-      // `repositionSun` cannot cancel itself out here.
-      const direction = sunDirection(scene);
+      // Derived from where the light's shadow camera stands, not from the scene's internals, so a wrong
+      // basis in `repositionSun` cannot cancel itself out here.
+      const direction = castDirection(sun(scene));
       const intoLight = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(direction, new THREE.Vector3(), sun(scene).up)).invert();
       const local = sun(scene).target.position.clone().applyQuaternion(intoLight);
       phases.push(local.x / texel, local.y / texel);

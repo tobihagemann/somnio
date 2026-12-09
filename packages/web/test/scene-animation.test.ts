@@ -320,6 +320,32 @@ describe('sun state', () => {
     expect(after.sunIntensity).toBeCloseTo(before.sunIntensity, 6);
     expect(after.sunColor.g).toBeCloseTo(before.sunColor.g, 2);
   });
+
+  it('casts its shadows from no lower than 30°, along its own bearing, and from where it stands above that', () => {
+    const floor = Math.sin((30 * Math.PI) / 180);
+    for (let hour = 6; hour < 20; hour += 0.25) {
+      const { direction, shadowDirection } = sunState(hour, undefined);
+      expect(shadowDirection.y).toBeGreaterThanOrEqual(floor - 1e-12);
+      expect(Math.hypot(shadowDirection.x, shadowDirection.y, shadowDirection.z)).toBeCloseTo(1, 12);
+      expect(Math.atan2(shadowDirection.z, shadowDirection.x)).toBeCloseTo(Math.atan2(direction.z, direction.x), 12);
+      if (direction.y >= floor) expect(shadowDirection).toEqual(direction);
+    }
+  });
+
+  it('fades its shadows out as it sinks below 30°, and keeps them whole above it, at night, and in a room', () => {
+    expect(sunState(6, undefined).shadowStrength).toBe(0);
+    expect(sunState(20 - 1e-9, undefined).shadowStrength).toBeCloseTo(0, 6);
+    let previous = 0;
+    for (let hour = 6.25; sunState(hour, undefined).direction.y < 0.5; hour += 0.25) {
+      const { shadowStrength } = sunState(hour, undefined);
+      expect(shadowStrength).toBeGreaterThan(previous);
+      expect(shadowStrength).toBeLessThan(1);
+      previous = shadowStrength;
+    }
+    expect(sunState(12, undefined).shadowStrength).toBe(1);
+    expect(sunState(23, undefined).shadowStrength).toBe(1);
+    expect(sunState(7, 50).shadowStrength).toBe(1);
+  });
 });
 
 describe('the day/night switches', () => {
