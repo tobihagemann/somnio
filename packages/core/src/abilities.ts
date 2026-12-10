@@ -5,7 +5,7 @@ import type { EngageTarget, HandNeed } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { scaled, scaledOr } from './effects.ts';
 import type { EffectId, Scaled } from './effects.ts';
-import { distance } from './geometry.ts';
+import { clamp, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import type { Hands } from './items.ts';
 import { TEACHING_IDS, rankOf, teaching } from './lucidity.ts';
@@ -97,9 +97,9 @@ export const ABILITIES = {
     cost: 12,
     cooldownSeconds: { atRank1: 10, perRank: -2 },
     aim: 'enemy',
-    range: 3,
+    range: 6,
     hand: 'mainHand',
-    does: { kind: 'leap', metersPerSecond: 6 },
+    does: { kind: 'leap', metersPerSecond: 8 },
   },
   /** A shout heard as far as a said line carries, center to center. */
   rally: {
@@ -239,6 +239,18 @@ export interface AbilityBody extends Body {
   fallen: boolean;
 }
 
+/**
+ * Where a leap of at most `meters` from the caster toward the target lands: on the straight line
+ * between their centers, as far as the two come into contact, or the caster's own point where the
+ * centers meet.
+ */
+export function leapEnd(caster: Body, target: Body, meters: number): Point {
+  const away = distance(caster, target);
+  if (away === 0) return { x: caster.x, z: caster.z };
+  const length = clamp(away - caster.radius - target.radius, 0, meters);
+  return { x: caster.x + ((target.x - caster.x) / away) * length, z: caster.z + ((target.z - caster.z) / away) * length };
+}
+
 function withinRange(caster: Point, body: Body, range: number): boolean {
   return distance(caster, body) <= SOMNIO_CONSTANTS.playerRadius + body.radius + range;
 }
@@ -282,6 +294,13 @@ export interface AbilityState<B extends AbilityBody> {
   channeling: boolean;
   /** Whether they drag a body, during which no leap is used, since it would yank the body along the rope. */
   dragging: boolean;
+  /**
+   * Where a leap of theirs would set out: where they stand, or a seated caster's seat exit, since a
+   * use stands them onto it first and their position lies inside the seat's collider.
+   */
+  leapsFrom: Point;
+  /** Whether a body passes along the straight line from one point to the other at the full radius (`straightLegClear`), as a leap's steps move it. */
+  clearLine: (from: Point, to: Point) => boolean;
 }
 
 /** Where each pool an ability spends or gives back lies in the pools, and its maximum. */
@@ -291,12 +310,14 @@ export const POOL_FIELDS = {
 } as const satisfies Record<AbilityPool, { current: keyof Energy; max: keyof Energy }>;
 
 /** The first of `abilityAllowed`'s needs a dreamer misses. */
-export type AbilityRefusal = 'fallen' | 'channeling' | 'dragging' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient';
+export type AbilityRefusal = 'fallen' | 'channeling' | 'dragging' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient' | 'wall';
 
 /**
  * Why the dreamer cannot use the ability now, or who it lands on: they stand, channel nothing, drag
  * no body for a leap, hold its teaching, hold what its kit needs in hand, have its cost in its pool,
- * are past both its own cooldown and the global one, and it has a recipient.
+ * are past both its own cooldown and the global one, and it has a recipient. A leap also needs a
+ * clear line from where it sets out to where it lands. The recipient and the range are judged from
+ * the caster, the landing from `leapsFrom`.
  */
 function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: AbilityId, target: B | undefined): AbilityRefusal | { recipient: B } {
   const used = ability(abilityId);
@@ -308,7 +329,14 @@ function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: Abi
   if (state.energy[POOL_FIELDS[used.pool].current] < used.cost) return 'cost';
   if (state.now < state.globalReadyAt || state.now < (state.readyAt[abilityId] ?? state.now)) return 'cooldown';
   const recipient = abilityRecipient(used, state.caster, target);
-  return recipient === undefined ? 'recipient' : { recipient };
+  if (recipient === undefined) return 'recipient';
+  if (used.does.kind === 'leap' && !state.clearLine(state.leapsFrom, leapLanding(state, recipient, used.range))) return 'wall';
+  return { recipient };
+}
+
+/** Where the caster's leap of at most `meters` toward the recipient lands, set out from `leapsFrom`. */
+function leapLanding<B extends AbilityBody>(state: AbilityState<B>, recipient: Body, meters: number): Point {
+  return leapEnd({ ...state.caster, ...state.leapsFrom }, recipient, meters);
 }
 
 /** Why the dreamer cannot use the ability now (`judgedUse`), or `undefined` when they can. */

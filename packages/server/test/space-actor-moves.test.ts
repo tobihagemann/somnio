@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOLLOW_COOLDOWN_SECONDS, PUSH_COOLDOWN_SECONDS, SWAP_COOLDOWN_SECONDS, placedSeats } from '@somnio/core';
+import { ABILITIES, FOLLOW_COOLDOWN_SECONDS, PUSH_COOLDOWN_SECONDS, SWAP_COOLDOWN_SECONDS, placedSeats } from '@somnio/core';
 import type { Character, Inventory, MoveKind, PlacedSeat, Point, Sector } from '@somnio/core';
 import type { SomnioMessage } from '@somnio/protocol';
 import { outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -821,16 +821,19 @@ describe('a drag', () => {
   });
 
   it('takes back the leap and the pace credit a Lunge lent as the Fighter takes hold, since a dragger walks', () => {
+    /** 3 m beyond contact, north of the Ghost, and where a Lunge from there lands. */
+    const lungeFrom = { x: GHOST_AT.x, z: GHOST_AT.z + 0.6 + 3 };
+    const landing = { x: GHOST_AT.x, z: GHOST_AT.z + 0.6 };
     /**
-     * What the Fighter leaves with after a Lunge at the Ghost beside them, taking hold of Bob and letting go
-     * after it or not, then running 3 m: the pace credit, and how long recovery reads them as running.
+     * What the Fighter leaves with after a Lunge at the Ghost, taking hold of Bob and letting go after it or
+     * not, then running the 3 m to the landing: the pace credit, and how long recovery reads them as running.
      */
     const afterLunge = (holding: boolean): { credit: number; running: number } => {
       const f = field({}, { ghost: true });
-      const alice = f.join(BESIDE_GHOST, 'alice', {
+      const alice = f.join(lungeFrom, 'alice', {
         character: { lucidity: lucidity('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) },
       });
-      const bob = f.join({ x: BESIDE_GHOST.x, z: BESIDE_GHOST.z + 0.6 }, 'bob', { character: FALLEN });
+      const bob = f.join({ x: lungeFrom.x, z: lungeFrom.z + 0.6 }, 'bob', { character: FALLEN });
       f.space.handleTarget(GHOST, alice.entityId);
       f.space.handleUseAbility('lunge', alice.entityId);
       if (holding) {
@@ -838,16 +841,16 @@ describe('a drag', () => {
         expect(f.space.holdOf(alice.entityId)).toBe(bob.entityId);
         f.space.handleDrag(false, undefined, alice.entityId);
       }
-      walk(f.space, alice.entityId, { x: BESIDE_GHOST.x - 3, z: BESIDE_GHOST.z }, 0, 'run');
-      expect(positionOf(f.space, alice.entityId).x).toBeCloseTo(BESIDE_GHOST.x - 3, 9);
+      walk(f.space, alice.entityId, landing, 0, 'run');
+      expect(positionOf(f.space, alice.entityId).z).toBeCloseTo(landing.z, 9);
       const { paceCredit, runningSeconds } = f.space.handOver(alice.entityId, false)!.transient;
       return { credit: paceCredit, running: runningSeconds };
     };
-    // A full credit is 7.5 s, what the allowance covers at a walk. The Lunge lends 0.7 s past it, its 0.7 m to the
-    // Ghost at a walk, and would hold recovery for those 0.7 m at the leap's 6 m/s rather than a run's 3 m/s.
+    // A full credit is 7.5 s, what the allowance covers at a walk. The Lunge lends 3.6 s past it, its 3.6 m to the
+    // Ghost at a walk, and would hold recovery for the 3 m to the landing at the leap's 8 m/s rather than a run's 3 m/s.
     const kept = afterLunge(false);
-    expect(kept.credit).toBeCloseTo(7.5 + 0.7, 9);
-    expect(kept.running).toBeCloseTo(0.7 / 6 + 2.3 / 3, 9);
+    expect(kept.credit).toBeCloseTo(7.5 + 3.6, 9);
+    expect(kept.running).toBeCloseTo(3 / 8, 9);
     const settled = afterLunge(true);
     expect(settled.credit).toBeCloseTo(7.5, 9);
     expect(settled.running).toBeCloseTo(3 / 3, 9);
@@ -862,6 +865,32 @@ describe('a drag', () => {
     drag(f.space, bob.entityId, alice.entityId);
     expect(f.space.holdOf(alice.entityId)).toBe(bob.entityId);
     expect(f.space.handOver(alice.entityId, false)!.transient.paceCredit).toBeCloseTo(7.5, 9);
+  });
+
+  it("charges the allowance again for a Lunge's leap once the Fighter takes hold", () => {
+    const lungeFrom = { x: GHOST_AT.x, z: GHOST_AT.z - 0.6 - ABILITIES.lunge.range };
+    /** Whether a 6 m report toward the Ghost is taken right after a Lunge from an allowance spent to nothing, the Fighter taking hold of Bob and letting go in between or not. */
+    const leapTaken = (holding: boolean): boolean => {
+      const f = field({}, { ghost: true });
+      const alice = f.join({ x: lungeFrom.x - 7.5, z: lungeFrom.z }, 'alice', {
+        character: { lucidity: lucidity('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) },
+      });
+      const bob = f.join({ x: lungeFrom.x + 0.6, z: lungeFrom.z }, 'bob', { character: FALLEN });
+      walk(f.space, alice.entityId, lungeFrom, 0, 'run');
+      expect(positionOf(f.space, alice.entityId)).toEqual(lungeFrom);
+      f.space.handleTarget(GHOST, alice.entityId);
+      f.space.handleUseAbility('lunge', alice.entityId);
+      if (holding) {
+        drag(f.space, bob.entityId, alice.entityId);
+        expect(f.space.holdOf(alice.entityId)).toBe(bob.entityId);
+        f.space.handleDrag(false, undefined, alice.entityId);
+      }
+      const sent = f.from();
+      walk(f.space, alice.entityId, { x: lungeFrom.x, z: lungeFrom.z + 6 }, 0, 'run');
+      return payloads(sent(), 'correction').length === 0;
+    };
+    expect(leapTaken(false)).toBe(true);
+    expect(leapTaken(true)).toBe(false);
   });
 
   it("leaves a Healer's slot 1 on as they take hold, so it raises the body they drag", () => {

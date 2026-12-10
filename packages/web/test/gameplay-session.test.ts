@@ -43,7 +43,7 @@ import {
 } from '@somnio/core';
 import type { CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { Posture, RaisingState, SomnioMessage } from '@somnio/protocol';
+import type { Blocker, Posture, RaisingState, SomnioMessage } from '@somnio/protocol';
 
 /**
  * The gameplay half of the client.
@@ -617,7 +617,7 @@ describe('walking', () => {
     expect(rig.session.predictor.walk?.kind).toBe('path');
 
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'lunge', targetId: 'monster:1' } });
-    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 6 });
+    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 8 });
     ticks(0, 1000);
     expect(at().x).toBeCloseTo(10, 9);
     expect(at().z).toBeCloseTo(7.6, 9);
@@ -635,7 +635,7 @@ describe('walking', () => {
 
     rig.session.select('monster:2');
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'lunge', targetId: 'monster:1' } });
-    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 6 });
+    expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 8 });
   });
 
   it('jogs while braced whatever Run says, holding Run off until the effect ends', () => {
@@ -4602,10 +4602,10 @@ describe('abilities', () => {
   const uses = (rig: Rig) => rig.sent.flatMap((message) => (message.tag === 'useAbility' ? [message.payload.abilityId] : []));
 
   /** A Fighter at (10, 10) with Brace and Lunge learned and full pools, a nightmare a leap away to the north, and Bren beside them. */
-  function fighter(): Rig {
+  function fighter(blockers: Blocker[] = []): Rig {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
-    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers })));
     rig.controller.dispatch(entityFrame());
     rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 10, z: 7 }));
     rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 11, z: 10 }));
@@ -4648,6 +4648,34 @@ describe('abilities', () => {
     rig.session.useAbility('lunge');
     expect(uses(rig)).toEqual([]);
     expect(rig.session.predictor.walk).toBeUndefined();
+  });
+
+  it('neither offers nor asks for Lunge across a wall between the player and where the leap lands, and leaves every other ability be', () => {
+    const rig = fighter([{ id: 'wall', x: 9, z: 8.4, width: 2, depth: 0.2 }]);
+    rig.session.select(GHOST);
+    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, 'wall']);
+    rig.session.useAbility('lunge');
+    expect(uses(rig)).toEqual([]);
+    expect(rig.session.predictor.walk).toBeUndefined();
+  });
+
+  /** The seat's point lies inside the chair's collider, so the leap's line is open only from the exit the use stands the player onto. */
+  it("offers a seated Fighter's Lunge whose line from their seat's exit is open", () => {
+    const rig = makeRig({ registry: bundledModelRegistry() });
+    rig.controller.dispatch(enterSpaceFrame());
+    const placements = [{ id: 'chair-1', modelId: 'chair', x: 10, z: 10, yaw: 0, elevation: 0 }];
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements })));
+    const chair = rig.controller.world!.seats[0]!;
+    const east = chair.entries.reduce((eastmost, entry) => (entry.point.x > eastmost.point.x ? entry : eastmost));
+    rig.controller.dispatch(entityFrame({ x: east.point.x, z: east.point.z }));
+    rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 14, z: 10 }));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    rig.controller.dispatch(FIGHTER_KIT);
+    const entry = chair.entries.indexOf(east);
+    rig.controller.dispatch({ tag: 'posture', payload: { entityId: 'self', posture: { pose: 'seated', seat: chair.ref }, entry, placementRevision: 1 } });
+    expect(rig.controller.entities.get('self')!.position).toEqual(chair.point);
+    rig.session.select(GHOST);
+    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, undefined]);
   });
 
   it('keeps the walk under way going through an instant use, which holds nothing still', () => {

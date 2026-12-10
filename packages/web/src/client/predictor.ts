@@ -9,6 +9,7 @@ import {
   gaitMetersPerSecond,
   headingFromVector,
   isLegalMove,
+  leapEnd,
   pointAhead,
   relativeDirection,
   resolveMove,
@@ -217,7 +218,7 @@ export class GameplayPredictor {
   private lastHeartbeatMs: number | undefined;
   /** The placement revision of the last seat move the server made of the player that this client applied, which every report names. */
   private placementRevision = 0;
-  private walking: Walk | undefined;
+  private walkUnderWay: Walk | undefined;
   private ended: 'short' | undefined;
   /** Set from sending `useDoor` until the server answers it. */
   private awaitingDoor = false;
@@ -241,6 +242,22 @@ export class GameplayPredictor {
 
   get walk(): Readonly<Walk> | undefined {
     return this.walking;
+  }
+
+  private get walking(): Walk | undefined {
+    return this.walkUnderWay;
+  }
+
+  /**
+   * Every change of the walk comes through here, so a leap that gives way, by arriving, stopping,
+   * or being replaced or ended, tells the scene where the player stands as it does.
+   */
+  private set walking(walk: Walk | undefined) {
+    const leap = this.walkUnderWay;
+    this.walkUnderWay = walk;
+    if (leap?.kind !== 'leap' || walk === leap) return;
+    const self = this.session.selfId === undefined ? undefined : this.session.entities.get(this.session.selfId);
+    if (self !== undefined) this.renderSurface.showOwnLeap({ kind: 'ended', at: self.position });
   }
 
   /**
@@ -307,11 +324,7 @@ export class GameplayPredictor {
   leapAt(target: Body, meters: number, metersPerSecond: number): void {
     const self = this.session.selfId === undefined ? undefined : this.session.entities.get(this.session.selfId);
     if (self === undefined) return;
-    const from = self.position;
-    const away = distance(from, target);
-    const length = clamp(away - self.radius - target.radius, 0, meters);
-    const end = away === 0 ? from : { x: from.x + ((target.x - from.x) / away) * length, z: from.z + ((target.z - from.z) / away) * length };
-    this.begin({ kind: 'leap', end, metersPerSecond });
+    this.begin({ kind: 'leap', end: leapEnd({ ...self.position, radius: self.radius }, target, meters), metersPerSecond });
   }
 
   stop(): void {
@@ -455,6 +468,9 @@ export class GameplayPredictor {
       const metersPerSecond = this.walking?.kind === 'leap' ? this.walking.metersPerSecond : gaitMetersPerSecond(gait) * pace;
       selfEntity.position = this.follow(world, selfEntity, course!, metersPerSecond * (elapsedMs / 1000), nowMs);
     }
+    const leap = this.walking;
+    const moved = selfEntity.position.x !== existing.position.x || selfEntity.position.z !== existing.position.z;
+    if (leap?.kind === 'leap' && moved) this.renderSurface.showOwnLeap({ kind: 'underWay', left: distance(selfEntity.position, leap.end) });
 
     this.session.entities.set(selfId, selfEntity);
     this.renderSurface.updateGait(selfId, selfEntity.gait);

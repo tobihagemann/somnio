@@ -173,6 +173,7 @@ import {
   speechClarity,
   spiritPerSecond,
   statsOf,
+  straightLegClear,
   strikeChance,
   swingAllowed,
   swingFor,
@@ -271,8 +272,13 @@ interface PlayerSlot {
   paceCreditAt: number;
   /** Until when recovery reads the player at each gait, as `holdMotion` holds it, and as `payPace` holds a run for meters charged as running. */
   movingUntil: Record<Gait, number>;
-  /** The meters of a leap still to come, which take the leap's time whatever gait the client reports them at. */
-  leap: { meters: number; metersPerSecond: number };
+  /**
+   * A Lunge's leap: the meters it may still carry, the target it heads for, and where that target
+   * stood as it was used. Its meters take the leap's time whatever gait the client reports them at.
+   * Progress toward the target, where the server holds it now or where it stood then, spends them
+   * (`leapCarried`).
+   */
+  leap: { meters: number; metersPerSecond: number; targetId: string | undefined; aimedAt: Point };
   rejectionLog: LogThrottle;
   /**
    * What recovery and the running drain have not yet moved into `character.energy`, which holds
@@ -741,6 +747,43 @@ const VITALS_INTERVAL_MS = 250;
  * against the raise time.
  */
 const SUM_SLACK_SECONDS = 1e-9;
+/**
+ * The most of a move, once the part a Lunge's leap carries (`leapWay`) is taken out, that counts as
+ * rounding and is charged nothing, so an honest leap from a spent allowance is never refused for a
+ * residue of a billionth of a meter.
+ */
+const LEAP_RESIDUE_METERS = 1e-9;
+/**
+ * How far from a Lunge's target a move may head and still count as the leap. The client leaps
+ * toward the target as it draws it, up to about a meter behind where the server holds it. It also
+ * slides round a body on the way, and a step of that slide can turn further off than the target's
+ * lag alone.
+ */
+const LEAP_AIM_SLACK_METERS = 1.25;
+
+/**
+ * The way a Lunge's leap carries a move from `from` toward `aim`, and how far along that way the
+ * mover leaves the disc of `LEAP_AIM_SLACK_METERS` round `aim` on its far side. The way is the
+ * move's own where that heads into the disc, as every way does from inside it, and else the way into
+ * the disc nearest the move's own.
+ */
+function leapWay(from: Point, aim: Point, move: Point, length: number): { way: Point; reach: number } {
+  const toAim = { x: aim.x - from.x, z: aim.z - from.z };
+  const away = Math.hypot(toAim.x, toAim.z);
+  let way = { x: move.x / length, z: move.z / length };
+  if (away > LEAP_AIM_SLACK_METERS) {
+    const center = { x: toAim.x / away, z: toAim.z / away };
+    const half = Math.asin(LEAP_AIM_SLACK_METERS / away);
+    const turn = Math.atan2(center.x * way.z - center.z * way.x, center.x * way.x + center.z * way.z);
+    if (Math.abs(turn) > half) {
+      const edge = Math.sign(turn) * half;
+      way = { x: center.x * Math.cos(edge) - center.z * Math.sin(edge), z: center.x * Math.sin(edge) + center.z * Math.cos(edge) };
+    }
+  }
+  const along = toAim.x * way.x + toAim.z * way.z;
+  const side = toAim.x * way.z - toAim.z * way.x;
+  return { way, reach: Math.max(0, along + Math.sqrt(Math.max(0, LEAP_AIM_SLACK_METERS ** 2 - side ** 2))) };
+}
 
 export interface SpaceActorOptions {
   logger: Logger;
@@ -1129,7 +1172,7 @@ export class SpaceActor {
       paceCredit: refilled(transient.paceCredit, transient.awaySeconds, PACE_CREDIT_SECONDS_PER_SECOND, PACE_CREDIT_CAP_SECONDS),
       paceCreditAt: now,
       movingUntil: { walk: Number.NEGATIVE_INFINITY, jog: Number.NEGATIVE_INFINITY, run: now + transient.runningSeconds * 1000 },
-      leap: { meters: 0, metersPerSecond: gaitMetersPerSecond('run') },
+      leap: { meters: 0, metersPerSecond: gaitMetersPerSecond('run'), targetId: undefined, aimedAt: { x: 0, z: 0 } },
       rejectionLog: new LogThrottle(REJECTED_MOVE_LOG_INTERVAL_MS),
       carry: { health: 0, balance: 0, spirit: 0 },
       winded: windedOnJoin(energy.balanceCurrent),
@@ -1275,11 +1318,12 @@ export class SpaceActor {
    * Accepts a move the player's allowance covers and the shared movement rule allows, and answers
    * any other with a `correction` to the last accepted position.
    *
-   * A move the allowance covers spends its length whether or not its path is legal, so a refused
-   * path costs what walking it would have. A move longer than the allowance is refused and spends
-   * nothing. A client corrected after a stall past the cap still has reports under way. Those are
-   * measured from the last accepted position, where their path can be illegal, so they are
-   * charged too.
+   * A move is charged for all of it but the part a Lunge's unspent leap carries, its progress toward
+   * the leap's target (`leapCarried`). A move the allowance covers spends its charge whether or not
+   * its path is legal, so a refused path costs what walking it would have. A move charged more than
+   * the allowance is refused and spends nothing. A client corrected after a stall past the cap still
+   * has reports under way. Those are measured from the last accepted position, where their path can
+   * be illegal, so they are charged too.
    *
    * Other players and monsters are deliberately not checked. The mover saw them where they were a
    * moment ago, so that comparison would only ever correct an honest client.
@@ -1324,11 +1368,14 @@ export class SpaceActor {
     const from = slot.character.position;
     const length = distance(from, to);
     if (length > 0) this.breakChannel(slot);
-    if (length > slot.allowance) {
+    const { leapt, charged } = this.leapCarried(slot, from, to);
+    if (charged > slot.allowance) {
       this.rejectMove(slot, to, now);
       return;
     }
-    slot.allowance -= length;
+    slot.allowance -= charged;
+    // Spent whether or not the path is legal, as the allowance is, so a refused move costs the leap too.
+    slot.leap.meters -= leapt;
     if (length > 0 && !isLegalMove(this.collision, from, to, SOMNIO_CONSTANTS.playerRadius, this.npcBodies)) {
       this.rejectMove(slot, to, now);
       return;
@@ -1341,7 +1388,7 @@ export class SpaceActor {
     this.advanceQuests(slot, (objective, progress) => (reachedAt(objective, sector, to) ? 1 : progress));
     // A turn on the spot is reported as a move too, and must not count as moving.
     if (length === 0) return;
-    this.holdMotion(slot, length, now);
+    this.holdMotion(slot, length, leapt, now);
     if (slot.gait === 'run') this.drainRun(slot, length);
     else this.payPace(slot, length, now);
     if (held !== undefined) this.pull(held, to);
@@ -1371,14 +1418,43 @@ export class SpaceActor {
 
   /**
    * Holds recovery at the move's gait for as long as its meters take at that gait, counted on from
-   * what the gait already holds, and for at least `MOVING_WINDOW_MS`. A leap's meters take the leap's time.
+   * what the gait already holds, and for at least `MOVING_WINDOW_MS`. The `leapt` meters the leap
+   * carried take the leap's time.
    */
-  private holdMotion(slot: PlayerSlot, length: number, now: number): void {
-    const leapt = Math.min(length, slot.leap.meters);
-    slot.leap.meters -= leapt;
+  private holdMotion(slot: PlayerSlot, length: number, leapt: number, now: number): void {
     const seconds = leapt / slot.leap.metersPerSecond + (length - leapt) / gaitMetersPerSecond(slot.gait);
     const held = slot.movingUntil[slot.gait];
     slot.movingUntil[slot.gait] = Math.max(Math.max(held, now) + seconds * 1000, now + MOVING_WINDOW_MS);
+  }
+
+  /**
+   * What a Lunge's unspent leap carries of a move from `from` to `to`, and what the allowance is
+   * charged for the rest. The leap carries the move's progress toward its target, as far as the
+   * leap's meters reach and no further than the far side of the disc of `LEAP_AIM_SLACK_METERS`
+   * round the aim (`leapWay`). The aim is where the server holds the target now or where it stood as
+   * the Lunge was used, whichever leaves less to charge, and the latter alone once the target is
+   * gone. Every other part of the move is charged in full, so a move beside or away from the target
+   * gains nothing past the slack however it is reported.
+   *
+   * Each move is measured from its own start. So a leap set out from wherever the client stood as
+   * its answer came counts as the leap, as does one toward a target the client draws behind where
+   * the server holds it, or one bunched by a stall during which the target walked on.
+   */
+  private leapCarried(slot: PlayerSlot, from: Point, to: Point): { leapt: number; charged: number } {
+    const { meters, targetId, aimedAt } = slot.leap;
+    const move = { x: to.x - from.x, z: to.z - from.z };
+    const length = Math.hypot(move.x, move.z);
+    let carried = { leapt: 0, charged: length };
+    if (meters <= 0 || length === 0) return carried;
+    const targetNow = targetId === undefined ? undefined : this.monsters.get(targetId)?.position;
+    for (const aim of targetNow === undefined ? [aimedAt] : [targetNow, aimedAt]) {
+      const { way, reach } = leapWay(from, aim, move, length);
+      const leapt = Math.min(meters, Math.max(0, move.x * way.x + move.z * way.z), reach);
+      const rest = Math.hypot(move.x - leapt * way.x, move.z - leapt * way.z);
+      const charged = rest <= LEAP_RESIDUE_METERS ? 0 : rest;
+      if (charged < carried.charged) carried = { leapt, charged };
+    }
+    return carried;
   }
 
   private refillAllowance(slot: PlayerSlot, now: number): void {
@@ -1739,6 +1815,7 @@ export class SpaceActor {
     const fallen = this.players.get(targetId)!;
     this.endPose(dragger);
     // A dragger walks, so a Lunge's unspent leap and the pace credit it lent past the cap go with taking hold.
+    // Zeroing the leap also ends its exemption from the allowance, so the rest of the way to its target is charged as any move.
     dragger.leap = { ...dragger.leap, meters: 0 };
     dragger.paceCredit = Math.min(dragger.paceCredit, PACE_CREDIT_CAP_SECONDS);
     fallen.held = { holderId: entityId, rope: [dragger.character.position, fallen.character.position] };
@@ -2089,6 +2166,8 @@ export class SpaceActor {
       readyAt: player.readyAt,
       channeling: player.channel !== undefined,
       dragging: this.drags(player),
+      leapsFrom: this.standingPoint(player),
+      clearLine: (from: Point, to: Point) => straightLegClear(this.collision, from, to, this.npcBodies),
     };
     const recipient = abilityAllowed(state, abilityId, this.abilityBody(player, player.target));
     if (recipient === undefined) return;
@@ -2104,14 +2183,18 @@ export class SpaceActor {
     this.setEnergy(player, givenBack === 0 ? spent : { ...spent, balanceCurrent: Math.min(spent.balanceMax, spent.balanceCurrent + givenBack) });
     player.globalReadyAt = now + GLOBAL_COOLDOWN_SECONDS * 1000;
     player.readyAt = { ...player.readyAt, [abilityId]: now + abilityCooldownSeconds(abilityId, rank, bonuses) * 1000 };
-    // The client reports a leap's moves at the gait it holds, toward where it draws the target.
-    // So the way to the target at a walk goes into the pace credit, past its cap by one leap at most
+    // The client reports a leap's moves at the gait it holds, toward where it draws the target. So
+    // the way to the target at a walk goes into the pace credit, past its cap by one leap at most
     // however often Lunge is used, and recovery is held for the leap's time, not the reported gait's.
+    // The leap's progress toward the target is exempt from the allowance (`leapCarried`). The leap
+    // is set here, never added to, so that too is one leap at most. Its meters are the leap's whole
+    // reach, center to center, since the client leaps from wherever it stands as the answer comes,
+    // which a run while it waits may have put further off.
     if (used.does.kind === 'leap') {
-      const meters = distance(player.character.position, recipient);
+      const meters = used.range + SOMNIO_CONSTANTS.playerRadius + recipient.radius;
       this.refillPaceCredit(player, now);
-      player.paceCredit = Math.min(player.paceCredit, PACE_CREDIT_CAP_SECONDS) + meters / gaitMetersPerSecond('walk');
-      player.leap = { meters, metersPerSecond: used.does.metersPerSecond };
+      player.paceCredit = Math.min(player.paceCredit, PACE_CREDIT_CAP_SECONDS) + distance(player.character.position, recipient) / gaitMetersPerSecond('walk');
+      player.leap = { meters, metersPerSecond: used.does.metersPerSecond, targetId: recipient.id, aimedAt: { x: recipient.x, z: recipient.z } };
     }
     const channelSeconds = abilityChannelSeconds(abilityId, rank, bonuses);
     const monster = this.monsters.get(recipient.id);
@@ -4024,6 +4107,13 @@ export class SpaceActor {
     return slot.seatEntry === undefined ? undefined : seatExit(seat, slot.seatEntry, slot.turn);
   }
 
+  /** Where the dreamer stands once up: a seated one's seat exit, else where they stand. */
+  private standingPoint(slot: PlayerSlot): Point {
+    const seat = seatOf(this.seats, slot.seat);
+    const exit = seat === undefined ? undefined : this.seatExitOf(slot, seat);
+    return exit?.point ?? slot.character.position;
+  }
+
   /** Stands the dreamer up from whatever pose or seat their body holds, their hands as they were, a seated one onto `exit` where given. */
   private endPose(slot: PlayerSlot, exit?: SeatEntry): void {
     this.setPosture(slot, { pose: undefined, seat: undefined, sheathed: slot.sheathed }, exit);
@@ -4296,9 +4386,7 @@ export class SpaceActor {
    */
   private checkpointOf(slot: PlayerSlot, now: Date): PlayerCheckpoint {
     slot.character = { ...slot.character, lastSeen: nextLastSeen(slot.character.lastSeen, now) };
-    const seat = seatOf(this.seats, slot.seat);
-    const exit = seat === undefined ? undefined : this.seatExitOf(slot, seat);
-    return { character: exit === undefined ? slot.character : { ...slot.character, position: exit.point }, inventory: slot.inventory };
+    return { character: { ...slot.character, position: this.standingPoint(slot) }, inventory: slot.inventory };
   }
 
   /** Whether a body of `radius` at the point would overlap a player, an NPC, or a monster but `except`. A fallen body still counts; a lying monster does not. */

@@ -2627,6 +2627,13 @@ describe("the HUD's tip", () => {
     expect(tipSays(hud.root)?.slice(2, 5)).toEqual(['18 Spirit', '0.9 s channel', '6 s cooldown']);
   });
 
+  it('warns that a wall is in the way of a leap it cuts off', () => {
+    const { hud, button } = makeHUD();
+    hud.renderAbilities([{ ...ready('lunge'), refusal: 'wall' }]);
+    hover(button('Lunge'));
+    expect(hud.root.querySelector('.hud-tip__warning')?.textContent).toBe('A wall is in the way.');
+  });
+
   it("gives an area ability round dreamers its reach center to center, the rule's own number, and one round nightmares its reach beyond contact", () => {
     const { hud, button } = makeHUD();
     hud.renderAbilities([ready('radiance'), ready('veil'), ready('challenge')]);

@@ -29,15 +29,15 @@ import {
   headingRadians,
   TELEGRAPHS,
   clamp,
-  reachDistance,
+  leapEnd,
 } from '@somnio/core';
-import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading } from '@somnio/core';
+import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading, Point } from '@somnio/core';
 import type { Condition, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import { abilityBody } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
 import { raiseShownAt } from '@/client/renderSurface';
-import type { AbilityShown, RaiseOutcome, RaiseProgress } from '@/client/renderSurface';
+import type { AbilityShown, OwnLeap, RaiseOutcome, RaiseProgress } from '@/client/renderSurface';
 import { FALL_LANDS, easeOutCubic as easeOut } from './animation';
 import type { OneShot } from './animation';
 import { directionAt, offsetDirection } from './cameraRig';
@@ -126,6 +126,14 @@ export interface CombatEffectsHost {
    * `landsIn`, the clip starts as far in as puts its landing that many seconds off.
    */
   playOneShot(entityId: string, oneShot: OneShot, landsIn?: number): THREE.AnimationClip | undefined;
+  /** The seconds the Lunge the body plays has left to its chop's strike at its own pace, or `undefined` where it plays none. */
+  lungeStrikeIn(entityId: string): number | undefined;
+  /**
+   * Paces the Lunge the body plays so its chop strikes `strikesIn` seconds from now, held where that
+   * is `Infinity`, never faster than its own pace, and never past its strike until `undefined`
+   * releases it to its own pace.
+   */
+  paceLunge(entityId: string, strikesIn: number | undefined): void;
   /** Ends the one-shot the body plays, so its looping pose fades back in. */
   endOneShot(entityId: string): void;
   /** What the `word` over a body missed or a nightmare that evaded says, in the player's language. */
@@ -245,8 +253,28 @@ const LUNGE_TRAIL_SAMPLES = 40;
 const LUNGE_TRAIL_SECONDS = 0.4;
 const LUNGE_DUST_METERS = 0.45;
 const LUNGE_DUST_COLOR = 0xd9ccb4;
-/** How long a lunge's burst waits for contact after the chop lands before it bursts where the leap stopped. */
-const LUNGE_CONTACT_GRACE_SECONDS = 0.25;
+/** The least a lunge's chop strikes after it starts, so a Lunge from touch still shows its wind-up rather than crossfading straight to its strike. */
+export const LUNGE_MIN_LANDS_IN_SECONDS = 0.25;
+/**
+ * How long after another dreamer's `ability` frame its chop starts: about how long before this
+ * client draws the leap set out, the caster's report interval, the server's batch, the remote glide,
+ * and a round trip. On a slower connection the drawn caster sets out later, and the chop's wind-up
+ * holds back for it (`followDrawnLeap`).
+ */
+export const LUNGE_VIEWER_DELAY_SECONDS = 0.35;
+/** How near its landing, or its target's contact, the drawn caster counts as arrived, and how far it closes on the landing before it counts as set out. */
+const LUNGE_ARRIVAL_METERS = 0.1;
+/** How long another dreamer's drawn caster, once it has set out, stops closing on the landing, holding still or walking off, before its leap counts as ended short. */
+export const LUNGE_CONTACT_GRACE_SECONDS = 0.25;
+/** How long past the chop's first scheduled strike a lunge whose drawn caster never set out waits before it drops its burst. */
+export const LUNGE_SETTLE_SECONDS = 1;
+/**
+ * How long after its chop starts every lunge ends, whatever holds it back: two whole leaps,
+ * `LUNGE_SETTLE_SECONDS`, and `LUNGE_MIN_LANDS_IN_SECONDS`. The chop's first schedule is at most a
+ * whole leap off, the drawn caster may set out up to the settle past it, covering the leap then
+ * takes another, and the least wind-up follows (`tickLunges`).
+ */
+export const LUNGE_DEADLINE_SECONDS = (2 * ABILITIES.lunge.range) / ABILITIES.lunge.does.metersPerSecond + LUNGE_SETTLE_SECONDS + LUNGE_MIN_LANDS_IN_SECONDS;
 const WHITE = 0xffffff;
 /** The Moonstone's light, in which every mend and heal shows, apart from the health colors and the raise's gold. */
 export const MOONLIGHT = 0xd8e6ff;
@@ -450,11 +478,52 @@ interface ChallengeMark extends Timed {
   nextPulse: number | undefined;
 }
 
+/**
+ * Another dreamer's chop waiting out `LUNGE_VIEWER_DELAY_SECONDS`, `skipped` once the scene tells
+ * of a pose or seat its caster took or left meanwhile (`reposed`). A posture told before the
+ * `ability` frame, as the stand-up a seated Lunge starts with, is in place as it comes, and a change
+ * of the hands alone does not count, since it cuts no chop.
+ */
+interface ChopWait {
+  casterId: string;
+  skipped: boolean;
+}
+
+/** The player's own leap, as the predictor tells of it (`ownLeap`): the meters it has left once it has moved them, `undefined` before. */
+interface PredictedLeap {
+  own: true;
+  left: number | undefined;
+}
+
+/**
+ * Another dreamer's leap as this client draws it, measured by the distance to the landing alone,
+ * since contact with a target walking up closes while the caster walks off.
+ */
+interface ViewedLeap {
+  own: false;
+  /** How far the caster stood from the landing as the `ability` frame came or as the chop started, whichever was farther. */
+  startFromLanding: number;
+  /** The least distance to the landing since the chop started. */
+  closest: number;
+  /** When the drawn caster last closed on the landing. */
+  nearedAt: number;
+  /** Where the caster was drawn last tick. */
+  drawnAt: Point;
+  /** When the chop was first scheduled to strike, from which a caster who never sets out drops it (`LUNGE_SETTLE_SECONDS`). */
+  scheduledAt: number;
+}
+
 interface Lunge {
   targetId: string | undefined;
   heading: Heading;
-  impactAt: number;
+  /** Where the leap lands, from the bodies drawn as its `ability` frame came. */
+  landing: Point;
+  /** When the chop started, from which `LUNGE_DEADLINE_SECONDS` counts. */
+  startedAt: number;
   impacted: boolean;
+  leap: PredictedLeap | ViewedLeap;
+  /** Where the leap ended, arrived or short, kept wherever the caster is drawn after, `undefined` until it does. */
+  endedAt: Point | undefined;
   trail: THREE.Mesh;
   samples: { x: number; z: number; at: number }[];
   traveled: number;
@@ -620,6 +689,7 @@ export class CombatEffects {
   private readonly braces = new Map<string, Brace>();
   private readonly challenged = new Map<string, ChallengeMark>();
   private readonly lunges = new Map<string, Lunge>();
+  private readonly chopWaits = new Set<ChopWait>();
   private readonly cleaves = new Map<string, PendingCleave>();
   private readonly renewals = new Map<string, Renewal>();
   private readonly calms = new Map<string, Timed>();
@@ -753,9 +823,38 @@ export class CombatEffects {
   }
 
   /**
+   * How the player's own leap goes. Under way, the chop is paced to the meters it has left
+   * (`followOwnLeap`). Ended, the chop plays on at its own pace, and the burst goes off where the
+   * leap ended as it strikes.
+   */
+  ownLeap(leap: OwnLeap): void {
+    const id = this.host.playerId();
+    const lunge = id === undefined ? undefined : this.lunges.get(id);
+    if (id === undefined || lunge === undefined || lunge.impacted || !lunge.leap.own || lunge.endedAt !== undefined) return;
+    if (leap.kind === 'underWay') {
+      lunge.leap.left = leap.left;
+      return;
+    }
+    lunge.endedAt = leap.at;
+    this.host.paceLunge(id, undefined);
+  }
+
+  /** The body took or left a pose or a seat, so a chop of its still waiting is too old to play. */
+  reposed(entityId: string): void {
+    for (const wait of this.chopWaits) if (wait.casterId === entityId) wait.skipped = true;
+  }
+
+  /**
    * An ability used: its user plays it, and it shows as it lands. A channel shows from its start, or
    * from when the player learns of it under way, until it lands or breaks. Its landing or its break
    * ends its look while stalled too, since that is the server's state, but only shows while drawing.
+   * A Lunge's chop strikes as the leap this client draws ends. The player's own starts now, paced to
+   * the predictor's leap (`ownLeap`). Anyone else's starts `LUNGE_VIEWER_DELAY_SECONDS` later, as
+   * their drawn leap is about to set out, and is paced to it (`followDrawnLeap`). Another dreamer's
+   * chop plays at its own pace for a Lunge from touch, which has ended where they stood as the frame
+   * came, and for one whose target this client did not draw then, which knows no landing (`lunge`).
+   * It waits in the effects' own queue, so a stall drops it and a hide silences it, and a pose the
+   * caster takes meanwhile skips it, even one left again by then.
    */
   ability(casterId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void {
     const channel = shown !== undefined && 'phase' in shown ? shown : undefined;
@@ -770,12 +869,29 @@ export class CombatEffects {
       this.channel(casterId, abilityId, targetId ?? casterId, channel.seconds ?? 0);
       return;
     }
+    if (abilityId === 'lunge') {
+      const caster = this.host.body(casterId);
+      if (caster === undefined) return;
+      const landing = this.drawnLanding(caster, targetId);
+      const from = { x: caster.node.position.x, z: caster.node.position.z };
+      // The landing is known only with the target drawn, since with none in view it is the caster's own point.
+      const seen = targetId !== undefined && this.host.body(targetId) !== undefined;
+      if (casterId === this.host.playerId()) {
+        this.chop(casterId, caster, targetId, landing, from, seen);
+        return;
+      }
+      const wait: ChopWait = { casterId, skipped: false };
+      this.chopWaits.add(wait);
+      this.after(LUNGE_VIEWER_DELAY_SECONDS, () => {
+        this.chopWaits.delete(wait);
+        // A caster who left view and came back is another body. A pose taken meanwhile skips the chop
+        // (`reposed`), even one left again, as the caster's own client cut the chop at the pose.
+        if (this.host.body(casterId) === caster && !wait.skipped) this.chop(casterId, caster, targetId, landing, from, seen);
+      });
+      return;
+    }
     const strikeIn = strikeDelay(this.host.playOneShot(casterId, abilityId));
-    this.emit(
-      abilityId === 'lunge'
-        ? { kind: 'ability', entityId: casterId, abilityId, landsIn: 0, fromStart: true }
-        : { kind: 'ability', entityId: casterId, abilityId, landsIn: strikeIn },
-    );
+    this.emit({ kind: 'ability', entityId: casterId, abilityId, landsIn: strikeIn });
     switch (abilityId) {
       case 'cleave':
         this.cleave(casterId, strikeIn);
@@ -785,9 +901,6 @@ export class CombatEffects {
         return;
       case 'brace':
         this.brace(casterId, strikeIn);
-        return;
-      case 'lunge':
-        this.lunge(casterId, targetId, strikeIn);
         return;
       case 'rally':
         this.rally(casterId, strikeIn);
@@ -1215,6 +1328,7 @@ export class CombatEffects {
    */
   private dropInFlight(): void {
     this.scheduled = [];
+    this.chopWaits.clear();
     const kept = new Set<THREE.Object3D>([
       ...this.marks.items,
       ...this.streams.items,
@@ -1230,7 +1344,10 @@ export class CombatEffects {
       const spent = this.spentOf(ward);
       if (spent !== undefined) this.shatterSpent(ward, spent);
     }
-    for (const lunge of this.lunges.values()) this.stop(lunge.trail);
+    for (const [id, lunge] of this.lunges) {
+      this.stop(lunge.trail);
+      this.host.paceLunge(id, undefined);
+    }
     this.lunges.clear();
     for (const [id, jolt] of this.jolts) {
       const body = this.host.body(id);
@@ -1419,22 +1536,75 @@ export class CombatEffects {
     this.extendLook(this.braces, casterId, timed, startBrace);
   }
 
-  /** A trail behind the leap, and a burst once the leaper meets the body leapt at and the chop lands. */
-  private lunge(casterId: string, targetId: string | undefined, strikeIn: number): void {
-    const caster = this.host.body(casterId);
-    if (caster === undefined) return;
+  /** Where a Lunge from the bodies drawn now lands, as the predictor leaps: the caster's own point with no target in view. */
+  private drawnLanding(caster: EffectBody, targetId: string | undefined): Point {
+    const target = targetId === undefined ? undefined : this.host.body(targetId);
+    const from = caster.node.position;
+    if (target === undefined) return { x: from.x, z: from.z };
+    return leapEnd(abilityBody(caster, from), abilityBody(target, target.node.position), ABILITIES.lunge.range);
+  }
+
+  /**
+   * Starts a Lunge's chop so it strikes as the drawn caster, at the leap's pace, reaches the
+   * landing from where it is drawn now, and no sooner than `LUNGE_MIN_LANDS_IN_SECONDS`. That is
+   * only its first schedule, which the leap paces from there (`tickLunges`). Lunge's sound plays from
+   * the chop's start. `from` is where the caster was drawn as the `ability` frame came, and `seen`
+   * whether the target was drawn then, so the landing is known.
+   */
+  private chop(casterId: string, caster: EffectBody, targetId: string | undefined, landing: Point, from: Point, seen: boolean): void {
+    const landsIn = Math.max(distance(caster.node.position, landing) / ABILITIES.lunge.does.metersPerSecond, LUNGE_MIN_LANDS_IN_SECONDS);
+    const played = this.host.playOneShot(casterId, 'lunge', landsIn) !== undefined;
+    this.emit({ kind: 'ability', entityId: casterId, abilityId: 'lunge', landsIn: 0, fromStart: true });
+    this.lunge(casterId, caster, targetId, landsIn, landing, from, seen, played);
+  }
+
+  /**
+   * A trail behind the leap, and a burst where it ended once the chop strikes (`tickLunges`).
+   * `played` says whether its chop started. Only then is the chop the scene holds this Lunge's own,
+   * for it to release.
+   */
+  private lunge(
+    casterId: string,
+    caster: EffectBody,
+    targetId: string | undefined,
+    landsIn: number,
+    landing: Point,
+    from: Point,
+    seen: boolean,
+    played: boolean,
+  ): void {
     const previous = this.lunges.get(casterId);
     const target = targetId === undefined ? undefined : this.host.body(targetId);
+    const at = { x: caster.node.position.x, z: caster.node.position.z };
+    const own = casterId === this.host.playerId();
+    // Another dreamer's Lunge from touch has nothing to leap, so it ended where they stood as it was used, however they walk on before the chop starts.
+    const endedAt = !own && seen && distance(from, landing) <= LUNGE_ARRIVAL_METERS ? from : undefined;
+    // Another dreamer's Lunge at a target this client did not draw knows no landing, so its chop plays at its own pace and nothing bursts.
+    const blind = !own && !seen;
     this.lunges.set(casterId, {
       targetId,
       heading: target === undefined ? caster.facing : headingBetween(caster, target),
-      impactAt: this.clock + strikeIn,
-      impacted: false,
+      landing,
+      startedAt: this.clock,
+      impacted: blind,
+      leap: own
+        ? { own: true, left: undefined }
+        : {
+            own: false,
+            startFromLanding: Math.max(distance(from, landing), distance(at, landing)),
+            closest: distance(at, landing),
+            nearedAt: this.clock,
+            drawnAt: at,
+            scheduledAt: this.clock + landsIn,
+          },
+      endedAt,
       trail: previous?.trail ?? this.trails.take(),
       samples: [],
       traveled: 0,
       nextDust: 0,
     });
+    // The scene holds a chop from its start until its leap ends, which this one has already, or has no landing to end at.
+    if (played && (endedAt !== undefined || blind)) this.host.paceLunge(casterId, undefined);
   }
 
   /** Rings rise round the one who rallies, a wave goes out as far as a said line, and each standing dreamer it reaches is lifted. */
@@ -2513,7 +2683,17 @@ export class CombatEffects {
     });
   }
 
-  /** A lunge's trail follows the leaper while it moves, with dust kicked up along the way, and bursts on contact once the chop lands. */
+  /**
+   * A lunge's trail follows the leaper while it moves, with dust kicked up along the way. The chop
+   * is paced to the leap, the player's own as the predictor tells of it (`followOwnLeap`) and
+   * anyone else's as this client draws it (`followDrawnLeap`). Once the leap has ended, the burst
+   * goes off where it ended as the chop strikes, or, where the chop was cut or the body has none,
+   * once `LUNGE_MIN_LANDS_IN_SECONDS` have passed since it started. Every lunge ends
+   * `LUNGE_DEADLINE_SECONDS` after its chop started, whatever a hit-pause or the leap holds back:
+   * the chop plays on at its own pace, and the burst goes off where the leap ended once the chop
+   * has struck, or is dropped where the leap has not ended or the chop has yet to strike, so the
+   * burst never comes before the strike.
+   */
   private tickLunges(): void {
     for (const [id, lunge] of this.lunges) {
       const caster = this.host.body(id);
@@ -2539,14 +2719,80 @@ export class CombatEffects {
           });
         }
       }
-      const contact = target !== undefined && distance(at, target.node.position) <= reachDistance(target.radius) + 0.1;
-      if (!lunge.impacted && this.clock >= lunge.impactAt && (contact || this.clock >= lunge.impactAt + LUNGE_CONTACT_GRACE_SECONDS)) {
-        lunge.impacted = true;
-        this.lungeBurst(id, at, lunge, target);
-      }
+      if (!lunge.impacted) this.settleLunge(id, lunge, caster, target);
       lunge.samples = lunge.samples.filter((sample) => this.clock - sample.at <= LUNGE_TRAIL_SECONDS);
       if (!this.drawTrail(lunge) && lunge.impacted) this.lunges.delete(id);
     }
+  }
+
+  /** Paces a lunge's chop to its leap, and bursts it or drops it once it is due (`tickLunges`). */
+  private settleLunge(id: string, lunge: Lunge, caster: EffectBody, target: EffectBody | undefined): void {
+    const leap = lunge.leap;
+    let over = this.clock >= lunge.startedAt + LUNGE_DEADLINE_SECONDS;
+    if (leap.own) this.followOwnLeap(id, lunge, leap);
+    else over ||= this.followDrawnLeap(id, lunge, leap, caster, target);
+    const endedAt = lunge.endedAt;
+    const left = this.host.lungeStrikeIn(id);
+    const struck = left === undefined ? this.clock >= lunge.startedAt + LUNGE_MIN_LANDS_IN_SECONDS : left === 0;
+    if (!over && (endedAt === undefined || !struck)) return;
+    lunge.impacted = true;
+    this.host.paceLunge(id, undefined);
+    if (endedAt !== undefined && struck) this.lungeBurst(id, new THREE.Vector3(endedAt.x, caster.node.position.y, endedAt.z), lunge, target);
+  }
+
+  /**
+   * Paces the player's own chop to their leap until it ends: held until the leap moves them, as
+   * while a swap's draw holds them still, then slowed to strike as it covers the meters it has left
+   * at its pace, and no sooner than `LUNGE_MIN_LANDS_IN_SECONDS` after the chop started. Like every
+   * chop it never plays faster than its own pace, so one a hit-pause held back strikes that much
+   * after the leap ends (`ownLeap`).
+   */
+  private followOwnLeap(id: string, lunge: Lunge, leap: PredictedLeap): void {
+    if (lunge.endedAt !== undefined) return;
+    if (leap.left === undefined) {
+      this.host.paceLunge(id, Infinity);
+      return;
+    }
+    const leapsIn = leap.left / ABILITIES.lunge.does.metersPerSecond;
+    this.host.paceLunge(id, Math.max(leapsIn, lunge.startedAt + LUNGE_MIN_LANDS_IN_SECONDS - this.clock));
+  }
+
+  /**
+   * Follows another dreamer's leap as this client draws it, by the distance to the landing. Answers
+   * whether the lunge gives up, its drawn caster not set out `LUNGE_SETTLE_SECONDS` past the chop's
+   * first schedule. A Lunge from touch has ended before it is followed (`lunge`).
+   *
+   * The leap sets out once it has closed by `LUNGE_ARRIVAL_METERS` on the landing from where the
+   * caster was drawn as the `ability` frame came or as the chop started, whichever lay farther. So a
+   * leap drawn during the delay before the chop counts, and so does one set out after walking off,
+   * while a target walking up to a caster standing still sets nothing out.
+   *
+   * While the drawn caster closes on the landing, the chop is slowed to strike as it would arrive at
+   * the leap's pace, and otherwise held. The leap ends where the drawn caster first comes within
+   * `LUNGE_ARRIVAL_METERS` of the landing, or of contact with the target once set out. Set out and
+   * then stopped closing on the landing for `LUNGE_CONTACT_GRACE_SECONDS`, held still or walking off,
+   * it ended short, where it stands, so a caster whose walk replaced the leap is not drawn frozen in
+   * the chop's wind-up as they walk. Ended, the chop plays on at its own pace.
+   */
+  private followDrawnLeap(id: string, lunge: Lunge, leap: ViewedLeap, caster: EffectBody, target: EffectBody | undefined): boolean {
+    if (lunge.endedAt !== undefined) return false;
+    const at = { x: caster.node.position.x, z: caster.node.position.z };
+    const fromLanding = distance(at, lunge.landing);
+    const closing = fromLanding < distance(leap.drawnAt, lunge.landing);
+    leap.drawnAt = at;
+    leap.closest = Math.min(leap.closest, fromLanding);
+    if (closing) leap.nearedAt = this.clock;
+    const setOut = leap.closest < leap.startFromLanding - LUNGE_ARRIVAL_METERS;
+    const contact = setOut && target !== undefined ? distance(at, target.node.position) - caster.radius - target.radius : Infinity;
+    const toArrive = Math.min(fromLanding, contact) - LUNGE_ARRIVAL_METERS;
+    if (toArrive <= 0 || (setOut && this.clock >= leap.nearedAt + LUNGE_CONTACT_GRACE_SECONDS)) {
+      lunge.endedAt = at;
+      this.host.paceLunge(id, undefined);
+      return false;
+    }
+    if (!setOut && this.clock >= leap.scheduledAt + LUNGE_SETTLE_SECONDS) return true;
+    this.host.paceLunge(id, closing ? toArrive / ABILITIES.lunge.does.metersPerSecond : Infinity);
+    return false;
   }
 
   /** Lunge does no harm by the rules: the burst sells the arrival, not a hit. */

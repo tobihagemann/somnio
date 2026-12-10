@@ -40,6 +40,9 @@ interface AbilityChannel {
 /** What an `ability` frame says beyond who used what on whom: a channel's phase, or that its nightmare evaded it. */
 export type AbilityShown = AbilityChannel | { evaded: true };
 
+/** The player's own leap as the predictor walks it: `left` meters to its end on a tick it moved them, or `at` where it ended, by arriving, stopping, or being replaced or ended. */
+export type OwnLeap = { kind: 'underWay'; left: number } | { kind: 'ended'; at: Point };
+
 /** How the target is marked: in gold while slot 1 acts on it, and as a reticle while the player's facing is locked on it. */
 export interface TargetMark {
   locked: boolean;
@@ -144,6 +147,8 @@ export interface WorldRenderSurface {
    * per phase it reaches, with `shown.phase`, and one its nightmare evaded comes with `evaded`.
    */
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void;
+  /** How the player's own leap goes, which their Lunge's chop and burst follow. */
+  showOwnLeap(leap: OwnLeap): void;
   /** Every effect an entity holds, with the seconds each has left; told only of the player's own and their target's. */
   showEffects(entityId: string, effects: readonly { effectId: EffectId; seconds?: number }[]): void;
   /** An emote the body plays once, a wave or a cheer; one that holds a pose is drawn by its posture instead. */
@@ -218,6 +223,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   ownBodyDressed: () => true,
   showBlow: () => {},
   showAbility: () => {},
+  showOwnLeap: () => {},
   showEffects: () => {},
   showEmote: () => {},
   showRaising: () => {},

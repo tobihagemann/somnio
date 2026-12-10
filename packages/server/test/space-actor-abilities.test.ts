@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABILITIES, distance, headingFromCardinal, monsterKind } from '@somnio/core';
+import { ABILITIES, SOMNIO_CONSTANTS, distance, headingFromCardinal, monsterKind } from '@somnio/core';
 import type { Character, Point } from '@somnio/core';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
 import {
@@ -310,6 +310,30 @@ describe('Lunge', () => {
     const messages = await collectMessages(fighter.outbox);
     expect(payloads(messages, 'ability')).toHaveLength(1);
     expect(payloads(messages, 'correction')).toEqual([]);
+    expect(characterOf(space, fighter.entityId).position).toEqual(CONTACT);
+  });
+
+  it('refuses a Lunge whose leap a wall cuts off, spending nothing', async () => {
+    const { space } = arena({ blockers: [{ id: 'wall', x: GHOST_AT.x - 2, z: CONTACT.z - 3, width: 4, depth: 0.2 }] });
+    const fighter = attachPlayer(space, LUNGE_FROM, 'fighter', { character: { ...LUNGER, energy: energy({ balanceCurrent: 100 }) } });
+    space.handleTarget(GHOST, fighter.entityId);
+    space.handleUseAbility('lunge', fighter.entityId);
+    expect(payloads(await collectMessages(fighter.outbox), 'ability')).toEqual([]);
+    expect(energyOf(space, fighter.entityId).balanceCurrent).toBe(100);
+  });
+
+  /** A blocker's side runs beside the leap short of contact by half the path tolerance: a move along the line passes, the leap at the full radius would stop on it. */
+  it('refuses a Lunge whose leap grazes a blocker that a move along the same line passes', async () => {
+    const graze = SOMNIO_CONSTANTS.playerRadius - SOMNIO_CONSTANTS.pathTolerance / 2;
+    const { space } = arena({ blockers: [{ id: 'block', x: GHOST_AT.x + graze, z: LUNGE_FROM.z + 2, width: 1, depth: 1 }] });
+    const fighter = attachPlayer(space, LUNGE_FROM, 'fighter', { character: { ...LUNGER, energy: energy({ balanceCurrent: 100 }) } });
+    space.handleTarget(GHOST, fighter.entityId);
+    space.handleUseAbility('lunge', fighter.entityId);
+    expect(energyOf(space, fighter.entityId).balanceCurrent).toBe(100);
+    space.handleMove({ ...CONTACT, facing: 0, gait: 'run', placementRevision: 0 }, fighter.entityId);
+    const sent = await collectMessages(fighter.outbox);
+    expect(payloads(sent, 'ability')).toEqual([]);
+    expect(payloads(sent, 'correction')).toEqual([]);
     expect(characterOf(space, fighter.entityId).position).toEqual(CONTACT);
   });
 

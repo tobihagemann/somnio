@@ -105,6 +105,7 @@ import {
   seatOf,
   setBonusesOf,
   speechReadSeconds,
+  straightLegClear,
   turnInGrant,
   turnedFacing,
   windedAfter,
@@ -2162,7 +2163,11 @@ export class GameplaySession {
     return facingWithRoom(world.collision, this.poseFrom(self), self.facing, footprint);
   }
 
-  /** Where the player's body takes a pose: seated where the client put them, on their seat's exit, which the server stands them onto first (`seatExit`), else where they stand. */
+  /**
+   * Where the player's body takes a pose, and where a leap of theirs sets out: seated where the
+   * client put them, on their seat's exit, which the server stands them onto first (`seatExit`),
+   * else where they stand.
+   */
   private poseFrom(self: ClientEntity): Point {
     const seat = this.seatOf(self.posture?.seat);
     return seat === undefined || this.seatEntry === undefined ? self.position : seatExit(seat, this.seatEntry, this.bodyTurn(self.posture)).point;
@@ -2277,8 +2282,7 @@ export class GameplaySession {
     if (self === undefined) return undefined;
     const target = this.target === undefined ? undefined : this.controller.entities.get(this.target);
     const holders = new Set(this.heldBy.values());
-    const collision = this.controller.world?.collision;
-    const { npcs } = entityBlockers(this.controller.entities.values(), self);
+    const { collision, npcs } = this.lineObstacles(self);
     return {
       mover: { id: self.id, ...self.position, pose: self.posture?.pose, fallen: this.fallen, holding: holders.has(self.id) },
       now: this.now(),
@@ -2298,6 +2302,11 @@ export class GameplaySession {
             },
       clearLine: (from, to) => collision !== undefined && isLegalMove(collision, from, to, SOMNIO_CONSTANTS.playerRadius, npcs),
     };
+  }
+
+  /** What a straight line the player's body would pass along is judged against: the space's collision, `undefined` until the world loads, when no line is clear, and the NPCs where the client draws them. */
+  private lineObstacles(self: ClientEntity): { collision: SpaceCollision | undefined; npcs: Body[] } {
+    return { collision: this.controller.world?.collision, npcs: entityBlockers(this.controller.entities.values(), self).npcs };
   }
 
   /**
@@ -2519,6 +2528,12 @@ export class GameplaySession {
     const state = {
       channeling: this.channels.has(self.id),
       dragging: this.holding,
+      leapsFrom: this.poseFrom(self),
+      // Core asks only for a leap with a recipient, so the obstacles are gathered only then.
+      clearLine: (from: Point, to: Point) => {
+        const { collision, npcs } = this.lineObstacles(self);
+        return collision !== undefined && straightLegClear(collision, from, to, npcs);
+      },
       caster: abilityBody(self, self.position),
       ranks: this.lucidity.ranks,
       hands: this.inventory.equipped,

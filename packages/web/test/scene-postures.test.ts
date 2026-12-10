@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, headingRadians, sectorView } from '@somnio/core';
+import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, bundledSoundRegistry, headingRadians, sectorView } from '@somnio/core';
 import type { Heading, People, PlacedSeat, Point } from '@somnio/core';
 import { decodeSomnioMessage } from '@somnio/protocol';
 import type { Posture, SectorView } from '@somnio/protocol';
@@ -16,6 +16,7 @@ import {
   HEAD_LOOK,
   LYING_LIFT,
   MAX_TICK_DELTA,
+  MOTION_GRACE_WINDOW,
   POSE_CHANGE_SECONDS,
   POSE_RELEASE_SECONDS,
   POSE_TRAVEL,
@@ -232,6 +233,11 @@ function posableBody(): THREE.Object3D {
     bone.position.fromArray(at);
     root.add(bone);
   }
+  return skinnedOn(root);
+}
+
+/** A skinned box as tall as the pack's bodies, bound to `root` alone, the bones under it carried along. */
+function skinnedOn(root: THREE.Bone): THREE.Object3D {
   const geometry = new THREE.BoxGeometry(0.2, STANDING_TOP, 0.2).translate(0, STANDING_TOP / 2, 0);
   const count = geometry.getAttribute('position').count;
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array<number>(count * 4).fill(0), 4));
@@ -250,16 +256,143 @@ function posableBody(): THREE.Object3D {
   return model;
 }
 
+/**
+ * The pack's joints a one-shot on the move must play over the legs, the wrists and the hand slots
+ * included, which `Sheathe` leaves alone. Named here rather than read from `TORSO_BONES`, so a cut that
+ * drops one fails on that bone's drawn turn.
+ */
+const TORSO_JOINTS: readonly string[] = [
+  'spine',
+  'chest',
+  'head',
+  'upperarml',
+  'upperarmr',
+  'lowerarml',
+  'lowerarmr',
+  'wristl',
+  'wristr',
+  'handl',
+  'handr',
+  'handslotl',
+  'handslotr',
+];
+
+/** The bones of the rig a one-shot on the move is drawn on: the hips, a leg under them, and every torso joint. */
+const RIG_BONES: readonly string[] = ['hips', 'upperlegl', ...TORSO_JOINTS];
+
+/** Each rig bone's own axis, so no two bones turn alike. */
+const RIG_AXES = RIG_BONES.map((_, index) => new THREE.Vector3(Math.sin(index * 1.3), 1, Math.cos(index * 1.3)).normalize());
+
+/**
+ * A body of the pack's joints: the hips on the root, a leg under them, and the spine, the chest, the
+ * head, and each arm down to its wrist, hand, and hand slot above them.
+ */
+function rigBody(): THREE.Object3D {
+  const root = Object.assign(new THREE.Bone(), { name: 'root' });
+  const bones = new Map<string, THREE.Bone>([['root', root]]);
+  const arm = (side: 'l' | 'r', x: number): [string, string, number[]][] => [
+    [`upperarm${side}`, 'chest', [0.12 * x, 0.08, 0]],
+    [`lowerarm${side}`, `upperarm${side}`, [0.1 * x, 0, 0]],
+    [`wrist${side}`, `lowerarm${side}`, [0.08 * x, 0, 0]],
+    [`hand${side}`, `wrist${side}`, [0.03 * x, 0, 0]],
+    [`handslot${side}`, `hand${side}`, [0.03 * x, 0, 0]],
+  ];
+  for (const [name, parent, at] of [
+    ['hips', 'root', [...STANDING.hips]],
+    ['upperlegl', 'hips', [0.06, -0.02, 0]],
+    ['spine', 'hips', [0, 0.08, 0]],
+    ['chest', 'spine', [0, 0.1, 0]],
+    ['head', 'chest', [0, 0.18, 0]],
+    ...arm('l', 1),
+    ...arm('r', -1),
+  ] as [string, string, number[]][]) {
+    const bone = Object.assign(new THREE.Bone(), { name });
+    bone.position.fromArray(at);
+    bones.get(parent)!.add(bone);
+    bones.set(name, bone);
+  }
+  return skinnedOn(root);
+}
+
+/** A rig bone turned `degrees` about its own axis. */
+function rigTurn(bone: string, degrees: number): THREE.Quaternion {
+  return new THREE.Quaternion().setFromAxisAngle(RIG_AXES[RIG_BONES.indexOf(bone)]!, THREE.MathUtils.degToRad(degrees));
+}
+
+/** What a rig clip turns a bone through: degrees keyed evenly over the clip, or none. */
+type RigTurns = (bone: string, index: number) => readonly number[] | undefined;
+
+/**
+ * A clip of the rig keying every bone's turn, as the pack's clips key every joint: through what
+ * `turns` answers about the bone's own axis, and still where it answers nothing. A bone in `without`
+ * has no track.
+ */
+function rigClip(name: string, seconds: number, turns: RigTurns, without: readonly string[] = []): THREE.AnimationClip {
+  return new THREE.AnimationClip(
+    name,
+    seconds,
+    RIG_BONES.flatMap((bone, index) => {
+      if (without.includes(bone)) return [];
+      const degrees = turns(bone, index) ?? [0, 0];
+      const times = degrees.map((_, key) => (key / (degrees.length - 1)) * seconds);
+      return [
+        new THREE.QuaternionKeyframeTrack(
+          `${bone}.quaternion`,
+          times,
+          degrees.flatMap((turn) => rigTurn(bone, turn).toArray()),
+        ),
+      ];
+    }),
+  );
+}
+
+/** How a rig clip of `turns` and `seconds` turns `bone` at `time`, read off its keys rather than the clip. */
+function rigTurnAt(turns: RigTurns, seconds: number, bone: string, time: number): THREE.Quaternion {
+  const degrees = turns(bone, RIG_BONES.indexOf(bone)) ?? [0, 0];
+  const at = THREE.MathUtils.clamp(time / seconds, 0, 1) * (degrees.length - 1);
+  const key = Math.min(Math.floor(at), degrees.length - 2);
+  return rigTurn(bone, THREE.MathUtils.lerp(degrees[key]!, degrees[key + 1]!, at - key));
+}
+
+/** A one-shot's turns: every bone its own, the hips' first frame turned already. */
+const ONE_SHOT_TURNS: RigTurns = (_, index) => [4 + index, 14 + index, 24 + index, 10 + index];
+
+/** A walk's turns: the hips swaying, the leg swinging, and the chest turning back and forth. */
+const WALK_TURNS: RigTurns = (bone) => ({ hips: [0, 8, 0, -8, 0], upperlegl: [0, 20, 0, -20, 0], chest: [0, 5, 0, -5, 0] })[bone];
+
+const JUMP_CHOP = 'Melee_1H_Attack_Jump_Chop';
+
+/** Lunge's jump chop at the pack's length, 32 frames at 24 fps. */
+const JUMP_CHOP_SECONDS = 32 / 24;
+
+/** Every clip the scene plays on the rig. Cheering has no spine track, as the Ghost's and the beasts' clips have none of the KayKit joints. */
+const RIG_CLIPS = [
+  rigClip('Idle', CLIP_SECONDS, () => undefined),
+  rigClip('Walking_A', CLIP_SECONDS, WALK_TURNS),
+  rigClip('Running_Strafe_Left', CLIP_SECONDS, WALK_TURNS),
+  rigClip(SLICE, CLIP_SECONDS, ONE_SHOT_TURNS),
+  rigClip('Waving', CLIP_SECONDS, ONE_SHOT_TURNS),
+  rigClip('Cheering', CLIP_SECONDS, ONE_SHOT_TURNS, ['spine']),
+  rigClip('Interact', CLIP_SECONDS, ONE_SHOT_TURNS),
+  rigClip(JUMP_CHOP, JUMP_CHOP_SECONDS, ONE_SHOT_TURNS),
+  rigClip('Death_A', CLIP_SECONDS, ONE_SHOT_TURNS),
+  rigClip('Sit_Floor_Down', 1, () => undefined),
+  rigClip('Sit_Floor_Idle', 4, () => undefined),
+  rigClip('Sit_Floor_StandUp', 1.125, () => undefined),
+  sheathe(),
+  draw(),
+];
+
 /** The bench as drawn: a block its footprint's size, as tall as it is sat on. */
 function bench(): THREE.Object3D {
   const footprint = REGISTRY.objectModels.find(({ id }) => id === 'bench')!.footprint;
   return new THREE.Mesh(new THREE.BoxGeometry(footprint.width, 0.216, footprint.depth).translate(0, 0.108, 0));
 }
 
-function assets(clips: THREE.AnimationClip[] = CLIPS): ModelAssets {
+function assets(clips: THREE.AnimationClip[] = CLIPS, body: () => THREE.Object3D = posableBody): ModelAssets {
   return {
     prewarm: async () => {},
-    character: () => posableBody(),
+    character: () => body(),
     hand: (baseId) => Object.assign(new THREE.Object3D(), { name: baseId }),
     ground: () => undefined,
     trophy: () => undefined,
@@ -276,9 +409,15 @@ function room(name: string): SectorView {
   return sectorView(loadSectorFixtures().find((sector) => sector.name === name)!);
 }
 
-/** A scene that entered a space holding `sector`, drawn, with the world that holds its seats, its bodies playing `clips`. */
-function roomScene(sector: SectorView, reducedMotion = false, now?: () => number, clips?: THREE.AnimationClip[]): { scene: WorldScene; world: ClientWorld } {
-  const scene = new WorldScene(assets(clips), REGISTRY, 16 / 9, reducedMotion, now);
+/** A scene that entered a space holding `sector`, drawn, with the world that holds its seats, its bodies of `body` playing `clips`. */
+function roomScene(
+  sector: SectorView,
+  reducedMotion = false,
+  now?: () => number,
+  clips?: THREE.AnimationClip[],
+  body?: () => THREE.Object3D,
+): { scene: WorldScene; world: ClientWorld } {
+  const scene = new WorldScene(assets(clips, body), REGISTRY, 16 / 9, reducedMotion, now);
   const world = new ClientWorld(sector.name, REGISTRY);
   scene.enterSpace(world);
   world.addSector(sector);
@@ -746,9 +885,16 @@ describe('sheathing and drawing', () => {
   /** A peer in the inn beside a Ghost holding `hands`, posed and with its hands as `posture` says, the clips started on it since. */
   function armedPeer(
     posture: Posture = {},
-    options: { reducedMotion?: boolean; now?: () => number; hands?: Parameters<typeof outfit>[0]; people?: People; clips?: THREE.AnimationClip[] } = {},
+    options: {
+      reducedMotion?: boolean;
+      now?: () => number;
+      hands?: Parameters<typeof outfit>[0];
+      people?: People;
+      clips?: THREE.AnimationClip[];
+      body?: () => THREE.Object3D;
+    } = {},
   ): { scene: WorldScene; started: () => string[]; layer: (name?: string) => THREE.AnimationAction | undefined } {
-    const { scene } = roomScene(room('EdariaInn'), options.reducedMotion, options.now, options.clips);
+    const { scene } = roomScene(room('EdariaInn'), options.reducedMotion, options.now, options.clips, options.body);
     scene.placeEntity(
       peer({ position: { x: 3.5, z: 3.5 }, outfit: outfit(options.hands ?? { mainHand: 'sword', offHand: 'shield' }), posture, people: options.people }),
     );
@@ -796,6 +942,18 @@ describe('sheathing and drawing', () => {
     run(scene, 1);
     expect(held(scene)).toEqual(EMPTY);
     expect(layer()!.isRunning()).toBe(false);
+  });
+
+  it('plays the one upper-body cut of Sheathe for every sheathe of a body', () => {
+    const { scene, layer } = armedPeer();
+    scene.updatePosture('peer', { sheathed: true });
+    const first = layer()!.getClip();
+    run(scene, 1.5);
+    scene.updatePosture('peer', {});
+    run(scene, 1.5);
+    scene.updatePosture('peer', { sheathed: true });
+
+    expect(layer()!.getClip()).toBe(first);
   });
 
   it('plays Draw forward to draw, and fills the hands at its contact, not before', () => {
@@ -1204,10 +1362,11 @@ describe('sheathing and drawing', () => {
 
   describe('every change of clips', () => {
     /**
-     * One action of the peer's mixer as it last drew it: its clip's name, an upper-body layer's after a
-     * `+`, how much it weighs, where it is in its clip and how fast it moves, and whether it loops or is an
-     * upper-body layer, which adds to the clips under it. A clip drawn twice at once plays as two copies,
-     * each an action of its own.
+     * One action of the peer's mixer as it last drew it: its clip's name, the hands' layer's after a
+     * `+` and the torso layer's after a `^`, how much it weighs, where it is in its clip and how fast it
+     * moves, whether it loops, and the layer it plays on: the body's own, the torso's, which outweighs
+     * the body's on the bones it carries, or the hands', which adds to the clips under it. A clip drawn
+     * twice at once plays as two copies, each an action of its own.
      */
     type Drawn = {
       readonly name: string;
@@ -1216,7 +1375,7 @@ describe('sheathing and drawing', () => {
       readonly timeScale: number;
       readonly duration: number;
       readonly loops: boolean;
-      readonly layered: boolean;
+      readonly layer: 'body' | 'torso' | 'hands';
     };
 
     /** Every action the peer's mixer holds, by its clip's id, as drawn now. One no longer played weighs nothing. */
@@ -1224,23 +1383,41 @@ describe('sheathing and drawing', () => {
       return drawnOn(mixerOf(scene, 'peer'));
     }
 
-    /** Every action a mixer holds, by its clip's id, as drawn now. One no longer played weighs nothing. */
+    /**
+     * Every action a mixer holds, by its clip's id, as drawn now. One no longer played weighs nothing.
+     * A torso action weighs its share of the bones it carries, which the scene writes as `w / (1 − f)`
+     * of the layer's whole `f`, so it is read back as its written weight over one and the layer's
+     * written whole.
+     */
     function drawnOn(mixer: THREE.AnimationMixer): Map<string, Drawn> {
+      const actions = actionsOf(mixer);
+      const written = (action: THREE.AnimationAction): number => (action.isScheduled() && action.enabled ? action.getEffectiveWeight() : 0);
+      const torsoWritten = actions.reduce((sum, action) => sum + (layerOf(action) === 'torso' ? written(action) : 0), 0);
       return new Map(
-        actionsOf(mixer).map((action) => {
-          const layered = action.blendMode === THREE.AdditiveAnimationBlendMode;
+        actions.map((action) => {
+          const layer = layerOf(action);
           const drawn = {
-            name: `${layered ? '+' : ''}${action.getClip().name}`,
-            weight: action.isScheduled() && action.enabled ? action.getEffectiveWeight() : 0,
+            name: `${{ body: '', torso: '^', hands: '+' }[layer]}${action.getClip().name}`,
+            weight: layer === 'torso' ? written(action) / (1 + torsoWritten) : written(action),
             time: action.time,
             timeScale: action.timeScale,
             duration: action.getClip().duration,
             loops: action.loop === THREE.LoopRepeat,
-            layered,
+            layer,
           };
           return [action.getClip().uuid, drawn];
         }),
       );
+    }
+
+    /** The layer an action plays on: the hands' adds to the clips under it, and the torso's turns the spine and keys nothing below it. */
+    function layerOf(action: THREE.AnimationAction): Drawn['layer'] {
+      if (action.blendMode === THREE.AdditiveAnimationBlendMode) return 'hands';
+      const tracks = action.getClip().tracks.map(({ name }) => THREE.PropertyBinding.parseTrackName(name));
+      const torso =
+        tracks.some(({ nodeName, propertyName }) => nodeName === 'spine' && propertyName === 'quaternion') &&
+        tracks.every(({ nodeName }) => TORSO_JOINTS.includes(nodeName));
+      return torso ? 'torso' : 'body';
     }
 
     /** The copies of a clip of `name` a frame draws, heaviest first. */
@@ -1279,9 +1456,9 @@ describe('sheathing and drawing', () => {
     const MOST_A_FRAME_ROLLS = 2;
 
     /**
-     * Where the clips put the peer's hips and head, and how they turn its spine and chest; and where its
-     * node stands and its hips are drawn in the space, each less its position, the hips without the jolt
-     * a blow staggers the body by.
+     * Where the clips put the peer's hips and head, and how they turn every other bone its body has of
+     * the rig's, the spine and the chest on every body; and where its node stands and its hips are drawn
+     * in the space, each less its position, the hips without the jolt a blow staggers the body by.
      */
     function poseOf(scene: WorldScene): {
       places: THREE.Vector3[];
@@ -1297,7 +1474,10 @@ describe('sheathing and drawing', () => {
       const at = node.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(position.x, 0, position.z));
       return {
         places: ['hips', 'head'].map((name) => bone(name).position.clone()),
-        turns: ['spine', 'chest'].map((name) => bone(name).quaternion.clone()),
+        turns: RIG_BONES.filter((name) => name !== 'hips').flatMap((name) => {
+          const turned = nodeOf(scene, 'peer').getObjectByName(name);
+          return turned === undefined ? [] : [turned.quaternion.clone()];
+        }),
         roll: bone('hips').quaternion.clone(),
         node: at,
         hips: jolt.worldToLocal(boneOf(scene, 'peer', 'hips')).add(at),
@@ -1309,14 +1489,14 @@ describe('sheathing and drawing', () => {
      * answers what each frame drew. In every frame, whatever was asked of the scene since the last, no
      * pose drawn jumps:
      * - every action falls by no more than a frame's crossfade, and rises by no more than that on an
-     *   upper-body layer, or on the body's own by what its other clips fall by, but an upper-body layer at
-     *   either end of its clip, where it adds nothing to the clips under it;
+     *   upper-body layer, the torso's or the hands', or on the body's own by what its other clips fall
+     *   by, but a hands clip at either end of its clip, where it adds nothing to the clips under it;
      * - every action drawn in both frames moves on in its clip by no more than the frame, round its loop
      *   for a loop, so none drawn is set back or forward;
      * - the bones move no further than a frame moves them (`MOST_A_FRAME_MOVES`), the hips turn no
      *   further (`MOST_A_FRAME_ROLLS`), and the node and the hips as drawn in the space move no further
      *   (`MOST_A_FRAME_DRAWN`);
-     * - the body's own clips weigh whole together, and the upper-body layers no more than whole.
+     * - the body's own clips weigh whole together, and each upper-body layer no more than whole.
      */
     function seamless(scene: WorldScene): (seconds: number) => Map<string, Drawn>[] {
       let was = drawnClips(scene);
@@ -1327,23 +1507,24 @@ describe('sheathing and drawing', () => {
           const is = drawnClips(scene);
           const ids = [...new Set([...was.keys(), ...is.keys()])];
           const change = (id: string): number => (is.get(id)?.weight ?? 0) - (was.get(id)?.weight ?? 0);
-          const layered = (id: string): boolean => (is.get(id) ?? was.get(id)!).layered;
-          const bodyFalls = ids.reduce((sum, id) => sum + (layered(id) ? 0 : Math.max(0, -change(id))), 0);
+          const layer = (id: string): Drawn['layer'] => (is.get(id) ?? was.get(id)!).layer;
+          const bodyFalls = ids.reduce((sum, id) => sum + (layer(id) === 'body' ? Math.max(0, -change(id)) : 0), 0);
           for (const id of ids) {
             const before = was.get(id);
             const now = is.get(id);
             const name = now?.name ?? before!.name;
-            const atAnEnd = now !== undefined && now.layered && (now.time <= FRAME * 1.5 || now.time >= now.duration - FRAME * 1.5);
-            const most = change(id) > 0 && !layered(id) ? bodyFalls + 1e-9 : MOST_A_FRAME;
+            const atAnEnd = now !== undefined && now.layer === 'hands' && (now.time <= FRAME * 1.5 || now.time >= now.duration - FRAME * 1.5);
+            const most = change(id) > 0 && layer(id) === 'body' ? bodyFalls + 1e-9 : MOST_A_FRAME;
             if (!atAnEnd) expect(Math.abs(change(id)), name).toBeLessThanOrEqual(most);
             if (before === undefined || now === undefined || before.weight === 0 || now.weight === 0) continue;
             const moved = Math.abs(now.time - before.time);
             const along = now.loops ? Math.min(moved, now.duration - moved) : moved;
             expect(along, `${name} moved in its clip`).toBeLessThanOrEqual(FRAME * Math.max(Math.abs(before.timeScale), Math.abs(now.timeScale)) + 1e-6);
           }
-          const sum = (layered: boolean): number => [...is.values()].reduce((total, clip) => total + (clip.layered === layered ? clip.weight : 0), 0);
-          expect(sum(false)).toBeCloseTo(1, 5);
-          expect(sum(true)).toBeLessThanOrEqual(1 + 1e-5);
+          const sum = (layer: Drawn['layer']): number => [...is.values()].reduce((total, clip) => total + (clip.layer === layer ? clip.weight : 0), 0);
+          expect(sum('body')).toBeCloseTo(1, 5);
+          expect(sum('torso')).toBeLessThanOrEqual(1 + 1e-5);
+          expect(sum('hands')).toBeLessThanOrEqual(1 + 1e-5);
           const next = poseOf(scene);
           next.places.forEach((place, index) => expect(place.distanceTo(pose.places[index]!)).toBeLessThan(MOST_A_FRAME_MOVES.meters));
           next.turns.forEach((turn, index) => expect(THREE.MathUtils.radToDeg(turn.angleTo(pose.turns[index]!))).toBeLessThan(MOST_A_FRAME_MOVES.degrees));
@@ -2090,7 +2271,7 @@ describe('sheathing and drawing', () => {
         scene.tick(0.01);
         if (scene.scene.getObjectById(node.id) === undefined) break;
         const drawn = drawnOn(mixer);
-        expect([...drawn.values()].reduce((sum, clip) => sum + (clip.layered ? 0 : clip.weight), 0)).toBeCloseTo(1, 5);
+        expect([...drawn.values()].reduce((sum, clip) => sum + (clip.layer === 'body' ? clip.weight : 0), 0)).toBeCloseTo(1, 5);
         expect(walk()).toBeGreaterThanOrEqual(last);
         last = walk();
       }
@@ -2151,6 +2332,345 @@ describe('sheathing and drawing', () => {
       if (posture === 'seated') expectNear(boneOf(scene, 'peer', 'hips'), target);
       else expectNear(node, target, 6);
       expect(scene.drawnPosed('peer')).toBe(true);
+    });
+
+    describe('a one-shot on the move', () => {
+      /** How fast the peer walks east, in meters a second. */
+      const WALK_SPEED = 1;
+
+      /** A peer of the rig holding a sword and a shield, or `hands`, and its stride: a frame's walk east, reported as a peer's moves are. */
+      function riggedPeer(hands?: Parameters<typeof outfit>[0]): ReturnType<typeof armedPeer> & { stride: () => void } {
+        const armed = armedPeer({}, { ...(hands === undefined ? {} : { hands }), clips: RIG_CLIPS, body: rigBody });
+        let x = 3.5;
+        const stride = (): void => {
+          x += WALK_SPEED * FRAME;
+          armed.scene.updatePosition('peer', { x, z: 3.5 }, 90, 90);
+        };
+        return { ...armed, stride };
+      }
+
+      /** Runs `step` a frame at a time for `seconds`, the body walking on by a stride before each frame while given one, and answers each frame drawn. */
+      function frames(step: (seconds: number) => Map<string, Drawn>[], seconds: number, stride?: () => void): Map<string, Drawn>[] {
+        return Array.from({ length: Math.round(seconds / FRAME) }, () => {
+          stride?.();
+          return step(FRAME)[0]!;
+        });
+      }
+
+      /** Runs the scene a frame at a time for `seconds`, as `frames` does, without watching it. */
+      function walk(scene: WorldScene, seconds: number, stride?: () => void): void {
+        for (let frame = 0; frame < Math.round(seconds / FRAME); frame += 1) {
+          stride?.();
+          scene.tick(FRAME);
+        }
+      }
+
+      /** How much a frame's torso layer weighs. */
+      const torsoIn = (frame: Map<string, Drawn>): number => [...frame.values()].reduce((sum, clip) => sum + (clip.layer === 'torso' ? clip.weight : 0), 0);
+
+      /** How a bone of the peer's body is turned as drawn, from its parent. */
+      const turnOf = (scene: WorldScene, bone: string): THREE.Quaternion => nodeOf(scene, 'peer').getObjectByName(bone)!.quaternion.clone();
+
+      /** Whether a one-shot still owns the peer's animation, read from the scene's own state. */
+      const oneShotOn = (scene: WorldScene): boolean => (entityStateOf(scene, 'peer') as unknown as { oneShot: object | undefined }).oneShot !== undefined;
+
+      it('plays a swing on walking legs over the torso alone, the walk whole under it, the hips and the leg walking and every upper bone swinging', () => {
+        const swinging = riggedPeer();
+        const plain = riggedPeer();
+        const both = (seconds: number): void => {
+          for (let frame = 0; frame < Math.round(seconds / FRAME); frame += 1)
+            for (const { scene, stride } of [swinging, plain]) {
+              stride();
+              scene.tick(FRAME);
+            }
+        };
+        both(0.3);
+        swinging.scene.showBlow('peer', 'monster:1', false);
+        both(CLIP_TRANSITION_DURATION + 0.15);
+
+        const drawn = drawnClips(swinging.scene);
+        expect(weightIn(drawn, 'Walking_A')).toBeCloseTo(1, 9);
+        expect(weightIn(drawn, SLICE)).toBe(0);
+        expect(weightIn(drawn, `^${SLICE}`)).toBeCloseTo(1, 5);
+        for (const bone of ['hips', 'upperlegl']) expect(turnOf(swinging.scene, bone).toArray(), bone).toEqual(turnOf(plain.scene, bone).toArray());
+        const time = copiesIn(drawn, `^${SLICE}`)[0]!.time;
+        expect(time).toBeCloseTo(CLIP_TRANSITION_DURATION + 0.15, 2);
+        for (const bone of TORSO_JOINTS.filter((name) => name !== 'spine'))
+          expect(turnOf(swinging.scene, bone).angleTo(rigTurnAt(ONE_SHOT_TURNS, CLIP_SECONDS, bone, time)), bone).toBeLessThan(1e-3);
+        // The joints `Sheathe` leaves alone swing too, and turn otherwise than the walk turns them.
+        for (const bone of ['wristl', 'wristr', 'handslotl', 'handslotr']) {
+          expect(turnOf(swinging.scene, bone).angleTo(rigTurnAt(ONE_SHOT_TURNS, CLIP_SECONDS, bone, time)), bone).toBeLessThan(1e-3);
+          expect(turnOf(swinging.scene, bone).angleTo(turnOf(plain.scene, bone)), bone).toBeGreaterThan(1e-2);
+        }
+        expect(THREE.MathUtils.radToDeg(turnOf(swinging.scene, 'chest').angleTo(turnOf(plain.scene, 'chest')))).toBeGreaterThan(10);
+      });
+
+      it("turns the spine on walking legs by the swing's hip turn from its first frame, on top of the swing's own spine", () => {
+        const { scene, stride } = riggedPeer();
+        walk(scene, 0.3, stride);
+        scene.showBlow('peer', 'monster:1', false);
+        walk(scene, CLIP_TRANSITION_DURATION, stride);
+
+        // At the clip's keys, where the cut keys the carried turn, a frame's walk at most past them.
+        const first = rigTurnAt(ONE_SHOT_TURNS, CLIP_SECONDS, 'hips', 0).invert();
+        const time = (): number => copiesIn(drawnClips(scene), `^${SLICE}`)[0]!.time;
+        for (const key of [1 / 3, 2 / 3]) {
+          while (time() < key) walk(scene, FRAME, stride);
+          const hips = rigTurnAt(ONE_SHOT_TURNS, CLIP_SECONDS, 'hips', time());
+          const spine = rigTurnAt(ONE_SHOT_TURNS, CLIP_SECONDS, 'spine', time());
+          const carried = first.clone().multiply(hips).multiply(spine);
+          expect(turnOf(scene, 'spine').angleTo(carried), `at ${time()}`).toBeLessThan(1e-3);
+          expect(THREE.MathUtils.radToDeg(carried.angleTo(spine))).toBeGreaterThan(5);
+        }
+      });
+
+      it('plays a swing standing over the whole body, the torso layer weighing nothing', () => {
+        const { scene } = riggedPeer();
+        const step = seamless(scene);
+        step(0.3);
+        scene.showBlow('peer', 'monster:1', false);
+        const swung = step(CLIP_TRANSITION_DURATION + 0.1);
+
+        for (const frame of swung) expect(torsoIn(frame)).toBe(0);
+        const whole = copiesIn(swung.at(-1)!, SLICE)[0]!;
+        expect(whole.weight).toBe(1);
+        expect(turnOf(scene, 'hips').angleTo(rigTurnAt(ONE_SHOT_TURNS, CLIP_SECONDS, 'hips', whole.time))).toBeLessThan(1e-3);
+      });
+
+      it('hands a swing to the torso as the body starts walking mid-swing, and back as it stops, at the same clip time, no bone jumping', () => {
+        const { scene, stride } = riggedPeer();
+        const step = seamless(scene);
+        step(0.3);
+        scene.showBlow('peer', 'monster:1', false);
+        step(0.15);
+
+        const starting = frames(step, CLIP_TRANSITION_DURATION + 0.05, stride);
+        const handed = starting.find((frame) => torsoIn(frame) > 0)!;
+        expect(copiesIn(handed, `^${SLICE}`)[0]!.time).toBeCloseTo(copiesIn(handed, SLICE)[0]!.time, 6);
+        expect(torsoIn(starting.at(-1)!)).toBeCloseTo(1, 5);
+        expect(weightIn(starting.at(-1)!, 'Walking_A')).toBeCloseTo(1, 9);
+
+        const stopping = frames(step, MOTION_GRACE_WINDOW + CLIP_TRANSITION_DURATION + 0.05);
+        const back = stopping.findIndex((frame, index) => index > 0 && weightIn(frame, SLICE) > weightIn(stopping[index - 1]!, SLICE));
+        expect(back).toBeGreaterThan(0);
+        const rising = copiesIn(stopping[back]!, SLICE).sort((a, b) => a.weight - b.weight)[0]!;
+        expect(rising.time).toBeCloseTo(copiesIn(stopping[back]!, `^${SLICE}`)[0]!.time, 6);
+        expect(torsoIn(stopping.at(-1)!)).toBe(0);
+        expect(weightIn(stopping.at(-1)!, SLICE)).toBe(1);
+      });
+
+      it('ends a swing handed to the torso, back, and to the torso again within one crossfade once, at its clip end', () => {
+        const { scene, stride } = riggedPeer();
+        const step = seamless(scene);
+        step(0.3);
+        scene.showBlow('peer', 'monster:1', false);
+        const owned: boolean[] = [];
+        const watched = (seconds: number, walks?: () => void): Map<string, Drawn>[] =>
+          Array.from({ length: Math.round(seconds / FRAME) }, () => {
+            const [frame] = frames(step, FRAME, walks);
+            owned.push(oneShotOn(scene));
+            return frame!;
+          });
+        watched(0.1);
+        // One report, then none until the grace runs out and the body stands, then walking on before that crossfade has run.
+        watched(FRAME, stride);
+        const stood = watched(MOTION_GRACE_WINDOW + 0.05);
+        const walkedOn = watched(CLIP_SECONDS, stride);
+
+        expect(torsoIn(stood.at(-1)!)).toBeGreaterThan(0);
+        expect(weightIn(stood.at(-1)!, SLICE)).toBeGreaterThan(0);
+        expect(torsoIn(walkedOn[CLIP_TRANSITION_DURATION / FRAME]!)).toBeCloseTo(1, 5);
+        const ended = owned.indexOf(false);
+        expect((ended + 1) * FRAME).toBeCloseTo(CLIP_SECONDS, 2);
+        expect(owned.slice(ended).every((owns) => !owns)).toBe(true);
+        expect(torsoIn(walkedOn.at(-1)!)).toBe(0);
+        expect(weightIn(walkedOn.at(-1)!, 'Walking_A')).toBe(1);
+      });
+
+      it('cuts a swing on walking legs with a second before the first has risen whole, the second from its start, no bone jumping', () => {
+        const { scene, stride } = riggedPeer();
+        const step = seamless(scene);
+        frames(step, 0.3, stride);
+        scene.showBlow('peer', 'monster:1', false);
+        const first = frames(step, CLIP_TRANSITION_DURATION / 2, stride);
+        expect(torsoIn(first.at(-1)!)).toBeCloseTo(0.5, 2);
+
+        scene.showBlow('peer', 'monster:1', false);
+        const second = frames(step, 0.4, stride);
+
+        const [swing, ...rest] = copiesIn(second.at(-1)!, `^${SLICE}`);
+        expect(rest).toEqual([]);
+        expect(swing!.weight).toBeCloseTo(1, 5);
+        expect(swing!.time).toBeCloseTo(0.4, 2);
+        expect(weightIn(second.at(-1)!, 'Walking_A')).toBeCloseTo(1, 9);
+      });
+
+      it('plays the one torso cut of a swing for every swing of a body on the move', () => {
+        const { scene, stride } = riggedPeer();
+        /** The clip of the torso action drawn heaviest now. */
+        const torsoClip = (): THREE.AnimationClip =>
+          actionsNamed(scene, 'peer', SLICE)
+            .filter((action) => layerOf(action) === 'torso')
+            .sort((a, b) => b.getEffectiveWeight() - a.getEffectiveWeight())[0]!
+            .getClip();
+        walk(scene, 0.3, stride);
+        scene.showBlow('peer', 'monster:1', false);
+        walk(scene, CLIP_TRANSITION_DURATION, stride);
+        const first = torsoClip();
+        walk(scene, CLIP_SECONDS + CLIP_TRANSITION_DURATION, stride);
+        scene.showBlow('peer', 'monster:1', false);
+        walk(scene, CLIP_TRANSITION_DURATION, stride);
+
+        expect(torsoClip()).toBe(first);
+      });
+
+      it.each([
+        { label: 'a Lunge', clip: JUMP_CHOP, act: (scene: WorldScene) => scene.showAbility('peer', 'lunge', 'monster:1'), walks: true },
+        { label: 'a fall', clip: 'Death_A', act: (scene: WorldScene) => scene.updateCondition('peer', 'fallen'), walks: false },
+      ])('plays $label over the whole body on walking legs, cutting a swing on the torso', ({ clip, act, walks }) => {
+        const { scene, stride, started } = riggedPeer();
+        walk(scene, 0.3, stride);
+        scene.showBlow('peer', 'monster:1', false);
+        walk(scene, CLIP_TRANSITION_DURATION, stride);
+        expect(torsoIn(drawnClips(scene))).toBeCloseTo(1, 5);
+
+        act(scene);
+        let seen = 0;
+        for (let frame = 0; frame < 1 / FRAME && seen < CLIP_TRANSITION_DURATION + 0.05; frame += 1) {
+          if (walks) stride();
+          scene.tick(FRAME);
+          if (started().includes(clip)) seen += FRAME;
+          expect(weightIn(drawnClips(scene), `^${clip}`)).toBe(0);
+        }
+
+        const drawn = drawnClips(scene);
+        expect(weightIn(drawn, clip)).toBeCloseTo(1, 9);
+        expect(torsoIn(drawn)).toBe(0);
+        expect(weightIn(drawn, 'Walking_A')).toBe(0);
+      });
+
+      it('plays a cheer whose clip has no spine track over the whole body on walking legs', () => {
+        const { scene, stride } = riggedPeer({});
+        walk(scene, 0.3, stride);
+        scene.showEmote('peer', 'cheer');
+        const step = seamless(scene);
+        const cheered = frames(step, CLIP_TRANSITION_DURATION + 0.05, stride);
+
+        for (const frame of cheered) expect(torsoIn(frame)).toBe(0);
+        expect(weightIn(cheered.at(-1)!, 'Cheering')).toBe(1);
+        expect(weightIn(cheered.at(-1)!, 'Walking_A')).toBe(0);
+      });
+
+      it('sounds the footfalls of walking legs under a swing as it does without one', () => {
+        /** Each frame a footstep is heard in, the peer walking 1.5 s and swinging 0.3 s in where it `swings`. */
+        const heard = (swings: boolean): number[] => {
+          const { scene } = roomScene(room('EdariaInn'), false, undefined, RIG_CLIPS, rigBody);
+          scene.placeEntity(clientEntity({ position: { x: 3, z: 3 } }));
+          scene.placeEntity(peer({ position: { x: 3.5, z: 3.5 }, characterModelId: 'dreamer-vigils', outfit: outfit({ mainHand: 'sword' }) }));
+          scene.placeEntity(clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 4.3, z: 3.5 } }));
+          const steps: number[] = [];
+          let frame = 0;
+          scene.setSoundSink({
+            footsteps: bundledSoundRegistry().footsteps,
+            sound: (event) => {
+              if (event.kind === 'footstep' && event.entityId === 'peer') steps.push(frame);
+              return undefined;
+            },
+            audible: () => true,
+            silenceSpace: () => {},
+          });
+          for (; frame < 1.5 / FRAME; frame += 1) {
+            if (swings && frame === 0.3 / FRAME) scene.showBlow('peer', 'monster:1', false);
+            scene.updatePosition('peer', { x: 3.5 + (frame + 1) * WALK_SPEED * FRAME, z: 3.5 }, 90, 90);
+            scene.tick(FRAME);
+          }
+          return steps;
+        };
+
+        const plain = heard(false);
+        expect(plain.length).toBeGreaterThan(1);
+        expect(heard(true)).toEqual(plain);
+      });
+
+      it('waves on walking legs between its put-away and its draw, the draw starting once, as the wave ends', () => {
+        const { scene, stride, started } = riggedPeer();
+        walk(scene, 0.3, stride);
+        scene.showEmote('peer', 'wave');
+        let midWave: Map<string, Drawn> | undefined;
+        let waveEnds: number | undefined;
+        let drawStarts: number | undefined;
+        for (let frame = 0; frame < 3 / FRAME && drawStarts === undefined; frame += 1) {
+          stride();
+          scene.tick(FRAME);
+          const drawn = drawnClips(scene);
+          const wave = copiesIn(drawn, '^Waving')[0];
+          if (wave !== undefined && wave.time >= CLIP_SECONDS) waveEnds ??= frame;
+          else if (wave !== undefined && wave.time >= CLIP_SECONDS / 2) midWave ??= drawn;
+          if (started().includes('Draw')) drawStarts = frame;
+        }
+        walk(scene, 1, stride);
+
+        expect([...new Set(started().filter((name) => name !== 'Walking_A' && name !== 'Idle'))]).toEqual(['Sheathe', 'Waving', 'Draw']);
+        expect(started().filter((name) => name === 'Draw')).toHaveLength(1);
+        expect(weightIn(midWave!, '^Waving')).toBeCloseTo(1, 5);
+        expect(weightIn(midWave!, 'Waving')).toBe(0);
+        expect(weightIn(midWave!, 'Walking_A')).toBeCloseTo(1, 9);
+        // The frame the wave runs out in ends it and starts the draw.
+        expect(waveEnds).toBeDefined();
+        expect(drawStarts).toBe(waveEnds);
+      });
+
+      it('lets a pose taken mid-swing on the move fade the torso layer out with its own fade', () => {
+        const { scene, stride } = riggedPeer();
+        walk(scene, 0.3, stride);
+        scene.showBlow('peer', 'monster:1', false);
+        walk(scene, CLIP_TRANSITION_DURATION, stride);
+        expect(torsoIn(drawnClips(scene))).toBeCloseTo(1, 5);
+
+        scene.updatePosture('peer', { pose: 'sitting' });
+        walk(scene, CLIP_TRANSITION_DURATION + 0.05);
+
+        expect(scene.drawnPosed('peer')).toBe(true);
+        expect([...drawnClips(scene).values()].filter((clip) => clip.layer === 'torso' && clip.weight > 0)).toEqual([]);
+      });
+
+      it("plays a swap's reach whole while it waits, though its positions arrive as it walked, and its side-step whole", () => {
+        const { scene, stride } = riggedPeer({});
+        scene.placeEntity(peer({ id: 'brin', name: 'Brin', position: { x: 4.45, z: 3.5 }, facing: 270 }));
+        walk(scene, 0.3, stride);
+        scene.showMove('swap', 'peer', 'brin', { x: 4.45, z: 3.5 }, { x: 3.8, z: 3.5 });
+        scene.updatePosition('peer', { x: 4.45, z: 3.5 }, 0, undefined);
+        scene.updatePosition('brin', { x: 3.8, z: 3.5 }, 0, undefined);
+        // Watched from here, since the positions moved by a body's width at once.
+        const step = seamless(scene);
+        const waiting = step(SWAP_DRAW.reachSeconds - 0.01);
+        const drawing = step(0.5);
+
+        for (const frame of [...waiting, ...drawing]) expect(torsoIn(frame)).toBe(0);
+        expect(weightIn(waiting.at(-1)!, 'Interact')).toBe(1);
+        expect(weightIn(drawing.at(-1)!, 'Running_Strafe_Left')).toBe(1);
+      });
+
+      it('holds a swing a hit-pause freezes as the body starts walking, and hands it to the torso once the pause ends', () => {
+        const { scene, stride } = riggedPeer();
+        walk(scene, 0.3);
+        scene.showBlow('peer', 'monster:1', true);
+        for (let frame = 0; frame < 1 / FRAME && !frozen(scene); frame += 1) scene.tick(FRAME);
+        expect(frozen(scene)).toBe(true);
+
+        const held = RIG_BONES.map((bone) => turnOf(scene, bone));
+        let pause = 0;
+        for (; pause < 1 / FRAME && frozen(scene); pause += 1) {
+          stride();
+          scene.tick(FRAME);
+          RIG_BONES.forEach((bone, index) => expect(turnOf(scene, bone).equals(held[index]!), bone).toBe(true));
+        }
+        expect(pause).toBeGreaterThan(10);
+        const step = seamless(scene);
+        const after = frames(step, CLIP_TRANSITION_DURATION + 0.01, stride);
+        expect(torsoIn(after[0]!)).toBeLessThan(2 * MOST_A_FRAME);
+        expect(torsoIn(after.at(-1)!)).toBeCloseTo(1, 5);
+      });
     });
   });
 

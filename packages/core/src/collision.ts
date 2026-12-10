@@ -448,13 +448,20 @@ export function bodiesBlockLine(from: Point, to: Point, radius: number, bodies: 
 /**
  * The movement rule both sides share: the server judges a reported move with this, and the client
  * never reports a move this refuses. The endpoint is tested at the full radius. The path is
- * sampled every `MOVE_SUBSTEP` at the radius less `pathTolerance`, which is the sag of a chord
- * between two positions on a rounded corner. No step between two samples may be higher than
- * `maxStepHeight`. NPCs never move, so they block here too; other players and monsters do not.
+ * sampled every `MOVE_SUBSTEP` at `pathRadius`, by default the radius less `pathTolerance`, which
+ * is the sag of a chord between two positions on a rounded corner. No step between two samples may
+ * be higher than `maxStepHeight`. NPCs never move, so they block here too; other players and
+ * monsters do not.
  */
-export function isLegalMove(collision: SpaceCollision, from: Point, to: Point, radius: number, npcs: readonly Body[]): boolean {
+export function isLegalMove(
+  collision: SpaceCollision,
+  from: Point,
+  to: Point,
+  radius: number,
+  npcs: readonly Body[],
+  pathRadius = radius - SOMNIO_CONSTANTS.pathTolerance,
+): boolean {
   if (!isClear(collision, to, radius) || touches(to, radius, npcs)) return false;
-  const pathRadius = radius - SOMNIO_CONSTANTS.pathTolerance;
   const count = Math.max(1, Math.ceil(distance(from, to) / MOVE_SUBSTEP));
   let height = groundHeightAt(collision, from);
   for (let index = 1; index <= count; index += 1) {
@@ -465,6 +472,16 @@ export function isLegalMove(collision: SpaceCollision, from: Point, to: Point, r
     height = next;
   }
   return true;
+}
+
+/**
+ * Whether a body walking straight from `from` to `to` through `resolveMove` arrives, other players
+ * and monsters aside: `isLegalMove` with the path sampled at the full `playerRadius`, as
+ * `resolveMove` takes each substep. A line grazing a corner or an NPC within `pathTolerance` passes
+ * `isLegalMove` and still stops the walker short.
+ */
+export function straightLegClear(collision: SpaceCollision, from: Point, to: Point, npcs: readonly Body[]): boolean {
+  return isLegalMove(collision, from, to, SOMNIO_CONSTANTS.playerRadius, npcs, SOMNIO_CONSTANTS.playerRadius);
 }
 
 /** The space's NPCs as the bodies a move is checked against. */

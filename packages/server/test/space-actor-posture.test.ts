@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FALLEN_BODY_BEHIND, OUTDOOR_SPACE_ID, SEAT_TOLERANCE, monsterKind, placedSeats } from '@somnio/core';
+import { ABILITIES, FALLEN_BODY_BEHIND, OUTDOOR_SPACE_ID, SEAT_TOLERANCE, SOMNIO_CONSTANTS, leapEnd, monsterKind, placedSeats } from '@somnio/core';
 import type { PlacedSeat, Point } from '@somnio/core';
 import type { Posture, SomnioMessage } from '@somnio/protocol';
 import { STARTER_SECTOR } from '@somnio/data';
@@ -169,6 +169,34 @@ describe('a posture', () => {
     expect(tags.indexOf('posture')).toBeLessThan(tags.indexOf('ability'));
     expect(payloads(sent.slice(before), 'posture')).toEqual([{ entityId: alice.entityId, posture: {}, exit: 0, placementRevision: 2 }]);
     expect(characterOf(space, alice.entityId).position).toEqual(entry);
+  });
+
+  /**
+   * The seat's point lies inside the chair's collider, so the leap's clear line holds only from the
+   * exit the use stands them onto, and the leap's moves set out from there toward the nightmare.
+   * With the allowance spent before they sat, the leap is carried by its exemption alone.
+   */
+  it("takes a seated Fighter's Lunge at a nightmare in range, judging its line and landing from their exit", () => {
+    const placements = [{ id: 'chair-1', modelId: 'chair', x: GHOST_AT.x, z: GHOST_AT.z - 4, yaw: 0, elevation: 0 }];
+    const [chair] = placedSeats(makeSector('TestSector', { placements }), SEATED_REGISTRY) as [PlacedSeat];
+    const { space } = arena({ placements }, { registry: SEATED_REGISTRY });
+    const { outbox, sent } = recordingOutbox();
+    const entry = chair.entries[0]!.point;
+    const alice = makeCharacter(entry, 'alice');
+    const fighter = { ...alice, lucidity: lucidity('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) };
+    space.attach(fighter, carrying(), outbox, 0, 'en', { ...NO_TRANSIENT, allowance: 0 });
+    space.handleTarget(GHOST, alice.id);
+    space.handleTakeSeat(chair.ref, alice.id);
+    expect(payloads(sent, 'posture').at(-1)).toMatchObject({ posture: { pose: 'seated' } });
+    const before = sent.length;
+    space.handleUseAbility('lunge', alice.id);
+    expect(payloads(sent.slice(before), 'ability')).toEqual([{ entityId: alice.id, abilityId: 'lunge', targetId: GHOST }]);
+    expect(characterOf(space, alice.id).position).toEqual(entry);
+    const landing = leapEnd({ ...entry, radius: SOMNIO_CONSTANTS.playerRadius }, { ...GHOST_AT, radius: monsterKind('ghost').radius }, ABILITIES.lunge.range);
+    space.handleMove({ x: landing.x, z: landing.z, facing: 0, gait: 'run', placementRevision: 2 }, alice.id);
+    expect(payloads(sent.slice(before), 'correction')).toEqual([]);
+    expect(characterOf(space, alice.id).position).toEqual(landing);
+    expect(space.handOver(alice.id, false)!.transient.allowance).toBe(0);
   });
 
   it("ends as a seated Healer's Moonstone mends, before the mend, standing them up onto their exit", () => {

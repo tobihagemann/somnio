@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bundledModelRegistry, distance, headingFromVector, isLegalMove, rasterizeWalkable, reaches, resolveDoor, sectorView } from '@somnio/core';
+import { ABILITIES, bundledModelRegistry, distance, headingFromVector, isLegalMove, rasterizeWalkable, reaches, resolveDoor, sectorView } from '@somnio/core';
 import type { EffectId, Point } from '@somnio/core';
 import type { SectorView, SomnioMessage } from '@somnio/protocol';
 import {
@@ -13,7 +13,7 @@ import {
   entityBlockers,
   noopRenderSurface,
 } from '@/client';
-import type { ClientEntity, ConnectionState, OverlayKind, PredictorSession } from '@/client';
+import type { ClientEntity, ConnectionState, OverlayKind, OwnLeap, PredictorSession } from '@/client';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { clientEntity, makeDoor } from './helpers/worldFixture';
@@ -56,6 +56,8 @@ interface Rig {
   world: ClientWorld;
   interpolation: RemoteInterpolation;
   sent: SomnioMessage[];
+  /** What the predictor told the scene of the player's own leap, in order. */
+  leaps: OwnLeap[];
   /** The tick time each `move` was sent on. */
   moveTimes: number[];
   /** What the player faces; `undefined` faces the way they walk. */
@@ -105,6 +107,7 @@ function makeRig(options: { sector?: Partial<SectorView>; entities?: ClientEntit
     interpolation,
     sent,
     moveTimes,
+    leaps: [],
     lookAt: undefined,
     running: false,
     winded: false,
@@ -125,7 +128,7 @@ function makeRig(options: { sector?: Partial<SectorView>; entities?: ClientEntit
 
   const predictor = new GameplayPredictor({
     session,
-    renderSurface: noopRenderSurface,
+    renderSurface: { ...noopRenderSurface, showOwnLeap: (leap) => rig.leaps.push(leap) },
     interpolation,
     send: (message) => {
       sent.push(message);
@@ -1070,6 +1073,52 @@ describe('a leap', () => {
     rig.predictor.leapAt({ ...ghost.position, radius: ghost.radius }, 3, 6);
     tickUntilWalkEnds(rig, 100);
     expectAt(rig.self().position, along(UP_SCREEN, 3));
+  });
+
+  it("covers Lunge's whole reach at its speed, standing at the leap's end at 750 ms and done on the tick after", () => {
+    const ghost = ghostAt(10);
+    const rig = makeRig({ entities: [self(), ghost] });
+    rig.predictor.leapAt({ ...ghost.position, radius: ghost.radius }, ABILITIES.lunge.range, ABILITIES.lunge.does.metersPerSecond);
+    runTicks(rig, 15, 50);
+    expectAt(rig.self().position, along(UP_SCREEN, 6));
+    expect(rig.predictor.walk?.kind).toBe('leap');
+    runTicks(rig, 1, 50);
+    expect(rig.predictor.walk).toBeUndefined();
+    expectLegalReports(rig, START);
+  });
+
+  it('tells the scene of the leap on each tick it moves the player, none while held still, and where it ends as it arrives', () => {
+    const ghost = ghostAt(3);
+    const rig = makeRig({ entities: [self(), ghost] });
+    rig.predictor.leapAt({ ...ghost.position, radius: ghost.radius }, 3, 6);
+    rig.heldStill = true;
+    runTicks(rig, 3, 100);
+    expect(rig.leaps).toEqual([]);
+
+    rig.heldStill = false;
+    tickUntilWalkEnds(rig, 100);
+    const ended = rig.leaps.at(-1);
+    const underWay = rig.leaps.slice(0, -1).map((leap) => (leap.kind === 'underWay' ? leap.left : undefined));
+    expect(underWay.map((left) => left?.toFixed(9))).toEqual([1.8, 1.2, 0.6, 0].map((left) => left.toFixed(9)));
+    expect(ended?.kind).toBe('ended');
+    expectAt(ended?.kind === 'ended' ? ended.at : START, along(UP_SCREEN, 2.4));
+  });
+
+  it.each([
+    { by: 'a walk', end: (rig: Rig) => rig.predictor.walkTo(along(DOWN_SCREEN, 5)) },
+    { by: 'a correction', end: (rig: Rig) => rig.predictor.correct(START) },
+  ])('tells the scene the leap ended where the player stood as $by replaced it', ({ end }) => {
+    const ghost = ghostAt(5);
+    const rig = makeRig({ entities: [self(), ghost] });
+    rig.predictor.leapAt({ ...ghost.position, radius: ghost.radius }, 3, 6);
+    runTicks(rig, 2, 100);
+    end(rig);
+    runTicks(rig, 2, 100);
+
+    const ended = rig.leaps.filter((leap) => leap.kind === 'ended');
+    expect(ended).toHaveLength(1);
+    expectAt(ended[0]!.kind === 'ended' ? ended[0]!.at : START, along(UP_SCREEN, 1.2));
+    expect(rig.leaps.at(-1)).toBe(ended[0]);
   });
 });
 

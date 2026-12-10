@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Gait } from '@somnio/protocol';
 import {
+  ABILITIES,
   MOVE_SUBSTEP,
   OUTDOOR_SPACE_ID,
   SOMNIO_CONSTANTS,
   buildSpaceCollision,
+  distance,
   gaitMetersPerSecond,
   isLegalMove,
   monsterKind,
@@ -577,7 +579,7 @@ describe('SpaceActor.handleMove against the reported gait', () => {
 
   /**
    * A leap reported as a run holds recovery at the running pace for as long as its meters take at
-   * the leap's 6 m a second, not at a run's 3: by its last report, held only for the window after it.
+   * the leap's 8 m a second, not at a run's 3: by its last report, held only for the window after it.
    */
   it("holds recovery for Lunge's leap reported as a run only as long as the leap takes", () => {
     const { clock, space } = arena({ size: { width: 30, depth: 30 } });
@@ -651,6 +653,351 @@ describe('SpaceActor.handleMove against the reported gait', () => {
       }
     }
     expect(balanceNow()).toBe(balance + recovered);
+  });
+});
+
+describe("SpaceActor.handleMove over Lunge's leap", () => {
+  const CONTACT = monsterKind('ghost').radius + RADIUS;
+  /** As far off the Ghost as Lunge reaches, south of it, so the leap runs north along x = 10. */
+  const LUNGE_FROM: Point = { x: GHOST_AT.x, z: GHOST_AT.z - CONTACT - ABILITIES.lunge.range };
+  /** Where a Lunge from `LUNGE_FROM` lands: in contact with the Ghost. */
+  const LANDING: Point = { x: LUNGE_FROM.x, z: LUNGE_FROM.z + ABILITIES.lunge.range };
+  /** The 1.25 s run after a whole leap, at a run's 3 m a second, that a hidden tab's 2 s catch-up reports with it. */
+  const RUN_AFTER = 1.25 * 3;
+  /** How far off the Ghost a move may head and still count as the leap (the server's `LEAP_AIM_SLACK_METERS`). */
+  const SLACK = 1.25;
+
+  /** Moves the Ghost as its chase would, which nothing in these tests drives. */
+  function moveGhost(space: SpaceActor, to: Point): void {
+    (space as unknown as { monsters: Map<string, { position: Point }> }).monsters.get(GHOST)!.position = to;
+  }
+
+  function lunger(at: Point) {
+    const world = arena({ size: { width: 30, depth: 30 } });
+    const fighter = attachPlayer(world.space, at, 'fighter', {
+      character: { lucidity: lucidity('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) },
+    });
+    world.space.handleTarget(GHOST, fighter.entityId);
+    const allowance = () => world.space.handOver(fighter.entityId, false)!.transient.allowance;
+    return { ...world, fighter, allowance };
+  }
+
+  /** Reports the leap north to the Ghost and the run east after it in one move, after a 2 s stall. */
+  function stalledLeap(world: { clock: { ms: number }; space: SpaceActor }, entityId: string): Point {
+    const to = { x: LANDING.x + RUN_AFTER, z: LANDING.z };
+    world.clock.ms += 2000;
+    world.space.handleMove(move(to.x, to.z, 90, 'run'), entityId);
+    return to;
+  }
+
+  it('takes a whole leap and the run after it bunched into one report, charging the allowance only past the leap', async () => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    const to = stalledLeap(world, world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual(to);
+    // The report comes 6 m nearer the Ghost, north, which the leap carries, and the run east after it is
+    // charged but for as much of it as heads within the slack of the Ghost.
+    const left = world.allowance();
+    expect(left).toBeGreaterThan(7.5 - RUN_AFTER);
+    expect(left).toBeLessThanOrEqual(7.5 - RUN_AFTER + SLACK);
+  });
+
+  /** The stall refills the allowance by its 7.5 m, so what is left after the report says the leap's progress was exempt. */
+  it('takes the same report from an allowance spent to nothing just before Lunge', async () => {
+    const world = lunger({ x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z });
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    const to = stalledLeap(world, world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual(to);
+    const left = world.allowance();
+    expect(left).toBeGreaterThan(7.5 - RUN_AFTER);
+    expect(left).toBeLessThanOrEqual(7.5 - RUN_AFTER + SLACK);
+  });
+
+  /**
+   * The Fighter runs east, beside the Ghost, for 2.2 s at a run before their client starts the leap,
+   * which their allowance carries. The leap, 6 m toward the Ghost from there, and the run after it
+   * to contact come in one report after a 2 s stall: 8.7 m straight toward the Ghost, of which the
+   * leap carries its 6.6 m.
+   */
+  it('takes a leap the Fighter set out on only after running on beside the Ghost, reported bunched after a stall', async () => {
+    const world = lunger({ x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z });
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    let at = LUNGE_FROM;
+    for (let report = 1; report <= 22; report += 1) {
+      world.clock.ms += 100;
+      at = { x: LUNGE_FROM.x + 0.3 * report, z: LUNGE_FROM.z };
+      world.space.handleMove(move(at.x, at.z, 90, 'run'), world.fighter.entityId);
+    }
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual(at);
+    const away = distance(at, GHOST_AT);
+    const contact = { x: at.x + ((GHOST_AT.x - at.x) / away) * (away - CONTACT), z: at.z + ((GHOST_AT.z - at.z) / away) * (away - CONTACT) };
+    expect(distance(at, contact)).toBeGreaterThan(7.5);
+    world.clock.ms += 2000;
+    world.space.handleMove(move(contact.x, contact.z, 315, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual(contact);
+  });
+
+  /** A modified client's Lunge held back and spent on a move that does not head for the Ghost. */
+  it.each([
+    { way: 'beside the Ghost', to: { x: LUNGE_FROM.x + 7.5 + 0.5, z: LUNGE_FROM.z } },
+    { way: 'away from the Ghost', to: { x: LUNGE_FROM.x - 7.2, z: LUNGE_FROM.z - 2.5 } },
+  ])('charges a report $way past the slack after Lunge, so one past the allowance is corrected', async ({ to }) => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    expect(distance(LUNGE_FROM, to)).toBeGreaterThan(7.5);
+    world.space.handleMove(move(to.x, to.z, 90, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([LUNGE_FROM]);
+  });
+
+  /** A Lunge from contact carries a step toward the Ghost only as far as the slack past its center, so 2 m north are charged the rest. */
+  it("carries a step from contact no further than the slack past the Ghost's center", () => {
+    const at = { x: GHOST_AT.x, z: GHOST_AT.z - CONTACT };
+    const world = lunger(at);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.space.handleMove(move(at.x, at.z + 2, 0, 'run'), world.fighter.entityId);
+    expect(world.allowance()).toBeCloseTo(7.5 - (2 - CONTACT - SLACK), 9);
+  });
+
+  /**
+   * The Fighter's client stands on the Ghost's own point, as a modified one may: a report from there
+   * heads into the slack whichever way it goes, so the leap carries it only to the slack's edge, and
+   * 12 m east from there are corrected.
+   */
+  it("carries a report from the Ghost's own point only to the slack's edge", async () => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    const center = { x: LUNGE_FROM.x, z: LUNGE_FROM.z + 2 };
+    moveGhost(world.space, center);
+    world.space.handleMove(move(center.x, center.z, 0, 'run'), world.fighter.entityId);
+    const off = { x: center.x + 1.5, z: center.z };
+    world.space.handleMove(move(off.x, off.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleMove(move(off.x + 12, off.z, 90, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([off]);
+    // The step onto the Ghost's point was carried whole, and the 1.5 m off it all but the part past the slack.
+    expect(world.allowance()).toBeCloseTo(7.5 - (1.5 - SLACK), 9);
+  });
+
+  /**
+   * The Ghost walks 6 m east after Lunge finds it, and the Fighter's client leaps at it there from an
+   * allowance spent to nothing. The leap carries the step toward where the server holds the Ghost
+   * now, which heads about 31 degrees past the slack of where it stood, so the 0.375 m the 0.1 s
+   * refill leaves is all still there.
+   */
+  it('carries a leap toward the Ghost where the server holds it now, after it walked off where Lunge found it', async () => {
+    const world = lunger({ x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z });
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    const now = { x: GHOST_AT.x + 6, z: GHOST_AT.z };
+    moveGhost(world.space, now);
+    world.clock.ms += 100;
+    const away = distance(LUNGE_FROM, now);
+    const to = { x: LUNGE_FROM.x + ((now.x - LUNGE_FROM.x) / away) * 0.8, z: LUNGE_FROM.z + ((now.z - LUNGE_FROM.z) / away) * 0.8 };
+    world.space.handleMove(move(to.x, to.z, 45, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(world.allowance()).toBeCloseTo(0.375, 9);
+  });
+
+  /**
+   * The Fighter's client leaps at the Ghost where it drew it as Lunge was answered, and a 2 s stall
+   * bunches the leap into one report while the Ghost walks 5.6 m on east. The leap carries the 6 m
+   * toward where the Ghost stood as Lunge found it, though they head about 32 degrees past the slack
+   * of where the server holds it now.
+   */
+  it('carries a leap toward where the Ghost stood as Lunge found it, though it walked off during a stall', async () => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    moveGhost(world.space, { x: GHOST_AT.x + 5.6, z: GHOST_AT.z });
+    world.clock.ms += 2000;
+    world.space.handleMove(move(LANDING.x, LANDING.z, 0, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(world.allowance()).toBeCloseTo(7.5, 9);
+  });
+
+  /**
+   * The Fighter uses Lunge 1.5 m off the Ghost, from an allowance spent to nothing, and runs 3 m off
+   * south during the second their answer takes, which is charged in full, then leaps the 3.9 m back
+   * to contact in 0.8 m reports. The leap carries its whole reach from wherever the client stands as
+   * the answer comes, so the 0.75 m the run left, and the 0.375 m each report's 0.1 s refills, are
+   * all still there.
+   */
+  it('carries a leap from where the Fighter ran off to while the answer came, longer than the way as Lunge was used', async () => {
+    const at = { x: GHOST_AT.x, z: GHOST_AT.z - 1.5 };
+    const world = lunger({ x: at.x - 7.5, z: at.z });
+    world.space.handleMove(move(at.x, at.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.clock.ms += 1000;
+    world.space.handleMove(move(at.x, at.z - 3, 180, 'run'), world.fighter.entityId);
+    for (let report = 1; report <= 5; report += 1) {
+      world.clock.ms += 100;
+      world.space.handleMove(move(at.x, at.z - 3 + Math.min(3 + 1.5 - CONTACT, 0.8 * report), 0, 'run'), world.fighter.entityId);
+    }
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(world.allowance()).toBeCloseTo(0.75 + 5 * 0.375, 9);
+  });
+
+  /**
+   * From an allowance spent to nothing, a leap's reports arrive in one millisecond, as after a hidden
+   * tab's catch-up, each 0.7 m straight at a Ghost that lies off both axes. What is left of each once
+   * the leap's part is taken out is rounding, which is never charged.
+   */
+  it('charges nothing for the rounding left of a diagonal leap bunched into one millisecond, from a spent allowance', async () => {
+    // A start from which every report leaves a residue of about 1e-16 m.
+    const start = { x: 7.25, z: 6.1 };
+    const away = distance(start, GHOST_AT);
+    const way = { x: (GHOST_AT.x - start.x) / away, z: (GHOST_AT.z - start.z) / away };
+    const world = lunger({ x: start.x + 7.5, z: start.z });
+    world.space.handleMove(move(start.x, start.z, 270, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    let at = start;
+    for (let report = 1; report <= 5; report += 1) {
+      at = { x: start.x + way.x * 0.7 * report, z: start.z + way.z * 0.7 * report };
+      world.space.handleMove(move(at.x, at.z, 37, 'run'), world.fighter.entityId);
+    }
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual(at);
+  });
+
+  /**
+   * The Fighter runs on east, beside the Ghost, through a stall before their client hears the
+   * Lunge was taken, the run's reports bunched and spending the allowance, then leaps from there
+   * straight at the Ghost: the leap carries every step that comes nearer it, wherever it set out.
+   */
+  it('takes a leap set out after a bunched run beside the Ghost, from wherever the Fighter stood then', async () => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    const ran = { x: LUNGE_FROM.x + 7.5, z: LUNGE_FROM.z };
+    world.clock.ms += 2000;
+    world.space.handleMove(move(ran.x, ran.z, 90, 'run'), world.fighter.entityId);
+    const away = distance(ran, GHOST_AT);
+    let at = ran;
+    for (let step = 1; step <= 3; step += 1) {
+      world.clock.ms += 50;
+      at = { x: ran.x + ((GHOST_AT.x - ran.x) / away) * 0.8 * step, z: ran.z + ((GHOST_AT.z - ran.z) / away) * 0.8 * step };
+      world.space.handleMove(move(at.x, at.z, 315, 'run'), world.fighter.entityId);
+    }
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual(at);
+  });
+
+  /**
+   * A modified client folds a sideways run into the leap's report, east or west of the Ghost: the
+   * leap carries the part that heads within the slack of the Ghost, along the slack's edge on that
+   * side, and the rest of the 5 m report, the sine of its turn past that edge, is charged.
+   */
+  it.each([
+    { side: 'east', x: 3 },
+    { side: 'west', x: -3 },
+  ])("charges a move's part beside the Ghost past the slack, however it is folded into the leap ($side)", ({ x }) => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.space.handleMove(move(LUNGE_FROM.x + x, LUNGE_FROM.z + 4, 30, 'run'), world.fighter.entityId);
+    const pastEdge = Math.atan2(3, 4) - Math.asin(SLACK / distance(LUNGE_FROM, GHOST_AT));
+    expect(world.allowance()).toBeCloseTo(7.5 - 5 * Math.sin(pastEdge), 9);
+  });
+
+  /**
+   * From this start, the edge of the slack's cone lies so exactly on its circle that rounding puts
+   * the edge a hair outside it. A 1 m report square to the way to the Ghost is still charged the sine
+   * of its turn past that edge, not its whole length.
+   */
+  it('charges a report past the slack its turn past the edge, where rounding puts the edge just outside the slack', () => {
+    const start = { x: 3.65, z: 9.25 };
+    const world = lunger(start);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.space.handleMove(move(start.x, start.z - 1, 180, 'run'), world.fighter.entityId);
+    const away = distance(start, GHOST_AT);
+    const turn = Math.acos(-(GHOST_AT.z - start.z) / away);
+    expect(world.allowance()).toBeCloseTo(7.5 - Math.sin(turn - Math.asin(SLACK / away)), 9);
+  });
+
+  /**
+   * From an allowance spent to nothing, a modified client reports a move into the Ghost's slack
+   * through a blocker beside the leap's line. The move is refused but spends the leap's meters it
+   * would have carried, as it spends the allowance, so the honest-looking reports after it are
+   * charged past what is left and corrected.
+   */
+  it('spends the leap on a move into the slack that a blocker refuses', async () => {
+    const blockers = [{ id: 'blocker-1', x: 10.45, z: 5.8, width: 0.35, depth: 0.8 }];
+    const world = arena({ size: { width: 30, depth: 30 }, blockers });
+    const fighter = attachPlayer(world.space, { x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z }, 'fighter', {
+      character: { lucidity: lucidity('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) },
+    });
+    world.space.handleTarget(GHOST, fighter.entityId);
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 90, 'run'), fighter.entityId);
+    world.space.handleUseAbility('lunge', fighter.entityId);
+    world.space.handleMove(move(10.9, 9.5, 0, 'run'), fighter.entityId);
+    for (let report = 1; report <= 2; report += 1) {
+      world.clock.ms += 100;
+      world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z + 0.8 * report, 0, 'run'), fighter.entityId);
+    }
+    // The move through the blocker is refused, and the second report finds no leap left to carry it.
+    expect(await corrections(fighter.outbox)).toEqual([LUNGE_FROM, { x: LUNGE_FROM.x, z: LUNGE_FROM.z + 0.8 }]);
+  });
+
+  /**
+   * From an allowance spent to nothing, the leap carries 6 m toward the Ghost in one report, and the
+   * Ghost then walks 10 m on north. A further 2 m toward it is carried only by the 0.6 m the leap's
+   * reach has left, so it is corrected.
+   */
+  it("carries no more than the leap's reach toward a Ghost that walks on", async () => {
+    const world = lunger({ x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z });
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.space.handleMove(move(LANDING.x, LANDING.z, 0, 'run'), world.fighter.entityId);
+    moveGhost(world.space, { x: GHOST_AT.x, z: GHOST_AT.z + 10 });
+    world.space.handleMove(move(LANDING.x, LANDING.z + 2, 0, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([LANDING]);
+  });
+
+  /**
+   * The Ghost is gone from the space before the leap is reported, as a minion that crumbles. From an
+   * allowance spent to nothing, the leap still carries its step toward where the Ghost stood as Lunge
+   * found it, so the 0.375 m the 0.1 s refill leaves is all still there.
+   */
+  it('carries a leap toward where the Ghost stood as Lunge found it, once it is gone from the space', async () => {
+    const world = lunger({ x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z });
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    (world.space as unknown as { monsters: Map<string, unknown> }).monsters.delete(GHOST);
+    world.clock.ms += 100;
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z + 0.8, 0, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(world.allowance()).toBeCloseTo(0.375, 9);
+  });
+
+  /**
+   * The server holds the Ghost at contact as Lunge is used, so the leap lands at the Fighter's own
+   * feet, while their client draws it 0.65 m further off, a step's lag behind, and leaps that gap.
+   * From an allowance spent to nothing, the leap carries the whole step, which stays within the
+   * slack past the Ghost's center.
+   */
+  it('takes a leap toward a Ghost drawn behind where the server holds it at contact, from a spent allowance', async () => {
+    const at = { x: GHOST_AT.x, z: GHOST_AT.z - CONTACT };
+    const world = lunger({ x: at.x - 7.5, z: at.z });
+    world.space.handleMove(move(at.x, at.z, 90, 'run'), world.fighter.entityId);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.clock.ms += 100;
+    world.space.handleMove(move(at.x, at.z + 0.65, 0, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([]);
+    expect(positionOf(world.space, world.fighter.entityId)).toEqual({ x: at.x, z: at.z + 0.65 });
+  });
+
+  /** To the landing, back, and to it again: the second Lunge set the leap's meters rather than adding to them, so the third report is charged past them. */
+  it("exempts one leap's meters, not two, from Lunge used twice", async () => {
+    const world = lunger(LUNGE_FROM);
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    world.clock.ms += ABILITIES.lunge.cooldownSeconds.atRank1 * 1000;
+    world.space.handleUseAbility('lunge', world.fighter.entityId);
+    expect(energyOf(world.space, world.fighter.entityId).balanceCurrent).toBe(100 - 2 * ABILITIES.lunge.cost);
+    world.space.handleMove(move(LANDING.x, LANDING.z, 0, 'run'), world.fighter.entityId);
+    world.space.handleMove(move(LUNGE_FROM.x, LUNGE_FROM.z, 180, 'run'), world.fighter.entityId);
+    world.space.handleMove(move(LANDING.x, LANDING.z, 0, 'run'), world.fighter.entityId);
+    expect(await corrections(world.fighter.outbox)).toEqual([LUNGE_FROM]);
   });
 });
 

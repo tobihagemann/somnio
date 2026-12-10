@@ -340,6 +340,8 @@ function refusalLine(used: Ability, refusal: AbilityRefusal): string | undefined
     case 'recipient':
       if (used.aim === 'enemy') return t('Target a nightmare in range');
       return used.aim === 'ally' ? t('Your target has fallen or is out of range') : undefined;
+    case 'wall':
+      return t('A wall is in the way.');
     case 'untaught':
     case 'cooldown':
       return undefined;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { boltFlightSeconds, bundledSoundRegistry, effectSeconds, headingFromVector, headingRadians } from '@somnio/core';
+import { ABILITIES, boltFlightSeconds, bundledSoundRegistry, effectSeconds, headingFromVector, headingRadians } from '@somnio/core';
 import type { CueId } from '@somnio/core';
 import type { Heading, ModelRegistry, People, Point } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
@@ -10,7 +10,19 @@ import { WorldScene } from '@/scene/worldScene';
 import type { ModelAssets } from '@/scene/modelAssets';
 import { rasterizeGround } from '@/scene/groundField';
 import type { GroundRasterizer } from '@/scene/groundRasterizer';
-import { COMBAT_EFFECTS_NAME, CRUMBLE_SECONDS, EFFECT_POOL_SIZES, STRIKE_AT, SUMMON_COLOR, TELEGRAPH_COLOR } from '@/scene/combatEffects';
+import {
+  COMBAT_EFFECTS_NAME,
+  CRUMBLE_SECONDS,
+  EFFECT_POOL_SIZES,
+  LUNGE_CONTACT_GRACE_SECONDS,
+  LUNGE_DEADLINE_SECONDS,
+  LUNGE_MIN_LANDS_IN_SECONDS,
+  LUNGE_SETTLE_SECONDS,
+  LUNGE_VIEWER_DELAY_SECONDS,
+  STRIKE_AT,
+  SUMMON_COLOR,
+  TELEGRAPH_COLOR,
+} from '@/scene/combatEffects';
 import type { CombatSound, MissWord } from '@/scene/combatEffects';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
@@ -20,6 +32,7 @@ import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/loot
 import { offsetDirection } from '@/scene/cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
+import { POSE_CLIPS } from '@/scene/animation';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
@@ -31,6 +44,8 @@ const CLIP_SECONDS = 1;
 const SLICE = 'Melee_1H_Attack_Slice_Horizontal';
 /** Deep Mend's long cast, as long as the pack's, so its push comes later than the channel is long. */
 const LONG_CAST = new THREE.AnimationClip('Ranged_Magic_Spellcasting_Long', 2.5, []);
+/** Lunge's jump chop, as long as the pack's, 32 frames at 24 fps, so its strike falls just after a full leap's arrival. */
+const CHOP = new THREE.AnimationClip('Melee_1H_Attack_Jump_Chop', 32 / 24, []);
 const CLIPS = [
   ...[
     'Idle',
@@ -41,7 +56,6 @@ const CLIPS = [
     'Death_A',
     'Melee_Block',
     'Ranged_Magic_Raise',
-    'Melee_1H_Attack_Jump_Chop',
     'Cheering',
     'Ranged_Magic_Shoot',
     'Ranged_Magic_Spellcasting',
@@ -49,9 +63,12 @@ const CLIPS = [
     'Ranged_Magic_Summon',
   ].map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, [])),
   LONG_CAST,
+  CHOP,
 ];
 /** When a slot-1 swing lands, from the blow. */
 const BLADE_LANDS = CLIP_SECONDS * STRIKE_AT[SLICE]!;
+/** How far into the jump chop its blade strikes. */
+const CHOP_STRIKES = CHOP.duration * STRIKE_AT[CHOP.name]!;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -457,6 +474,9 @@ describe('a blow', () => {
 });
 
 describe('a tab that drew no frame for a while', () => {
+  /** Where a Lunge of the player's at `monster:1` lands, in touch with it. */
+  const LUNGE_IN_TOUCH = { x: 10, z: 10.2 };
+
   /** A scene on a wall clock the test moves; `stall` moves it past the stale time with no frame drawn. */
   function stalling(options: { clipless?: readonly number[] } = {}): { scene: WorldScene; models: THREE.Object3D[]; stall: () => void } {
     const { scene, models, hide } = combatScene(options);
@@ -568,6 +588,8 @@ describe('a tab that drew no frame for a while', () => {
     expect(flinched(play, models[1]!)).toBe(false);
 
     scene.showAbility('self', 'lunge', 'monster:1');
+    scene.updatePosition('self', LUNGE_IN_TOUCH, 0, 0);
+    scene.showOwnLeap({ kind: 'ended', at: LUNGE_IN_TOUCH });
     untilFlinched(scene, play, models[1]!);
     expect(visible(sparks(scene))).not.toEqual([]);
   });
@@ -646,6 +668,8 @@ describe('a tab that drew no frame for a while', () => {
 
       scene.showAbility('self', 'lunge', 'monster:1');
       if (!hidden) {
+        scene.updatePosition('self', LUNGE_IN_TOUCH, 0, 0);
+        scene.showOwnLeap({ kind: 'ended', at: LUNGE_IN_TOUCH });
         untilFlinched(scene, play, models[1]!);
         expect(visible(sparks(scene))).not.toEqual([]);
         continue;
@@ -1096,6 +1120,887 @@ describe('Brace', () => {
     effects(scene).traverse((object) => {
       for (const layer of Object.values(PORTRAIT_LAYERS)) expect(object.layers.isEnabled(layer)).toBe(false);
     });
+  });
+});
+
+describe('Lunge', () => {
+  const play = Object.getOwnPropertyDescriptor(THREE.AnimationAction.prototype, 'play')!.value as (this: THREE.AnimationAction) => THREE.AnimationAction;
+  /** The leap's pace, and how long a whole one takes. */
+  const MPS = ABILITIES.lunge.does.metersPerSecond;
+  const LEAP_SECONDS = ABILITIES.lunge.range / MPS;
+  /** How far a tick moves the scene on, and so how late a tick may see what it waits for. */
+  const TICK = 0.01;
+
+  /**
+   * The caster at (10, 10) and `monster:1` straight north of them `meters` beyond contact, the other
+   * dreamer to the west, placed as the player, the nightmare, and the other dreamer, so `models`
+   * holds them in that order, a frame drawn, and every clip started from here on with the time it
+   * started at.
+   */
+  function leaping(meters: number, options: { caster?: 'self' | 'peer'; clipless?: readonly number[]; clips?: THREE.AnimationClip[] } = {}) {
+    const combat = combatScene(options);
+    const caster = options.caster ?? 'self';
+    place(combat.scene, 'self', caster === 'self' ? { x: 10, z: 10 } : { x: 5, z: 10 });
+    place(combat.scene, 'monster:1', { x: 10, z: 10.6 + meters });
+    place(combat.scene, 'peer', caster === 'peer' ? { x: 10, z: 10 } : { x: 5, z: 10 });
+    combat.scene.tick(0.01);
+    const started: { action: THREE.AnimationAction; time: number; timeScale: number }[] = [];
+    vi.spyOn(THREE.AnimationAction.prototype, 'play').mockImplementation(function (this: THREE.AnimationAction) {
+      started.push({ action: this, time: this.time, timeScale: this.timeScale });
+      return play.call(this);
+    });
+    const chops = (model: THREE.Object3D) => started.filter(({ action }) => action.getRoot() === model && action.getClip().name === CHOP.name);
+    return { ...combat, chops, started };
+  }
+
+  /** The bursts a Lunge's arrival draws: its wide white ring on the ground. */
+  function bursts(scene: WorldScene): THREE.Mesh[] {
+    return visible(rings(scene)).filter((ring) => uniformOf(ring, 'uMax') === 1.8);
+  }
+
+  /** A leap drawn from `from` to `to` at Lunge's pace, setting out `start` seconds in. */
+  function along(from: Point, to: Point, start = 0): (elapsed: number) => Point {
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    return (elapsed) => {
+      const k = length === 0 ? 0 : Math.min(1, (Math.max(0, elapsed - start) * MPS) / length);
+      return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
+    };
+  }
+
+  /**
+   * The player drawn along `path`, as the predictor walks their leap toward `end` and tells the scene
+   * of it: under way on each tick it moves them, and ended once they stand at `end`, on the tick
+   * after they reach it, or `endsAt` seconds in, where `path` puts them then, whatever it does after.
+   */
+  function ownLeap(scene: WorldScene, path: (elapsed: number) => Point, end: Point, endsAt = Infinity): (elapsed: number) => Point {
+    let last = path(0);
+    let ended = false;
+    return (elapsed) => {
+      const at = path(elapsed);
+      if (!ended && (elapsed >= endsAt - 1e-9 || (last.x === end.x && last.z === end.z))) {
+        ended = true;
+        scene.showOwnLeap({ kind: 'ended', at: elapsed >= endsAt - 1e-9 ? path(endsAt) : last });
+      } else if (!ended && (at.x !== last.x || at.z !== last.z)) {
+        scene.showOwnLeap({ kind: 'underWay', left: Math.hypot(end.x - at.x, end.z - at.z) });
+      }
+      last = at;
+      return at;
+    };
+  }
+
+  /**
+   * Ticks a hundredth of a second at a time for up to `seconds`, drawing `id` where `at` puts it
+   * before each tick and calling `each` after it, until a Lunge bursts: when, from the first tick,
+   * and where it burst.
+   */
+  function untilBurst(
+    scene: WorldScene,
+    id: string,
+    seconds: number,
+    at: (elapsed: number) => Point,
+    each?: (elapsed: number) => void,
+  ): { at: number; where: Point } | undefined {
+    for (let tick = 1; tick <= Math.round(seconds / TICK); tick += 1) {
+      scene.updatePosition(id, at(tick * TICK), 0, undefined);
+      scene.tick(TICK);
+      each?.(tick * TICK);
+      const [burst] = bursts(scene);
+      if (burst !== undefined) return { at: tick * TICK, where: { x: burst.position.x, z: burst.position.z } };
+    }
+    return undefined;
+  }
+
+  /**
+   * Ticks `id` along `at` for `seconds`, as `untilBurst` does, calling `each` after each tick, and
+   * answers each burst that showed: when, where, and the caster's chop's time and pace then.
+   */
+  function burstsAlong(
+    scene: WorldScene,
+    id: string,
+    seconds: number,
+    at: (elapsed: number) => Point,
+    chop: () => THREE.AnimationAction | undefined,
+    each?: (elapsed: number) => void,
+  ): { at: number; where: Point; chopTime: number | undefined; rate: number | undefined }[] {
+    const shown: { at: number; where: Point; chopTime: number | undefined; rate: number | undefined }[] = [];
+    let showing = false;
+    for (let tick = 1; tick <= Math.round(seconds / TICK); tick += 1) {
+      scene.updatePosition(id, at(tick * TICK), 0, undefined);
+      scene.tick(TICK);
+      each?.(tick * TICK);
+      const [burst] = bursts(scene);
+      if (burst !== undefined && !showing) {
+        shown.push({ at: tick * TICK, where: { x: burst.position.x, z: burst.position.z }, chopTime: chop()?.time, rate: chop()?.timeScale });
+      }
+      showing = burst !== undefined;
+    }
+    return shown;
+  }
+
+  it("starts the player's chop as far in as puts its strike on the leap's end, with a wind-up from touch, and bursts where it ends", () => {
+    for (const meters of [ABILITIES.lunge.range, 2, 0]) {
+      const { scene, models, chops } = leaping(meters);
+      const landing = { x: 10, z: 10 + meters };
+      const landsIn = Math.max(meters / MPS, LUNGE_MIN_LANDS_IN_SECONDS);
+
+      scene.showAbility('self', 'lunge', 'monster:1');
+      const [chop] = chops(models[0]!);
+      expect(chop?.time).toBeCloseTo(CHOP_STRIKES - landsIn, 6);
+      const burst = untilBurst(scene, 'self', 1.5, ownLeap(scene, along({ x: 10, z: 10 }, landing), landing));
+      expect(burst!.at).toBeGreaterThanOrEqual(landsIn - 1e-9);
+      expect(burst!.at).toBeLessThanOrEqual(landsIn + 2 * TICK);
+      expect(burst?.where.x).toBeCloseTo(landing.x, 6);
+      expect(burst?.where.z).toBeCloseTo(landing.z, 6);
+      // The blade comes down as the leap lands.
+      expect(Math.abs(chop!.action.time - CHOP_STRIKES)).toBeLessThanOrEqual(2 * TICK);
+    }
+  });
+
+  it("paces the player's chop to the meters their leap has left, so a leap held back, as round a body in its way, strikes on its arrival", () => {
+    const { scene, models, chops } = leaping(6);
+    const landing = { x: 10, z: 16 };
+    const rates: number[] = [];
+    let atFirstSchedule = 0;
+
+    // At the leap's pace for 2 m, a quarter of it for 0.2 s, then at its pace again: it arrives 0.15 s past the first schedule.
+    const path = (elapsed: number): Point => ({
+      x: 10,
+      z: 10 + (elapsed < 0.25 ? MPS * elapsed : elapsed < 0.45 ? 2 + (MPS / 4) * (elapsed - 0.25) : Math.min(6, 2.4 + MPS * (elapsed - 0.45))),
+    });
+    const arrives = 0.45 + 3.6 / MPS;
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    const burst = untilBurst(scene, 'self', 1.5, ownLeap(scene, path, landing), (elapsed) => {
+      rates.push(chop!.action.timeScale);
+      if (Math.abs(elapsed - LEAP_SECONDS) < 1e-9) atFirstSchedule = chop!.action.time;
+    });
+    expect(burst!.at).toBeGreaterThanOrEqual(arrives - 1e-9);
+    expect(burst!.at).toBeLessThanOrEqual(arrives + 2 * TICK);
+    expect(atFirstSchedule).toBeLessThan(CHOP_STRIKES - 0.05);
+    expect(Math.abs(chop!.action.time - CHOP_STRIKES)).toBeLessThanOrEqual(2 * TICK);
+    expect(Math.min(...rates)).toBeLessThan(1);
+    expect(Math.max(...rates)).toBeLessThanOrEqual(1 + 1e-6);
+    // Its own pace again once the burst goes off.
+    expect(chop!.action.timeScale).toBe(1);
+  });
+
+  it("strikes no sooner than a full leap arrives, the leap's time within the pack's chop to its strike", () => {
+    expect(LEAP_SECONDS).toBeLessThanOrEqual(CHOP_STRIKES);
+  });
+
+  it('bursts as the leap ends for a body with no chop clip to time it by', () => {
+    const { scene, models, chops } = leaping(2, { clipless: [0] });
+    const landing = { x: 10, z: 12 };
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const burst = untilBurst(scene, 'self', 1.5, ownLeap(scene, along({ x: 10, z: 10 }, landing), landing));
+    expect(chops(models[0]!)).toEqual([]);
+    expect(burst!.at).toBeGreaterThanOrEqual(2 / MPS - 1e-9);
+    expect(burst!.at).toBeLessThanOrEqual(2 / MPS + 2 * TICK);
+  });
+
+  it("bursts the player's leap a body stopped short where it stopped, as its chop strikes at its own pace, not where they walk on to", () => {
+    const { scene, models, chops } = leaping(6);
+    const stopsAt = 2 / MPS;
+    // At the leap's pace for 2 m, then held there by a body, so the predictor ends the leap on the next tick, and walking on east 0.5 s later.
+    const path = (elapsed: number): Point => ({
+      x: 10 + (elapsed > stopsAt + 0.5 ? 3 * (elapsed - stopsAt - 0.5) : 0),
+      z: 10 + MPS * Math.min(elapsed, stopsAt),
+    });
+    const endsAt = stopsAt + TICK;
+    const rates: number[] = [];
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    const shown = burstsAlong(
+      scene,
+      'self',
+      2,
+      ownLeap(scene, path, { x: 10, z: 16 }, endsAt),
+      () => chop!.action,
+      () => rates.push(chop!.action.timeScale),
+    );
+    expect(shown).toHaveLength(1);
+    // Never sped up, so the wind-up the stop left plays out at the chop's own pace, striking as a whole leap would have landed.
+    expect(Math.max(...rates)).toBeLessThanOrEqual(1);
+    expect(shown[0]!.at).toBeGreaterThanOrEqual(endsAt - 1e-9);
+    expect(Math.abs(shown[0]!.at - LEAP_SECONDS)).toBeLessThanOrEqual(2 * TICK);
+    expect(shown[0]!.where.x).toBeCloseTo(10, 6);
+    expect(shown[0]!.where.z).toBeCloseTo(12, 6);
+    expect(shown[0]!.chopTime).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+  });
+
+  it("bursts the player's leap a walk replaced mid-way where the leap ended, its chop at its own pace after, and its trail gone", () => {
+    const { scene, models, chops } = leaping(6);
+    const endsAt = 0.3;
+    // At the leap's pace until the walk replaces it, then walking on east at a run's 3 m a second for good.
+    const path = (elapsed: number): Point => (elapsed <= endsAt ? { x: 10, z: 10 + MPS * elapsed } : { x: 10 + 3 * (elapsed - endsAt), z: 10 + MPS * endsAt });
+    const rates: number[] = [];
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    const shown = burstsAlong(
+      scene,
+      'self',
+      3,
+      ownLeap(scene, path, { x: 10, z: 16 }, endsAt),
+      () => chop!.action,
+      (elapsed) => {
+        if (elapsed >= endsAt) rates.push(chop!.action.timeScale);
+      },
+    );
+    expect(shown).toHaveLength(1);
+    const [burst] = shown;
+    // Neither slowed nor sped up once the leap ended, so it strikes as a whole leap would have landed.
+    expect(Math.abs(burst!.at - LEAP_SECONDS)).toBeLessThanOrEqual(2 * TICK);
+    expect(burst!.chopTime).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+    expect(burst!.where.x).toBeCloseTo(10, 6);
+    expect(burst!.where.z).toBeCloseTo(10 + MPS * endsAt, 6);
+    expect(Math.min(...rates)).toBe(1);
+    expect(Math.max(...rates)).toBe(1);
+    expect(chop!.action.timeScale).toBe(1);
+    expect(visible(trails(scene))).toEqual([]);
+  });
+
+  it("holds the player's chop while a swap's draw holds their leap still, and strikes as the leap lands once it moves them", () => {
+    const { scene, models, chops } = leaping(6);
+    const landing = { x: 10, z: 16 };
+    const setsOut = 0.5;
+    const times: number[] = [];
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    const burst = untilBurst(scene, 'self', 2, ownLeap(scene, along({ x: 10, z: 10 }, landing, setsOut), landing), (elapsed) => {
+      if (elapsed <= setsOut) times.push(chop!.action.time);
+    });
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThan(1e-3);
+    expect(burst!.at).toBeGreaterThanOrEqual(setsOut + LEAP_SECONDS - 1e-9);
+    expect(burst!.at).toBeLessThanOrEqual(setsOut + LEAP_SECONDS + 2 * TICK);
+    expect(burst?.where.z).toBeCloseTo(16, 6);
+    expect(Math.abs(chop!.action.time - CHOP_STRIKES)).toBeLessThanOrEqual(2 * TICK);
+  });
+
+  it('bursts a Lunge from touch where it was used, once its wind-up strikes, though the caster walked off within it', () => {
+    const { scene, models, chops } = leaping(0);
+    // In touch for 0.05 s, then walking off west at a run's 3 m a second.
+    const path = (elapsed: number): Point => ({ x: 10 - 3 * Math.max(0, elapsed - 0.05), z: 10 });
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const shown = burstsAlong(scene, 'self', 1.5, ownLeap(scene, path, { x: 10, z: 10 }), () => chops(models[0]!)[0]?.action);
+    expect(shown).toHaveLength(1);
+    expect(Math.abs(shown[0]!.at - LUNGE_MIN_LANDS_IN_SECONDS)).toBeLessThanOrEqual(1.5 * TICK);
+    expect(shown[0]!.chopTime).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+    expect(shown[0]!.where.x).toBeCloseTo(10, 6);
+    expect(shown[0]!.where.z).toBeCloseTo(10, 6);
+  });
+
+  /** A body with no flinch clip, so the blow's flinch cuts nothing and its hit-pause holds the chop alone. */
+  it("holds the burst for the chop's strike when a hit-pause on the caster holds the chop back", () => {
+    const { scene, models, chops } = leaping(6, { clips: CLIPS.filter(({ name }) => name !== 'Hit_A') });
+    const landing = { x: 10, z: 16 };
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    // The Ghost's swing, the fixture's slice, lands on the caster `BLADE_LANDS` (0.2 s) after its blow, 0.6 s in, as the leap is about to arrive.
+    const burst = untilBurst(scene, 'self', 1.5, ownLeap(scene, along({ x: 10, z: 10 }, landing), landing), (elapsed) => {
+      if (Math.abs(elapsed - 0.4) < 1e-9) scene.showBlow('monster:1', 'self', true);
+    });
+    expect(chops(models[0]!)).toHaveLength(1);
+    expect(burst!.at).toBeGreaterThan(LEAP_SECONDS + 2 * TICK);
+    expect(chop!.action.time).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+  });
+
+  it('drops the burst of a landed leap at the deadline while hit-pauses on the caster keep holding the chop short of its strike', () => {
+    const { scene, models, chops } = leaping(6, { clips: CLIPS.filter(({ name }) => name !== 'Hit_A') });
+    const landing = { x: 10, z: 16 };
+    let landedShort: number | undefined;
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    // A blow every 0.04 s from 0.3 s on, each landing `BLADE_LANDS` (0.2 s) later and holding the caster's clips for about 60 ms.
+    const burst = untilBurst(scene, 'self', LUNGE_DEADLINE_SECONDS + 0.5, ownLeap(scene, along({ x: 10, z: 10 }, landing), landing), (elapsed) => {
+      if (elapsed >= 0.3 && Math.round(elapsed / TICK) % 4 === 0) scene.showBlow('monster:1', 'self', true);
+      if (Math.abs(elapsed - (LEAP_SECONDS + 0.5)) < 1e-9) landedShort = chop!.action.time;
+    });
+    // Landed well before, with only the chop's strike still to come holding the burst back.
+    expect(landedShort).toBeLessThan(CHOP_STRIKES);
+    expect(burst).toBeUndefined();
+    expect(chop!.action.timeScale).toBe(1);
+  });
+
+  it('drops a Lunge of the player whose leap the predictor never tells of at the deadline, its chop held until then', () => {
+    const { scene, models, chops } = leaping(6);
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    expect(untilBurst(scene, 'self', LUNGE_DEADLINE_SECONDS - 2 * TICK, () => ({ x: 10, z: 10 }))).toBeUndefined();
+    expect(chop!.action.timeScale).toBeLessThan(1e-3);
+    expect(untilBurst(scene, 'self', 0.5, () => ({ x: 10, z: 10 }))).toBeUndefined();
+    expect(chop!.action.timeScale).toBe(1);
+  });
+
+  /**
+   * At 20 frames a second, where a frame is longer than the wind-up the chop has left as the drawn
+   * caster stops: paced for the frame before to strike as it would arrive, the chop would pass its
+   * strike in the frame it stops in.
+   */
+  it('holds the strike of a chop paced to a leap not yet ended, however the leap stalls between two frames, until it ends', () => {
+    const FRAME = 0.05;
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // At the leap's pace to 0.16 m short of the landing, where the drawn caster stands until the grace ends the leap there.
+    const stopsAt = { x: 10, z: 15.84 };
+    const leap = along({ x: 10, z: 10 }, stopsAt, LUNGE_VIEWER_DELAY_SECONDS);
+    const ends = LUNGE_VIEWER_DELAY_SECONDS + 5.84 / MPS + LUNGE_CONTACT_GRACE_SECONDS;
+    const times: number[] = [];
+    let burst: { at: number; z: number } | undefined;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    for (let frame = 1; frame <= Math.round((ends + 0.5) / FRAME) && burst === undefined; frame += 1) {
+      const elapsed = frame * FRAME;
+      scene.updatePosition('peer', leap(elapsed), 0, undefined);
+      scene.tick(FRAME);
+      const chop = chops(models[2]!)[0];
+      if (chop !== undefined && elapsed < ends - FRAME) times.push(chop.action.time);
+      const [shown] = bursts(scene);
+      if (shown !== undefined) burst = { at: elapsed, z: shown.position.z };
+    }
+    expect(times.length).toBeGreaterThan(0);
+    expect(Math.max(...times)).toBeLessThan(CHOP_STRIKES);
+    expect(burst!.at).toBeGreaterThanOrEqual(ends - FRAME);
+    expect(burst!.z).toBeCloseTo(stopsAt.z, 6);
+  });
+
+  it('bursts at the landing when the target moves aside as the leap comes', () => {
+    const { scene } = leaping(2);
+    const landing = { x: 10, z: 12 };
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    scene.updatePosition('monster:1', { x: 13, z: 12.6 }, 0, undefined);
+    const burst = untilBurst(scene, 'self', 1.5, ownLeap(scene, along({ x: 10, z: 10 }, landing), landing));
+    expect(Math.abs(burst!.at - 2 / MPS)).toBeLessThanOrEqual(1.5 * TICK);
+    expect(burst?.where.x).toBeCloseTo(10, 6);
+    expect(burst?.where.z).toBeCloseTo(12, 6);
+  });
+
+  it("starts another dreamer's chop once their leap is drawn setting out, timed to the distance drawn left", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    // Drawn 2 m along already as the chop starts, so 4 m are left.
+    scene.updatePosition('peer', { x: 10, z: 12 }, 0, undefined);
+    run(scene, LUNGE_VIEWER_DELAY_SECONDS - TICK);
+    expect(chops(models[2]!)).toEqual([]);
+    run(scene, 2 * TICK);
+    const [chop] = chops(models[2]!);
+    expect(chop?.time).toBeCloseTo(CHOP_STRIKES - 4 / MPS, 6);
+  });
+
+  it("holds another dreamer's chop back for a leap drawn setting out late, through a gap in its reports mid-leap, so it strikes on the drawn arrival", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // Setting out half the settle past the chop's first schedule, and holding still mid-way for less than the grace.
+    const setsOut = LUNGE_VIEWER_DELAY_SECONDS + LEAP_SECONDS + LUNGE_SETTLE_SECONDS / 2;
+    const gap = LUNGE_CONTACT_GRACE_SECONDS * 0.8;
+    const halfway = along({ x: 10, z: 10 }, { x: 10, z: 13 }, setsOut);
+    const resumes = setsOut + LEAP_SECONDS / 2 + gap;
+    const rest = along({ x: 10, z: 13 }, { x: 10, z: 16 }, resumes);
+    const arrives = resumes + LEAP_SECONDS / 2;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const burst = untilBurst(scene, 'peer', arrives + 0.5, (elapsed) => (elapsed < resumes ? halfway(elapsed) : rest(elapsed)));
+    expect(burst!.at).toBeGreaterThanOrEqual(arrives - 0.1 / MPS - TICK);
+    expect(burst!.at).toBeLessThanOrEqual(arrives + TICK);
+    expect(Math.abs(burst!.where.z - 16)).toBeLessThanOrEqual(0.1);
+    const [chop] = chops(models[2]!);
+    expect(Math.abs(chop!.action.time - CHOP_STRIKES)).toBeLessThanOrEqual(2 * TICK);
+  });
+
+  it('drops the burst of another dreamer standing still while their target walks up into contact', () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // The nightmare comes south at 5 m a second into contact, 1.2 s in, and stays there.
+    const chaser = (elapsed: number): Point => ({ x: 10, z: 16.6 - 5 * Math.min(elapsed, 1.2) });
+    const drops = LUNGE_VIEWER_DELAY_SECONDS + LEAP_SECONDS + LUNGE_SETTLE_SECONDS;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(
+      scene,
+      'peer',
+      drops + 1,
+      () => ({ x: 10, z: 10 }),
+      () => chops(models[2]!)[0]?.action,
+      (elapsed) => scene.updatePosition('monster:1', chaser(elapsed), 0, undefined),
+    );
+    expect(shown).toEqual([]);
+    expect(chops(models[2]!)[0]!.action.timeScale).toBe(1);
+  });
+
+  it("holds another dreamer's chop while their drawn leap slides round a body, and strikes as it arrives", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // 2 m north, half a meter east round a body, then straight on to the landing.
+    const first = along({ x: 10, z: 10 }, { x: 10, z: 12 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const aside = LUNGE_VIEWER_DELAY_SECONDS + 2 / MPS;
+    const round = along({ x: 10, z: 12 }, { x: 10.5, z: 12 }, aside);
+    const onward = aside + 0.5 / MPS;
+    const last = along({ x: 10.5, z: 12 }, { x: 10, z: 16 }, onward);
+    const arrives = onward + Math.hypot(0.5, 4) / MPS;
+    const rates: number[] = [];
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const burst = untilBurst(
+      scene,
+      'peer',
+      arrives + 0.5,
+      (elapsed) => (elapsed < aside ? first(elapsed) : elapsed < onward ? round(elapsed) : last(elapsed)),
+      (elapsed) => {
+        const chop = chops(models[2]!)[0];
+        if (chop !== undefined && elapsed > aside + TICK && elapsed < onward) rates.push(chop.action.timeScale);
+      },
+    );
+    expect(rates.length).toBeGreaterThan(0);
+    expect(Math.max(...rates)).toBeLessThan(1e-3);
+    expect(burst!.at).toBeGreaterThanOrEqual(arrives - 0.1 / MPS - TICK);
+    expect(burst!.at).toBeLessThanOrEqual(arrives + TICK);
+    expect(Math.abs(chops(models[2]!)[0]!.action.time - CHOP_STRIKES)).toBeLessThanOrEqual(2 * TICK);
+  });
+
+  it("never plays another dreamer's chop faster than its own pace, from touch to a short leap through a hit-pause", () => {
+    const { scene, models, chops } = leaping(1.5, { caster: 'peer', clips: CLIPS.filter(({ name }) => name !== 'Hit_A') });
+    const rates: number[] = [];
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const burst = untilBurst(scene, 'peer', 2, along({ x: 10, z: 10 }, { x: 10, z: 11.5 }, LUNGE_VIEWER_DELAY_SECONDS), (elapsed) => {
+      if (Math.abs(elapsed - LUNGE_VIEWER_DELAY_SECONDS) < 1e-9) scene.showBlow('monster:1', 'peer', true);
+      const chop = chops(models[2]!)[0];
+      if (chop !== undefined) rates.push(chop.action.timeScale);
+    });
+    // The least wind-up starts the chop a little before the leap would arrive, so pacing it to the leap alone would speed it up.
+    expect(LUNGE_MIN_LANDS_IN_SECONDS).toBeGreaterThan((1.5 - 0.1) / MPS);
+    expect(rates.length).toBeGreaterThan(0);
+    expect(Math.max(...rates)).toBeLessThanOrEqual(1);
+    expect(burst).toBeDefined();
+    expect(chops(models[2]!)[0]!.action.time).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+  });
+
+  it("ends another dreamer's leap a walk replaced, as they walk off, rather than drawing them frozen in the chop", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // A meter of the leap, then a walk east at a run's 3 m a second for good.
+    const turns = LUNGE_VIEWER_DELAY_SECONDS + 1 / MPS;
+    const leap = along({ x: 10, z: 10 }, { x: 10, z: 11 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const path = (elapsed: number): Point => (elapsed < turns ? leap(elapsed) : { x: 10 + 3 * (elapsed - turns), z: 11 });
+    const rates: number[] = [];
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(
+      scene,
+      'peer',
+      2,
+      path,
+      () => chops(models[2]!)[0]?.action,
+      (elapsed) => {
+        const chop = chops(models[2]!)[0];
+        if (chop !== undefined && elapsed > turns + LUNGE_CONTACT_GRACE_SECONDS + 2 * TICK) rates.push(chop.action.timeScale);
+      },
+    );
+    // Held no longer than the grace once the walk turns away, then at its own pace, and one burst as it strikes, where the caster walked to by then.
+    expect(rates.length).toBeGreaterThan(0);
+    expect(Math.min(...rates)).toBe(1);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.chopTime).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+    expect(shown[0]!.where.z).toBeCloseTo(11, 6);
+    expect(shown[0]!.where.x).toBeGreaterThan(10);
+  });
+
+  it('drops the burst of another dreamer whose walk keeps closing on the landing short of it, at the deadline', () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // A meter of the leap, then a walk on north at 1 m a second, still 4 m short of the landing as the deadline comes.
+    const turns = LUNGE_VIEWER_DELAY_SECONDS + 1 / MPS;
+    const leap = along({ x: 10, z: 10 }, { x: 10, z: 11 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const path = (elapsed: number): Point => (elapsed < turns ? leap(elapsed) : { x: 10, z: 11 + (elapsed - turns) });
+    const deadline = LUNGE_VIEWER_DELAY_SECONDS + LUNGE_DEADLINE_SECONDS;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    expect(untilBurst(scene, 'peer', deadline - 2 * TICK, path)).toBeUndefined();
+    const [chop] = chops(models[2]!);
+    // Still slowed to the drawn arrival, short of its strike.
+    expect(chop!.action.timeScale).toBeLessThan(1);
+    expect(chop!.action.time).toBeLessThan(CHOP_STRIKES);
+    expect(untilBurst(scene, 'peer', 0.5, (elapsed) => path(deadline - 2 * TICK + elapsed))).toBeUndefined();
+    expect(chop!.action.timeScale).toBe(1);
+  });
+
+  it("bursts another dreamer's leap that met its target walking up within the delay before the chop, though drawn still from its start", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // The leap meets the nightmare walking up 2 m along, drawn before the chop starts, and both stand there after.
+    const meets = { x: 10, z: 12 };
+    const leap = along({ x: 10, z: 10 }, meets, 0.05);
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(
+      scene,
+      'peer',
+      2,
+      leap,
+      () => chops(models[2]!)[0]?.action,
+      () => scene.updatePosition('monster:1', { x: 10, z: 12.6 }, 0, undefined),
+    );
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.where.z).toBeCloseTo(meets.z, 6);
+    expect(shown[0]!.chopTime).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+  });
+
+  it('holds a chop a flinch cuts short of its strike as it fades out, while its leap has not ended', () => {
+    const { scene, models, chops } = leaping(6);
+    const landing = { x: 10, z: 16 };
+    // The leap stops moving the player 0.65 s in, 0.8 m short of the landing, and the predictor tells nothing more.
+    const path = along({ x: 10, z: 10 }, { x: 10, z: 15.2 });
+    const fading: { time: number; weight: number }[] = [];
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    untilBurst(scene, 'self', 1.2, ownLeap(scene, path, landing), (elapsed) => {
+      // The Ghost's swing, the fixture's slice, lands `BLADE_LANDS` (0.2 s) after its frame, flinching the caster as the leap stops.
+      if (Math.abs(elapsed - 0.45) < 1e-9) scene.showBlow('monster:1', 'self', true);
+      if (elapsed > 0.6) fading.push({ time: chop!.action.time, weight: chop!.action.getEffectiveWeight() });
+    });
+    const drawn = fading.filter(({ weight }) => weight > 0.01);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(Math.max(...drawn.map(({ time }) => time))).toBeLessThan(CHOP_STRIKES);
+  });
+
+  it("bursts another dreamer's leap set out after walking off from the landing during the delay, into its target's contact", () => {
+    const { scene, models, chops } = leaping(0.3, { caster: 'peer' });
+    // Walking 1 m south within the delay, then leaping 0.6 m north into contact with the nightmare, which has walked up to 10.2.
+    const leap = along({ x: 10, z: 9 }, { x: 10, z: 9.6 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const path = (elapsed: number): Point =>
+      elapsed < LUNGE_VIEWER_DELAY_SECONDS ? { x: 10, z: 10 - Math.min(1, elapsed / LUNGE_VIEWER_DELAY_SECONDS) } : leap(elapsed);
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(
+      scene,
+      'peer',
+      2,
+      path,
+      () => chops(models[2]!)[0]?.action,
+      () => scene.updatePosition('monster:1', { x: 10, z: 10.2 }, 0, undefined),
+    );
+    expect(shown).toHaveLength(1);
+    expect(Math.abs(shown[0]!.where.z - 9.6)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("goes on following another dreamer's leap that slides back, pauses a moment, and closes on the landing again", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // To 15.68, 0.6 m back over 0.04 s, still for 0.18 s, then on to the landing, passing 15.68 again only after the grace.
+    const first = along({ x: 10, z: 10 }, { x: 10, z: 15.68 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const reaches = LUNGE_VIEWER_DELAY_SECONDS + 5.68 / MPS;
+    const back = (elapsed: number): Point => ({ x: 10, z: 15.68 - 0.6 * Math.min(1, (elapsed - reaches) / 0.04) });
+    const resumes = reaches + 0.04 + 0.18;
+    const on = along({ x: 10, z: 15.08 }, { x: 10, z: 16 }, resumes);
+    const path = (elapsed: number): Point => (elapsed < reaches ? first(elapsed) : elapsed < resumes ? back(elapsed) : on(elapsed));
+    const arrives = resumes + 0.92 / MPS;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(scene, 'peer', arrives + 1, path, () => chops(models[2]!)[0]?.action);
+    expect(shown).toHaveLength(1);
+    expect(Math.abs(shown[0]!.where.z - 16)).toBeLessThanOrEqual(0.1);
+    expect(shown[0]!.at).toBeGreaterThanOrEqual(arrives - 0.1 / MPS - TICK);
+  });
+
+  it('drops the burst of a leap never drawn setting out, rather than bursting it once it does', () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    const strikes = LUNGE_VIEWER_DELAY_SECONDS + LEAP_SECONDS;
+
+    // Held as it waits for the leap, from the chop's start until the drop, then at its own pace again.
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    expect(untilBurst(scene, 'peer', strikes + LUNGE_SETTLE_SECONDS - 2 * TICK, () => ({ x: 10, z: 10 }))).toBeUndefined();
+    const [chop] = chops(models[2]!);
+    expect(chop!.action.timeScale).toBeLessThan(1e-3);
+    expect(untilBurst(scene, 'peer', 7 * TICK, () => ({ x: 10, z: 10 }))).toBeUndefined();
+    expect(chop!.action.timeScale).toBe(1);
+    expect(untilBurst(scene, 'peer', 1.5, along({ x: 10, z: 10 }, { x: 10, z: 16 }))).toBeUndefined();
+  });
+
+  it("bursts another dreamer's leap stopped short where it holds still, though it came nearer the landing before sliding back", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    // 2 m north, then drawn 0.3 m back, as a correction or a slide round a body draws it, and held still there.
+    const nearest = LUNGE_VIEWER_DELAY_SECONDS + 2 / MPS;
+    const leap = along({ x: 10, z: 10 }, { x: 10, z: 12 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const back = along({ x: 10, z: 12 }, { x: 10, z: 11.7 }, nearest);
+    const path = (elapsed: number): Point => (elapsed < nearest ? leap(elapsed) : back(elapsed));
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(scene, 'peer', 2.5, path, () => chops(models[2]!)[0]?.action);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.where.x).toBeCloseTo(10, 6);
+    expect(shown[0]!.where.z).toBeCloseTo(11.7, 6);
+  });
+
+  it("bursts another dreamer's leap stopped short where it stopped, once held still a moment, not where they walk on to", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    const stops = LUNGE_VIEWER_DELAY_SECONDS + 2 / MPS;
+    const walksOn = stops + 2 * LUNGE_CONTACT_GRACE_SECONDS;
+    const leap = along({ x: 10, z: 10 }, { x: 10, z: 12 }, LUNGE_VIEWER_DELAY_SECONDS);
+    const path = (elapsed: number): Point => (elapsed < walksOn ? leap(elapsed) : { x: 10 + 3 * (elapsed - walksOn), z: 12 });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(scene, 'peer', 2.5, path, () => chops(models[2]!)[0]?.action);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.at).toBeGreaterThanOrEqual(stops + LUNGE_CONTACT_GRACE_SECONDS);
+    expect(shown[0]!.where.x).toBeCloseTo(10, 6);
+    expect(shown[0]!.where.z).toBeCloseTo(12, 6);
+    expect(shown[0]!.chopTime).toBeGreaterThanOrEqual(CHOP_STRIKES - 1e-6);
+  });
+
+  it("bursts another dreamer's Lunge from touch where they stood as its chop started, though they walk off before it strikes", () => {
+    const { scene, models, chops } = leaping(0, { caster: 'peer' });
+    const walksOff = LUNGE_VIEWER_DELAY_SECONDS + 0.05;
+    const path = (elapsed: number): Point => ({ x: 10 - 3 * Math.max(0, elapsed - walksOff), z: 10 });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(scene, 'peer', 1.5, path, () => chops(models[2]!)[0]?.action);
+    expect(shown).toHaveLength(1);
+    expect(Math.abs(shown[0]!.at - (LUNGE_VIEWER_DELAY_SECONDS + LUNGE_MIN_LANDS_IN_SECONDS))).toBeLessThanOrEqual(1.5 * TICK);
+    expect(shown[0]!.where.x).toBeCloseTo(10, 6);
+    expect(shown[0]!.where.z).toBeCloseTo(10, 6);
+  });
+
+  /**
+   * The Ghost's swing lands on the first frame of the player's own Lunge, before the effects first
+   * pace the chop, and its flinch cuts the chop. The chop, held from its start, still stops short of
+   * its strike as it fades out under the flinch, while the leap has not ended.
+   */
+  it('holds a chop a flinch cuts on its first frame short of its strike, before it was first paced', () => {
+    const { scene, models, chops } = leaping(1);
+    const fading: { time: number; weight: number }[] = [];
+
+    scene.showBlow('monster:1', 'self', true);
+    for (let tick = 1; tick < Math.round(BLADE_LANDS / TICK); tick += 1) scene.tick(TICK);
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [chop] = chops(models[0]!);
+    expect(chop).toBeDefined();
+    scene.tick(0.1);
+    for (let tick = 1; tick <= 24; tick += 1) {
+      scene.tick(0.025);
+      fading.push({ time: chop!.action.time, weight: chop!.action.getEffectiveWeight() });
+    }
+    const drawn = fading.filter(({ weight }) => weight > 0.01);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(Math.max(...drawn.map(({ time }) => time))).toBeLessThan(CHOP_STRIKES);
+  });
+
+  /**
+   * This client does not draw the nightmare another dreamer's Lunge is aimed at, so the landing it
+   * finds is the caster's own point, which says nothing of touch. The chop plays, and no burst goes
+   * off at the takeoff while the caster is drawn leaping away from it.
+   */
+  it("bursts nothing at the takeoff of another dreamer's Lunge at a nightmare this client does not draw", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    scene.removeEntity('monster:1');
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const burst = untilBurst(scene, 'peer', LUNGE_DEADLINE_SECONDS, along({ x: 10, z: 10 }, { x: 10, z: 16 }, 0.1));
+    expect(chops(models[2]!)).toHaveLength(1);
+    expect(burst).toBeUndefined();
+  });
+
+  /**
+   * This client does not draw the nightmare another dreamer's Lunge is aimed at, and draws the caster
+   * setting out only after the chop's delay. It knows no landing, so the chop strikes at its own pace
+   * and nothing bursts, neither at the takeoff nor where the leap is drawn ending.
+   */
+  it("plays another dreamer's chop at its own pace and bursts nothing when this client draws neither the target nor the leap yet", () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+    scene.removeEntity('monster:1');
+    let struckAt: number | undefined;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const burst = untilBurst(scene, 'peer', LUNGE_DEADLINE_SECONDS, along({ x: 10, z: 10 }, { x: 10, z: 16 }, 0.75), (elapsed) => {
+      const chop = chops(models[2]!)[0];
+      if (struckAt === undefined && chop !== undefined && chop.action.time >= CHOP_STRIKES - 1e-6) struckAt = elapsed;
+    });
+    expect(chops(models[2]!)).toHaveLength(1);
+    expect(burst).toBeUndefined();
+    expect(struckAt).toBeDefined();
+    expect(Math.abs(struckAt! - (LUNGE_VIEWER_DELAY_SECONDS + LUNGE_MIN_LANDS_IN_SECONDS))).toBeLessThanOrEqual(1.5 * TICK);
+  });
+
+  /**
+   * At a frame rate low enough that the effects' clock runs well behind the server's, another
+   * dreamer's second Lunge, from touch, comes while their first, held back and cut by a flinch, is
+   * still under way. The second chop strikes and bursts at its own pace, and the first's hold does
+   * not carry over to it.
+   */
+  it("bursts another dreamer's Lunge from touch that comes while their earlier Lunge is still held back", () => {
+    const { scene, models, chops } = leaping(3, { caster: 'peer' });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    for (let tick = 1; tick <= 50; tick += 1) {
+      scene.tick(TICK);
+      if (tick === 45) scene.showBlow('monster:1', 'peer', true);
+    }
+    expect(chops(models[2]!)).toHaveLength(1);
+    for (let tick = 1; tick <= 40; tick += 1) scene.tick(TICK);
+    scene.updatePosition('monster:1', { x: 10, z: 10.6 }, 0, undefined);
+    scene.tick(TICK);
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const burst = untilBurst(scene, 'peer', 1.5, () => ({ x: 10, z: 10 }));
+    expect(chops(models[2]!)).toHaveLength(2);
+    expect(burst).toBeDefined();
+    expect(Math.abs(burst!.at - (LUNGE_VIEWER_DELAY_SECONDS + LUNGE_MIN_LANDS_IN_SECONDS))).toBeLessThanOrEqual(1.5 * TICK);
+  });
+
+  it("bursts another dreamer's Lunge from touch where it was used, at its own pace, though they walk off within the delay", () => {
+    const { scene, models, chops } = leaping(0, { caster: 'peer' });
+    const path = (elapsed: number): Point => ({ x: 10 - 3 * Math.max(0, elapsed - 0.1), z: 10 });
+    const rates: number[] = [];
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    const shown = burstsAlong(
+      scene,
+      'peer',
+      1.5,
+      path,
+      () => chops(models[2]!)[0]?.action,
+      () => {
+        const chop = chops(models[2]!)[0];
+        if (chop !== undefined) rates.push(chop.action.timeScale);
+      },
+    );
+    expect(rates.length).toBeGreaterThan(0);
+    expect(Math.min(...rates)).toBe(1);
+    expect(shown).toHaveLength(1);
+    expect(Math.abs(shown[0]!.at - (LUNGE_VIEWER_DELAY_SECONDS + LUNGE_MIN_LANDS_IN_SECONDS))).toBeLessThanOrEqual(1.5 * TICK);
+    expect(shown[0]!.where.x).toBeCloseTo(10, 6);
+    expect(shown[0]!.where.z).toBeCloseTo(10, 6);
+  });
+
+  it("bursts another dreamer's leap at the landing taken as it was used, when its target is gone before the chop starts", () => {
+    const { scene, models, chops } = leaping(2, { caster: 'peer' });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    scene.removeEntity('monster:1');
+    const burst = untilBurst(scene, 'peer', 1.5, along({ x: 10, z: 10 }, { x: 10, z: 12 }, LUNGE_VIEWER_DELAY_SECONDS));
+    expect(chops(models[2]!)).toHaveLength(1);
+    expect(burst?.where.x).toBeCloseTo(10, 6);
+    expect(Math.abs(burst!.where.z - 12)).toBeLessThanOrEqual(0.1);
+  });
+
+  it('plays no chop for a dreamer who left view and came back before it would start', () => {
+    const { scene, models, chops } = leaping(6, { caster: 'peer' });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    run(scene, 0.1);
+    scene.removeEntity('peer');
+    place(scene, 'peer', { x: 10, z: 10 });
+    run(scene, 1);
+    expect(models.flatMap((model) => chops(model))).toEqual([]);
+  });
+
+  it('plays no chop for a dreamer who sat down before it would start, so it never cuts their pose', () => {
+    const { down, idle, standUp } = POSE_CLIPS.sitting;
+    const sitting = [down!, idle, standUp!].map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, []));
+    const { scene, models, chops, started } = leaping(0, { caster: 'peer', clips: [...CLIPS, ...sitting] });
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    run(scene, 0.1);
+    scene.updatePosture('peer', { pose: 'sitting', facing: 0 });
+    run(scene, 1.5);
+    expect(chops(models[2]!)).toEqual([]);
+    const peerClips = started.filter(({ action }) => action.getRoot() === models[2]).map(({ action }) => action.getClip().name);
+    expect(peerClips.at(-1)).toBe(POSE_CLIPS.sitting.idle);
+    expect(scene.drawnPosed('peer')).toBe(true);
+  });
+
+  it.each([
+    { when: 'a moment apart', between: 0.15 },
+    { when: 'within one tick', between: 0 },
+  ])(
+    'plays no chop and no burst for a dreamer who sat down and stood up again $when before it would start, as their own client cut it at the pose',
+    ({ between }) => {
+      const { down, idle, standUp } = POSE_CLIPS.sitting;
+      const sitting = [down!, idle, standUp!].map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, []));
+      const { scene, models, chops } = leaping(0, { caster: 'peer', clips: [...CLIPS, ...sitting] });
+      let burst = false;
+
+      scene.showAbility('peer', 'lunge', 'monster:1');
+      run(scene, 0.1);
+      scene.updatePosture('peer', { pose: 'sitting', facing: 0 });
+      run(scene, between);
+      scene.updatePosture('peer', undefined);
+      for (let tick = 0; tick < 150; tick += 1) {
+        scene.tick(TICK);
+        burst ||= bursts(scene).length > 0;
+      }
+      expect(chops(models[2]!)).toEqual([]);
+      expect(burst).toBe(false);
+    },
+  );
+
+  it("plays another dreamer's chop when a dreamer other than its caster sits down within the wait", () => {
+    const { down, idle, standUp } = POSE_CLIPS.sitting;
+    const sitting = [down!, idle, standUp!].map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, []));
+    const { scene, models, chops } = leaping(0, { caster: 'peer', clips: [...CLIPS, ...sitting] });
+    let burst = false;
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    run(scene, 0.1);
+    scene.updatePosture('self', { pose: 'sitting', facing: 0 });
+    for (let tick = 0; tick < 150; tick += 1) {
+      scene.tick(TICK);
+      burst ||= bursts(scene).length > 0;
+    }
+    expect(chops(models[2]!)).toHaveLength(1);
+    expect(burst).toBe(true);
+  });
+
+  it("plays another dreamer's chop when only their hands change, drawn for the Lunge before its frame or put away within the wait", () => {
+    const { scene, models, chops } = leaping(0, { caster: 'peer' });
+    let burst = false;
+
+    scene.updatePosture('peer', { sheathed: true });
+    run(scene, 0.5);
+    scene.updatePosture('peer', undefined);
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    run(scene, 0.1);
+    scene.updatePosture('peer', { sheathed: true });
+    for (let tick = 0; tick < 150; tick += 1) {
+      scene.tick(TICK);
+      burst ||= bursts(scene).length > 0;
+    }
+    expect(chops(models[2]!)).toHaveLength(1);
+    expect(burst).toBe(true);
+  });
+
+  it('starts the next chop at its own pace after one held back was cut, whether the cut one is still drawn or let go', () => {
+    const { scene, models, chops } = leaping(6);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+
+    // Never told of a leap under way, so the chop is held, until a blow's flinch cuts it.
+    scene.showAbility('self', 'lunge', 'monster:1');
+    scene.showBlow('monster:1', 'self', true);
+    untilFlinched(scene, play, models[0]!);
+    const [cut] = chops(models[0]!);
+    expect(cut!.action.timeScale).toBeLessThan(1);
+
+    // Again as the cut chop still falls, then once it is let go.
+    scene.showAbility('self', 'lunge', 'monster:1');
+    run(scene, 2);
+    scene.showAbility('self', 'lunge', 'monster:1');
+    const [, copy, again] = chops(models[0]!);
+    expect(copy?.action).not.toBe(cut!.action);
+    expect(copy?.timeScale).toBe(1);
+    expect(again?.action).toBe(cut!.action);
+    expect(again?.timeScale).toBe(1);
+  });
+
+  it('sets a held-back chop back to its own pace as a stall drops its lunge', () => {
+    const { scene, models, chops, hide } = leaping(6);
+
+    scene.showAbility('self', 'lunge', 'monster:1');
+    run(scene, 0.3);
+    const [chop] = chops(models[0]!);
+    expect(chop!.action.timeScale).toBeLessThan(1);
+    hide(2000);
+    scene.tick(TICK);
+    expect(chop!.action.timeScale).toBe(1);
   });
 });
 
@@ -3065,10 +3970,28 @@ describe('the sounds of combat', () => {
     const { scene, ear } = fighting();
     scene.showAbility('self', 'ward', 'peer');
     scene.showAbility('peer', 'lunge', 'monster:1');
+    const ward = { kind: 'ability', entityId: 'self', abilityId: 'ward', landsIn: CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']! };
+    expect(heardOf(ear, 'ability').map(({ event }) => event)).toEqual([ward]);
+    // Another dreamer's Lunge sounds as its chop starts, once this client draws the leap setting out.
+    run(scene, LUNGE_VIEWER_DELAY_SECONDS + 0.01);
     expect(heardOf(ear, 'ability').map(({ event }) => event)).toEqual([
-      { kind: 'ability', entityId: 'self', abilityId: 'ward', landsIn: CLIP_SECONDS * STRIKE_AT['Ranged_Magic_Shoot']! },
+      ward,
       { kind: 'ability', entityId: 'peer', abilityId: 'lunge', landsIn: 0, fromStart: true },
     ]);
+  });
+
+  it("sounds no Lunge of another dreamer's whose chop a short hide came between, and sounds the next", () => {
+    const { scene, hide, ear } = fighting();
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    scene.silenceSoundInFlight();
+    hide(100);
+    run(scene, 0.5);
+    expect(heardOf(ear, 'ability')).toEqual([]);
+
+    scene.showAbility('peer', 'lunge', 'monster:1');
+    run(scene, 0.5);
+    expect(heardOf(ear, 'ability').map(({ event }) => event.abilityId)).toEqual(['lunge']);
   });
 
   it('keeps one Deep Mend cast through the channel told again, stops it as the channel breaks or lands, and sounds the landing on the dreamer', () => {

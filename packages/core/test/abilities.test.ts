@@ -13,6 +13,7 @@ import {
   abilityTeaching,
   areaRecipients,
   isAbilityId,
+  leapEnd,
 } from '../src/abilities.ts';
 import type { Ability, AbilityBody, AbilityId, AbilityState } from '../src/abilities.ts';
 import { engageAction, handAllows } from '../src/combat.ts';
@@ -20,6 +21,7 @@ import type { EngageTarget } from '../src/combat.ts';
 import { effect, scaled } from '../src/effects.ts';
 import { BASE_ITEMS } from '../src/items.ts';
 import type { BaseItemId } from '../src/items.ts';
+import type { Point } from '../src/geometry.ts';
 import { TEACHING_IDS, teaching } from '../src/lucidity.ts';
 import { NO_SET_BONUSES } from '../src/sets.ts';
 import type { SetBonuses } from '../src/sets.ts';
@@ -78,9 +80,9 @@ describe('the table', () => {
         cost: 12,
         cooldownSeconds: { atRank1: 10, perRank: -2 },
         aim: 'enemy',
-        range: 3,
+        range: 6,
         hand: 'mainHand',
-        does: { kind: 'leap', metersPerSecond: 6 },
+        does: { kind: 'leap', metersPerSecond: 8 },
       },
       rally: {
         pool: 'balance',
@@ -289,6 +291,8 @@ describe('abilityAllowed', () => {
     readyAt: { lunge: 10 },
     channeling: false,
     dragging: false,
+    leapsFrom: caster,
+    clearLine: () => true,
   };
   const inReach = ghost(1);
 
@@ -334,5 +338,61 @@ describe('abilityAllowed', () => {
 
   it("is held back only by the ability's own cooldown, not another's", () => {
     expect(abilityAllowed({ ...ready, energy: { balanceCurrent: 100, spiritCurrent: 0 }, readyAt: { lunge: 99 } }, 'brace', undefined)).toBe(caster);
+  });
+
+  it('leaps at a nightmare up to 6 m beyond contact, and no further', () => {
+    const contact = caster.radius + ghost(0).radius;
+    expect(abilityAllowed(ready, 'lunge', ghost(contact + 6))).toEqual(ghost(contact + 6));
+    expect(abilityRefusal(ready, 'lunge', ghost(contact + 6.1))).toBe('recipient');
+  });
+
+  it('refuses a leap whose landing a wall cuts off, and no other ability', () => {
+    const walled = { ...ready, clearLine: () => false };
+    expect(abilityRefusal(walled, 'lunge', inReach)).toBe('wall');
+    const everything = { ...ready, ranks: ranks(Object.fromEntries(TEACHING_IDS.map((id) => [id, 1]))), energy: { balanceCurrent: 100, spiritCurrent: 100 } };
+    const allowedElsewhere = ABILITY_IDS.filter((id) => id !== 'lunge').flatMap((id) =>
+      [holding(common('cudgel'), common('moonstone')), holding(common('cudgel'), common('wand'))].flatMap((hands) =>
+        [inReach, dreamer(1)].map((target) => {
+          const open = abilityRefusal({ ...everything, hands }, id, target);
+          expect(abilityRefusal({ ...everything, hands, clearLine: () => false }, id, target), id).toBe(open);
+          return open === undefined;
+        }),
+      ),
+    );
+    expect(allowedElsewhere.filter(Boolean).length).toBeGreaterThan(ABILITY_IDS.length);
+  });
+
+  it("judges a seated caster's leap from their seat's exit, the recipient and the range from where they sit", () => {
+    const exit = { x: 0, z: -0.6 };
+    const insideSeat = (point: Point): boolean => Math.abs(point.x) < 0.25 && Math.abs(point.z) < 0.25;
+    const asked: [Point, Point][] = [];
+    const seated = (wallAt: number | undefined): AbilityState<Named> => ({
+      ...ready,
+      leapsFrom: exit,
+      clearLine: (from, to) => {
+        asked.push([from, to]);
+        return !insideSeat(from) && (wallAt === undefined || (from.x - wallAt) * (to.x - wallAt) > 0);
+      },
+    });
+    const target = ghost(4);
+    expect(abilityAllowed(seated(undefined), 'lunge', target)).toBe(target);
+    expect(asked).toEqual([[exit, leapEnd({ ...caster, ...exit }, target, ABILITIES.lunge.range)]]);
+    expect(abilityRefusal(seated(2), 'lunge', target)).toBe('wall');
+    expect(abilityRefusal({ ...ready, clearLine: seated(undefined).clearLine }, 'lunge', target)).toBe('wall');
+  });
+});
+
+describe('leapEnd', () => {
+  const at = (x: number, z: number): AbilityBody => ({ kind: 'dreamer', fallen: false, x, z, radius: 0.3 });
+
+  it('lands in contact with the target, at most the meters along the line between their centers', () => {
+    expect(leapEnd(at(0, 0), at(0, 5), 6)).toEqual({ x: 0, z: 4.4 });
+    expect(leapEnd(at(0, 0), at(0, 0.6), 6)).toEqual({ x: 0, z: 0 });
+    expect(leapEnd(at(0, 0), at(0, 0.4), 6)).toEqual({ x: 0, z: 0 });
+    expect(leapEnd(at(0, 0), at(30, 0), 6)).toEqual({ x: 6, z: 0 });
+  });
+
+  it("stays on the caster's own point where the two centers meet", () => {
+    expect(leapEnd(at(2, 3), at(2, 3), 6)).toEqual({ x: 2, z: 3 });
   });
 });

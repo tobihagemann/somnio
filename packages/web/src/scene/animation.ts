@@ -113,6 +113,14 @@ export const DRAW_CLIP = 'Draw';
 export const SHEATHE_BONES: readonly string[] = ['spine', 'chest', 'head', 'upperarml', 'upperarmr', 'lowerarml', 'lowerarmr', 'handl', 'handr'];
 
 /**
+ * The bones a one-shot plays on over moving legs. The wrists and hand slots join `SHEATHE_BONES`
+ * because a swing, a throw, or a wave turns them, though `SHEATHE_CLIP` holds them still. They carry
+ * what the hands hold, so left to the legs' clip they would draw the walk's wrists at the end of the
+ * one-shot's arms.
+ */
+export const TORSO_BONES: readonly string[] = [...SHEATHE_BONES, 'wristl', 'wristr', 'handslotl', 'handslotr'];
+
+/**
  * Seconds into `SHEATHE_CLIP` at which the main hand's grip reaches the left belt, the blade down
  * along the left thigh and the off hand's shield or focus lowered to the side: where the hand models
  * go. Frame 8 of the clip's 17 at 24 fps (`SHEATHE_CONTACT_FRAME` in

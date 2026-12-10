@@ -13,6 +13,7 @@ import {
   isStripClear,
   npcBodies,
   resolveMove,
+  straightLegClear,
   walkSurfaceLedges,
 } from '../src/collision.ts';
 import type { Body, SpaceCollision } from '../src/collision.ts';
@@ -621,6 +622,40 @@ describe('gaps narrower than the body', () => {
 
   it('accepts the same long move through an opening the body fits', () => {
     expect(isLegalMove(gapped(0.7), { x: 8, z: 10 }, { x: 11, z: 10 }, RADIUS, [])).toBe(true);
+  });
+});
+
+describe('a straight leg at the full radius', () => {
+  /** Grazes, short of contact by half the path tolerance, what a move's samples at the radius less that tolerance pass. */
+  const graze = RADIUS - SOMNIO_CONSTANTS.pathTolerance / 2;
+
+  it('refuses a line straight through a wall, as a move is refused', () => {
+    const collision = field([], [blocker('wall', 9, 0, 1, 20)]);
+    expect(isLegalMove(collision, { x: 8, z: 10 }, { x: 11, z: 10 }, RADIUS, [])).toBe(false);
+    expect(straightLegClear(collision, { x: 8, z: 10 }, { x: 11, z: 10 }, [])).toBe(false);
+  });
+
+  it('refuses a line grazing a corner that a move passes', () => {
+    const collision = field([], [blocker('block', 9, 10, 1, 1)]);
+    const off = graze / Math.SQRT2;
+    const nearest = { x: 9 - off, z: 10 - off };
+    const from = { x: nearest.x - 2 / Math.SQRT2, z: nearest.z + 2 / Math.SQRT2 };
+    const to = { x: nearest.x + 2 / Math.SQRT2, z: nearest.z - 2 / Math.SQRT2 };
+    expect(isLegalMove(collision, from, to, RADIUS, [])).toBe(true);
+    expect(straightLegClear(collision, from, to, [])).toBe(false);
+  });
+
+  it('refuses a line passing an NPC within the path tolerance of contact, which a move passes', () => {
+    const collision = field();
+    const npc = { x: 10, z: 10, radius: SOMNIO_CONSTANTS.npcRadius };
+    const from = { x: 8, z: 10 - RADIUS - npc.radius + SOMNIO_CONSTANTS.pathTolerance / 2 };
+    const to = { x: 12, z: from.z };
+    expect(isLegalMove(collision, from, to, RADIUS, [npc])).toBe(true);
+    expect(straightLegClear(collision, from, to, [npc])).toBe(false);
+  });
+
+  it('passes a line along open ground', () => {
+    expect(straightLegClear(field(), { x: 5, z: 5 }, { x: 11, z: 5 }, [])).toBe(true);
   });
 });
 

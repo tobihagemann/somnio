@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { drivenOff } from '@/client/clientWorld';
 import { REMOTE_INTERPOLATION_SECONDS } from '@/client/remoteInterpolation';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
-import type { AbilityShown, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
+import type { AbilityShown, OwnLeap, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
 import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
 import { HEARING_SILENT_METERS } from '@/audio/hearing';
 import type { VoiceHandle } from '@/audio/soundEngine';
@@ -121,6 +121,7 @@ import {
   SHEATHE_CLIP,
   SHEATHE_CONTACT_SECONDS,
   SWAP_DRAW,
+  TORSO_BONES,
   movementPose,
   resolveClipName,
   resolveOneShotClipName,
@@ -189,6 +190,7 @@ import { guardDirectLights } from './lightGuard';
 import { smoothShadowEdges } from './shadowEdges';
 import { BAKED_OUTFIT, WARDROBE_STEP_MS, WardrobeMaterial, WardrobeTextures, bakeOutfit, isPrepared, preparePiece } from './wardrobe';
 import type { PreparedPiece } from './wardrobe';
+import { entry } from './weakEntry';
 
 /**
  * Per-entity render state the scene mutates each frame.
@@ -266,8 +268,18 @@ interface EntityRenderState {
    */
   pose: AnimationPose | undefined;
   condition: Condition;
-  /** A clip playing once over the looping pose; `held` keeps its last frame until the entity stands again. */
-  oneShot: { action: THREE.AnimationAction; held: boolean } | undefined;
+  /**
+   * A clip playing once over the looping pose. `held` keeps its last frame until the entity stands
+   * again. `action` is the action that plays it now: on the body's own layer,
+   * or on the torso layer while `torso`, over legs that keep the movement pose (`tick`).
+   */
+  oneShot: { action: THREE.AnimationAction; held: boolean; kind: OneShot; torso: boolean } | undefined;
+  /**
+   * The action of a Lunge's chop, from its start until the effects release it (`paceLunge`). It is
+   * kept while a cut fades it out under another one-shot, so even a chop cut before it was first
+   * paced never passes its strike before the leap ends (`holdLungeStrike`).
+   */
+  pacedChop?: THREE.AnimationAction | undefined;
   /** When the fall of a body that lies fallen starts, on the scene's clock, while it waits for the blow that felled it to land. */
   fallsAt: number | undefined;
   /** What a dreamer wears and holds, and the models hung on the hands' bones for what they hold. */
@@ -822,6 +834,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly entityStates = new Map<string, EntityRenderState>();
   /** By each model's `SHEATHE_CLIP` and `DRAW_CLIP`, the clip cut to the upper body that plays it (`upperBodyLayer`), made once per model, since every body of a model shares its clips. */
   private readonly upperBodyLayers = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
+  /** By each model's one-shot clip, the clip cut to the torso that plays it over moving legs (`torsoLayer`), or `undefined` for a clip without one, made once per model. */
+  private readonly torsoLayers = new WeakMap<THREE.AnimationClip, THREE.AnimationClip | undefined>();
   /** Every image a dressed body draws, a layer each, kept for the scene's life. */
   private readonly wardrobeTextures = new WardrobeTextures();
   /** The one material every dressed body draws with, never disposed. */
@@ -976,6 +990,14 @@ export class WorldScene implements WorldRenderSurface {
         playOneShot: (entityId, oneShot, landsIn) => {
           const state = this.entityStates.get(entityId);
           return state === undefined ? undefined : this.playOneShot(state, oneShot, landsIn);
+        },
+        lungeStrikeIn: (entityId) => {
+          const state = this.entityStates.get(entityId);
+          return state === undefined ? undefined : this.lungeStrikeIn(state);
+        },
+        paceLunge: (entityId, strikesIn) => {
+          const state = this.entityStates.get(entityId);
+          if (state !== undefined) this.paceLunge(state, strikesIn);
         },
         endOneShot: (entityId) => {
           const state = this.entityStates.get(entityId);
@@ -1779,7 +1801,8 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * A change of pose or seat takes the body into it or out of it (`takePose`), a change of the hands
    * alone puts them away or draws them again (`sheatheHands`), and a change of a sitter's turn alone
-   * eases the body round from where it is drawn facing (`turnBody`).
+   * eases the body round from where it is drawn facing (`turnBody`). A change of pose or seat also
+   * tells the effects, whose chop still waiting for the body is then too old to play (`reposed`).
    */
   updatePosture(entityId: string, posture: Posture | undefined): void {
     const state = this.entityStates.get(entityId);
@@ -1796,6 +1819,7 @@ export class WorldScene implements WorldRenderSurface {
       this.turnBody(state, BODY_TURN_SECONDS);
       return;
     }
+    this.effects.reposed(entityId);
     this.takePose(state, posture);
   }
 
@@ -1931,6 +1955,10 @@ export class WorldScene implements WorldRenderSurface {
 
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void {
     this.effects.ability(entityId, abilityId, targetId, shown);
+  }
+
+  showOwnLeap(leap: OwnLeap): void {
+    this.effects.ownLeap(leap);
   }
 
   showEffects(entityId: string, effects: readonly { effectId: EffectId; seconds?: number }[]): void {
@@ -2803,13 +2831,20 @@ export class WorldScene implements WorldRenderSurface {
       }
 
       const direction = state.travelHeading === undefined ? 'forward' : relativeDirection(state.travelHeading, state.facing);
-      if (!posed && move !== 'drawing' && !this.oneShotIsPlaying(state))
-        this.applyPose(isMoving && move === undefined ? movementPose(state.kind, state.gait, direction) : 'idle', state);
+      if (!posed && move !== 'drawing') {
+        // First, so a one-shot that has run out ends before the legs are chosen.
+        const playing = this.oneShotIsPlaying(state);
+        const legs = isMoving && move === undefined;
+        if (playing) this.carryOneShot(state, legs);
+        // Read after the hand-over, which leaves the legs to the movement pose while the torso plays the one-shot.
+        if (!playing || state.oneShot?.torso === true) this.applyPose(legs ? movementPose(state.kind, state.gait, direction) : 'idle', state);
+      }
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
       if (!this.effects.frozen(id)) {
         const action = state.action;
         const from = action?.time ?? 0;
         this.unturnHead(state);
+        this.holdLungeStrike(state, dt);
         if (state.mixer !== undefined) stepClips(state.mixer, state.clips, dt);
         this.turnHead(state, dt);
         if (footstepEar !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, footstepEar);
@@ -2887,8 +2922,11 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Plays a one-shot over the looping pose, and answers the clip played. A model that carries none
-   * of its clips keeps its pose, and nothing interrupts a held fall. A one-shot cuts a wave's or a
-   * cheer's sequence and a sheathe or a draw under way (`cutSheathing`). It also ends a pose drawn,
+   * of its clips keeps its pose, and nothing interrupts a held fall. It plays over the whole body and
+   * fades out a one-shot on the torso layer. The next tick hands it to the torso layer where the body
+   * moves on its legs (`tick`), and nothing draws it whole before then, since the weights reach the
+   * bones only in `stepClips`, after that hand-over. A one-shot cuts a wave's or a cheer's sequence
+   * and a sheathe or a draw under way (`cutSheathing`). It also ends a pose drawn,
    * its way up included. The pose's shift eases away over `POSE_CUT_SECONDS`. A fall takes the body
    * from where it is along its own clip, as it comes down (`FALL_TRAVEL`), to where a fallen body
    * lies (`postureShiftTarget`): the node back to the position the fall laid the dreamer at, and the
@@ -2901,12 +2939,56 @@ export class WorldScene implements WorldRenderSurface {
     this.cutSheathing(state);
     const clip = next.getClip();
     const playing = this.fadeTo(state, next, CLIP_TRANSITION_DURATION, landsIn === undefined ? 0 : Math.max(0, strikeDelay(clip) - landsIn));
+    // Held from its start, so a flinch that cuts it before the effects first pace it still leaves it short of its strike.
+    if (oneShot === 'lunge') state.pacedChop = playing;
+    blendTo(state.clips, 'torso', undefined, CLIP_TRANSITION_DURATION);
     const fall = oneShot === 'fallen';
     if (state.posing !== undefined)
       this.setPosing(state, undefined, fall ? clip.duration : POSE_CUT_SECONDS, fall ? FALL_TRAVEL : WHOLE_CLIP, fall ? playing : undefined);
     else if (fall) this.easeShift(state, this.postureShiftNow(state), clip.duration, FALL_TRAVEL, playing);
-    state.oneShot = { action: playing, held: fall };
+    state.oneShot = { action: playing, held: fall, kind: oneShot, torso: false };
     return clip;
+  }
+
+  /** The seconds the Lunge the body plays has left to its strike at its own pace, or `undefined` where it plays none. */
+  private lungeStrikeIn(state: EntityRenderState): number | undefined {
+    const oneShot = state.oneShot;
+    return oneShot?.kind === 'lunge' ? strikeLeft(oneShot.action) : undefined;
+  }
+
+  /**
+   * Paces the Lunge the body plays so its chop strikes `strikesIn` seconds from now, held where that
+   * is `Infinity`, and never faster than its own pace. `undefined` releases it to its own pace, a
+   * chop cut meanwhile included. Until then no step takes it past its strike (`holdLungeStrike`). A
+   * held chop keeps `HELD_LUNGE_PACE`, since three counts an
+   * action at no pace as no longer running, which would end the one-shot (`oneShotIsPlaying`). Lunge
+   * always plays whole (`carryOneShot`), so its action is the body's own layer's. A later Lunge's
+   * chop takes the hold over as it starts (`playOneShot`), and the start of its clip sets the pace
+   * back (`blendTo`), so it inherits neither.
+   */
+  private paceLunge(state: EntityRenderState, strikesIn: number | undefined): void {
+    if (strikesIn === undefined && state.pacedChop !== undefined) {
+      state.pacedChop.timeScale = 1;
+      state.pacedChop = undefined;
+    }
+    const left = this.lungeStrikeIn(state);
+    if (left === undefined) return;
+    const action = state.oneShot!.action;
+    action.timeScale = strikesIn === undefined || left === 0 || strikesIn <= 0 ? 1 : Math.min(1, Math.max(left / strikesIn, HELD_LUNGE_PACE));
+  }
+
+  /**
+   * Keeps a chop still paced to its leap, one a flinch cut and fading out included, from crossing its
+   * strike in the step about to run, whatever pace the effects set on the last frame. The drawn
+   * caster may stand still between reports and the predicted one may slide along a wall, so that
+   * pace can overshoot. So the strike never comes before the leap ends. Released (`paceLunge`), the chop
+   * plays on at its own pace to its strike.
+   */
+  private holdLungeStrike(state: EntityRenderState, dt: number): void {
+    const action = state.pacedChop;
+    if (action === undefined || dt <= 0) return;
+    const left = strikeLeft(action);
+    action.timeScale = Math.max(HELD_LUNGE_PACE, Math.min(action.timeScale, (left - LUNGE_STRIKE_MARGIN_SECONDS) / dt));
   }
 
   /**
@@ -2944,6 +3026,7 @@ export class WorldScene implements WorldRenderSurface {
     strafe.setLoop(THREE.LoopRepeat, Infinity);
     // After the fade, which starts a clip not drawn at its own pace.
     this.fadeTo(state, strafe).timeScale = SWAP_DRAW.strafeSpeed;
+    blendTo(state.clips, 'torso', undefined, CLIP_TRANSITION_DURATION);
     state.oneShot = undefined;
   }
 
@@ -2957,19 +3040,35 @@ export class WorldScene implements WorldRenderSurface {
     if (fall === undefined) return;
     this.cutTo(state, fall);
     fall.time = fall.getClip().duration;
-    state.oneShot = { action: fall, held: true };
+    state.oneShot = { action: fall, held: true, kind: 'fallen', torso: false };
     state.postureShift = { from: this.postureShiftTarget(state), startsAt: this.sceneClock, seconds: 0, window: WHOLE_CLIP };
   }
 
-  /** The action that plays a one-shot once and holds its last frame, or `undefined` for a model that carries none of its clips. */
-  private oneShotAction(state: EntityRenderState, oneShot: OneShot): THREE.AnimationAction | undefined {
+  /**
+   * The action that plays a one-shot once and holds its last frame, from its clip as `cut` takes it,
+   * or `undefined` for a model that carries none of its clips or a clip `cut` takes nothing of.
+   */
+  private oneShotAction(
+    state: EntityRenderState,
+    oneShot: OneShot,
+    cut: (clip: THREE.AnimationClip) => THREE.AnimationClip | undefined = (clip) => clip,
+  ): THREE.AnimationAction | undefined {
     if (state.mixer === undefined) return undefined;
     const clip = this.bodyClip(state, (names) => resolveOneShotClipName(oneShot, names));
-    if (clip === undefined) return undefined;
-    const action = state.mixer.clipAction(clip);
+    const played = clip === undefined ? undefined : cut(clip);
+    if (played === undefined) return undefined;
+    const action = state.mixer.clipAction(played);
     action.setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
     return action;
+  }
+
+  /**
+   * The action that plays a one-shot once over the torso alone (`torsoLayer`) and holds its last frame,
+   * or `undefined` for a model that carries none of its clips or whose clip lacks the hips' or the spine's turn.
+   */
+  private torsoAction(state: EntityRenderState, oneShot: OneShot): THREE.AnimationAction | undefined {
+    return this.oneShotAction(state, oneShot, (clip) => entry(this.torsoLayers, clip, () => torsoLayer(clip)));
   }
 
   /**
@@ -3005,7 +3104,11 @@ export class WorldScene implements WorldRenderSurface {
     state.pose = undefined;
   }
 
-  /** Whether a one-shot still owns the entity's animation. One that has run out hands back to the looping pose. */
+  /**
+   * Whether a one-shot still owns the entity's animation, on whichever layer `state.oneShot.action`
+   * plays it, the body's own or the torso's. One that has run out is ended here, handing back to the
+   * looping pose (`endOneShot`).
+   */
   private oneShotIsPlaying(state: EntityRenderState): boolean {
     if (state.oneShot === undefined) return false;
     if (state.oneShot.held || state.oneShot.action.isRunning()) return true;
@@ -3013,9 +3116,37 @@ export class WorldScene implements WorldRenderSurface {
     return false;
   }
 
-  /** Lets the looping pose back in: the next tick fades it in from the one-shot's last frame, since the one-shot's clip rising left no pose named (`fadeTo`). */
+  /**
+   * Lets the looping pose back in. On the body's own layer the next tick fades it in from the
+   * one-shot's last frame, since the one-shot's clip rising left no pose named (`fadeTo`). On the
+   * torso layer the legs play it already, and the torso layer fades out over the upper body.
+   */
   private endOneShot(state: EntityRenderState): void {
+    if (state.oneShot?.torso === true) blendTo(state.clips, 'torso', undefined, CLIP_TRANSITION_DURATION);
     state.oneShot = undefined;
+  }
+
+  /**
+   * Hands the one-shot playing to the torso layer as the body moves on its `legs`, which then play
+   * the movement pose under it, and back to the whole body as it stops, each over
+   * `CLIP_TRANSITION_DURATION` at the clip's time, so the upper body plays on without a jump. The
+   * fall and Lunge's jump chop stay whole, as does a clip without the hips' or the spine's turn
+   * (`torsoAction`). It follows the action each hand-over answers, which may be a copy.
+   */
+  private carryOneShot(state: EntityRenderState, legs: boolean): void {
+    const oneShot = state.oneShot;
+    if (oneShot === undefined || oneShot.held || oneShot.kind === 'lunge' || oneShot.torso === legs) return;
+    const time = oneShot.action.time;
+    if (legs) {
+      const torso = this.torsoAction(state, oneShot.kind);
+      if (torso === undefined) return;
+      state.oneShot = { ...oneShot, action: blendTo(state.clips, 'torso', torso, CLIP_TRANSITION_DURATION, time), torso: true };
+      return;
+    }
+    const whole = this.oneShotAction(state, oneShot.kind);
+    if (whole === undefined) return;
+    state.oneShot = { ...oneShot, action: this.fadeTo(state, whole, CLIP_TRANSITION_DURATION, time), torso: false };
+    blendTo(state.clips, 'torso', undefined, CLIP_TRANSITION_DURATION);
   }
 
   private applyPose(pose: AnimationPose, state: EntityRenderState, fadeSeconds = CLIP_TRANSITION_DURATION): void {
@@ -3043,9 +3174,10 @@ export class WorldScene implements WorldRenderSurface {
    * The shift rides the way down or up along the hips' travel (`POSE_TRAVEL`, `setPosing`).
    *
    * A fallen body takes no pose, and one that fell while posed holds the pose until its fall takes it
-   * from there. A pose taken cuts a wave's or a cheer's sequence and a sheathe or a draw under way. A
-   * pose that lies the other way up from a clip the body draws is never blended with it: the body
-   * stands up first and takes the new pose from standing (`overturn`).
+   * from there. A pose taken cuts a one-shot (one on the torso layer fades out over the pose's own
+   * fade), a wave's or a cheer's sequence, and a sheathe or a draw under way. A pose that lies the
+   * other way up from a clip the body draws is never blended with it: the body stands up first and
+   * takes the new pose from standing (`overturn`).
    */
   private takePose(state: EntityRenderState, posture: Posture | undefined): void {
     const posing = state.posing;
@@ -3080,6 +3212,7 @@ export class WorldScene implements WorldRenderSurface {
     const next = down ?? idle;
     const fade = posing === undefined ? CLIP_TRANSITION_DURATION : POSE_CHANGE_SECONDS;
     const rising = this.fadeTo(state, next, fade);
+    blendTo(state.clips, 'torso', undefined, fade);
     state.oneShot = undefined;
     const sitting = this.sittingOf(pose, posture);
     if (down === undefined) this.setPosing(state, { ...sitting, phase: 'idle', action: rising }, fade, WHOLE_CLIP);
@@ -3587,12 +3720,7 @@ export class WorldScene implements WorldRenderSurface {
     if (state.mixer === undefined) return undefined;
     const clip = this.bodyClip(state, () => clipName);
     if (clip === undefined) return undefined;
-    let layer = this.upperBodyLayers.get(clip);
-    if (layer === undefined) {
-      layer = upperBodyLayer(clip);
-      this.upperBodyLayers.set(clip, layer);
-    }
-    const action = state.mixer.clipAction(layer);
+    const action = state.mixer.clipAction(entry(this.upperBodyLayers, clip, () => upperBodyLayer(clip)));
     action.setLoop(THREE.LoopOnce, 1);
     return action;
   }
@@ -5275,23 +5403,39 @@ interface Fade {
  */
 interface ClipLayer {
   /**
-   * Whether the layer adds to the clips under it, as the upper-body layers do, so its actions may
-   * weigh less than whole together; the body's own clips stand in for its rest pose and weigh
-   * exactly whole.
+   * How the layer's clips reach the bones. `'whole'`, the body's own: its clips stand in for its rest
+   * pose and weigh exactly whole together. `'additive'`: its clips add to those under it, as the hands'
+   * do, so its actions may weigh less than whole together. `'over'`: its clips are normal ones cut to
+   * the upper bones, and outweigh the body's own on every bone they carry by as much as the layer
+   * weighs, its share `f` of that bone, leaving every other bone to the body (`stepClips`). That holds
+   * only while the body's own clips key every property an `'over'` clip carries, as every clip of the
+   * pack does. Its actions weigh at most whole together, as an additive layer's do.
    */
-  readonly additive: boolean;
+  readonly kind: 'whole' | 'additive' | 'over';
   rising: Fade | undefined;
   falling: Fade[];
 }
 
-/** The layers of a body's clips: its own, and the upper-body layers `SHEATHE_CLIP` and `DRAW_CLIP` play on. */
+/**
+ * The layers of a body's clips: its own, the torso layer a one-shot plays on over moving legs, and the
+ * upper-body layer `SHEATHE_CLIP` and `DRAW_CLIP` play on.
+ */
 interface BodyClips {
   readonly body: ClipLayer;
+  readonly torso: ClipLayer;
   readonly hands: ClipLayer;
 }
 
 function bodyClipLayers(): BodyClips {
-  return { body: { additive: false, rising: undefined, falling: [] }, hands: { additive: true, rising: undefined, falling: [] } };
+  return {
+    body: { kind: 'whole', rising: undefined, falling: [] },
+    torso: { kind: 'over', rising: undefined, falling: [] },
+    hands: { kind: 'additive', rising: undefined, falling: [] },
+  };
+}
+
+function layersOf(clips: BodyClips): ClipLayer[] {
+  return [clips.body, clips.torso, clips.hands];
 }
 
 /**
@@ -5307,10 +5451,11 @@ function bodyClipLayers(): BodyClips {
  * - `next` rises from the weight it is drawn at, nothing where it was drawn nowhere. On the body's own
  *   layer it weighs exactly what the falling ones leave free, so the layer weighs whole at every
  *   frame, as three draws a body whose clips weigh less partly in its rest pose, and is whole once the
- *   last falls. On an upper-body layer, which adds to the clips under it, it rises evenly to whole over
- *   `seconds`, held under what the falling ones leave free, since its pose is its weight times how far
- *   its frame lies from its first, and one drawn nowhere and started mid-clip would jump by the weight
- *   it took up at once.
+ *   last falls. On an upper-body layer, the hands' or the torso's, it rises evenly to whole over
+ *   `seconds`, held under what the falling ones leave free. The hands' clips add to those under them,
+ *   so their pose is their weight times how far their frame lies from their first, and the torso's
+ *   take their weight's share of the bones they carry from the body's (`stepClips`), so either, drawn
+ *   nowhere and started mid-clip, would jump by the weight it took up at once.
  * - No action drawn moves in time. `next` starts at `time` where given, as a one-shot starts over and a
  *   hands clip takes over from the other; a clip still drawn is never set back for it, but plays on as
  *   it falls, and a copy of it drawn nowhere starts at `time` and rises (`undrawnCopy`). Without a time,
@@ -5318,6 +5463,12 @@ function bodyClipLayers(): BodyClips {
  *   from there, and starts from its beginning while it weighs nothing.
  * - No bone is written here, so a body a hit-pause holds keeps its pose through any number of changes
  *   until the pause ends, and since the layer runs on its mixer's clock, its fades hold with it.
+ * - A one-shot handed between the body's own layer and the torso layer (`WorldScene.carryOneShot`)
+ *   fades on both together over `CLIP_TRANSITION_DURATION`, so the movement pose's own upper body
+ *   shows through by `r·(1−r)` of it, `r` the share the clip has risen to on the layer taking it: at
+ *   most a quarter at mid-fade, and none at either end. Fading one after the other would avoid that dip
+ *   but over-turn the spine by the clip's hip turn while the body's own layer still holds the clip's
+ *   hips, which looks worse.
  *
  * Answers the action that rises, `next` or its copy. An action that has fallen to nothing is let go
  * once the body's clips settle (`settleClips`).
@@ -5359,12 +5510,43 @@ function blendTo(
  * Weighs each layer of a body's clips as it stands once its mixer has moved on by `seconds`, then
  * moves the mixer on, which draws them. The one place the scene's weights reach the actions, so a
  * body a hit-pause holds, whose mixer does not move, has nothing of a change drawn until it does.
+ *
+ * Every layer is written as it weighs but an `'over'` one, whose action of weight `w` is written as
+ * `w / max(1 − f, OVER_WEIGHT_FLOOR)`, `f` the layer's whole weight. three blends a bone's normal
+ * clips as a mean by their weights, and the body's own weigh exactly whole on every property they key,
+ * so on a bone the `'over'` clips carry they weigh `f / (1 − f)` against the body's 1, which is the
+ * share `f` of it, and every other bone is the body's alone. That is exact with one body action and
+ * one `'over'` action drawn. With more drawn, three's successive turns make the result depend on the
+ * actions' order, as it does for two whole one-shots crossfading on the body's own layer. Measured on
+ * random turns, the gap stays under 2° while the legs' pose crossfades and under 36° while two torso
+ * clips do. It stays continuous, since the actions keep their order until the clips settle (`settleClips`).
  */
 function stepClips(mixer: THREE.AnimationMixer, clips: BodyClips, seconds: number): void {
   const at = mixer.time + seconds * mixer.timeScale;
-  for (const [action, weight] of settleClips(clips, at)) action.setEffectiveWeight(weight);
+  const weights = settleClips(clips, at);
+  for (const layer of layersOf(clips)) {
+    const fades = layer.rising === undefined ? layer.falling : [...layer.falling, layer.rising];
+    const weightOf = (fade: Fade): number => weights.get(fade.action) ?? 0;
+    const share = fades.reduce((sum, fade) => sum + weightOf(fade), 0);
+    const scale = layer.kind === 'over' ? 1 / Math.max(1 - share, OVER_WEIGHT_FLOOR) : 1;
+    for (const fade of fades) fade.action.setEffectiveWeight(weightOf(fade) * scale);
+  }
   mixer.update(seconds);
 }
+
+/** The least share the body's own clips are written to leave an `'over'` layer that weighs whole, so its weights stay finite. */
+const OVER_WEIGHT_FLOOR = 1e-6;
+
+/** The pace a held Lunge plays at: still to the eye, yet running to three's mixer. */
+const HELD_LUNGE_PACE = 1e-6;
+
+/** The seconds a one-shot's action has left to its strike at its own pace, none once past it. */
+function strikeLeft(action: THREE.AnimationAction): number {
+  return Math.max(0, strikeDelay(action.getClip()) - action.time);
+}
+
+/** How far short of its strike a chop paced to a leap not yet ended stops (`holdLungeStrike`). */
+const LUNGE_STRIKE_MARGIN_SECONDS = 1e-3;
 
 /**
  * Answers what every action of a body's clips weighs at `at`, and lets go of those that weigh nothing
@@ -5377,7 +5559,7 @@ function stepClips(mixer: THREE.AnimationMixer, clips: BodyClips, seconds: numbe
  * again before it makes another copy.
  */
 function settleClips(clips: BodyClips, at: number): Map<THREE.AnimationAction, number> {
-  const layers = [clips.body, clips.hands];
+  const layers = layersOf(clips);
   const weights = new Map(layers.flatMap((layer) => [...layerWeights(layer, at)]));
   for (const layer of layers) {
     const rising = layer.rising;
@@ -5412,12 +5594,12 @@ function layerWeights(layer: ClipLayer, at: number): Map<THREE.AnimationAction, 
 
 /**
  * What the action rising in a layer weighs at `at`, given what the falling ones leave `free`: on the
- * body's own layer all of it, and on an upper-body layer as far as it has risen evenly from where it
- * began, held under that; nothing once three no longer plays it.
+ * body's own layer all of it, and on an upper-body layer, additive or over the body, as far as it has
+ * risen evenly from where it began, held under that; nothing once three no longer plays it.
  */
 function risingWeight(layer: ClipLayer, rising: Fade, at: number, free: number): number {
   if (!plays(rising.action)) return 0;
-  if (!layer.additive) return free;
+  if (layer.kind === 'whole') return free;
   return Math.min(rising.from + (1 - rising.from) * fadeShare(rising, at), free);
 }
 
@@ -5491,11 +5673,7 @@ const clipCopies = new WeakMap<THREE.AnimationClip, THREE.AnimationClip[]>();
 function undrawnCopy(action: THREE.AnimationAction, drawn: (action: THREE.AnimationAction) => boolean): THREE.AnimationAction {
   const mixer = action.getMixer();
   const clip = action.getClip();
-  let copies = clipCopies.get(clip);
-  if (copies === undefined) {
-    copies = [];
-    clipCopies.set(clip, copies);
-  }
+  const copies = entry(clipCopies, clip, () => []);
   let copy: THREE.AnimationAction | undefined;
   for (const each of copies) {
     const existing = mixer.existingAction(each);
@@ -5570,15 +5748,50 @@ function layerHidesHands(layer: THREE.AnimationAction): boolean {
  * takes the clip's own pose.
  */
 function upperBodyLayer(clip: THREE.AnimationClip): THREE.AnimationClip {
-  const tracks = clip.tracks.filter((track) => SHEATHE_BONES.includes(THREE.PropertyBinding.parseTrackName(track.name).nodeName));
   // Made additive in place, so on copies of the body's own tracks.
-  return THREE.AnimationUtils.makeClipAdditive(
-    new THREE.AnimationClip(
-      clip.name,
-      clip.duration,
-      tracks.map((track) => track.clone()),
-    ),
-  );
+  return THREE.AnimationUtils.makeClipAdditive(new THREE.AnimationClip(clip.name, clip.duration, tracksOn(clip, SHEATHE_BONES)));
+}
+
+/**
+ * A one-shot's clip cut to the bones it plays on over moving legs (`TORSO_BONES`), with the turn its
+ * hips take from their first frame carried onto the spine, so the torso turns as far as it does standing
+ * while the hips keep the legs' own: each spine key is `first⁻¹ · hips(t) · spine(t)`, keyed at every
+ * time either track is. It keeps the clip's name and duration, so `STRIKE_AT` reads it alike, and plays
+ * in normal mode, outweighing the body's own clips on those bones. `undefined` for a clip without the
+ * hips' or the spine's turn, which plays whole.
+ */
+function torsoLayer(clip: THREE.AnimationClip): THREE.AnimationClip | undefined {
+  const hips = boneTurn(clip, 'hips');
+  const spine = boneTurn(clip, 'spine');
+  if (hips === undefined || spine === undefined) return undefined;
+  const times = [...new Set([...hips.times, ...spine.times])].sort((a, b) => a - b);
+  const hipsAt = new THREE.QuaternionLinearInterpolant(hips.times, hips.values, 4, new Float32Array(4));
+  const spineAt = new THREE.QuaternionLinearInterpolant(spine.times, spine.values, 4, new Float32Array(4));
+  const firstInverse = new THREE.Quaternion().fromArray(hips.values).invert();
+  const turn = new THREE.Quaternion();
+  const own = new THREE.Quaternion();
+  const values = new Float32Array(times.length * 4);
+  times.forEach((time, index) => {
+    turn.fromArray(hipsAt.evaluate(time)).premultiply(firstInverse);
+    turn.multiply(own.fromArray(spineAt.evaluate(time))).normalize();
+    turn.toArray(values, index * 4);
+  });
+  const tracks = tracksOn(clip, TORSO_BONES).filter((track) => track.name !== spine.name);
+  tracks.push(new THREE.QuaternionKeyframeTrack(spine.name, times, values));
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+
+/** Copies of the tracks of `clip` that move one of `bones`. */
+function tracksOn(clip: THREE.AnimationClip, bones: readonly string[]): THREE.KeyframeTrack[] {
+  return clip.tracks.filter((track) => bones.includes(THREE.PropertyBinding.parseTrackName(track.name).nodeName)).map((track) => track.clone());
+}
+
+/** The track that turns `bone` in `clip`, if it has one. */
+function boneTurn(clip: THREE.AnimationClip, bone: string): THREE.KeyframeTrack | undefined {
+  return clip.tracks.find((track) => {
+    const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(track.name);
+    return nodeName === bone && propertyName === 'quaternion';
+  });
 }
 
 /** Each bone of `skeleton` as it skins a vertex now, relative to `node`: the bone's world matrix times its inverse bind, over the node's. */

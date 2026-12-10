@@ -10,6 +10,7 @@
  * separate calls, so a caller can spread them over frames.
  */
 import * as THREE from 'three';
+import { entry } from './weakEntry';
 
 /**
  * How many base-color images the texture array holds: one per key (`keyOf`) across the four bodies
@@ -351,13 +352,4 @@ function jointMap(skeleton: THREE.Skeleton, body: THREE.Skeleton): number[] | un
 /** The joint's name in the glTF file, which the loader keeps beside the sanitized, de-duplicated node name. */
 function jointName(bone: THREE.Bone): string {
   return (bone.userData['name'] as string | undefined) ?? bone.name;
-}
-
-function entry<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => NoInfer<V>): V {
-  let value = map.get(key);
-  if (value === undefined) {
-    value = make();
-    map.set(key, value);
-  }
-  return value;
 }
