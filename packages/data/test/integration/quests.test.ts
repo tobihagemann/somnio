@@ -67,7 +67,7 @@ describe('quest repository', () => {
   it('saves and reloads the quests held with their progress and those turned in, each in the order stored', async () => {
     const character = await newCharacter();
     await checkpoint(character, HELD);
-    expect(await quests.load(character.id)).toEqual(HELD);
+    expect(await quests.load(character.id)).toEqual({ quests: HELD, retired: 0 });
   });
 
   it('saves and reloads a bounty held with the definition it was taken by, and every bounty turned in, whatever its day', async () => {
@@ -78,7 +78,7 @@ describe('quest repository', () => {
       done: [bountyIdOf(yesterday), 'fighter-trial', bountyIdOf(TODAYS)],
     };
     await checkpoint(character, log);
-    expect(await quests.load(character.id)).toEqual(log);
+    expect(await quests.load(character.id)).toEqual({ quests: log, retired: 0 });
   });
 
   it('replaces the quests with each checkpoint, an empty one included', async () => {
@@ -86,9 +86,27 @@ describe('quest repository', () => {
     await checkpoint(character, HELD);
     const later: QuestLog = { active: [{ questId: 'drawing-back-task', progress: [60] }], done: ['healer-trial'] };
     await checkpoint(character, later);
-    expect(await quests.load(character.id)).toEqual(later);
+    expect(await quests.load(character.id)).toEqual({ quests: later, retired: 0 });
     await checkpoint(character, NO_QUESTS);
-    expect(await quests.load(character.id)).toEqual(NO_QUESTS);
+    expect(await quests.load(character.id)).toEqual({ quests: NO_QUESTS, retired: 0 });
+  });
+
+  it('retires a sound bounty held of a kind this build no longer knows, keeping the rest in their order, and replaces the log with one written alone', async () => {
+    const character = await newCharacter();
+    const dragon = { ...TODAYS, monsterKind: 'dragon' } as unknown as Bounty;
+    const log: QuestLog = {
+      active: [
+        { questId: 'mystic-trial', progress: [1, 0, 1] },
+        { questId: bountyIdOf(dragon), progress: [3], definition: dragon },
+        { questId: bountyIdOf(BOUNTY), progress: [2], definition: BOUNTY },
+      ],
+      done: ['fighter-trial'],
+    };
+    await checkpoint(character, log);
+    const kept: QuestLog = { active: [log.active[0]!, log.active[2]!], done: ['fighter-trial'] };
+    expect(await quests.load(character.id)).toEqual({ quests: kept, retired: 1 });
+    await quests.replace(character.id, kept);
+    expect(await quests.load(character.id)).toEqual({ quests: kept, retired: 0 });
   });
 
   it.each([
@@ -132,6 +150,19 @@ describe('quest repository', () => {
   ])('throws on %s', async (_label, corrupt) => {
     const character = await newCharacter();
     await checkpoint(character, { active: [{ questId: bountyIdOf(BOUNTY), progress: [1], definition: BOUNTY }], done: [] });
+    await sql`${corrupt} WHERE character_id = ${character.id}`.execute(harness.db);
+    await expect(quests.load(character.id)).rejects.toThrow(RepositoryDecodingError);
+  });
+
+  it.each([
+    ['progress for more objectives than a bounty has', sql`UPDATE character_quests SET progress = '[1, 0]'`],
+    ['progress below nothing', sql`UPDATE character_quests SET progress = '[-1]'`],
+    ['a definition that is not the one its id names', sql`UPDATE character_quests SET definition = jsonb_set(definition, '{land}', '"NorthWood"')`],
+    ['a definition that is no bounty', sql`UPDATE character_quests SET definition = jsonb_set(definition, '{count}', '0')`],
+  ])('throws on a bounty held of a kind this build no longer knows with %s, rather than retiring it', async (_label, corrupt) => {
+    const character = await newCharacter();
+    const dragon = { ...TODAYS, monsterKind: 'dragon' } as unknown as Bounty;
+    await checkpoint(character, { active: [{ questId: bountyIdOf(dragon), progress: [1], definition: dragon }], done: [] });
     await sql`${corrupt} WHERE character_id = ${character.id}`.execute(harness.db);
     await expect(quests.load(character.id)).rejects.toThrow(RepositoryDecodingError);
   });

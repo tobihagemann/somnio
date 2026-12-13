@@ -8,8 +8,9 @@ import type { Point } from '../../src/geometry.ts';
 import { seededSequence } from '../../src/hash.ts';
 import { objectModel } from '../../src/modelRegistry.ts';
 import type { ModelRegistry } from '../../src/modelRegistry.ts';
-import { sectorPointInSpace, sectorRect, spawnArea } from '../../src/sector.ts';
-import type { Sector } from '../../src/sector.ts';
+import { monsterKind } from '../../src/monsterKinds.ts';
+import { sectorPointInSpace, sectorRect, spawnArea, spawnRouteLegs } from '../../src/sector.ts';
+import type { MonsterSpawn, Sector } from '../../src/sector.ts';
 import { OUTDOOR_SPACE_ID, resolveDoor } from '../../src/world.ts';
 import { CORRIDOR, DOOR_PATH, LINKS, OPENINGS, PLAZA, ROADS, SPLASH_KEEP_OUTS, STREETS } from './rules.ts';
 import type { Circle, KeepOut, LandRules, Road } from './rules.ts';
@@ -29,6 +30,8 @@ import type { Circle, KeepOut, LandRules, Road } from './rules.ts';
 const GENERATED = 'gen-';
 /** How far past a keep-out's edge the dressing thins, from none at the edge to full at the band's far side. */
 const THIN_BAND = 3;
+/** The share of the draws kept whose crown reaches over a monster spawn's area, so its nightmares rest and wander among thinner dressing. */
+const SPAWN_AREA_KEPT = 0.35;
 /** How far a placement keeps from a door's doorway and arrival point, the spawn, and an NPC. */
 const DOORWAY_CLEARANCE = 2;
 /** The dressed window the density targets count per. */
@@ -343,8 +346,10 @@ function wornMarks(sector: Sector, rules: LandRules): GroundMark[] {
 /**
  * Clusters of trees with bushes at their rims, then loose bushes and rocks, each drawn at a random
  * spot and yaw and kept only where nothing blocks its trunk and its crown keeps clear of every road
- * as painted, clearing, doorway, splash path, and monster spawn area. Within `THIN_BAND` of a
- * keep-out, a draw is kept with a chance that grows with how far its crown stands from it.
+ * as painted, clearing, doorway, splash path, and leg of a monster spawn's route, each leg as wide
+ * as its kind's body. Within `THIN_BAND` of a keep-out, a draw is kept with a chance that grows with
+ * how far its crown stands from it. A draw whose crown reaches over a monster spawn's area is kept
+ * only by the chance `SPAWN_AREA_KEPT`.
  */
 function dress(sector: Sector, rules: LandRules, outdoor: readonly Sector[], keepOuts: readonly KeepOut[], placed: Circle[], registry: ModelRegistry): void {
   const random = seededSequence(rules.seed);
@@ -359,12 +364,13 @@ function dress(sector: Sector, rules: LandRules, outdoor: readonly Sector[], kee
     ...each.npcs.map((npc) => sectorPointInSpace(each, npc)),
   ]);
   const spawnAreas = outdoor.flatMap((each) => each.monsterSpawns.map((spawn) => spawnArea(each, spawn)));
+  const legs = outdoor.flatMap((each) => each.monsterSpawns.flatMap((spawn) => routeLegs(each, spawn)));
   const open = (point: Point, reach: number): boolean =>
     rectContains(rect, point) &&
     !rules.clearings.some((clearing) => distance(point, clearing) < clearing.radius + reach) &&
     !keepOuts.some((keepOut) => distance(point, nearestOnLine(keepOut.points, point)) < keepOut.radius + reach) &&
-    !doorways.some((doorway) => distance(point, doorway) < DOORWAY_CLEARANCE + reach) &&
-    !spawnAreas.some((area) => rectContains(area, point, reach));
+    !legs.some((leg) => distance(point, nearestOnLine(leg.points, point)) < leg.radius + reach) &&
+    !doorways.some((doorway) => distance(point, doorway) < DOORWAY_CLEARANCE + reach);
 
   const counter = new Map<string, number>();
   const tryPlace = (models: readonly string[], point: Point, spacing: number): boolean => {
@@ -386,9 +392,17 @@ function dress(sector: Sector, rules: LandRules, outdoor: readonly Sector[], kee
     if (margin >= 0 && margin < THIN_BAND && random() * THIN_BAND > margin) return false;
     if (!open(point, crown) || !isClear(collision, point, reach + 0.05) || placed.some((other) => distance(point, other) < Math.max(spacing, other.radius)))
       return false;
+    if (spawnAreas.some((area) => rectContains(area, point, crown)) && random() >= SPAWN_AREA_KEPT) return false;
     const count = (counter.get(modelId) ?? 0) + 1;
     counter.set(modelId, count);
-    const placement: Placement = { id: `${GENERATED}${modelId}-${count}`, modelId, x: round(point.x - rect.x), z: round(point.z - rect.z), yaw, elevation: 0 };
+    const placement: Placement = {
+      id: `${GENERATED}${modelId}-${count}`,
+      modelId,
+      x: round(point.x - rect.x),
+      z: round(point.z - rect.z),
+      yaw,
+      elevation: 0,
+    };
     sector.placements.push(placement);
     placed.push({ ...point, radius: spacing });
     return true;
@@ -421,6 +435,12 @@ function dress(sector: Sector, rules: LandRules, outdoor: readonly Sector[], kee
     const point = { x: rect.x + random() * rect.width, z: rect.z + random() * rect.depth };
     tryPlace(random() < 0.5 ? rules.bushes : rules.rocks, point, PROP_SPACING);
   }
+}
+
+/** Each leg of the spawn's route, its last point back to its first included, as a line its kind's body walks. */
+function routeLegs(sector: Sector, spawn: MonsterSpawn): KeepOut[] {
+  const radius = monsterKind(spawn.kind).radius;
+  return spawnRouteLegs(sector, spawn).map((points) => ({ points, radius }));
 }
 
 /** The share of the sector open to dressing, from a fixed sample. */

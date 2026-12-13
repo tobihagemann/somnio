@@ -8,6 +8,8 @@ import {
   WorldError,
   buildWorld,
   fixtureCarrierId,
+  isQuestId,
+  neededQuests,
   npcEntityId,
   parseModelRegistry,
   quest,
@@ -106,11 +108,14 @@ export function ruleSectorIssues(sectors: ReadonlyMap<string, Sector>): string[]
     ]),
   );
   for (const questId of QUEST_IDS) {
-    const { giver, turnIn, objectives } = quest(questId);
+    const { giver, turnIn, needs, objectives } = quest(questId);
     const named = new Set([giver, turnIn, ...objectives.flatMap((objective) => (objective.kind === 'visit' ? [objective.carrier] : []))]);
     for (const carrier of named) {
       if (!carriers.has(carrier)) issues.push(`the ${questId} quest names carrier ${carrier}, which is not loaded`);
     }
+    // The quest table is read from JSON, so a quest it needs is an id no type checked.
+    const needed: string[] = needs === undefined ? [] : neededQuests(needs);
+    for (const named of needed.filter((candidate) => !isQuestId(candidate))) issues.push(`the ${questId} quest needs quest ${named}, which does not exist`);
     for (const objective of objectives) {
       if (objective.kind === 'driveOff' && objective.sector !== undefined && !sectors.has(objective.sector)) {
         issues.push(`the ${questId} quest names sector ${objective.sector}, which is not loaded`);

@@ -141,12 +141,14 @@ describe('runtime validation the erased types cannot do', () => {
   const inventory = { coins: 100, equipped: [], bag: [bagged] };
   const loot = { lootId: 'loot-1', x: 1, z: 2, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'uncommon' } };
   const outfitPiece = { slot: 'chest', baseId: 'tunic', tier: 3 };
+  const apron = { slot: 'chest', wearId: 'apron' };
+  const dressedNPC = { ...entity, id: 'npc:EdariaSquare/baker', kind: 'npc', characterModelId: 'dreamer-sopors', name: 'Baker' };
   const seat = { sector: 'EdariaFighterHall', placementId: 'bench-1', place: 0 };
   const emoteTarget = { id: 'monster:7', kind: 'monster', name: 'Ghost' };
   const character = { id: 'c', name: 'Saibot', people: 'vigils' };
   const say = { entityId: 'a', name: 'Alice', kind: 'say', text: 'hallo', clarity: 1, x: 0, z: 0 };
   const raising = { targetId: 'b', healerIds: ['a'], state: 'holding', progress: 0, seconds: 6 };
-  const telegraph = { id: 'telegraph-1', casterId: 'monster:3', kind: 'wail', x: 4, z: 6, radius: 4, seconds: 2.5 };
+  const telegraph = { id: 'telegraph-1', casterId: 'monster:3', kind: 'wail', x: 4, z: 6, heading: 30, seconds: 2.5 };
   const bounty = { day: 3, land: 'Graveyard', monsterKind: 'ghost', objective: 'collect', count: 4, reward: { coins: 48, gear: 1 } };
   const room = { name: 'Cellar', kind: 'interior', brightness: 50, size: { width: 10, depth: 10 }, ground: { backgroundMaterialId: 'wood-warm', marks: [] } };
 
@@ -445,6 +447,22 @@ describe('runtime validation the erased types cannot do', () => {
     ['an outfit piece of tier 0', 'outfit', { entityId: 'a', outfit: [{ ...outfitPiece, tier: 0 }] }, /outfit\[0\]\.tier: expected a tier of 1 or more/],
     ['an outfit piece of an unknown line', 'outfit', { entityId: 'a', outfit: [{ ...outfitPiece, line: 'bard' }] }, /outfit\[0\]\.line: unknown value "bard"/],
     ['an outfit piece of a base outside the id alphabet', 'outfit', { entityId: 'a', outfit: [{ ...outfitPiece, baseId: 'Tunic' }] }, /baseId: expected an id/],
+    ["an NPC-only piece on a dreamer's outfit", 'outfit', { entityId: 'a', outfit: [apron] }, /outfit\[0\]\.baseId: expected a string, got nothing/],
+    [
+      "an NPC-only piece on a player's entity",
+      'entity',
+      { ...entity, id: 'a', kind: 'player', characterModelId: undefined, people: 'vigils', outfit: [apron] },
+      /outfit\[0\]\.baseId: expected a string, got nothing/,
+    ],
+    [
+      'an NPC-only piece with a base',
+      'entity',
+      { ...dressedNPC, outfit: [{ ...apron, baseId: 'tunic' }] },
+      /outfit\[0\]\.baseId: expected nothing beside a wear id/,
+    ],
+    ['an NPC-only piece with a tier', 'entity', { ...dressedNPC, outfit: [{ ...apron, tier: 1 }] }, /outfit\[0\]\.tier: expected nothing beside a wear id/],
+    ['an NPC-only piece outside the id alphabet', 'entity', { ...dressedNPC, outfit: [{ ...apron, wearId: 'Apron' }] }, /outfit\[0\]\.wearId: expected an id/],
+    ["an NPC's item and NPC-only piece in one slot", 'entity', { ...dressedNPC, outfit: [outfitPiece, apron] }, /outfit\[1\]\.slot: slot "chest" worn twice/],
     [
       'a player without a people',
       'entity',
@@ -474,7 +492,7 @@ describe('runtime validation the erased types cannot do', () => {
     ['an unknown telegraph kind', 'telegraph', { ...telegraph, kind: 'roar' }, /kind: unknown value "roar"/],
     ['a telegraph id outside the id alphabet', 'telegraph', { ...telegraph, id: 'Wail 1' }, /id: expected an id/],
     ['a telegraph without its caster', 'telegraph', { ...telegraph, casterId: undefined }, /casterId: expected a string, got nothing/],
-    ['a telegraph of no size', 'telegraph', { ...telegraph, radius: 0 }, /radius: expected a positive/],
+    ['a telegraph without its heading', 'telegraph', { ...telegraph, heading: undefined }, /heading: expected/],
     ['a telegraph with negative time left', 'telegraph', { ...telegraph, seconds: -1 }, /seconds: expected a non-negative number/],
     ['a telegraph past the meter cap', 'telegraph', { ...telegraph, x: 1e9 }, /x: /],
     ['an outdoor door id outside the id alphabet', 'sector', { sector: room, outdoorDoorIds: ['Exit'] }, /outdoorDoorIds\[0\]: expected an id/],
@@ -692,7 +710,7 @@ describe('runtime validation the erased types cannot do', () => {
       'more bounties than the cap',
       'quests',
       { active: [], done: [], bounties: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBounties }, () => bounty)] },
-      /bounties: exceeds 32 records \(got 33\)/,
+      /bounties: exceeds 64 records \(got 65\)/,
     ],
     ['a quest to share outside the id alphabet', 'shareQuest', { questId: 'Fighter Trial' }, /questId: expected an id/],
     ['a share of no quest', 'shareQuest', {}, /questId: expected a string, got nothing/],
@@ -1021,6 +1039,37 @@ describe('round trips', () => {
     expect(decoded.map((value) => 'line' in value)).toEqual([false, false, false, false, false]);
   });
 
+  it("entity decodes an NPC's outfit of items and NPC-only pieces", () => {
+    const outfit = [
+      { slot: 'mainHand', wearId: 'rolling-pin' },
+      { slot: 'chest', wearId: 'apron' },
+      { slot: 'feet', baseId: 'boots', tier: 1 },
+    ];
+    const decoded = decodeSomnioMessage(
+      frame('entity', {
+        id: 'npc:EdariaSquare/baker',
+        kind: 'npc',
+        characterModelId: 'dreamer-sopors',
+        name: 'Baker',
+        radius: 0.3,
+        x: 0,
+        z: 0,
+        facing: 0,
+        gait: 'walk',
+        condition: 'hale',
+        outfit,
+      }),
+    );
+    expect(decoded.tag === 'entity' && decoded.payload.outfit).toEqual(outfit);
+  });
+
+  it('sameOutfit tells an NPC-only piece from another and from an item', () => {
+    const apron: OutfitPiece[] = [{ slot: 'chest', wearId: 'apron' }];
+    const robe: OutfitPiece[] = [{ slot: 'chest', wearId: 'robe' }];
+    const tunic: OutfitPiece[] = [{ slot: 'chest', baseId: 'tunic', tier: 1 }];
+    expect([sameOutfit(apron, robe), sameOutfit(apron, tunic), sameOutfit(apron, [{ ...apron[0]! }])]).toEqual([false, false, true]);
+  });
+
   it('sameOutfit tells two outfits apart by a line alone', () => {
     const neutral: OutfitPiece[] = [{ slot: 'head', baseId: 'cap', tier: 3 }];
     const healer: OutfitPiece[] = [{ slot: 'head', baseId: 'cap', tier: 3, line: 'healer' }];
@@ -1191,7 +1240,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(32);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(33);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1227,7 +1276,7 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxQuestObjectives).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxDoneQuests).toBe(256);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxBounties).toBe(32);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxBounties).toBe(64);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxItemAffixes).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxLucidityRanks).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxEntityEffects).toBe(32);

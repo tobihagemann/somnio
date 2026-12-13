@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import { catalogViolations, readCatalog } from '../src/i18n/catalog.ts';
 import { NO_LUCIDITY } from '../src/lucidity.ts';
+import { BOSS_MOVES } from '../src/monsterKinds.ts';
 import type { Lucidity } from '../src/lucidity.ts';
 import { dialogLine, dialogLineFits, dialogLineInBudget, dialogStepFits, listenerRolesFor, localizedDialogLine, npcReadSeconds } from '../src/npcDialog.ts';
 import type { DialogCondition } from '../src/npcDialog.ts';
 import { NO_QUESTS } from '../src/quests.ts';
+import { npcEntityId } from '../src/sector.ts';
 import type { QuestId, QuestLog } from '../src/quests.ts';
 import { speechReadSeconds } from '../src/speech.ts';
 import dialogJSON from '../data/dialog.json' with { type: 'json' };
@@ -39,17 +41,26 @@ describe('whom a dialog step is for', () => {
     ['no role, holding another trial', NO_LUCIDITY, holding('healer-trial'), [true, false, false, false, false, false]],
     ['no role, the quest log full', NO_LUCIDITY, fullLog, [true, false, false, false, false, false]],
   ] satisfies [string, Lucidity, QuestLog, boolean[]][])("fits a step at the Fighters' master to %s by its condition", (_case, lucidity, quests, fits) => {
-    expect(conditions.map((when) => dialogStepFits(when, { lucidity, quests }, 'fighterMaster'))).toEqual(fits);
+    expect(conditions.map((when) => dialogStepFits(when, { lucidity, quests, people: undefined }, 'fighterMaster'))).toEqual(fits);
+  });
+
+  it('fits a step for a people to a dreamer of that people alone', () => {
+    const sopors = { people: 'sopors' } as const;
+    expect([
+      dialogStepFits(sopors, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: 'sopors' }, undefined),
+      dialogStepFits(sopors, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: 'vigils' }, undefined),
+      dialogStepFits(sopors, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: undefined }, undefined),
+    ]).toEqual([true, false, false]);
   });
 
   it('fits a step for everyone to anyone', () => {
-    expect(dialogStepFits(undefined, { lucidity: fighter, quests: NO_QUESTS }, undefined)).toBe(true);
+    expect(dialogStepFits(undefined, { lucidity: fighter, quests: NO_QUESTS, people: undefined }, undefined)).toBe(true);
   });
 
   it.each([undefined, 'shopkeeper' as const])('fits a step for the own or another role to no one at an NPC offering %s', (service) => {
     for (const lucidity of [NO_LUCIDITY, fighter]) {
-      expect(dialogStepFits({ role: 'own' }, { lucidity, quests: NO_QUESTS }, service)).toBe(false);
-      expect(dialogStepFits({ role: 'other' }, { lucidity, quests: NO_QUESTS }, service)).toBe(false);
+      expect(dialogStepFits({ role: 'own' }, { lucidity, quests: NO_QUESTS, people: undefined }, service)).toBe(false);
+      expect(dialogStepFits({ role: 'other' }, { lucidity, quests: NO_QUESTS, people: undefined }, service)).toBe(false);
     }
   });
 
@@ -63,11 +74,18 @@ describe('whom a dialog step is for', () => {
 });
 
 describe('the committed scripts', () => {
-  const npcs = new Map(loadSectorFixtures().flatMap((sector) => sector.npcs.map((npc) => [npc.id, npc] as const)));
-  const SCRIPTED = ['pugnax', 'sana', 'tacita', 'libus', 'memor'] as const;
-  const heard = (npcId: string, lucidity: Lucidity, quests: QuestLog): string[] => {
-    const npc = npcs.get(npcId)!;
-    return npc.dialog.filter((step) => dialogStepFits(step.when, { lucidity, quests }, npc.service)).map((step) => step.text);
+  const npcs = new Map(loadSectorFixtures().flatMap((sector) => sector.npcs.map((npc) => [npcEntityId(sector.name, npc.id), npc] as const)));
+  /** The NPCs whose scripts the cases pin, each by the entity id it goes by. */
+  const SCRIPTED = {
+    pugnax: npcEntityId('EdariaFighterHall', 'pugnax'),
+    sana: npcEntityId('EdariaHealerHall', 'sana'),
+    tacita: npcEntityId('EdariaMysticTower', 'tacita'),
+    libus: npcEntityId('EdariaLibrary', 'libus'),
+    memor: npcEntityId('Graveyard', 'memor'),
+  } as const;
+  const heard = (entityId: string, lucidity: Lucidity, quests: QuestLog): string[] => {
+    const npc = npcs.get(entityId)!;
+    return npc.dialog.filter((step) => dialogStepFits(step.when, { lucidity, quests, people: undefined }, npc.service)).map((step) => step.text);
   };
   const log = (active: QuestId[], done: QuestId[] = []): QuestLog => ({ active: active.map((questId) => ({ questId, progress: [0] })), done });
   const fighter: Lucidity = { ...NO_LUCIDITY, role: 'fighter' };
@@ -315,10 +333,10 @@ describe('the committed scripts', () => {
       log([], [...broughtWord, 'restless-graves', 'cracked-skulls', 'into-the-crypt']),
       { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.gone] },
     ],
-  ] satisfies [string, Lucidity, QuestLog, Record<(typeof SCRIPTED)[number], string[]>][])(
+  ] satisfies [string, Lucidity, QuestLog, Record<keyof typeof SCRIPTED, string[]>][])(
     'says to %s exactly the steps that fit them',
     (_case, lucidity, quests, expected) => {
-      expect(Object.fromEntries(SCRIPTED.map((npcId) => [npcId, heard(npcId, lucidity, quests)]))).toEqual(expected);
+      expect(Object.fromEntries(Object.entries(SCRIPTED).map(([npc, entityId]) => [npc, heard(entityId, lucidity, quests)]))).toEqual(expected);
     },
   );
 });
@@ -377,11 +395,21 @@ describe('reading time', () => {
 describe('the dialog catalog', () => {
   const names = (line: string): number => line.split('$name').length - 1;
 
-  it('translates every greeting and step a committed NPC says', () => {
+  it("translates every greeting, a people's included, and step a committed NPC says", () => {
     const lines = loadSectorFixtures().flatMap((sector) =>
-      sector.npcs.flatMap((npc) => [...(npc.greeting === undefined ? [] : [npc.greeting]), ...npc.dialog.map((step) => step.text)]),
+      sector.npcs.flatMap((npc) => [
+        ...(npc.greeting === undefined ? [] : [npc.greeting]),
+        ...(npc.greetings ?? []).map(({ text }) => text),
+        ...npc.dialog.map((step) => step.text),
+      ]),
     );
     expect(lines.filter((line) => !Object.hasOwn(dialogJSON, line))).toEqual([]);
+  });
+
+  it('translates every line a boss says, each naming no one', () => {
+    const lines = Object.values(BOSS_MOVES).flatMap(({ lines: { begin, drivenOff }, moves }) => [begin, ...moves.map((move) => move.line), drivenOff]);
+    expect(lines.filter((line) => !Object.hasOwn(dialogJSON, line))).toEqual([]);
+    expect(lines.filter((line) => names(line) > 0)).toEqual([]);
   });
 
   it.each(Object.entries(dialogJSON))(

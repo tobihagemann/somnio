@@ -1,10 +1,24 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { SomnioMessage } from '@somnio/protocol';
 import { boardDay, bountyIdOf, bountyLands, dayBounties } from '@somnio/core';
 import type { Bounty, Character, Inventory, ItemInstance, Lucidity, QuestLog } from '@somnio/core';
 import { PostgresCharacterRepository, PostgresItemRepository, PostgresQuestRepository } from '@somnio/data';
 import { common } from '../../../core/test/support/items.ts';
-import { bootTestServer, closeAndAwaitCleanup, drainFrames, frame, joinFreshPlayer, loginOverWire, pollUntil, startDatabase } from './support/harness.ts';
+import {
+  TEST_PASSWORD,
+  bootTestServer,
+  closeAndAwaitCleanup,
+  drainFrames,
+  emailFor,
+  frame,
+  joinFreshPlayer,
+  loginOverWire,
+  pollUntil,
+  startDatabase,
+} from './support/harness.ts';
 import type { DatabaseHarness, TestServer } from './support/harness.ts';
+import { askOnCard, loginToCard } from '../support/characterCard.ts';
+import { TestClient } from '../support/liveServer.ts';
 import { NOON_WALL_MS } from '../support/stubDependencies.ts';
 
 let harness: DatabaseHarness;
@@ -92,7 +106,7 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
   });
   expect(after).toMatchObject({ lucidity, energy, facing });
   expect(await new PostgresItemRepository(harness.db).load(stored.id)).toEqual(inventory);
-  expect(await new PostgresQuestRepository(harness.db).load(stored.id)).toEqual(quests);
+  expect(await new PostgresQuestRepository(harness.db).load(stored.id)).toEqual({ quests, retired: 0 });
 });
 
 it('a dreamer who left fallen joins fallen, and cannot move', async () => {
@@ -151,4 +165,48 @@ it("a bounty of an earlier day loads, and joining drops it and says so right aft
     { tag: 'bountiesRanOut', payload: { count: 1 } },
   ]);
   await closeAndAwaitCleanup(joined, server);
+});
+
+/** A bounty of today's board as a build that kept a kind no longer known would have stored it. */
+function retiredKind(day: number): Bounty {
+  return { day, land: 'Graveyard', monsterKind: 'dragon' as Bounty['monsterKind'], objective: 'collect', count: 4, reward: { coins: 40 } };
+}
+
+it('gives up, as the character joins, a bounty held of a kind no longer known and one whose land no longer keeps its kind, says so once, and writes the log so the next join says nothing', async () => {
+  const day = boardDay(NOON_WALL_MS);
+  const offered = dayBounties(day, bountyLands([...server.server.worldRouter.world.spaces.values()].flatMap((space) => space.sectors)));
+  const kept = offered[0]!;
+  // The square keeps no nightmare, so no bounty is set there.
+  const stray: Bounty = { ...kept, land: 'EdariaSquare', monsterKind: 'ghost', objective: 'driveOff' };
+  const held = [retiredKind(day), stray, kept].map((bounty) => ({ questId: bountyIdOf(bounty), progress: [1], definition: bounty }));
+  const stored = await seeded('retire', { quests: { active: held, done: [] } });
+  const said = (joined: { join: SomnioMessage[] }) =>
+    joined.join
+      .filter((message) => message.tag === 'quests' || message.tag === 'bountiesRanOut')
+      .map(({ tag, payload }) => (tag === 'quests' ? payload.active : payload));
+
+  const first = await loginOverWire(server.url, stored.name);
+  expect(said(first)).toEqual([[held[2]], { count: 2 }]);
+  // Left with a checkpoint skipped as stale, the next join reads only what the join wrote.
+  await harness.db
+    .updateTable('characters')
+    .set({ last_seen: new Date(Date.now() + 86_400_000) })
+    .where('id', '=', stored.id)
+    .execute();
+  await closeAndAwaitCleanup(first, server);
+  const second = await loginOverWire(server.url, stored.name);
+  expect(said(second)).toEqual([[held[2]]]);
+  await closeAndAwaitCleanup(second, server);
+});
+
+it('refuses the join of a character holding a bounty of a kind no longer known whose row is unreadable besides, and leaves the row as it was', async () => {
+  const bounty = retiredKind(boardDay(NOON_WALL_MS));
+  const stored = await seeded('unreadable', { quests: { active: [{ questId: bountyIdOf(bounty), progress: [1, 0], definition: bounty }], done: [] } });
+  const client = await TestClient.open(server.url);
+  await client.next();
+  const card = await loginToCard(client, { email: emailFor(stored.name), password: TEST_PASSWORD });
+  expect((await askOnCard(client, { tag: 'selectCharacter', payload: { characterId: card.characters[0]!.id } })).result).toBe('failure');
+  await client.close();
+  const rows = await harness.db.selectFrom('character_quests').select(['quest_id', 'progress']).where('character_id', '=', stored.id).execute();
+  expect(rows).toEqual([{ quest_id: bountyIdOf(bounty), progress: [1, 0] }]);
 });

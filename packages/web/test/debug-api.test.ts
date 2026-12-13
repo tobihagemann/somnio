@@ -332,11 +332,11 @@ describe('the debug API', () => {
     const boss = clientEntity({ id: 'monster:1', kind: 'monster', name: 'Necromancer', rank: 'boss' });
     app.controller.entities.set('monster:1', boss);
     const api = makeDebugAPI(app);
-    const wail = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, radius: 4 } as const;
+    const wail = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 30 } as const;
     expect(api.telegraphs()).toEqual([]);
     app.controller.dispatch({ tag: 'telegraph', payload: { ...wail, seconds: 2.5 } });
     now.mockReturnValue(2000);
-    expect(api.telegraphs()).toEqual([{ ...wail, seconds: 1.5 }]);
+    expect(api.telegraphs()).toEqual([{ ...wail, area: { shape: 'circle', radius: 4 }, seconds: 1.5 }]);
     now.mockReturnValue(3500);
     expect(api.telegraphs()).toEqual([]);
 

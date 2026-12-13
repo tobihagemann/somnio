@@ -479,6 +479,36 @@
     },
     "tag": "entity"
   },
+  "entity-dressed-npc": {
+    "payload": {
+      "characterModelId": "dreamer-sopors",
+      "condition": "hale",
+      "facing": 90,
+      "gait": "walk",
+      "id": "npc:EdariaSquare/baker",
+      "kind": "npc",
+      "name": "Baker",
+      "outfit": [
+        {
+          "slot": "mainHand",
+          "wearId": "rolling-pin"
+        },
+        {
+          "slot": "chest",
+          "wearId": "apron"
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 2
+        }
+      ],
+      "radius": 0.3,
+      "x": 12.5,
+      "z": 8.25
+    },
+    "tag": "entity"
+  },
   "entity-elite": {
     "payload": {
       "characterModelId": "ghost",
@@ -681,7 +711,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 32
+      "protocolVersion": 33
     },
     "tag": "hello"
   },
@@ -1982,9 +2012,9 @@
   "telegraph": {
     "payload": {
       "casterId": "monster:3",
+      "heading": 135,
       "id": "telegraph-4",
       "kind": "wail",
-      "radius": 4,
       "seconds": 1.25,
       "x": 9,
       "z": 4.5

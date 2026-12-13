@@ -54,7 +54,8 @@ export type ChatLine =
   | { kind: 'rankGained'; teachingId: TeachingId; rank: number }
   | { kind: 'placeFound'; found: number; total: number }
   | { kind: 'questDone'; questId: QuestId; turnIn: string }
-  | { kind: 'bountyDone' }
+  /** `turnIn` names the keeper a bounty is turned in to, and is left out for one turned in at the bounty board. */
+  | { kind: 'bountyDone'; turnIn?: string }
   | { kind: 'questShared'; reached: number }
   | { kind: 'questShareAnswer'; name: string; questId: QuestOrBountyId; outcome: QuestShareOutcome }
   | { kind: 'questTakenFrom'; questId: QuestOrBountyId; fromName: string }

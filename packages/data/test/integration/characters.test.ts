@@ -201,7 +201,7 @@ describe('character repository', () => {
     expect(await characters.persistCheckpoint(fresh, NOTHING)).toBe(true);
     const older: QuestLog = { active: [{ questId: 'newcomer-errand', progress: [1, 0, 0, 0, 0] }], done: [] };
     expect(await characters.persistCheckpoint({ ...original, quests: older, lastSeen: original.lastSeen }, NOTHING)).toBe(false);
-    expect(await new PostgresQuestRepository(harness.db).load(original.id)).toEqual(quests);
+    expect(await new PostgresQuestRepository(harness.db).load(original.id)).toEqual({ quests, retired: 0 });
   });
 
   it.each([

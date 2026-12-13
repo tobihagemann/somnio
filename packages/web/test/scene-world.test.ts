@@ -15,6 +15,7 @@ import type { ModelAssets } from '@/scene/modelAssets';
 import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection, scaleForZoomFactor } from '@/scene/cameraRig';
 import { SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
 import { PROP_LIGHT_PRESETS } from '@/scene/propLights';
+import { MOVING_SHADOW_LAYER } from '@/scene/sunSnapshots';
 import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA } from '@/scene/animation';
 import { MAX_SHAKE_METERS, STRIKE_AT } from '@/scene/combatEffects';
 import { ELITE_AURA_NAME, ELITE_AURA_POOL_SIZE, ELITE_TRAIT_COLORS } from '@/scene/eliteAuras';
@@ -1197,6 +1198,45 @@ describe('the painted ground', () => {
 
     scene.placeEntity(player({ position: { x: 5, z: 5 } }));
     for (const spy of disposes) expect(spy).toHaveBeenCalled();
+  });
+});
+
+describe('a body out of view', () => {
+  it("is left out of the suns' shadow passes while its shadow falls away from the view, and kept while it falls into it", () => {
+    // A tower of a body, 20 m tall, whose shadow from the 30° the dawn sun casts from runs 34.6 m.
+    const tower = new THREE.BoxGeometry(0.6, 20, 0.6).translate(0, 10, 0);
+    const scene = makeScene({ ...emptyAssets(), character: () => new THREE.Group().add(new THREE.Mesh(tower, new THREE.MeshStandardMaterial())) });
+    scene.setClock(7 * 3600);
+    scene.frameShot({ x: 0, z: 0 }, scaleForZoomFactor(PLAYER_ZOOM.minFactor));
+    const { x, z } = sunState(7, undefined).direction;
+    const toward = { x: x / Math.hypot(x, z), z: z / Math.hypot(x, z) };
+    scene.placeEntity(player({ id: 'monster:1', kind: 'monster', position: { x: toward.x * 40, z: toward.z * 40 } }));
+    scene.placeEntity(player({ id: 'monster:2', kind: 'monster', position: { x: -toward.x * 40, z: -toward.z * 40 } }));
+    const bodyOf = (id: string): THREE.Mesh => {
+      const found: THREE.Mesh[] = [];
+      scene.scene.traverse((object) => {
+        if ((object as THREE.Mesh).isMesh && (object as THREE.Mesh).geometry === tower) found.push(object as THREE.Mesh);
+      });
+      return found.find(
+        (mesh) => Math.sign(mesh.getWorldPosition(new THREE.Vector3()).x) === (id === 'monster:1' ? Math.sign(toward.x) : -Math.sign(toward.x)),
+      )!;
+    };
+    const renderer = recordingRenderer();
+    scene.tick(0.016);
+    scene.drawSunSnapshots(renderer);
+    renderer.render(scene.scene, scene.camera);
+
+    const { drawn, shadows } = renderer.renders.at(-1)!;
+    const [casting, away] = [bodyOf('monster:1'), bodyOf('monster:2')];
+    expect(drawn).not.toContain(casting);
+    expect(drawn).not.toContain(away);
+    const sunPasses = shadows.filter((pass) => (pass.layers & (1 << MOVING_SHADOW_LAYER)) !== 0);
+    expect(sunPasses).toHaveLength(2);
+    for (const pass of sunPasses) {
+      expect(pass.casters).toContain(casting);
+      expect(pass.casters).not.toContain(away);
+    }
+    expect(away.visible && away.parent!.visible).toBe(true);
   });
 });
 
@@ -5839,6 +5879,39 @@ describe('scatter', () => {
     const [contacts] = step.mock.calls[0]!;
     step.mockRestore();
     expect(contacts).toHaveLength(2 + LOOT_MARKER_POOL_SIZE);
+  });
+
+  it("leaves the grounds and the scatter the view shows nothing of out of the world's render, where three's own culling would draw them, and puts them back after", () => {
+    const scene = makeScene(scatterAssets());
+    for (const [name, x, z] of [
+      ['Middle', 0, 0],
+      ['North', 0, -40.96],
+      ['South', 0, 40.96],
+      ['West', -40.96, 0],
+      ['East', 40.96, 0],
+    ] as const) {
+      scene.addSector(outdoorSector(name, { x, z }, { size: { width: 40.96, depth: 40.96 } }));
+    }
+    for (let frame = 0; frame < 10 && !scene.isSettled(); frame += 1) scene.tick(0.016);
+    expect(scatterGroups(scene)).toHaveLength(5);
+    scene.frameShot({ x: 20.48, z: 20.48 }, scaleForZoomFactor(PLAYER_ZOOM.minFactor));
+    scene.tick(0.016);
+    const grounds = groundMeshes(scene);
+    const scatter = scatterGroups(scene).flatMap((group) => group.children);
+    const renderer = recordingRenderer();
+    renderer.render(scene.scene, scene.camera);
+
+    const { drawn } = renderer.renders.at(-1)!;
+    // What three's own culling draws: every mesh whose sphere meets the camera's frustum.
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(scene.camera.projectionMatrix, scene.camera.matrixWorldInverse),
+    );
+    const leftOut = (meshes: THREE.Object3D[]): THREE.Object3D[] => meshes.filter((mesh) => frustum.intersectsObject(mesh) && !drawn.includes(mesh));
+    expect(drawn).toContain(groundAt(scene, 20.48, 20.48));
+    expect(scatter.some((mesh) => drawn.includes(mesh))).toBe(true);
+    expect(leftOut(grounds).length).toBeGreaterThan(0);
+    expect(leftOut(scatter).length).toBeGreaterThan(0);
+    expect([...grounds, ...scatter].every((mesh) => mesh.visible)).toBe(true);
   });
 });
 

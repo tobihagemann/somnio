@@ -1,4 +1,5 @@
 import type { ClientSayMessage, SomnioMessage } from '@somnio/protocol';
+import { worldSecondsAtWallTime } from '@somnio/core';
 import type { Character } from '@somnio/core';
 import { postgresNormalizedKey } from '@somnio/data';
 import type { CharacterRepository } from '@somnio/data';
@@ -59,7 +60,8 @@ export class WorldRouter implements AdminWorldRouter {
 
   /**
    * `now`, monotonic milliseconds, is every space's clock and the departures'. `wallNow`, epoch
-   * milliseconds, is the clock every space reads the bounty board's day from. Every space hands out
+   * milliseconds, is the clock every space reads the bounty board's day from, and `worldSeconds`
+   * the world clock every space reads the hours of its monster spawns from. Every space hands out
    * quest offer ids from one counter, so an answer sent before a door never settles an offer made
    * after it.
    */
@@ -70,6 +72,7 @@ export class WorldRouter implements AdminWorldRouter {
     spaceLogger: Logger = logger,
     now: () => number = () => performance.now(),
     wallNow: () => number = () => Date.now(),
+    worldSeconds: () => number = () => worldSecondsAtWallTime(wallNow()),
   ): WorldRouter {
     const actors = new Map<string, SpaceActor>();
     const personalDrops = new PersonalDrops();
@@ -77,7 +80,7 @@ export class WorldRouter implements AdminWorldRouter {
     const newOfferId = offerIds();
     for (const id of world.spaces.keys()) {
       const requestDropSave = (snapshot: PlayerCheckpoint): void => dropSaves.request(snapshot, id);
-      actors.set(id, new SpaceActor(world, id, { logger: spaceLogger, personalDrops, requestDropSave, now, wallNow, newOfferId }));
+      actors.set(id, new SpaceActor(world, id, { logger: spaceLogger, personalDrops, requestDropSave, now, wallNow, worldSeconds, newOfferId }));
     }
     return new WorldRouter(world, actors, personalDrops, dropSaves, new Departures(now), characters, logger);
   }

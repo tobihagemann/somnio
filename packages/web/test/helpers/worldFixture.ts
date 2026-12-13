@@ -1,7 +1,7 @@
 import { baseItem, isBaseItemId, sectorView } from '@somnio/core';
 import type { Point, Sector } from '@somnio/core';
 import { EQUIP_SLOTS } from '@somnio/protocol';
-import type { Door, EntityMessage, EquipSlot, Outfit, SomnioMessage } from '@somnio/protocol';
+import type { Door, EntityMessage, EquipSlot, ItemPiece, SomnioMessage } from '@somnio/protocol';
 import type { ClientEntity } from '@/client';
 
 export function clientEntity(overrides: Partial<ClientEntity> = {}): ClientEntity {
@@ -26,7 +26,7 @@ export function clientEntity(overrides: Partial<ClientEntity> = {}): ClientEntit
 }
 
 /** An outfit of `pieces`, each at its base's own tier, in `EQUIP_SLOTS` order. */
-export function outfit(pieces: Partial<Record<EquipSlot, string>>): Outfit {
+export function outfit(pieces: Partial<Record<EquipSlot, string>>): ItemPiece[] {
   return EQUIP_SLOTS.flatMap((slot) => {
     const baseId = pieces[slot];
     return baseId === undefined ? [] : [{ slot, baseId, tier: isBaseItemId(baseId) ? baseItem(baseId).tier : 1 }];

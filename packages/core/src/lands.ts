@@ -1,0 +1,71 @@
+import type { SectorView } from '@somnio/protocol';
+import type { Point } from './geometry.ts';
+import type { Tier } from './items.ts';
+import { sectorOrigin } from './sector.ts';
+
+/**
+ * The lands of the year. Each compass direction out of Edaria is a season, and each season is one
+ * tier, the tier of what its nightmares drop. Between two neighboring seasons lies a turn,
+ * which takes the lower tier of the two, and behind Edaria's sealed door lies the Sleeper's dungeon,
+ * the hardest place of all.
+ */
+
+/** The seasons, in the year's order: east, south, west, and north of Edaria. */
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
+type Season = (typeof SEASONS)[number];
+
+/** Where a land belongs: a season, the turn between two neighboring seasons, or the Sleeper's dungeon. */
+export type LandSeason = Season | { turn: readonly [Season, Season] } | 'sleeper';
+
+export interface Land {
+  season: LandSeason;
+  /**
+   * The NPC who tells the land's tale and gives and takes its bounties, by its carrier id. An
+   * interior's stands in the first outdoor land its doors lead to, and a dungeon room's inside the
+   * dungeon.
+   */
+  keeper: string;
+}
+
+/** The lands built for the year, by sector name. A sector outside it is no land of a season yet. */
+export const LAND_TABLE = {} as const satisfies Record<string, Land>;
+
+/** The grid cells a season or a turn holds, each one outdoor land. */
+export interface SeasonCells {
+  season: Exclude<LandSeason, 'sleeper'>;
+  cells: readonly Point[];
+}
+
+export const SEASON_CELLS: readonly SeasonCells[] = [];
+
+/** The side of a cell of the grid the outdoor lands lie on, with Edaria's square at cell (0, 0). */
+export const LAND_CELL_METERS = 40.96;
+
+const TIERS_BY_SEASON = { spring: 1, summer: 2, autumn: 3, winter: 4, sleeper: 5 } as const satisfies Record<Season | 'sleeper', Tier>;
+
+/** The tier of what a land's nightmares drop: its season's, or the lower of a turn's two. */
+export function seasonTier(season: LandSeason): Tier {
+  if (typeof season === 'string') return TIERS_BY_SEASON[season];
+  return Math.min(...season.turn.map((each) => TIERS_BY_SEASON[each])) as Tier;
+}
+
+/** The grid cell an outdoor sector lies in: the one holding its center. */
+export function landCell(sector: SectorView): Point {
+  const origin = sectorOrigin(sector);
+  return {
+    x: Math.floor((origin.x + sector.size.width / 2) / LAND_CELL_METERS),
+    z: Math.floor((origin.z + sector.size.depth / 2) / LAND_CELL_METERS),
+  };
+}
+
+/** How many cells out from Edaria's square an outdoor sector lies, diagonals counting as one. */
+export function ringOf(sector: SectorView): number {
+  const cell = landCell(sector);
+  return Math.max(Math.abs(cell.x), Math.abs(cell.z));
+}
+
+/** The keeper of the land the sector is, or `undefined` for a sector outside `LAND_TABLE`. */
+export function keeperOf(sector: string): string | undefined {
+  const lands: Partial<Record<string, Land>> = LAND_TABLE;
+  return lands[sector]?.keeper;
+}

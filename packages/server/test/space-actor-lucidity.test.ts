@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { NO_LUCIDITY, NO_QUESTS, OUTDOOR_SPACE_ID, boardTurnsAt, bountyIdOf, isWardrobeBase, monsterKind, parseModelRegistry, resolveDoor } from '@somnio/core';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  NO_LUCIDITY,
+  NO_QUESTS,
+  OUTDOOR_SPACE_ID,
+  boardBounties,
+  boardTurnsAt,
+  bountyIdOf,
+  dayBounties,
+  isWardrobeBase,
+  monsterKind,
+  parseModelRegistry,
+  resolveDoor,
+} from '@somnio/core';
 import type {
   BaseItemId,
   Bounty,
@@ -45,11 +57,20 @@ import {
 } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeClockedSpace, makeMonsterSpawn, makeNPC } from './support/sectorFactory.ts';
+import type * as Lands from '../../core/src/lands.ts';
+
+const LIBUS = 'npc:EdariaLibrary/libus';
+
+// Libus keeps the Library as its land, which the committed land table does not hold, and which is a
+// land only where the Library keeps nightmares (`graveyardAmong`).
+vi.mock('../../core/src/lands.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof Lands>()),
+  keeperOf: (sector: string) => (sector === 'EdariaLibrary' ? LIBUS : undefined),
+}));
 
 const PUGNAX = 'npc:EdariaFighterHall/pugnax';
 const SANA = 'npc:EdariaHealerHall/sana';
 const TACITA = 'npc:EdariaMysticTower/tacita';
-const LIBUS = 'npc:EdariaLibrary/libus';
 const MERCUS = 'npc:EdariaShop/mercus';
 const MEMOR = 'npc:Graveyard/memor';
 const AT_PUGNAX: Point = { x: -4, z: -15 };
@@ -99,14 +120,23 @@ type Town = ReturnType<typeof town>;
  * service.
  */
 function graveyard(kind: MonsterKindId = 'skeleton-minion', ...more: MonsterSpawn[]): Town {
+  return graveyardAmong([], kind, ...more);
+}
+
+/** `graveyard`, with the Library, the shop, and both halls each keeping `hallSpawns` too. */
+function graveyardAmong(hallSpawns: MonsterSpawn[], kind: MonsterKindId = 'skeleton-minion', ...more: MonsterSpawn[]): Town {
   return arena(
     { name: 'Graveyard', npcs: [makeNPC('memor', { x: 16, z: 17 }, {})], monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT), kind }, ...more] },
     {
       sectors: [
-        outdoorSector('EdariaLibrary', { x: 20, z: 0 }, { spawn: { x: 10, z: 4, facing: 0 }, npcs: [makeNPC('libus', { x: 4, z: 16 }, {})] }),
-        outdoorSector('EdariaShop', { x: 40, z: 0 }, { npcs: [makeNPC('mercus', { x: 4, z: 16 }, {})] }),
-        outdoorSector('EdariaFighterHall', { x: 20, z: -20 }, { npcs: [makeNPC('pugnax', { x: 4, z: 4 }, {}, 'fighterMaster')] }),
-        outdoorSector('EdariaHealerHall', { x: 40, z: -20 }, { npcs: [makeNPC('sana', { x: 4, z: 4 }, {}, 'healerMaster')] }),
+        outdoorSector(
+          'EdariaLibrary',
+          { x: 20, z: 0 },
+          { spawn: { x: 10, z: 4, facing: 0 }, npcs: [makeNPC('libus', { x: 4, z: 16 }, {})], monsterSpawns: hallSpawns },
+        ),
+        outdoorSector('EdariaShop', { x: 40, z: 0 }, { npcs: [makeNPC('mercus', { x: 4, z: 16 }, {})], monsterSpawns: hallSpawns }),
+        outdoorSector('EdariaFighterHall', { x: 20, z: -20 }, { npcs: [makeNPC('pugnax', { x: 4, z: 4 }, {}, 'fighterMaster')], monsterSpawns: hallSpawns }),
+        outdoorSector('EdariaHealerHall', { x: 40, z: -20 }, { npcs: [makeNPC('sana', { x: 4, z: 4 }, {}, 'healerMaster')], monsterSpawns: hallSpawns }),
         outdoorSector(
           'EdariaSquare',
           { x: 60, z: 0 },
@@ -904,6 +934,44 @@ describe('the bounty board', () => {
     world.wall.ms = noon(DAY + 1);
     world.space.step(0);
     expect(questsOf(world.space, carol.entityId)).toEqual(NO_QUESTS);
+  });
+
+  it("gives at the board only the three it posts, and at a land's keeper its own land's, posted or not, three a day from both together", () => {
+    // Five lands: the Graveyard, and the Library, the shop, and both halls, each keeping a Ghost in a far corner.
+    const world = graveyardAmong([{ ...makeMonsterSpawn({ x: 18, z: 2 }), id: 'hall-ghost' }]);
+    const day = Array.from({ length: 100 }, (_, index) => DAY + index).find(
+      (candidate) => !boardBounties(dayBounties(candidate, world.space.bountyLands)).some(({ land }) => land === 'EdariaLibrary'),
+    )!;
+    world.wall.ms = noon(day);
+    const today = dayBounties(day, world.space.bountyLands);
+    const posted = boardBounties(today);
+    const library = today.find(({ land }) => land === 'EdariaLibrary')!;
+    const unposted = today.filter((bounty) => !posted.includes(bounty));
+    expect([today.length, posted.length, unposted.includes(library)]).toEqual([5, 3, true]);
+    const taken = (entityId: string) => questsOf(world.space, entityId).active.map(({ questId }) => questId);
+
+    const alice = attachPlayer(world.space, AT_BOARD, 'alice');
+    for (const bounty of unposted) world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), alice.entityId);
+    expect(questsOf(world.space, alice.entityId)).toEqual(NO_QUESTS);
+
+    const bob = attachPlayer(world.space, AT_LIBUS, 'bob');
+    for (const bounty of [...posted, library]) world.space.handleAcceptQuest(LIBUS, bountyIdOf(bounty), bob.entityId);
+    expect(taken(bob.entityId)).toEqual([bountyIdOf(library)]);
+    walk(world, bob.entityId, AT_BOARD);
+    for (const bounty of posted) world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), bob.entityId);
+    expect(taken(bob.entityId)).toEqual([library, posted[0]!, posted[1]!].map(bountyIdOf));
+
+    const finished: QuestLog = { active: [{ questId: bountyIdOf(library), progress: [library.count], definition: library }], done: [] };
+    const carol = attachPlayer(world.space, AT_BOARD, 'carol', { character: { quests: finished } });
+    const purse = inventoryOf(world, carol.entityId).coins;
+    world.space.handleTurnInQuest(BOARD, bountyIdOf(library), carol.entityId);
+    expect([questsOf(world.space, carol.entityId), inventoryOf(world, carol.entityId).coins]).toEqual([finished, purse]);
+    walk(world, carol.entityId, AT_LIBUS);
+    for (let turn = 0; turn < 2; turn += 1) world.space.handleTurnInQuest(LIBUS, bountyIdOf(library), carol.entityId);
+    expect([questsOf(world.space, carol.entityId), inventoryOf(world, carol.entityId).coins]).toEqual([
+      { active: [], done: [bountyIdOf(library)] },
+      purse + library.reward.coins,
+    ]);
   });
 
   it('gives no bounty of the day to a dreamer holding three of it from an earlier roll of the board, until they give one up', () => {

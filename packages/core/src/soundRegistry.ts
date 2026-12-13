@@ -1,3 +1,4 @@
+import type { TelegraphKind } from '@somnio/protocol';
 import registryJSON from '../data/SoundRegistry.json' with { type: 'json' };
 import { ABILITIES } from './abilities.ts';
 import type { AbilityId } from './abilities.ts';
@@ -5,8 +6,8 @@ import { BASE_ITEMS, isBaseItemId } from './items.ts';
 import type { BaseItemId } from './items.ts';
 import { bundledModelRegistry } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
-import { MONSTER_KIND_IDS, isMonsterKindId } from './monsterKinds.ts';
-import type { MonsterKindId } from './monsterKinds.ts';
+import { BOSS_KIND_IDS, BOSS_MOVES, MONSTER_KIND_IDS, isMonsterKindId } from './monsterKinds.ts';
+import type { BossKindId, MonsterKindId } from './monsterKinds.ts';
 import { registryReaders } from './registryReaders.ts';
 
 /**
@@ -36,9 +37,6 @@ export const FIXED_CUES = [
   'ability-dream-bolt-impact',
   'ability-mend-tick',
   'ability-renewal-tick',
-  'necromancer-wail',
-  'necromancer-wail-cast',
-  'necromancer-call',
   'ui-open',
   'ui-close',
   'ui-error',
@@ -76,6 +74,9 @@ export type CueId =
   | `hit-${HitClass}-${MonsterMaterial}`
   | `body-hurt-${MonsterBlow}`
   | `creature-${MonsterKindId}-${CreatureCry}`
+  | `boss-${BossKindId}-call`
+  | `boss-${BossKindId}-${TelegraphKind}`
+  | `boss-${BossKindId}-${TelegraphKind}-cast`
   | `ability-${AbilityId}`
   | `ui-equip-${EquipKind}`
   | `footstep-${FootstepSurface}`;
@@ -135,6 +136,10 @@ export function requiredCueIds(): CueId[] {
     ...HIT_CLASSES.flatMap((hitClass) => MONSTER_MATERIALS.map((material) => `hit-${hitClass}-${material}` as const)),
     ...MONSTER_BLOWS.map((blow) => `body-hurt-${blow}` as const),
     ...MONSTER_KIND_IDS.flatMap((kind) => CREATURE_CRIES.map((cry) => `creature-${kind}-${cry}` as const)),
+    ...BOSS_KIND_IDS.flatMap((kind) => [
+      `boss-${kind}-call` as const,
+      ...BOSS_MOVES[kind].moves.flatMap(({ telegraph }) => [`boss-${kind}-${telegraph}-cast` as const, `boss-${kind}-${telegraph}` as const]),
+    ]),
     ...(Object.keys(ABILITIES) as AbilityId[]).map((id) => `ability-${id}` as const),
     ...EQUIP_KINDS.map((kind) => `ui-equip-${kind}` as const),
     ...FOOTSTEP_SURFACES.map((surface) => `footstep-${surface}` as const),

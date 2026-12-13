@@ -28,6 +28,7 @@ export interface StubDependencyOptions {
   /** The registry of the router built when `worldRouter` is not given; the test registry unless given. */
   registry?: ModelRegistry | undefined;
   characters?: StubCharacterRepository;
+  quests?: StubQuestRepository;
   accounts?: StubAccountRepository;
   /**
    * The epoch wall clock the world clock reads, and the bounty board of the router built when
@@ -55,13 +56,15 @@ export function makeStubConnectionDependencies(options: StubDependencyOptions = 
   const logger = options.logger ?? testLogger();
   const characters = options.characters ?? new StubCharacterRepository();
   const wallNow = options.wallNow ?? (() => NOON_WALL_MS);
-  const worldRouter = options.worldRouter ?? WorldRouter.create(makeWorld(options.sectors, options.registry), characters, logger, logger, options.now, wallNow);
   const worldClock = new WorldClockService(undefined, wallNow);
+  const worldRouter =
+    options.worldRouter ??
+    WorldRouter.create(makeWorld(options.sectors, options.registry), characters, logger, logger, options.now, wallNow, () => worldClock.currentWorldSeconds());
   return {
     accounts: options.accounts ?? new StubAccountRepository(),
     characters,
     items: new StubItemRepository(),
-    quests: new StubQuestRepository(),
+    quests: options.quests ?? new StubQuestRepository(),
     sessions: options.sessions ?? new StubSessionRepository(),
     worldRouter,
     worldClock,

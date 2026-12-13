@@ -45,8 +45,8 @@ describe('structural invariants the JSON shape cannot express', () => {
     ['a missing fixed cue', (registry: Raw) => delete registry['cues']!['ui-open'], /registry\.cues: no cue "ui-open"/],
     [
       'a cue no binding plays',
-      (registry: Raw) => (registry['cues']!['necromancer-call-cast'] = { clips: ['necromancer-call-cast-1'], vary: 'none' }),
-      /cues\.necromancer-call-cast: no binding plays it/,
+      (registry: Raw) => (registry['cues']!['boss-necromancer-call-cast'] = { clips: ['necromancer-call-1'], vary: 'none' }),
+      /cues\.boss-necromancer-call-cast: no binding plays it/,
     ],
     [
       'a cue of an unknown ability',

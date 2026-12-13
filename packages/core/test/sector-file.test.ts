@@ -85,6 +85,20 @@ describe('the written form', () => {
     expect(readSectorFile(text, 'Crypt')).toEqual(sector);
   });
 
+  it("writes a monster spawn's route and hours and reads them back, and writes neither for a spawn without them", () => {
+    const route = [
+      { x: 0.5, z: 0 },
+      { x: 4, z: 2.25 },
+      { x: 0, z: 4 },
+    ];
+    const sector = interiorSector('Crypt', { monsterSpawns: [monsterSpawn({ route, hours: 'night' }), monsterSpawn({ id: 'spawn-2' })] });
+    const text = writeSectorFile(sector);
+    expect(text.match(/"route"/g)).toHaveLength(1);
+    expect(text.match(/"hours": "night"/g)).toHaveLength(1);
+    expect(readSectorFile(text, 'Crypt')).toEqual(sector);
+    expect(writeSectorFile(readSectorFile(text, 'Crypt'))).toBe(text);
+  });
+
   it('writes what differs from a default', () => {
     const sector = outdoorSector(
       'Town',
@@ -103,31 +117,52 @@ describe('the written form', () => {
     expect(readSectorFile(text, 'Town')).toEqual(sector);
   });
 
-  it("writes an NPC's greeting and each shape of a step's when, and reads them back byte-identical", () => {
+  it("writes an NPC's greetings and each shape of a step's when, and reads them back byte-identical", () => {
     const pugnax = npc({
       id: 'pugnax',
       service: 'fighterMaster',
       greeting: 'Well, $name?',
+      greetings: [{ people: 'sopors', text: 'One of the Deep. Well met, $name.' }],
       dialog: [
         { text: 'Whoever would learn from me first drives off a nightmare.', when: { quest: 'fighter-trial', state: 'offered' } },
         { text: 'Meet a blow with your guard.', when: { role: 'own' } },
         { text: 'You walk another path now.', when: { role: 'other' } },
         { text: 'Stand up straight.', when: { role: 'none' } },
+        { text: 'The cold remembers you.', when: { people: 'sopors' } },
         { text: 'In the north the dream frays.' },
       ],
     });
     const sector = interiorSector('Hall', { npcs: [pugnax] });
     const text = writeSectorFile(sector);
-    expect(text.match(/"when"/g)).toHaveLength(4);
+    expect(text.match(/"when"/g)).toHaveLength(5);
+    expect(text).toContain('"greetings"');
     expect(readSectorFile(text, 'Hall')).toEqual(sector);
     expect(writeSectorFile(readSectorFile(text, 'Hall'))).toBe(text);
   });
 
-  it('writes neither a greeting nor a dialog for an NPC with neither', () => {
+  it('writes neither a greeting, a dialog, nor an outfit for an NPC with none', () => {
     const text = writeSectorFile(interiorSector('Room', { npcs: [npc()] }));
     expect(text).not.toContain('"greeting"');
     expect(text).not.toContain('"dialog"');
+    expect(text).not.toContain('"outfit"');
     expect(readSectorFile(text, 'Room').npcs).toEqual([npc()]);
+  });
+
+  it("writes an NPC's outfit of items and NPC-only pieces and reads it back byte-identical", () => {
+    const baker = npc({
+      id: 'baker',
+      characterModelId: 'dreamer-sopors',
+      outfit: [
+        { slot: 'mainHand', wearId: 'rolling-pin' },
+        { slot: 'head', baseId: 'cap', tier: 3, line: 'healer' },
+        { slot: 'chest', wearId: 'apron' },
+        { slot: 'feet', baseId: 'boots', tier: 2 },
+      ],
+    });
+    const sector = interiorSector('Bakery', { npcs: [baker] });
+    const text = writeSectorFile(sector);
+    expect(readSectorFile(text, 'Bakery')).toEqual(sector);
+    expect(writeSectorFile(readSectorFile(text, 'Bakery'))).toBe(text);
   });
 });
 
@@ -159,6 +194,14 @@ describe('reader validation', () => {
     ['a spawn area without extent', '"width": 2.84', '"width": 0', /expected a positive length/],
     ['an elite chance above 1', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": 1.5', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
     ['an elite chance below 0', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": -0.1', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
+    ['a route of one point', '"maxAlive": 3', '"maxAlive": 3, "route": [{ "x": 1, "z": 1 }]', /monsterSpawns\[0\]\.route: needs two points or more/],
+    [
+      "a route point outside the spawn's area",
+      '"maxAlive": 3',
+      '"maxAlive": 3, "route": [{ "x": 1, "z": 1 }, { "x": 2.85, "z": 1 }]',
+      /monsterSpawns\[0\]\.route\[1\]: lies outside the spawn's area/,
+    ],
+    ['hours it does not know', '"maxAlive": 3', '"maxAlive": 3, "hours": "day"', /monsterSpawns\[0\]\.hours: unknown value "day"/],
   ])('rejects %s', (_name, from, to, message) => {
     const text = edited('EdariaArena', from, to);
     expect(() => readSectorFile(text, 'EdariaArena')).toThrow(SectorFileError);
@@ -200,9 +243,54 @@ describe('reader validation', () => {
     [
       'a when mixing both shapes',
       { dialog: [{ text: 'Hi.', when: { role: 'none', quest: 'fighter-trial', state: 'held' } }] },
-      /dialog\[0\]\.when: expected either/,
+      /dialog\[0\]\.when: expected "role" alone/,
     ],
-    ['an empty when', { dialog: [{ text: 'Hi.', when: {} }] }, /dialog\[0\]\.when: expected either/],
+    ['an empty when', { dialog: [{ text: 'Hi.', when: {} }] }, /dialog\[0\]\.when: expected "role" alone/],
+    ['an unknown people', { dialog: [{ text: 'Hi.', when: { people: 'giants' } }] }, /dialog\[0\]\.when\.people: unknown value "giants"/],
+    ['a greeting for an unknown people', { greetings: [{ people: 'giants', text: 'Hi.' }] }, /greetings\[0\]\.people: unknown value "giants"/],
+    ['an empty greeting for a people', { greetings: [{ people: 'lumina', text: ' ' }] }, /greetings\[0\]\.text: says nothing/],
+    ["a people's greeting past the budget", { greetings: [{ people: 'lumina', text: 'a'.repeat(101) }] }, /greetings\[0\]\.text: runs past 100 graphemes/],
+    [
+      'two greetings for one people',
+      {
+        greetings: [
+          { people: 'lumina', text: 'Hi.' },
+          { people: 'lumina', text: 'Hello.' },
+        ],
+      },
+      /greetings\[1\]\.people: greets the lumina a second time/,
+    ],
+    [
+      'an outfit of an unknown item',
+      { outfit: [{ slot: 'chest', baseId: 'robe', tier: 1 }] },
+      /npcs\[0\]\.outfit\[0\]\.baseId: no item "robe" is worn in chest/,
+    ],
+    [
+      'an item worn in a slot it does not fit',
+      { outfit: [{ slot: 'head', baseId: 'tunic', tier: 1 }] },
+      /outfit\[0\]\.baseId: no item "tunic" is worn in head/,
+    ],
+    [
+      'an item in a design that does not exist',
+      { outfit: [{ slot: 'head', baseId: 'cap', tier: 1, line: 'healer' }] },
+      /outfit\[0\]: no design of cap at tier 1 in the healer line/,
+    ],
+    ['an item past the tiers', { outfit: [{ slot: 'head', baseId: 'cap', tier: 6 }] }, /outfit\[0\]: no design of cap at tier 6/],
+    [
+      'an NPC-only piece with a base',
+      { outfit: [{ slot: 'chest', wearId: 'apron', baseId: 'tunic' }] },
+      /outfit\[0\]\.baseId: expected nothing beside a wear id/,
+    ],
+    [
+      'two pieces in one slot',
+      {
+        outfit: [
+          { slot: 'chest', baseId: 'tunic', tier: 1 },
+          { slot: 'chest', wearId: 'apron' },
+        ],
+      },
+      /outfit\[1\]\.slot: slot "chest" worn twice/,
+    ],
   ])('rejects %s', (_name, record, message) => {
     expect(() => readSectorFile(roomWithNPC(record), 'Room')).toThrow(message);
   });

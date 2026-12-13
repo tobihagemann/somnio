@@ -1,5 +1,17 @@
-import { boardTurnsAt, bountiesClosed, heldQuest, isTeachingId, objectiveLines, questLogFull, roleLabelKey, teaching, turnInGrant } from '@somnio/core';
-import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, Quest, QuestLog, QuestReward } from '@somnio/core';
+import {
+  boardTurnsAt,
+  bountiesClosed,
+  bountyKeeper,
+  heldQuest,
+  isTeachingId,
+  objectiveLines,
+  quest,
+  questLogFull,
+  roleLabelKey,
+  teaching,
+  turnInGrant,
+} from '@somnio/core';
+import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, QuestLog, QuestReward, QuestTerms } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import type { QuestTurnedIn } from '@/client';
@@ -8,7 +20,7 @@ import { element } from './dom';
 import type { QuestAccepted, QuestTurnIn } from './questFeedback';
 
 /** A quest's title: a bounty's names the land it is set in. */
-export function questTitle(said: Quest, bounty?: Bounty): string {
+export function questTitle(said: QuestTerms, bounty?: Bounty): string {
   return bounty === undefined ? t(said.labelKey) : bountyTitleIn(bounty.land, t);
 }
 
@@ -18,7 +30,7 @@ export function questTitle(said: Quest, bounty?: Bounty): string {
  * held quest's lines say how far it has come: a count toward the goal, or for a run, how many of it
  * are met, never which. A line met is struck through, so what is left reads at a glance.
  */
-export function questLines(said: Quest, held: ActiveQuest | undefined): HTMLElement[] {
+export function questLines(said: QuestTerms, held: ActiveQuest | undefined): HTMLElement[] {
   const { withoutFalling, withoutStriking } = said;
   return [
     ...objectiveLines(said, held?.progress ?? []).map((line) =>
@@ -45,15 +57,23 @@ export function lineMet({ done, goal }: ObjectiveLine): boolean {
   return done >= goal;
 }
 
-/** Where a done quest is turned in: its carrier, back where it was given or on to another, or for a bounty any bounty board. */
+/** Where a done quest is turned in: its carrier, back where it was given or on to another, or for a bounty its land's keeper or any bounty board. */
 export function returnLine(held: ActiveQuest, carrierName: (carrierId: string) => string): string {
-  if (held.definition !== undefined) return t('Return to the bounty board.');
-  const { giver, turnIn } = heldQuest(held);
+  if (held.definition !== undefined) {
+    return bountyKeeper(held.definition) === undefined ? t('Return to the bounty board.') : bountyTurnInLine(held.definition, carrierName);
+  }
+  const { giver, turnIn } = quest(held.questId);
   return turnIn === giver ? t('Return to %@.', carrierName(turnIn)) : t('Turn it in to %@.', carrierName(turnIn));
 }
 
+/** Where a bounty is turned in, said to a dreamer who may not have been there: its land's keeper, or any bounty board. */
+export function bountyTurnInLine(bounty: Bounty, carrierName: (carrierId: string) => string): string {
+  const keeper = bountyKeeper(bounty);
+  return keeper === undefined ? t('Turn it in at the bounty board.') : t('Turn the bounty in to %@.', carrierName(keeper));
+}
+
 /** What a quest asks for, its lines run together, without how far it has come. */
-export function questAsks(said: Quest): string {
+export function questAsks(said: QuestTerms): string {
   return askedLines(said).join(' ');
 }
 
@@ -170,7 +190,7 @@ function paidParts(coins: number | undefined, practice: number | undefined, stud
 }
 
 /** What a quest asks for, a sentence for each objective line, without how far it has come. */
-function askedLines(said: Quest): string[] {
+function askedLines(said: QuestTerms): string[] {
   return objectiveLines(said, []).map(({ labelKey, goal }) => t(labelKey, String(goal)));
 }
 

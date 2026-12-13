@@ -1,4 +1,16 @@
-import { NO_STATS, SET_BONUSES, SET_TITLE_KEYS, baseItem, itemNameKeys, itemStats, salePrice, sellable, shownSetPieces, swingFor } from '@somnio/core';
+import {
+  NO_STATS,
+  SET_BONUSES,
+  SET_TITLE_KEYS,
+  baseItem,
+  countingSetTier,
+  itemNameKeys,
+  itemStats,
+  salePrice,
+  sellable,
+  shownSetPieces,
+  swingFor,
+} from '@somnio/core';
 import type { Equipment, EquipSlot, Item, Rarity, SetStep, SlotKind, StatId } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 import { t } from '@/i18n';
@@ -101,17 +113,18 @@ export function setStepLine(step: SetStep): string {
 }
 
 /**
- * A set piece's set: how many of its line the reader wears, then each step, lit once a reader of the
- * line's role wears enough for it. None for an item of no line.
+ * A set piece's set: how many of its line at its tier the reader wears, then each step, lit once the
+ * set is the one counting for a reader of the line's role (`countingSetTier`) and they wear enough for
+ * it. None for an item of no line.
  */
 export function itemSetLines(item: Item, reader: ItemReader): TipSetLine[] {
-  const line = item.line;
-  if (line === undefined) return [];
-  const pieces = shownSetPieces(reader.equipped, line);
-  const own = reader.role === line;
+  if (item.line === undefined) return [];
+  const { line, tier } = item;
+  const pieces = shownSetPieces(reader.equipped, line, tier);
+  const counts = reader.role === line && countingSetTier(reader.equipped, line) === tier;
   return [
-    { text: t(SET_TITLE_KEYS[line], String(pieces)), on: true },
-    ...SET_BONUSES[line].map((step) => ({ text: setStepLine(step), on: own && pieces >= step.pieces })),
+    { text: t(SET_TITLE_KEYS[line][tier], String(pieces)), on: true },
+    ...SET_BONUSES[line].map((step) => ({ text: setStepLine(step), on: counts && pieces >= step.pieces })),
   ];
 }
 

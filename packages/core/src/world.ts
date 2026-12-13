@@ -1,5 +1,5 @@
 import type { Door, SectorView } from '@somnio/protocol';
-import { buildSpaceCollision, canStand, npcBodies } from './collision.ts';
+import { buildSpaceCollision, canStand, npcBodies, straightLegClear } from './collision.ts';
 import { reachDistance } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { EDGE_TOLERANCE, distance, distanceToRect, modelToWorld, rectContains, rectDistance, rectsOverlap, worldToModel } from './geometry.ts';
@@ -7,11 +7,11 @@ import type { Point, Rect, Transform } from './geometry.ts';
 import { SECTOR_BORDER_SUPPORT_METERS, paddedRasterRect } from './ground.ts';
 import { cardinalStep, heading } from './heading.ts';
 import type { Heading } from './heading.ts';
-import { objectModel } from './modelRegistry.ts';
+import { bodyPeople, handModelStem, hangsOnHand, objectModel, wornLook } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
 import { bossMoves, monsterKind } from './monsterKinds.ts';
-import { sectorPointInSpace, sectorRect, spawnArea } from './sector.ts';
-import type { Sector } from './sector.ts';
+import { sectorPointInSpace, sectorRect, spawnArea, spawnRouteLegs } from './sector.ts';
+import type { Sector, SectorNPC } from './sector.ts';
 import { hourOfDay, sunIsUp } from './worldClock.ts';
 
 /**
@@ -33,7 +33,7 @@ export interface Space<S extends SectorView = SectorView> {
 /** A content mistake that leaves the world loadable, pinned to the record that carries it. */
 export interface WorldIssue {
   sector: string;
-  record: 'placement' | 'door' | 'sector';
+  record: 'placement' | 'door' | 'sector' | 'npc' | 'monsterSpawn';
   id: string;
   message: string;
 }
@@ -65,9 +65,11 @@ export class WorldError extends Error {
  * pair: both doors resolve, point at each other, and have an arrival point a body can stand on.
  * Any other door is reported and dropped from its sector. A live door whose arrival point lies
  * within a nightmare's notice of a monster spawn's area in its space is reported and kept: its
- * aggro radius, or a boss's reach, since a boss notices only inside its area. The
- * collision issues of each space are reported too, and so is every pair of outdoor sectors that
- * stand too close to blend their grounds evenly without touching. Standing means clear of
+ * aggro radius, or a boss's reach, since a boss notices only inside its area. Each leg of a monster
+ * spawn's route that its kind's body cannot walk straight is reported, its last point back to its
+ * first included, since a roamer searches for no way round. The collision issues of each space are
+ * reported too. So is every pair of outdoor sectors that stand too close to blend their grounds
+ * evenly without touching, and every NPC outfit the registry does not draw. Standing means clear of
  * colliders, blockers, ledges, and the space's NPCs.
  */
 export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry): World {
@@ -84,6 +86,11 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
   });
 
   const issues: WorldIssue[] = spacingIssues(outdoor);
+  for (const sector of sectors) {
+    for (const npc of sector.npcs) {
+      for (const message of outfitIssues(npc, registry)) issues.push({ sector: sector.name, record: 'npc', id: npc.id, message });
+    }
+  }
 
   const groups: Space<Sector>[] = [
     ...(outdoor.length === 0 ? [] : [{ id: OUTDOOR_SPACE_ID, sectors: outdoor }]),
@@ -97,6 +104,16 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
     const npcs = npcBodies(space);
     const stands = (point: Point): boolean => canStand(collision, point, npcs);
     for (const sector of space.sectors) standsIn.set(sector.name, stands);
+    for (const sector of space.sectors) {
+      for (const spawn of sector.monsterSpawns) {
+        const radius = monsterKind(spawn.kind).radius;
+        for (const [from, to] of spawnRouteLegs(sector, spawn)) {
+          if (straightLegClear(collision, from, to, npcs, radius)) continue;
+          const message = `the route leg from (${from.x.toFixed(2)}, ${from.z.toFixed(2)}) to (${to.x.toFixed(2)}, ${to.z.toFixed(2)}) is no straight walk for a ${spawn.kind}`;
+          issues.push({ sector: sector.name, record: 'monsterSpawn', id: spawn.id, message });
+        }
+      }
+    }
   }
 
   for (const sector of sectors) {
@@ -169,6 +186,20 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
     for (const sector of space.sectors) sectorSpace.set(sector.name, space.id);
   }
   return { spaces, sectorSpace, issues };
+}
+
+/**
+ * What of an NPC's outfit no client draws: all of it on a model of its own, which no outfit dresses,
+ * else each item in a hand with no hand model and each other piece with no stem for its people.
+ */
+function outfitIssues(npc: SectorNPC, registry: ModelRegistry): string[] {
+  if (npc.outfit === undefined) return [];
+  const people = bodyPeople(registry, npc.characterModelId);
+  if (people === undefined) return [`wears an outfit, but its model "${npc.characterModelId}" is no people's body`];
+  return npc.outfit.flatMap((piece) => {
+    const drawn = hangsOnHand(piece) ? handModelStem(registry, piece.baseId) !== undefined : wornLook(registry, piece, people) !== undefined;
+    return drawn ? [] : [`the registry draws nothing of its ${piece.wearId ?? piece.baseId} in ${piece.slot} on the ${people}`];
+  });
 }
 
 /**

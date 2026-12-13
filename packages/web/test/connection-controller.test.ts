@@ -3,10 +3,10 @@ import { ConnectionController, SessionStore, noopRenderSurface } from '@/client'
 import type { SessionStorageLike, WorldRenderSurface } from '@/client';
 import { GameplayTransport } from '@/transport';
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
-import type { EntityMessage, Locale, SomnioMessage } from '@somnio/protocol';
+import type { EntityMessage, Locale, Outfit, SomnioMessage } from '@somnio/protocol';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import type { FakeSocket } from './helpers/fakeSocket';
-import { peopleBody } from '@somnio/core';
+import { bodyPeople, peopleBody } from '@somnio/core';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { enterSpaceFrame, entityFrame, makeDoor, outfit, sectorFrame } from './helpers/worldFixture';
 
@@ -1191,6 +1191,23 @@ describe('what a dreamer wears', () => {
 
     rig.deliver(peer({ people: 'somnia' }));
     expect(rig.controller.entities.get('peer')).toMatchObject({ people: undefined, characterModelId: '' });
+  });
+
+  it("dresses an NPC in a people's body as a dreamer of that people, and one in a model of its own as no people", () => {
+    const drawn: unknown[] = [];
+    const rig = joined({ placeEntity: (entity) => drawn.push([entity.id, entity.people, entity.outfit]) });
+    const outfit: Outfit = [{ slot: 'chest', wearId: 'apron' }];
+    const npc = (id: string, characterModelId: string): SomnioMessage => ({
+      tag: 'entity',
+      payload: { id, kind: 'npc', characterModelId, name: id, radius: 0.3, x: 10, z: 10, facing: 0, gait: 'walk', condition: 'hale', outfit },
+    });
+    rig.deliver(npc('npc:Bakery/baker', 'hero'));
+    rig.deliver(npc('npc:Bakery/ghost', 'ghost'));
+    expect(drawn).toEqual([
+      ['npc:Bakery/baker', bodyPeople(TEST_REGISTRY, 'hero'), outfit],
+      ['npc:Bakery/ghost', undefined, outfit],
+    ]);
+    expect(bodyPeople(TEST_REGISTRY, 'hero')).toBe('vigils');
   });
 });
 

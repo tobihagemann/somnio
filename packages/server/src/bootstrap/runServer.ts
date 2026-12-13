@@ -61,7 +61,7 @@ export interface BootedServer {
 
 /**
  * The whole boot, in order: config → database → readiness → migrations → sectors → world →
- * router → world clock → listen → services.
+ * world clock → router → listen → services.
  */
 export async function bootServer(env: Record<string, string | undefined>, options: BootOptions): Promise<BootedServer> {
   const logging = options.logging;
@@ -102,13 +102,15 @@ export async function bootServer(env: Record<string, string | undefined>, option
   const quests = new PostgresQuestRepository(db);
   const sessions = new PostgresSessionRepository(db);
 
+  const worldClock = new WorldClockService(configuration.devWorldHour, options.wallNow);
   let worldRouter: WorldRouter;
   try {
-    worldRouter = WorldRouter.create(world, characters, logging.gameplayLogger('world'), logging.gameplayLogger('space'), undefined, options.wallNow);
+    worldRouter = WorldRouter.create(world, characters, logging.gameplayLogger('world'), logging.gameplayLogger('space'), undefined, options.wallNow, () =>
+      worldClock.currentWorldSeconds(),
+    );
   } catch (error) {
     return failStartup(error);
   }
-  const worldClock = new WorldClockService(configuration.devWorldHour, options.wallNow);
 
   const preloginLogger = logging.gameplayLogger('prelogin');
   const connectionLogger = logging.gameplayLogger('connection');

@@ -7,6 +7,7 @@ import {
   ModelRegistryError,
   PLACEHOLDER_REGISTRY,
   allModelEntries,
+  bodyPeople,
   bundledModelRegistry,
   groundModelStem,
   handModelStem,
@@ -20,6 +21,7 @@ import {
   placementElevation,
   trophyModelStem,
   wardrobeRow,
+  wornLook,
   wornStem,
 } from '../src/modelRegistry.ts';
 import { BASE_ITEMS } from '../src/items.ts';
@@ -55,6 +57,11 @@ describe('the committed registry parses', () => {
     }
     expect(peopleScale(registry, 'sopors')).toEqual([1.27, 1.18, 1.13]);
     expect(peopleBody(registry, 'giants')).toBeUndefined();
+  });
+
+  it("tells the people whose body a character model is, and none for a model of an NPC's own", () => {
+    expect(PEOPLES.map((people) => bodyPeople(registry, peopleBody(registry, people)!))).toEqual(PEOPLES);
+    expect([bodyPeople(registry, 'dreamer'), bodyPeople(registry, 'libus')]).toEqual([undefined, undefined]);
   });
 
   it('resolves the NPC and monster models by id', () => {
@@ -303,6 +310,16 @@ describe('structural invariants the JSON shape cannot express', () => {
       ...wardrobeBases.flatMap((base) => ROLES.map((role) => rawRow(base, 3, role))),
       ...wardrobeBases.flatMap((base) => [1, 2, 3, 4, 5].map((tier) => rawRow(base, tier))),
     ],
+    npcWear: [
+      {
+        id: 'apron',
+        slot: 'chest',
+        covers: ['Torso'],
+        hairFit: 'Kerchief',
+        wear: { default: 'WearApron', peoples: { sopors: 'WearApronSopors' } } as RawWardrobeRow['wear'],
+      },
+      { id: 'rolling-pin', slot: 'mainHand', covers: [] as string[], wear: { default: 'WearRollingPin' } as RawWardrobeRow['wear'] },
+    ],
     objectModels: [
       {
         id: 'house',
@@ -347,6 +364,20 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(wardrobeRow(registry, 'cap', 3, 'healer')?.ground).toBe('Ground-cap-healer-3');
     expect(wardrobeRow(registry, 'cap', 3, 'healer')?.line).toBe('healer');
     expect(wardrobeRow(registry, 'cap', 3)).not.toHaveProperty('line');
+  });
+
+  it("finds an NPC-only piece by its id beside the wardrobe, in its row's slot alone, worn as its people's fit or else the one for every people", () => {
+    const registry = parseModelRegistry(valid);
+    const apron = { slot: 'chest', wearId: 'apron' } as const;
+    expect(registry.npcWear.map(({ id, slot }) => [id, slot])).toEqual([
+      ['apron', 'chest'],
+      ['rolling-pin', 'mainHand'],
+    ]);
+    expect(wornLook(registry, apron, 'sopors')).toEqual({ row: registry.npcWear[0], stem: 'WearApronSopors' });
+    expect(wornLook(registry, apron, 'vigils')).toMatchObject({ row: { covers: ['Torso'], hairFit: 'Kerchief' }, stem: 'WearApron' });
+    expect(wornLook(registry, { slot: 'chest', baseId: 'tunic', tier: 2 }, 'vigils')).toEqual({ row: wardrobeRow(registry, 'tunic', 2), stem: 'Wear-tunic-2' });
+    expect(wornLook(registry, { slot: 'chest', wearId: 'robe' }, 'vigils')).toBeUndefined();
+    expect(wornLook(registry, { slot: 'head', wearId: 'apron' }, 'vigils')).toBeUndefined();
   });
 
   it.each([
@@ -435,6 +466,23 @@ describe('structural invariants the JSON shape cannot express', () => {
       'a tier-1 ground model other than its wardrobe row',
       (registry: typeof valid) => (registry.groundModels.find((rule) => rule.id === 'boots')!.stem = 'GroundBootsT2'),
       /groundModels: boots must lie as its tier-1 wardrobe row, "Ground-boots-1"/,
+    ],
+    ['a duplicate NPC-only piece', (registry: typeof valid) => registry.npcWear.push(registry.npcWear[0]!), /npcWear: duplicate id "apron"/],
+    ['an NPC-only piece in no slot', (registry: typeof valid) => (registry.npcWear[0]!.slot = 'ring1'), /npcWear\[0\]\.slot: expected one of mainHand/],
+    [
+      'an NPC-only piece worn per wrist',
+      (registry: typeof valid) => (registry.npcWear[0]!.wear = { wrists: { bracelet1: 'L', bracelet2: 'R' } }),
+      /npcWear\[0\]\.wear: only a bracelet is worn per wrist/,
+    ],
+    [
+      'an NPC-only piece that leaves a people without a piece',
+      (registry: typeof valid) => (registry.npcWear[0]!.wear = { peoples: { vigils: 'WearApronVigils' } }),
+      /npcWear\[0\]\.wear: no piece for sopors/,
+    ],
+    [
+      'an NPC-only piece covering no body region',
+      (registry: typeof valid) => (registry.npcWear[0]!.covers = ['Tail']),
+      /npcWear\[0\]\.covers\[0\]: no body region "Tail"/,
     ],
     ['a footprint without extent', (registry: typeof valid) => (registry.objectModels[0]!.footprint.depth = 0), /footprint\.depth: expected a positive number/],
     [
@@ -538,13 +586,16 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(parseModelRegistry(bare).objectModels[0]).not.toHaveProperty('seats');
   });
 
-  it('reads absent hand, ground, and trophy models and an absent or empty wardrobe as none', () => {
+  it('reads absent hand, ground, and trophy models, an absent or empty wardrobe, and absent NPC-only pieces as none', () => {
     expect(parseModelRegistry({ ...valid, wardrobe: [] }).wardrobe).toEqual([]);
-    expect(parseModelRegistry({ ...valid, handModels: undefined, groundModels: undefined, trophyModels: undefined, wardrobe: undefined })).toMatchObject({
+    expect(
+      parseModelRegistry({ ...valid, handModels: undefined, groundModels: undefined, trophyModels: undefined, wardrobe: undefined, npcWear: undefined }),
+    ).toMatchObject({
       handModels: [],
       groundModels: [],
       trophyModels: [],
       wardrobe: [],
+      npcWear: [],
     });
   });
 

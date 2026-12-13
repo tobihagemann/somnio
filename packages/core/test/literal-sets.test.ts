@@ -8,12 +8,14 @@ import { AFFIXES, rollItem } from '../src/affixes.ts';
 import { BOUNTY_KINDS } from '../src/bounties.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { BASE_ITEMS, BRACELET_SLOTS, NEUTRAL_RARITIES, SET_TIERS, TIERS } from '../src/items.ts';
+import { SEASONS } from '../src/lands.ts';
 import { FIRST_TEACHING, TEACHINGS, TEACHING_IDS, TRIAL_QUESTS, isTeachingId, teaching } from '../src/lucidity.ts';
 import { BOSS_MOVES, ELITE_TRAITS, ELITE_TRAIT_IDS, MONSTER_KINDS, MONSTER_KIND_IDS, bossMoves, isEliteTraitId, monsterKind } from '../src/monsterKinds.ts';
 import { MOVE_KINDS, isMoveKind } from '../src/moves.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS } from '../src/npcDialog.ts';
 import { PEOPLES } from '../src/people.ts';
 import { QUESTS, TROPHIES } from '../src/quests.ts';
+import { SPAWN_HOURS } from '../src/sector.ts';
 import { SET_BONUSES, SET_TITLE_KEYS } from '../src/sets.ts';
 import {
   CREATURE_CRIES,
@@ -35,6 +37,10 @@ import { SPEECH, SPEECH_PACE } from '../src/speech.ts';
 describe('literal sets', () => {
   it('pins the peoples', () => {
     expect(PEOPLES).toEqual(['vigils', 'sopors', 'umbrae', 'lumina']);
+  });
+
+  it("pins the seasons in the year's order", () => {
+    expect(SEASONS).toEqual(['spring', 'summer', 'autumn', 'winter']);
   });
 
   it('pins the tiers, the set tiers, the neutral rarities, and the bracelet slots', () => {
@@ -362,6 +368,10 @@ describe('literal sets', () => {
     expect(bossMoves('skeleton-minion')).toBeUndefined();
   });
 
+  it('pins the hours a monster spawn may keep to', () => {
+    expect(SPAWN_HOURS).toEqual(['night']);
+  });
+
   /** A trait id travels on an elite's `entity` frame, and its effect id on the `effects` frames. */
   it('pins the elite traits', () => {
     expect(ELITE_TRAIT_IDS).toEqual(['stony', 'shielded']);
@@ -446,7 +456,7 @@ describe('literal sets', () => {
   });
 
   /** Each step's text is a catalog key the client renders, so a text swapped with another step's would promise the wrong bonus. */
-  it("pins each role's set steps and title", () => {
+  it("pins each role's set steps and each of its sets' titles", () => {
     expect(SET_BONUSES).toEqual({
       fighter: [
         { pieces: 2, textKey: 'Cleave strikes each nightmare a fifth harder.', sets: { cleaveShare: 1.2 } },
@@ -464,7 +474,11 @@ describe('literal sets', () => {
         { pieces: 6, textKey: 'Bind also Weakens its nightmare.', sets: { bindWeakens: true } },
       ],
     });
-    expect(SET_TITLE_KEYS).toEqual({ fighter: "Fighters' Set (%1$@/6)", healer: "Healers' Set (%1$@/6)", mystic: "Mystics' Set (%1$@/6)" });
+    expect(SET_TITLE_KEYS).toEqual({
+      fighter: { 3: "Fighters' Set (%1$@/6)" },
+      healer: { 3: "Healers' Set (%1$@/6)" },
+      mystic: { 3: "Mystics' Set (%1$@/6)" },
+    });
   });
 
   /** A `lucidity` frame carries a rank for each teaching held, and its decoder refuses more than the cap. */
@@ -550,9 +564,6 @@ describe('literal sets', () => {
       'ability-dream-bolt-impact',
       'ability-mend-tick',
       'ability-renewal-tick',
-      'necromancer-wail',
-      'necromancer-wail-cast',
-      'necromancer-call',
       'ui-open',
       'ui-close',
       'ui-error',
@@ -600,6 +611,7 @@ describe('constants', () => {
       maxSectorNPCs: 4096,
       maxSectorMonsterSpawns: 4096,
       maxSpawnAlive: 16,
+      maxSpawnRoutePoints: 32,
       npcDialogLineGraphemes: 100,
       npcDialogNameGraphemes: 12,
       maxNPCDialogSteps: 32,

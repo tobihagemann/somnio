@@ -311,6 +311,29 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   {
+    name: 'entity-dressed-npc',
+    message: {
+      tag: 'entity',
+      payload: {
+        id: 'npc:EdariaSquare/baker',
+        kind: 'npc',
+        characterModelId: 'dreamer-sopors',
+        name: 'Baker',
+        radius: 0.3,
+        x: 12.5,
+        z: 8.25,
+        facing: 90,
+        gait: 'walk',
+        condition: 'hale',
+        outfit: [
+          { slot: 'mainHand', wearId: 'rolling-pin' },
+          { slot: 'chest', wearId: 'apron' },
+          { slot: 'feet', baseId: 'boots', tier: 2 },
+        ],
+      },
+    },
+  },
+  {
     name: 'entity-elite',
     message: {
       tag: 'entity',
@@ -813,7 +836,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'sensed-none', message: { tag: 'sensed', payload: { bearings: [] } } },
   {
     name: 'telegraph',
-    message: { tag: 'telegraph', payload: { id: 'telegraph-4', casterId: 'monster:3', kind: 'wail', x: 9, z: 4.5, radius: 4, seconds: 1.25 } },
+    message: { tag: 'telegraph', payload: { id: 'telegraph-4', casterId: 'monster:3', kind: 'wail', x: 9, z: 4.5, heading: 135, seconds: 1.25 } },
   },
   { name: 'notice', message: { tag: 'notice', payload: { monsterId: 'monster:3' } } },
   { name: 'adminSay', message: { tag: 'adminSay', payload: { text: 'Server restart in 5 minutes' } } },

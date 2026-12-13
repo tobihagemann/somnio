@@ -1,8 +1,18 @@
 import { ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { QuestShareOutcome, QuestsMessage, Role, SectorView, Service } from '@somnio/protocol';
 import questsJSON from '../data/quests.json' with { type: 'json' };
-import { BOARD_SIZE, bountyDay, bountyIdOf, bountyOf, bountyQuest, isBountyId, offeredBounty } from './bounties.ts';
-import type { Bounty, BountyId } from './bounties.ts';
+import {
+  DAILY_BOUNTY_LIMIT,
+  bountiesOfferedAt,
+  bountyDay,
+  bountyIdOf,
+  bountyOf,
+  bountyQuest,
+  bountyTurnedInAt,
+  isBountyId,
+  offeredBounty,
+} from './bounties.ts';
+import type { Bounty, BountyId, BountyLand } from './bounties.ts';
 import { distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import type { BaseItemId, NeutralRarity, Tier } from './items.ts';
@@ -10,6 +20,7 @@ import { FIRST_TEACHING, TEACHING_IDS, TRIAL_QUESTS, TRIAL_REWARDS, teaching, te
 import type { HeldRank, TeachingId } from './lucidity.ts';
 import { isMonsterKindId } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
+import type { People } from './people.ts';
 import { sectorPointInSpace } from './sector.ts';
 
 /**
@@ -47,21 +58,36 @@ export interface QuestReward {
   setPiece?: true;
 }
 
-export interface Quest {
+/** What a quest asks and pays, which a committed quest and a bounty both hold. */
+export interface QuestTerms {
   /** The catalog key of its title. */
   labelKey: string;
-  /** The carrier that gives it, by its id, or the service every carrier of which gives it, as a bounty board does a bounty. */
-  giver: string;
-  /** Where it is turned in, as `giver` says where it is given. */
-  turnIn: string;
-  /** A role to hold, or another quest to have turned in, before it is offered. */
-  needs?: { role: Role } | { quest: QuestId };
   objectives: QuestObjective[];
   /** A dreamer holding it cannot swing. */
   withoutStriking?: boolean;
   /** A fall sets its progress back to nothing. */
   withoutFalling?: boolean;
   reward?: QuestReward;
+}
+
+/**
+ * What a dreamer needs before a quest is offered them, every part given: a role to hold, a quest or
+ * several to have turned in, and a people to be of.
+ */
+export interface QuestNeeds {
+  role?: Role;
+  quest?: QuestId;
+  quests?: QuestId[];
+  people?: People;
+}
+
+/** A committed quest: its terms, where it is given and turned in, and what it needs. A bounty's carriers are `bountiesOfferedAt` and `bountyTurnedInAt`. */
+export interface Quest extends QuestTerms {
+  /** The carrier that gives it, by its id, or the service every carrier of which gives it. */
+  giver: string;
+  /** Where it is turned in, as `giver` says where it is given. */
+  turnIn: string;
+  needs?: QuestNeeds;
 }
 
 export type QuestId = keyof typeof questsJSON;
@@ -110,8 +136,8 @@ export function objectiveGoal(objective: QuestObjective): number {
   }
 }
 
-/** What a held quest is: the committed quest, or the bounty its stored definition says. */
-export function heldQuest(held: ActiveQuest): Quest {
+/** What a held quest asks and pays: the committed quest's, or what the bounty its stored definition says asks and pays. */
+export function heldQuest(held: ActiveQuest): QuestTerms {
   return held.definition === undefined ? quest(held.questId) : bountyQuest(held.definition);
 }
 
@@ -160,10 +186,15 @@ export function turnInGrant(held: ActiveQuest): TurnInGrant {
   };
 }
 
-/** What of a dreamer's lucidity the quest rules read, which a `lucidity` frame satisfies too. */
+/**
+ * What of a dreamer the quest rules read: their lucidity, which a `lucidity` frame satisfies too,
+ * and their people, which every caller states. A reader whose people is `undefined` meets no
+ * quest's need of one.
+ */
 interface QuestReader {
   role?: Role | undefined;
   ranks: readonly HeldRank[];
+  people: People | undefined;
 }
 
 /** Whether a dreamer holds as many quests as they may, so they take on no other. */
@@ -177,12 +208,24 @@ export function questLogFull(log: QuestLog): boolean {
  * waiting on it.
  */
 export function mayAccept(questId: QuestId, log: QuestLog, lucidity: QuestReader): boolean {
-  if (questLogFull(log) || heldOrDone(questId, log)) return false;
-  const needs = quest(questId).needs;
-  if (needs !== undefined && ('role' in needs ? lucidity.role !== needs.role : !log.done.includes(needs.quest))) return false;
+  if (questLogFull(log) || heldOrDone(questId, log) || !needsMet(quest(questId).needs, log, lucidity)) return false;
   if (trialRole(questId) !== undefined) return lucidity.role === undefined && !log.active.some((held) => trialRole(held.questId) !== undefined);
   const taught = gatedTeaching(questId);
   return taught === undefined || teachingStanding(lucidity.ranks, taught) === 'task';
+}
+
+/** Whether a dreamer meets every part of a quest's needs. */
+function needsMet(needs: QuestNeeds | undefined, log: QuestLog, reader: QuestReader): boolean {
+  if (needs === undefined) return true;
+  const { role, people } = needs;
+  if (role !== undefined && reader.role !== role) return false;
+  if (people !== undefined && reader.people !== people) return false;
+  return neededQuests(needs).every((questId) => log.done.includes(questId));
+}
+
+/** The quests a quest's needs ask to have turned in, `quest` and `quests` together. */
+export function neededQuests(needs: QuestNeeds): QuestId[] {
+  return [...(needs.quest === undefined ? [] : [needs.quest]), ...(needs.quests ?? [])];
 }
 
 /** Whether a dreamer may take the bounty on: one they neither hold nor turned in, with room in the log, on a day they have not closed (`bountiesClosed`). */
@@ -195,15 +238,15 @@ export type BountiesClosed = 'giveUpOne' | 'nextDay';
 
 /**
  * Why the dreamer may take on no other bounty of day `day`, or `undefined` while they hold and have
- * turned in fewer than `BOARD_SIZE` of its bounties together, wherever each was rolled. It is
+ * turned in fewer than `DAILY_BOUNTY_LIMIT` of its bounties together, wherever each was rolled. It is
  * `nextDay` once that many are turned in, else `giveUpOne`. A bounty given up leaves no trace in the
  * log, so the day opens again whenever the count falls below three.
  */
 export function bountiesClosed(day: number, log: QuestLog): BountiesClosed | undefined {
   const ofDay = (questId: QuestOrBountyId): boolean => isBountyId(questId) && bountyDay(questId) === day;
   const turnedIn = log.done.filter(ofDay).length;
-  if (turnedIn + log.active.filter((held) => ofDay(held.questId)).length < BOARD_SIZE) return undefined;
-  return turnedIn >= BOARD_SIZE ? 'nextDay' : 'giveUpOne';
+  if (turnedIn + log.active.filter((held) => ofDay(held.questId)).length < DAILY_BOUNTY_LIMIT) return undefined;
+  return turnedIn >= DAILY_BOUNTY_LIMIT ? 'nextDay' : 'giveUpOne';
 }
 
 /** Whether taking the quest on would do nothing, as one held or turned in. */
@@ -212,7 +255,7 @@ export function heldOrDone(questId: QuestOrBountyId, log: QuestLog): boolean {
 }
 
 /** The held quest a dreamer may turn in: every objective met, and for a trial no role yet. */
-export function turnInFor(questId: QuestOrBountyId, log: QuestLog, lucidity: QuestReader): ActiveQuest | undefined {
+export function turnInFor(questId: QuestOrBountyId, log: QuestLog, lucidity: Pick<QuestReader, 'role'>): ActiveQuest | undefined {
   const held = log.active.find((candidate) => candidate.questId === questId);
   if (held === undefined || !questComplete(held)) return undefined;
   return trialRole(questId) !== undefined && lucidity.role !== undefined ? undefined : held;
@@ -263,31 +306,45 @@ export function withBoardDay(log: QuestLog, day: number): { log: QuestLog; ranOu
   return { log: ranOut === 0 && done.length === log.done.length ? log : { active, done }, ranOut };
 }
 
+/**
+ * The log without the bounties held whose land no longer keeps their kind among `lands`, as after a
+ * deploy took the kind from the land, and how many of them it gave up.
+ */
+export function withBountyLands(log: QuestLog, lands: readonly BountyLand[]): { log: QuestLog; retired: number } {
+  const kept = (held: ActiveQuest): boolean =>
+    held.definition === undefined ||
+    lands.some((land) => land.name === held.definition.land && land.kinds.some(({ kind }) => kind === held.definition.monsterKind));
+  const active = log.active.filter(kept);
+  const retired = log.active.length - active.length;
+  return { log: retired === 0 ? log : { ...log, active }, retired };
+}
+
 /** How long a dreamer a quest is shared with has to answer. */
 export const QUEST_OFFER_SECONDS = 30;
 
-/** Whether a quest is a bounty the day's board does not offer, `offered` being the day's bounty of its id. */
-function offBoard(questId: QuestOrBountyId, offered: Bounty | undefined): boolean {
+/** Whether a quest is a bounty offered nowhere today, `offered` being the day's bounty of its id offered anywhere (`offeredBounty`). */
+function unoffered(questId: QuestOrBountyId, offered: Bounty | undefined): boolean {
   return isBountyId(questId) && offered === undefined;
 }
 
 /**
  * Whether a held quest may be shared with the dreamers nearby: any but a trial, and a bounty only
- * while the day's board offers it. `offered` is the day's bounty of its id.
+ * while it is offered somewhere today, at the board or by its land's keeper. `offered` is the day's
+ * bounty of its id offered anywhere (`offeredBounty`).
  */
 export function mayShare(questId: QuestOrBountyId, offered: Bounty | undefined): boolean {
-  return trialRole(questId) === undefined && !offBoard(questId, offered);
+  return trialRole(questId) === undefined && !unoffered(questId, offered);
 }
 
-/** The bounties held that the day's board does not offer, as each was taken on, in the log's order. */
-export function offBoardBounties(log: QuestLog, bounties: readonly Bounty[]): Bounty[] {
-  return log.active.flatMap((held) => (offBoard(held.questId, offeredBounty(bounties, held.questId)) ? (held.definition ?? []) : []));
+/** The bounties held that are offered nowhere today, as each was taken on, in the log's order. */
+export function unofferedBounties(log: QuestLog, bounties: readonly Bounty[]): Bounty[] {
+  return log.active.flatMap((held) => (unoffered(held.questId, offeredBounty(bounties, held.questId)) ? (held.definition ?? []) : []));
 }
 
 /**
  * Why a dreamer cannot take on the quest shared with them, or `undefined` when they can: they hold
- * it, turned it in, have a full log, or may not take it on yet. `bounty` is the bounty the id names
- * among the day's, `undefined` for a committed quest or a bounty no longer offered.
+ * it, turned it in, have a full log, or may not take it on yet. `bounty` is the day's bounty the id
+ * names offered anywhere (`offeredBounty`), `undefined` for a committed quest or a bounty offered nowhere.
  */
 export function shareOutcomeFor(questId: QuestOrBountyId, bounty: Bounty | undefined, log: QuestLog, lucidity: QuestReader): QuestShareOutcome | undefined {
   if (log.active.some((held) => held.questId === questId)) return 'holds';
@@ -309,7 +366,7 @@ export interface ObjectiveLine {
  * The lines a quest is said in, in order, with how far `progress` has come: a count toward the goal
  * of a single objective, or how many of a run are met, never which, as for a trial's hidden places.
  */
-export function objectiveLines(said: Quest, progress: readonly number[]): ObjectiveLine[] {
+export function objectiveLines(said: QuestTerms, progress: readonly number[]): ObjectiveLine[] {
   const lines: { labelKey: string; objectives: QuestObjective[]; indices: number[] }[] = [];
   said.objectives.forEach((objective, index) => {
     const last = lines.at(-1);
@@ -330,7 +387,7 @@ export function objectiveLines(said: Quest, progress: readonly number[]): Object
 /** What a carrier shows over its head to a dreamer. */
 export type QuestMarker = 'offer' | 'turnIn' | 'inProgress';
 
-/** A carrier as the quest rules see it: its id, and the service it carries, by which it gives and takes a bounty. */
+/** A carrier as the quest rules see it: its id and the service it carries, either of which a quest's giver or turn-in may name. A land's keeper is known by its id, and a bounty board by its service. */
 export interface QuestCarrier {
   id: string;
   service?: Service | undefined;
@@ -341,18 +398,23 @@ export function questCarriedBy(giverOrTurnIn: string, carrier: QuestCarrier): bo
   return giverOrTurnIn === carrier.id || giverOrTurnIn === carrier.service;
 }
 
+/** Whether a held quest is turned in at the carrier: a committed quest at its turn-in, and a bounty where `bountyTurnedInAt` says. */
+export function turnedInAt(held: ActiveQuest, carrier: QuestCarrier): boolean {
+  return held.definition === undefined ? questCarriedBy(quest(held.questId).turnIn, carrier) : bountyTurnedInAt(held.definition, carrier);
+}
+
 /**
  * The marker a carrier shows a dreamer: `turnIn` while a quest they hold is ready to turn in there,
- * else `offer` while it gives a quest they may take on, of the committed ones or the day's
- * `bounties`, else `inProgress` while a quest they hold that is not finished yet is turned in
+ * else `offer` while it gives a quest they may take on, of the committed ones or of the day's
+ * `bounties` it offers (`bountiesOfferedAt`), else `inProgress` while a quest they hold that is not finished yet is turned in
  * there, else none.
  */
 export function markerFor(carrier: QuestCarrier, log: QuestLog, lucidity: QuestReader, bounties: readonly Bounty[]): QuestMarker | undefined {
-  const returnedTo = log.active.filter((held) => questCarriedBy(heldQuest(held).turnIn, carrier));
+  const returnedTo = log.active.filter((held) => turnedInAt(held, carrier));
   if (returnedTo.some((held) => turnInFor(held.questId, log, lucidity) !== undefined)) return 'turnIn';
   const offers =
     QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, log, lucidity)) ||
-    bounties.some((bounty) => questCarriedBy(bountyQuest(bounty).giver, carrier) && mayTakeBounty(bounty, log));
+    bountiesOfferedAt(carrier, bounties).some((bounty) => mayTakeBounty(bounty, log));
   if (offers) return 'offer';
   return returnedTo.some((held) => !questComplete(held)) ? 'inProgress' : undefined;
 }
@@ -381,7 +443,7 @@ export function withTurnedIn(log: QuestLog, questId: QuestOrBountyId): QuestLog 
  * The log with each objective of each held quest moved to what `next` makes of it, no further than
  * its goal and never below nothing. The log itself when nothing moved.
  */
-export function advancedQuests(log: QuestLog, next: (objective: QuestObjective, progress: number, held: Quest) => number): QuestLog {
+export function advancedQuests(log: QuestLog, next: (objective: QuestObjective, progress: number, held: QuestTerms) => number): QuestLog {
   let moved = false;
   const active = log.active.map((held) => {
     const taken = heldQuest(held);

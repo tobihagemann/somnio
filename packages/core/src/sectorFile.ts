@@ -2,6 +2,7 @@ import {
   SERVICES,
   SOMNIO_PROTOCOL_CONSTANTS,
   WireDecodingError,
+  decodeNPCOutfit,
   decodeSectorView,
   encodeSectorView,
   isAbsent,
@@ -19,21 +20,27 @@ import {
   requireUnitInterval,
   utf8ByteLength,
 } from '@somnio/protocol';
+import type { Outfit } from '@somnio/protocol';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { rectContains } from './geometry.ts';
+import type { Point, Rect } from './geometry.ts';
 import { heading } from './heading.ts';
+import { isBaseItemId, itemLabelKey, slotsFor } from './items.ts';
 import { MONSTER_KIND_IDS } from './monsterKinds.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS, dialogLineFits, dialogLineInBudget, listenerRolesFor } from './npcDialog.ts';
 import type { DialogCondition, DialogStep, ListenerRole } from './npcDialog.ts';
+import { PEOPLES } from './people.ts';
 import { QUEST_IDS } from './quests.ts';
-import type { MonsterSpawn, Sector, SectorNPC, SectorSpawn } from './sector.ts';
+import { SPAWN_HOURS } from './sector.ts';
+import type { MonsterSpawn, PeopleGreeting, Sector, SectorNPC, SectorSpawn } from './sector.ts';
 
 /**
  * The `.somnio-sector` disk codec: the sector view the wire carries plus the server-side content,
  * as plain JSON with recursively sorted keys, a 2-space indent, and a trailing newline. Defaults
  * are left out (`yaw` and `elevation` at 0, a mark's `opacity` at 1, a spawn's `eliteChance` at 0,
- * empty record arrays and marks, an NPC's empty `dialog`, an unset `spawn`, `service`, `greeting`, or
- * step `when`), so an unedited open-and-save is byte-stable.
+ * empty record arrays and marks, an NPC's empty `dialog`, `greetings`, and `outfit`, an unset `spawn`, `service`,
+ * `greeting`, step `when`, or a monster spawn's `route` or `hours`), so an unedited open-and-save is
+ * byte-stable.
  *
  * The sector name is never part of the JSON: it is the filename, supplied by the reader.
  */
@@ -105,11 +112,47 @@ function decodeNPC(container: Record<string, unknown>, path: string): SectorNPC 
     z: requireMeters(container, 'z', path),
     facing: heading(requireFloat(container, 'facing', path)),
     ...(isAbsent(container, 'greeting') ? {} : { greeting: requireDialogLine(container, 'greeting', path) }),
+    ...decodeGreetings(container, path),
     dialog: isAbsent(container, 'dialog')
       ? []
       : mapArray(container, 'dialog', path, SOMNIO_CONSTANTS.maxNPCDialogSteps, (step, stepPath) => decodeDialogStep(step, stepPath, listenerRoles)),
     ...(service === undefined ? {} : { service }),
+    ...decodeNPCWorn(container, path),
   };
+}
+
+/**
+ * What an NPC wears and holds, left out when it wears nothing: each item a base worn in a slot it
+ * fits, in a design that exists, and each NPC-only piece by its wear id.
+ */
+function decodeNPCWorn(container: Record<string, unknown>, path: string): { outfit?: Outfit } {
+  if (isAbsent(container, 'outfit')) return {};
+  const outfit = decodeNPCOutfit(container, 'outfit', path);
+  outfit.forEach((piece, index) => {
+    if (piece.baseId === undefined) return;
+    const { slot, baseId, tier, line } = piece;
+    const piecePath = `${path}.outfit[${index}]`;
+    if (!isBaseItemId(baseId) || !slotsFor(baseId).includes(slot)) throw new WireDecodingError(`${piecePath}.baseId`, `no item "${baseId}" is worn in ${slot}`);
+    if (itemLabelKey(baseId, tier, line) === undefined) {
+      throw new WireDecodingError(piecePath, `no design of ${baseId} at tier ${tier}${line === undefined ? '' : ` in the ${line} line`}`);
+    }
+  });
+  return outfit.length === 0 ? {} : { outfit };
+}
+
+/** The greetings an NPC says to the dreamers of a people, at most one for each people, left out when it has none. */
+function decodeGreetings(container: Record<string, unknown>, path: string): { greetings?: PeopleGreeting[] } {
+  if (isAbsent(container, 'greetings')) return {};
+  const greetings = mapArray(container, 'greetings', path, PEOPLES.length, (greeting, greetingPath) => ({
+    people: requireStringEnum(greeting, 'people', greetingPath, PEOPLES),
+    text: requireDialogLine(greeting, 'text', greetingPath),
+  }));
+  greetings.forEach(({ people }, index) => {
+    if (greetings.findIndex((other) => other.people === people) !== index) {
+      throw new WireDecodingError(`${path}.greetings[${index}].people`, `greets the ${people} a second time`);
+    }
+  });
+  return greetings.length === 0 ? {} : { greetings };
 }
 
 function decodeDialogStep(container: Record<string, unknown>, path: string, listenerRoles: readonly ListenerRole[]): DialogStep {
@@ -130,8 +173,10 @@ function decodeDialogCondition(container: Record<string, unknown>, path: string,
     }
     case 'quest,state':
       return { quest: requireStringEnum(container, 'quest', path, QUEST_IDS), state: requireStringEnum(container, 'state', path, QUEST_STANDINGS) };
+    case 'people':
+      return { people: requireStringEnum(container, 'people', path, PEOPLES) };
     default:
-      throw new WireDecodingError(path, 'expected either "role" alone or "quest" and "state"');
+      throw new WireDecodingError(path, 'expected "role" alone, "quest" and "state", or "people" alone');
   }
 }
 
@@ -159,16 +204,31 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
   if (maxAlive < 1 || maxAlive > SOMNIO_CONSTANTS.maxSpawnAlive) {
     throw new WireDecodingError(`${path}.maxAlive`, `expected 1 to ${SOMNIO_CONSTANTS.maxSpawnAlive}, got ${maxAlive}`);
   }
+  const width = requirePositiveMeters(container, 'width', path);
+  const depth = requirePositiveMeters(container, 'depth', path);
   return {
     id: requireId(container, 'id', path),
     kind: requireStringEnum(container, 'kind', path, MONSTER_KIND_IDS),
     x: requireMeters(container, 'x', path),
     z: requireMeters(container, 'z', path),
-    width: requirePositiveMeters(container, 'width', path),
-    depth: requirePositiveMeters(container, 'depth', path),
+    width,
+    depth,
     maxAlive,
     eliteChance: isAbsent(container, 'eliteChance') ? 0 : requireUnitInterval(container, 'eliteChance', path),
+    ...(isAbsent(container, 'route') ? {} : { route: decodeRoute(container, path, { x: 0, z: 0, width, depth }) }),
+    ...(isAbsent(container, 'hours') ? {} : { hours: requireStringEnum(container, 'hours', path, SPAWN_HOURS) }),
   };
+}
+
+/** A spawn's route: two points or more, each inside the area, relative to its corner. */
+function decodeRoute(container: Record<string, unknown>, path: string, area: Rect): Point[] {
+  const route = mapArray(container, 'route', path, SOMNIO_CONSTANTS.maxSpawnRoutePoints, (point, pointPath) => {
+    const decoded = { x: requireMeters(point, 'x', pointPath), z: requireMeters(point, 'z', pointPath) };
+    if (!rectContains(area, decoded)) throw new WireDecodingError(pointPath, `lies outside the spawn's area at (${decoded.x}, ${decoded.z})`);
+    return decoded;
+  });
+  if (route.length < 2) throw new WireDecodingError(`${path}.route`, 'needs two points or more');
+  return route;
 }
 
 function encodeMonsterSpawn({ eliteChance, ...spawn }: MonsterSpawn): Record<string, unknown> {

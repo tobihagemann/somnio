@@ -2,6 +2,7 @@
  * The Three.js world scene.
  */
 import * as THREE from 'three';
+import { OBB } from 'three/examples/jsm/math/OBB.js';
 import { drivenOff } from '@/client/clientWorld';
 import { REMOTE_INTERPOLATION_SECONDS } from '@/client/remoteInterpolation';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
@@ -23,6 +24,7 @@ import {
   facingToward,
   fixtureCarrierId,
   groundHeightAt,
+  hangsOnHand,
   heading,
   headingFromVector,
   headingRadians,
@@ -48,8 +50,7 @@ import {
   seatOf,
   trophyLabelKey,
   turnedFacing,
-  wardrobeRow,
-  wornStem,
+  wornLook,
   worldSecondsAt,
   worldToModel,
 } from '@somnio/core';
@@ -63,6 +64,7 @@ import type {
   LightKind,
   ModelRegistry,
   MonsterKindId,
+  NPCWearRow,
   People,
   PlacedSeat,
   Point,
@@ -82,6 +84,7 @@ import type {
   ForcedMove,
   Gait,
   Hand,
+  ItemPiece,
   LootMessage,
   Outfit,
   OutfitPiece,
@@ -899,6 +902,13 @@ export class WorldScene implements WorldRenderSurface {
   private readonly shadowCenter = new THREE.Vector3();
   private readonly earlierSun = new THREE.Vector3();
   private readonly laterSun = new THREE.Vector3();
+  /** What the render under way left out (`cullFor`), shown again after it. */
+  private readonly culled: THREE.Object3D[] = [];
+  private readonly cullView = new OBB();
+  private readonly cullSweep = new OBB();
+  private readonly cullBox = new THREE.Box3();
+  private readonly cullSphere = new THREE.Sphere();
+  private readonly cullMatrix = new THREE.Matrix4();
   // Scratch vectors.
   private readonly sunPosition = new THREE.Vector3();
   private readonly sunTargetPosition = new THREE.Vector3();
@@ -1030,6 +1040,8 @@ export class WorldScene implements WorldRenderSurface {
     for (const light of [...this.sun.suns, this.fill, ...this.propLights, this.doorSpill]) {
       for (const slot of PORTRAIT_SLOTS) light.layers.enable(PORTRAIT_LAYERS[slot]);
     }
+    this.scene.onBeforeRender = (_renderer, _scene, camera) => this.cullFor(camera);
+    this.scene.onAfterRender = () => this.uncull();
     // What shows past the world's edge, tinted with the light by `relight`.
     this.scene.background = new THREE.Color();
     this.relight();
@@ -1513,6 +1525,100 @@ export class WorldScene implements WorldRenderSurface {
     }
     disposeSubtree(ground.scatter.group);
     ground.scatter = undefined;
+  }
+
+  /**
+   * Leaves out of the world's render what it would draw nothing of, where three's own culling would
+   * draw it: three tests a mesh by the sphere round all it holds, against the camera's frustum or a
+   * shadow's. A ground and what grows on it are flat, so their spheres reach as far up and down as
+   * across. The world camera's long view, tilted 45°, meets them well past what it shows, so the view
+   * tests each ground and its scatter by its box. Each body is left out while neither it nor its shadow
+   * reaches the view (`hideBodyOutside`), which takes it out of the suns' shadow passes this render
+   * runs too. Every other render, a capture's or a portrait's, takes them all as three culls them.
+   */
+  private cullFor(camera: THREE.Camera): void {
+    if (camera !== this.camera) return;
+    const volume = viewVolume(this.camera, this.cullView);
+    for (const ground of this.grounds.values()) {
+      this.hideBoxOutside(ground.mesh, volume);
+      for (const scatter of ground.scatter?.group.children ?? []) this.hideBoxOutside(scatter, volume);
+    }
+    // The door's light casts from the doorway rather than along the suns' fall, so while it shadows, every body stays in.
+    if (!this.litDoor) {
+      const falls = this.sun.shadowFalls();
+      for (const state of this.entityStates.values()) this.hideBodyOutside(state, volume, falls);
+    }
+  }
+
+  /** Hides the mesh while its box lies outside the volume, a scatter's widened by its height, which a tuft leaning over never reaches past. */
+  private hideBoxOutside(object: THREE.Object3D, volume: OBB): void {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.visible || mesh.isMesh !== true) return;
+    const box = this.cullBox;
+    const instanced = mesh as THREE.InstancedMesh;
+    if (instanced.isInstancedMesh) {
+      if (instanced.boundingBox === null) instanced.computeBoundingBox();
+      box.copy(instanced.boundingBox!).expandByScalar(instanced.boundingBox!.max.y - instanced.boundingBox!.min.y);
+    } else {
+      if (mesh.geometry.boundingBox === null) mesh.geometry.computeBoundingBox();
+      box.copy(mesh.geometry.boundingBox!);
+    }
+    if (volume.intersectsBox3(box.applyMatrix4(mesh.matrixWorld))) return;
+    this.hide(mesh);
+  }
+
+  /**
+   * Hides the body's model while no mesh of it meets the volume, and no casting one's shadow does: its
+   * sphere swept along either sun's fall (`shadowFalls`) to the ground, where the lowest shadow lies.
+   * A body's shadow reaches a few meters, while the suns' maps hold a box twice
+   * `SUN_SHADOW.orthographicScale` across, so this leaves out of both every body that only stands in
+   * that box. A skinned mesh with no sphere of its own keeps the body in, as three would skin it to
+   * measure one.
+   */
+  private hideBodyOutside(state: EntityRenderState, volume: OBB, falls: readonly THREE.Vector3[]): void {
+    const holder = state.modelHolder;
+    if (!holder.visible) return;
+    let reaches = false;
+    holder.traverseVisible((object) => {
+      if (reaches || (object as THREE.Mesh).isMesh !== true) return;
+      reaches = this.meshReaches(object as THREE.Mesh, volume, falls);
+    });
+    if (!reaches) this.hide(holder);
+  }
+
+  /** Whether the mesh, or the shadow it casts along any of the falls, may meet the volume. */
+  private meshReaches(mesh: THREE.Mesh, volume: OBB, falls: readonly THREE.Vector3[]): boolean {
+    const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh;
+    let bounds = skinned ? (mesh as THREE.SkinnedMesh).boundingSphere : mesh.geometry.boundingSphere;
+    if (bounds === null) {
+      if (skinned) return true;
+      mesh.geometry.computeBoundingSphere();
+      bounds = mesh.geometry.boundingSphere!;
+    }
+    const sphere = this.cullSphere.copy(bounds).applyMatrix4(mesh.matrixWorld);
+    if (volume.intersectsSphere(sphere)) return true;
+    if (!mesh.castShadow) return false;
+    return falls.some((fall) => {
+      // Along a fall that barely drops, a shadow runs on without end.
+      if (fall.y > -MIN_SHADOW_DROP) return true;
+      const length = (sphere.center.y + sphere.radius) / -fall.y;
+      const sweep = this.cullSweep;
+      sweep.rotation.setFromMatrix4(this.cullMatrix.lookAt(ORIGIN, fall, UP));
+      sweep.center.copy(sphere.center).addScaledVector(fall, length / 2);
+      sweep.halfSize.set(sphere.radius, sphere.radius, length / 2 + sphere.radius);
+      return volume.intersectsOBB(sweep);
+    });
+  }
+
+  private hide(object: THREE.Object3D): void {
+    object.visible = false;
+    this.culled.push(object);
+  }
+
+  /** Shows again what the render just done left out (`cullFor`). */
+  private uncull(): void {
+    for (const object of this.culled) object.visible = true;
+    this.culled.length = 0;
   }
 
   /**
@@ -3960,14 +4066,13 @@ export class WorldScene implements WorldRenderSurface {
     this.dressing.set(state.id, { state, model, worn: wornPieces(state.outfit) });
   }
 
-  /** What a dreamer's body wears: each worn piece's wardrobe row and the stem it is worn as on their people, in `EQUIP_SLOTS` order. */
-  private wornRows(state: EntityRenderState): { row: WardrobeRow; stem: string; slot: EquipSlot }[] {
+  /** What a body wears: each worn piece's row, of the wardrobe or of `npcWear`, and the stem it is worn as on its people, in `EQUIP_SLOTS` order. */
+  private wornRows(state: EntityRenderState): { row: WardrobeRow | NPCWearRow; stem: string; slot: EquipSlot }[] {
     const people = state.people;
     if (people === undefined) return [];
     return wornPieces(state.outfit).flatMap((piece) => {
-      const row = wardrobeRow(this.registry, piece.baseId, piece.tier, piece.line);
-      const stem = row === undefined ? undefined : wornStem(row, people, piece.slot);
-      return row === undefined || stem === undefined ? [] : [{ row, stem, slot: piece.slot }];
+      const look = wornLook(this.registry, piece, people);
+      return look === undefined ? [] : [{ ...look, slot: piece.slot }];
     });
   }
 
@@ -4050,7 +4155,7 @@ export class WorldScene implements WorldRenderSurface {
    * nothing. A piece still loading or failed to load leaves the regions and the hair as they are.
    */
   private *bakeParts(job: DressingJob, binding: THREE.SkinnedMesh): Generator<{ mesh: THREE.SkinnedMesh; hairFit: string | undefined; onHead: boolean }> {
-    const worn: WardrobeRow[] = [];
+    const worn: (WardrobeRow | NPCWearRow)[] = [];
     for (const { row, stem, slot } of this.wornRows(job.state)) {
       const piece = this.wornModels.get(stem);
       if (piece === undefined || piece === null) continue;
@@ -5263,6 +5368,18 @@ function flatGroundWeights(sector: SectorView): [Uint8Array, Uint8Array] {
   return weights;
 }
 
+/**
+ * What an orthographic camera views, a box in the world, as `target`. three's `Frustum` tests a box
+ * against each of its planes alone, so a box off one of its corners passes, which for a ground tens of
+ * meters across off the corner of the turned view it often is.
+ */
+function viewVolume(camera: THREE.OrthographicCamera, target: OBB): OBB {
+  target.center.set((camera.left + camera.right) / 2, (camera.top + camera.bottom) / 2, -(camera.near + camera.far) / 2).applyMatrix4(camera.matrixWorld);
+  target.halfSize.set((camera.right - camera.left) / (2 * camera.zoom), (camera.top - camera.bottom) / (2 * camera.zoom), (camera.far - camera.near) / 2);
+  target.rotation.setFromMatrix4(camera.matrixWorld);
+  return target;
+}
+
 /** A scatter mesh joins its group owning its cloned geometry, never its shared material, and takes shadows. */
 function addScatterMesh(group: THREE.Group, mesh: THREE.InstancedMesh): THREE.InstancedMesh {
   markOwned(mesh, { geometry: true, material: false });
@@ -5326,6 +5443,9 @@ const GROUND_NAME = 'somnio-ground';
 const SCATTER_NAME = 'somnio-scatter';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const ORIGIN = new THREE.Vector3();
+/** The least a shadow may drop over each meter it runs for a body's to be taken as ending near it (`meshReaches`); the suns cast from 30° up or higher, a drop of a half. */
+const MIN_SHADOW_DROP = 0.1;
 const UNIT_RECT: Rect = { x: 0, z: 0, width: 1, depth: 1 };
 const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
 /** A flower head's radius, which is also how far a body reaches it to bend the flower. */
@@ -5370,16 +5490,17 @@ function shuffleSide(from: PlacedSeat, to: PlacedSeat): keyof typeof SEAT_SHUFFL
 }
 
 function heldBase(outfit: Outfit | undefined, hand: Hand): string | undefined {
-  return outfit?.find((piece) => piece.slot === hand)?.baseId;
+  return handPieces(outfit).find((piece) => piece.slot === hand)?.baseId;
 }
 
-function handPieces(outfit: Outfit | undefined): OutfitPiece[] {
-  return (outfit ?? []).filter((piece) => isHand(piece.slot));
+/** What hangs on the hands of an outfit: the items in the hands. */
+function handPieces(outfit: Outfit | undefined): ItemPiece[] {
+  return (outfit ?? []).filter(hangsOnHand);
 }
 
-/** What the body wears of an outfit: every piece but those in the hands. */
+/** What the body wears of an outfit: every piece but the items in the hands, so an NPC's tool from `npcWear` is worn as the rest is. */
 function wornPieces(outfit: Outfit | undefined): OutfitPiece[] {
-  return (outfit ?? []).filter((piece) => !isHand(piece.slot));
+  return (outfit ?? []).filter((piece) => !hangsOnHand(piece));
 }
 
 /**
@@ -5812,10 +5933,6 @@ function skinnedMeshes(root: THREE.Object3D): THREE.SkinnedMesh[] {
     if ((object as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(object as THREE.SkinnedMesh);
   });
   return meshes;
-}
-
-function isHand(slot: EquipSlot): slot is Hand {
-  return (HANDS as readonly EquipSlot[]).includes(slot);
 }
 
 /**

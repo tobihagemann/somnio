@@ -76,7 +76,7 @@ describe('the committed world', () => {
         size: { width: 40.96, depth: 40.96 },
         origin: { x: 40.96, z: 0 },
         backgroundMaterialId: 'leaf-litter',
-        counts: { placements: 170, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 3, marks: 4 },
+        counts: { placements: 205, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 3, marks: 4 },
         doors: {},
         npcs: {},
       },
@@ -192,7 +192,7 @@ describe('the committed world', () => {
         size: { width: 30.72, depth: 30.72 },
         origin: { x: 5.12, z: -30.72 },
         backgroundMaterialId: 'grass-meadow',
-        counts: { placements: 47, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 1, marks: 4 },
+        counts: { placements: 63, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 1, marks: 4 },
         doors: {},
         npcs: {},
       },
@@ -201,7 +201,7 @@ describe('the committed world', () => {
         size: { width: 30.72, depth: 30.72 },
         origin: { x: 5.12, z: -61.44 },
         backgroundMaterialId: 'forest-floor',
-        counts: { placements: 139, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 2, marks: 3 },
+        counts: { placements: 134, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 2, marks: 3 },
         doors: {},
         npcs: {},
       },
@@ -210,7 +210,7 @@ describe('the committed world', () => {
         size: { width: 30.72, depth: 30.72 },
         origin: { x: 5.12, z: 40.96 },
         backgroundMaterialId: 'grass-meadow',
-        counts: { placements: 62, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 1, marks: 3 },
+        counts: { placements: 65, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 1, marks: 3 },
         doors: {},
         npcs: {},
       },
@@ -430,7 +430,7 @@ describe('the committed world', () => {
     const chamber = byName.get('GraveyardBurialChamber')!;
     expect(chamber.monsterSpawns).toMatchObject([{ kind: 'necromancer', maxAlive: 1 }]);
     const arrival = resolveDoor(chamber, chamber.doors[0]!, bundledModelRegistry())!.arrival;
-    expect(distanceToRect(arrival, spawnArea(chamber, chamber.monsterSpawns[0]!)) - EDGE_TOLERANCE).toBeGreaterThan(TELEGRAPHS.wail.radius);
+    expect(distanceToRect(arrival, spawnArea(chamber, chamber.monsterSpawns[0]!)) - EDGE_TOLERANCE).toBeGreaterThan(TELEGRAPHS.wail.area.radius);
   });
 
   /** Tacita's trial asks a dreamer to stand at each of its places, so each must be a walk from the town, judged as the server judges a place reached. */

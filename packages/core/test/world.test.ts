@@ -1,7 +1,8 @@
-import type { Door } from '@somnio/protocol';
+import type { Door, Outfit } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { modelToWorld } from '../src/geometry.ts';
+import type { Point } from '../src/geometry.ts';
 import type { MonsterSpawn, Sector, SectorNPC } from '../src/sector.ts';
 import { OUTDOOR_SPACE_ID, WorldError, buildWorld, doorContains, doorOpenAt, neighborSectors, outdoorDoorIds, resolveDoor, sectorAt } from '../src/world.ts';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from './support/worldFixture.ts';
@@ -153,6 +154,82 @@ describe('buildWorld', () => {
     // An inert door is reported for what makes it inert, and for nothing more.
     expect(buildWorld([room({ monsterSpawns: [spawn('spawn-1', 1)] })], TEST_REGISTRY).issues).toEqual([
       { sector: 'Room', record: 'door', id: 'exit', message: 'target door "to-room" in Town does not exist' },
+    ]);
+  });
+
+  it("reports each leg of a spawn's route a body of its kind cannot walk straight, its leg back to the first point included", () => {
+    // A wall along x = 10 from z = 4 to z = 16, which the route walks round.
+    const wall = { id: 'wall', x: 9.9, z: 4, width: 0.2, depth: 12 };
+    const issues = (route: Point[]): string[] => {
+      const spawn: MonsterSpawn = { id: 'spawn-1', kind: 'wolf', x: 2, z: 2, width: 16, depth: 16, maxAlive: 1, eliteChance: 0, route };
+      const field = outdoorSector('Field', { x: 0, z: 0 }, { blockers: [wall], monsterSpawns: [spawn] });
+      return buildWorld([field], TEST_REGISTRY).issues.map((issue) => `${issue.record} ${issue.id}: ${issue.message}`);
+    };
+    const around = [
+      { x: 2, z: 0 },
+      { x: 14, z: 0 },
+      { x: 14, z: 16 },
+      { x: 2, z: 16 },
+    ];
+    expect(issues(around)).toEqual([]);
+    expect(issues(around.toSpliced(2, 1))).toEqual(['monsterSpawn spawn-1: the route leg from (16.00, 2.00) to (4.00, 18.00) is no straight walk for a wolf']);
+    expect(issues([...around.slice(1), around[0]!, { x: 2, z: 8 }])).toEqual([
+      'monsterSpawn spawn-1: the route leg from (4.00, 10.00) to (16.00, 2.00) is no straight walk for a wolf',
+    ]);
+  });
+
+  it('reports a route leg through a gap narrower than its body, though wider than its body less the path tolerance', () => {
+    // A wolf's radius is 0.3 m: a slit in a wall along x = 10, centered on z = 10, of the given width.
+    const issueCount = (gap: number): number => {
+      const depth = 8 - gap / 2;
+      const blockers = [
+        { id: 'north', x: 9.9, z: 2, width: 0.2, depth },
+        { id: 'south', x: 9.9, z: 18 - depth, width: 0.2, depth },
+      ];
+      const route = [
+        { x: 2, z: 8 },
+        { x: 14, z: 8 },
+      ];
+      const spawn: MonsterSpawn = { id: 'spawn-1', kind: 'wolf', x: 2, z: 2, width: 16, depth: 16, maxAlive: 1, eliteChance: 0, route };
+      return buildWorld([outdoorSector('Field', { x: 0, z: 0 }, { blockers, monsterSpawns: [spawn] })], TEST_REGISTRY).issues.length;
+    };
+    expect([issueCount(0.61), issueCount(0.594)]).toEqual([0, 2]);
+  });
+
+  it("reports an NPC's outfit no client draws: any on a model of its own, else each piece neither a hand nor its body draws, an NPC-only piece only in its row's slot", () => {
+    const registry = {
+      ...TEST_REGISTRY,
+      handModels: [{ id: 'sword' as const, stem: 'HandSword' }],
+      npcWear: [{ id: 'apron', slot: 'chest' as const, covers: [], wear: { default: 'WearApron' } }],
+    };
+    const issues = (npc: SectorNPC): string[] =>
+      buildWorld([interiorSector('Bakery', { npcs: [npc] })], registry).issues.map((issue) => `${issue.record} ${issue.id}: ${issue.message}`);
+    const baker = (outfit: Outfit): SectorNPC => ({ ...guide(5, 5), id: 'baker', outfit });
+
+    expect(
+      issues(
+        baker([
+          { slot: 'mainHand', baseId: 'sword', tier: 1 },
+          { slot: 'chest', wearId: 'apron' },
+        ]),
+      ),
+    ).toEqual([]);
+    expect(
+      issues(
+        baker([
+          { slot: 'offHand', baseId: 'moonstone', tier: 1 },
+          { slot: 'head', baseId: 'cap', tier: 1 },
+          { slot: 'chest', wearId: 'robe' },
+        ]),
+      ),
+    ).toEqual([
+      'npc baker: the registry draws nothing of its moonstone in offHand on the vigils',
+      'npc baker: the registry draws nothing of its cap in head on the vigils',
+      'npc baker: the registry draws nothing of its robe in chest on the vigils',
+    ]);
+    expect(issues(baker([{ slot: 'head', wearId: 'apron' }]))).toEqual(['npc baker: the registry draws nothing of its apron in head on the vigils']);
+    expect(issues({ ...baker([{ slot: 'chest', wearId: 'apron' }]), characterModelId: 'ghost' })).toEqual([
+      'npc baker: wears an outfit, but its model "ghost" is no people\'s body',
     ]);
   });
 

@@ -15,7 +15,7 @@ import type {
   SectorMessage,
   SomnioMessage,
 } from '@somnio/protocol';
-import { bundledModelRegistry, heading, isEliteTraitId, isPeople, peopleBody, worldSecondsAt } from '@somnio/core';
+import { bodyPeople, bundledModelRegistry, heading, isEliteTraitId, isPeople, peopleBody, worldSecondsAt } from '@somnio/core';
 import type { ModelRegistry, People, WorldClockReading, WorldEntityKind } from '@somnio/core';
 import type { GameplayTransport, GameplayTransportEvent } from '@/transport';
 import { SessionStore } from './sessionStore';
@@ -928,8 +928,10 @@ export class ConnectionController {
     // render with an empty sender.
     if (kind === 'player') this.selfDisplayName = payload.name;
     // A dreamer is drawn in their people's body, and in the placeholder for a people this build does not know.
-    const people = payload.people !== undefined && isPeople(payload.people) ? payload.people : undefined;
-    const body = payload.kind === 'player' ? (people === undefined ? undefined : peopleBody(this.registry, people)) : payload.characterModelId;
+    // Any other body is its model, a people's when it is one, so an NPC in a people's body is dressed and scaled as a dreamer is.
+    const known = payload.people !== undefined && isPeople(payload.people) ? payload.people : undefined;
+    const body = payload.kind === 'player' ? (known === undefined ? undefined : peopleBody(this.registry, known)) : payload.characterModelId;
+    const people = payload.kind === 'player' || body === undefined ? known : bodyPeople(this.registry, body);
     const entity: ClientEntity = {
       id: payload.id,
       kind,

@@ -203,6 +203,7 @@ describe('AuthoringOverlay', () => {
         doorPlacement,
       ],
       doors: [door],
+      npcs: [{ id: 'libus', name: 'Libus', characterModelId: 'hero', x: 3, z: 9, facing: 0, dialog: [] }],
     });
     const overlay = new AuthoringOverlay();
     overlay.update(input(body));
@@ -212,10 +213,11 @@ describe('AuthoringOverlay', () => {
     const issues: WorldIssue[] = [
       { sector: 'Test', record: 'placement', id: 'dais-1', message: 'walk surfaces overlap' },
       { sector: 'Test', record: 'door', id: 'exit', message: 'target door does not exist' },
+      { sector: 'Test', record: 'npc', id: 'libus', message: "an outfit on a model that is no people's body" },
     ];
     overlay.update(input(body, { issues }));
     // The door model's anchor is registry data, not a record the world reports on.
-    expect(colors(overlay.root)).toEqual([RED, RED, ANCHOR, ANCHOR, RED, RED]);
+    expect(colors(overlay.root)).toEqual([RED, RED, ANCHOR, ANCHOR, RED, RED, RED]);
   });
 
   it('marks every door anchor of a placement model on its wall, turned with the placement, with or without a door record', () => {
@@ -313,6 +315,11 @@ describe('overlayLabels', () => {
       { text: 'npc-2', at: { x: 4, z: 9 }, issue: false },
       { text: 'ghost x3', at: { x: 14, z: 13 }, issue: false },
     ]);
+  });
+
+  it('marks an NPC the world reports', () => {
+    const reported = overlayLabels(body, TEST_REGISTRY, [{ sector: 'Test', record: 'npc', id: 'npc-2', message: 'an outfit piece no client draws' }]);
+    expect(reported.map((label) => label.issue)).toEqual([false, false, true, false]);
   });
 
   it('marks a door the world reports, and one whose anchor its placement model lacks', () => {

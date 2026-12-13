@@ -2,7 +2,7 @@
 
 The design bible for Somnio's world: its premise, peoples, classes, and the loop they live in. The source of truth for what the world *is* and why.
 
-Somnio plays from Diablo's fixed overhead view, by tap and click, with an MMO's structure (an ability bar, threat, a target frame, quests, several characters) and an engine that keeps making play (random gear, elite nightmares, repeatable bounties). Clan Lord's role play fills the rest: speech by distance, falling and being raised by Healers, peoples, masters, and an open world gated only by its nightmares. One person builds the world, so systems that keep producing play win over hand-made content.
+Somnio plays from Diablo's fixed overhead view, by tap and click, with an MMO's structure (an ability bar, threat, a target frame, quests, several characters) and an engine that keeps making play (random gear, elite nightmares, repeatable bounties). Clan Lord's role play fills the rest: speech by distance, falling and being raised by Healers, peoples, masters, and an open world gated only by its nightmares. The world itself is made by hand, and there is a lot of it: about forty lands across the four seasons of the Sleeper's year, each with creatures, props, and people of its own, and a story that ends behind Edaria's sealed door *(being built)*.
 
 A part marked *(being built)* is designed but not yet in the world.
 
@@ -19,9 +19,9 @@ Somnio is **cooperative and community-first** — the world pushes players toget
 
 **Somnio** is Latin for *"I dream."*
 
-> The whole world is the dream of a single great **Sleeper** — one mind's dream, in its 500th year. Dreamers live inside it: the human-like **Vigils** and the dream-born peoples. They enter Somnio through the **Library** in Edaria, the threshold where sleeping minds arrive.
+> The whole world is the dream of a single great **Sleeper** — one mind's dream, in its 500th year. Dreamers live inside it: the four peoples, each born of one season's memory. They enter Somnio through the **Library** in Edaria, the threshold where sleeping minds arrive.
 >
-> But the Sleeper is growing **restless**. As they stir toward waking, the dream frays at its edges, and **nightmares seep through the cracks** — that is what the monsters *are*. Edaria is the lucid heart, the calmest place, farthest from the unraveling verge. The dreamers' shared purpose: venture to the fraying edges, push the nightmares back, and **hold the dream together** — because if the Sleeper ever fully wakes, Somnio ends.
+> But the Sleeper's **year has come apart**. Each of its seasons lies out from Edaria in a direction of its own, and each is held by a **Heart** that keeps that season's memory: **Ver** of spring, **Aestas** of summer, **Autumnus** of autumn, and **Hiems** of winter. The Hearts are torn, and the Sleeper is growing **restless**. As they stir toward waking, the dream frays at its edges, and **nightmares seep through the cracks** — that is what the monsters *are*. Edaria, the one place with no season, is the lucid heart, the calmest place, farthest from the unraveling verge. The dreamers' shared purpose: venture out through the seasons, push the nightmares back, and **soothe the four Hearts** — because if the Sleeper ever fully wakes, Somnio ends.
 
 This single mechanism explains everything else:
 
@@ -30,18 +30,19 @@ This single mechanism explains everything else:
 - **Cooperation** — you are all defending the one shared dream.
 - **Progression = lucidity** — mastering the dream lets you walk deeper toward the fraying edge without coming apart.
 - **Edaria & the Library matter** — the lucid heart and the gate.
+- **The seasons are the climb** — each season of the year is harder than the one before it, and its Heart is the hardest thing in it.
 
-(Endgame lore deliberately left open: *who* is the Sleeper, and whether they can ever be soothed rather than merely held back.)
+**The Hearts and the Sleeper.** Each Heart is the last boss of its season, at the end of the season's chain of quests, and soothing the Hearts is the dreamers' purpose. Behind Edaria's sealed door lies the **Sleeper's dungeon**, a great dungeon and the hardest place in the world. It stands open to every dreamer, but its final quest is offered only to one who has soothed all four Hearts. *(The Hearts and the dungeon are being built; what the final quest gives, and what follows it, is settled as the dungeon is built.)*
 
 ## Tone
 
-**Dream-tinged fantasy.** Mostly grounded medieval-fantasy — knights, libraries, ghosts, taverns, a town you know. Dream-logic lives at the *edges*: the further from Edaria, the stranger and more oneiric the world becomes. The dream is flavor and structure, not constant surrealism.
+**Dream-tinged fantasy.** Mostly grounded medieval-fantasy — knights, libraries, ghosts, taverns, a town you know. Dream-logic lives at the *edges*: the further from Edaria, the stranger and more oneiric the world becomes, each season deepening outward to its own rim. The dream is flavor and structure, not constant surrealism.
 
 ## The loop
 
-A dreamer wakes into the Library, finds their feet in Edaria, then ventures outward to where the dream frays. They face nightmares, grow in lucidity, and return to Edaria's masters and shops before going deeper — always holding the line against the unraveling, always needing others to do it.
+A dreamer wakes into the Library, finds their feet in Edaria, then ventures out through the seasons in the year's order: spring beyond the east gate, then summer to the south, autumn to the west, and winter to the north, each harder than the last, with its Heart waiting at its far end. They face nightmares, grow in lucidity and gear, and return to Edaria's masters and shops, or to a season's outpost, before going deeper — always holding the line against the unraveling, always needing others to do it. Past the four Hearts lies the Sleeper's dungeon. *(The seasons are being built; the lands in the world today are described under "The lands today".)*
 
-Between the masters' trials and teachings, the work never runs out. Nightmares drop gear, rolled stronger the further out they fall, and elites and the crypt under the Graveyard wait for dreamers who come together. Quest givers send a dreamer on errands and chains, and the bounty board on the square posts fresh bounties every day at 00:00 UTC.
+Between the masters' trials and teachings, the work never runs out. Nightmares drop gear of their season's tier, and elites and the lairs wait for dreamers who come together. Quest givers send a dreamer on errands and chains: a main thread from Libus through the four Hearts to the Sleeper's dungeon, a chain through each season, and a quest or two in each land *(being built)*. The bounty board on the square posts three fresh bounties every day at 00:00 UTC, and each land's keeper offers its own land's *(keepers are being built)*.
 
 ## Moving and acting
 
@@ -78,18 +79,20 @@ Three roles in tension, where the support classes go slower alone and shine in a
 
 ## The peoples — kinds of dreamers
 
-Somnio's races are **kinds of dreamers**, each born in a different stratum of the dream. The launch pantheon is **four**. Class aptitudes are **leanings, not locks** — an unusual pairing is just harder, and wonderful.
+Somnio's races are **kinds of dreamers**, each born of one season's memory of the Sleeper's year and come to Edaria, the one place with no season. The launch pantheon is **four**. Class aptitudes are **leanings, not locks** — an unusual pairing is just harder, and wonderful.
 
-| People | Root | What they are | Temperament | Aptitude lean |
-|---|---|---|---|---|
-| **Vigils** (the Waking) | *vigilia* | Newly-arrived sleepers, still half-remembering the waking world. The everyman — and *you*, fresh through the Library gate. | curious, adaptable | none — jack-of-all |
-| **Sopors** (the Deep) | *sopor*, deep sleep | Drowsy, stone-skinned giants born in the dream's underlevels; move as if underwater, speak rarely. | stoic, immovable | **Fighter** |
-| **Umbrae** (the Shadow) | *umbra* | Wispy, half-translucent folk of the shadow-verge where dream thins toward nightmare — bordering the dark without being of it. | quick, wary, perceptive | **Mystic** |
-| **Lumina** (the Light) | *lumen* | Soft, radiant folk of the bright high places; born to mend, communal by nature. The Moonstone feels made for their hands. | warm, selfless | **Healer** |
+| People | Root | Season | What they are | Temperament | Aptitude lean |
+|---|---|---|---|---|---|
+| **Vigils** (the Waking) | *vigilia* | spring | Born of spring's memory, the year waking; still half-remembering the waking world. The everyman — and *you*, fresh through the Library gate. | curious, adaptable | none — jack-of-all |
+| **Lumina** (the Light) | *lumen* | summer | Soft, radiant folk born of summer's memory, the year at its brightest; born to mend, communal by nature. The Moonstone feels made for their hands. | warm, selfless | **Healer** |
+| **Umbrae** (the Shadow) | *umbra* | autumn | Wispy, half-translucent folk born of autumn's memory, the year waning toward its dark — bordering the dark without being of it. | quick, wary, perceptive | **Mystic** |
+| **Sopors** (the Deep) | *sopor*, deep sleep | winter | Drowsy, stone-skinned giants born of winter's memory, the year's deep sleep; move as if underwater, speak rarely. | stoic, immovable | **Fighter** |
+
+**Homelands.** A people's homeland is its season. Its town is that season's outpost: the Orchards are the Vigils', the Oasis the Lumina's, Griswal's homestead the Umbrae's, and the Hunting Lodge the Sopors'. Most of the season's keepers are its own folk, and the season's torn Heart is its wound. A keeper greets a dreamer of their own people with a line of their own, and each people has a quest of its own in its homeland's chain, offered only to its own dreamers, that tells its story. That quest is a branch, never a gate: a dreamer of any people can play every season, reach every Heart, and face the Sleeper. *(Being built with each season.)*
 
 ## Naming convention
 
-- **Ancient dream-Latin** for the oldest, deepest things — the world itself (*Somnio*), the peoples (*Vigils*, *Sopors*, *Umbrae*, *Lumina*), primordial sites, Edaria's old souls (*Libus*, *Pugnax*, *Sana*, *Tacita*, *Mercus*, *Quieta*), and the Graveyard's priest (*Memor*). Names from before the common tongue.
+- **Ancient dream-Latin** for the oldest, deepest things — the world itself (*Somnio*), the peoples (*Vigils*, *Sopors*, *Umbrae*, *Lumina*), the four Hearts (*Ver*, *Aestas*, *Autumnus*, *Hiems*), primordial sites, Edaria's old souls (*Libus*, *Pugnax*, *Sana*, *Tacita*, *Mercus*, *Quieta*), and the Graveyard's priest (*Memor*). Names from before the common tongue.
 - **English** for everything dreamers say — roles, abilities, and items (*Fighter*, *Healer*, *Mystic*, *Cleave*, *Ward*, *Moonstone*), the nightmares (*Ghost*, *Skeleton*, *Necromancer*), *and the lands dreamers themselves named and walk* (*North Wood*, *the Swamp*, *Troll Village*).
 - In-world logic: Latin is the old dream-tongue, spoken by the world's bones; English is the common tongue the dreamers brought with them. The contrast is itself lore. (*Edaria* is the inherited name of the heart — older than either.)
 - The game reads in English and in German. German translates the common tongue (Fighter is *Kämpfer*, the Moonstone the *Mondstein*, the North Wood the *Nordwald*) and leaves the Latin as it is.
@@ -102,15 +105,20 @@ Somnio's races are **kinds of dreamers**, each born in a different stratum of th
 
 ### Gear
 
-- **Rarity.** A piece of gear is common, uncommon (one or two stats), rare (three or four), or epic (five). The stats are drawn from the triad: more Health, Balance, or Spirit, harder hits, Guard, a faster swing, quicker recovery, deeper mends, stronger wards. A piece rolls by the ring of the nightmare that dropped it, so gear from further out rolls higher. The Ghost drops first-ring gear. The Wolf, the Boar, and the Bogey drop second-ring gear: any first-ring kind, rolled as strong as the second ring rolls. The skeletons and the Necromancer drop third-ring gear, every piece rolled as strong as the third ring rolls. It may be any first-ring kind, or one of the third ring's stronger weapons and shields: the bone dagger, the saber, the war axe, the iron buckler, the skull shield, and the skull staff. An elite drops more often than its kin and leans to uncommon and rare, and the Necromancer drops more and better still. Above rare stand the epic **set pieces**: each belongs to one calling's set, is worn only by that calling, and is made in that calling's own design. Each carries five fixed stats, every one of use to that calling and as high as its ring goes, so it outdoes any rare piece of its kind from that ring. Half of the armor and jewelry the Necromancer drops for a dreamer with a calling is a piece of that calling's set, and Memor pays one for driving it off. Nothing else gives them, and a dreamer without a calling finds none.
-- **Eleven slots.** Main hand, off hand, head, shoulders, chest, hands, legs, feet, an amulet at the neck, and a bracelet on each wrist. A dreamer wears one piece in each and carries up to 24 more in the bag. Armor mostly toughens a dreamer, with more Health, Guard, and Balance. A weapon or gloves lean to harder hits and a faster swing, and the off hand, an amulet, or a bracelet to Spirit, quicker recovery, deeper mends, and stronger wards. Each piece of armor and jewelry also gives a stat of its own: the cap quicker Spirit recovery, the shoulders quicker Balance recovery, the tunic Guard, the gloves a faster swing, the pants Health, the boots Balance, the amulet Spirit, and the bracelet harder hits. Each is made in a design of its own at each tier and named after it: a first-ring tunic is a *Courier Tunic*, a third-ring one a *Ferryman's Raincoat*. An uncommon or rare piece adds its strongest stat to that name, such as *Field Pants of the Bulwark*. The Character window (C or I) shows the dreamer's own body with the eleven slots round it and the bag's places below, which the dreamer arranges as they like, and a tab of everything their ranks and gear add up to. A piece shows its stats before it is worn or taken off, and can be dragged into a slot, to another place, or out onto the ground. Everything a dreamer wears shows on their people's body, to everyone who sees them: what the hands hold, and each piece of armor and jewelry in its design.
+- **Rarity.** A piece of gear is common, uncommon (one or two stats), rare (three or four), or epic (five). The stats are drawn from the triad: more Health, Balance, or Spirit, harder hits, Guard, a faster swing, quicker recovery, deeper mends, stronger wards. A piece rolls by the tier of the nightmare that dropped it, the tier of its season (see the gazetteer), so gear from a harder season rolls higher. The Ghost drops first-tier gear. The Wolf, the Boar, and the Bogey drop second-tier gear: any first-tier kind, rolled as strong as the second tier rolls. The skeletons and the Necromancer drop third-tier gear, every piece rolled as strong as the third tier rolls. It may be any first-tier kind, or one of the third tier's stronger weapons and shields: the bone dagger, the saber, the war axe, the iron buckler, the skull shield, and the skull staff. An elite drops more often than its kin and leans to uncommon and rare, and a boss drops more and better still. Above rare stand the epic **set pieces**: each belongs to one calling's set, is worn only by that calling, and is made in that calling's own design. Each carries five fixed stats, every one of use to that calling and as high as its tier goes, so it outdoes any rare piece of its kind and tier.
+- **Five sets for each calling, one for each endgame:** **Ver's** (the first tier), **Aestas'** (the second), **Autumnus'** (the third), **Hiems'** (the fourth), and **the Sleeper's** (the fifth). Every boss drops its tier's set: half of the armor and jewelry a boss drops for a dreamer with a calling is a piece of that calling's set of the boss's tier. A set strengthens its calling's kit at 2, 4, and 6 pieces worn. Each set counts only its own pieces, so pieces of two sets never add up, and the bonus comes from the set with the most pieces worn. Nothing but a boss and a quest that promises one gives a set piece, and a dreamer without a calling finds none. Today only the third tier's set is in the world, titled by calling alone: the Necromancer drops it, and Memor pays a piece of it for driving him off. It becomes Autumnus' set as autumn is built, and the other four sets come with their seasons *(being built)*.
+- **Eleven slots.** Main hand, off hand, head, shoulders, chest, hands, legs, feet, an amulet at the neck, and a bracelet on each wrist. A dreamer wears one piece in each and carries up to 24 more in the bag. Armor mostly toughens a dreamer, with more Health, Guard, and Balance. A weapon or gloves lean to harder hits and a faster swing, and the off hand, an amulet, or a bracelet to Spirit, quicker recovery, deeper mends, and stronger wards. Each piece of armor and jewelry also gives a stat of its own: the cap quicker Spirit recovery, the shoulders quicker Balance recovery, the tunic Guard, the gloves a faster swing, the pants Health, the boots Balance, the amulet Spirit, and the bracelet harder hits. Each is made in a design of its own at each tier and named after it: a first-tier tunic is a *Courier Tunic*, a third-tier one a *Ferryman's Raincoat*. An uncommon or rare piece adds its strongest stat to that name, such as *Field Pants of the Bulwark*. The Character window (C or I) shows the dreamer's own body with the eleven slots round it and the bag's places below, which the dreamer arranges as they like, and a tab of everything their ranks and gear add up to. A piece shows its stats before it is worn or taken off, and can be dragged into a slot, to another place, or out onto the ground. Everything a dreamer wears shows on their people's body, to everyone who sees them: what the hands hold, and each piece of armor and jewelry in its design.
 - **Each hand does its own job.** The main hand swings, bare or with a weapon. The off hand holds a shield, the Healer's Moonstone, or the Mystic's focus, a wand or a skull staff, which their abilities need; Tacita gives a wand with the role. A Healer with a sword and the Moonstone can strike a nightmare and mend a dreamer, by whom they target.
 - **Drops are personal.** When a nightmare is driven off, each dreamer who fought it or stood by may see a drop of their own on the ground, visible only to them, with its name in its rarity's color. A tap on it walks the dreamer there and picks it up, unless the bag is full. A drop lies until its dreamer leaves the world, waiting for them through doors and wakes, and at most fifty lie for one dreamer, the oldest going first. Most drops are something the dreamer's calling can use: a Fighter finds no focus, a Healer, whose off hand holds the Moonstone, neither a focus nor a shield, and a Mystic no shield. About one in five may be anything, to sell or to give away. To give one away, a dreamer throws it from the bag a step away, toward where they point, where anyone nearby sees it for fifteen minutes and the first to reach it picks it up.
-- **Mercus** sells common first-ring gear of every kind but the Moonstone, and buys any piece a dreamer carries in the bag but the Moonstone, paying half what it is worth: more for stronger stats, and so for a rarer piece and one from further out. Every piece shows what he would pay for it, wherever the dreamer is. A dreamer sells from their own bag at his counter, and can buy back the last few pieces they sold him, for what he paid, until they leave his shop.
+- **Mercus** sells common first-tier gear of every kind but the Moonstone, and buys any piece a dreamer carries in the bag but the Moonstone, paying half what it is worth: more for stronger stats, and so for a rarer piece and one of a higher tier. Every piece shows what he would pay for it, wherever the dreamer is. A dreamer sells from their own bag at his counter, and can buy back the last few pieces they sold him, for what he paid, until they leave his shop.
 
 ## Progression — Lucidity (in detail)
 
-Somnio commits to the Clan Lord model of growth: **horizontal skill-ranks, no levels**. A dreamer never outgrows the world numerically; they broaden — more ranks, more capabilities, deeper mastery of the few things their class does. And the world is **open by design**: difficulty is **monster-gated, never zone-gated**. There are no level requirements, no rank checks at a border or a door, no "you may not pass" — any dreamer can walk from the Library straight into the North Wood on day one. What stops them is what lives there. *(Hard rule: no sector, door, or region may ever gain a rank or access gate. The nightmares are the barrier.)*
+Somnio commits to the Clan Lord model of growth: **horizontal skill-ranks, no levels**. A dreamer never outgrows the world through levels, since there are none; they broaden — more ranks, more capabilities, deeper mastery of the few things their class does. What a dreamer does outgrow is a season, through gear: each season's nightmares drop gear of its tier, and a dreamer geared by one season is ready for the next. And the world is **open by design**: difficulty is **monster-gated, never zone-gated**. There are no level requirements, no rank checks at a border or a door, no "you may not pass" — any dreamer can walk from the Library straight into the North Wood on day one, and through the sealed door into the Sleeper's dungeon once it is built. What stops them is what lives there. The Sleeper's final quest asks for the four Hearts soothed, as any quest may ask for earlier ones, and the dungeon itself stands open. *(Hard rule: no sector, door, or region may ever gain a rank or access gate. The nightmares are the barrier.)*
+
+### The climb
+
+Each season is one step of the climb, one **tier**: the strength of its nightmares and of everything they drop. Spring is the first, summer the second, autumn the third, winter the fourth, and the Sleeper's dungeon the fifth. Tier is this design's word, never the game's: no tier number or name is shown to players. The targets the game's balance aims at: about 15 to 25 hours from the Library to winter's Heart for a steady player, 3 to 5 hours a season, 20 to 40 minutes a land, and the Sleeper's dungeon beyond. *(The seasons are being built; today's lands hold the first three tiers.)*
 
 ### The trainable triad
 
@@ -132,6 +140,8 @@ The three trials are quests. A dreamer holds one trial at a time, and the other 
 - **Sana's trial** — walk to the North Wood and return without striking anything. A dreamer holding it cannot strike.
 - **Tacita's trial** — find three hidden places she only hints at, stand in each, and return to her. No map marks them. Her hints point west, east, and north: a ring of open grass far out in the West Meadow, south of the road; a glade just past the gate into the Autumn Wood, north of the road; and open ground in the North Meadow, west of the road. A dreamer hears when they find one, and how many of the three they have, never which.
 
+Once spring is built, Sana's trial and Tacita's three places ask for spring's lands, Tacita's hints rewritten for them, and Pugnax's still counts a nightmare driven off anywhere *(being built)*.
+
 A rank's mechanical effect is a **combat or support capability** — hit harder, recover Balance faster, heal deeper, sense further.
 
 ### What each master teaches
@@ -146,13 +156,19 @@ A Healer can mend themselves with the Moonstone, for half the practice, so a Hea
 
 - **The quest log.** Every errand a dreamer takes on goes in their quest log (L on a desktop), up to ten at once, each with what it asks and how far it has come. The masters' trials and the tasks that open a teaching are quests too. A quest is handed in where it was given, or where it sends the dreamer on, and pays then: coins, practice toward the teaching studied, a piece of gear, or for a trial the role itself. One whose reward has nowhere to go waits, done, until the bag has room. A dreamer may give a quest up anywhere, and what they did toward it is gone. They may also share any quest they hold but a trial with every dreamer near enough to hear them speak. Each has 30 seconds to take it on, and is paid in full when they hand it in themselves.
 - **What quests ask.** To drive off nightmares, of a kind or in a land, to gather trophies, to call on someone, to stand somewhere, or to mend other dreamers. A trophy turns up only for a dreamer gathering it, where such a nightmare falls, and never weighs on the bag. Every dreamer who fought a nightmare, or stood by when it was driven off, counts it toward their quests. Some quests forbid striking, and some start over on a fall.
-- **The first quests.** Libus gives *A Newcomer's Errand*: call on Mercus in his shop, read the bounty board on the square, meet Pugnax and Sana in their halls, and find the Mystics' tower on the square, where standing at its door is enough. Once a master's trial has made a dreamer one of theirs, the master gives them *A Word for Memor*, to be handed in to Memor, the priest at the Graveyard's church. Memor gives a chain of three, each opening the next: *Restless Graves*, drive off four Skeletons among the graves; *Cracked Skulls*, gather three cracked skulls from the Skeleton Warriors; and *Into the Crypt*, go down through the crypt into the burial chamber and drive off the Necromancer, which pays a piece of third-ring gear.
-- **The bounty board** stands on Edaria's square and posts three bounties every day at 00:00 UTC. Each is set in a land where nightmares keep, the crypt among them, picked anew each day. It asks a dreamer to drive off a number of one kind there, or to gather that many of their trophies, twice as many as the land keeps alive and never more than ten. No nightmare counts toward two of a day's bounties. Every dreamer reads the same board, and takes each bounty once. A finished bounty pays coins, and about one in four also pays a magic item as strong as the land's strongest nightmares. Every bounty a dreamer holds runs out when the board turns, finished or not.
+- **The first quests.** Libus gives *A Newcomer's Errand*: call on Mercus in his shop, read the bounty board on the square, meet Pugnax and Sana in their halls, and find the Mystics' tower on the square, where standing at its door is enough. Once a master's trial has made a dreamer one of theirs, the master gives them *A Word for Memor*, to be handed in to Memor, the priest at the Graveyard's church. Memor gives a chain of three, each opening the next: *Restless Graves*, drive off four Skeletons among the graves; *Cracked Skulls*, gather three cracked skulls from the Skeleton Warriors; and *Into the Crypt*, go down through the crypt into the burial chamber and drive off the Necromancer, which pays a piece of the dreamer's calling's third-tier set, or a piece of third-tier gear to one without a calling.
+- **Chains.** A quest may need a calling, one or several earlier quests handed in, and a people, all of them together, and is offered only once every need is met. A main thread runs from Libus's errand through the four Hearts in the year's order to the Sleeper's final quest. Each season has a chain from its first keeper through its outpost to its Heart, with its people's own quest as a branch of it, and each land has a quest or two of its own. Once spring is built, a quest from Libus sends a newcomer out of the east gate. *(The thread, the chains, and the lands' quests are being built.)*
+- **Bounties** are set every day at 00:00 UTC, one in every land where nightmares keep, the crypt among them. A night pack sets none, and neither does a boss's chamber. Each, picked anew each day, asks a dreamer to drive off a number of one of the land's kinds there, or to gather that many of their trophies, twice as many as the land keeps alive and never more than ten. No nightmare counts toward two of a day's bounties, and every dreamer is offered the same bounties.
+- **Where bounties are found.** The **bounty board** on Edaria's square posts three of them, in lands picked anew each day, and each land's keeper offers that land's own every day, posted or not. A land with no keeper whose bounty the board did not pick has none on offer that day. A bounty is handed in to its land's keeper, wherever it was taken, or at the board while its land has none *(keepers are being built, so today the board takes every bounty in)*.
+- **Three a day.** A dreamer holds and hands in at most three a day, from the board and the keepers together, and hands each in once. One given up frees its place, and may be taken again. A finished bounty pays coins, and about one in four also pays a magic item as strong as the land's strongest nightmares. Every bounty a dreamer holds runs out when the board turns, finished or not, and so does one whose kind a change to the world has taken from its land.
 
 ### Group content
 
-- **Elites.** Stronger nightmares come among their kin, each with a trait in its name and a glow of its color round it: a *Stony* one shrugs off part of every blow, a *Shielded* one sits behind a shield that grows back a few breaths after it breaks. An elite takes far longer to bring down than its kin and drops better gear. In the world they come only in the crypt *(elites in the other lands are being built)*.
-- **Lairs.** The first lair is the crypt under the Graveyard, full of skeletons that strike up close, with elites among the packs. Past it lies the burial chamber, where the **Necromancer** waits. He wails: a circle fills on the ground round him, and every dreamer still inside when it fills is struck hard, so a group steps out of it and back. He also calls skeletons up from the grave to fight beside him, and they crumble when he is driven off or once no one has fought him for a few moments. Once driven off, he comes back only long after.
+- **Elites.** Stronger nightmares come among their kin, each with a trait in its name and a glow of its color round it: a *Stony* one shrugs off part of every blow, a *Shielded* one sits behind a shield that grows back a few breaths after it breaks. An elite takes far longer to bring down than its kin and drops better gear. In the world they come only in the crypt *(elites in every season's outer rings, the third to the fifth, are being built)*.
+- **Lairs.** Each season has a lair partway out, ending at a boss of its own, and ends at its Heart, its last boss *(being built)*. The first lair is the crypt under the Graveyard, full of skeletons that strike up close, with elites among the packs. Past it lies the burial chamber, where the **Necromancer** waits. He wails: a circle fills on the ground round him, and every dreamer still inside when it fills is struck hard, so a group steps out of it and back. He also calls skeletons up from the grave to fight beside him, and they crumble when he is driven off or once no one has fought him for a few moments. Once driven off, he comes back only long after.
+- **Bosses speak** as their fight begins, as they cast each big move, and as they are driven off, and each listener reads the line in their own language. The Necromancer asks who walks among his dead, cries out as he wails, and promises to rise again as he is driven off.
+- **Boss warnings.** Before a big move strikes, the ground shows the shape it will hit, to everyone who sees the boss, one who arrives mid-warning included: a **circle**, a **ring** whose center is safe, or a **line** along the way the boss faces. A dreamer inside the shape when it strikes is hit, and one outside it is spared. *(Only the circle is cast in the world, by the Necromancer's wail; the ring and the line come with the seasons' bosses, being built.)*
+- **Wild ground.** Nightmares keep a land in loose haunts spread over it. Packs mix kinds where the season explains it, and nightmares close together stir as one pack, whatever their kind. Roamers walk a path round their land. Rare nightmares come one at a time and long between, or as elites. Night packs fill only while the sun is down and are gone at sunrise, one in a fight once its fight ends. *(Roamers, rares, and night packs are being built into the seasons' lands; today's lands keep their nightmares in haunts of their own.)*
 
 ### Death as a social event (never permanent)
 
@@ -171,44 +187,82 @@ A character chooses a people, not a class. A dreamer grows into a class by passi
 
 ## Edaria — the lucid heart
 
-Edaria is Somnio's central town: where every stranger arrives, the calmest place, the one spot the dream never frays. It is a **walled square with four gates** — north, south, east, west — each opening onto a different ring of the lands. Within its walls:
+Edaria is Somnio's central town: where every stranger arrives, the calmest place, the one spot the dream never frays. It is a **walled square with four gates** — north, south, east, west — each opening onto a season of its own: spring through the east gate, summer through the south, autumn through the west, and winter through the north *(being built)*. Within its walls:
 
 - **The central well** — the heart of the heart, a fountain at the crossing of every path.
 - **The Library** — the *threshold* where dreamers arrive; every newcomer first opens their eyes here. Its keeper, **Libus** the gatekeeper-librarian, greets each one (*"Greetings!"*) and offers a newcomer an errand: *"New here? I have an errand for you that will show you the town."* He sends them to Mercus first, then to the masters, and always adds: *"And running is forbidden in here!"*
 - **The three halls** — where the Fighter, Healer, and Mystic masters keep their doors. Pugnax teaches in the Fighters' hall, the old barracks in the south-east quarter. Sana teaches in the Healers' hall, the chapel beside the inn. Tacita teaches in a tower in the south-west quarter, beside the sealed keep.
 - **The shop & the inn** — a shop to outfit a dreamer; an inn that is the **wake-point**: a dreamer who gives up wakes here.
 - **The bounty board** — a notice board on the square, near the well, where each day's bounties are posted.
-- **The sealed door** — the door of the keep in the south-west quarter, which no living dreamer has opened, and none can say what lies behind it. (The deepest mystery; tied to the Sleeper.)
+- **The sealed door** — the door of the keep in the south-west quarter, sealed for as long as anyone in Edaria remembers. The deepest mystery: behind it lies the **Sleeper's dungeon**, the hardest place in the world, open to every dreamer at any hour *(being built)*.
+- **Townsfolk** — the people of Edaria going about their town *(being built)*.
 
 ## The lands of Somnio — a gazetteer
 
-The world radiates from Edaria in rings. The further out, the more the dream has frayed, the stranger the ground, and the stronger the nightmares — until the encircling **sea**, which is not a border but the place where the dreamed land simply *gives out*. Three of the four town gates open onto a near meadow; the **east gate opens straight into the Autumn Wood** — there is no east meadow, the great wood grows right up to the wall. Everything else lies beyond.
+The world is the Sleeper's year come apart. Out of each of Edaria's gates lies one season: **spring** to the east, **summer** to the south, **autumn** to the west, and **winter** to the north. Each season is about ten lands, two wide and five deep, laid out in rings round Edaria. The further out, the more the dream has frayed, the stranger the ground, and the tougher the nightmares, ring by ring, until the season ends at its own **rim**, where the dreamed land gives out: a choking bloom in the east, the **sea** in the south, the only coast, a gray fog in the west, and a glacier in the north. Each season's Heart lies in its outermost ring. Every drop of a season is of its tier (see *The climb*).
 
-**How the lands connect.** The outdoors is one continuous ground. Each land is a sector (a `.somnio-sector` file; the filename stem is the sector's name) placed by its origin, and where two sectors touch a dreamer walks straight across and sees the next land before reaching it. Interiors — the Library, the shop, the inn, the Arena, the two halls, Tacita's tower, and the crypt with its burial chamber — are rooms of their own. Each is reached through a door on a building, the burial chamber through one in the crypt, and left through the door inside, which sets the dreamer down in front of the one they came in by. The rings chain outward by compass geography from Edaria's four gates: **north → North Meadow → North Wood**, **west → West Meadow → the Swamp/the Graveyard**, **south → South Meadow → the Wastes → the Beach**, **east → Autumn Wood** (and on toward Troll Village). Of these, the North Meadow, North Wood, West and South Meadows, Autumn Wood, and the Graveyard are in the world. No border and no door carries a rank or access check — a dreamer may walk anywhere the ground goes; the nightmares are the barrier.
+**Turns and seams.** In the first two rings, between two neighboring seasons, lies a **turn**, where the ground goes over from one into the other, and it takes the lower tier of its two: **Early Summer** in the south-east (the first tier), **Harvest** in the south-west (the second), and **First Frost** in the north-west (the third). Past the second ring the ground between two seasons is impassable, and the north-east seam, where winter meets spring, holds no land and cannot be crossed at all.
 
-**The near meadows** (the gentle ring, hugging Edaria — *Tier 1*)
-- **North Meadow / West Meadow / South Meadow / South-West Meadow** — open grassland, the first ground a dreamer walks. Ghosts, faint and almost harmless, drift here.
+**Every land its own.** Players notice repetition fast, so every land's creatures, props, and people look their own. There is no count to fill: each land gets the creatures that make sense for it, a pack mixes kinds only where its season explains it, and a model is shared or recolored only where the world explains it, as one species across two neighboring lands of one season, never to fill a count. This holds for every asset. A land's nightmare kinds, with their names, trophies, and bounties, are its own, and a boss's summons are a kind of its lair.
 
-**The forests** (the second ring — *Tier 2*)
-- **North Wood** — dark pine forest north past the North Meadow.
-- **Autumn Wood** — a great autumn-colored wood east of Edaria, the largest near region.
-- **South-West Wood** — a long forest strip running south, toward Griswal's land.
+**Keepers and outposts.** Every land has a **keeper** who tells its tale, gives a quest or two, and posts and takes in its bounties. A lair's keeper stands in the first land its doors lead out to, and the Sleeper's dungeon's inside it. Each season has an **outpost** with a trader, the town of the season's people (see *Homelands*). *(Being built.)*
 
-**The mire & the dead** (west, where the dream rots — *Tier 3*)
-- **The Swamp** — a wide swamp of pools and reeds, with a **lake** and a **cave** sunk beneath it. The dream waterlogged and sour.
-- **Church & Graveyard** — a church and graveyard beyond the West Meadow, a *thin place* where the dead don't rest and nightmares pool thickest. The West Meadow's road runs on through bare trees to an arched gate in an iron fence, and within it a small church stands among the graves, where the priest Memor keeps watch. Skeletons walk the rows of graves south of the church, and skeleton warriors keep to its east side. South-west of the church, the door of a stone tomb leads down into the **crypt**, Somnio's first lair: a vault of coffins and torchlight held by skeletons, and beyond it the **burial chamber**, where no daylight reaches and the Necromancer waits.
+**How the lands connect.** The outdoors is one continuous ground. Each land is a sector (a `.somnio-sector` file; the filename stem is the sector's name) placed by its origin, and where two sectors touch a dreamer walks straight across and sees the next land before reaching it. The lands lie on a grid of cells about 41 meters across, with Edaria's square in the middle one, and a land's ring is how many cells out from it the land lies, a diagonal step counting as one. Interiors — the Library, the shop, the inn, the Arena, the two halls, Tacita's tower, and the crypt with its burial chamber — are rooms of their own. Each is reached through a door on a building, the burial chamber through one in the crypt, and left through the door inside, which sets the dreamer down in front of the one they came in by. A land's edge with no land beyond it is where the built world ends today: a dreamer walks no further, and nothing is drawn past it. Each land is to end at natural borders built inside it instead *(being built)*. No border and no door carries a rank or access check — a dreamer may walk anywhere the ground goes; the nightmares are the barrier.
 
-**The wilds** (organized danger — *Tier 4*)
-- **Troll Village** — a troll settlement east beyond the Autumn Wood; a warband of nightmares with a camp of their own.
-- **Rest Cave** — a cave on the eastern road.
-- **Griswal's & the Bear Cave** — a lone homestead in the southwest and a bear-cave beside it.
-- **The Jungle** — dense jungle far to the east.
+This is the first cut of each season's lands, by ring. Each season settles its cast as it is built, and its gazetteer, bestiary, and set are written here then.
 
-**The frayed edge** (the rim, nearest the unraveling — *Tier 5*)
-- **The Wastes** — barrens south of Edaria where the dream has worn through to bare nothing.
-- **Savanna → Desert** — savanna giving way to open desert, the hot dead far-east.
-- **The Beach** — the southern coast; the sea begins here.
-- **Pirate Shore** — a pirate shore at the far south; raiders washed up from beyond the dream's edge.
+### Spring — east, the first tier *(being built)*
+
+Its rim is a choking bloom.
+
+- **Ring 1:** Blossom Meadow.
+- **Ring 2:** Blossom Wood, Bee Fields, and the Hive, its lair.
+- **Ring 3:** the Orchards, its outpost, and Thaw Rivers.
+- **Ring 4:** Troll Village and an Overgrown Ruin.
+- **Ring 5:** the Jungle, and Ver's Heart.
+
+### Summer — south, the second tier *(being built)*
+
+Its rim is the sea, the only coast.
+
+- **Ring 1:** Poppy Meadow, today's South Meadow.
+- **Ring 2:** the Savanna, Wheat Fields, and the Lion Den, its lair.
+- **Ring 3:** the Desert, and the Oasis, its outpost.
+- **Ring 4:** the Wastes and a Sunken Temple.
+- **Ring 5:** Pirate Shore, and Aestas' Heart on the beach.
+
+### Autumn — west, the third tier *(being built)*
+
+Its rim is a gray fog.
+
+- **Ring 1:** the West Meadow.
+- **Ring 2:** the Graveyard, whose crypt and burial chamber are its lair, the Autumn Wood, and Mill & Fields.
+- **Ring 3:** the Swamp, and Griswal's homestead, its outpost.
+- **Ring 4:** the Moor of Stones and the Standing Stones.
+- **Ring 5:** the Fog, and Autumnus' Heart.
+
+### Winter — north, the fourth tier *(being built)*
+
+Its rim is a glacier.
+
+- **Ring 1:** Frost Meadow, today's North Meadow.
+- **Ring 2:** the North Wood, Rime Field, and the Bear Cave, its lair.
+- **Ring 3:** the Frozen Lake, and the Hunting Lodge, its outpost.
+- **Ring 4:** the Mountain Pass and the Ice Caves.
+- **Ring 5:** the Glacier, and Hiems' Heart.
+
+### The Sleeper's dungeon — the fifth tier *(being built)*
+
+Rooms behind the sealed keep's door on Edaria's square, chained by doors, with nightmares and bosses of their own: the hardest place in the world, open to every dreamer at any hour. At its heart the Sleeper's final quest waits for one who has soothed all four Hearts.
+
+### The lands today
+
+Six outdoor lands stand round Edaria today, laid out before the seasons. Each moves to its season as that season is built, and a dreamer who last stood in a land that moved wakes in the Library.
+
+- **North Meadow / West Meadow / South Meadow** — open grassland outside the north, west, and south gates, the first ground a dreamer walks. Ghosts, faint and almost harmless, drift here. The North Meadow becomes winter's Frost Meadow, the South Meadow summer's Poppy Meadow, and the West Meadow autumn's first land.
+- **North Wood** — dark pine forest north past the North Meadow. It moves north to winter's second ring.
+- **Autumn Wood** — a great autumn-colored wood east of Edaria, the largest near region; the east gate opens straight into it, with no meadow between. It moves west to autumn's second ring, and spring takes the east.
+- **Church & Graveyard** — a church and graveyard beyond the West Meadow, a *thin place* where the dead don't rest and nightmares pool thickest. The West Meadow's road runs on through bare trees to an arched gate in an iron fence, and within it a small church stands among the graves, where the priest Memor keeps watch. Skeletons walk the rows of graves south of the church, and skeleton warriors keep to its east side. South-west of the church, the door of a stone tomb leads down into the **crypt**, Somnio's first lair: a vault of coffins and torchlight held by skeletons, and beyond it the **burial chamber**, where no daylight reaches and the Necromancer waits. The Graveyard moves west to autumn's second ring with its church, its crypt, and Memor, and the crypt and the burial chamber become autumn's lair.
 
 ## People of Edaria
 
@@ -219,16 +273,20 @@ The world radiates from Edaria in rings. The further out, the more the dream has
 - **Mercus, the shopkeeper** (*merx*, wares) — deals in gear, from the common pieces he sells a newcomer to whatever a seasoned dreamer brings back from the edge.
 - **Quieta, the innkeeper** (*quies*, rest) — keeps the wake-point; knows every regular by their falling.
 - **Memor, the priest at the church** (*memor*, mindful, remembering) — tends the thin place by the graveyard and keeps the names of all who lie there, so the dream does not forget them. The source of a dreamer's first real errands, as the dead grow restless, down into the crypt.
-- **Griswal** — an old hermit in the southwest, longest-dreaming of them all. A lore-keeper, and a master for those who venture past the gentle rings.
+- **Griswal** — an old hermit, longest-dreaming of them all, whose homestead deep in autumn is that season's outpost *(being built)*. A lore-keeper, and a master for those who venture far from Edaria.
 
-## The nightmares — a bestiary by tier
+Beyond Edaria's old souls, about fifty-five people live in the town and the seasons: Edaria's townsfolk, a keeper in every land, a trader at each season's outpost, and the people a season's story turns on, each season's named with its cast. A key one, an outpost's keeper, a story's, or anyone a chain turns on, is drawn in a body of their own. Every other wears a people's body, dressed in pieces of the wardrobe and in pieces only they wear, such as aprons, robes, and tools, no two dressed alike. *(Being built.)*
 
-Monsters are the dream fraying, and they grow with distance from Edaria — the small→big progression the world is built around. Each should read as a *leaked piece of dread*, sharing a coherent visual language distinct from the dreamers. The tiers track the gazetteer:
+## The nightmares — a bestiary by season
 
-- **Tier 1 — the Shallows** (Arena, near meadows): the **Ghost** a dreamer first meets in the Arena; faint wisps and drifting dreads.
-- **Tier 2 — the Forests** (the North Wood, the Autumn Wood): beasts the dream shaped wrong — the quick, frail **Wolf**, which runs in packs, the tough **Boar**, which knocks a dreamer off balance, and the rare, slow, heavy **Bogey**.
-- **Tier 3 — the Mire & the Dead** (the Swamp, the Graveyard): restless undead — the quick, frail **Skeleton**, the slow, hard **Skeleton Warrior**, and the **Necromancer**, who rules the crypt and calls Skeletons up round him. Swamp-things (a giant ant, a swamp-mushroom horror) and stronger Ghosts where the dead won't lie still are *(being built)*.
-- **Tier 4 — the Wilds** (Troll Village, caves, jungle): bigger, organized threats — **trolls**, a cave **bear**, jungle predators.
-- **Tier 5 — the Frayed Edge** (the Wastes, the Desert, Pirate Shore): the harshest — desert horrors, **pirates** raiding from beyond the rim, and whatever leaks straight from the waking void where the dream gives out.
+Monsters are the dream fraying, and they grow with distance from Edaria — the small→big progression the world is built around. Each should read as a *leaked piece of dread*, sharing a coherent visual language distinct from the dreamers. Each season's nightmares are its own, every land's kinds its own (see *Every land its own*), tougher ring by ring out to the season's rim, with a boss at the end of its lair and its Heart at the end of the season. Each season's bestiary is written here as its cast is settled *(being built)*.
+
+Today's nightmares come from before the seasons, by the tier of what they drop:
+
+- **First tier:** the **Ghost**, faint and almost harmless, which a dreamer first meets in the Arena and which drifts in the North, West, and South Meadows.
+- **Second tier:** beasts the dream shaped wrong — the quick, frail **Wolf**, which runs in packs, the tough **Boar**, which knocks a dreamer off balance, and the rare, slow, heavy **Bogey**. Wolves and Bogeys keep to the North Wood, and all three to the Autumn Wood.
+- **Third tier:** restless undead — the quick, frail **Skeleton** and the slow, hard **Skeleton Warrior**, in the Graveyard and its crypt, and the **Necromancer**, who rules the burial chamber and calls Skeletons up round him. He becomes autumn's lair boss, and his summons a kind of the burial chamber's own *(being built)*.
+
+Which of the others stay, and in which land, each season settles with its cast.
 
 Any kind but a boss may come as an **elite**, Stony or Shielded, and a lair ends at a boss, as the crypt ends at the Necromancer.

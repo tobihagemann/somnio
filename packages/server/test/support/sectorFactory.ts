@@ -103,7 +103,7 @@ export function makeDoor(id: string, at: Point, target: Door['target']): Pick<Se
   };
 }
 
-export function makeNPC(id: string, at: Point, script: { greeting?: string; dialog?: DialogStep[] }, service?: Service): SectorNPC {
+export function makeNPC(id: string, at: Point, script: Pick<SectorNPC, 'greeting' | 'greetings'> & { dialog?: DialogStep[] }, service?: Service): SectorNPC {
   return {
     id,
     name: 'test-npc',
@@ -111,6 +111,7 @@ export function makeNPC(id: string, at: Point, script: { greeting?: string; dial
     ...at,
     facing: headingFromCardinal('south'),
     ...(script.greeting === undefined ? {} : { greeting: script.greeting }),
+    ...(script.greetings === undefined ? {} : { greetings: script.greetings }),
     dialog: script.dialog ?? [],
     ...(service === undefined ? {} : { service }),
   };

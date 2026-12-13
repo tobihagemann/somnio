@@ -120,6 +120,18 @@
       "clips": ["body-hurt-tusk-4", "body-hurt-tusk-5", "body-hurt-tusk-6"],
       "vary": "pitch"
     },
+    "boss-necromancer-call": {
+      "clips": ["necromancer-call-1"],
+      "vary": "level"
+    },
+    "boss-necromancer-wail": {
+      "clips": ["necromancer-wail-1"],
+      "vary": "level"
+    },
+    "boss-necromancer-wail-cast": {
+      "clips": ["necromancer-wail-cast-1"],
+      "vary": "level"
+    },
     "creature-boar-aggro": {
       "clips": ["creature-boar-aggro-1"],
       "vary": "pitch"
@@ -275,18 +287,6 @@
     "hit-blunt-wood": {
       "clips": ["hit-blunt-wood-7", "hit-blunt-wood-8", "hit-blunt-wood-9"],
       "vary": "pitch"
-    },
-    "necromancer-call": {
-      "clips": ["necromancer-call-1"],
-      "vary": "level"
-    },
-    "necromancer-wail": {
-      "clips": ["necromancer-wail-1"],
-      "vary": "level"
-    },
-    "necromancer-wail-cast": {
-      "clips": ["necromancer-wail-cast-1"],
-      "vary": "level"
     },
     "swing": {
       "clips": ["swing-1", "swing-2", "swing-3", "swing-4"],

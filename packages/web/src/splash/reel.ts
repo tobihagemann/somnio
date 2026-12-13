@@ -1,6 +1,7 @@
 import {
   OUTDOOR_SPACE_ID,
   SOMNIO_CONSTANTS,
+  bodyPeople,
   clamp,
   distance,
   gaitMetersPerSecond,
@@ -119,7 +120,7 @@ export interface StagedActor {
   id: string;
   kind: 'peer' | 'npc' | 'monster';
   characterModelId: string;
-  /** A dreamer's people and what they wear; an NPC or a nightmare has neither. */
+  /** A dreamer's people and what they wear, and an NPC's in a people's body; a nightmare has neither. */
   people: People | undefined;
   outfit: Outfit | undefined;
   name: string;
@@ -527,8 +528,8 @@ function stageActor(actor: SplashActor, shot: SplashShot, previous: StagedShot |
         id,
         kind: 'npc',
         characterModelId: npc.characterModelId,
-        people: undefined,
-        outfit: undefined,
+        people: bodyPeople(registry, npc.characterModelId),
+        outfit: npc.outfit,
         name: npc.name,
         radius: SOMNIO_CONSTANTS.npcRadius,
         metersPerSecond: 0,

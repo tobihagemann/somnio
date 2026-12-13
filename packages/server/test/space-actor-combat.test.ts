@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BOSS_MOVES,
   COMBAT,
@@ -12,7 +12,7 @@ import {
   reachDistance,
   setPieceItem,
 } from '@somnio/core';
-import type { Character, EliteTraitId, Inventory, ItemInstance, Point, Sector } from '@somnio/core';
+import type { BossMoves, Character, EliteTraitId, Inventory, ItemInstance, MonsterKindId, Point, Sector, TelegraphArea } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { SomnioMessage } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
@@ -59,6 +59,31 @@ import {
   makeWorld,
   unconditionalSteps,
 } from './support/sectorFactory.ts';
+import type * as MonsterKinds from '../../core/src/monsterKinds.ts';
+
+/** The area a test lays the Necromancer's wail out as, a ring or a line in place of its circle, or its own while none is set. */
+const wailArea = vi.hoisted(() => ({ current: undefined as TelegraphArea | undefined }));
+/** The moves a test gives a boss in place of its own, or its own while none are set. */
+const bossMoveList = vi.hoisted(() => ({ current: undefined as BossMoves['moves'] | undefined }));
+vi.mock('../../core/src/monsterKinds.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof MonsterKinds>();
+  return {
+    ...original,
+    TELEGRAPHS: {
+      get wail() {
+        return wailArea.current === undefined ? original.TELEGRAPHS.wail : { ...original.TELEGRAPHS.wail, area: wailArea.current };
+      },
+    },
+    bossMoves: (id: MonsterKindId): BossMoves | undefined => {
+      const own = original.bossMoves(id);
+      return own === undefined || bossMoveList.current === undefined ? own : { ...own, moves: bossMoveList.current };
+    },
+  };
+});
+afterEach(() => {
+  wailArea.current = undefined;
+  bossMoveList.current = undefined;
+});
 
 /** A Fighter whose one landed cudgel swing drives off any nightmare short of a boss. */
 const SLAYER: Partial<Character> = { lucidity: lucidity('fighter', { strike: 100 }) };
@@ -1189,7 +1214,7 @@ describe('the Necromancer', () => {
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     untilWail(steps);
-    expect(payloads(watcher.sent, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, radius: 4, seconds: 2.5 }]);
+    expect(payloads(watcher.sent, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5 }]);
     space.handleMove({ x: 10, z: 5.5, facing: 180, gait: 'run', placementRevision: 0 }, bob.entityId);
     steps(49);
     const before = [energyOf(space, alice.entityId).healthCurrent, energyOf(space, bob.entityId).healthCurrent];
@@ -1270,6 +1295,34 @@ describe('the Necromancer', () => {
     expect(payloads(sent.slice(fell), 'blow').filter((blow) => blow.attackerId === alice.entityId)).toEqual([]);
   });
 
+  it('casts the first of two moves due, holds the other while one is under way, and starts again only the cooldown of the move that struck', () => {
+    bossMoveList.current = [
+      { telegraph: 'wail', firstSeconds: 4, everySeconds: 10, line: 'First' },
+      { telegraph: 'wail', firstSeconds: 4, everySeconds: 3, line: 'Second' },
+    ];
+    const { space, steps } = lair();
+    const alice = recordingOutbox();
+    // 300 health, enough to stand through the wails and the minions' blows until the fourth move is cast.
+    const sturdy = { lucidity: lucidity('fighter', { toughening: 20 }), energy: energy({ healthCurrent: 300, healthMax: 300 }) };
+    attachPlayer(space, BESIDE_BOSS, 'alice', { outbox: alice.outbox, character: sturdy });
+    const cast: [number, string][] = [];
+    for (let step = 1; step <= 340; step += 1) {
+      const before = alice.sent.length;
+      steps(1);
+      for (const line of serverSays(alice.sent.slice(before))) if (line === 'First' || line === 'Second') cast.push([step, line]);
+    }
+    // Both fall due 4 s into the fight, which begins at the first step, and each strikes 2.5 s after it is cast.
+    // The first strikes at step 131, the second, due since, is cast the step after and strikes at step 182, due again 3 s on.
+    // The first is due again 10 s after it struck, whatever the second did meanwhile.
+    expect(cast).toEqual([
+      [81, 'First'],
+      [132, 'Second'],
+      [242, 'Second'],
+      [331, 'First'],
+    ]);
+    expect(payloads(alice.sent, 'telegraph')).toHaveLength(4);
+  });
+
   it.each(COMING_INTO_VIEW)('sends a dreamer who comes into view of the wail by %s the seconds it has left', async (_label, comeIntoView) => {
     const { space, steps } = lair({ line: true });
     attachPlayer(space, BESIDE_BOSS, 'alice', { character: TOUGH });
@@ -1278,7 +1331,7 @@ describe('the Necromancer', () => {
     steps(20);
     const joined = comeIntoView(space, carol);
     const messages = await collectMessages(joined ?? carol.outbox);
-    expect(payloads(messages, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, radius: 4, seconds: 1.5 }]);
+    expect(payloads(messages, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 0, seconds: 1.5 }]);
   });
 
   it('calls up two minions at a time round it on its chamber as a fight begins and every 15 s, never more than four standing', () => {
@@ -1586,7 +1639,7 @@ describe('the Necromancer', () => {
     expect(epics.every((epic) => epic.tier === 3 && epic.line === 'fighter' && isBaseItemId(epic.baseId) && isWardrobeBase(epic.baseId))).toBe(true);
   });
 
-  it('pays for a minion driven off as for any nightmare, dropping what its third ring drops, and touches no spawn', () => {
+  it('pays for a minion driven off as for any nightmare, dropping what its third tier drops, and touches no spawn', () => {
     const { clock, space, steps } = lair({ high: 0.75, drops: true });
     const bob = attachPlayer(space, BESIDE_BOSS, 'bob', { character: TOUGH });
     const watcher = recordingOutbox();
@@ -1619,6 +1672,78 @@ describe('the Necromancer', () => {
     expect(entities(watcher.sent).filter((entity) => entity.characterModelId === 'necromancer')).toHaveLength(1);
     expect(endsOf(watcher.sent, [minion.id])).toEqual([{ fallen: true, left: true, crumbled: false }]);
   });
+
+  it('says its line to each listener in their own language, once as its fight begins, once as it wails, and once as it is driven off mid-wail', () => {
+    const { space, steps } = lair({ high: 0.75 });
+    const english = ringOfStrikers(space)[0]!;
+    const german = recordingOutbox();
+    attachPlayer(space, { x: 10, z: 13 }, 'hilde', { outbox: german.outbox, character: TOUGH, locale: 'de' });
+    for (let step = 0; step < 400 && !endsOf(english.sent, [BOSS])[0]!.fallen; step += 1) steps(1);
+    expect(endsOf(english.sent, [BOSS])[0]!.fallen).toBe(true);
+    // Driven off with its wail told and yet to strike.
+    expect(payloads(english.sent, 'telegraph')).toHaveLength(1);
+    const said = (sent: readonly SomnioMessage[]) =>
+      payloads(sent, 'serverSay').map(({ entityId, name, text, clarity }) => ({ entityId, name, text, clarity }));
+    expect(said(english.sent)).toEqual(
+      [
+        'Who walks among my dead? Stay, then. The graves have room for all of you.',
+        'Hear my dead wail! Let the dream forget your names!',
+        'No grave holds me. The dream frays, and I rise again.',
+      ].map((text) => ({ entityId: BOSS, name: 'Necromancer', text, clarity: 1 })),
+    );
+    expect(said(german.sent)).toEqual(
+      [
+        'Wer wandelt unter meinen Toten? Dann bleibt. In den Gräbern ist Platz für euch alle.',
+        'Hört meine Toten klagen! Möge der Traum eure Namen vergessen!',
+        'Kein Grab hält mich. Der Traum franst aus, und ich erhebe mich wieder.',
+      ].map((text) => ({ entityId: BOSS, name: 'Nekromant', text, clarity: 1 })),
+    );
+  });
+
+  /** The health each dreamer lost as the wail struck, from the step before it to the step it strikes. */
+  const struckByWail = (space: SpaceActor, steps: (count: number) => void, ids: readonly string[]): number[] => {
+    untilWail(steps);
+    steps(49);
+    const before = ids.map((id) => energyOf(space, id).healthCurrent);
+    steps(1);
+    return ids.map((id, index) => before[index]! - energyOf(space, id).healthCurrent);
+  };
+
+  it('strikes along a line from where it stands toward the dreamer it chases, a dreamer just inside its width and not one just outside', () => {
+    wailArea.current = { shape: 'line', length: 5, halfWidth: 1 };
+    const { space, steps } = lair();
+    // South of it, so the line runs south.
+    attachPlayer(space, BESIDE_BOSS, 'alice', { character: TOUGH });
+    const inside = attachPlayer(space, { x: 10.95, z: 13 }, 'bob', { character: TOUGH }).entityId;
+    const outside = attachPlayer(space, { x: 11.05, z: 13 }, 'carol', { character: TOUGH }).entityId;
+    expect(struckByWail(space, steps, [inside, outside])).toEqual([45, 0]);
+  });
+
+  it('strikes the band of a ring, sparing a dreamer in its safe middle and one beyond it', () => {
+    wailArea.current = { shape: 'ring', innerRadius: 2, radius: 4 };
+    const { space, steps } = lair();
+    const middle = attachPlayer(space, BESIDE_BOSS, 'alice', { character: TOUGH }).entityId;
+    const band = attachPlayer(space, { x: 10, z: 13 }, 'bob', { character: TOUGH }).entityId;
+    const beyond = attachPlayer(space, { x: 10, z: 14.5 }, 'carol', { character: TOUGH }).entityId;
+    expect(struckByWail(space, steps, [middle, band, beyond])).toEqual([0, 45, 0]);
+  });
+
+  it.each(COMING_INTO_VIEW)(
+    'sends a dreamer who comes into view of a line by %s the heading it was cast along, though the dreamer it chased has moved',
+    async (_label, comeIntoView) => {
+      wailArea.current = { shape: 'line', length: 5, halfWidth: 1 };
+      const { space, steps } = lair({ line: true });
+      // East of it, so the line runs east.
+      const alice = attachPlayer(space, { x: 10.7, z: 10 }, 'alice', { character: TOUGH }).entityId;
+      const carol = attachPlayer(space, { x: 41, z: 10 }, 'carol');
+      untilWail(steps);
+      space.handleMove({ ...BESIDE_BOSS, facing: 0, gait: 'walk', placementRevision: 0 }, alice);
+      steps(20);
+      const joined = comeIntoView(space, carol);
+      const messages = await collectMessages(joined ?? carol.outbox);
+      expect(payloads(messages, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 90, seconds: 1.5 }]);
+    },
+  );
 });
 
 describe('slot 1 at a dreamer', () => {

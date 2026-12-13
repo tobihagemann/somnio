@@ -5,6 +5,7 @@ import { SOMNIO_CONSTANTS } from './constants.ts';
 import type { Character } from './domain/character.ts';
 import { lookupIn, readCatalog } from './i18n/catalog.ts';
 import { masterRole } from './lucidity.ts';
+import type { People } from './people.ts';
 import { mayAccept } from './quests.ts';
 import type { QuestId } from './quests.ts';
 import { graphemeCount, speechReadSeconds } from './speech.ts';
@@ -28,7 +29,8 @@ export function listenerRolesFor(service: Service | undefined): readonly Listene
 export const QUEST_STANDINGS = ['offered', 'held', 'done'] as const;
 export type QuestStanding = (typeof QUEST_STANDINGS)[number];
 
-export type DialogCondition = { role: ListenerRole } | { quest: QuestId; state: QuestStanding };
+/** Whom a step is for: a dreamer by role, by where a quest stands for them, or by their people. */
+export type DialogCondition = { role: ListenerRole } | { quest: QuestId; state: QuestStanding } | { people: People };
 
 /** A line an NPC says when asked, in English, and whom it is for; a step with no `when` is for everyone. */
 export interface DialogStep {
@@ -36,10 +38,14 @@ export interface DialogStep {
   when?: DialogCondition;
 }
 
+/** What of a dreamer a step's condition reads. A listener whose people is `undefined` is of none a step names. */
+type Listener = Pick<Character, 'lucidity' | 'quests'> & { people: Character['people'] | undefined };
+
 /** Whether a step is for the dreamer who asked an NPC offering `service`. */
-export function dialogStepFits(when: DialogCondition | undefined, listener: Pick<Character, 'lucidity' | 'quests'>, service: Service | undefined): boolean {
+export function dialogStepFits(when: DialogCondition | undefined, listener: Listener, service: Service | undefined): boolean {
   if (when === undefined) return true;
-  const { lucidity, quests } = listener;
+  const { lucidity, quests, people } = listener;
+  if ('people' in when) return people === when.people;
   if ('role' in when) {
     if (when.role === 'none') return lucidity.role === undefined;
     const npcRole = service === undefined ? undefined : masterRole(service);
@@ -53,7 +59,7 @@ export function dialogStepFits(when: DialogCondition | undefined, listener: Pick
   }
   switch (when.state) {
     case 'offered':
-      return mayAccept(when.quest, quests, lucidity);
+      return mayAccept(when.quest, quests, { ...lucidity, people });
     case 'held':
       return quests.active.some((held) => held.questId === when.quest);
     case 'done':

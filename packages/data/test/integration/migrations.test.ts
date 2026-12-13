@@ -172,7 +172,7 @@ describe('upgrading a database from the first schema', () => {
   it('keeps the role and the ranks of a dreamer who held a task, and drops the task', async () => {
     const hale = await new PostgresCharacterRepository(harness.db).findByName('Hale');
     expect(hale?.lucidity).toEqual({ role: 'healer', ranks: [{ teachingId: 'touch', rank: 2, practice: 12.5 }], study: undefined });
-    expect(await new PostgresQuestRepository(harness.db).load(hale!.id)).toEqual({ active: [], done: [] });
+    expect(await new PostgresQuestRepository(harness.db).load(hale!.id)).toEqual({ quests: { active: [], done: [] }, retired: 0 });
     const columns = await sql<{ column_name: string }>`
       SELECT column_name FROM information_schema.columns WHERE table_name = 'characters' AND column_name LIKE 'task%'
     `.execute(harness.db);
@@ -223,8 +223,8 @@ describe('upgrading a database from the first quest log', () => {
 
   it("keeps a held errand's two visits and opens its new objectives", async () => {
     expect(await new PostgresQuestRepository(harness.db).load(characterId)).toEqual({
-      active: [{ questId: 'newcomer-errand', progress: [1, 1, 0, 0, 0] }],
-      done: [],
+      quests: { active: [{ questId: 'newcomer-errand', progress: [1, 1, 0, 0, 0] }], done: [] },
+      retired: 0,
     });
   });
 });

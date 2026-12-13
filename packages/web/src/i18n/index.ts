@@ -161,6 +161,7 @@ export const RENDERED_KEYS: readonly string[] = [
   'Quest done: %1$@. Return to %2$@.',
   'Quest done: %1$@. Turn it in to %2$@.',
   'Bounty done. Return to the bounty board.',
+  'Bounty done. Turn it in to %@.',
   'You shared a quest with one dreamer near you.',
   'You shared a quest with %@ dreamers near you.',
   'No dreamer is near enough to share with.',
@@ -478,6 +479,7 @@ export const RENDERED_KEYS: readonly string[] = [
   'Bounty board',
   'No bounties today.',
   'Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.',
+  'A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.',
   'Take %1$@. %2$@',
   'Turn in %1$@. %2$@',
   'Give up %1$@. %2$@',
@@ -485,6 +487,7 @@ export const RENDERED_KEYS: readonly string[] = [
   'Done',
   'Turned in',
   'Taken before the board changed',
+  'Bounties',
   'You have taken three bounties today. Give up one you hold to take this one.',
   'You have taken three bounties today. New ones go up at 00:00 UTC.',
   'Return to the bounty board.',
@@ -525,6 +528,7 @@ export const RENDERED_KEYS: readonly string[] = [
   '%@ s to answer',
   'Not now',
   'Turn it in at the bounty board.',
+  'Turn the bounty in to %@.',
 
   // Shop
   'Shopkeeper',

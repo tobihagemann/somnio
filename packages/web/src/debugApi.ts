@@ -1,7 +1,7 @@
 import { renderChatLine } from '@/i18n';
 import { catalogTables, currentLocale } from '@/i18n';
-import { inventoryMessage, questsMessage, sameSeat } from '@somnio/core';
-import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, QuestMarker } from '@somnio/core';
+import { TELEGRAPHS, inventoryMessage, questsMessage, sameSeat } from '@somnio/core';
+import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, QuestMarker, TelegraphArea } from '@somnio/core';
 import type {
   Energy,
   InventoryMessage,
@@ -51,9 +51,9 @@ export interface SomnioDebugAPI {
   /** The sector the predicted position stands in. */
   sectorName(): string | undefined;
   /**
-   * `people` is a dreamer's people, and `outfit` what they wear and hold, each piece by slot, base
-   * id, tier, and a set piece's line; both absent for anything but a dreamer. `posture` is a
-   * dreamer's pose, seat, the way a floor sit sat down facing, the quarter turns a sitter's body has
+   * `people` is a dreamer's people, or the people whose body an NPC is drawn in, and is absent for
+   * anything else. `outfit` is what that body wears and holds: each item by slot, base id, tier, and a
+   * set piece's line, and an NPC-only piece by slot and wear id. `posture` is a dreamer's pose, seat, the way a floor sit sat down facing, the quarter turns a sitter's body has
    * taken, and sheathed hands, absent while they stand with their hands drawn. `rank`
    * is an elite's or a boss's, and `trait` an elite's; absent for any other entity.
    */
@@ -136,10 +136,11 @@ export interface SomnioDebugAPI {
   /** Where each fallen dreamer in the space lies, as the server last told a player who senses the fallen; none for anyone else. */
   sensed(): { name: string; x: number; z: number }[];
   /**
-   * The circles a nightmare in view has telegraphed and not yet struck, with the seconds left before
-   * each strikes; one whose caster was driven off or left view is gone.
+   * The moves a nightmare in view has telegraphed and not yet struck, each with where it was cast, the
+   * area it strikes (`TELEGRAPHS`), and the seconds left before it strikes; one whose caster was
+   * driven off or left view is gone.
    */
-  telegraphs(): { id: string; kind: TelegraphKind; casterId: string; x: number; z: number; radius: number; seconds: number }[];
+  telegraphs(): { id: string; kind: TelegraphKind; casterId: string; x: number; z: number; heading: number; area: TelegraphArea; seconds: number }[];
   /**
    * The drops lying on the ground for the player, as the server last said, each with what it is (an
    * item's base, tier, rarity, and a set piece's line, or a trophy's kind), whether it is an item a dreamer dropped for anyone
@@ -302,9 +303,16 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
     },
     sensed: () => shell.session.sensed.map(({ name, x, z }) => ({ name, x, z })),
     telegraphs: () =>
-      shell.session
-        .telegraphsUnderWay()
-        .map(({ id, kind, casterId, x, z, radius, endsAtMs }) => ({ id, kind, casterId, x, z, radius, seconds: secondsUntil(endsAtMs) })),
+      shell.session.telegraphsUnderWay().map(({ id, kind, casterId, x, z, heading, endsAtMs }) => ({
+        id,
+        kind,
+        casterId,
+        x,
+        z,
+        heading,
+        area: TELEGRAPHS[kind].area,
+        seconds: secondsUntil(endsAtMs),
+      })),
     loot: () =>
       [...shell.session.loot.values()].map(({ lootId, x, z, contents, shared }) => ({
         lootId,

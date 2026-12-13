@@ -150,8 +150,16 @@ export class AuthoringOverlay {
       );
       this.root.add(gizmo);
     }
-    for (const spawn of sector.monsterSpawns) this.root.add(filledRect(spawn, COLOR.monsterSpawn, 0.2, LAYER.spawns));
-    for (const npc of sector.npcs) this.root.add(filledRect(squareAround(npc, SOMNIO_CONSTANTS.npcRadius), COLOR.npc, 0.4, LAYER.spawns));
+    for (const spawn of sector.monsterSpawns) {
+      const color = hasIssue(issues, 'monsterSpawn', spawn.id) ? COLOR.issue : COLOR.monsterSpawn;
+      this.root.add(filledRect(spawn, color, 0.2, LAYER.spawns));
+      const route = spawn.route?.map((point) => ({ x: spawn.x + point.x, z: spawn.z + point.z }));
+      if (route !== undefined) this.root.add(markOutline([...route, route[0]!], color, LAYER.spawns));
+    }
+    for (const npc of sector.npcs) {
+      const color = hasIssue(issues, 'npc', npc.id) ? COLOR.issue : COLOR.npc;
+      this.root.add(filledRect(squareAround(npc, SOMNIO_CONSTANTS.npcRadius), color, 0.4, LAYER.spawns));
+    }
     if (sector.spawn !== undefined) {
       this.root.add(filledRect(squareAround(sector.spawn, SOMNIO_CONSTANTS.playerRadius), COLOR.spawnPoint, 0.4, LAYER.spawns));
     }
@@ -228,8 +236,12 @@ export function overlayLabels(sector: Sector, registry: ModelRegistry, issues: r
         },
       ];
     }),
-    ...sector.npcs.map((npc) => ({ text: npc.name === '' ? npc.id : npc.name, at: { x: npc.x, z: npc.z }, issue: false })),
-    ...sector.monsterSpawns.map((spawn) => ({ text: `${spawn.kind} x${spawn.maxAlive}`, at: rectCenter(spawn), issue: false })),
+    ...sector.npcs.map((npc) => ({ text: npc.name === '' ? npc.id : npc.name, at: { x: npc.x, z: npc.z }, issue: hasIssue(issues, 'npc', npc.id) })),
+    ...sector.monsterSpawns.map((spawn) => ({
+      text: `${spawn.kind} x${spawn.maxAlive}`,
+      at: rectCenter(spawn),
+      issue: hasIssue(issues, 'monsterSpawn', spawn.id),
+    })),
   ];
 }
 
@@ -317,13 +329,13 @@ function strip(a: Point, b: Point, color: number, layer: number, height = 0): TH
 
 /**
  * A strip between each pair of consecutive points (a caller closes a polygon by repeating its first
- * point) and a square at each point, so a single dab shows too. The painted ground under it shows
- * the mark's width and its feathered edge as the game draws them.
+ * point) and a square at each point, so a single dab shows too. For a mark, the painted ground
+ * under it shows its width and its feathered edge as the game draws them.
  */
-function markOutline(points: readonly Point[], color: number = COLOR.mark): THREE.Object3D {
+function markOutline(points: readonly Point[], color: number = COLOR.mark, layer: number = LAYER.marks): THREE.Object3D {
   const node = new THREE.Group();
-  points.slice(1).forEach((to, index) => node.add(strip(points[index]!, to, color, LAYER.marks)));
-  for (const point of points) node.add(filledRect(squareAround(point, MARK_POINT_REACH), color, 1, LAYER.marks));
+  points.slice(1).forEach((to, index) => node.add(strip(points[index]!, to, color, layer)));
+  for (const point of points) node.add(filledRect(squareAround(point, MARK_POINT_REACH), color, 1, layer));
   return node;
 }
 

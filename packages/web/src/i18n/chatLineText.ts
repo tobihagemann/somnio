@@ -91,7 +91,7 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
         : lookup('Quest done: %1$@. Turn it in to %2$@.', lookup(labelKey), line.turnIn);
     }
     case 'bountyDone':
-      return lookup('Bounty done. Return to the bounty board.');
+      return line.turnIn === undefined ? lookup('Bounty done. Return to the bounty board.') : lookup('Bounty done. Turn it in to %@.', line.turnIn);
     case 'questShared':
       if (line.reached === 0) return lookup('No dreamer is near enough to share with.');
       return line.reached === 1

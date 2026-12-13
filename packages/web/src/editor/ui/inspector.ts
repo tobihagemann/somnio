@@ -1,5 +1,16 @@
-import { MONSTER_KIND_IDS, QUEST_IDS, QUEST_STANDINGS, SOMNIO_CONSTANTS, clamp, heading, listenerRolesFor, objectModel } from '@somnio/core';
-import type { DialogCondition, DialogStep, ListenerRole, ModelRegistry, Sector } from '@somnio/core';
+import {
+  MONSTER_KIND_IDS,
+  PEOPLES,
+  QUEST_IDS,
+  QUEST_STANDINGS,
+  SOMNIO_CONSTANTS,
+  clamp,
+  heading,
+  listenerRolesFor,
+  objectModel,
+  peopleLabelKey,
+} from '@somnio/core';
+import type { DialogCondition, DialogStep, ListenerRole, ModelRegistry, Point, Sector } from '@somnio/core';
 import { SERVICES } from '@somnio/protocol';
 import type { Service } from '@somnio/protocol';
 import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
@@ -302,7 +313,17 @@ export class InspectorPanel {
         actionName,
       ),
       this.picker('Target door', (s) => idOptions(targetDoors(s)), target, 'door', actionName),
-      this.nightOnlyToggle(door, actionName),
+      this.toggle(
+        'Opens only at night',
+        (s) => door(s)?.nightOnly === true,
+        actionName,
+        (draft, on) => {
+          const record = door(draft);
+          if (record === undefined) return;
+          if (on) record.nightOnly = true;
+          else delete record.nightOnly;
+        },
+      ),
       this.issueLines(holder),
     ]);
   }
@@ -328,6 +349,7 @@ export class InspectorPanel {
       ),
       this.greetingField(npc, actionName),
       this.dialogField(holder, npc, actionName),
+      this.issueLines(holder),
     ]);
   }
 
@@ -340,6 +362,19 @@ export class InspectorPanel {
       ...this.numberFields(RECT_FIELDS, spawn, actionName),
       this.numberField('Max alive', spawn, 'maxAlive', actionName, (value) => value),
       this.numberField('Elite chance', spawn, 'eliteChance', actionName, unitShare),
+      this.routeField(spawn, actionName),
+      this.toggle(
+        'Only at night',
+        (s) => spawn(s)?.hours === 'night',
+        actionName,
+        (draft, on) => {
+          const record = spawn(draft);
+          if (record === undefined) return;
+          if (on) record.hours = 'night';
+          else delete record.hours;
+        },
+      ),
+      this.issueLines(holder),
     ]);
   }
 
@@ -466,25 +501,47 @@ export class InspectorPanel {
     };
   }
 
-  /** Whether the door opens only at night. Off removes the property, so a door open at every hour is saved without the key. */
-  private nightOnlyToggle(find: Find<Sector['doors'][number]>, actionName: string): DraftField {
-    const toggle = checkbox('Opens only at night', false);
+  /**
+   * A checkbox committed directly, like `picker`, through `apply`. Off, `apply` should delete the
+   * property, so a record is saved without the key at its default.
+   */
+  private toggle(label: string, isOn: (sector: Sector) => boolean, actionName: string, apply: (draft: Sector, on: boolean) => void): DraftField {
+    const toggle = checkbox(label, false);
     toggle.input.addEventListener('change', () => {
-      const nightOnly = toggle.input.checked;
-      const { accepted } = this.callbacks.mutate(actionName, (draft) => {
-        const door = find(draft);
-        if (door === undefined) return;
-        if (nightOnly) door.nightOnly = true;
-        else delete door.nightOnly;
-      });
-      if (!accepted) toggle.input.checked = !nightOnly;
+      const on = toggle.input.checked;
+      const { accepted } = this.callbacks.mutate(actionName, (draft) => apply(draft, on));
+      if (!accepted) toggle.input.checked = !on;
     });
     return {
       row: toggle.row,
       refresh: (sector) => {
-        toggle.input.checked = find(sector)?.nightOnly === true;
+        toggle.input.checked = isOn(sector);
       },
     };
+  }
+
+  /**
+   * A roamer's route, as `x, z` points from the spawn area's north-west corner, separated by
+   * semicolons. Emptied, it removes the route. The document refuses a single point and a point
+   * outside the area, so such a draft reverts.
+   */
+  private routeField(find: Find<Sector['monsterSpawns'][number]>, actionName: string): DraftField {
+    return this.draftField(
+      'Route',
+      (sector) => routeText(find(sector)?.route ?? []),
+      (text) => {
+        const route = routePoints(text);
+        return route === undefined ? undefined : routeText(route);
+      },
+      (rendered) =>
+        this.callbacks.mutate(actionName, (draft) => {
+          const record = find(draft);
+          const route = routePoints(rendered) ?? [];
+          if (record === undefined) return;
+          if (route.length === 0) delete record.route;
+          else record.route = route;
+        }).accepted,
+    );
   }
 
   /**
@@ -798,25 +855,47 @@ function setListener(step: DialogStep, when: DialogCondition | undefined): void 
   else step.when = { ...when };
 }
 
-/** Everyone, each listener role the service allows, and each committed quest at each standing. */
+/** Everyone, each listener role the service allows, each people, and each committed quest at each standing. */
 function listenerOptions(service: Service | undefined): ListenerOption[] {
   const conditions: DialogCondition[] = [
     ...listenerRolesFor(service).map((role) => ({ role })),
+    ...PEOPLES.map((people) => ({ people })),
     ...QUEST_IDS.flatMap((quest) => QUEST_STANDINGS.map((state) => ({ quest, state }))),
   ];
   return [
     { value: '', label: 'Everyone', choice: undefined },
     ...conditions.map((when) => ({
       value: listenerValue(when),
-      label: 'role' in when ? LISTENER_ROLE_LABELS[when.role] : `${when.quest} ${when.state}`,
+      label: listenerLabel(when),
       choice: when,
     })),
   ];
 }
 
+function listenerLabel(when: DialogCondition): string {
+  if ('role' in when) return LISTENER_ROLE_LABELS[when.role];
+  if ('people' in when) return peopleLabelKey(when.people);
+  return `${when.quest} ${when.state}`;
+}
+
 function listenerValue(when: DialogCondition | undefined): string {
   if (when === undefined) return '';
-  return 'role' in when ? `role:${when.role}` : `quest:${when.quest}:${when.state}`;
+  if ('role' in when) return `role:${when.role}`;
+  if ('people' in when) return `people:${when.people}`;
+  return `quest:${when.quest}:${when.state}`;
+}
+
+/** A route as its field shows it. */
+function routeText(route: readonly Point[]): string {
+  return route.map((point) => `${point.x}, ${point.z}`).join('; ');
+}
+
+/** The points a route's text names, to the millimeter: none for blank text, `undefined` for text that names no list of points. */
+function routePoints(text: string): Point[] | undefined {
+  if (text.trim() === '') return [];
+  const pairs = text.split(';').map((pair) => pair.split(',').map((part) => part.trim()));
+  if (pairs.some((pair) => pair.length !== 2 || pair.some((part) => part === '' || !Number.isFinite(Number(part))))) return undefined;
+  return pairs.map(([x, z]) => ({ x: millimeters(Number(x)), z: millimeters(Number(z)) }));
 }
 
 function issueLine(message: string): HTMLElement {

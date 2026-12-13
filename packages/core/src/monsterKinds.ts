@@ -1,11 +1,14 @@
 import type { NightmareRank, TelegraphKind } from '@somnio/protocol';
 import type { EffectId } from './effects.ts';
+import type { Point } from './geometry.ts';
+import { headingRadians } from './heading.ts';
+import type { Heading } from './heading.ts';
 import type { Tier } from './items.ts';
 
 export interface MonsterKind {
   /** The name an entity of this kind carries: a core catalog key, which the client translates. */
   name: string;
-  /** The bestiary's ring it belongs to, which is the tier of what it drops. */
+  /** The tier of what it drops. */
   tier: Tier;
   characterModelId: string;
   radius: number;
@@ -35,10 +38,10 @@ export interface MonsterKind {
 }
 
 /**
- * The kinds a monster spawn can name, by id. The Ghost haunts the first ring. The beasts of the
- * second ring are a quick, frail Wolf that runs in packs, a tough Boar that knocks the balance out
- * of a dreamer, and a rare, slow, heavy Bogey. The skeletons of the third ring hit harder than a
- * Ghost, to meet the third ring's gear: a Skeleton is quick and frail, a Skeleton Warrior slow and
+ * The kinds a monster spawn can name, by id. The Ghost is of the first tier. The beasts of the
+ * second tier are a quick, frail Wolf that runs in packs, a tough Boar that knocks the balance out
+ * of a dreamer, and a rare, slow, heavy Bogey. The skeletons of the third tier hit harder than a
+ * Ghost, to meet the third tier's gear: a Skeleton is quick and frail, a Skeleton Warrior slow and
  * hard to drive off, and the Necromancer, a boss, outlasts any of them by far and comes back only
  * long after it is driven off.
  */
@@ -191,46 +194,102 @@ export const NIGHTMARE_AWARENESS = { radiusMeters: 4, delaySeconds: 1 } as const
 export const NIGHTMARE_WANDER = { everySeconds: { min: 6, max: 15 } } as const;
 
 /**
- * A move a nightmare telegraphs as a circle round where it stands. Once `seconds` have run it strikes
- * every dreamer inside, center within `radius`, whom nightmares do not leave alone.
+ * Where a telegraphed move strikes, laid at its origin and heading as it is cast: a `circle` of
+ * `radius` round the origin; a `ring` from `innerRadius` out to `radius`, whose middle is safe; or a
+ * `line` from the origin `length` along the heading, `halfWidth` to either side of it.
+ */
+export type TelegraphArea =
+  { shape: 'circle'; radius: number } | { shape: 'ring'; innerRadius: number; radius: number } | { shape: 'line'; length: number; halfWidth: number };
+
+/**
+ * A move a nightmare telegraphs on the ground before it strikes there. Once `seconds` have run it
+ * strikes every dreamer inside its area, center within it, whom nightmares do not leave alone.
  */
 export interface Telegraph {
-  radius: number;
+  area: TelegraphArea;
   seconds: number;
   damage: number;
   balanceDamage: number;
 }
 
-/** Each telegraphed move by its kind, which both sides read: the client fills its circle over `seconds`. */
+/** Each telegraphed move by its kind, which both sides read: the client draws its area and fills it over `seconds`. */
 export const TELEGRAPHS = {
-  wail: { radius: 4, seconds: 2.5, damage: 45, balanceDamage: 15 },
+  wail: { area: { shape: 'circle', radius: 4 }, seconds: 2.5, damage: 45, balanceDamage: 15 },
 } as const satisfies Record<TelegraphKind, Telegraph>;
 
+/** Where a telegraphed move was cast: its origin and the heading it was cast along, which only a line reads. */
+export interface TelegraphCast {
+  x: number;
+  z: number;
+  heading: Heading;
+}
+
+/** Whether `point` lies inside `area` cast at `cast`, its edge included. */
+export function telegraphCovers(area: TelegraphArea, cast: TelegraphCast, point: Point): boolean {
+  const dx = point.x - cast.x;
+  const dz = point.z - cast.z;
+  switch (area.shape) {
+    case 'circle':
+      return Math.hypot(dx, dz) <= area.radius;
+    case 'ring': {
+      const away = Math.hypot(dx, dz);
+      return away >= area.innerRadius && away <= area.radius;
+    }
+    case 'line': {
+      const radians = headingRadians(cast.heading);
+      const along = dx * Math.sin(radians) + dz * Math.cos(radians);
+      const across = dx * Math.cos(radians) - dz * Math.sin(radians);
+      return along >= 0 && along <= area.length && Math.abs(across) <= area.halfWidth;
+    }
+  }
+}
+
 /**
- * What a boss does besides striking, once it has a dreamer to chase. It wails (`TELEGRAPHS.wail`)
- * when one stands within the wail's circle, `firstWailSeconds` into a fight and then
- * `wailEverySeconds` after its last wail struck, holding still until the wail strikes. Every
- * `callEverySeconds`, from the start of a fight, it calls up to `perCall` minions of the kind
- * `minions.kind` round it, within `withinMeters`, while fewer than `maxAlive` stand. Its fight ends
- * once it has had no one to chase for `giveUpSeconds`.
+ * One of a boss's telegraphed moves. It is cast `firstSeconds` into a fight and then `everySeconds`
+ * after it last struck, once a dreamer stands where it would strike. As it casts it, the boss says
+ * `line`, English, keyed in the dialog catalog.
+ */
+export interface BossMove {
+  telegraph: TelegraphKind;
+  firstSeconds: number;
+  everySeconds: number;
+  line: string;
+}
+
+/**
+ * What a boss does besides striking, once it has a dreamer to chase. Each of its `moves` it casts
+ * when due, one at a time, holding still until it strikes. Every `callEverySeconds`, from the start
+ * of a fight, it calls up to `perCall` minions of the kind `minions.kind` round it, within
+ * `withinMeters`, while fewer than `maxAlive` stand. Its fight ends once it has had no one to chase
+ * for `giveUpSeconds`. It says `lines.begin` as each fight begins and `lines.drivenOff` as it is
+ * driven off, both English and keyed in the dialog catalog, naming no one.
  */
 export interface BossMoves {
   giveUpSeconds: number;
-  firstWailSeconds: number;
-  wailEverySeconds: number;
+  moves: readonly BossMove[];
   minions: { kind: MonsterKindId; maxAlive: number; perCall: number; callEverySeconds: number; withinMeters: number };
+  lines: { begin: string; drivenOff: string };
 }
 
 /** The bosses' moves, by their kind. A nightmare of one of these kinds spawns as a boss and never as an elite. */
 export const BOSS_MOVES = {
   necromancer: {
     giveUpSeconds: 5,
-    firstWailSeconds: 4,
-    wailEverySeconds: 10,
+    moves: [{ telegraph: 'wail', firstSeconds: 4, everySeconds: 10, line: 'Hear my dead wail! Let the dream forget your names!' }],
     minions: { kind: 'skeleton-minion', maxAlive: 4, perCall: 2, callEverySeconds: 15, withinMeters: 3 },
+    lines: {
+      begin: 'Who walks among my dead? Stay, then. The graves have room for all of you.',
+      drivenOff: 'No grave holds me. The dream frays, and I rise again.',
+    },
   },
 } as const satisfies Partial<Record<MonsterKindId, BossMoves>>;
 export type BossKindId = keyof typeof BOSS_MOVES;
+
+export const BOSS_KIND_IDS = Object.keys(BOSS_MOVES) as BossKindId[];
+
+export function isBossKindId(value: string): value is BossKindId {
+  return Object.hasOwn(BOSS_MOVES, value);
+}
 
 /** The moves of a boss of the kind, or `undefined` for a kind that is no boss. */
 export function bossMoves(id: MonsterKindId): BossMoves | undefined {

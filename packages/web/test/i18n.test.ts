@@ -254,6 +254,7 @@ describe('renderChatLine', () => {
     { kind: 'questDone', questId: 'healer-trial', turnIn: 'Sana' },
     { kind: 'questDone', questId: 'word-for-memor-fighter', turnIn: 'Memor' },
     { kind: 'bountyDone' },
+    { kind: 'bountyDone', turnIn: 'Memor' },
     { kind: 'questShared', reached: 0 },
     { kind: 'questShared', reached: 1 },
     { kind: 'questShared', reached: 2 },
@@ -380,6 +381,12 @@ describe('renderChatLine', () => {
     expect(renderChatLine({ kind: 'questDone', questId: 'word-for-memor-fighter', turnIn: 'Memor' }, catalogTables, 'en')).toBe(
       'Quest done: A Word for Memor. Turn it in to Memor.',
     );
+  });
+
+  it("says to turn a bounty done in to its land's keeper, or to return to the board while its land has none", () => {
+    expect(renderChatLine({ kind: 'bountyDone', turnIn: 'Memor' }, catalogTables, 'en')).toBe('Bounty done. Turn it in to Memor.');
+    expect(renderChatLine({ kind: 'bountyDone', turnIn: 'Memor' }, catalogTables, 'de')).toBe('Kopfgeld erfüllt. Gib es bei Memor ab.');
+    expect(renderChatLine({ kind: 'bountyDone' }, catalogTables, 'en')).toBe('Bounty done. Return to the bounty board.');
   });
 
   it('names several Healers as the language lists them', () => {

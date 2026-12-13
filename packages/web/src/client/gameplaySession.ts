@@ -58,6 +58,7 @@ import {
   buyBackOf,
   bountiesOf,
   bountyIdOf,
+  bountyKeeper,
   canStand,
   designOf,
   distance,
@@ -585,7 +586,7 @@ export class GameplaySession {
   private turningIn: Omit<QuestTurnedIn, 'coins' | 'items'> | undefined;
   /** The fallen dreamers whose raise this player was last told they hold on to. */
   private readonly heldRaises = new Set<string>();
-  /** The quest last shared with the player, until they answer it, a fall, a new space, or a board no longer offering its bounty. */
+  /** The quest last shared with the player, until they answer it, a fall, a new space, or its bounty being offered nowhere any longer. */
   private offer: ClientQuestOffer | undefined;
   /**
    * The quest shared with the player that they last took, and who shared it, until a `quests` frame
@@ -2923,7 +2924,7 @@ export class GameplaySession {
 
   /**
    * Keeps a quest shared with the player in place of any before it, which the server ended as it
-   * shared this one. A bounty is the one of that id among the day's; one not there is not shown, nor
+   * shared this one. A bounty is the one of that id offered anywhere today; one offered nowhere is not shown, nor
    * is a quest this build does not know.
    */
   private receiveQuestOffer({ offerId, fromName, questId }: QuestOfferMessage): void {
@@ -3054,7 +3055,7 @@ export class GameplaySession {
         this.seen.quests = true;
         this.quests = quests;
         this.bounties = bountiesOf(message.payload);
-        // The server ends an offer of a bounty as the board turns away from it.
+        // The server ends an offer of a bounty once it is offered nowhere.
         if (this.offer?.bounty !== undefined && offeredBounty(this.bounties, this.offer.questId) === undefined) this.offer = undefined;
         this.showQuestMarkers();
         this.onStateChanged?.();
@@ -3285,10 +3286,12 @@ export class GameplaySession {
     }
   }
 
-  /** A quest held that is now done, with where to turn it in: its carrier, or for a bounty a bounty board. */
+  /** A quest held that is now done, with where to turn it in: its carrier, or for a bounty its land's keeper or a bounty board. */
   private announceDone(held: ActiveQuest): void {
-    if (held.definition !== undefined) this.controller.appendChat({ kind: 'bountyDone' });
-    else this.controller.appendChat({ kind: 'questDone', questId: held.questId, turnIn: this.carrierName(quest(held.questId).turnIn) });
+    if (held.definition !== undefined) {
+      const keeper = bountyKeeper(held.definition);
+      this.controller.appendChat({ kind: 'bountyDone', ...(keeper === undefined ? {} : { turnIn: this.carrierName(keeper) }) });
+    } else this.controller.appendChat({ kind: 'questDone', questId: held.questId, turnIn: this.carrierName(quest(held.questId).turnIn) });
     this.tellQuestNews({ kind: 'done', held });
   }
 
@@ -3323,7 +3326,7 @@ export class GameplaySession {
     ];
     const markers = new Map<string, QuestMarker>();
     for (const carrier of carriers) {
-      const marker = markerFor(carrier, this.quests, this.lucidity, this.bounties);
+      const marker = markerFor(carrier, this.quests, { ...this.lucidity, people: this.controller.selfPeople }, this.bounties);
       if (marker !== undefined) markers.set(carrier.id, marker);
     }
     this.questMarkers = markers;

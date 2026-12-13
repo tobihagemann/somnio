@@ -16,7 +16,7 @@ export function isRarity(value: string): value is Rarity {
 export const NEUTRAL_RARITIES = ['common', 'uncommon', 'rare'] as const satisfies readonly Rarity[];
 export type NeutralRarity = (typeof NEUTRAL_RARITIES)[number];
 
-/** How far from Edaria an item comes from, the bestiary's rings: a further ring rolls higher. */
+/** The steps of the climb, a season's or the Sleeper's dungeon's (`seasonTier`): a higher tier rolls higher. */
 export const TIERS = [1, 2, 3, 4, 5] as const;
 export type Tier = (typeof TIERS)[number];
 

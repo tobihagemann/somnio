@@ -323,7 +323,7 @@ describe('core catalog', () => {
       BOUNTY_LABEL_KEY,
       ...Object.values(BOUNTY_KINDS).flatMap((lines) => Object.values(lines)),
       ...Object.values(TROPHIES),
-      ...Object.values(SET_TITLE_KEYS),
+      ...Object.values(SET_TITLE_KEYS).flatMap((tiers) => Object.values(tiers)),
       ...Object.values(SET_BONUSES).flatMap((steps) => steps.map((step) => step.textKey)),
     ];
     // Several entries share a key, such as the Healers' and the Mystics' Spirit Deepening, the masters' hand-offs to Memor, or the hidden places the Mystics' trial says by one line.
@@ -347,7 +347,7 @@ describe('core catalog', () => {
       ...Object.values(TEACHINGS).map((teaching) => teaching.labelKey),
       ...Object.values(MONSTER_KINDS).map((kind) => kind.name),
       ...Object.values(ELITE_TRAITS).flatMap((trait) => Object.values(trait.names)),
-      ...Object.values(SET_TITLE_KEYS),
+      ...Object.values(SET_TITLE_KEYS).flatMap((tiers) => Object.values(tiers)),
     ];
     // A word is lowercase only as a minor word after the first; a placeholder such as `%@` is no word.
     const inSentenceCase = names.filter((name) =>

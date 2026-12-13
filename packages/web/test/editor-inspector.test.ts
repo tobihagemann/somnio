@@ -269,6 +269,36 @@ describe('field commit', () => {
   });
 });
 
+describe("a monster spawn's route and hours", () => {
+  it('writes a route typed as points from the area corner, removes it when emptied, and refuses one the sector file refuses', () => {
+    const h = harness();
+    h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
+    h.type('Route', ' 0.5,1 ; 3.25, 4 ;0,0 ');
+    expect(h.document.sector.monsterSpawns[0]!.route).toEqual([
+      { x: 0.5, z: 1 },
+      { x: 3.25, z: 4 },
+      { x: 0, z: 0 },
+    ]);
+    expect(h.input('Route').value).toBe('0.5, 1; 3.25, 4; 0, 0');
+    // One point, a point outside the 4 x 4 m area, and text that names no points all revert.
+    for (const refused of ['1, 1', '1, 1; 4.5, 1', '1, 1; 2']) {
+      h.type('Route', refused);
+      expect(h.input('Route').value).toBe('0.5, 1; 3.25, 4; 0, 0');
+    }
+    h.type('Route', '');
+    expect('route' in h.document.sector.monsterSpawns[0]!).toBe(false);
+  });
+
+  it('keeps a spawn to the night when ticked, and removes the key again when not', () => {
+    const h = harness();
+    h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
+    h.input('Only at night').click();
+    expect(h.document.sector.monsterSpawns[0]!.hours).toBe('night');
+    h.input('Only at night').click();
+    expect('hours' in h.document.sector.monsterSpawns[0]!).toBe(false);
+  });
+});
+
 describe('reseed lifecycle', () => {
   it('rebuilds the rows only when the selection identity changes', () => {
     const h = harness();
@@ -625,11 +655,24 @@ describe("an NPC's lines", () => {
     const h = harness();
     h.select([{ kind: 'npc', id: 'libus' }]);
     const roles = (): string[] => optionLabels(h.picker('For step 1')).slice(0, 4);
-    expect(roles()).toEqual(['Everyone', 'No role', 'fighter-trial offered', 'fighter-trial held']);
+    expect(roles()).toEqual(['Everyone', 'No role', 'Vigils', 'Sopors']);
     choose(h.picker('Service'), 'fighterMaster');
     expect(roles()).toEqual(['Everyone', 'No role', 'Own role', 'Another role']);
     choose(h.picker('Service'), 'shopkeeper');
-    expect(roles()).toEqual(['Everyone', 'No role', 'fighter-trial offered', 'fighter-trial held']);
+    expect(roles()).toEqual(['Everyone', 'No role', 'Vigils', 'Sopors']);
+  });
+
+  it('offers a step for each people, and sets it', () => {
+    const h = harness();
+    withSteps(h, [{ text: 'Hello.' }]);
+    expect(optionLabels(h.picker('For step 1')).filter((label) => ['Vigils', 'Sopors', 'Umbrae', 'Lumina'].includes(label))).toEqual([
+      'Vigils',
+      'Sopors',
+      'Umbrae',
+      'Lumina',
+    ]);
+    choose(h.picker('For step 1'), 'people:lumina');
+    expect(libus(h).dialog).toEqual([{ text: 'Hello.', when: { people: 'lumina' } }]);
   });
 
   it("refuses a service that is no master's for an NPC with an own-role step", () => {
@@ -810,6 +853,7 @@ describe('issues', () => {
       records: [
         { sector: 'Test', record: 'door', id: 'to-shop', message: 'target door "exit" in Shop does not point back' },
         { sector: 'Test', record: 'placement', id: 'box-1', message: 'walk surfaces overlap' },
+        { sector: 'Test', record: 'npc', id: 'libus', message: 'outfit piece "apron" is no NPC wear' },
       ],
     };
     const lines = (): string[] => [...h.panel.root.querySelectorAll('.editor-issue')].map((line) => line.textContent ?? '');
@@ -818,9 +862,13 @@ describe('issues', () => {
       'outdoor sectors Test and Mitte overlap',
       'door "to-shop": target door "exit" in Shop does not point back',
       'placement "box-1": walk surfaces overlap',
+      'npc "libus": outfit piece "apron" is no NPC wear',
     ]);
     h.select([{ kind: 'door', id: 'to-shop' }]);
     expect(lines()).toEqual(['target door "exit" in Shop does not point back']);
+    h.select([{ kind: 'npc', id: 'libus' }]);
+    expect(lines()).toEqual(['outfit piece "apron" is no NPC wear']);
+    h.select([{ kind: 'door', id: 'to-shop' }]);
     h.issues = { error: undefined, records: [] };
     h.document.mutate('Fix', (sector) => {
       sector.doors[0]!.target.door = 'cellar';

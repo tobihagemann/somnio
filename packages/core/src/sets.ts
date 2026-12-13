@@ -1,5 +1,5 @@
 import type { Role } from '@somnio/protocol';
-import type { Equipment } from './items.ts';
+import type { Equipment, SetTier, Tier } from './items.ts';
 
 /** Everything a role's set can change, each read where its ability or effect lands. */
 export interface SetBonuses {
@@ -46,7 +46,7 @@ export interface SetStep {
   sets: Partial<SetBonuses>;
 }
 
-/** Each role's set, in the order its steps are reached. Each bonus is set by one step alone. */
+/** The steps of each role's sets, the same for each of its sets, in the order they are reached. Each bonus is set by one step alone. */
 export const SET_BONUSES: Record<Role, readonly SetStep[]> = {
   fighter: [
     { pieces: 2, textKey: 'Cleave strikes each nightmare a fifth harder.', sets: { cleaveShare: 1.2 } },
@@ -68,27 +68,41 @@ export const SET_BONUSES: Record<Role, readonly SetStep[]> = {
 /** The pieces a set's title counts to, its last step's, though up to one in each armor and jewelry slot can be worn. */
 const SET_SIZE = 6;
 
-/** The catalog key of each role's set's title, its one placeholder the pieces worn. */
-export const SET_TITLE_KEYS: Record<Role, string> = {
-  fighter: "Fighters' Set (%1$@/6)",
-  healer: "Healers' Set (%1$@/6)",
-  mystic: "Mystics' Set (%1$@/6)",
+/** The catalog key of the title of each role's set at each tier, its one placeholder the pieces worn. */
+export const SET_TITLE_KEYS: Record<Role, Record<SetTier, string>> = {
+  fighter: { 3: "Fighters' Set (%1$@/6)" },
+  healer: { 3: "Healers' Set (%1$@/6)" },
+  mystic: { 3: "Mystics' Set (%1$@/6)" },
 };
 
-/** How many worn pieces are of the line's set, up to one in each armor and jewelry slot; none for no line, so neutral items never count. */
-export function setPieces(equipment: Equipment, line: Role | undefined): number {
-  if (line === undefined) return 0;
-  return Object.values(equipment).filter((item) => item?.line === line).length;
+/** How many worn pieces are of the line's set at the tier, up to one in each armor and jewelry slot. */
+export function setPieces(equipment: Equipment, line: Role, tier: Tier): number {
+  return Object.values(equipment).filter((item) => item?.line === line && item.tier === tier).length;
 }
 
-/** How many pieces of the line's set its title counts as worn: those worn, up to `SET_SIZE`, so nine read as 6/6. */
-export function shownSetPieces(equipment: Equipment, line: Role | undefined): number {
-  return Math.min(SET_SIZE, setPieces(equipment, line));
+/** How many pieces of the line's set at the tier its title counts as worn: those worn, up to `SET_SIZE`, so nine read as 6/6. */
+export function shownSetPieces(equipment: Equipment, line: Role, tier: Tier): number {
+  return Math.min(SET_SIZE, setPieces(equipment, line, tier));
 }
 
-/** The bonuses of every step of the role's set that the pieces of it worn reach; none for a dreamer with no role. */
+/**
+ * The tier of the role's set whose steps count: the one with the most pieces worn, the higher on a
+ * tie. None for a dreamer with no role or wearing no piece of their line.
+ */
+export function countingSetTier(equipment: Equipment, role: Role | undefined): SetTier | undefined {
+  if (role === undefined) return undefined;
+  const tiers = Object.values(equipment).flatMap((item) => (item?.line === role ? [item.tier] : []));
+  const pieces = (tier: SetTier) => tiers.filter((worn) => worn === tier).length;
+  return tiers.reduce<SetTier | undefined>(
+    (counting, tier) => (counting === undefined || pieces(tier) > pieces(counting) || (pieces(tier) === pieces(counting) && tier > counting) ? tier : counting),
+    undefined,
+  );
+}
+
+/** The bonuses of every step the pieces worn of the role's counting set (`countingSetTier`) reach; none for a dreamer with no role or no piece of their line. */
 export function setBonusesOf(equipment: Equipment, role: Role | undefined): SetBonuses {
-  if (role === undefined) return NO_SET_BONUSES;
-  const pieces = setPieces(equipment, role);
+  const tier = countingSetTier(equipment, role);
+  if (role === undefined || tier === undefined) return NO_SET_BONUSES;
+  const pieces = setPieces(equipment, role, tier);
   return SET_BONUSES[role].reduce<SetBonuses>((bonuses, step) => (pieces >= step.pieces ? { ...bonuses, ...step.sets } : bonuses), NO_SET_BONUSES);
 }

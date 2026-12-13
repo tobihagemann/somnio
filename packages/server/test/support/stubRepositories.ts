@@ -5,6 +5,7 @@ import type {
   CharacterRepository,
   ItemRepository,
   IssuedSession,
+  LoadedQuests,
   QuestRepository,
   ResolvedSession,
   RevokedSessions,
@@ -12,8 +13,8 @@ import type {
 } from '@somnio/data';
 
 /**
- * Shared repository doubles. Most answer the "do nothing" contract; the account and character
- * stubs take an overridable fixture, and the account and session stubs record call counts. A
+ * Shared repository doubles. Most answer the "do nothing" contract; the account, character, and
+ * quest stubs take an overridable fixture, and the account and session stubs record call counts. A
  * double only one suite drives stays private beside that suite.
  */
 export class StubAccountRepository implements AccountRepository {
@@ -82,8 +83,18 @@ export class StubItemRepository implements ItemRepository {
 }
 
 export class StubQuestRepository implements QuestRepository {
-  load(): Promise<QuestLog> {
-    return Promise.resolve(NO_QUESTS);
+  private readonly loaded: LoadedQuests;
+
+  constructor(loaded: LoadedQuests = { quests: NO_QUESTS, retired: 0 }) {
+    this.loaded = loaded;
+  }
+
+  load(): Promise<LoadedQuests> {
+    return Promise.resolve(this.loaded);
+  }
+
+  replace(_characterId: string, _quests: QuestLog): Promise<void> {
+    return Promise.resolve();
   }
 }
 

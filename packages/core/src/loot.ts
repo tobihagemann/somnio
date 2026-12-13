@@ -118,7 +118,7 @@ export type DropRank = keyof typeof DROP_ODDS;
 
 /**
  * The bases a drop of the tier may be: every base of that tier or a lower one but the Moonstone,
- * which only the Healer's trial gives. Lower tiers count, so a further ring still drops the armor
+ * which only the Healer's trial gives. Lower tiers count, so a higher tier still drops the armor
  * and jewelry it has no bases of its own for.
  */
 export function droppableBases(tier: Tier): BaseItemId[] {

@@ -24,7 +24,7 @@ import type { Space, WorldIssue } from './world.ts';
 export const MOVE_SUBSTEP = 0.05;
 
 /** A distance this close to a radius is contact, and contact is clear, so a slide along a wall does not stick. */
-const CONTACT_TOLERANCE = 1e-6;
+export const CONTACT_TOLERANCE = 1e-6;
 
 /** The rounding allowed in the overlap's rise, per meter walked: a step along the line between two bodies the walker overlaps leaves the rise at 0 only up to rounding. */
 const OVERLAP_RISE_TOLERANCE = 1e-9;
@@ -475,13 +475,19 @@ export function isLegalMove(
 }
 
 /**
- * Whether a body walking straight from `from` to `to` through `resolveMove` arrives, other players
- * and monsters aside: `isLegalMove` with the path sampled at the full `playerRadius`, as
- * `resolveMove` takes each substep. A line grazing a corner or an NPC within `pathTolerance` passes
- * `isLegalMove` and still stops the walker short.
+ * Whether a body of `radius` walking straight from `from` to `to` arrives, other players and
+ * monsters aside: `isLegalMove` with the path sampled at the full radius, as `resolveMove` takes a
+ * player's each substep and a monster takes each step. A line grazing a corner or an NPC within
+ * `pathTolerance` passes `isLegalMove` and still stops the walker short.
  */
-export function straightLegClear(collision: SpaceCollision, from: Point, to: Point, npcs: readonly Body[]): boolean {
-  return isLegalMove(collision, from, to, SOMNIO_CONSTANTS.playerRadius, npcs, SOMNIO_CONSTANTS.playerRadius);
+export function straightLegClear(
+  collision: SpaceCollision,
+  from: Point,
+  to: Point,
+  npcs: readonly Body[],
+  radius: number = SOMNIO_CONSTANTS.playerRadius,
+): boolean {
+  return isLegalMove(collision, from, to, radius, npcs, radius);
 }
 
 /** The space's NPCs as the bodies a move is checked against. */

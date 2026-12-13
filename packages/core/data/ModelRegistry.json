@@ -490,6 +490,7 @@
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletHealerT3", "line": "healer", "tier": 3, "wear": { "wrists": { "bracelet1": "WearBraceletHealerT3Left", "bracelet2": "WearBraceletHealerT3Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletMysticT3", "line": "mystic", "tier": 3, "wear": { "wrists": { "bracelet1": "WearBraceletMysticT3Left", "bracelet2": "WearBraceletMysticT3Right" } } }
   ],
+  "npcWear": [],
   "objectModels": [
     {
       "footprint": {

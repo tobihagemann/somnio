@@ -5,7 +5,7 @@ import { wholeSecondsLeft } from '@/client';
 import type { ClientQuestOffer } from '@/client';
 import { t } from '@/i18n';
 import { button, element, setHidden } from './dom';
-import { questLines, questTitle, rewardNote, takeRefusal } from './questText';
+import { bountyTurnInLine, questLines, questTitle, rewardNote, takeRefusal } from './questText';
 
 /**
  * What a player sees when a dreamer near them shares a quest: who shares it, the quest with what it
@@ -84,7 +84,8 @@ export class QuestOfferPrompt {
     const heading = t('%@ shares a quest', offer.fromName);
     this.root.setAttribute('aria-label', heading);
     this.title.textContent = heading;
-    const turnIn = offer.bounty === undefined ? t('Turn it in to %@.', this.carrierName(said.turnIn)) : t('Turn it in at the bounty board.');
+    const turnIn =
+      offer.bounty === undefined ? t('Turn it in to %@.', this.carrierName(quest(offer.questId).turnIn)) : bountyTurnInLine(offer.bounty, this.carrierName);
     this.body.replaceChildren(
       element('p', { className: 'quest-offer-prompt__quest', children: [element('strong', { text: questTitle(said, offer.bounty) })] }),
       ...questLines(said, undefined),

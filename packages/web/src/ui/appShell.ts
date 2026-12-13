@@ -1551,6 +1551,7 @@ export class AppShell {
     this.servicePanel.render(
       this.session.servicePanel,
       this.session.lucidity,
+      this.controller.selfPeople,
       this.session.quests,
       this.session.bounties,
       this.session.inventory,

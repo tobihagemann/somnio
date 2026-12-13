@@ -102,7 +102,7 @@ export type TradeKind = (typeof TRADE_KINDS)[number];
 export const NIGHTMARE_RANKS = ['elite', 'boss'] as const;
 export type NightmareRank = (typeof NIGHTMARE_RANKS)[number];
 
-/** What a nightmare telegraphs as a circle on the ground before it strikes there. */
+/** What a nightmare telegraphs on the ground before it strikes there. */
 export const TELEGRAPH_KINDS = ['wail'] as const;
 export type TelegraphKind = (typeof TELEGRAPH_KINDS)[number];
 
@@ -423,7 +423,7 @@ export interface EntityMessage {
   condition: Condition;
   /** Present on an NPC that offers one. */
   service?: Service;
-  /** Present on a dreamer. */
+  /** Present on a dreamer, and on an NPC dressed in a people's body. */
   outfit?: Outfit;
   /** Present on a dreamer posed or sheathed. */
   posture?: Posture;
@@ -436,24 +436,37 @@ export interface EntityMessage {
 }
 
 /** An item a dreamer wears or holds: its slot, its base, the tier it rolled, and its line, which is what anyone else is shown of it. */
-export interface OutfitPiece {
+export interface ItemPiece {
   slot: EquipSlot;
   baseId: string;
   tier: number;
   /** Present on a role's set piece alone. */
   line?: Role;
+  wearId?: never;
 }
 
-/** Everything a dreamer wears and holds, in `EQUIP_SLOTS` order, one slot at most once. A slot left out is empty. */
+/** A piece only an NPC wears, by its id in the model registry's `npcWear`: no item, so it has no base, tier, or line. */
+export interface NPCWearPiece {
+  slot: EquipSlot;
+  wearId: string;
+  baseId?: never;
+  tier?: never;
+  line?: never;
+}
+
+export type OutfitPiece = ItemPiece | NPCWearPiece;
+
+/** Everything a body wears and holds, in `EQUIP_SLOTS` order, one slot at most once. A slot left out is empty. A dreamer's pieces are items alone. */
 export type Outfit = OutfitPiece[];
 
-/** Whether two outfits match slot by slot, base by base, tier by tier, and line by line. Both must be in `EQUIP_SLOTS` order. */
+/** Whether two outfits match slot by slot, base by base, tier by tier, line by line, and NPC-only piece by piece. Both must be in `EQUIP_SLOTS` order. */
 export function sameOutfit(a: readonly OutfitPiece[], b: readonly OutfitPiece[]): boolean {
   return (
     a.length === b.length &&
-    a.every(
-      ({ slot, baseId, tier, line }, index) => slot === b[index]!.slot && baseId === b[index]!.baseId && tier === b[index]!.tier && line === b[index]!.line,
-    )
+    a.every(({ slot, baseId, tier, line, wearId }, index) => {
+      const other = b[index]!;
+      return slot === other.slot && baseId === other.baseId && tier === other.tier && line === other.line && wearId === other.wearId;
+    })
   );
 }
 
@@ -688,7 +701,7 @@ export interface ConditionMessage {
 /** What a dreamer wears and holds, sent when it changes. */
 export interface OutfitMessage {
   entityId: string;
-  outfit: Outfit;
+  outfit: ItemPiece[];
 }
 
 /**
@@ -856,10 +869,12 @@ export interface MendMessage {
 }
 
 /**
- * A circle on the ground that `casterId` strikes once `seconds` have run, hitting every dreamer
- * inside it whom nightmares do not leave alone. It goes to everyone who sees the caster's sector as
- * it begins, and with the seconds left to a dreamer who comes into view of it under way. Its end
- * sends nothing: it strikes, or it ends with its caster, driven off or out of view.
+ * An area on the ground that `casterId` strikes once `seconds` have run, hitting every dreamer
+ * inside it whom nightmares do not leave alone. Its shape and size are its kind's, which both sides
+ * read from core's table, laid at `x`/`z` and, for a line, along `heading`, fixed as it was cast. It
+ * goes to everyone who sees the caster's sector as it begins, and with the seconds left to a
+ * dreamer who comes into view of it under way. Its end sends nothing: it strikes, or it ends with
+ * its caster, driven off or out of view.
  */
 export interface TelegraphMessage {
   id: string;
@@ -867,7 +882,8 @@ export interface TelegraphMessage {
   kind: TelegraphKind;
   x: number;
   z: number;
-  radius: number;
+  /** Continuous heading in degrees (0 = south, 90 = east) the move was cast along. */
+  heading: number;
   seconds: number;
 }
 
@@ -1247,7 +1263,7 @@ export function decodeEntityMessage(container: Record<string, unknown>, path: st
     gait: requireStringEnum(container, 'gait', path, GAITS),
     condition: requireStringEnum(container, 'condition', path, CONDITIONS),
     ...(isAbsent(container, 'service') ? {} : { service: requireStringEnum(container, 'service', path, SERVICES) }),
-    ...(isAbsent(container, 'outfit') ? {} : { outfit: decodeOutfit(container, 'outfit', path) }),
+    ...(isAbsent(container, 'outfit') ? {} : { outfit: kind === 'npc' ? decodeNPCOutfit(container, 'outfit', path) : decodeOutfit(container, 'outfit', path) }),
     ...(isAbsent(container, 'posture') ? {} : { posture: decodePosture(requireNested(container, 'posture', path), `${path}.posture`) }),
     ...(isAbsent(container, 'rank') ? {} : { rank: requireStringEnum(container, 'rank', path, NIGHTMARE_RANKS) }),
     ...(isAbsent(container, 'trait') ? {} : { trait: requireId(container, 'trait', path) }),
@@ -1285,9 +1301,28 @@ function decodePosture(container: Record<string, unknown>, path: string): Postur
   };
 }
 
-/** Base ids decode as ids: the bases are core's, so the client checks them. */
-function decodeOutfit(container: Record<string, unknown>, key: string, path: string): Outfit {
-  const outfit = mapArray(container, key, path, EQUIP_SLOTS.length, decodeOutfitPiece);
+/** A dreamer's outfit, items alone. Base ids decode as ids: the bases are core's, so the client checks them. */
+function decodeOutfit(container: Record<string, unknown>, key: string, path: string): ItemPiece[] {
+  return decodePieces(container, key, path, decodeItemPiece);
+}
+
+/**
+ * An NPC's outfit, whose pieces may be NPC-only wear besides items. A wear id decodes as an id: the
+ * registry's `npcWear` is core's, so the client checks it.
+ */
+export function decodeNPCOutfit(container: Record<string, unknown>, key: string, path: string): Outfit {
+  return decodePieces(container, key, path, (piece, piecePath) =>
+    isAbsent(piece, 'wearId') ? decodeItemPiece(piece, piecePath) : decodeNPCWearPiece(piece, piecePath),
+  );
+}
+
+function decodePieces<Piece extends OutfitPiece>(
+  container: Record<string, unknown>,
+  key: string,
+  path: string,
+  decodePiece: (container: Record<string, unknown>, path: string) => Piece,
+): Piece[] {
+  const outfit = mapArray(container, key, path, EQUIP_SLOTS.length, decodePiece);
   refuseRepeats(
     outfit,
     ({ slot }) => slot,
@@ -1296,13 +1331,20 @@ function decodeOutfit(container: Record<string, unknown>, key: string, path: str
   return outfit;
 }
 
-function decodeOutfitPiece(container: Record<string, unknown>, path: string): OutfitPiece {
+function decodeItemPiece(container: Record<string, unknown>, path: string): ItemPiece {
   return {
     slot: requireStringEnum(container, 'slot', path, EQUIP_SLOTS),
     baseId: requireId(container, 'baseId', path),
     tier: requireTier(container, 'tier', path),
     ...(isAbsent(container, 'line') ? {} : { line: requireStringEnum(container, 'line', path, ROLES) }),
   };
+}
+
+function decodeNPCWearPiece(container: Record<string, unknown>, path: string): NPCWearPiece {
+  for (const key of ['baseId', 'tier', 'line']) {
+    if (!isAbsent(container, key)) throw new WireDecodingError(`${path}.${key}`, 'expected nothing beside a wear id');
+  }
+  return { slot: requireStringEnum(container, 'slot', path, EQUIP_SLOTS), wearId: requireId(container, 'wearId', path) };
 }
 
 function decodeEntityMove(container: Record<string, unknown>, path: string): EntityMove {
@@ -1856,7 +1898,7 @@ export function decodeTelegraphMessage(container: Record<string, unknown>, path:
     kind: requireStringEnum(container, 'kind', path, TELEGRAPH_KINDS),
     x: requireMeters(container, 'x', path),
     z: requireMeters(container, 'z', path),
-    radius: requirePositiveMeters(container, 'radius', path),
+    heading: requireFloat(container, 'heading', path),
     seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
   };
 }

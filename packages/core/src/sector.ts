@@ -1,8 +1,9 @@
-import type { Fixture, SectorView, Service } from '@somnio/protocol';
+import type { Fixture, Outfit, SectorView, Service } from '@somnio/protocol';
 import type { Point, Rect } from './geometry.ts';
 import type { Heading } from './heading.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
 import type { DialogStep } from './npcDialog.ts';
+import type { People } from './people.ts';
 
 /**
  * The sector model: the client's view of a sector plus the content only the server acts on.
@@ -25,10 +26,20 @@ export interface SectorNPC {
   facing: Heading;
   /** Said to whoever comes near, in English. */
   greeting?: string;
+  /** Said in place of `greeting` to a dreamer of a people, in English, one at most for each people. */
+  greetings?: PeopleGreeting[];
   /** The steps said when asked, in order, each to a dreamer it fits. */
   dialog: DialogStep[];
   /** What asking the NPC offers beyond its dialog. */
   service?: Service;
+  /** What an NPC drawn in a people's body wears and holds: items, and pieces of the model registry's `npcWear`. */
+  outfit?: Outfit;
+}
+
+/** A greeting an NPC says to a dreamer of one people in place of its own. */
+export interface PeopleGreeting {
+  people: People;
+  text: string;
 }
 
 /** An area that keeps up to `maxAlive` monsters of one kind alive. */
@@ -42,6 +53,29 @@ export interface MonsterSpawn {
   maxAlive: number;
   /** The chance, from 0 to 1, that a monster it spawns is an elite. */
   eliteChance: number;
+  /**
+   * The points its monsters walk in a loop in place of wandering, each relative to the area's
+   * north-west corner and inside the area, so the area carries them wherever it moves.
+   */
+  route?: Point[];
+  /** The hours it keeps its monsters alive in: every hour unless given. */
+  hours?: SpawnHours;
+}
+
+/** The hours a monster spawn may keep its monsters to: `night`, while the sun is down. */
+export const SPAWN_HOURS = ['night'] as const;
+export type SpawnHours = (typeof SPAWN_HOURS)[number];
+
+/** The spawn's route in its space: its points from the area's corner. */
+export function spawnRoute(sector: SectorView, spawn: MonsterSpawn): Point[] | undefined {
+  const area = spawnArea(sector, spawn);
+  return spawn.route?.map((point) => ({ x: area.x + point.x, z: area.z + point.z }));
+}
+
+/** Each leg of the spawn's route in its space, its last point back to its first included: none without a route. */
+export function spawnRouteLegs(sector: SectorView, spawn: MonsterSpawn): [Point, Point][] {
+  const route = spawnRoute(sector, spawn) ?? [];
+  return route.map((from, index) => [from, route[(index + 1) % route.length]!]);
 }
 
 export interface Sector extends SectorView {

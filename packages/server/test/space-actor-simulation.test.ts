@@ -103,6 +103,20 @@ describe('NPC dialog', () => {
     expect(alice.heard()).toEqual(['Hello, alice.']);
   });
 
+  it('greets a dreamer of a people it has a greeting for with that one, and anyone else with its own, unasked', () => {
+    const { space, at } = hall({ greeting: 'Hello, $name.', greetings: [{ people: 'sopors', text: 'One of the Deep. Well met, $name.' }] }, undefined);
+    const sopor = listener(space, AWAY, 'sopor', { character: { people: 'sopors' } });
+    const vigil = listener(space, AWAY, 'vigil', { character: { people: 'vigils' } });
+    at(0);
+    moveTo(space, NEAR, sopor.entityId);
+    moveTo(space, BESIDE, vigil.entityId);
+    at(0);
+    at(10_000);
+    // Each overhears the line said to the other.
+    const greeted = ['One of the Deep. Well met, sopor.', 'Hello, vigil.'];
+    expect([sopor.heard(), vigil.heard()]).toEqual([greeted, greeted]);
+  });
+
   it('greets a dreamer again who walked away and came back, but not within the greeting pause', () => {
     const { space, at } = hall({ greeting: 'Hello, $name.' });
     const alice = listener(space, NEAR, 'alice');
@@ -1369,6 +1383,174 @@ describe('monster aggro and chase', () => {
     });
   });
 
+  describe('roaming', () => {
+    /** Round the area `withMonster` gives its monster, from its corner at (6, 6), and the same points in the space. */
+    const ROUTE: Point[] = [
+      { x: 1, z: 1 },
+      { x: 7, z: 1 },
+      { x: 7, z: 7 },
+      { x: 1, z: 7 },
+    ];
+    const [P0, P1, P2, P3] = ROUTE.map((point) => ({ x: point.x + 6, z: point.z + 6 }));
+    /** Every draw puts its first walk 6 s on, and each wander on the area's north-west corner. */
+    const SOON: RandomSource = { nextUInt32: () => 0 };
+
+    function roamer(route: Point[] = ROUTE, overrides: Partial<Sector> = {}, random: RandomSource = landsAtCenter(4)) {
+      const { clock, space } = actor({ monsterSpawns: [{ ...makeMonsterGround(HOME, 4), route }], ...overrides }, { random, wanderRandom: SOON });
+      return { clock, space, steps: stepper(clock, space) };
+    }
+
+    it('walks its route in a loop from the first point, seen at each point in turn', async () => {
+      const { clock, space, steps } = roamer();
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      expect(await monsterNow(space)).toMatchObject(P0!);
+      const path = movesIn(await sentOver(space, steps, 40 * 20));
+      const visits = path.flatMap((move) => [P0!, P1!, P2!, P3!].filter((point) => point.x === move.x && point.z === move.z));
+      expect(visits.slice(0, 5)).toEqual([P1, P2, P3, P0, P1]);
+      expect(new Set(path.map((move) => move.gait))).toEqual(new Set(['walk']));
+    });
+
+    it('spawns on the next point of its route while a body stands on the first', async () => {
+      const { clock, space } = roamer();
+      attachPlayer(space, { x: P0!.x - 0.2, z: P0!.z }, 'on-the-way', { character: { energy: energy({ healthCurrent: 0 }) } });
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      expect(await monsterNow(space)).toMatchObject(P1!);
+    });
+
+    it('starts on its route in an area a wall splits, where any point of the area could fall on the other side', async () => {
+      // Along x = 10 from the area's north edge to its south edge; every draw of the area lands on its south-east corner.
+      const wall = { id: 'wall', x: 9.9, z: 6, width: 0.2, depth: 8 };
+      const west = [
+        { x: 1, z: 1 },
+        { x: 3, z: 7 },
+      ];
+      const { clock, space } = roamer(west, { blockers: [wall] }, { nextUInt32: () => 800 });
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      expect(await monsterNow(space)).toMatchObject({ x: 7, z: 7 });
+    });
+
+    it('walks back to the next point of its route after giving up, not to where it set off from', () => {
+      const { clock, space, steps } = roamer();
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      const watcher = recordingOutbox();
+      attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
+      const alice = attachPlayer(space, { x: P0!.x, z: P0!.z + 1.5 }, 'alice');
+      steps(10, () => space.flushMoves());
+      space.handOver(alice.entityId, false);
+      steps(10 * 20, () => space.flushMoves());
+      expect(
+        movesIn(watcher.sent)
+          .filter((move) => move.gait === 'run')
+          .at(-1),
+      ).toMatchObject(P1!);
+    });
+
+    it('walks back to the next point of its route once the neighbor that stirred it gives up, not to where it was stirred', () => {
+      // A Ghost alone 3.5 m north of the first point, which stirs the roamer resting there as it notices alice, beyond the roamer's notice.
+      const neighbor = { ...makeMonsterSpawn({ x: P0!.x, z: P0!.z - 3.5 }), id: 'neighbor' };
+      const { clock, space, steps } = roamer(ROUTE, { monsterSpawns: [{ ...makeMonsterGround(HOME, 4), route: ROUTE }, neighbor] });
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      const watcher = recordingOutbox();
+      attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
+      const alice = attachPlayer(space, { x: P0!.x, z: P0!.z - 6.5 }, 'alice');
+      // The roamer follows from 1 s.
+      steps(25, () => space.flushMoves());
+      expect(movesIn(watcher.sent).filter((move) => move.gait === 'run').length).toBeGreaterThan(0);
+      space.handOver(alice.entityId, false);
+      steps(10 * 20, () => space.flushMoves());
+      expect(
+        movesIn(watcher.sent)
+          .filter((move) => move.gait === 'run')
+          .at(-1),
+      ).toMatchObject(P1!);
+    });
+  });
+
+  describe('a night pack', () => {
+    /** Noon and 22:00 of the world's first day, 06:00 of the next, as the sun rises, and 22:00 of that one. */
+    const NOON = 12 * 3600;
+    const NIGHT = 22 * 3600;
+    const SUNRISE = 30 * 3600;
+    const NEXT_NIGHT = 46 * 3600;
+    /** A Fighter whose one landed cudgel swing drives a Ghost off. */
+    const SLAYER = { character: { lucidity: lucidity('fighter', { strike: 20 }) }, inventory: wearing(CUDGEL) };
+
+    /** A night spawn of one Ghost in the area `withMonster` gives it, at noon on a world clock the test sets, and a watcher who sees it. */
+    function nightPack() {
+      const world = { seconds: NOON };
+      const { clock, space } = actor(
+        { monsterSpawns: [{ ...makeMonsterGround(HOME, 4), hours: 'night' }] },
+        { random: landsAtCenter(4), wanderRandom: landsAtCenter(4), worldSeconds: () => world.seconds },
+      );
+      const watcher = recordingOutbox();
+      attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
+      const arrived = (): string[] => entities(watcher.sent).flatMap((entity) => (entity.kind === 'monster' ? [entity.id] : []));
+      const crumbled = (): string[] => payloads(watcher.sent, 'leave').flatMap((leave) => (leave.crumbled === true ? [leave.entityId] : []));
+      return { world, clock, space, steps: stepper(clock, space), watcher, arrived, crumbled };
+    }
+
+    it('fills only at night, crumbles at sunrise as it rests, and fills again the next night', () => {
+      const { world, clock, space, steps, arrived, crumbled } = nightPack();
+      clock.ms = 2 * RESPAWN_MS;
+      space.step(0);
+      expect(arrived()).toEqual([]);
+      world.seconds = NIGHT;
+      steps(1);
+      expect(arrived()).toEqual([GHOST]);
+      world.seconds = SUNRISE;
+      steps(1);
+      expect(crumbled()).toEqual([GHOST]);
+      clock.ms += 2 * RESPAWN_MS;
+      steps(1);
+      expect(arrived()).toEqual([GHOST]);
+      world.seconds = NEXT_NIGHT;
+      steps(1);
+      expect(arrived()).toEqual([GHOST, 'monster:2']);
+    });
+
+    it('crumbles one in a fight at sunrise only as its fight ends', () => {
+      const { world, clock, space, steps, crumbled } = nightPack();
+      world.seconds = NIGHT;
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      const alice = attachPlayer(space, { x: 12, z: 10 }, 'alice');
+      steps(2);
+      world.seconds = SUNRISE;
+      steps(10);
+      expect(crumbled()).toEqual([]);
+      space.handOver(alice.entityId, false);
+      steps(2);
+      expect(crumbled()).toEqual([GHOST]);
+    });
+
+    it('lets one driven off just before sunrise lie, its slot freed once, so the next night keeps no more than its maxAlive', async () => {
+      const { world, clock, space, steps, watcher, crumbled } = nightPack();
+      world.seconds = NIGHT;
+      clock.ms = RESPAWN_MS;
+      space.step(0);
+      const slayer = attachPlayer(space, { x: 10, z: 10.7 }, 'slayer', SLAYER);
+      face(space, slayer.entityId, HOME);
+      engage(space, GHOST, slayer.entityId);
+      steps(1);
+      expect(payloads(watcher.sent, 'condition')).toContainEqual({ entityId: GHOST, condition: 'fallen' });
+      space.handOver(slayer.entityId, false);
+      world.seconds = SUNRISE;
+      steps(1);
+      world.seconds = NEXT_NIGHT;
+      for (let pass = 1; pass <= 4; pass += 1) {
+        clock.ms += RESPAWN_MS;
+        steps(1);
+      }
+      expect(crumbled()).toEqual([]);
+      expect((await monstersSeen(attachPlayer(space, AFAR, 'counter').outbox)).map((monster) => monster.id)).toEqual(['monster:2']);
+    });
+  });
+
   describe('a pack stirring', () => {
     /** On single points along a line running west, each within 4 m of the next, and one more south of the line, 6 m or more from each of them. */
     const PACK = { c: { x: 10, z: 10 }, b: { x: 6.2, z: 10 }, a: { x: 2.4, z: 10 }, d: { x: 6.2, z: 16.5 } };
@@ -1383,10 +1565,15 @@ describe('monster aggro and chase', () => {
      * place each on its area's north-west corner, with a watcher in the middle sector far beyond
      * their notice.
      */
-    function pack(spawns = Object.entries(PACK).map(([id, at]) => ({ ...makeMonsterSpawn(at), id })), wanderRandom?: RandomSource) {
+    function pack(
+      spawns = Object.entries(PACK).map(([id, at]) => ({ ...makeMonsterSpawn(at), id })),
+      wanderRandom?: RandomSource,
+      worldSeconds?: () => number,
+    ) {
       const { clock, space } = makeClockedSpace(makeWorld(makeSectorLine({ west: { monsterSpawns: spawns } })), OUTDOOR_SPACE_ID, {
         random: { nextUInt32: () => 0 },
         ...(wanderRandom === undefined ? {} : { wanderRandom }),
+        ...(worldSeconds === undefined ? {} : { worldSeconds }),
       });
       clock.ms = RESPAWN_MS;
       space.step(0);
@@ -1489,6 +1676,49 @@ describe('monster aggro and chase', () => {
       space.handOver(alice.entityId, false);
       steps(60);
       expect(await monsterNow(space, AFAR, B)).toMatchObject({ x: stirred.x, z: stirred.z });
+    });
+
+    it("keeps a night pack's follower through sunrise while its leader fights, and crumbles it the step after it stops following", async () => {
+      const world = { seconds: 22 * 3600 };
+      const spawns = [
+        { ...makeMonsterSpawn(PACK.c), id: 'c', hours: 'night' as const },
+        { ...makeMonsterSpawn(PACK.b), id: 'b', hours: 'night' as const },
+      ];
+      const { space, steps, watcher } = pack(spawns, undefined, () => world.seconds);
+      const crumbled = (): string[] => payloads(watcher, 'leave').flatMap((leave) => (leave.crumbled === true ? [leave.entityId] : []));
+      const alice = attachPlayer(space, PULL_AT, 'alice', SLAYER);
+      // B follows C from 1 s, and would notice her itself at 2.5 s.
+      steps(35);
+      world.seconds = 30 * 3600;
+      steps(1);
+      expect(crumbled()).toEqual([]);
+      face(space, alice.entityId, await monsterNow(space, AFAR, C));
+      engage(space, C, alice.entityId);
+      steps(1);
+      expect(payloads(watcher, 'condition')).toContainEqual({ entityId: C, condition: 'fallen' });
+      expect(crumbled()).toEqual([]);
+      steps(1);
+      expect(crumbled()).toEqual([B]);
+    });
+
+    it("crumbles a night pack's follower at sunrise when its leader was driven off before it became aware", async () => {
+      const world = { seconds: 22 * 3600 };
+      const spawns = [
+        { ...makeMonsterSpawn(PACK.c), id: 'c', hours: 'night' as const },
+        { ...makeMonsterSpawn(PACK.b), id: 'b', hours: 'night' as const },
+      ];
+      const { space, steps, watcher } = pack(spawns, undefined, () => world.seconds);
+      const crumbled = (): string[] => payloads(watcher, 'leave').flatMap((leave) => (leave.crumbled === true ? [leave.entityId] : []));
+      // In C's reach and beyond B's notice, so C fights her at once and B follows C from 1 s.
+      const alice = attachPlayer(space, { x: 10.7, z: 10 }, 'alice', SLAYER);
+      steps(1);
+      face(space, alice.entityId, await monsterNow(space, AFAR, C));
+      engage(space, C, alice.entityId);
+      steps(1);
+      expect(payloads(watcher, 'condition')).toContainEqual({ entityId: C, condition: 'fallen' });
+      world.seconds = 30 * 3600;
+      steps(1);
+      expect(crumbled()).toEqual([B]);
     });
   });
 });

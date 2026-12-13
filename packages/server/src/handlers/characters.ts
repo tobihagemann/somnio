@@ -1,6 +1,6 @@
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import type { CharacterResult, CreateCharacterMessage, DeleteCharacterMessage, SelectCharacterMessage } from '@somnio/protocol';
-import { isPeople, nextLastSeen } from '@somnio/core';
+import { isPeople, nextLastSeen, withBountyLands } from '@somnio/core';
 import type { Character } from '@somnio/core';
 import { CharacterNameTakenError, compareCharacters, validateCharacterName } from '@somnio/data';
 import type { ConnectionActor } from '../connection/connectionActor.ts';
@@ -105,6 +105,11 @@ export async function handleDeleteCharacter(
  * checkpoint after it skipped as stale. What the character carried as they last left the world
  * runs on from there, by the time away. `false`, answered `characterResult(failure)`, leaves the
  * player choosing.
+ *
+ * A bounty held that the world no longer sets, of a kind this build does not know or one its land
+ * no longer keeps, is given up: the log without it is written before the attach, which tells the
+ * player how many ran out. A failed write fails the join, so the notice follows a landed write and
+ * the next join finds nothing more to give up.
  */
 export async function joinCharacter(
   character: Character,
@@ -116,16 +121,19 @@ export async function joinCharacter(
   const logger = dependencies.logger;
   try {
     const inventory = await dependencies.items.load(character.id);
-    const quests = await dependencies.quests.load(character.id);
+    const loaded = await dependencies.quests.load(character.id);
     const spawn = resolvedSpawn(character, dependencies.worldRouter);
+    const space = dependencies.worldRouter.space(spawn.space)!;
+    const { log: quests, retired } = withBountyLands(loaded.quests, space.bountyLands);
     const joined: Character = { ...character, ...spawn, quests, lastSeen: nextLastSeen(character.lastSeen, new Date()) };
+    if (loaded.retired + retired > 0) await dependencies.quests.replace(character.id, quests);
     try {
       await dependencies.characters.snapshot(joined);
     } catch (error) {
       logger.warn({ error: String(error), name: character.name, spawn: `${spawn.position.x},${spawn.position.z}` }, 'failed to persist the join');
     }
     const transient = dependencies.worldRouter.takeReturning(character.id);
-    dependencies.worldRouter.space(spawn.space)!.attach(joined, inventory, outbox, dependencies.worldClock.currentWorldSeconds(), connection.locale, transient);
+    space.attach(joined, inventory, outbox, dependencies.worldClock.currentWorldSeconds(), connection.locale, transient, loaded.retired + retired);
     connection.markAttached(character.id, spawn.space, accountId);
     dependencies.worldRouter.characterJoined(accountId, character);
     logger.info({ name: character.name, space: spawn.space }, 'player joined');

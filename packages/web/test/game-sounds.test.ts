@@ -6,7 +6,7 @@ import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SoundSubject } from '@/scene/worldScene';
 
-/** The bodies in view: a dreamer of each hand's kind, a wolf, a Ghost, and a Skeleton called up. */
+/** The bodies in view: a dreamer of each hand's kind, a wolf, a Ghost, a Necromancer, and a Skeleton it called up. */
 const SUBJECTS: Record<string, SoundSubject> = {
   swordsman: { kind: 'player', monsterKind: undefined, mainHand: 'sword', offHand: 'shield' },
   axeman: { kind: 'player', monsterKind: undefined, mainHand: 'war-axe', offHand: 'buckler' },
@@ -15,6 +15,7 @@ const SUBJECTS: Record<string, SoundSubject> = {
   unarmed: { kind: 'player', monsterKind: undefined, mainHand: undefined, offHand: undefined },
   wolf: { kind: 'monster', monsterKind: 'wolf', mainHand: undefined, offHand: undefined },
   ghost: { kind: 'monster', monsterKind: 'ghost', mainHand: undefined, offHand: undefined },
+  necromancer: { kind: 'monster', monsterKind: 'necromancer', mainHand: undefined, offHand: undefined },
   minion: { kind: 'monster', monsterKind: 'skeleton-minion', mainHand: undefined, offHand: undefined },
 };
 
@@ -115,6 +116,14 @@ describe('the sounds of combat', () => {
     expect(cues({ kind: 'crumble', entityId: 'minion', landsIn: 0, fromStart: true })).toEqual(['creature-skeleton-minion-death']);
   });
 
+  it.each<CombatSound>([
+    { kind: 'telegraph', entityId: 'minion', telegraph: 'wail', landsIn: 0, fromStart: true },
+    { kind: 'strike', entityId: 'wolf', telegraph: 'wail', landsIn: 0 },
+    { kind: 'call', entityId: 'unarmed', landsIn: 0.72 },
+  ])("plays no boss's cue for %o, at a body that is no boss", (event) => {
+    expect(bound().cues(event)).toEqual([]);
+  });
+
   it.each<[CombatSound, CueId]>([
     [{ kind: 'ability', entityId: 'healer', abilityId: 'renewal', landsIn: 0.35 }, 'ability-renewal'],
     [{ kind: 'channel', entityId: 'healer', abilityId: 'deep-mend', landsIn: 0, fromStart: true }, 'ability-deep-mend-cast'],
@@ -126,10 +135,10 @@ describe('the sounds of combat', () => {
     [{ kind: 'ability', entityId: 'unarmed', abilityId: 'dream-bolt', landsIn: 0.35 }, 'ability-dream-bolt'],
     [{ kind: 'boltFlight', entityId: 'unarmed', landsIn: 0, fromStart: true }, 'ability-dream-bolt-flight'],
     [{ kind: 'boltImpact', entityId: 'wolf', landsIn: 0 }, 'ability-dream-bolt-impact'],
-    [{ kind: 'telegraph', entityId: 'minion', telegraph: 'wail', landsIn: 0, fromStart: true }, 'necromancer-wail-cast'],
-    [{ kind: 'strike', entityId: 'minion', telegraph: 'wail', landsIn: 0 }, 'necromancer-wail'],
+    [{ kind: 'telegraph', entityId: 'necromancer', telegraph: 'wail', landsIn: 0, fromStart: true }, 'boss-necromancer-wail-cast'],
+    [{ kind: 'strike', entityId: 'necromancer', telegraph: 'wail', landsIn: 0 }, 'boss-necromancer-wail'],
     [{ kind: 'notice', entityId: 'ghost', landsIn: 0, fromStart: true }, 'creature-ghost-aggro'],
-    [{ kind: 'call', entityId: 'minion', landsIn: 0.72 }, 'necromancer-call'],
+    [{ kind: 'call', entityId: 'necromancer', landsIn: 0.72 }, 'boss-necromancer-call'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'grass', landsIn: 0, fromStart: true }, 'footstep-grass'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'stone', landsIn: 0, fromStart: true }, 'footstep-stone'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'wood', landsIn: 0, fromStart: true }, 'footstep-wood'],

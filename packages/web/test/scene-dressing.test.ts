@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { ModelRegistry, WardrobeRow } from '@somnio/core';
+import type { ModelRegistry, NPCWearRow, WardrobeRow } from '@somnio/core';
 import type { Outfit, Role } from '@somnio/protocol';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
@@ -72,6 +72,12 @@ const WARDROBE: WardrobeRow[] = [
   { base: 'shoulders', tier: 1, ground: 'GroundShoulders', covers: [], wear: { default: 'WearMantle' } },
 ];
 
+/** An apron over the torso and a rolling pin in the hand, which only NPCs wear. */
+const NPC_WEAR: NPCWearRow[] = [
+  { id: 'apron', slot: 'chest', covers: ['Torso'], wear: { default: 'WearApron' } },
+  { id: 'rolling-pin', slot: 'mainHand', covers: [], wear: { default: 'WearRollingPin' } },
+];
+
 /** The images the tier-3 tunic's map and the mantle's draw, each closed once its layer holds it. */
 const TUNIC_IMAGE = { width: 4, height: 4, close: vi.fn() };
 const MANTLE_IMAGE = { width: 4, height: 4, close: vi.fn() };
@@ -80,6 +86,7 @@ const REGISTRY: ModelRegistry = {
   ...TEST_REGISTRY,
   peoples: TEST_REGISTRY.peoples.map((rule) => (rule.people === 'sopors' ? { ...rule, scale: SOPORS } : rule)),
   wardrobe: WARDROBE,
+  npcWear: NPC_WEAR,
 };
 
 /** A rig as the pack's: hips, a head a meter up, and the main hand's slot, under a root of its own. */
@@ -325,6 +332,24 @@ describe('dressing a body', () => {
     expect(others).toEqual([]);
     expect([mesh!.name, mesh!.parent, mesh!.geometry.groups, mesh!.castShadow, mesh!.receiveShadow]).toEqual([BAKED_OUTFIT, models[0], [], true, true]);
     expect(vertexCount(mesh!)).toBe(pieceVertices('WearCap') + pieceVertices('WearTunic') + regionVertices(models[0]!, 'Crown', 'ThighL'));
+  });
+
+  it("dresses an NPC in a people's body at its people's scale in NPC-only pieces, a tool in its hand worn as the rest are", async () => {
+    const { scene, models, load } = dressingScene();
+    const worn: Outfit = [
+      { slot: 'mainHand', wearId: 'rolling-pin' },
+      { slot: 'chest', wearId: 'apron' },
+    ];
+    scene.placeEntity(clientEntity({ id: 'npc:Bakery/baker', kind: 'npc', name: 'Baker', people: 'sopors', outfit: worn }));
+    await load('WearRollingPin');
+    await load('WearApron');
+    dressAll(scene);
+
+    const model = models[0]!;
+    expect(model.parent!.scale.toArray()).toEqual(SOPORS.map((axis) => axis * CHARACTER_SCALE));
+    expect(region(model, 'Torso').visible).toBe(false);
+    expect(vertexCount(bakeOf(model)!)).toBe(pieceVertices('WearRollingPin') + pieceVertices('WearApron') + regionVertices(model, 'Crown', 'ThighL'));
+    expect(model.getObjectByName('handslotr')!.children).toEqual([]);
   });
 
   it('frames the portraits to the top of a hat standing above the head, as far again over the head as the hat stands', async () => {

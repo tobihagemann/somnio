@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { CreateCharacterMessage } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, headingFromCardinal } from '@somnio/core';
-import type { Character, People, Sector } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, boardDay, bountyIdOf, headingFromCardinal } from '@somnio/core';
+import type { Bounty, Character, People, QuestLog, Sector } from '@somnio/core';
 import { STARTER_SECTOR, newCharacter } from '@somnio/data';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
@@ -10,8 +10,8 @@ import { handleCreateCharacter, joinCharacter, resolvedSpawn } from '../src/hand
 import { MOONSTONE, energyOf, lucidity, payloads, wearing, wounded } from './support/combat.ts';
 import { characterResults, collectMessages } from './support/frames.ts';
 import { attachPlayer, makeCharacter, makeNPC, makeSector } from './support/sectorFactory.ts';
-import { makeStubConnectionDependencies } from './support/stubDependencies.ts';
-import { StubCharacterRepository } from './support/stubRepositories.ts';
+import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
+import { StubCharacterRepository, StubQuestRepository } from './support/stubRepositories.ts';
 
 class RecordingCharacterRepository extends StubCharacterRepository {
   creates = 0;
@@ -19,6 +19,12 @@ class RecordingCharacterRepository extends StubCharacterRepository {
   override create(): Promise<Character> {
     this.creates += 1;
     return Promise.reject(new Error('unused'));
+  }
+}
+
+class FailingQuestRepository extends StubQuestRepository {
+  override replace(): Promise<void> {
+    return Promise.reject(new Error('FailingQuestRepository: replace failed'));
   }
 }
 
@@ -134,6 +140,48 @@ describe('a join', () => {
 
     expect(await joinCharacter(character, crypto.randomUUID(), new ConnectionActor(dependencies), dependencies)).toBe(true);
     expect(snapshot.mock.calls.map(([written]) => written.lastSeen.getTime())).toEqual([joined]);
+  });
+
+  /** A bounty held of today's board in a land the starter-only world has none of, beside a committed quest. */
+  const stray: Bounty = { day: boardDay(NOON_WALL_MS), land: 'Nowhere', monsterKind: 'ghost', objective: 'driveOff', count: 2, reward: { coins: 24 } };
+  const held: QuestLog = {
+    active: [
+      { questId: bountyIdOf(stray), progress: [0], definition: stray },
+      { questId: 'into-the-crypt', progress: [0] },
+    ],
+    done: [],
+  };
+  const cleaned: QuestLog = { active: [{ questId: 'into-the-crypt', progress: [0] }], done: [] };
+
+  async function joinGivingUp(replaceFails: boolean) {
+    const loaded = { quests: held, retired: 1 };
+    const quests = replaceFails ? new FailingQuestRepository(loaded) : new StubQuestRepository(loaded);
+    const replace = vi.spyOn(quests, 'replace');
+    const dependencies = makeStubConnectionDependencies({ quests });
+    const space = dependencies.worldRouter.space(STARTER_SECTOR)!;
+    const attach = vi.spyOn(space, 'attach');
+    const character = makeCharacter({ x: 3, z: 4 }, 'returner', STARTER_SECTOR);
+    const connection = new ConnectionActor(dependencies);
+    const joined = await joinCharacter(character, crypto.randomUUID(), connection, dependencies);
+    return { joined, replace, attach, space, character, dependencies, messages: await collectMessages(connection.outbox) };
+  }
+
+  it('writes the log without the bounties it gives up before the attach, which says how many ran out', async () => {
+    const { joined, replace, attach, character, messages } = await joinGivingUp(false);
+    expect(joined).toBe(true);
+    expect(replace.mock.calls).toEqual([[character.id, cleaned]]);
+    expect(replace.mock.invocationCallOrder[0]).toBeLessThan(attach.mock.invocationCallOrder[0]!);
+    expect(payloads(messages, 'bountiesRanOut')).toEqual([{ count: 2 }]);
+  });
+
+  it('fails when that write fails, leaving the player out of the world and choosing', async () => {
+    const { joined, attach, space, character, dependencies, messages } = await joinGivingUp(true);
+    expect(joined).toBe(false);
+    expect(characterResults(messages)).toEqual(['failure']);
+    expect(attach).not.toHaveBeenCalled();
+    expect(space.positionOf(character.id)).toBeUndefined();
+    expect(dependencies.worldRouter.connectionOf(character.id)).toBeUndefined();
+    expect(payloads(messages, 'bountiesRanOut')).toEqual([]);
   });
 });
 

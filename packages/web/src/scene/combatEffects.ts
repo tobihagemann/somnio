@@ -2,14 +2,14 @@
  * Combat's feedback in the world: the arcs of swings and Cleave, what a landed blow does to the
  * bodies it names, the word over a body a blow missed, the light of a mend and of a raise, the
  * Mystic's shells, bolts, bindings, and mist, the marks of the abilities, a boss's telegraphed
- * circles, and its minions arriving and crumbling. All of it is the client's own: it reads the
+ * areas, and its minions arriving and crumbling. All of it is the client's own: it reads the
  * `blow`, `ability`, `effects`, `mend`, `raising`, `telegraph`, and `notice` frames, the `summonedBy` of an
  * `entity` frame, and the `crumbled` of a `leave`, and changes nothing that is sent.
  *
  * The arcs, rings, sparks, trails, motes, bolts, cracks, domes, and miss words come from pools that
  * stop growing at their size and are reused oldest first. What lasts as long as the server says (a
  * Challenge mark, a channel's beam and stream, a raise's ring, a ward's shell, a binding's runes
- * and tethers, a telegraph's circle) waits for a free one instead. A body's flash and outline hulls
+ * and tethers, a telegraph's area) waits for a free one instead. A body's flash and outline hulls
  * are built for its model and take the materials of hulls dropped. Each kind of mesh draws with
  * clones of one material, so a kind's program compiles once, in the scene's prewarm, and none adds
  * a light. Everything hangs on the effects' own root, never in a model holder, so no portrait shows
@@ -30,8 +30,9 @@ import {
   TELEGRAPHS,
   clamp,
   leapEnd,
+  pointAhead,
 } from '@somnio/core';
-import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading, Point } from '@somnio/core';
+import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading, Point, TelegraphArea } from '@somnio/core';
 import type { Condition, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import { abilityBody } from '@/client/clientWorld';
@@ -291,7 +292,7 @@ export const RAISE_RING_RADII = 2;
 export const GROUND_RING_WIDTH = 0.08;
 /**
  * How far above the ground every mark drawn on it lies: the rings under a body and a queued drop, the
- * press ring, the queues' trails, a telegraph's circle, and a drop's glow. It clears the top of every flat floor covering, a rug's and
+ * press ring, the queues' trails, a telegraph's area, and a drop's glow. It clears the top of every flat floor covering, a rug's and
  * a door mat's 4.3 cm, so a mark over one is drawn on it while a body, a prop, or a wall still hides it.
  */
 export const GROUND_RING_LIFT = 0.06;
@@ -358,9 +359,9 @@ const VEIL_DOME_SECONDS = 1.6;
 const VEIL_SHADE = 0.42;
 const VEIL_PULSE_SECONDS = 1.2;
 
-/** The red a telegraph's circle and its flare are drawn in. */
+/** The red a telegraph's area and its flare are drawn in. */
 export const TELEGRAPH_COLOR = 0xff4d5e;
-/** The rim's width, in meters, whatever the circle's size. */
+/** The rim's width, in meters, whatever the area's size. */
 const TELEGRAPH_RIM_METERS = 0.07;
 const TELEGRAPH_FLARE_SECONDS = 0.35;
 /** The grave light a minion arrives in. */
@@ -609,20 +610,21 @@ interface ChannelLook {
 }
 
 /**
- * A telegraph's circle where it was telegraphed, filling from `startsAtMs` to `untilMs`, when it
- * strikes. Those are wall time, not the effects' clock, which runs slower than the server's below
- * ten frames a second, so the circle fills by the server's deadline whatever the frame rate.
+ * A telegraph's area where it was telegraphed, laid along `heading`, filling from `startsAtMs` to
+ * `untilMs`, when it strikes. Those are wall time, not the effects' clock, which runs slower than the
+ * server's below ten frames a second, so the area fills by the server's deadline whatever the frame
+ * rate.
  */
 interface TelegraphLook {
   casterId: string;
   kind: TelegraphKind;
   x: number;
   z: number;
-  radius: number;
+  heading: Heading;
   startsAtMs: number;
   untilMs: number;
   mesh: THREE.Mesh | undefined;
-  /** The caster's cast, cut to end as the circle strikes. */
+  /** The caster's cast, cut to end as the area strikes. */
   cast: VoiceHandle | undefined;
   /** Whether its strike may sound: whether a sound could start as it was last told of, until the tab hides. */
   audible: boolean;
@@ -648,7 +650,7 @@ export class CombatEffects {
   private readonly orientation: THREE.Quaternion;
   private readonly reducedMotion: boolean;
   /**
-   * The clock every effect but a raise's ring and a telegraph's circle runs on, in seconds: each
+   * The clock every effect but a raise's ring and a telegraph's area runs on, in seconds: each
    * tick moves it on by the frame's time, as the clips are moved on, and the tick after a stall also
    * by the time the stall lasted. Those two run on wall time, since a slow frame holds this back.
    */
@@ -699,7 +701,7 @@ export class CombatEffects {
   private readonly weakens = new Map<string, Pulsing>();
   private readonly binds = new Map<string, Binding>();
   private readonly veils = new Map<string, Pulsing>();
-  /** The circles telegraphed and not yet struck, by the telegraph's id. */
+  /** The areas telegraphed and not yet struck, by the telegraph's id. */
   private readonly telegraphs = new Map<string, TelegraphLook>();
   /** When each boss last called its minions up, on the wall clock, so minions arriving together sound one call. */
   private readonly calls = new Map<string, number>();
@@ -972,15 +974,16 @@ export class CombatEffects {
   }
 
   /**
-   * A circle on the ground its caster strikes once its seconds have run: faint to its rim at first,
-   * it fills from its center out as they run, its rim beating, and flares as it strikes. One first
-   * told of part-way, to a dreamer who comes into view of it, shows as full as it is. It is the
-   * server's state, so it is taken while stalled too, and runs on wall time through the stall. Its
-   * caster plays the move, its push falling as the circle strikes, unless the tab has stalled, and
-   * its cast sounds until the strike. The circle sent again keeps that cast. It ends with its
-   * caster, driven off or gone.
+   * An area on the ground its caster strikes once its seconds have run, its kind's shape laid where
+   * the frame puts it: faint to its rim at first, it fills as they run, its rim beating, and flares as
+   * it strikes. A circle fills from its center out, a ring from its safe middle out, and a line from
+   * its caster's end along its heading. One first told of part-way, to a dreamer who comes into view
+   * of it, shows as full as it is. It is the server's state, so it is taken while stalled too, and
+   * runs on wall time through the stall. Its caster plays the move, its push falling as the area
+   * strikes, unless the tab has stalled, and its cast sounds until the strike. The area sent again
+   * keeps that cast. It ends with its caster, driven off or gone.
    */
-  telegraph({ id, casterId, kind, x, z, radius, seconds }: TelegraphMessage): void {
+  telegraph({ id, casterId, kind, x, z, heading, seconds }: TelegraphMessage): void {
     const now = this.host.now();
     const stalled = this.stalled(now);
     const untilMs = now + seconds * 1000;
@@ -988,7 +991,18 @@ export class CombatEffects {
     const held = this.telegraphs.get(id);
     const cast = held?.cast ?? (stalled ? undefined : this.emit({ kind: 'telegraph', entityId: casterId, telegraph: kind, landsIn: 0, fromStart: true }));
     cast?.cutIn(seconds);
-    this.telegraphs.set(id, { casterId, kind, x, z, radius, startsAtMs, untilMs, mesh: held?.mesh, cast, audible: this.audibleNow() });
+    this.telegraphs.set(id, {
+      casterId,
+      kind,
+      x,
+      z,
+      heading,
+      startsAtMs,
+      untilMs,
+      mesh: held?.mesh,
+      cast,
+      audible: this.audibleNow(),
+    });
     if (!stalled) this.host.playOneShot(casterId, kind, seconds);
   }
 
@@ -1288,7 +1302,7 @@ export class CombatEffects {
   }
 
   /**
-   * Marks every piece of work queued or under way silent, and every circle's strike, as the tab
+   * Marks every piece of work queued or under way silent, and every telegraph's strike, as the tab
    * hides: it still draws when it runs, but sounds nothing, however short the hide.
    */
   silenceInFlight(): void {
@@ -1319,9 +1333,9 @@ export class CombatEffects {
    * still queued unrun (a blow, sweep, or wave still to land), and every arc, ring, spark, mote,
    * bolt, crack, dome, miss word, trail, lunge, stagger, flash, hit-pause, lift, and shake under
    * way. The marks, a channel's beam and stream, a raise's ring, a ward's shell, a binding's runes
-   * and tethers, and a telegraph's circle stay, because they last as long as the server says, as an
+   * and tethers, and a telegraph's area stay, because they last as long as the server says, as an
    * outline does. The clock's catch-up ends those whose time ran out while the tab was hidden. A
-   * circle ends by the wall clock instead, and a raise's ring stays until a snapshot ends it. A ward
+   * telegraph's area ends by the wall clock instead, and a raise's ring stays until a snapshot ends it. A ward
    * spent by a blow dropped here shatters now, so the catch-up ends it too. Until a tick runs again,
    * `blow`, `ability`, and `mend` start nothing, not even a clip, so the queue stays bounded while
    * the tab stays hidden.
@@ -1967,7 +1981,7 @@ export class CombatEffects {
   }
 
   /**
-   * Draws each telegraph's circle as full as its time says, giving it a mesh when one is free, and
+   * Draws each telegraph's area as full as its time says, giving it a mesh when one is free, and
    * ends each that struck or whose caster is driven off or gone. One that struck flares, but not on
    * the tick that ends a stall, since it struck while the tab was hidden, and not under reduced
    * motion, where its rim does not beat either. Its cast stops as it ends, struck or not, and one
@@ -1983,7 +1997,7 @@ export class CombatEffects {
         this.telegraphs.delete(id);
         look.cast?.stop();
         if (standing && look.audible) this.emit({ kind: 'strike', entityId: look.casterId, telegraph: look.kind, landsIn: 0 });
-        if (standing && !stalled && !this.reducedMotion) this.flare(look, caster.node.position.y);
+        if (standing && !stalled && !this.reducedMotion) this.flare(look, TELEGRAPHS[look.kind].area, caster.node.position.y);
         continue;
       }
       if (look.mesh !== undefined && this.running.has(look.mesh)) continue;
@@ -1991,8 +2005,7 @@ export class CombatEffects {
       look.mesh = mesh;
       if (mesh === undefined) continue;
       const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
-      uniforms['uRim']!.value = TELEGRAPH_RIM_METERS / look.radius;
-      mesh.scale.set(look.radius, look.radius, 1);
+      const center = layTelegraph(mesh, look, TELEGRAPHS[look.kind].area);
       this.animate(mesh, () => {
         const held = this.telegraphs.get(id);
         const feet = held === undefined ? undefined : this.host.body(held.casterId)?.node.position;
@@ -2002,20 +2015,25 @@ export class CombatEffects {
         uniforms['uFill']!.value = filled;
         // The rim beats faster as the strike nears.
         uniforms['uBeat']!.value = this.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin((shownMs / 1000) * (6 + 10 * filled));
-        mesh.position.set(held.x, feet.y + GROUND_RING_LIFT, held.z);
+        mesh.position.set(center.x, feet.y + GROUND_RING_LIFT, center.z);
         return true;
       });
     }
   }
 
-  /** A struck circle's flare: a ring swelling from inside its rim to past it, and fading. */
-  private flare(look: TelegraphLook, height: number): void {
-    this.showRing(new THREE.Vector3(look.x, height, look.z), {
-      max: look.radius * 1.2,
+  /**
+   * A struck area's flare: a ring swelling from inside its rim to past it, and fading, round a circle
+   * or a ring, and round a line's far end, as wide as the line.
+   */
+  private flare(look: TelegraphLook, area: TelegraphArea, height: number): void {
+    const at = area.shape === 'line' ? pointAhead(look, look.heading, area.length) : look;
+    const radius = area.shape === 'line' ? area.halfWidth : area.radius;
+    this.showRing(new THREE.Vector3(at.x, height, at.z), {
+      max: radius * 1.2,
       seconds: TELEGRAPH_FLARE_SECONDS,
       width: 0.12,
       color: TELEGRAPH_COLOR,
-      shape: (k) => ({ radius: look.radius * (0.85 + 0.3 * easeOut(k)), alpha: 1 - k }),
+      shape: (k) => ({ radius: radius * (0.85 + 0.3 * easeOut(k)), alpha: 1 - k }),
     });
   }
 
@@ -3901,28 +3919,47 @@ const DOME_MATERIAL = new THREE.ShaderMaterial({
 });
 
 /**
- * A telegraph's circle on one quad, the radius 1: a faint disc to its rim, a firmer rim `uRim` of
- * the radius wide that `uBeat` brightens, and its fill, a brighter disc out to `uFill` of the radius
- * with a line at its edge, so the circle says at a glance how near its strike is.
+ * A telegraph's area on one quad scaled to its half-extent in meters (`uHalf`): a circle of radius
+ * `uHalf.x`, a ring of it from `uInner` out, its middle left clear, or with `uLine` a rectangle
+ * along the quad's x. It draws a faint fill to its edges, a firmer rim `uRim` meters wide that
+ * `uBeat` brightens, and its fill, brighter, out to `uFill` of the way across it from its middle,
+ * its inner edge, or its first end, with a line at its front, so the area says at a glance how near
+ * its strike is.
  */
 const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
   uniforms: {
     uFill: { value: 0 },
-    uRim: { value: 0.02 },
+    uRim: { value: TELEGRAPH_RIM_METERS },
     uBeat: { value: 0 },
+    uHalf: { value: new THREE.Vector2(1, 1) },
+    uInner: { value: 0 },
+    uLine: { value: 0 },
     uColor: { value: new THREE.Color(TELEGRAPH_COLOR) },
   },
   vertexShader: /* glsl */ `varying vec2 vPlane; void main() { vPlane = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform float uFill, uRim, uBeat; uniform vec3 uColor; varying vec2 vPlane;
+    uniform float uFill, uRim, uBeat, uInner, uLine; uniform vec2 uHalf; uniform vec3 uColor; varying vec2 vPlane;
     void main() {
-      float along = length(vPlane);
+      vec2 p = vPlane * uHalf;
+      float inside;
+      float span;
+      float across;
+      if (uLine > 0.5) {
+        inside = min(uHalf.x - abs(p.x), uHalf.y - abs(p.y));
+        span = 2.0 * uHalf.x;
+        across = (p.x + uHalf.x) / span;
+      } else {
+        float away = length(p);
+        inside = uInner > 0.0 ? min(uHalf.x - away, away - uInner) : uHalf.x - away;
+        span = uHalf.x - uInner;
+        across = (away - uInner) / span;
+      }
       float soft = uRim * 0.5;
-      float edge = 1.0 - smoothstep(1.0 - soft, 1.0, along);
+      float edge = smoothstep(0.0, soft, inside);
       if (edge <= 0.0) discard;
-      float rim = smoothstep(1.0 - uRim - soft, 1.0 - uRim, along);
-      float fill = 1.0 - smoothstep(uFill - soft, uFill, along);
-      float front = uFill > 0.0 ? 1.0 - smoothstep(0.0, uRim, abs(along - uFill)) : 0.0;
+      float rim = 1.0 - smoothstep(uRim, uRim + soft, inside);
+      float fill = 1.0 - smoothstep(uFill - soft / span, uFill, across);
+      float front = uFill > 0.0 ? 1.0 - smoothstep(0.0, uRim / span, abs(across - uFill)) : 0.0;
       float alpha = max(max(0.1, 0.24 * fill), max(rim * (0.7 + 0.3 * uBeat), 0.65 * front)) * edge;
       gl_FragColor = vec4(uColor, alpha);
       #include <colorspace_fragment>
@@ -3931,6 +3968,23 @@ const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
   depthWrite: false,
   side: THREE.DoubleSide,
 });
+
+/**
+ * Shapes and turns a telegraph's mesh to its kind's area, laid at the look's point and along its
+ * heading, and answers the middle of the area on the ground, where the mesh stands.
+ */
+function layTelegraph(mesh: THREE.Mesh, look: TelegraphLook, area: TelegraphArea): Point {
+  const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
+  const line = area.shape === 'line';
+  const half = line ? { x: area.length / 2, y: area.halfWidth } : { x: area.radius, y: area.radius };
+  (uniforms['uHalf']!.value as THREE.Vector2).set(half.x, half.y);
+  uniforms['uInner']!.value = area.shape === 'ring' ? area.innerRadius : 0;
+  uniforms['uLine']!.value = line ? 1 : 0;
+  mesh.scale.set(half.x, half.y, 1);
+  // The quad lies flat with its x along the space's x; turned by the heading less a quarter, its x runs along the heading.
+  mesh.rotation.z = line ? headingRadians(look.heading) - Math.PI / 2 : 0;
+  return line ? pointAhead(look, look.heading, half.x) : { x: look.x, z: look.z };
+}
 
 function telegraphMesh(): THREE.Mesh {
   const mesh = new THREE.Mesh(RING_QUAD, TELEGRAPH_MATERIAL.clone());

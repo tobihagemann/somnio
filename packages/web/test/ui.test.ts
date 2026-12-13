@@ -19,6 +19,7 @@ import {
   NO_STATS,
   QUEST_IDS,
   QUEST_OFFER_SECONDS,
+  boardBounties,
   boardTurnsAt,
   bountyIdOf,
   bundledSoundRegistry,
@@ -30,7 +31,7 @@ import {
   quest as questOf,
 } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
-import type { CharacterSummaryMessage, EntityMessage, LucidityMessage, Outfit, Posture, Service, SomnioMessage } from '@somnio/protocol';
+import type { CharacterSummaryMessage, EntityMessage, ItemPiece, LucidityMessage, Posture, Service, SomnioMessage } from '@somnio/protocol';
 import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
@@ -43,6 +44,15 @@ import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, sectorFrame } from './helpers/worldFixture';
 import type { ChatLine, ClientEntity, ServiceCarrier } from '@/client';
 import type { PressTarget } from '@/scene/worldScene';
+import type * as Lands from '../../core/src/lands.ts';
+
+/** Two lands of the year with keepers of their own, which the committed land table does not hold yet: Memor keeps the Barrow, and Libus the Fen beside it. */
+const KEEPERS: Record<string, string> = { Barrow: 'npc:Graveyard/memor', Fen: 'npc:EdariaLibrary/libus' };
+
+vi.mock('../../core/src/lands.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof Lands>()),
+  keeperOf: (sector: string) => KEEPERS[sector],
+}));
 
 /**
  * The DOM layer, against `happy-dom`.
@@ -1559,10 +1569,11 @@ describe('the service panel', () => {
       inventory = NOTHING,
       tradeLocked = false,
       shop: { buyBack?: readonly ItemInstance[]; beside?: boolean; steppedAside?: boolean } = {},
-    ): void => panel.render(npc, lucidity, NO_QUESTS, [], inventory, tradeLocked, shop.buyBack ?? [], shop.beside ?? true, shop.steppedAside ?? false);
+    ): void =>
+      panel.render(npc, lucidity, 'vigils', NO_QUESTS, [], inventory, tradeLocked, shop.buyBack ?? [], shop.beside ?? true, shop.steppedAside ?? false);
     /** Renders for a dreamer holding the quest, with that much done toward each of its objectives. */
     const holding = (npc: ClientEntity, lucidity: LucidityMessage, questId: QuestId, progress: number[], inventory = NOTHING): void =>
-      panel.render(npc, lucidity, { active: [{ questId, progress }], done: [] }, [], inventory, false, [], true, false);
+      panel.render(npc, lucidity, 'vigils', { active: [{ questId, progress }], done: [] }, [], inventory, false, [], true, false);
     const npc = (service: Service, id = 'npc:EdariaFighterHall/pugnax', name = 'Pugnax') => clientEntity({ id, kind: 'npc', name, service });
     const buttons = (): string[] => [...panel.root.querySelectorAll('button')].map((node) => `${node.textContent}${node.disabled ? ' (disabled)' : ''}`);
     const press = (label: string): void => {
@@ -1691,12 +1702,13 @@ describe('the service panel', () => {
       active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'drawing-back-task' as const, progress: [0] })),
       done: [],
     };
-    p.panel.render(p.npc('fighterMaster'), { ranks: [] }, full, [], NOTHING, false, [], true, false);
+    p.panel.render(p.npc('fighterMaster'), { ranks: [] }, 'vigils', full, [], NOTHING, false, [], true, false);
     expect(p.text()).toContain('Your quest log is full. Give up a quest to take this one.');
     expect(p.buttons()).toEqual(['Ask for the trial (disabled)', 'Close']);
     p.panel.render(
       p.npc('fighterMaster'),
       { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 2, practice: 0 }] },
+      'vigils',
       full,
       [],
       NOTHING,
@@ -1890,6 +1902,7 @@ describe('the service panel', () => {
       p.panel.render(
         memor(),
         { ranks: [] },
+        'vigils',
         { active: [{ questId: 'into-the-crypt', progress: [1] }], done },
         [],
         carrying({ bag: fullBag }),
@@ -1901,12 +1914,13 @@ describe('the service panel', () => {
       expect(p.quest('into-the-crypt')).toContain('Reward: 250c, 60 practice, a piece of gear');
       expect(p.text()).toContain('Your bag is full. Make room in it before you turn this in.');
       expect(p.buttons()).toEqual(['Turn in (disabled)', 'Close']);
-      p.panel.render(memor(), { ranks: [] }, { active: [{ questId: 'into-the-crypt', progress: [1] }], done }, [], NOTHING, false, [], true, false);
+      p.panel.render(memor(), { ranks: [] }, 'vigils', { active: [{ questId: 'into-the-crypt', progress: [1] }], done }, [], NOTHING, false, [], true, false);
       expect(p.buttons()).toEqual(['Turn in', 'Close']);
       // To a dreamer with a role, it pays a piece of that role's set.
       p.panel.render(
         memor(),
         { role: 'healer', ranks: [] },
+        'vigils',
         { active: [{ questId: 'into-the-crypt', progress: [1] }], done },
         [],
         NOTHING,
@@ -1924,7 +1938,7 @@ describe('the service panel', () => {
     const ARENA: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } };
     const GRAVES: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120, gear: 3 } };
     const show = (p: ReturnType<typeof mount>, quests: QuestLog, bounties: readonly Bounty[] = [ARENA, GRAVES], inventory = NOTHING): void =>
-      p.panel.render(board(), { ranks: [] }, quests, bounties, inventory, false, [], true, false);
+      p.panel.render(board(), { ranks: [] }, 'vigils', quests, bounties, inventory, false, [], true, false);
     const held = (bounty: Bounty, count: number) => ({ questId: bountyIdOf(bounty), progress: [count], definition: bounty });
 
     it('opens under its service as its title, and says so when it has no bounties', () => {
@@ -2000,7 +2014,7 @@ describe('the service panel', () => {
     const rows = (p: ReturnType<typeof mount>): string[] =>
       [...p.panel.root.querySelectorAll('.service-heading, [data-quest]')].map((node) => node.getAttribute('data-quest') ?? `# ${node.textContent}`);
 
-    it("lists the bounties held that the day's board no longer offers after the day's, by what each was taken on as, each to turn in once done and to give up", () => {
+    it("lists the bounties held that are offered nowhere today after the day's, by what each was taken on as, each to turn in once done and to give up", () => {
       const p = mount();
       show(p, { active: [held(CRYPT, 8), held(NORTH, 3)], done: [] }, TODAY);
       expect(rows(p)).toEqual([...TODAY.map(bountyIdOf), '# Taken before the board changed', bountyIdOf(CRYPT), bountyIdOf(NORTH)]);
@@ -2046,15 +2060,60 @@ describe('the service panel', () => {
       expect(p.text()).not.toContain('Your quest log is full.');
     });
 
+    describe("of a land's keeper", () => {
+      const BARROW: Bounty = { ...ARENA, land: 'Barrow' };
+      const keeper = (id: string, name: string): ServiceCarrier => ({ id, name, position: { x: 0, z: 0 }, service: undefined });
+      const memor = keeper(KEEPERS['Barrow']!, 'Memor');
+      const libus = keeper(KEEPERS['Fen']!, 'Libus');
+      const at = (p: ReturnType<typeof mount>, carrier: ServiceCarrier, quests: QuestLog): void =>
+        p.panel.render(carrier, { ranks: [] }, 'vigils', quests, [ARENA, BARROW], NOTHING, false, [], true, false);
+
+      it("offers its own land's bounty among its quests, and takes it in once done", () => {
+        const p = mount();
+        at(p, memor, NO_QUESTS);
+        expect(rows(p)).toEqual(['restless-graves', '# Bounties', bountyIdOf(BARROW)]);
+        at(p, memor, { active: [held(BARROW, 6)], done: [] });
+        expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Barrow. Drive off 6 Ghosts there."]')).not.toBeNull();
+      });
+
+      it("offers its own land's bounty on a day the board does not post it, which the board then neither lists nor takes in", () => {
+        const lands = ['Barrow', 'Crypt', 'Fen', 'Graveyard', 'NorthWood', 'WestMeadow'];
+        const dayOf = (day: number): Bounty[] => lands.map((land) => ({ ...ARENA, day, land }));
+        const day = Array.from({ length: 100 }, (_, index) => 3 + index).find(
+          (candidate) => !boardBounties(dayOf(candidate)).some(({ land }) => land === 'Barrow'),
+        );
+        const today = dayOf(day!);
+        const posted = boardBounties(today);
+        const p = mount();
+        show(p, { active: [held(today[0]!, 0)], done: [] }, today);
+        expect(rows(p)).toEqual(today.filter((bounty) => posted.includes(bounty)).map(bountyIdOf));
+        p.panel.render(memor, { ranks: [] }, 'vigils', NO_QUESTS, today, NOTHING, false, [], true, false);
+        expect(rows(p)).toEqual(['restless-graves', '# Bounties', bountyIdOf(today[0]!)]);
+        expect(p.text()).toContain('A new bounty is offered here every day at 00:00 UTC, in ');
+      });
+
+      it('is where a bounty of its land done is turned in: the board and a neighboring keeper offer no turn-in for it', () => {
+        const p = mount();
+        show(p, { active: [held(BARROW, 6)], done: [] }, [ARENA, BARROW]);
+        expect(p.quest(bountyIdOf(BARROW))).toBe(
+          'Bounty: BarrowDoneDrive off 6 Ghosts there. 6 of 6Reward: 72c, a magic itemTurn the bounty in to Memor.Give up',
+        );
+        expect(p.buttons()).toEqual(['Take the quest', 'Give up', 'Close']);
+        at(p, libus, { active: [held(BARROW, 6)], done: [] });
+        expect(p.quest(bountyIdOf(BARROW))).toBe('');
+        expect(p.buttons().filter((label) => label.startsWith('Turn in'))).toEqual([]);
+      });
+    });
+
     it("keeps its elements, a held bounty's Give up among them, while the lucidity, the bounties, and the log are unchanged", () => {
       const p = mount();
       const lucidity = { ranks: [] };
       const quests: QuestLog = { active: [held(ARENA, 1)], done: [] };
       const bounties = [ARENA, GRAVES];
-      p.panel.render(board(), lucidity, quests, bounties, NOTHING, false, [], true, false);
+      p.panel.render(board(), lucidity, 'vigils', quests, bounties, NOTHING, false, [], true, false);
       const before = [...p.panel.root.querySelectorAll('*')];
       expect(p.panel.root.querySelector(`[data-quest="${bountyIdOf(ARENA)}"] button`)?.textContent).toBe('Give up');
-      p.panel.render(board(), lucidity, quests, bounties, NOTHING, false, [], true, false);
+      p.panel.render(board(), lucidity, 'vigils', quests, bounties, NOTHING, false, [], true, false);
       expectSameElements([...p.panel.root.querySelectorAll('*')], before);
     });
   });
@@ -2151,7 +2210,7 @@ describe('the service panel', () => {
       expect([p.panel.root.classList.contains('hidden'), p.panel.open]).toEqual([false, true]);
     });
 
-    it("says a set piece's set to buy back, lighting each step a reader of the line's role wears enough for", () => {
+    it("says a set piece's set to buy back, lighting each step a reader of the line's role wears enough for while its set counts", () => {
       const WIMPLE_LINES = [
         ['+18 Health', true],
         ['+18 Balance', true],
@@ -2176,6 +2235,16 @@ describe('the service panel', () => {
         ...WIMPLE_LINES,
         ["Healers' Set (3/6)", true],
         ['(2) Renewal lasts 4 s longer.', true],
+        ["(4) Deep Mend's channel is a third shorter.", false],
+        ['(6) Radiance heals a third more.', false],
+      ]);
+      // Two pieces of its set and three of the line's set of a tier `SET_TIERS` does not hold yet: that set counts, so none of its steps is lit.
+      const outnumbered = setOf(5, 'healer').map((piece, index) => (index < 2 ? piece : ({ ...piece, tier: 4 } as unknown as ItemInstance)));
+      p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 1000, worn: outnumbered }), false, { buyBack: [wimple] });
+      expect(setSays()).toEqual([
+        ...WIMPLE_LINES,
+        ["Healers' Set (2/6)", true],
+        ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
       ]);
@@ -5268,7 +5337,7 @@ describe('the play field and the panels through the shell', () => {
     ]);
   });
 
-  it("offers Share in the Quest log on a bounty held only while the day's board offers it", () => {
+  it('offers Share in the Quest log on a bounty held only while it is offered somewhere today', () => {
     const p = playing();
     const bounty: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } };
     const holding = (bounties: Bounty[]): SomnioMessage => ({
@@ -5573,7 +5642,7 @@ describe('the play field and the panels through the shell', () => {
   });
 
   describe('the loading cover', () => {
-    const TUNIC: Outfit = [{ slot: 'chest', baseId: 'tunic', tier: 1 }];
+    const TUNIC: ItemPiece[] = [{ slot: 'chest', baseId: 'tunic', tier: 1 }];
 
     /** A body as the pack's, a region skinned to a bone, so it has a skeleton to dress; a worn piece is one too. */
     function skinnedModel(): THREE.Object3D {
@@ -5917,6 +5986,18 @@ describe('the play field and the panels through the shell', () => {
       p.deliver({ tag: 'quests', payload: { active: held.slice(1), done: [], bounties: [] } });
       expect(take()).toBe(shownTake);
       expect([take().disabled, prompt().querySelector('.form-error')!.classList.contains('hidden')]).toEqual([false, true]);
+    });
+
+    it("says where a shared bounty is turned in: its land's keeper, or the bounty board while its land has none", () => {
+      const p = playing();
+      const arena: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } };
+      const barrow: Bounty = { ...arena, land: 'Barrow' };
+      const turnIn = (): string | null | undefined => [...prompt().querySelectorAll('p')].find((node) => node.textContent.startsWith('Turn'))?.textContent;
+      p.deliver({ tag: 'quests', payload: { active: [], done: [], bounties: [arena, barrow] } });
+      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(barrow) } });
+      expect(turnIn()).toBe('Turn the bounty in to Memor.');
+      p.deliver({ tag: 'questOffer', payload: { offerId: 8, fromName: 'Bren', questId: bountyIdOf(arena) } });
+      expect(turnIn()).toBe('Turn it in at the bounty board.');
     });
 
     it('grays out taking a shared bounty, saying why, while the player holds three of its day, and lets it be taken once one is given up', () => {

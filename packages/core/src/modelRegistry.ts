@@ -1,5 +1,5 @@
-import { ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { Placement, Role } from '@somnio/protocol';
+import { EQUIP_SLOTS, HANDS, ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
+import type { Hand, ItemPiece, OutfitPiece, Placement, Role } from '@somnio/protocol';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import { rectContains, rectsOverlap } from './geometry.ts';
 import type { Rect, Size } from './geometry.ts';
@@ -17,8 +17,8 @@ import { registryReaders } from './registryReaders.ts';
  * The model registry: character model ids to character model stems (each with its clip-presence
  * contract), each people to the body its dreamers are drawn in, the items a dreamer holds to the
  * stems drawn in their hands, the items that can drop and the trophies nightmares leave to the stems
- * drawn lying on the ground, armor and jewelry by tier and role line to the stems they lie and are worn as, and
- * semantic object ids to prop stems with their collision geometry. It references only filename
+ * drawn lying on the ground, armor and jewelry by tier and role line to the stems they lie and are worn as, the
+ * pieces only NPCs wear to the stems they are worn as, and semantic object ids to prop stems with their collision geometry. It references only filename
  * stems, so one file describes the pack for the browser, the editor, the server's collision, and
  * the asset pipeline's gates.
  *
@@ -147,6 +147,17 @@ export interface WardrobeRow {
   wear: WornStems;
 }
 
+/** A piece only NPCs wear, an apron, a robe, or a tool, which is no item: the slot it is worn in, and what it draws there. */
+export interface NPCWearRow {
+  id: string;
+  slot: EquipSlot;
+  /** The body regions the piece hides while it is worn. */
+  covers: BodyRegion[];
+  /** The morph target of the body's hair the piece tucks, on a body that carries it. */
+  hairFit?: string;
+  wear: Omit<WornStems, 'wrists'>;
+}
+
 export interface ModelRegistry {
   characterModels: CharacterModelRule[];
   /** The body each people's dreamers are drawn in, one per people. */
@@ -159,6 +170,8 @@ export interface ModelRegistry {
   trophyModels: TrophyModelRule[];
   /** What armor and jewelry draw, one neutral row per base and tier and one per base and role at each of `SET_TIERS`. Each base's neutral tier-1 ground stem is its `groundModels` stem too. */
   wardrobe: WardrobeRow[];
+  /** The pieces only NPCs wear, by id, each worn as a piece fitted to each people, else one for every people, as a wardrobe row is. */
+  npcWear: NPCWearRow[];
   objectModels: ObjectModelRule[];
 }
 
@@ -170,6 +183,7 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
   groundModels: [],
   trophyModels: [],
   wardrobe: [],
+  npcWear: [],
   objectModels: [],
 };
 
@@ -178,7 +192,7 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
  * duplicate ids, characters expecting at least one clip, one body of a character model for every
  * people, at a positive scale on every axis, hand and ground models of known items, trophy models of
  * known nightmare kinds, a wardrobe that is absent, empty, or whole, whose every piece resolves and
- * whose tier-1 drops are the ground models, positive sizes, cardinal door facings, walk surfaces of
+ * whose tier-1 drops are the ground models, NPC-only pieces of unique ids that resolve for every people, positive sizes, cardinal door facings, walk surfaces of
  * one model that do not overlap, valid seats, and lights of a known kind not below the ground. A
  * model's seats are one or two places, each inside the footprint, not below the ground, open on at
  * least one side, and turning only by quarters from 1 to 3. Two places share one cardinal facing and
@@ -208,6 +222,7 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
   const groundModels = parseStemRules(root['groundModels'], 'registry.groundModels', isBaseItemId, 'item');
   const trophyModels = parseStemRules(root['trophyModels'], 'registry.trophyModels', isMonsterKindId, 'nightmare kind');
   const wardrobe = parseWardrobe(root['wardrobe'], groundModels);
+  const npcWear = parseNPCWear(root['npcWear']);
 
   const objectModels = requireArray(root['objectModels'], 'registry.objectModels').map((element, index) => {
     const path = `registry.objectModels[${index}]`;
@@ -232,7 +247,7 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
     'registry.objectModels',
   );
 
-  return { characterModels, peoples, handModels, groundModels, trophyModels, wardrobe, objectModels };
+  return { characterModels, peoples, handModels, groundModels, trophyModels, wardrobe, npcWear, objectModels };
 }
 
 export function modelForCharacter(registry: ModelRegistry, id: string): ModelEntry | undefined {
@@ -254,6 +269,11 @@ export function peopleBody(registry: ModelRegistry, people: string): string | un
   return registry.peoples.find((rule) => rule.people === people)?.model;
 }
 
+/** The people whose body the character model `characterModelId` is, or `undefined` for a model of its own, which no outfit dresses. */
+export function bodyPeople(registry: ModelRegistry, characterModelId: string): People | undefined {
+  return registry.peoples.find((rule) => rule.model === characterModelId)?.people;
+}
+
 /** The scale per axis the body of `people` is drawn at, or `undefined` for a people with no body. */
 export function peopleScale(registry: ModelRegistry, people: string): readonly [number, number, number] | undefined {
   return registry.peoples.find((rule) => rule.people === people)?.scale;
@@ -267,7 +287,39 @@ export function wardrobeRow(registry: ModelRegistry, baseId: string, tier: numbe
 /** The stem the piece is worn as by a dreamer of `people` in `slot`: the wrist's for a bracelet slot, else the people's fit, else the one for every people. */
 export function wornStem(row: WardrobeRow, people: People, slot: EquipSlot): string | undefined {
   if (isBraceletSlot(slot)) return row.wear.wrists?.[slot];
-  return row.wear.peoples?.[people] ?? row.wear.default;
+  return fittedStem(row.wear, people);
+}
+
+/** The stem the NPC-only piece is worn as by a body of `people`: the people's fit, else the one for every people. */
+export function npcWearStem(row: NPCWearRow, people: People): string | undefined {
+  return fittedStem(row.wear, people);
+}
+
+function fittedStem(wear: Omit<WornStems, 'wrists'>, people: People): string | undefined {
+  return wear.peoples?.[people] ?? wear.default;
+}
+
+/**
+ * What a piece of an outfit draws on a body of `people`: its row, of the wardrobe for an item and of
+ * `npcWear` for an NPC-only piece worn in its row's slot, and the stem it is worn as, or `undefined`
+ * for a piece the registry does not draw.
+ */
+export function wornLook(registry: ModelRegistry, piece: OutfitPiece, people: People): { row: WardrobeRow | NPCWearRow; stem: string } | undefined {
+  let row: WardrobeRow | NPCWearRow | undefined;
+  let stem: string | undefined;
+  if (piece.wearId !== undefined) {
+    row = registry.npcWear.find((candidate) => candidate.id === piece.wearId && candidate.slot === piece.slot);
+    stem = row === undefined ? undefined : npcWearStem(row, people);
+  } else {
+    row = wardrobeRow(registry, piece.baseId, piece.tier, piece.line);
+    stem = row === undefined ? undefined : wornStem(row, people, piece.slot);
+  }
+  return row === undefined || stem === undefined ? undefined : { row, stem };
+}
+
+/** Whether `piece` hangs on a hand as a hand model rather than being worn on the body: an item in a hand slot. */
+export function hangsOnHand(piece: OutfitPiece): piece is ItemPiece & { slot: Hand } {
+  return piece.baseId !== undefined && HANDS.some((hand) => hand === piece.slot);
 }
 
 /** The stem the trophy of `monsterKind` lies on the ground as, or `undefined` for a kind whose trophy has no model. */
@@ -442,10 +494,7 @@ function parseWardrobeRow(raw: unknown, path: string): WardrobeRow {
   const line = record['line'] === undefined ? undefined : requireNonEmptyString(record['line'], `${path}.line`);
   if (line !== undefined && !isRole(line)) throw new ModelRegistryError(`${path}.line: no role "${line}"`);
   if (line !== undefined && !isSetTier(tier)) throw new ModelRegistryError(`${path}.line: no set piece is made at tier ${tier}`);
-  const covers = requireArray(record['covers'], `${path}.covers`).map((region, index) => {
-    if (!BODY_REGIONS.includes(region as BodyRegion)) throw new ModelRegistryError(`${path}.covers[${index}]: no body region "${String(region)}"`);
-    return region as BodyRegion;
-  });
+  const covers = parseCovers(record['covers'], `${path}.covers`);
   const wear = parseWornStems(record['wear'], `${path}.wear`);
   const wornPerWrist = wear.wrists !== undefined;
   if (BASE_ITEMS[base].slot === 'bracelet') {
@@ -470,6 +519,41 @@ function parseWardrobeRow(raw: unknown, path: string): WardrobeRow {
     }
   }
   return row;
+}
+
+/** The NPC-only pieces: none when absent, else each of a unique id, worn in one slot, and resolving for every people. */
+function parseNPCWear(raw: unknown): NPCWearRow[] {
+  if (raw === undefined) return [];
+  const rows = requireArray(raw, 'registry.npcWear').map((element, index): NPCWearRow => {
+    const path = `registry.npcWear[${index}]`;
+    const record = requireRecord(element, path);
+    const slot = requireOneOf(record['slot'], EQUIP_SLOTS, `${path}.slot`);
+    const wear = parseWornStems(record['wear'], `${path}.wear`);
+    if (wear.wrists !== undefined) throw new ModelRegistryError(`${path}.wear: only a bracelet is worn per wrist`);
+    const row: NPCWearRow = {
+      id: requireNonEmptyString(record['id'], `${path}.id`),
+      slot,
+      covers: parseCovers(record['covers'], `${path}.covers`),
+      ...(record['hairFit'] === undefined ? {} : { hairFit: requireNonEmptyString(record['hairFit'], `${path}.hairFit`) }),
+      wear,
+    };
+    for (const people of PEOPLES) {
+      if (npcWearStem(row, people) === undefined) throw new ModelRegistryError(`${path}.wear: no piece for ${people}`);
+    }
+    return row;
+  });
+  requireUniqueIds(
+    rows.map((row) => row.id),
+    'registry.npcWear',
+  );
+  return rows;
+}
+
+function parseCovers(raw: unknown, path: string): BodyRegion[] {
+  return requireArray(raw, path).map((region, index) => {
+    if (!BODY_REGIONS.includes(region as BodyRegion)) throw new ModelRegistryError(`${path}[${index}]: no body region "${String(region)}"`);
+    return region as BodyRegion;
+  });
 }
 
 function parseWornStems(raw: unknown, path: string): WornStems {

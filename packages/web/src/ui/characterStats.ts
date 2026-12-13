@@ -4,6 +4,7 @@ import {
   SET_BONUSES,
   SET_TITLE_KEYS,
   balancePerSecond,
+  countingSetTier,
   maxPools,
   mendAmount,
   monsterKind,
@@ -125,10 +126,14 @@ export function statGroups(inventory: Inventory, lucidity: LucidityMessage): Sta
     const ward = percent(wardShare(stats, setBonusesOf(inventory.equipped, lucidity.role)));
     groups.push({ title: t('Warding'), rows: [row('ward', t('Ward strength'), ward, added('wardStrength'))] });
   }
-  const pieces = shownSetPieces(inventory.equipped, lucidity.role);
-  if (lucidity.role !== undefined && pieces > 0) {
+  const setTier = countingSetTier(inventory.equipped, lucidity.role);
+  if (lucidity.role !== undefined && setTier !== undefined) {
+    const pieces = shownSetPieces(inventory.equipped, lucidity.role, setTier);
     const steps = SET_BONUSES[lucidity.role].filter((step) => pieces >= step.pieces);
-    groups.push({ title: t(SET_TITLE_KEYS[lucidity.role], String(pieces)), rows: steps.map((step) => row(`set${step.pieces}`, setStepLine(step), '')) });
+    groups.push({
+      title: t(SET_TITLE_KEYS[lucidity.role][setTier], String(pieces)),
+      rows: steps.map((step) => row(`set${step.pieces}`, setStepLine(step), '')),
+    });
   }
   return groups;
 }

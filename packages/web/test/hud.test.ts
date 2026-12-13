@@ -32,6 +32,7 @@ import type { HUDCallbacks } from '@/ui/hud';
 import { carrying, item, setOf } from './helpers/inventory';
 import { expectSameElements } from './helpers/sameElements';
 import { clientEntity } from './helpers/worldFixture';
+import type * as Lands from '../../core/src/lands.ts';
 
 /**
  * The HUD on its own, against `happy-dom`: what each part shows for the state it is handed, what a
@@ -178,6 +179,12 @@ const HEALER = {
 } as const;
 const NO_CLOCK = { worldSeconds: undefined, place: undefined };
 const FIGHTER: LucidityMessage = { role: 'fighter', ranks: [] };
+
+/** A land of the year that Memor keeps, which the committed land table does not hold yet. */
+vi.mock('../../core/src/lands.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof Lands>()),
+  keeperOf: (sector: string) => (sector === 'Barrow' ? 'npc:Graveyard/memor' : undefined),
+}));
 
 /** The carriers the quests in these tests are turned in at, by name. */
 const NAMES = (carrierId: string): string =>
@@ -821,7 +828,7 @@ describe("a mouse's HUD", () => {
     expect(named('onShareQuest')).toEqual([['restless-graves']]);
   });
 
-  it("shares a bounty held only while the day's board offers it", () => {
+  it('shares a bounty held only while it is offered somewhere today', () => {
     const { hud, $ } = makeHUD();
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
     const log = { active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [] };
@@ -852,6 +859,13 @@ describe("a mouse's HUD", () => {
     ]);
     button('Give up Bounty: Arena. Drive off 6 Ghosts there.').click();
     expect(named('onAbandonQuest')).toEqual([[bountyIdOf(bounty)]]);
+  });
+
+  it("says to turn a bounty done in to its land's keeper", () => {
+    const { hud, $ } = makeHUD();
+    const bounty = { day: 3, land: 'Barrow', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
+    hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [6], definition: bounty }], done: [] }, [], undefined, undefined);
+    expect([...$('.hud-list--quests').querySelectorAll('p')].at(-1)?.textContent).toBe('Turn the bounty in to Memor.');
   });
 
   it("says each quest's reward under its lines, its practice toward the teaching studied, and rebuilds the log when that teaching changes", () => {

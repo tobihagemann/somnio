@@ -9,7 +9,7 @@ import type { Countdown } from './questText';
 /**
  * The Quest log window's contents: every quest the player holds with what it asks, how far it has
  * come, and what it pays, how long a bounty has left, and where to turn in one that is done. Each
- * has a way to give it up, and each but a trial or a bounty the day's board no longer offers a way
+ * has a way to give it up, and each but a trial or a bounty offered nowhere today a way
  * to share it. Opened from the menu, the sheet, the tracker's "+N more", and L, like the other windows. Its title
  * counts the quests held against the log's room.
  */

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { ABILITIES, boltFlightSeconds, bundledSoundRegistry, effectSeconds, headingFromVector, headingRadians } from '@somnio/core';
 import type { CueId } from '@somnio/core';
-import type { Heading, ModelRegistry, People, Point } from '@somnio/core';
+import type { Heading, ModelRegistry, People, Point, TelegraphArea } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
-import type { Condition, GroundMark } from '@somnio/protocol';
+import type { Condition, GroundMark, TelegraphMessage } from '@somnio/protocol';
 import { t } from '@/i18n';
 import { WorldScene } from '@/scene/worldScene';
 import type { ModelAssets } from '@/scene/modelAssets';
@@ -39,6 +39,7 @@ import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { programVariants, recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
+import type * as MonsterKinds from '../../core/src/monsterKinds.ts';
 
 const CLIP_SECONDS = 1;
 const SLICE = 'Melee_1H_Attack_Slice_Horizontal';
@@ -70,7 +71,24 @@ const BLADE_LANDS = CLIP_SECONDS * STRIKE_AT[SLICE]!;
 /** How far into the jump chop its blade strikes. */
 const CHOP_STRIKES = CHOP.duration * STRIKE_AT[CHOP.name]!;
 
-afterEach(() => vi.restoreAllMocks());
+/** The area a test lays the wail out as, a ring or a line in place of its circle, or its own while none is set. */
+const wailArea = vi.hoisted(() => ({ current: undefined as TelegraphArea | undefined }));
+vi.mock('../../core/src/monsterKinds.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof MonsterKinds>();
+  return {
+    ...original,
+    TELEGRAPHS: {
+      get wail() {
+        return wailArea.current === undefined ? original.TELEGRAPHS.wail : { ...original.TELEGRAPHS.wail, area: wailArea.current };
+      },
+    },
+  };
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  wailArea.current = undefined;
+});
 
 /** A skinned body one unit tall, bound to one bone, as the pack's models are skinned. */
 function skinnedBody(): THREE.Object3D {
@@ -3399,7 +3417,7 @@ describe('a look the server times', () => {
 });
 
 describe('a telegraph', () => {
-  const WAIL = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, radius: 4, seconds: 2.5 } as const;
+  const WAIL = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5 } as const;
 
   /** A Necromancer drawn a little off the circle's center, as one still gliding to where it stands, and the player beside it, a frame drawn. */
   function wailing(options: { reducedMotion?: boolean } = {}) {
@@ -3455,6 +3473,52 @@ describe('a telegraph', () => {
     scene.tick(0.4);
     expect(visible(circles(scene))).toEqual([]);
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toHaveLength(1);
+  });
+
+  /** Ways a viewer is told of an area: as it begins, first part-way as they come into view, and again part-way. */
+  const TOLD = [
+    ['as it begins', (scene: WorldScene, telegraph: TelegraphMessage) => scene.showTelegraph(telegraph)],
+    ['first part-way', (scene: WorldScene, telegraph: TelegraphMessage) => scene.showTelegraph({ ...telegraph, seconds: 1 })],
+    [
+      'again part-way',
+      (scene: WorldScene, telegraph: TelegraphMessage) => {
+        scene.showTelegraph(telegraph);
+        scene.tick(0.01);
+        scene.showTelegraph({ ...telegraph, seconds: 1 });
+      },
+    ],
+  ] as const;
+
+  /** Where a point of the area's quad, in its own units from its middle, lies on the ground. */
+  const onGround = (mesh: THREE.Mesh, x: number, y: number): Point => {
+    mesh.updateMatrixWorld(true);
+    const point = mesh.localToWorld(new THREE.Vector3(x, y, 0));
+    return { x: point.x, z: point.z };
+  };
+
+  it.each(TOLD)('draws a ring told of %s round where it was cast, its middle within the inner radius left clear', (_label, tell) => {
+    wailArea.current = { shape: 'ring', innerRadius: 2, radius: 4 };
+    const { scene } = wailing();
+    tell(scene, WAIL);
+    scene.tick(0.01);
+    const [ring] = visible(circles(scene));
+    expect([ring!.position.x, ring!.position.z, ring!.scale.x, ring!.scale.y]).toEqual([10, 10, 4, 4]);
+    expect([uniformOf(ring!, 'uInner'), uniformOf(ring!, 'uLine')]).toEqual([2, 0]);
+  });
+
+  it.each(TOLD)('draws a line told of %s from where it was cast along the heading sent, as wide as its kind', (_label, tell) => {
+    wailArea.current = { shape: 'line', length: 6, halfWidth: 1.5 };
+    const { scene } = wailing();
+    tell(scene, { ...WAIL, heading: 30 });
+    scene.tick(0.01);
+    const [line] = visible(circles(scene));
+    const [start, end, left, right] = [onGround(line!, -1, 0), onGround(line!, 1, 0), onGround(line!, 0, -1), onGround(line!, 0, 1)];
+    expect(start.x).toBeCloseTo(10, 5);
+    expect(start.z).toBeCloseTo(10, 5);
+    expect(end.x).toBeCloseTo(10 + 6 * Math.sin(Math.PI / 6), 5);
+    expect(end.z).toBeCloseTo(10 + 6 * Math.cos(Math.PI / 6), 5);
+    expect(Math.hypot(left.x - right.x, left.z - right.z)).toBeCloseTo(3, 5);
+    expect(uniformOf(line!, 'uLine')).toBe(1);
   });
 
   it('shows one first told of part-way, to a dreamer coming into view, as full as it is', () => {
@@ -3658,7 +3722,7 @@ describe('the pools and the programs', () => {
     scene.showAbility('self', 'veil', undefined);
     run(scene, 0.4, 0.05);
     scene.showBlow('monster:1', 'peer', true);
-    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10.8, radius: 4, seconds: 0.5 });
+    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10.8, heading: 0, seconds: 0.5 });
     scene.showSummoned('monster:1', 'monster:1');
     run(scene, 0.6, 0.05);
   }
@@ -4151,7 +4215,7 @@ describe('the sounds of combat', () => {
     scene.showAbility('peer', 'ward', 'self');
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'done' });
     scene.showMend('peer');
-    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, radius: 4, seconds: 2.5 });
+    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, heading: 0, seconds: 2.5 });
     scene.showNotice('monster:1');
     scene.showSummoned('monster:3', 'monster:2');
     scene.crumbleEntity('monster:4');
@@ -4164,7 +4228,7 @@ describe('the sounds of combat', () => {
   });
 
   describe("the Necromancer's wail", () => {
-    const WAIL = { id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, radius: 4, seconds: 2.5 } as const;
+    const WAIL = { id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, heading: 0, seconds: 2.5 } as const;
 
     function wailing(options: { reducedMotion?: boolean } = {}) {
       const combat = fighting(options);

@@ -4,7 +4,7 @@ import { affix } from '../src/affixes.ts';
 import { buildSpaceCollision, isLegalMove } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
-import { NEUTRAL_RARITIES, baseItem, isSetTier, isWardrobeBase } from '../src/items.ts';
+import { NEUTRAL_RARITIES, SET_TIERS, baseItem, isSetTier, isWardrobeBase } from '../src/items.ts';
 import { distance } from '../src/geometry.ts';
 import { headingFromVector } from '../src/heading.ts';
 import {
@@ -121,15 +121,18 @@ describe('smart loot', () => {
 });
 
 describe('set pieces', () => {
-  it.each(ROLES)("makes about half a boss's armor and jewelry for a %s a tier-3 epic of their line, and never a weapon", (role) => {
-    const random = seededSequence(hashString(`set pieces ${role}`));
-    const drops = Array.from({ length: SAMPLES }, () => rollDrops(3, 'boss', role, random)).flat();
-    const wardrobe = drops.filter((drop) => isWardrobeBase(drop.baseId));
-    const epics = drops.filter((drop) => drop.rarity === 'epic');
-    expect(epics.length / wardrobe.length).toBeCloseTo(SET_PIECE_CHANCE, 1);
-    expect(epics.every((drop) => isWardrobeBase(drop.baseId) && drop.tier === 3 && drop.line === role && drop.affixes.length === 0)).toBe(true);
-    expect(drops.filter((drop) => drop.rarity !== 'epic').every((drop) => drop.line === undefined)).toBe(true);
-  });
+  it.each(SET_TIERS.flatMap((tier) => ROLES.map((role) => [tier, role] as const)))(
+    "makes about half a tier-%i boss's armor and jewelry for a %s an epic of their line's set of the tier, and never a weapon",
+    (tier, role) => {
+      const random = seededSequence(hashString(`set pieces ${tier} ${role}`));
+      const drops = Array.from({ length: SAMPLES }, () => rollDrops(tier, 'boss', role, random)).flat();
+      const wardrobe = drops.filter((drop) => isWardrobeBase(drop.baseId));
+      const epics = drops.filter((drop) => drop.rarity === 'epic');
+      expect(epics.length / wardrobe.length).toBeCloseTo(SET_PIECE_CHANCE, 1);
+      expect(epics.every((drop) => isWardrobeBase(drop.baseId) && drop.tier === tier && drop.line === role && drop.affixes.length === 0)).toBe(true);
+      expect(drops.filter((drop) => drop.rarity !== 'epic').every((drop) => drop.line === undefined)).toBe(true);
+    },
+  );
 
   it('makes none for a dreamer with no role, nor from any foe but a boss', () => {
     const random = seededSequence(hashString('no set pieces'));
@@ -148,11 +151,14 @@ describe('set pieces', () => {
 });
 
 describe('rollQuestGear', () => {
-  it.each(ROLES)('pays a %s a set piece reward as an epic armor or jewelry piece of their line', (role) => {
-    const random = seededSequence(hashString(`quest set piece ${role}`));
-    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, role, random, { setPiece: true }));
-    expect(rolled.every((item) => item.rarity === 'epic' && item.line === role && item.tier === 3 && isWardrobeBase(item.baseId))).toBe(true);
-  });
+  it.each(SET_TIERS.flatMap((tier) => ROLES.map((role) => [tier, role] as const)))(
+    "pays a tier-%i set piece reward to a %s as an epic armor or jewelry piece of their line's set of the tier",
+    (tier, role) => {
+      const random = seededSequence(hashString(`quest set piece ${tier} ${role}`));
+      const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(tier, role, random, { setPiece: true }));
+      expect(rolled.every((item) => item.rarity === 'epic' && item.line === role && item.tier === tier && isWardrobeBase(item.baseId))).toBe(true);
+    },
+  );
 
   it('pays a dreamer with no role a set piece reward as any other gear', () => {
     const random = seededSequence(hashString('quest set piece without a role'));

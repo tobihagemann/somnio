@@ -7,7 +7,7 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    * Strict equality at the hello gate on both sides: a mismatch in either direction rejects the
    * connection rather than degrading it. Bump it when the wire breaks.
    */
-  helloVersion: 32,
+  helloVersion: 33,
   maxFrameLength: 1 << 20,
 
   /** UTF-8 byte cap for `email` on login/registration, for a character's name, for item ids, and for the record ids inside a sector. */
@@ -78,8 +78,8 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxQuestObjectives: 8,
   /** The most turned-in quests a `quests` frame names, generous over the quests there are. */
   maxDoneQuests: 256,
-  /** The most bounties one day offers, generous over the three the board posts. */
-  maxBounties: 32,
+  /** The most bounties one day sets, one a land, generous over the forty lands the world is built out to. */
+  maxBounties: 64,
   /** The most stat lines an item carries, generous over the four a rare item rolls. */
   maxItemAffixes: 8,
   /** The most ranks a `lucidity` frame carries, generous over the teachings there are. */

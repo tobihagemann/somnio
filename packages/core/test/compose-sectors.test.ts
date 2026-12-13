@@ -6,7 +6,8 @@ import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
 import { closestOnSegment, distance, rectContains } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
 import { bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
-import { sectorPointInSpace, sectorRect, spawnArea } from '../src/sector.ts';
+import { monsterKind } from '../src/monsterKinds.ts';
+import { sectorPointInSpace, sectorRect, spawnArea, spawnRoute } from '../src/sector.ts';
 import type { Sector } from '../src/sector.ts';
 import { writeSectorFile } from '../src/sectorFile.ts';
 import { OUTDOOR_SPACE_ID } from '../src/world.ts';
@@ -115,23 +116,61 @@ describe('composing the lands', () => {
     expect(generated(compose(loadSectorFixtures(), reseeded))).not.toEqual(generated(composedWorld()));
   });
 
-  it('keeps every crown off every corridor, clearing, and monster spawn area', () => {
+  it('keeps every crown off every corridor and clearing', () => {
+    const composed = composedWorld();
+    const keepOuts = corridors(composed);
+    const clearings = LANDS.flatMap((land) => land.clearings);
+    for (const crown of crowns(composed)) {
+      // Placements are written to the millimeter, a little off where they were judged.
+      const radius = crown.radius - 0.001;
+      expect(margin(keepOuts, crown.point) - radius, crown.id).toBeGreaterThan(0);
+      expect(Math.min(...clearings.map((clearing) => distance(crown.point, clearing) - clearing.radius)) - radius, crown.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('thins the dressing over every monster spawn area, and keeps some there', () => {
     const composed = composedWorld();
     const keepOuts = corridors(composed);
     const clearings = LANDS.flatMap((land) => land.clearings);
     const spawnAreas = composed
       .filter((sector) => sector.kind === 'outdoor')
       .flatMap((sector) => sector.monsterSpawns.map((spawn) => spawnArea(sector, spawn)));
-    for (const crown of crowns(composed)) {
-      // Placements are written to the millimeter, a little off where they were judged.
-      const radius = crown.radius - 0.001;
-      expect(margin(keepOuts, crown.point) - radius, crown.id).toBeGreaterThan(0);
-      expect(Math.min(...clearings.map((clearing) => distance(crown.point, clearing) - clearing.radius)) - radius, crown.id).toBeGreaterThan(0);
-      expect(
-        spawnAreas.some((area) => rectContains(area, crown.point, radius)),
-        crown.id,
-      ).toBe(false);
+    const dressed = composed.filter((sector) => LANDS.some((land) => land.sector === sector.name));
+    // Ground a typical crown could stand on, well clear of every corridor and clearing.
+    const open = (point: Point): boolean => margin(keepOuts, point) >= 3 && clearings.every((clearing) => distance(point, clearing) - clearing.radius >= 3);
+    const over = { placements: 0, cells: 0 };
+    const beside = { placements: 0, cells: 0 };
+    const tally = (point: Point): typeof over | undefined => (!open(point) ? undefined : spawnAreas.some((area) => rectContains(area, point)) ? over : beside);
+    for (const crown of crowns(dressed)) {
+      const counted = tally(crown.point);
+      if (counted !== undefined) counted.placements += 1;
     }
+    for (const rect of dressed.filter((sector) => sector.kind === 'outdoor').map(sectorRect)) {
+      for (let x = rect.x + 0.25; x < rect.x + rect.width; x += 0.5) {
+        for (let z = rect.z + 0.25; z < rect.z + rect.depth; z += 0.5) {
+          const counted = tally({ x, z });
+          if (counted !== undefined) counted.cells += 1;
+        }
+      }
+    }
+    expect(over.placements).toBeGreaterThan(0);
+    expect(over.placements / over.cells / (beside.placements / beside.cells)).toBeLessThanOrEqual(0.8);
+  });
+
+  it("keeps each leg of a monster spawn's route a corridor as wide as its kind's body, clear of every crown", () => {
+    const sectors = loadSectorFixtures();
+    const wood = sectors.find((sector) => sector.name === 'AutumnWood')!;
+    const boars = wood.monsterSpawns.find((spawn) => spawn.kind === 'boar')!;
+    boars.route = [
+      { x: 1, z: 1 },
+      { x: 11, z: 1 },
+      { x: 11, z: 8 },
+      { x: 1, z: 8 },
+    ];
+    const composed = compose(sectors).find((sector) => sector.name === 'AutumnWood')!;
+    const route = spawnRoute(composed, boars)!;
+    const legs = route.map((from, index) => ({ points: [from, route[(index + 1) % route.length]!], radius: monsterKind('boar').radius }));
+    for (const crown of crowns([composed])) expect(margin(legs, crown.point) - (crown.radius - 0.001), crown.id).toBeGreaterThan(0);
   });
 
   it('thins the dressing beside every corridor', () => {

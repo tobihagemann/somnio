@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, sectorView } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, readSectorFile, sectorView, writeSectorFile } from '@somnio/core';
 import type { Sector } from '@somnio/core';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
 import { SpaceActor } from '../src/world/spaceActor.ts';
@@ -50,6 +50,22 @@ describe('SpaceActor.attach', () => {
     const messages = await collectMessages(alice.outbox);
     expect(messages[1]).toEqual({ tag: 'sector', payload: { sector: sectorView(sector) } });
     expect(entities(messages)[1]).toMatchObject({ id: 'npc:TestSector/guard', kind: 'npc', radius: SOMNIO_CONSTANTS.npcRadius, x: 10, z: 10 });
+  });
+
+  it('shows an NPC in what its sector file has it wear, NPC-only pieces included, and an NPC with nothing to wear no outfit', async () => {
+    const outfit = [
+      { slot: 'mainHand', wearId: 'rolling-pin' },
+      { slot: 'chest', wearId: 'apron' },
+      { slot: 'feet', baseId: 'boots', tier: 1 },
+    ];
+    const file = JSON.parse(writeSectorFile(interiorSector('Bakery'))) as Record<string, unknown>;
+    const npcs = [{ id: 'baker', name: 'Baker', characterModelId: 'hero', x: 10, z: 10, facing: 0, outfit }];
+    const [baker] = readSectorFile(JSON.stringify({ ...file, npcs }), 'Bakery').npcs;
+    const { space } = actor({ npcs: [baker!, makeNPC('guard', { x: 12, z: 10 }, {})] });
+    const shown = entities(await collectMessages(attachPlayer(space, { x: 2, z: 2 }, 'alice').outbox));
+    expect(shown[1]).toMatchObject({ id: 'npc:TestSector/baker', kind: 'npc', characterModelId: 'hero', outfit });
+    expect(shown[2]).toMatchObject({ id: 'npc:TestSector/guard' });
+    expect(shown[2]).not.toHaveProperty('outfit');
   });
 
   it("names a room's doors that open to the outdoors on its sector frame, and none of a room behind it", async () => {

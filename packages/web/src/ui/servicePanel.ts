@@ -1,4 +1,5 @@
 import {
+  BOUNTY_BOARD,
   COMBAT,
   QUEST_IDS,
   TEACHINGS,
@@ -10,16 +11,16 @@ import {
   buyBackable,
   boardTurnsAt,
   bountyIdOf,
+  bountiesOfferedAt,
   bountyQuest,
+  bountyTurnedInAt,
   canBuy,
   gatedTeaching,
   grantPlace,
-  heldQuest,
   isTeachingId,
   masterRole,
   mayAccept,
   mayTakeBounty,
-  offBoardBounties,
   commonItem,
   practiceNeeded,
   price,
@@ -34,6 +35,7 @@ import {
   trialRole,
   turnInFor,
   unmetNeed,
+  unofferedBounties,
 } from '@somnio/core';
 import type {
   ActiveQuest,
@@ -41,12 +43,13 @@ import type {
   Inventory,
   Item,
   ItemInstance,
-  Quest,
+  People,
   QuestId,
   QuestLog,
   QuestOrBountyId,
   QuestCarrier,
   QuestReward,
+  QuestTerms,
   TeachingId,
   TeachingStanding,
   Ware,
@@ -58,11 +61,11 @@ import { button, element, replaceChildren, setHidden } from './dom';
 import { itemIcon } from './itemIcons';
 import { itemLines, itemSetLines, itemTitle, rarityName } from './itemText';
 import type { ItemReader } from './itemText';
-import { questAsks, questLines, questTitle, rewardNote, takeRefusal, timeLeft } from './questText';
+import { bountyTurnInLine, questAsks, questLines, questTitle, rewardNote, takeRefusal, timeLeft } from './questText';
 
 /**
- * What a carrier offers: a master, the shopkeeper, or the bounty board, and the quests a carrier
- * gives or takes, opened by a press at it and closed by walking away. It sits beside the world
+ * What a carrier offers: a master, the shopkeeper, or the bounty board, the quests a carrier gives
+ * or takes, and a land's keeper's bounties, opened by a press at it and closed by walking away. It sits beside the world
  * rather than over it: it is no overlay, so the player keeps moving. Every control in it asks the
  * server. The panel shows the outcome once the frame answering it arrives, and a refused request
  * gets no answer.
@@ -78,7 +81,7 @@ export interface ServicePanelCallbacks {
   /** The shopkeeper's "Sell from bag", where the Character window cannot stand beside the panel. */
   onSellFromBag: () => void;
   onClose: () => void;
-  /** The name of a carrier, by its id, that gave a quest handed off to another. */
+  /** The name of a carrier, by its id, that gave a quest handed off to another, or that takes a bounty in. */
   carrierName: (carrierId: string) => string;
 }
 
@@ -119,6 +122,9 @@ export const TEACHING_BLURB: Record<TeachingId, () => string> = {
   'sense-the-fallen': () => t('Always see which way each fallen dreamer lies, however far off.'),
   'mystic-spirit-deepening': () => t('Each rank raises your spirit by %@.', String(COMBAT.spiritPerDeepeningRank)),
 };
+
+/** A committed quest held, which no bounty is. */
+type HeldQuest = Extract<ActiveQuest, { questId: QuestId }>;
 
 function roleName(role: Role): string {
   return t(roleLabelKey(role));
@@ -218,6 +224,7 @@ export class ServicePanel {
   render(
     carrier: ServiceCarrier | undefined,
     lucidity: LucidityMessage,
+    people: People | undefined,
     quests: QuestLog,
     bounties: readonly Bounty[],
     inventory: Inventory,
@@ -236,7 +243,7 @@ export class ServicePanel {
     const name = carrier.name ?? serviceTitle ?? '';
     // The shell renders on every state change, each `energy` frame of a recovering pool included,
     // and a button replaced while the pointer is held on it never gets its click.
-    const { reads, purse, build } = this.bodyFor(carrier, name, lucidity, quests, bounties, inventory, tradeLocked, buyBack, beside);
+    const { reads, purse, build } = this.bodyFor(carrier, name, lucidity, people, quests, bounties, inventory, tradeLocked, buyBack, beside);
     const shown = this.shown;
     if (shown?.carrierId === carrier.id && reads.every((read, index) => read === shown.reads[index])) return;
     this.shown = { carrierId: carrier.id, reads };
@@ -252,14 +259,15 @@ export class ServicePanel {
 
   /**
    * The body a carrier shows, with the inputs it reads, so a frame it does not read leaves it
-   * standing: the quests it gives or takes that no master's teachings show, then its own service's,
-   * so a quest stands in view above a master's long list of teachings. The shopkeeper's also carries
-   * the purse shown above it.
+   * standing: the quests it gives or takes that no master's teachings show, then a land's keeper's
+   * bounties, then its own service's, so a quest stands in view above a master's long list of
+   * teachings. The shopkeeper's also carries the purse shown above it.
    */
   private bodyFor(
     carrier: ServiceCarrier,
     name: string,
     lucidity: LucidityMessage,
+    people: People | undefined,
     quests: QuestLog,
     bounties: readonly Bounty[],
     inventory: Inventory,
@@ -272,11 +280,25 @@ export class ServicePanel {
         ? undefined
         : this.serviceBody(carrier, name, carrier.service, lucidity, quests, bounties, inventory, tradeLocked, buyBack, beside);
     const carries = QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) || questCarriedBy(quest(questId).turnIn, carrier));
-    if (own !== undefined && !carries) return own;
+    // A land's keeper offers its land's bounties and takes them in, as the board does under its own service.
+    const kept = bountiesAt(carrier, quests, bounties);
+    const keeps = carrier.service !== BOUNTY_BOARD && (kept.offered.length > 0 || kept.held.length > 0);
+    if (own !== undefined && !carries && !keeps) return own;
     // Of what the dreamer carries, the quests read only whether a reward's item has a place to go.
     const roomForGear = bagHasRoom(inventory);
-    const build = (): HTMLElement[] => [...this.questOffers(carrier, name, lucidity, quests, roomForGear), ...(own?.build() ?? [])];
-    return { reads: [...(own?.reads ?? []), lucidity, quests, roomForGear], ...(own?.purse === undefined ? {} : { purse: own.purse }), build };
+    const build = (): HTMLElement[] => [
+      ...this.questOffers(carrier, name, lucidity, people, quests, roomForGear),
+      ...(keeps
+        ? [element('h2', { className: 'service-heading', text: t('Bounties') }), ...this.bountyBoard(carrier, lucidity, quests, bounties, roomForGear)]
+        : []),
+      ...(own?.build() ?? []),
+    ];
+    return {
+      // The day's bounties are read only by a keeper's.
+      reads: [...(own?.reads ?? []), lucidity, people, quests, keeps, ...(keeps ? [bounties] : []), roomForGear],
+      ...(own?.purse === undefined ? {} : { purse: own.purse }),
+      build,
+    };
   }
 
   private serviceBody(
@@ -311,36 +333,37 @@ export class ServicePanel {
       case 'bountyBoard': {
         // Of what the dreamer carries, the board reads only whether a bounty's item has a place to go.
         const roomForGear = bagHasRoom(inventory);
-        return { reads: [lucidity, quests, bounties, roomForGear], build: () => this.bountyBoard(lucidity, quests, bounties, roomForGear) };
+        return { reads: [lucidity, quests, bounties, roomForGear], build: () => this.bountyBoard(carrier, lucidity, quests, bounties, roomForGear) };
       }
     }
   }
 
   /**
-   * The day's bounties, after how long until the board turns, worked out as the panel is built, or
-   * that there are none today. Then, under their own heading, the bounties held that the day's board
-   * no longer offers, as after a deploy rolled it again, each by what it was taken on as.
+   * The day's bounties the carrier offers, the board's three or a keeper's own land's, after how long
+   * until the board turns, worked out as the panel is built, or that there are none today. Then,
+   * under their own heading, the bounties held that are offered nowhere today and that the carrier
+   * takes in, as after a deploy rolled the day again, each by what it was taken on as.
    */
-  private bountyBoard(lucidity: LucidityMessage, quests: QuestLog, bounties: readonly Bounty[], roomForGear: boolean): HTMLElement[] {
-    const day = bounties[0]?.day;
-    const held = offBoardBounties(quests, bounties);
+  private bountyBoard(carrier: QuestCarrier, lucidity: LucidityMessage, quests: QuestLog, bounties: readonly Bounty[], roomForGear: boolean): HTMLElement[] {
+    const { offered, held } = bountiesAt(carrier, quests, bounties);
+    const day = offered[0]?.day;
+    const turnsIn = day === undefined ? undefined : timeLeft(boardTurnsAt(day), this.wallNow());
     return [
-      ...(day === undefined
+      ...(turnsIn === undefined
         ? [paragraph(t('No bounties today.'), 'form-note')]
         : [
             paragraph(
-              t(
-                'Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.',
-                timeLeft(boardTurnsAt(day), this.wallNow()),
-              ),
+              carrier.service === BOUNTY_BOARD
+                ? t('Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.', turnsIn)
+                : t('A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.', turnsIn),
             ),
-            ...bounties.map((bounty) => this.bountyRow(bounty, lucidity, quests, roomForGear)),
+            ...offered.map((bounty) => this.bountyRow(carrier, bounty, lucidity, quests, roomForGear)),
           ]),
       ...(held.length === 0
         ? []
         : [
             element('h2', { className: 'service-heading', text: t('Taken before the board changed') }),
-            ...held.map((definition) => this.bountyRow(definition, lucidity, quests, roomForGear)),
+            ...held.map((definition) => this.bountyRow(carrier, definition, lucidity, quests, roomForGear)),
           ]),
     ];
   }
@@ -348,10 +371,11 @@ export class ServicePanel {
   /**
    * A bounty: what it asks and pays, and where the dreamer stands with it. Not held, it offers a way
    * to take it, grayed out while `mayTakeBounty` refuses it. Held, it shows how far it has come and a
-   * way to give it up, and once done a way to turn it in. Turned in, it says so. A bounty's title
-   * names only its land, so each button's accessible name also says what the bounty asks.
+   * way to give it up, and once done a way to turn it in where the carrier takes it in, or elsewhere a
+   * note of where it is turned in. Turned in, it says so. A bounty's title names only its land, so each button's
+   * accessible name also says what the bounty asks.
    */
-  private bountyRow(bounty: Bounty, lucidity: LucidityMessage, quests: QuestLog, roomForGear: boolean): HTMLElement {
+  private bountyRow(carrier: QuestCarrier, bounty: Bounty, lucidity: LucidityMessage, quests: QuestLog, roomForGear: boolean): HTMLElement {
     const questId = bountyIdOf(bounty);
     const held = quests.active.find((candidate) => candidate.questId === questId);
     // A bounty held is said as it was taken on: its id leaves out its count and its reward, which
@@ -375,6 +399,16 @@ export class ServicePanel {
     if (turnInFor(questId, quests, lucidity) === undefined) {
       return this.questRow(questId, title, [...questLines(said, held), ...rewardNote(said.reward, lucidity.study, lucidity.role)], [giveUp], t('Taken'));
     }
+    if (!bountyTurnedInAt(taken, carrier)) {
+      const elsewhere = paragraph(bountyTurnInLine(taken, this.callbacks.carrierName), 'form-note');
+      return this.questRow(
+        questId,
+        title,
+        [...questLines(said, held), ...rewardNote(said.reward, lucidity.study, lucidity.role), elsewhere],
+        [giveUp],
+        t('Done'),
+      );
+    }
     return this.questRow(
       questId,
       title,
@@ -385,7 +419,7 @@ export class ServicePanel {
   }
 
   /** The button that gives a bounty held up, under an accessible name that says what it asks, as its title names only its land. */
-  private giveUpButton(questId: QuestOrBountyId, title: string, said: Quest): HTMLButtonElement {
+  private giveUpButton(questId: QuestOrBountyId, title: string, said: QuestTerms): HTMLButtonElement {
     const action = button(t('Give up'), () => this.callbacks.onAbandonQuest(questId));
     action.setAttribute('aria-label', t('Give up %1$@. %2$@', title, questAsks(said)));
     return action;
@@ -396,11 +430,20 @@ export class ServicePanel {
    * takes, each with what it asks and pays. A trial and a teaching's task are a master's teachings,
    * shown there.
    */
-  private questOffers(carrier: QuestCarrier, name: string, lucidity: LucidityMessage, quests: QuestLog, roomForGear: boolean): HTMLElement[] {
+  private questOffers(
+    carrier: QuestCarrier,
+    name: string,
+    lucidity: LucidityMessage,
+    people: People | undefined,
+    quests: QuestLog,
+    roomForGear: boolean,
+  ): HTMLElement[] {
     const ownQuest = (questId: QuestId): boolean => trialRole(questId) === undefined && gatedTeaching(questId) === undefined;
-    const offered = QUEST_IDS.filter((questId) => ownQuest(questId) && questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, quests, lucidity));
+    const offered = QUEST_IDS.filter(
+      (questId) => ownQuest(questId) && questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, quests, { ...lucidity, people }),
+    );
     const held = quests.active.filter(
-      (active) =>
+      (active): active is HeldQuest =>
         active.definition === undefined &&
         ownQuest(active.questId) &&
         (questCarriedBy(quest(active.questId).giver, carrier) || questCarriedBy(quest(active.questId).turnIn, carrier)),
@@ -422,8 +465,8 @@ export class ServicePanel {
    * A quest held: how far it has come, and the way to turn it in once it is done here, grayed out
    * while the item it pays has nowhere to go. A quest given elsewhere names who gave it.
    */
-  private heldQuestRow(carrier: QuestCarrier, name: string, held: ActiveQuest, quests: QuestLog, lucidity: LucidityMessage, roomForGear: boolean): HTMLElement {
-    const said = heldQuest(held);
+  private heldQuestRow(carrier: QuestCarrier, name: string, held: HeldQuest, quests: QuestLog, lucidity: LucidityMessage, roomForGear: boolean): HTMLElement {
+    const said = quest(held.questId);
     const title = questTitle(said);
     if (!questCarriedBy(said.turnIn, carrier) || turnInFor(held.questId, quests, lucidity) === undefined) {
       return this.questRow(held.questId, title, questLines(said, held), []);
@@ -660,4 +703,12 @@ export class ServicePanel {
     }
     return { notes: questLines(quest(questId), held), action: button(t('Give up the task'), () => this.callbacks.onAbandonQuest(questId)) };
   }
+}
+
+/** The bounties a carrier shows: the day's it offers, and those held that are offered nowhere today that it takes in. */
+function bountiesAt(carrier: QuestCarrier, quests: QuestLog, bounties: readonly Bounty[]): { offered: Bounty[]; held: Bounty[] } {
+  return {
+    offered: bountiesOfferedAt(carrier, bounties),
+    held: unofferedBounties(quests, bounties).filter((bounty) => bountyTurnedInAt(bounty, carrier)),
+  };
 }

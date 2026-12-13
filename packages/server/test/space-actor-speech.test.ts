@@ -164,7 +164,7 @@ describe('a yell heard through a door', () => {
     const nearer = attachPlayer(space, { x: 14, z: 10 });
     const other = attachPlayer(space, { x: 5, z: 10 });
 
-    space.hearThroughDoors({ voice: { entityId: 'saibot', name: 'Saibot', kind: 'yell', line: { words: LINE } }, rolls: [] }, [
+    space.hearThroughDoors({ voice: { entityId: 'saibot', name: { written: 'Saibot' }, kind: 'yell', line: { words: LINE } }, rolls: [] }, [
       { spaceId: OUTDOOR_SPACE_ID, source: { x: 5, z: 10 }, baseMeters: 50 },
       { spaceId: OUTDOOR_SPACE_ID, source: { x: 15, z: 10 }, baseMeters: 44 },
     ]);

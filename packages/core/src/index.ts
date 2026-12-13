@@ -25,6 +25,7 @@ export * from './monsterKinds.ts';
 export * from './lucidity.ts';
 export * from './quests.ts';
 export * from './bounties.ts';
+export * from './lands.ts';
 export * from './combat.ts';
 export * from './effects.ts';
 export * from './abilities.ts';

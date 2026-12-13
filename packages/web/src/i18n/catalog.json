@@ -491,6 +491,10 @@
     "en": "3D characters and props by KayKit.",
     "de": "3D-Charaktere und -Objekte von KayKit."
   },
+  "A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.": {
+    "en": "A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.",
+    "de": "Jeden Tag um 00:00 UTC gibt es hier ein neues Kopfgeld, in %@. Jedes Kopfgeld, das du angenommen hast, verfällt dann, ob erfüllt oder nicht."
+  },
   "A newer version is available. Please update your client to keep playing.": {
     "en": "A newer version is available. Please update your client to keep playing.",
     "de": "Eine neuere Version ist verfügbar. Bitte aktualisiere deinen Client, um weiterzuspielen."
@@ -607,6 +611,10 @@
     "en": "Bound",
     "de": "Gefesselt"
   },
+  "Bounties": {
+    "en": "Bounties",
+    "de": "Kopfgelder"
+  },
   "Bounty board": {
     "en": "Bounty board",
     "de": "Kopfgeldtafel"
@@ -614,6 +622,10 @@
   "Bounty done. Return to the bounty board.": {
     "en": "Bounty done. Return to the bounty board.",
     "de": "Kopfgeld erfüllt. Kehre zur Kopfgeldtafel zurück."
+  },
+  "Bounty done. Turn it in to %@.": {
+    "en": "Bounty done. Turn it in to %@.",
+    "de": "Kopfgeld erfüllt. Gib es bei %@ ab."
   },
   "Braced": {
     "en": "Braced",
@@ -1746,6 +1758,10 @@
   "Turn it in to %@.": {
     "en": "Turn it in to %@.",
     "de": "Gib sie bei %@ ab."
+  },
+  "Turn the bounty in to %@.": {
+    "en": "Turn the bounty in to %@.",
+    "de": "Gib das Kopfgeld bei %@ ab."
   },
   "Turn the nightmares' anger from you: they forget half of it, and your mending stirs them less for a while.": {
     "en": "Turn the nightmares' anger from you: they forget half of it, and your mending stirs them less for a while.",

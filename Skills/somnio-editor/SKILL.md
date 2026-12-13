@@ -117,9 +117,11 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   lists the same: a door that does not resolve, has no sound counterpart, or arrives on
   something solid (an NPC included). A door that arrives within a nightmare's notice of a monster
   spawn's area is reported too, though it stays live. So are walk surfaces of two placements that
-  overlap, an `elevation` on a model with walk surfaces, and an unmapped model. What the server logs
-  at boot about the rules' named sectors is not among them. That is an `EdariaInn` without a spawn,
-  and anything a quest in `packages/core/data/quests.json` names that is not loaded. That covers a
+  overlap, an `elevation` on a model with walk surfaces, an unmapped model, an NPC outfit no client
+  would draw, and a leg of a monster spawn's route that a body of its kind cannot walk straight.
+  What the server logs at boot about the rules' named sectors is not among them. That is an
+  `EdariaInn` without a spawn, a quest a quest needs that does not exist, and anything a quest in
+  `packages/core/data/quests.json` names that is not loaded. That covers a
   carrier, such as `npc:Graveyard/memor` or the board's fixture `fixture:EdariaSquare/fixture-1`,
   and a sector, such as `NorthWood`, which the Healers' trial names, or `WestMeadow`,
   `AutumnWood`, or `NorthMeadow`. Renaming such an NPC, fixture, or sector breaks the quests that

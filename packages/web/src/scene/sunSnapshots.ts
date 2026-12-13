@@ -167,6 +167,8 @@ function mergeCaster(layer: number): { mesh: THREE.Mesh; snapshot: THREE.IUnifor
 export class SunSnapshots {
   /** The earlier snapshot's sun, then the later one's. */
   readonly suns: readonly [SunLight, SunLight] = [new SunLight(), new SunLight()];
+  /** The way each sun's shadows fall, as `shadowFalls` last read them. */
+  private readonly falls = [new THREE.Vector3(), new THREE.Vector3()];
   /** Where the sun stands, which the suns light the scene from. */
   private readonly shading = new THREE.Vector3(0, 1, 0);
   /** The held snapshots, each the static casters' depth from its sun. */
@@ -302,6 +304,12 @@ export class SunSnapshots {
     }
     this.atOnce = false;
     this.aimSuns();
+  }
+
+  /** The way each sun's shadows fall, from where it casts them toward its target, as last aimed. */
+  shadowFalls(): readonly THREE.Vector3[] {
+    this.suns.forEach((sun, index) => this.falls[index]!.copy(sun.target.position).sub(sun.shadow.castFrom).normalize());
+    return this.falls;
   }
 
   /** A restored context has lost every snapshot's depth, so each one due is captured again whole before the next frame shows it. */

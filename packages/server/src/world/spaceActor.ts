@@ -12,12 +12,12 @@ import type {
   EntityMove,
   EquipSlot,
   Gait,
+  ItemPiece,
   Locale,
   LootContentsMessage,
   LucidityMessage,
   MoveMessage,
   NightmareRank,
-  Outfit,
   PointMessage,
   Pose,
   Posture,
@@ -27,6 +27,7 @@ import type {
   Service,
   SomnioMessage,
   SpeechKind,
+  TelegraphKind,
   ThrownFromMessage,
   UseDoorMessage,
 } from '@somnio/protocol';
@@ -62,8 +63,9 @@ import {
   bagHasRoom,
   boardDay,
   boltFlightSeconds,
+  bountyIdOf,
   bountyLands,
-  bountyQuest,
+  bountiesOfferedAt,
   balancePace,
   balancePerSecond,
   bodiesBlock,
@@ -98,6 +100,7 @@ import {
   handAllows,
   heading,
   heldQuest,
+  hourOfDay,
   headingFromCardinal,
   facingToward,
   headingFromVector,
@@ -170,19 +173,23 @@ import {
   shieldedHarm,
   soldToShopAfterSale,
   spawnArea,
+  spawnRoute,
   speechClarity,
   spiritPerSecond,
   statsOf,
   straightLegClear,
+  sunIsUp,
   strikeChance,
   swingAllowed,
   swingFor,
   swingMeets,
   teaching,
   teachingStanding,
+  telegraphCovers,
   threatRaised,
   turnInFor,
   turnInGrant,
+  turnedInAt,
   unequipItem,
   wardShare,
   wholeAmount,
@@ -199,7 +206,9 @@ import {
   throwLanding,
   withinPickupReach,
   withinSpeakingDistance,
+  worldSecondsAtWallTime,
 } from '@somnio/core';
+import { coreCatalog, lookupIn } from '@somnio/core/catalog';
 import type {
   Ability,
   AbilityBody,
@@ -228,11 +237,11 @@ import type {
   PlacedFixture,
   PlacedSeat,
   Point,
-  Quest,
   QuestCarrier,
   QuestLog,
   QuestObjective,
   QuestOrBountyId,
+  QuestTerms,
   Rect,
   Rope,
   SeatEntry,
@@ -242,6 +251,7 @@ import type {
   Space,
   SpaceCollision,
   Stats,
+  TelegraphCast,
 } from '@somnio/core';
 import { encodeOrWarn } from '../connection/encodeFrame.ts';
 import { LogThrottle } from '../connection/logThrottle.ts';
@@ -293,7 +303,7 @@ interface PlayerSlot {
   graceUntil: number;
   condition: Condition;
   /** What everyone who sees the dreamer was last shown of what they wear and hold. */
-  outfit: Outfit;
+  outfit: ItemPiece[];
   /** The pose the dreamer's body holds until they stand. */
   pose: Pose | undefined;
   /** The seat they sit on, exactly while the pose is `seated`. */
@@ -444,10 +454,13 @@ interface MonsterRuntime {
   gait: MonsterGait;
   /** When it may next pick a point of its area to wander to. */
   wanderAt: number;
+  /** Set on a roamer: the route it walks in a loop in place of wandering, and the index of the point it walks to next. */
+  route: { points: Point[]; next: number } | undefined;
   /**
-   * Where it last stood at rest or wandering before it set off, to fight or to follow: where a return
-   * walks it back to. Always inside its area, since it rests and wanders only there, and a return
-   * held up outside the area by a body on it takes a free point of the area near it instead (`rehome`).
+   * Where it last stood at rest or wandering before it set off, to fight or to follow, or a roamer's
+   * next route point: where a return walks it back to. Always inside its area, since it rests and
+   * wanders only there and its route lies in it, and a return held up outside the area by a body on
+   * it takes a free point of the area near it instead (`rehome`).
    */
   home: Point;
   /** The side it last turned to round something in its way. */
@@ -499,7 +512,10 @@ type MonsterPhase =
   | { at: 'fight'; from: Point }
   | { at: 'return'; evading: boolean };
 
-/** A boss's moves, and how they stand: the wail under way, when it may next wail and call up minions, and when it gives its fight up. */
+/**
+ * A boss's moves, and how they stand: the move under way, when it may next cast each move and call
+ * up minions, and when it gives its fight up.
+ */
 interface Boss {
   moves: BossMoves;
   /**
@@ -507,11 +523,19 @@ interface Boss {
    * while it has someone to chase, and none outside a fight, so it gives up once per fight.
    */
   givesUpAt: number | undefined;
-  /** The wail telegraphed, by its telegraph's id: round where the boss stood as it began, striking at `endsAt`. */
-  wail: { id: string; center: Point; endsAt: number } | undefined;
-  /** When it may next wail; armed afresh with `callReadyAt` as each fight begins. */
-  wailReadyAt: number;
+  /** The move telegraphed, by its telegraph's id: laid where the boss stood and the way it faced as it began, striking at `endsAt`. */
+  cast: BossCast | undefined;
+  /** When it may next cast each of its moves, in their order; armed afresh with `callReadyAt` as each fight begins. */
+  readyAt: number[];
   callReadyAt: number;
+}
+
+/** A boss's move under way: its telegraph's id and kind, the move's place among the boss's moves, where it was cast, and when it strikes. */
+interface BossCast extends TelegraphCast {
+  id: string;
+  kind: TelegraphKind;
+  move: number;
+  endsAt: number;
 }
 
 /**
@@ -548,10 +572,14 @@ interface Doorway {
 
 interface Voice {
   entityId: string;
-  name: string;
+  /** The speaker's name as written, a dreamer's or an NPC's, or a nightmare's core catalog key, which each listener reads in their own language. */
+  name: { written: string } | { key: string };
   kind: SpeechKind;
-  /** A dreamer's words as said, or a line an NPC says to a dreamer, greeting or step. Each listener hears an NPC's line in their own language. */
-  line: { words: string } | { text: string; targetName: string };
+  /**
+   * A dreamer's words as said, or a line of the dialog catalog: an NPC's to a dreamer, greeting or
+   * step, or a boss's, which names no one. Each listener hears a catalog line in their own language.
+   */
+  line: { words: string } | { text: string; targetName?: string };
 }
 
 /**
@@ -808,6 +836,8 @@ export interface SpaceActorOptions {
   now?: () => number;
   /** Epoch milliseconds, for the bounty board's day. */
   wallNow?: () => number;
+  /** The world clock's seconds, for the hours a monster spawn keeps to. */
+  worldSeconds?: () => number;
   /** Hands out the id of each quest offer. The router passes one to every space, so no two offers in the world share an id. */
   newOfferId?: () => number;
 }
@@ -821,7 +851,7 @@ export function offerIds(): () => number {
 type NPCDialogAction = { kind: 'wait' } | { kind: 'resetTargeting' } | { kind: 'emit'; target: PlayerSlot };
 
 /** The base, tier, and line of everything the dreamer wears and holds, in slot order, which everyone who sees them is shown. */
-function outfitOf({ equipped }: Inventory): Outfit {
+function outfitOf({ equipped }: Inventory): ItemPiece[] {
   return EQUIP_SLOTS.flatMap((slot) => {
     const item = equipped[slot];
     return item === undefined ? [] : [{ slot, ...designOf(item) }];
@@ -1054,9 +1084,9 @@ export class SpaceActor {
   private readonly fixtures = new Map<string, PlacedFixture>();
   /** Every place to sit in the space's sectors. */
   private readonly seats: PlacedSeat[] = [];
-  /** The lands of the whole world, which every bounty board's bounties are set in. */
-  private readonly bountyLands: BountyLand[];
-  /** The board's day the space last reached, and the bounties the board offers on it. */
+  /** The lands of the whole world, which the day's bounties are set in and a join holds the bounties held to. */
+  readonly bountyLands: BountyLand[];
+  /** The board's day the space last reached, and its bounties, one in each land, which the board and the keepers offer from. */
   private bountyDay: number | undefined;
   private bounties: Bounty[] = [];
   private readonly npcBodies: Body[];
@@ -1080,6 +1110,7 @@ export class SpaceActor {
   private readonly requestDropSave: (checkpoint: PlayerCheckpoint) => void;
   private readonly now: () => number;
   private readonly wallNow: () => number;
+  private readonly worldSeconds: () => number;
   private readonly newOfferId: () => number;
   private nextMonsterNumber = 1;
   private nextLootNumber = 1;
@@ -1099,6 +1130,7 @@ export class SpaceActor {
     this.requestDropSave = options.requestDropSave;
     this.now = options.now ?? (() => performance.now());
     this.wallNow = options.wallNow ?? (() => Date.now());
+    this.worldSeconds = options.worldSeconds ?? (() => worldSecondsAtWallTime(this.wallNow()));
     this.newOfferId = options.newOfferId ?? offerIds();
     for (const sector of this.space.sectors) {
       this.interest.set(sector.name, new Set([sector.name, ...neighborSectors(this.space, sector.name).map((neighbor) => neighbor.name)]));
@@ -1143,7 +1175,8 @@ export class SpaceActor {
    * reconnect carries run on from `transient`, and its allowance and pace credit refill by the time
    * away.
    * The player is sent their cooldowns, and their effects when they hold any. A bounty of another
-   * board day goes from their log, and they are told right after their quests how many they held.
+   * board day goes from their log, and they are told right after their quests how many they held
+   * ran out, those counted with the `retired` ones a join gave up already.
    */
   attach(
     character: Character,
@@ -1152,6 +1185,7 @@ export class SpaceActor {
     worldSeconds: number,
     locale: Locale,
     transient: PlayerTransient = NO_TRANSIENT,
+    retired = 0,
   ): void {
     const now = this.now();
     const sector = sectorAt(this.space, character.position);
@@ -1217,7 +1251,7 @@ export class SpaceActor {
       { tag: 'energy', payload: energy },
       { tag: 'lucidity', payload: lucidityMessage(character.lucidity) },
       { tag: 'quests', payload: questsMessage(quests, this.bounties) },
-      ...(ranOut > 0 ? [{ tag: 'bountiesRanOut' as const, payload: { count: ranOut } }] : []),
+      ...(ranOut + retired > 0 ? [{ tag: 'bountiesRanOut' as const, payload: { count: ranOut + retired } }] : []),
       { tag: 'cooldowns', payload: this.cooldownsLeft(slot) },
     ];
     if (slot.effects.length > 0) messages.push({ tag: 'effects', payload: this.effectsMessage(slot) });
@@ -1232,7 +1266,7 @@ export class SpaceActor {
       if (interest.has(held.sector) || interest.has(holder.sector)) messages.push(heldMessage(held));
     }
     for (const monster of this.monsters.values()) {
-      if (monster.boss?.wail !== undefined && interest.has(monster.sector)) messages.push(this.telegraphMessage(monster, monster.boss.wail));
+      if (monster.boss?.cast !== undefined && interest.has(monster.sector)) messages.push(this.telegraphMessage(monster, monster.boss.cast));
     }
     for (const loot of this.loot.values()) {
       if (this.seesLoot(slot, loot)) messages.push(lootMessage(loot));
@@ -1541,9 +1575,9 @@ export class SpaceActor {
       if (ends.some((name) => current.has(name)) && !ends.some((name) => previous.has(name))) slot.outbox.sendEncoded(heldMessage(held), this.logger);
     }
     for (const monster of this.monsters.values()) {
-      const wail = monster.boss?.wail;
-      if (wail !== undefined && current.has(monster.sector) && !previous.has(monster.sector))
-        slot.outbox.sendEncoded(this.telegraphMessage(monster, wail), this.logger);
+      const cast = monster.boss?.cast;
+      if (cast !== undefined && current.has(monster.sector) && !previous.has(monster.sector))
+        slot.outbox.sendEncoded(this.telegraphMessage(monster, cast), this.logger);
     }
     for (const loot of this.loot.values()) {
       if (loot.ownerId !== undefined) continue;
@@ -1581,7 +1615,7 @@ export class SpaceActor {
     const slot = this.players.get(entityId);
     if (slot === undefined) return undefined;
     const { name, position } = slot.character;
-    const utterance: Utterance = { voice: { entityId, name, kind: message.kind, line: { words: message.text } }, rolls: [] };
+    const utterance: Utterance = { voice: { entityId, name: { written: name }, kind: message.kind, line: { words: message.text } }, rolls: [] };
     this.speak(utterance, position, entityId);
     if (message.kind !== 'yell') return undefined;
     const voices = this.doorways.flatMap((doorway) => {
@@ -1616,7 +1650,8 @@ export class SpaceActor {
     const clarity = speechClarity(voice.kind, meters);
     if (clarity === undefined) return;
     const { line } = voice;
-    const said = 'words' in line ? line.words : localizedDialogLine(line.text, listener.locale, line.targetName);
+    const said = 'words' in line ? line.words : localizedDialogLine(line.text, listener.locale, line.targetName ?? '');
+    const name = 'written' in voice.name ? voice.name.written : lookupIn(coreCatalog, listener.locale, voice.name.key, []);
     let next = 0;
     const heard = crumble(said, clarity, () => {
       if (next === rolls.length) rolls.push(randomUnit(this.speechRandom));
@@ -1625,7 +1660,7 @@ export class SpaceActor {
     listener.outbox.sendEncoded(
       {
         tag: 'serverSay',
-        payload: { entityId: voice.entityId, name: voice.name, kind: voice.kind, text: heard, clarity, x: source.x, z: source.z },
+        payload: { entityId: voice.entityId, name, kind: voice.kind, text: heard, clarity, x: source.x, z: source.z },
       },
       this.logger,
     );
@@ -2586,9 +2621,16 @@ export class SpaceActor {
     this.moved.clear();
   }
 
+  /**
+   * Each spawn below its `maxAlive` whose respawn is due brings one monster, a night spawn only while
+   * the sun is down. While it is up, a night spawn's monsters crumble (`crumbleByDay`).
+   */
   private runMonsterSpawns(): void {
     const now = this.now();
+    const night = !sunIsUp(hourOfDay(this.worldSeconds()));
+    if (!night) this.crumbleByDay();
     for (const timer of this.spawnTimers) {
+      if (timer.definition.hours === 'night' && !night) continue;
       if (timer.alive >= timer.definition.maxAlive || now < timer.spawnAt) continue;
       // The deadline moves only once a monster materializes; a fully blocked area keeps the
       // timer due and retries next step rather than dropping a monster onto geometry.
@@ -2598,12 +2640,40 @@ export class SpaceActor {
     }
   }
 
-  /** A nightmare of the spawn's kind at a free point of its area: a boss of a boss's kind, else an elite by the spawn's chance. */
+  /**
+   * Every monster of a night spawn that stands and fights no one crumbles, as the sun is up: it is
+   * gone at once, paying no one and dropping nothing, and frees its spawn's slot. One in a fight, or
+   * following its pack into one, crumbles once that ends. One driven off lies as it was, since its
+   * fall freed its slot.
+   */
+  private crumbleByDay(): void {
+    for (const monster of this.monsters.values()) {
+      if (monster.timer?.definition.hours !== 'night' || monster.lyingUntil !== undefined) continue;
+      if (monster.phase.at === 'fight' || (monster.phase.at === 'follow' && this.leadsToFight(monster))) continue;
+      this.freeSpawnSlot(monster);
+      this.removeMonster(monster, true);
+    }
+  }
+
+  /**
+   * A nightmare of the spawn's kind: a boss of a boss's kind, else an elite by the spawn's chance. A
+   * roamer stands on the first free point of its route, any other at a free point of its area.
+   */
   private spawnMonster(timer: MonsterSpawnTimer): boolean {
     const kind = monsterKind(timer.definition.kind);
     const { sector, definition } = timer;
     const area = spawnArea(sector, definition);
-    const position = this.randomFreePoint(area, kind.radius, this.random);
+    const points = spawnRoute(sector, definition);
+    let position: Point | undefined;
+    let route: MonsterRuntime['route'];
+    if (points === undefined) {
+      position = this.randomFreePoint(area, kind.radius, this.random);
+    } else {
+      const start = points.findIndex((point) => isClear(this.collision, point, kind.radius) && !this.overlapsEntity(point, kind.radius));
+      if (start === -1) return false;
+      position = points[start]!;
+      route = { points, next: (start + 1) % points.length };
+    }
     if (position === undefined) return false;
     const moves = bossMoves(definition.kind);
     const elite = moves === undefined && randomUnit(this.eliteRandom) < definition.eliteChance;
@@ -2612,6 +2682,7 @@ export class SpaceActor {
       summoner: undefined,
       trait: elite ? ELITE_TRAIT_IDS[Math.floor(randomUnit(this.eliteRandom) * ELITE_TRAIT_IDS.length)] : undefined,
       moves,
+      route,
     });
     this.broadcast({ tag: 'entity', payload: this.monsterEntity(monster) }, monster.sector);
     return true;
@@ -2622,14 +2693,16 @@ export class SpaceActor {
     kindId: MonsterKindId,
     position: Point,
     area: Rect,
-    origin: Pick<MonsterRuntime, 'timer' | 'summoner' | 'trait'> & { moves: BossMoves | undefined },
+    origin: Pick<MonsterRuntime, 'timer' | 'summoner' | 'trait' | 'route'> & { moves: BossMoves | undefined },
   ): MonsterRuntime {
     const id = `monster:${this.nextMonsterNumber}`;
     this.nextMonsterNumber += 1;
     const now = this.now();
     const kind = monsterKind(kindId);
     const boss: Boss | undefined =
-      origin.moves === undefined ? undefined : { moves: origin.moves, givesUpAt: undefined, wail: undefined, wailReadyAt: 0, callReadyAt: 0 };
+      origin.moves === undefined
+        ? undefined
+        : { moves: origin.moves, givesUpAt: undefined, cast: undefined, readyAt: origin.moves.moves.map(() => 0), callReadyAt: 0 };
     const health = nightmareHealth(kind, nightmareRankOf({ boss, trait: origin.trait }));
     const monster: MonsterRuntime = {
       id,
@@ -2652,7 +2725,8 @@ export class SpaceActor {
       phase: { at: 'rest' },
       gait: 'walk',
       wanderAt: this.nextWanderAt(),
-      home: position,
+      route: origin.route,
+      home: origin.route === undefined ? position : origin.route.points[origin.route.next]!,
       steerSide: 1,
       homeBest: 0,
       homeBestAt: now,
@@ -2720,7 +2794,7 @@ export class SpaceActor {
     if (npc.targetingEntity !== undefined || now < npc.readyAt) return;
     for (const slot of this.players.values()) {
       const id = slot.character.id;
-      const greeting = this.owedGreeting(npc, id);
+      const greeting = this.owedGreeting(npc, slot);
       if (greeting === undefined || !this.inSpeakingDistance(npc, slot)) continue;
       const last = npc.greetedAt.get(id);
       if (last !== undefined && now - last < SOMNIO_CONSTANTS.npcGreetingPauseSeconds * 1000) {
@@ -2744,7 +2818,7 @@ export class SpaceActor {
     if (target === undefined) return { kind: 'resetTargeting' };
     if (!this.inSpeakingDistance(npc, target)) return { kind: 'resetTargeting' };
     const now = this.now();
-    const owesGreeting = this.owedGreeting(npc, npc.targetingEntity) !== undefined;
+    const owesGreeting = this.owedGreeting(npc, target) !== undefined;
     const skipped =
       npc.skipAsked && !owesGreeting && npc.lastSaidTo === npc.targetingEntity && now >= npc.lastSaidAt + SOMNIO_CONSTANTS.npcDialogSkipFloorSeconds * 1000;
     if (now < npc.readyAt && !skipped) return { kind: 'wait' };
@@ -2758,7 +2832,7 @@ export class SpaceActor {
    */
   private emitDialogStep(npc: NPCRuntime, target: PlayerSlot): void {
     const { dialog, service } = npc.definition;
-    const greeting = this.owedGreeting(npc, target.character.id);
+    const greeting = this.owedGreeting(npc, target);
     if (greeting !== undefined) {
       this.greet(npc, greeting, target);
       npc.skipAsked = true;
@@ -2775,9 +2849,14 @@ export class SpaceActor {
     if (!dialog.slice(index + 1).some(fits)) this.resetTargeting(npc);
   }
 
-  /** The greeting `id` is owed before any step: the NPC's greeting, unless it has none or has noticed them on this approach. */
-  private owedGreeting(npc: NPCRuntime, id: string): string | undefined {
-    return npc.near.has(id) ? undefined : npc.definition.greeting;
+  /**
+   * The greeting the dreamer is owed before any step: the NPC's greeting for their people, else its
+   * own, unless it has neither or has noticed them on this approach.
+   */
+  private owedGreeting(npc: NPCRuntime, to: PlayerSlot): string | undefined {
+    if (npc.near.has(to.character.id)) return undefined;
+    const { greeting, greetings } = npc.definition;
+    return greetings?.find(({ people }) => people === to.character.people)?.text ?? greeting;
   }
 
   private greet(npc: NPCRuntime, greeting: string, to: PlayerSlot): void {
@@ -2793,7 +2872,7 @@ export class SpaceActor {
    */
   private speakAs(npc: NPCRuntime, text: string, to: PlayerSlot): void {
     const targetName = to.character.name;
-    this.speak({ voice: { entityId: npc.id, name: npc.definition.name, kind: 'say', line: { text, targetName } }, rolls: [] }, npc.position);
+    this.speak({ voice: { entityId: npc.id, name: { written: npc.definition.name }, kind: 'say', line: { text, targetName } }, rolls: [] }, npc.position);
     const now = this.now();
     npc.lastSaidAt = now;
     npc.lastSaidTo = to.character.id;
@@ -2843,7 +2922,8 @@ export class SpaceActor {
    * A follower stays still until its awareness comes. Then, while its chain of leaders leads to a
    * fight (`leadsToFight`), everyone who sees its sector is told of it as it sets off (`notice`) and
    * it follows its leader. Otherwise it walks back to its home. At rest, one that is not confined now
-   * and then wanders to a point of its area at its stroll speed while some dreamer sees its sector.
+   * and then wanders to a point of its area at its stroll speed while some dreamer sees its sector. A
+   * roamer walks to its route's next point instead, and on to the one after as it arrives at each.
    * With no one seeing it, it stands still.
    *
    * In a fight, on its own rhythm it strikes the dreamer it chases once it has reached them.
@@ -2851,8 +2931,8 @@ export class SpaceActor {
    * strikes the foremost who struck it from within its reach since its last turn, so a step in, a
    * blow, and a step out between two turns is still answered. A blow it cannot answer this turn it
    * forgets. A confined one at rest strikes the same way across its chamber's edge, without entering
-   * a fight. No other strikes. It heals only on a return. A boss also wails and calls up minions
-   * (`runBoss`), and holds still while it wails.
+   * a fight. No other strikes. It heals only on a return. A boss also casts its moves and calls up
+   * minions (`runBoss`), holds still while a move is under way, and says its line as a fight begins.
    */
   private runMonster(monster: MonsterRuntime, elapsedSeconds: number): void {
     const now = this.now();
@@ -2871,19 +2951,20 @@ export class SpaceActor {
     if (chased !== undefined) {
       addThreat(monster, chased, 0);
       if (monster.phase.at !== 'fight') {
-        if (monster.phase.at === 'rest' || monster.phase.at === 'wander') monster.home = monster.position;
+        if (monster.phase.at === 'rest' || monster.phase.at === 'wander') this.leaveHome(monster);
         const toldOnSettingOff = monster.phase.at === 'follow' && monster.phase.alerted;
         monster.phase = { at: 'fight', from: monster.position };
         monster.fought = new Set(monster.threat.keys());
         if (monster.boss !== undefined) {
-          monster.boss.wailReadyAt = now + monster.boss.moves.firstWailSeconds * 1000;
+          monster.boss.readyAt = monster.boss.moves.moves.map((move) => now + move.firstSeconds * 1000);
           monster.boss.callReadyAt = now;
+          this.bossSays(monster, monster.boss.moves.lines.begin);
         }
         this.alertNeighbors(monster);
         if (monster.summoner === undefined && !toldOnSettingOff) this.tellNotice(monster);
       }
     }
-    // A boss holding still for its wail neither moves, turns, nor strikes.
+    // A boss holding still for its move neither moves, turns, nor strikes.
     if (monster.boss !== undefined && this.runBoss(monster, monster.boss, chased)) return;
     if (
       monster.phase.at === 'fight' &&
@@ -2920,12 +3001,16 @@ export class SpaceActor {
         break;
       case 'wander': {
         if (rooted(monster)) break;
+        if (monster.route !== undefined && distance(monster.position, phase.to) <= EDGE_TOLERANCE) phase.to = this.nextRoutePoint(monster, monster.route);
         if (!this.inView(monster.sector) || !this.stepToward(monster, phase.to, elapsedSeconds, 0, false, 'walk')) this.settle(monster);
         break;
       }
       case 'rest': {
         if (confined(monster) || now < monster.wanderAt || !this.inView(monster.sector)) break;
-        const to = this.randomFreePoint(monster.area, monster.kind.radius, this.wanderRandom, monster);
+        const to =
+          monster.route === undefined
+            ? this.randomFreePoint(monster.area, monster.kind.radius, this.wanderRandom, monster)
+            : monster.route.points[monster.route.next];
         if (to === undefined) this.settle(monster);
         else monster.phase = { at: 'wander', to };
         break;
@@ -3012,6 +3097,21 @@ export class SpaceActor {
     }
   }
 
+  /**
+   * The nightmare sets off from rest or a wander, to fight or to follow: where it stands becomes its
+   * home, but a roamer's stays its next route point.
+   */
+  private leaveHome(monster: MonsterRuntime): void {
+    if (monster.route === undefined) monster.home = monster.position;
+  }
+
+  /** A roamer has reached the point it walked to: it walks to the next, its home from now. */
+  private nextRoutePoint(monster: MonsterRuntime, route: { points: Point[]; next: number }): Point {
+    route.next = (route.next + 1) % route.points.length;
+    monster.home = route.points[route.next]!;
+    return monster.home;
+  }
+
   /** Sets the nightmare walking back to its home, with its progress home counted afresh from now. */
   private enterReturn(monster: MonsterRuntime, evading: boolean): void {
     monster.phase = { at: 'return', evading };
@@ -3048,7 +3148,7 @@ export class SpaceActor {
     for (const other of this.monsters.values()) {
       if (other === leader || confined(other) || other.lyingUntil !== undefined || (other.phase.at !== 'rest' && other.phase.at !== 'wander')) continue;
       if (distance(other.position, leader.position) > NIGHTMARE_AWARENESS.radiusMeters) continue;
-      other.home = other.position;
+      this.leaveHome(other);
       other.phase = { at: 'follow', leaderId: leader.id, from, alerted: false };
     }
   }
@@ -3075,34 +3175,36 @@ export class SpaceActor {
   }
 
   /**
-   * A boss's own moves this step, which reports whether it holds still for its wail. Outside a fight
-   * it has none. From the step it has no one to chase, wailing or not, it counts `giveUpSeconds`. A
-   * wail under way strikes once its time is up, whoever it then finds in its circle, and the boss is
-   * free again from the next step. With no one to chase, the boss holds where it stands, and once
-   * the count has run out it gives its fight up: the minions it called up crumble, and it walks home
+   * A boss's own moves this step, which reports whether it holds still for a move. Outside a fight it
+   * has none. From the step it has no one to chase, casting or not, it counts `giveUpSeconds`. A move
+   * under way strikes once its time is up, whoever it then finds in its area, and the boss is free
+   * again from the next step. With no one to chase, the boss holds where it stands, and once the
+   * count has run out it gives its fight up: the minions it called up crumble, and it walks home
    * evading (`giveUp`). A dreamer it chases again before then finds its minions and its timers as
-   * they were. Otherwise it calls up minions when they are due, and when its wail is due and a
-   * dreamer stands in the circle it would strike, it begins one.
+   * they were. Otherwise it calls up minions when they are due, and casts the first of its moves in
+   * their order that is due while a dreamer stands where it would strike, facing the dreamer it
+   * chases, and says the move's line.
    */
   private runBoss(monster: MonsterRuntime, boss: Boss, chased: PlayerSlot | undefined): boolean {
     if (monster.phase.at !== 'fight') return false;
     const now = this.now();
     if (chased === undefined) boss.givesUpAt ??= now + boss.moves.giveUpSeconds * 1000;
     else boss.givesUpAt = undefined;
-    if (boss.wail !== undefined) {
-      if (now < boss.wail.endsAt) return true;
-      const { center } = boss.wail;
-      boss.wail = undefined;
-      boss.wailReadyAt = now + boss.moves.wailEverySeconds * 1000;
-      for (const slot of this.caughtInWail(center)) {
-        this.harmDreamer(slot, TELEGRAPHS.wail.damage, TELEGRAPHS.wail.balanceDamage, monster);
+    if (boss.cast !== undefined) {
+      if (now < boss.cast.endsAt) return true;
+      const cast = boss.cast;
+      boss.cast = undefined;
+      boss.readyAt[cast.move] = now + boss.moves.moves[cast.move]!.everySeconds * 1000;
+      const { damage, balanceDamage } = TELEGRAPHS[cast.kind];
+      for (const slot of this.caughtBy(cast)) {
+        this.harmDreamer(slot, damage, balanceDamage, monster);
         this.endPose(slot);
       }
       // The strike is the step's deed: the dreamer it chose to chase may have fallen to it.
       return true;
     }
-    if (boss.givesUpAt !== undefined) {
-      if (now >= boss.givesUpAt) {
+    if (chased === undefined) {
+      if (boss.givesUpAt !== undefined && now >= boss.givesUpAt) {
         this.dismissMinions(monster);
         boss.givesUpAt = undefined;
         this.giveUp(monster);
@@ -3113,33 +3215,53 @@ export class SpaceActor {
       boss.callReadyAt = now + boss.moves.minions.callEverySeconds * 1000;
       this.callMinions(monster, boss.moves.minions);
     }
-    if (now < boss.wailReadyAt || this.caughtInWail(monster.position).length === 0) return false;
-    boss.wail = { id: `telegraph-${this.nextTelegraphNumber}`, center: monster.position, endsAt: now + TELEGRAPHS.wail.seconds * 1000 };
+    const laid = { x: monster.position.x, z: monster.position.z, heading: facingToward(monster.position, chased.character.position, monster.facing) };
+    const due = boss.moves.moves.findIndex((move, index) => now >= boss.readyAt[index]! && this.caughtBy({ ...laid, kind: move.telegraph }).length > 0);
+    if (due === -1) return false;
+    const move = boss.moves.moves[due]!;
+    monster.facing = laid.heading;
+    boss.cast = {
+      id: `telegraph-${this.nextTelegraphNumber}`,
+      kind: move.telegraph,
+      move: due,
+      ...laid,
+      endsAt: now + TELEGRAPHS[move.telegraph].seconds * 1000,
+    };
     this.nextTelegraphNumber += 1;
-    this.broadcast(this.telegraphMessage(monster, boss.wail), monster.sector);
+    this.broadcast(this.telegraphMessage(monster, boss.cast), monster.sector);
+    this.bossSays(monster, move.line);
     return true;
   }
 
-  /** The dreamers a wail round `center` strikes: each standing in its circle whom nightmares do not leave alone. */
-  private caughtInWail(center: Point): PlayerSlot[] {
+  /** The dreamers a move cast at `cast` strikes: each standing in its area whom nightmares do not leave alone. */
+  private caughtBy(cast: TelegraphCast & { kind: TelegraphKind }): PlayerSlot[] {
     const now = this.now();
-    return [...this.players.values()].filter((slot) => !leftAlone(slot, now) && distance(slot.character.position, center) <= TELEGRAPHS.wail.radius);
+    const { area } = TELEGRAPHS[cast.kind];
+    return [...this.players.values()].filter((slot) => !leftAlone(slot, now) && telegraphCovers(area, cast, slot.character.position));
   }
 
-  /** The boss's wail as it stands, with the seconds left before it strikes. */
-  private telegraphMessage(monster: MonsterRuntime, wail: NonNullable<Boss['wail']>): SomnioMessage {
+  /** The boss's move as it stands, with the seconds left before it strikes. */
+  private telegraphMessage(monster: MonsterRuntime, cast: BossCast): SomnioMessage {
     return {
       tag: 'telegraph',
       payload: {
-        id: wail.id,
+        id: cast.id,
         casterId: monster.id,
-        kind: 'wail',
-        x: wail.center.x,
-        z: wail.center.z,
-        radius: TELEGRAPHS.wail.radius,
-        seconds: secondsLeft(wail.endsAt, this.now()),
+        kind: cast.kind,
+        x: cast.x,
+        z: cast.z,
+        heading: cast.heading,
+        seconds: secondsLeft(cast.endsAt, this.now()),
       },
     };
+  }
+
+  /**
+   * Says one of a boss's lines from where it stands, as an NPC says one, to every dreamer in reach,
+   * each in their own language, and with the boss's name in that language too.
+   */
+  private bossSays(monster: MonsterRuntime, text: string): void {
+    this.speak({ voice: { entityId: monster.id, name: { key: monster.kind.name }, kind: 'say', line: { text } }, rolls: [] }, monster.position);
   }
 
   /**
@@ -3154,7 +3276,13 @@ export class SpaceActor {
     for (let called = 0; called < Math.min(minions.perCall, minions.maxAlive - standing); called += 1) {
       const position = this.freePointNear(boss, minions.withinMeters, kind.radius);
       if (position === undefined) return;
-      const minion = this.addMonster(minions.kind, position, boss.area, { timer: undefined, summoner: boss, trait: undefined, moves: undefined });
+      const minion = this.addMonster(minions.kind, position, boss.area, {
+        timer: undefined,
+        summoner: boss,
+        trait: undefined,
+        moves: undefined,
+        route: undefined,
+      });
       minion.strikeReadyAt = this.now() + kind.strikeSeconds * 1000;
       this.broadcast({ tag: 'entity', payload: { ...this.monsterEntity(minion), summonedBy: boss.id } }, minion.sector);
     }
@@ -3482,11 +3610,11 @@ export class SpaceActor {
   /**
    * The one place a nightmare is driven off. It lies where it fell for its rank's `lieSeconds`. It is
    * set at rest, so whoever follows it goes back (`leadsToFight`). Its spawn, if it has one, has a
-   * slot to refill after the kind's respawn time, counted from the fall. A boss's wail ends unstruck
-   * and its minions crumble. It is shared by every dreamer in the space who fought it in this fight,
-   * standing or fallen, and every standing dreamer within the share radius. They split its bounty,
-   * and each earns the practice and its count toward their quests in full, but a fallen one counts
-   * nothing toward a quest held without falling. Each of them rolls for drops of their own, by the
+   * slot to refill after the kind's respawn time, counted from the fall. A boss's move under way ends
+   * unstruck, its minions crumble, and it says its `lines.drivenOff`. It is shared by every dreamer
+   * in the space who fought it in this fight, standing or fallen, and every standing dreamer within
+   * the share radius. They split its bounty, and each earns the practice and its count toward their
+   * quests in full, but a fallen one counts nothing toward a quest held without falling. Each of them rolls for drops of their own, by the
    * nightmare's tier and rank, and finds its kind's trophy while a quest of theirs collects it. All
    * their drops scatter fanned round where it stood.
    */
@@ -3496,8 +3624,9 @@ export class SpaceActor {
     monster.phase = { at: 'rest' };
     this.freeSpawnSlot(monster);
     if (monster.boss !== undefined) {
-      monster.boss.wail = undefined;
+      monster.boss.cast = undefined;
       this.dismissMinions(monster);
+      this.bossSays(monster, monster.boss.moves.lines.drivenOff);
     }
     const sharers = [...this.players.values()].filter(
       (slot) => monster.fought.has(slot.character.id) || (!isFallen(slot) && distance(slot.character.position, monster.position) <= COMBAT.shareRadius),
@@ -3969,7 +4098,7 @@ export class SpaceActor {
   }
 
   /** The one sink of quest progress: moves each objective of each quest the dreamer holds to what `next` makes of it, within its goal. */
-  private advanceQuests(slot: PlayerSlot, next: (objective: QuestObjective, progress: number, held: Quest) => number): void {
+  private advanceQuests(slot: PlayerSlot, next: (objective: QuestObjective, progress: number, held: QuestTerms) => number): void {
     const quests = advancedQuests(slot.character.quests, next);
     if (quests !== slot.character.quests) this.updateQuests(slot, quests);
   }
@@ -3981,10 +4110,10 @@ export class SpaceActor {
   }
 
   /**
-   * On a later board day than the space has reached, the board offers that day's bounties, and every
+   * On a later board day than the space has reached, that day's bounties are offered, and every
    * dreamer in the space is told them. Every bounty of another day goes from their log, held or
-   * turned in, and they are told how many they held ran out. An offer of a bounty the board no longer
-   * offers ends untaken. A day already reached changes nothing.
+   * turned in, and they are told how many they held ran out. An offer of a bounty offered nowhere any
+   * longer ends untaken. A day already reached changes nothing.
    */
   private reachBoardDay(day: number): void {
     if (this.bountyDay !== undefined && day <= this.bountyDay) return;
@@ -4157,7 +4286,6 @@ export class SpaceActor {
     return player === undefined || service === undefined ? undefined : { player, service };
   }
 
-  /** The carrier by its id, as the quest rules see it: a bounty board gives and takes every bounty. */
   private questCarrier(carrierId: string): QuestCarrier {
     return { id: carrierId, service: this.carrier(carrierId)?.service };
   }
@@ -4165,22 +4293,24 @@ export class SpaceActor {
   /**
    * The carrier that gives a quest hands it to a dreamer standing at it who may take it on
    * (`mayAccept`): a trial to one with no role who holds no other trial, a gate's quest to one whose
-   * teaching waits on it. A bounty board hands on one of the day's bounties, stored by what it is
-   * (`mayTakeBounty`). Nothing is granted on taking a quest on. Asking counts as a visit to the
-   * carrier, whatever the answer.
+   * teaching waits on it. A carrier that offers one of the day's bounties (`bountiesOfferedAt`) hands
+   * it on, stored by what it is (`mayTakeBounty`). Nothing is granted on taking a quest on. Asking
+   * counts as a visit to the carrier, whatever the answer.
    */
   handleAcceptQuest(carrierId: string, questId: string, entityId: string): void {
     const player = this.carrierNear(carrierId, entityId);
     if (player === undefined) return;
     this.visit(player, carrierId);
     const carrier = this.questCarrier(carrierId);
-    const { quests, lucidity } = player.character;
+    const { quests, lucidity, people } = player.character;
     if (isQuestId(questId)) {
-      if (questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, quests, lucidity)) this.updateQuests(player, withAccepted(quests, questId));
+      if (questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, quests, { ...lucidity, people })) {
+        this.updateQuests(player, withAccepted(quests, questId));
+      }
       return;
     }
-    const bounty = offeredBounty(this.bounties, questId);
-    if (bounty !== undefined && questCarriedBy(bountyQuest(bounty).giver, carrier) && mayTakeBounty(bounty, quests)) {
+    const bounty = bountiesOfferedAt(carrier, this.bounties).find((offered) => bountyIdOf(offered) === questId);
+    if (bounty !== undefined && mayTakeBounty(bounty, quests)) {
       this.updateQuests(player, withAcceptedBounty(quests, bounty));
     }
   }
@@ -4201,7 +4331,7 @@ export class SpaceActor {
     if (!isQuestId(questId) && !isBountyId(questId)) return;
     const { quests, lucidity } = player.character;
     const held = turnInFor(questId, quests, lucidity);
-    if (held === undefined || !questCarriedBy(heldQuest(held).turnIn, this.questCarrier(carrierId))) return;
+    if (held === undefined || !turnedInAt(held, this.questCarrier(carrierId))) return;
     const reward = heldQuest(held).reward;
     const { role, teaches, trialItem, paysInventory } = turnInGrant(held);
     const trialGift = trialItem === undefined ? undefined : commonInstance(trialItem);
@@ -4237,7 +4367,7 @@ export class SpaceActor {
   }
 
   /**
-   * Shares a quest the dreamer holds, any but a trial and a bounty only while the board offers it
+   * Shares a quest the dreamer holds, any but a trial and a bounty only while it is offered somewhere
    * today (`mayShare`), with every other standing dreamer of the space within a said line's reach.
    * Each who cannot take it on is answered for at once. Each who can is offered it for
    * `QUEST_OFFER_SECONDS`, in place of any offer they held, but one still waiting on this sharer's
@@ -4257,7 +4387,10 @@ export class SpaceActor {
     );
     const answered = near
       .filter(({ questOffer }) => !(questOffer?.questId === held.questId && questOffer.fromId === entityId))
-      .map((recipient) => ({ recipient, refused: shareOutcomeFor(held.questId, bounty, recipient.character.quests, recipient.character.lucidity) }));
+      .map((recipient) => {
+        const { quests, lucidity, people } = recipient.character;
+        return { recipient, refused: shareOutcomeFor(held.questId, bounty, quests, { ...lucidity, people }) };
+      });
     const offered = answered.filter(({ refused }) => refused === undefined).length;
     if (near.length === 0 || offered > 0) sharer.outbox.sendEncoded({ tag: 'questShared', payload: { reached: offered } }, this.logger);
     const endsAt = this.now() + QUEST_OFFER_SECONDS * 1000;
@@ -4278,7 +4411,7 @@ export class SpaceActor {
 
   /**
    * Settles the quest offer the dreamer holds under `offerId`, and no other. Taken, the quest goes
-   * into their log as the share's rules still allow, a bounty only while the board offers it today;
+   * into their log as the share's rules still allow, a bounty only while it is offered somewhere today;
    * otherwise the offer ends as those rules say. Let pass, or answered past its time, it ends
    * untaken. An answer to an offer already ended or replaced changes nothing.
    */
@@ -4292,8 +4425,8 @@ export class SpaceActor {
     }
     const { questId } = offer;
     const bounty = offeredBounty(this.bounties, questId);
-    const { quests, lucidity } = receiver.character;
-    const refused = shareOutcomeFor(questId, bounty, quests, lucidity);
+    const { quests, lucidity, people } = receiver.character;
+    const refused = shareOutcomeFor(questId, bounty, quests, { ...lucidity, people });
     if (refused === undefined && isQuestId(questId)) this.updateQuests(receiver, withAccepted(quests, questId));
     if (refused === undefined && bounty !== undefined) this.updateQuests(receiver, withAcceptedBounty(quests, bounty));
     this.endOffer(receiver, refused ?? 'took');
@@ -4471,6 +4604,7 @@ export class SpaceActor {
       gait: DEFAULT_GAIT,
       condition: 'hale',
       ...(npc.definition.service === undefined ? {} : { service: npc.definition.service }),
+      ...(npc.definition.outfit === undefined ? {} : { outfit: npc.definition.outfit }),
     };
   }
 

@@ -21,6 +21,7 @@ import {
   spawnArea,
 } from '@somnio/core';
 import type { Point, Rect } from '@somnio/core';
+import type { Outfit } from '@somnio/protocol';
 import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
 import { NAME_PLAQUE, OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification, renderNamePlaque } from '@/scene/overlayArt';
 import { splashSectors } from '@/splash/sectors';
@@ -374,6 +375,19 @@ describe('the splash reel', () => {
       expect(actor.outfit?.length, actor.id).toBeGreaterThan(0);
     }
     expect(new Set(dreamers.map((actor) => actor.people))).toEqual(new Set(PEOPLES));
+  });
+
+  it("stages an NPC in a people's body as its people, in what its sector has it wear, and one in a model of its own as neither", () => {
+    const outfit: Outfit = [{ slot: 'chest', wearId: 'apron' }];
+    const dressed = sectors.map((sector) =>
+      sector.name === 'EdariaFighterHall'
+        ? { ...sector, npcs: sector.npcs.map((npc) => (npc.id === 'pugnax' ? { ...npc, characterModelId: peopleBody(registry, 'sopors')!, outfit } : npc)) }
+        : sector,
+    );
+    const pugnax = (staged: StagedShot[]): StagedActor[] =>
+      staged.flatMap((shot) => shot.actors.filter((actor) => actor.id === 'npc:EdariaFighterHall/pugnax'));
+    expect(pugnax(stageReel(SPLASH_REEL, dressed, registry)).map(({ people, outfit }) => [people, outfit])).toEqual([['sopors', outfit]]);
+    expect(pugnax(reel).map(({ people, outfit }) => [people, outfit])).toEqual([[undefined, undefined]]);
   });
 
   it('moves no scripted dreamer at the walk gait', () => {

@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync, symlinkSync, truncateSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import registryJSON from '@somnio/core/data/ModelRegistry.json' with { type: 'json' };
 import { ModelRegistryError, OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, WorldError } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
@@ -172,6 +172,35 @@ describe('loadWorld', () => {
     expect(ruleSectorIssues(sectorsOf(starter, inn, ...lands, ...halls, graveyard, square, makeSector('WestMeadow')))).toEqual([
       'the mystic-trial quest names a place at (6.72, 24.88) outside sector WestMeadow',
     ]);
+  });
+
+  it('names a quest that a quest needs, alone or among several, and that does not exist', async () => {
+    vi.resetModules();
+    vi.doMock('../../core/data/quests.json', async (importOriginal) => {
+      const committed = (await importOriginal<{ default: Record<string, object> }>()).default;
+      const asked = {
+        giver: 'npc:EdariaShop/mercus',
+        turnIn: 'npc:EdariaShop/mercus',
+        objectives: [{ kind: 'driveOff', count: 1, labelKey: 'Drive off a nightmare.' }],
+      };
+      return {
+        default: {
+          ...committed,
+          'needs-one': { ...asked, labelKey: 'One', needs: { quest: 'lost-quest' } },
+          'needs-several': { ...asked, labelKey: 'Several', needs: { quests: ['restless-graves', 'missing-quest'] } },
+        },
+      };
+    });
+    try {
+      const fresh = await import('../src/sectors/sectorCache.ts');
+      expect(fresh.ruleSectorIssues(fresh.loadSectorCache(DEV_SECTORS_DIRECTORY))).toEqual([
+        'the needs-one quest needs quest lost-quest, which does not exist',
+        'the needs-several quest needs quest missing-quest, which does not exist',
+      ]);
+    } finally {
+      vi.doUnmock('../../core/data/quests.json');
+      vi.resetModules();
+    }
   });
 
   it('carries the starter spawn in the coordinates of its space', () => {

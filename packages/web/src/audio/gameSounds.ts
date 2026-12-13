@@ -3,20 +3,14 @@
  * what their hands hold, and what each nightmare's body and blow sound like, played at the body it
  * sounds at.
  */
-import { hitClassOf, isBaseItemId } from '@somnio/core';
-import type { AbilityId, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
-import type { TelegraphKind } from '@somnio/protocol';
+import { hitClassOf, isBaseItemId, isBossKindId } from '@somnio/core';
+import type { AbilityId, BossKindId, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SceneSoundSink, SoundSubject } from '@/scene/worldScene';
 import type { SoundEngine, VoiceHandle } from './soundEngine';
 
 /** The cast each channeled ability sounds while it channels. */
 const CHANNEL_CASTS: Partial<Record<AbilityId, CueId>> = { 'deep-mend': 'ability-deep-mend-cast' };
-
-/** Each telegraph's cast as its circle fills, and its strike. */
-const TELEGRAPH_CUES: Record<TelegraphKind, { cast: CueId; strike: CueId }> = {
-  wail: { cast: 'necromancer-wail-cast', strike: 'necromancer-wail' },
-};
 
 export class GameSounds implements SceneSoundSink {
   readonly footsteps: FootstepSounds;
@@ -82,13 +76,13 @@ export class GameSounds implements SceneSoundSink {
       case 'boltImpact':
         return ['ability-dream-bolt-impact'];
       case 'telegraph':
-        return [TELEGRAPH_CUES[event.telegraph].cast];
+        return this.bossCue(event.entityId, (boss) => `boss-${boss}-${event.telegraph}-cast`);
       case 'strike':
-        return [TELEGRAPH_CUES[event.telegraph].strike];
+        return this.bossCue(event.entityId, (boss) => `boss-${boss}-${event.telegraph}`);
       case 'notice':
         return this.cry(event.entityId, 'aggro');
       case 'call':
-        return ['necromancer-call'];
+        return this.bossCue(event.entityId, (boss) => `boss-${boss}-call`);
       case 'crumble':
         return this.cry(event.entityId, 'death');
       case 'fall':
@@ -129,6 +123,12 @@ export class GameSounds implements SceneSoundSink {
     }
     const blow = attacker?.monsterKind === undefined ? undefined : this.registry.monsters[attacker.monsterKind]?.blow;
     return blow === undefined ? [] : [`body-hurt-${blow}`];
+  }
+
+  /** A boss's own cue, by the boss's kind; none for a body that is no boss this build knows. */
+  private bossCue(entityId: string, cue: (boss: BossKindId) => CueId): CueId[] {
+    const monsterKind = this.subjectOf(entityId)?.monsterKind;
+    return monsterKind !== undefined && isBossKindId(monsterKind) ? [cue(monsterKind)] : [];
   }
 
   private cry(entityId: string, cry: 'aggro' | 'death'): CueId[] {

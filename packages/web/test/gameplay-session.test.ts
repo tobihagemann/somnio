@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConnectionController,
   FINGER_HOLD_MS,
@@ -44,6 +44,13 @@ import {
 import type { CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Blocker, Posture, RaisingState, SomnioMessage } from '@somnio/protocol';
+import type * as Lands from '../../core/src/lands.ts';
+
+/** A land of the year that Memor keeps, which the committed land table does not hold yet. */
+vi.mock('../../core/src/lands.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof Lands>()),
+  keeperOf: (sector: string) => (sector === 'Barrow' ? 'npc:Graveyard/memor' : undefined),
+}));
 
 /**
  * The gameplay half of the client.
@@ -2455,7 +2462,7 @@ describe('a quest shared with the player', () => {
     expect(rig.session.questOffer()).toBeUndefined();
   });
 
-  it("lets the offer go at a new space, at a fall, and at a quests frame whose board no longer offers its bounty, which keeps a quest's", () => {
+  it("lets the offer go at a new space, at a fall, and at a quests frame that offers its bounty nowhere, which keeps a quest's", () => {
     const door = joined();
     door.controller.dispatch(offered('restless-graves'));
     door.controller.dispatch(enterSpaceFrame('Hall'));
@@ -2797,6 +2804,24 @@ describe('the bounty board', () => {
     rig.controller.dispatch(quests([{ questId, progress: [2], definition: bounty }]));
     expect(marked()).toBe('turnIn');
     expect(rig.controller.chatHistory).toEqual([{ kind: 'bountyDone' }]);
+  });
+
+  it("says a bounty done is to be turned in to its land's keeper, by name, or at the board while its land has none", () => {
+    const meadow = { day: 3, land: 'Meadow', monsterKind: 'ghost', objective: 'driveOff', count: 2, reward: { coins: 24 } } as const;
+    const barrow = { ...meadow, land: 'Barrow' };
+    const rig = makeRig();
+    const holding = (progress: number): SomnioMessage => ({
+      tag: 'quests',
+      payload: {
+        active: [meadow, barrow].map((bounty) => ({ questId: bountyIdOf(bounty), progress: [progress], definition: bounty })),
+        done: [],
+        bounties: [meadow, barrow],
+      },
+    });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(holding(0));
+    rig.controller.dispatch(holding(2));
+    expect(rig.controller.chatHistory).toEqual([{ kind: 'bountyDone' }, { kind: 'bountyDone', turnIn: 'Memor' }]);
   });
 
   it('is not used once a new press lands on the way', () => {

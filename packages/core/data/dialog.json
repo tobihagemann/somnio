@@ -186,5 +186,17 @@
   "The Necromancer is gone, for now. The names here sleep easier, $name.": {
     "en": "The Necromancer is gone, for now. The names here sleep easier, $name.",
     "de": "Der Nekromant ist fort, fürs Erste. Die Namen hier schlafen ruhiger, $name."
+  },
+  "Who walks among my dead? Stay, then. The graves have room for all of you.": {
+    "en": "Who walks among my dead? Stay, then. The graves have room for all of you.",
+    "de": "Wer wandelt unter meinen Toten? Dann bleibt. In den Gräbern ist Platz für euch alle."
+  },
+  "Hear my dead wail! Let the dream forget your names!": {
+    "en": "Hear my dead wail! Let the dream forget your names!",
+    "de": "Hört meine Toten klagen! Möge der Traum eure Namen vergessen!"
+  },
+  "No grave holds me. The dream frays, and I rise again.": {
+    "en": "No grave holds me. The dream frays, and I rise again.",
+    "de": "Kein Grab hält mich. Der Traum franst aus, und ich erhebe mich wieder."
   }
 }
