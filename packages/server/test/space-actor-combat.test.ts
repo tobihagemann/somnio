@@ -882,19 +882,16 @@ describe('a target', () => {
     ]);
   });
 
-  it('drops a target that is not in the space, keeping the one they had', () => {
+  it('drops a target that is not in the space and the one they had, so the engage their client sends next swings at neither', async () => {
     const { clock, space, steps } = arena();
     const alice = vitalsOutbox(clock);
     const aliceId = attachPlayer(space, BESIDE_GHOST, 'alice', { outbox: alice.outbox, character: STRIKER, inventory: wearing(CUDGEL) }).entityId;
-    space.handleTarget(GHOST, aliceId);
+    attackGhost(space, aliceId);
     space.handleTarget('monster:99', aliceId);
-    face(space, aliceId, GHOST_AT);
     space.handleEngage(true, aliceId);
     steps(5);
-    expect(alice.sent.map(({ entityId, health }) => ({ entityId, health }))).toEqual([
-      { entityId: GHOST, health: 1 },
-      { entityId: GHOST, health: 0.62 },
-    ]);
+    expect(alice.sent.map(({ entityId, health }) => ({ entityId, health }))).toEqual([{ entityId: GHOST, health: 1 }]);
+    expect(payloads(await collectMessages(alice.outbox), 'blow').filter((blow) => blow.attackerId === aliceId)).toEqual([]);
   });
 
   /** Their own `energy` already tells them their health. */

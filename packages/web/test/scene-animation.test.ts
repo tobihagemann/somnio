@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ABILITIES, PEOPLES, bundledModelRegistry, modelForCharacter, peopleBody } from '@somnio/core';
 import type { AbilityId } from '@somnio/core';
-import { GAITS, POSES } from '@somnio/protocol';
+import { EMOTES, GAITS, POSES } from '@somnio/protocol';
 import {
   CLIP_PREFERENCES,
+  DANCE_PHRASES,
   DRAW_CLIP,
   ONE_SHOT_CLIPS,
   POSE_CLIPS,
   SEAT_SHUFFLE_CLIPS,
   SHEATHE_CLIP,
+  isGesture,
   movementPose,
   resolveClipName,
   resolveOneShotClipName,
@@ -82,6 +84,14 @@ describe('clip preference chains', () => {
     expect(resolveClipName('running', clips)).toBe('Fast_Flying');
   });
 
+  /** By name, since the stance falls back to `Idle` on a model without it. */
+  it("finds the combat stance's clip on every people's body, as the registry expects of it", () => {
+    const registry = bundledModelRegistry();
+    for (const people of PEOPLES) {
+      expect(modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips, people).toContain('Combat_Idle');
+    }
+  });
+
   it('resolves nothing when the model has no usable clip', () => {
     expect(resolveClipName('idle', ['Unrelated'])).toBeUndefined();
   });
@@ -109,11 +119,16 @@ describe('one-shot clips', () => {
     }
   });
 
-  it.each(['wave', 'cheer'] as const)("resolves the %s emote on every people's body, as the registry expects of it", (oneShot) => {
+  /** Every emote that plays once is a gesture, so one added without its clip fails here. */
+  it.each(EMOTES.filter(isGesture))("finds every clip of the %s gesture on every people's body, as the registry expects of it, and plays one", (gesture) => {
     const registry = bundledModelRegistry();
     for (const people of PEOPLES) {
-      const clips = modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips ?? [];
-      expect(resolveOneShotClipName(oneShot, clips), people).toBeDefined();
+      const expected = modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips ?? [];
+      expect(
+        ONE_SHOT_CLIPS[gesture].filter((name) => !expected.includes(name)),
+        people,
+      ).toEqual([]);
+      expect(resolveOneShotClipName(gesture, expected), people).toBeDefined();
     }
   });
 
@@ -147,6 +162,13 @@ describe('pose clips', () => {
         [down, idle, standUp].filter((name) => name !== undefined && !expected.includes(name)),
         people,
       ).toEqual([]);
+    }
+  });
+
+  it.each(DANCE_PHRASES)("finds the dance phrase %s on every people's body, as the registry expects of it", (clip) => {
+    const registry = bundledModelRegistry();
+    for (const people of PEOPLES) {
+      expect(modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips, people).toContain(clip);
     }
   });
 

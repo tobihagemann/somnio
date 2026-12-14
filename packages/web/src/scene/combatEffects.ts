@@ -801,8 +801,10 @@ export class CombatEffects {
    * One swing or strike. A Cleave's blows land as its sweep passes each body. Any other blow plays
    * the attacker's swing and lands when the clip's blade or fist does, and a dreamer's also draws its
    * arc. With no clip to time it by, it lands at once. One that misses shows `word` over the target.
-   * Whether a hit flinches is decided as the blow comes: a body held in a pose then plays none, since
-   * the way up out of it, which has begun by the time the blow lands, answers it.
+   * A hit flinches only a body standing both as the blow comes and as it lands. One held in a pose as
+   * it comes plays none, since the way up out of it, which has begun by the time the blow lands,
+   * answers it. One that took a pose since plays none either, since the flinch would cut the pose the
+   * server holds.
    */
   blow(attackerId: string, targetId: string, hit: boolean, word: MissWordKind): void {
     if (this.stalled(this.host.now())) return;
@@ -1469,7 +1471,7 @@ export class CombatEffects {
     }
     sound('hit');
     this.showSparks(target.node.position, heading, landing.sparkScale);
-    this.hitBody(targetId, heading, landing, [attackerId, targetId], namesPlayer, flinches);
+    this.hitBody(targetId, heading, landing, [attackerId, targetId], namesPlayer, flinches && target.posture?.pose === undefined);
   }
 
   /** A blow a brace or a ward takes in the body's place: it sparks off them, and only the striker pauses. */

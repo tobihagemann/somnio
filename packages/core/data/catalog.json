@@ -771,6 +771,82 @@
     "en": "Wolf's Fang",
     "de": "Wolfszahn"
   },
+  "at the Boar": {
+    "en": "at the Boar",
+    "de": "auf den Keiler"
+  },
+  "at the Bogey": {
+    "en": "at the Bogey",
+    "de": "auf den Waldschrat"
+  },
+  "at the Ghost": {
+    "en": "at the Ghost",
+    "de": "auf das Gespenst"
+  },
+  "at the Necromancer": {
+    "en": "at the Necromancer",
+    "de": "auf den Nekromanten"
+  },
+  "at the Shielded Boar": {
+    "en": "at the Shielded Boar",
+    "de": "auf den Schildbewehrten Keiler"
+  },
+  "at the Shielded Bogey": {
+    "en": "at the Shielded Bogey",
+    "de": "auf den Schildbewehrten Waldschrat"
+  },
+  "at the Shielded Ghost": {
+    "en": "at the Shielded Ghost",
+    "de": "auf das Schildbewehrte Gespenst"
+  },
+  "at the Shielded Skeleton": {
+    "en": "at the Shielded Skeleton",
+    "de": "auf das Schildbewehrte Skelett"
+  },
+  "at the Shielded Skeleton Warrior": {
+    "en": "at the Shielded Skeleton Warrior",
+    "de": "auf den Schildbewehrten Skelettkrieger"
+  },
+  "at the Shielded Wolf": {
+    "en": "at the Shielded Wolf",
+    "de": "auf den Schildbewehrten Wolf"
+  },
+  "at the Skeleton": {
+    "en": "at the Skeleton",
+    "de": "auf das Skelett"
+  },
+  "at the Skeleton Warrior": {
+    "en": "at the Skeleton Warrior",
+    "de": "auf den Skelettkrieger"
+  },
+  "at the Stony Boar": {
+    "en": "at the Stony Boar",
+    "de": "auf den Steinernen Keiler"
+  },
+  "at the Stony Bogey": {
+    "en": "at the Stony Bogey",
+    "de": "auf den Steinernen Waldschrat"
+  },
+  "at the Stony Ghost": {
+    "en": "at the Stony Ghost",
+    "de": "auf das Steinerne Gespenst"
+  },
+  "at the Stony Skeleton": {
+    "en": "at the Stony Skeleton",
+    "de": "auf das Steinerne Skelett"
+  },
+  "at the Stony Skeleton Warrior": {
+    "en": "at the Stony Skeleton Warrior",
+    "de": "auf den Steinernen Skelettkrieger"
+  },
+  "at the Stony Wolf": {
+    "en": "at the Stony Wolf",
+    "de": "auf den Steinernen Wolf"
+  },
+  "at the Wolf": {
+    "en": "at the Wolf",
+    "de": "auf den Wolf"
+  },
   "the Boar": {
     "en": "the Boar",
     "de": "dem Keiler"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES, FALLEN_BODY_BEHIND, OUTDOOR_SPACE_ID, SEAT_TOLERANCE, SOMNIO_CONSTANTS, leapEnd, monsterKind, placedSeats } from '@somnio/core';
-import type { PlacedSeat, Point } from '@somnio/core';
+import type { Character, PlacedSeat, Point } from '@somnio/core';
 import type { Posture, SomnioMessage } from '@somnio/protocol';
 import { STARTER_SECTOR } from '@somnio/data';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
@@ -20,6 +20,7 @@ import {
   face,
   lucidity,
   payloads,
+  runSwings,
   wearing,
   wounded,
 } from './support/combat.ts';
@@ -132,13 +133,29 @@ describe('a posture', () => {
     face(space, alice.entityId, GHOST_AT);
     engage(space, GHOST, alice.entityId);
     steps(10);
-    expect(posturesOf(sent, alice.entityId)).toEqual([{ sheathed: true }, { pose: 'sitting', facing: 0, sheathed: true }, { sheathed: true }]);
+    expect(posturesOf(sent, alice.entityId)).toEqual([
+      { sheathed: true },
+      { pose: 'sitting', facing: 0, sheathed: true },
+      { sheathed: true },
+      { sheathed: true, attacking: true },
+    ]);
     space.handleMove({ x: BESIDE_GHOST.x, z: BESIDE_GHOST.z, facing: 180, gait: 'run', placementRevision: 0 }, alice.entityId);
     const before = sent.length;
     steps(1);
     const after = sent.slice(before);
     expect(after.findIndex((message) => message.tag === 'posture')).toBeLessThan(after.findIndex((message) => message.tag === 'blow'));
-    expect(posturesOf(after, alice.entityId)).toEqual([{}]);
+    expect(posturesOf(after, alice.entityId)).toEqual([{ attacking: true }]);
+  });
+
+  it('holds through an engage that asks for slot 1 already on', () => {
+    const { space } = arena();
+    const { outbox, sent } = recordingOutbox();
+    const alice = attachPlayer(space, { x: 10, z: 15 }, 'alice', { outbox, character: STRIKER, inventory: wearing(CUDGEL) });
+    face(space, alice.entityId, GHOST_AT);
+    engage(space, GHOST, alice.entityId);
+    space.handleEmote('sit', alice.entityId);
+    space.handleEngage(true, alice.entityId);
+    expect(posturesOf(sent, alice.entityId)).toEqual([{ pose: 'sitting', facing: expect.any(Number) }]);
   });
 
   it('ends with the hands drawn as a swing is made, before its blow', () => {
@@ -146,14 +163,14 @@ describe('a posture', () => {
     const { outbox, sent } = recordingOutbox();
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { outbox, character: STRIKER, inventory: wearing(CUDGEL) });
     face(space, alice.entityId, GHOST_AT);
-    engage(space, GHOST, alice.entityId);
     space.handleSheathe(alice.entityId);
+    engage(space, GHOST, alice.entityId);
     space.handleEmote('sit', alice.entityId);
     const before = sent.length;
     steps(1);
     const tags = sent.slice(before).map((message) => message.tag);
     expect(tags.indexOf('posture')).toBeLessThan(tags.indexOf('blow'));
-    expect(posturesOf(sent, alice.entityId, before)).toEqual([{}]);
+    expect(posturesOf(sent, alice.entityId, before)).toEqual([{}, { attacking: true }]);
   });
 
   it('ends with the hands drawn as an ability is used, before its frame, standing a seated dreamer up onto their exit', () => {
@@ -287,6 +304,35 @@ describe('a posture', () => {
     expect(posturesOf(sent, alice.entityId)).toEqual([{ sheathed: true }, { pose: 'lying', sheathed: true }, { pose: 'lying' }]);
   });
 
+  it('puts nothing away while slot 1 is on as Attack, though it draws sheathed hands', () => {
+    const { space } = arena();
+    const { outbox, sent } = recordingOutbox();
+    // Beyond a Ghost's notice, so no swing draws the hands while slot 1 waits.
+    const alice = attachPlayer(space, { x: 10, z: 15 }, 'alice', { outbox, character: STRIKER, inventory: wearing(CUDGEL) });
+    engage(space, GHOST, alice.entityId);
+    space.handleSheathe(alice.entityId);
+    expect(posturesOf(sent, alice.entityId)).toEqual([]);
+    space.handleEngage(false, alice.entityId);
+    space.handleSheathe(alice.entityId);
+    engage(space, GHOST, alice.entityId);
+    space.handleSheathe(alice.entityId);
+    expect(posturesOf(sent, alice.entityId)).toEqual([{ sheathed: true }, {}]);
+  });
+
+  it("puts a Healer's hands away while slot 1 mends a dreamer", () => {
+    const { space } = arena({}, { ghost: false });
+    const { outbox, sent } = recordingOutbox();
+    const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', {
+      outbox,
+      character: { lucidity: lucidity('healer', { touch: 2 }) },
+      inventory: wearing(MOONSTONE),
+    });
+    const bob = attachPlayer(space, { x: 5, z: 5.7 }, 'bob', { character: wounded(50) });
+    engage(space, bob.entityId, healer.entityId);
+    space.handleSheathe(healer.entityId);
+    expect(posturesOf(sent, healer.entityId)).toEqual([{ sheathed: true }]);
+  });
+
   it('carries sheathed hands through a door into the next space, and nothing of the pose', () => {
     const world = makeWorld([makeSector('Field')]);
     const outdoors = makeClockedSpace(world, OUTDOOR_SPACE_ID).space;
@@ -312,6 +358,135 @@ describe('a posture', () => {
     const shown = entities(viewer.sent);
     expect(shown.find((entity) => entity.id === alice.entityId)?.posture).toEqual({ pose: 'sitting', facing: 0 });
     expect(shown.find((entity) => entity.id === bob.entityId)).not.toHaveProperty('posture');
+  });
+});
+
+describe('the stance squared up to strike', () => {
+  /** The steps of 50 ms in the 250 ms the step holds a change of a dreamer's stance back after the last it sent. */
+  const STANCE_STEPS = 5;
+
+  /** Alice, a Fighter holding a cudgel at `at` and turned to the Ghost, and a viewer who sees her, both beyond its notice. */
+  function squaringUp(at: Point = { x: 10, z: 15 }, character: Partial<Character> = STRIKER) {
+    const world = arena();
+    const viewer = recordingOutbox();
+    const alice = attachPlayer(world.space, at, 'alice', { character, inventory: wearing(CUDGEL) });
+    const { entityId: viewerId } = attachPlayer(world.space, { x: 15, z: 15 }, 'viewer', { outbox: viewer.outbox });
+    face(world.space, alice.entityId, GHOST_AT);
+    return { ...world, aliceId: alice.entityId, viewerId, viewer: viewer.sent };
+  }
+
+  function bodyOf(sent: readonly SomnioMessage[], entityId: string) {
+    return entities(sent).find((entity) => entity.id === entityId);
+  }
+
+  it('goes to everyone who sees a dreamer engaging a nightmare at the next step, in one frame for a burst of requests', () => {
+    const { space, steps, aliceId, viewerId, viewer } = squaringUp();
+    engage(space, GHOST, aliceId);
+    space.handleEngage(false, aliceId);
+    space.handleTarget(viewerId, aliceId);
+    engage(space, GHOST, aliceId);
+    expect(posturesOf(viewer, aliceId)).toEqual([]);
+    steps(1);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }]);
+    steps(5);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }]);
+  });
+
+  it('holds a change back for 250 ms after the last it sent, then sends the stance as it stands', () => {
+    const { space, steps, aliceId, viewer } = squaringUp();
+    engage(space, GHOST, aliceId);
+    steps(1);
+    space.handleEngage(false, aliceId);
+    steps(1);
+    engage(space, GHOST, aliceId);
+    steps(1);
+    space.handleEngage(false, aliceId);
+    steps(STANCE_STEPS - 3);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }]);
+    steps(1);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }, {}]);
+  });
+
+  it('sends nothing for a change held back that settles back within the 250 ms', () => {
+    const { space, steps, aliceId, viewer } = squaringUp();
+    engage(space, GHOST, aliceId);
+    steps(1);
+    space.handleEngage(false, aliceId);
+    steps(1);
+    engage(space, GHOST, aliceId);
+    steps(STANCE_STEPS * 2);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }]);
+  });
+
+  it.each([
+    ['retargeting to a dreamer', ({ space, aliceId, viewerId }) => space.handleTarget(viewerId, aliceId), {}],
+    ['switching slot 1 off', ({ space, aliceId }) => space.handleEngage(false, aliceId), {}],
+    ['taking a pose', ({ space, aliceId }) => space.handleEmote('sit', aliceId), { pose: 'sitting', facing: expect.any(Number) }],
+  ] as [string, (stance: ReturnType<typeof squaringUp>) => void, Posture][])('goes on %s, in one frame', (_label, act, posture) => {
+    const stance = squaringUp();
+    engage(stance.space, GHOST, stance.aliceId);
+    stance.steps(STANCE_STEPS);
+    const from = stance.viewer.length;
+    act(stance);
+    stance.steps(1);
+    expect(posturesOf(stance.viewer, stance.aliceId, from)).toEqual([posture]);
+  });
+
+  it('goes once 250 ms have passed after a fall in the step that sent it', () => {
+    const { space, steps, aliceId, viewer } = squaringUp(BESIDE_GHOST, { ...STRIKER, ...wounded(9) });
+    engage(space, GHOST, aliceId);
+    steps(1);
+    expect(space.isFallen(aliceId)).toBe(true);
+    steps(STANCE_STEPS - 1);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }]);
+    steps(1);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }, {}]);
+  });
+
+  it('goes in the step the nightmare is driven off', () => {
+    const { space, clock, aliceId, viewer } = squaringUp(BESIDE_GHOST);
+    engage(space, GHOST, aliceId);
+    runSwings({ space, clock }, 2);
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }]);
+    runSwings({ space, clock }, 1);
+    expect(payloads(viewer, 'condition')).toContainEqual({ entityId: GHOST, condition: 'fallen' });
+    expect(posturesOf(viewer, aliceId)).toEqual([{ attacking: true }, {}]);
+  });
+
+  it('never comes to a Healer mending a dreamer', () => {
+    const { space, steps } = arena({}, { ghost: false });
+    const { outbox, sent } = recordingOutbox();
+    const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', { character: { lucidity: lucidity('healer', { touch: 2 }) }, inventory: wearing(MOONSTONE) });
+    const bob = attachPlayer(space, { x: 5, z: 5.7 }, 'bob', { outbox, character: wounded(50) });
+    engage(space, bob.entityId, healer.entityId);
+    steps(5);
+    expect(payloads(sent, 'mend')).not.toEqual([]);
+    expect(posturesOf(sent, healer.entityId)).toEqual([]);
+  });
+
+  it('shows a dreamer coming into view the stance last sent, which the next step brings up to date', () => {
+    const { space, steps, aliceId } = squaringUp();
+    engage(space, GHOST, aliceId);
+    const early = recordingOutbox();
+    attachPlayer(space, { x: 5, z: 18 }, 'early', { outbox: early.outbox });
+    steps(1);
+    const late = recordingOutbox();
+    attachPlayer(space, { x: 6, z: 18 }, 'late', { outbox: late.outbox });
+    expect(bodyOf(early.sent, aliceId)).not.toHaveProperty('posture');
+    expect(posturesOf(early.sent, aliceId)).toEqual([{ attacking: true }]);
+    expect(bodyOf(late.sent, aliceId)?.posture).toEqual({ attacking: true });
+  });
+
+  it('sends nothing for slot 1 on and off within a step, leaving a dreamer who came into view between them seeing her stand', () => {
+    const { space, steps, aliceId, viewer } = squaringUp();
+    engage(space, GHOST, aliceId);
+    const joiner = recordingOutbox();
+    attachPlayer(space, { x: 5, z: 18 }, 'joiner', { outbox: joiner.outbox });
+    space.handleEngage(false, aliceId);
+    steps(1);
+    expect(bodyOf(joiner.sent, aliceId)).not.toHaveProperty('posture');
+    expect(posturesOf(joiner.sent, aliceId)).toEqual([]);
+    expect(posturesOf(viewer, aliceId)).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ABILITIES, boltFlightSeconds, bundledSoundRegistry, effectSeconds, headingFromVector, headingRadians } from '@somnio/core';
+import { ABILITIES, boltFlightSeconds, bundledSoundRegistry, effectSeconds, hashString, headingFromVector, headingRadians } from '@somnio/core';
 import type { CueId } from '@somnio/core';
 import type { Heading, ModelRegistry, People, Point, TelegraphArea } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
@@ -32,12 +32,13 @@ import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/loot
 import { offsetDirection } from '@/scene/cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
-import { POSE_CLIPS } from '@/scene/animation';
+import { DANCE_PHRASES, POSE_CLIPS } from '@/scene/animation';
+import { phraseBag } from '@/scene/dancePhrases';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
-import { programVariants, recordingCompiler } from './helpers/programVariants';
+import { programVariants, recordingCompiler, sceneLightCount } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import type * as MonsterKinds from '../../core/src/monsterKinds.ts';
 
@@ -488,6 +489,35 @@ describe('a blow', () => {
     scene.showBlow('self', 'monster:1', true);
     run(scene, 1);
     expect(flinches()).toBe(before + 1);
+  });
+});
+
+describe('a blow on a body that takes a pose before it lands', () => {
+  const POSED = [
+    ...['Sit_Floor_Down', 'Sit_Floor_Idle', 'Sit_Floor_StandUp'].map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, [])),
+    ...DANCE_PHRASES.map((name) => new THREE.AnimationClip(name, 4, [])),
+  ];
+
+  it.each([
+    { label: 'sits down', posture: { pose: 'sitting', facing: 0 }, clip: 'Sit_Floor_Down' },
+    { label: 'starts dancing', posture: { pose: 'dancing' }, clip: phraseBag(hashString('peer'))() },
+  ] as const)('plays no flinch on a body standing as the blow came that $label before it lands, so its pose holds', ({ posture, clip }) => {
+    const { scene, models } = combatScene({ clips: [...CLIPS, ...POSED] });
+    place(scene, 'monster:1', { x: 10, z: 10 });
+    place(scene, 'peer', { x: 10, z: 10.8 });
+    scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+
+    scene.showBlow('monster:1', 'peer', true);
+    run(scene, BLADE_LANDS / 2);
+    scene.updatePosture('peer', posture);
+    run(scene, BLADE_LANDS / 2 + 0.1);
+
+    expect(visible(sparks(scene))).toHaveLength(1);
+    expect(flinched(play, models[1]!)).toBe(false);
+    const started = (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === models[1]).map((action) => action.getClip().name);
+    expect(started).toEqual([clip]);
+    expect(scene.drawnPosed('peer')).toBe(true);
   });
 });
 
@@ -3801,14 +3831,13 @@ describe('the pools and the programs', () => {
     const scene = fight();
     const loot = scene.scene.getObjectByName(LOOT_MARKERS_NAME)!;
     const { compileAsync, uncompiled } = recordingCompiler();
-    const lights = (): number => scene.scene.children.filter((child) => (child as THREE.Light).isLight).length;
-    const before = lights();
+    const before = sceneLightCount(scene.scene);
     await scene.prewarm({ compileAsync });
     expect(compileAsync).toHaveBeenCalledWith(loot, scene.camera, scene.scene);
 
     for (const rarity of RARITIES) scene.showLoot({ lootId: `loot-${rarity}`, x: 12, z: 10, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity } });
     expect(uncompiled(loot)).toEqual([]);
-    expect(lights()).toBe(before);
+    expect(sceneLightCount(scene.scene)).toBe(before);
   });
 
   it("compiles the programs a nightmare's body and a drop or a trophy, its name and light with it, fade with in the prewarm, once the models are cached", async () => {
@@ -3848,8 +3877,7 @@ describe('the pools and the programs', () => {
   it("compiles the program an elite's aura draws in the prewarm, and adds no light", async () => {
     const { scene } = combatScene();
     const { compileAsync, uncompiled } = recordingCompiler();
-    const lights = (): number => scene.scene.children.filter((child) => (child as THREE.Light).isLight).length;
-    const before = lights();
+    const before = sceneLightCount(scene.scene);
     await scene.prewarm({ compileAsync });
 
     place(scene, 'monster:1', { x: 10, z: 10 }, { rank: 'elite', trait: 'stony' });
@@ -3860,14 +3888,13 @@ describe('the pools and the programs', () => {
     });
     expect(auras).toHaveLength(2);
     expect(uncompiled(...auras)).toEqual([]);
-    expect(lights()).toBe(before);
+    expect(sceneLightCount(scene.scene)).toBe(before);
   });
 
   it('compiles the program a rope draws in the prewarm, and adds no light', async () => {
     const { scene } = combatScene();
     const { compileAsync, uncompiled } = recordingCompiler();
-    const lights = (): number => scene.scene.children.filter((child) => (child as THREE.Light).isLight).length;
-    const before = lights();
+    const before = sceneLightCount(scene.scene);
     await scene.prewarm({ compileAsync });
 
     place(scene, 'self', { x: 10, z: 10 });
@@ -3880,7 +3907,7 @@ describe('the pools and the programs', () => {
     });
     expect(ropes).toHaveLength(1);
     expect(uncompiled(...ropes)).toEqual([]);
-    expect(lights()).toBe(before);
+    expect(sceneLightCount(scene.scene)).toBe(before);
   });
 
   /** A disposed material releases its program, which three deletes once no material uses it, so the next flash or brace would compile it again. */

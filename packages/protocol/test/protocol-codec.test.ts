@@ -503,7 +503,7 @@ describe('runtime validation the erased types cannot do', () => {
       /outdoorDoorIds: exceeds \d+ ids/,
     ],
     ['an unknown condition', 'condition', { entityId: 'monster:7', condition: 'dying' }, /unknown value "dying"/],
-    ['an unknown emote', 'emote', { emoteId: 'dance' }, /emoteId: unknown value "dance"/],
+    ['an unknown emote', 'emote', { emoteId: 'shrug' }, /emoteId: unknown value "shrug"/],
     ['a seat entry past the ring', 'stand', { entry: 8 }, /entry: expected a seat entry from 0 to 7, got 8/],
     ['a seat entry below 0', 'stand', { entry: -1 }, /entry: expected a seat entry from 0 to 7, got -1/],
     ['a fractional seat entry', 'stand', { entry: 1.5 }, /entry/],
@@ -526,7 +526,7 @@ describe('runtime validation the erased types cannot do', () => {
     ['a follower without a name', 'followed', { on: true }, /name: expected a string, got nothing/],
     ['a follower name past the identifier cap', 'followed', { name: 'x'.repeat(65), on: true }, /name: exceeds 64 UTF-8 bytes/],
     ['a follow notice without its on', 'followed', { name: 'Lyra' }, /on: expected a bool/],
-    ['an unknown pose', 'posture', { entityId: 'a', posture: { pose: 'kneeling' } }, /pose: unknown value "kneeling"/],
+    ['an unknown pose', 'posture', { entityId: 'a', posture: { pose: 'crouching' } }, /pose: unknown value "crouching"/],
     ['a seated pose without its seat', 'posture', { entityId: 'a', posture: { pose: 'seated' } }, /posture\.seat: expected the seat of a seated pose/],
     ['a seat on another pose', 'posture', { entityId: 'a', posture: { pose: 'lying', seat } }, /posture\.seat: expected no seat outside the seated pose/],
     ['a seat without a pose', 'entity', { ...entity, posture: { seat } }, /posture\.seat: expected no seat outside the seated pose/],
@@ -558,6 +558,13 @@ describe('runtime validation the erased types cannot do', () => {
       /posture\.turn: expected a quarter turn from 0 to 3, got 4/,
     ],
     ['hands sheathed by false', 'posture', { entityId: 'a', posture: { sheathed: false } }, /posture\.sheathed: expected true or nothing/],
+    ['an attacking stance by false', 'posture', { entityId: 'a', posture: { attacking: false } }, /posture\.attacking: expected true or nothing/],
+    [
+      'an attacking stance in a pose',
+      'posture',
+      { entityId: 'a', posture: { pose: 'kneeling', attacking: true } },
+      /posture\.attacking: expected no attacking stance in a pose/,
+    ],
     ['a posture change without its posture', 'posture', { entityId: 'a' }, /posture: expected an object/],
     ['a seat exit past the ring', 'posture', { entityId: 'a', posture: {}, exit: 8 }, /exit: expected a seat entry from 0 to 7, got 8/],
     ['a seat exit while seated', 'posture', { entityId: 'a', posture: { pose: 'seated', seat }, exit: 0 }, /exit: expected no exit while seated/],
@@ -635,7 +642,7 @@ describe('runtime validation the erased types cannot do', () => {
       /placementRevision: expected a non-negative number, got -1/,
     ],
     ['a placing without its facing', 'placed', { x: 1, z: 2, placementRevision: 1 }, /facing: expected a finite number, got nothing/],
-    ['an unknown emote emoted', 'emoted', { entityId: 'a', emoteId: 'bow' }, /emoteId: unknown value "bow"/],
+    ['an unknown emote emoted', 'emoted', { entityId: 'a', emoteId: 'shrug' }, /emoteId: unknown value "shrug"/],
     ['an emote line without its name', 'emoted', { entityId: 'a', emoteId: 'wave', line: {} }, /line\.name: expected a string, got nothing/],
     [
       'an emote target of an unknown kind',
@@ -1000,6 +1007,28 @@ describe('round trips', () => {
     expect(decoded).toEqual({ tag: 'posture', payload: { entityId: 'a', posture: {} } });
   });
 
+  /** A dreamer coming into view of an attacker learns the stance from the `entity` frame alone. */
+  it('entity round-trips an attacking dreamer', () => {
+    const message: SomnioMessage = {
+      tag: 'entity',
+      payload: {
+        id: 'a',
+        kind: 'player',
+        people: 'vigils',
+        name: 'Aurel',
+        radius: 0.3,
+        x: 0,
+        z: 0,
+        facing: 0,
+        gait: 'walk',
+        condition: 'hale',
+        outfit: [],
+        posture: { attacking: true },
+      },
+    };
+    expect(roundTrip(message)).toEqual(message);
+  });
+
   /** A verb with nothing to say still has to carry an object, and whatever a client puts in it is dropped. */
   it.each(['wake', 'revokeOtherSessions'] as const)('%s decodes to an empty payload', (tag) => {
     expect(decodeSomnioMessage(frame(tag, { extra: 1 }))).toEqual({ tag, payload: {} });
@@ -1138,7 +1167,7 @@ describe('string literal sets', () => {
   });
 
   it('pins Emote', () => {
-    expect(EMOTES).toEqual(['wave', 'cheer', 'sit', 'lie', 'pushups', 'situps']);
+    expect(EMOTES).toEqual(['wave', 'cheer', 'bow', 'salute', 'point', 'laugh', 'cry', 'dance', 'kneel', 'sit', 'lie', 'pushups', 'situps']);
   });
 
   it('pins ForcedMove', () => {
@@ -1146,7 +1175,7 @@ describe('string literal sets', () => {
   });
 
   it('pins Pose', () => {
-    expect(POSES).toEqual(['sitting', 'lying', 'pushups', 'situps', 'seated']);
+    expect(POSES).toEqual(['sitting', 'lying', 'pushups', 'situps', 'seated', 'dancing', 'kneeling', 'laughing', 'crying']);
   });
 
   it('pins GroundShapeKind', () => {
@@ -1240,7 +1269,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(33);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(34);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);

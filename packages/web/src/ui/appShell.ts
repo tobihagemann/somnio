@@ -1365,7 +1365,7 @@ export class AppShell {
   private emotePlaces(): EmotePlace[] {
     const target = this.session.target === undefined ? undefined : this.controller.entities.get(this.session.target);
     const states = this.session.moveStates();
-    return emoteChoices(this.session.ownPosture, {
+    return emoteChoices(this.session.ownPosture, this.session.attacking, {
       targetName: target?.kind === 'peer' ? target.name : undefined,
       holding: this.session.holding,
       following: this.session.followsLeader,

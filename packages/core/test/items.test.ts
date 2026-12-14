@@ -4,7 +4,7 @@ import { coreCatalog, catalogViolations, lookupIn } from '../src/catalog.ts';
 import { AFFIXES } from '../src/affixes.ts';
 import { BASE_ITEMS, baseItem, isBaseItemId, itemLabelKey, newItemId, commonInstance } from '../src/items.ts';
 import { TEACHINGS, roleLabelKey } from '../src/lucidity.ts';
-import { ELITE_TRAITS, ELITE_TRAIT_IDS, MONSTER_KINDS, nightmareTargetKey } from '../src/monsterKinds.ts';
+import { ELITE_TRAITS, ELITE_TRAIT_IDS, MONSTER_KINDS, nightmarePointedAtKey, nightmareTargetKey } from '../src/monsterKinds.ts';
 import type { MonsterKindId } from '../src/monsterKinds.ts';
 import { PEOPLES, peopleLabelKey } from '../src/people.ts';
 import { BOUNTY_KINDS, BOUNTY_LABEL_KEY, isBountyKindId } from '../src/bounties.ts';
@@ -205,6 +205,25 @@ const CORE_KEYS = [
   'Wheat-Ear Pendant',
   'Wolf',
   "Wolf's Fang",
+  'at the Boar',
+  'at the Bogey',
+  'at the Ghost',
+  'at the Necromancer',
+  'at the Shielded Boar',
+  'at the Shielded Bogey',
+  'at the Shielded Ghost',
+  'at the Shielded Skeleton',
+  'at the Shielded Skeleton Warrior',
+  'at the Shielded Wolf',
+  'at the Skeleton',
+  'at the Skeleton Warrior',
+  'at the Stony Boar',
+  'at the Stony Bogey',
+  'at the Stony Ghost',
+  'at the Stony Skeleton',
+  'at the Stony Skeleton Warrior',
+  'at the Stony Wolf',
+  'at the Wolf',
   'the Boar',
   'the Bogey',
   'the Ghost',
@@ -319,6 +338,8 @@ describe('core catalog', () => {
       ...Object.values(ELITE_TRAITS).flatMap((trait) => Object.values(trait.names)),
       ...Object.values(MONSTER_KINDS).map((kind) => `the ${kind.name}`),
       ...Object.values(ELITE_TRAITS).flatMap((trait) => Object.values(trait.names).map((name) => `the ${name}`)),
+      ...Object.values(MONSTER_KINDS).map((kind) => `at the ${kind.name}`),
+      ...Object.values(ELITE_TRAITS).flatMap((trait) => Object.values(trait.names).map((name) => `at the ${name}`)),
       ...Object.values(QUESTS).flatMap((quest) => [quest.labelKey, ...quest.objectives.map((objective) => objective.labelKey)]),
       BOUNTY_LABEL_KEY,
       ...Object.values(BOUNTY_KINDS).flatMap((lines) => Object.values(lines)),
@@ -377,6 +398,20 @@ describe('core catalog', () => {
       }
     }
     expect(nightmareTargetKey('Stony Ghost', undefined)).toBeUndefined();
+  });
+
+  it('names every nightmare, each elite by its trait, as what Point points at, in German in the accusative', () => {
+    for (const { name } of Object.values(MONSTER_KINDS)) {
+      for (const trait of [undefined, ...ELITE_TRAIT_IDS]) {
+        const key = nightmarePointedAtKey(name, trait);
+        expect(key === undefined ? undefined : coreCatalog.de[key], `${name} ${trait ?? ''}`).toMatch(/^auf (den|das) /);
+      }
+    }
+    expect(['Ghost', 'Boar'].map((name) => coreCatalog.de[nightmarePointedAtKey(name, 'stony')!])).toEqual([
+      'auf das Steinerne Gespenst',
+      'auf den Steinernen Keiler',
+    ]);
+    expect(nightmarePointedAtKey('Stony Ghost', undefined)).toBeUndefined();
   });
 });
 

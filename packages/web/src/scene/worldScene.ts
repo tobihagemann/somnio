@@ -25,6 +25,7 @@ import {
   fixtureCarrierId,
   groundHeightAt,
   hangsOnHand,
+  hashString,
   heading,
   headingFromVector,
   headingRadians,
@@ -101,6 +102,7 @@ import { t } from '@/i18n';
 import {
   BODY_TURN_SECONDS,
   CLIP_TRANSITION_DURATION,
+  DANCE_PHRASES,
   DRAW_CLIP,
   DRAW_CONTACT_SECONDS,
   FALL_LANDS,
@@ -130,8 +132,9 @@ import {
   resolveOneShotClipName,
   turnsOver,
   easeOutCubic,
+  isGesture,
 } from './animation';
-import type { AnimationPose, OneShot } from './animation';
+import type { AnimationPose, Gesture, OneShot } from './animation';
 import { ORTHO_RIG, applyFrustum, cameraPosition, clampedScale, frustumBounds, scaleForZoomFactor } from './cameraRig';
 import {
   CRUMBLE_SECONDS,
@@ -145,6 +148,7 @@ import {
   strikeDelay,
 } from './combatEffects';
 import type { CombatSound } from './combatEffects';
+import { phraseBag } from './dancePhrases';
 import { SUN_SHADOW, doorLightState, nightFloorHemisphere, sunState } from './dayNightSun';
 import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
 import { groundFieldKey, rasterizeGround } from './groundField';
@@ -160,6 +164,7 @@ import { defaultScatterer } from './scatterer';
 import type { Scatterer } from './scatterer';
 import { layoutBubbles, tailTip } from './bubbleLayout';
 import { EliteAuras } from './eliteAuras';
+import { ExpressionMarks } from './expressionMarks';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
 import { Ropes } from './ropes';
@@ -293,12 +298,14 @@ interface EntityRenderState {
    * toward its start where the hands asked for changed back before its contact (`turnHands`).
    */
   sheathing: THREE.AnimationAction | undefined;
-  /** A wave or a cheer under way, with what the hands hold put away first where it was drawn, and drawn again after (`gesture`). */
+  /** A gesture under way, with what the hands hold put away first where it was drawn, and drawn again after (`gesture`). */
   emoteSequence: EmoteSequence | undefined;
   /** How a dreamer's body stands, as the last frame said; `undefined` standing with drawn hands. */
   posture: Posture | undefined;
   /** The pose the body is drawn in, and how far along it; `undefined` while it is drawn standing. */
   posing: Posing | undefined;
+  /** The phrases the body dances, in its own shuffle from its placement on, so dancing again goes on with the next (`stepDance`). */
+  dance: ReturnType<typeof phraseBag>;
   /** Where the pose draws the body across the ground and how far up off it, easing toward where the pose puts it (`postureShiftTarget`). Named apart from `pose`, the looping clip. */
   postureShift: PostureShift;
   /** The way the body was drawn facing as its pose or its turn last changed, and how it eases from there to the way it is drawn facing now (`turnBody`). */
@@ -383,9 +390,6 @@ type Posing = { pose: Pose; seat: PlacedSeat | undefined; way: Heading | undefin
   | { phase: 'standUp'; action: THREE.AnimationAction; overturning: boolean }
   | { phase: 'release'; endsAt: number; overturning: boolean }
 );
-
-/** An emote that plays once over the body. */
-type Gesture = Extract<Emote, 'wave' | 'cheer'>;
 
 /** A gesture under way: the hands put away before it plays where they held something drawn, then the gesture before they are drawn again. */
 interface EmoteSequence {
@@ -942,6 +946,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly auras: EliteAuras;
   /** The ropes the fallen are dragged by. They hang on the scene and go with each new space. */
   private readonly ropes = new Ropes();
+  /** The "ha"s a laughing dreamer gives off and the tears a crying one sheds. They hang on the scene and are given out again each frame. */
+  private readonly expressions: ExpressionMarks;
   private readonly questMarkers: QuestMarkers;
   /** The plates that say a refusal where the player looks (`RefusalPlates`). They hang on the scene and go with each new space. */
   private readonly refusals: RefusalPlates;
@@ -990,6 +996,7 @@ export class WorldScene implements WorldRenderSurface {
       reducedMotion,
     );
     this.auras = new EliteAuras(reducedMotion);
+    this.expressions = new ExpressionMarks(OVERLAY_ORIENTATION, reducedMotion);
     this.questMarkers = new QuestMarkers(OVERLAY_ORIENTATION);
     this.refusals = new RefusalPlates(OVERLAY_ORIENTATION, reducedMotion);
     this.effects = new CombatEffects(
@@ -1034,6 +1041,7 @@ export class WorldScene implements WorldRenderSurface {
       this.loot.root,
       this.refusals.root,
       this.ropes.root,
+      this.expressions.root,
       this.spaceRoot,
     );
     // The portraits draw under the world's own lights, retuned for the pass, so their light count and programs are the world's.
@@ -1088,7 +1096,7 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Warms the cache, then re-resolves everything still rendering a placeholder. Given the renderer,
    * it meanwhile compiles every combat effect's program, a drop's, an elite's aura's, a quest mark's,
-   * a rope's, the ground's, and a ground ring's, which a first use would compile mid-play. Once the
+   * a rope's, a laugh's and a cry's marks', the ground's, and a ground ring's, which a first use would compile mid-play. Once the
    * models are cached, it compiles every model and the scatter as play draws them, and the programs
    * a fade draws each nightmare's body and each drop's model with, as `fadeOut` clones them.
    */
@@ -1114,6 +1122,7 @@ export class WorldScene implements WorldRenderSurface {
       renderer === undefined ? undefined : this.auras.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.questMarkers.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.ropes.compile(renderer, this.camera, this.scene),
+      renderer === undefined ? undefined : this.expressions.compile(renderer, this.camera, this.scene),
       ...(renderer === undefined ? [] : this.programKeepers.map((keeper) => renderer.compileAsync(keeper, this.camera, this.scene))),
     ]);
     if (renderer !== undefined) await Promise.all([this.compileModels(renderer), this.compileFades(renderer)]);
@@ -1782,6 +1791,7 @@ export class WorldScene implements WorldRenderSurface {
         emoteSequence: undefined,
         posture: entity.posture,
         posing: undefined,
+        dance: phraseBag(hashString(entity.id)),
         postureShift: STILL,
         bodyTurn: undefined,
         dressed: undefined,
@@ -2029,14 +2039,13 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * A wave or a cheer plays once over the body, cutting a way up out of a pose, with the hands put
-   * away first and drawn again after where they hold something drawn (`gesture`). A stalled tab plays
-   * neither.
+   * A gesture plays once over the body, cutting a way up out of a pose, with the hands put away first
+   * and drawn again after where they hold something drawn (`gesture`). A stalled tab plays none.
    */
   showEmote(entityId: string, emoteId: Emote): void {
     const state = this.entityStates.get(entityId);
     if (state === undefined || this.effects.stalled(this.now())) return;
-    if (emoteId === 'wave' || emoteId === 'cheer') this.gesture(state, emoteId);
+    if (isGesture(emoteId)) this.gesture(state, emoteId);
   }
 
   /**
@@ -2943,7 +2952,7 @@ export class WorldScene implements WorldRenderSurface {
         const legs = isMoving && move === undefined;
         if (playing) this.carryOneShot(state, legs);
         // Read after the hand-over, which leaves the legs to the movement pose while the torso plays the one-shot.
-        if (!playing || state.oneShot?.torso === true) this.applyPose(legs ? movementPose(state.kind, state.gait, direction) : 'idle', state);
+        if (!playing || state.oneShot?.torso === true) this.applyPose(legs ? movementPose(state.kind, state.gait, direction) : this.standingPose(state), state);
       }
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
       if (!this.effects.frozen(id)) {
@@ -2951,6 +2960,7 @@ export class WorldScene implements WorldRenderSurface {
         const from = action?.time ?? 0;
         this.unturnHead(state);
         this.holdLungeStrike(state, dt);
+        this.stepDance(state, dt);
         if (state.mixer !== undefined) stepClips(state.mixer, state.clips, dt);
         this.turnHead(state, dt);
         if (footstepEar !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, footstepEar);
@@ -2976,6 +2986,8 @@ export class WorldScene implements WorldRenderSurface {
     this.effects.tick(dt);
     // After the effects, so a rope ends on a hand or a wrist where a stagger moves it.
     this.ropes.tick(this.sceneClock, stalled, (entityId) => this.entityStates.get(entityId));
+    // After the effects too, so a mark leaves the head where a stagger moves it.
+    this.expressions.tick(this.entityStates, stalled, this.viewportHeight === undefined ? 0 : (this.camera.top - this.camera.bottom) / this.viewportHeight);
     this.camera.position.sub(this.shake);
     this.effects.shakeOffset(this.camera, this.shake);
     this.camera.position.add(this.shake);
@@ -3031,7 +3043,7 @@ export class WorldScene implements WorldRenderSurface {
    * of its clips keeps its pose, and nothing interrupts a held fall. It plays over the whole body and
    * fades out a one-shot on the torso layer. The next tick hands it to the torso layer where the body
    * moves on its legs (`tick`), and nothing draws it whole before then, since the weights reach the
-   * bones only in `stepClips`, after that hand-over. A one-shot cuts a wave's or a cheer's sequence
+   * bones only in `stepClips`, after that hand-over. A one-shot cuts a gesture's sequence
    * and a sheathe or a draw under way (`cutSheathing`). It also ends a pose drawn,
    * its way up included. The pose's shift eases away over `POSE_CUT_SECONDS`. A fall takes the body
    * from where it is along its own clip, as it comes down (`FALL_TRAVEL`), to where a fallen body
@@ -3100,7 +3112,8 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Moves a move's draw on: in a stalled tab it drops, so the body stands at its position at once,
    * and as it sets out after `since`, the body plays the draw's `plays`, a swap's side-step or a
-   * pushed dreamer's flinch. Answers whether the draw holds the body still, `waiting` to set out, or
+   * pushed dreamer's flinch, unless its posture took a pose since the move, which the clip would cut
+   * while the server holds it. Answers whether the draw holds the body still, `waiting` to set out, or
    * is `drawing` it, which the body's clips follow.
    */
   private stepMove(state: EntityRenderState, since: number, stalled: boolean): 'waiting' | 'drawing' | undefined {
@@ -3111,7 +3124,7 @@ export class WorldScene implements WorldRenderSurface {
       return undefined;
     }
     const plays = shift.move.plays;
-    if (plays !== undefined && since < shift.startsAt && shift.startsAt <= this.sceneClock) {
+    if (plays !== undefined && state.posture?.pose === undefined && since < shift.startsAt && shift.startsAt <= this.sceneClock) {
       if (plays === 'flinch') this.playOneShot(state, 'flinch');
       else this.strafe(state);
     }
@@ -3182,6 +3195,16 @@ export class WorldScene implements WorldRenderSurface {
    * Where `time` is given, `next` starts there, as a one-shot starts over. Answers the action that
    * plays it: `next`, or a copy of it where `next` is still drawn and a `time` is given. `pose` names
    * the movement pose `next` plays, and is left out for any other clip (`EntityRenderState.pose`).
+   *
+   * Leaving a dance, it pauses the phrase it hands away and every clip still falling under it, such
+   * as the pose the dance was taken from when the exit cuts the dance's entrance short. So the frame
+   * drawn as the dance was left holds through the fade. Each of those clips then falls to nothing
+   * over the same `seconds` as the phrase, from the weight it is drawn at, in place of its own
+   * deadline, so the held frame fades out whole. Where `next`'s clip is among them, as Laugh taken
+   * again within the dance's entrance, `next` starts at the time the held one is held at, as a copy
+   * where `next` is itself held. The held one then fades out frozen while the new one plays on. A join
+   * to the next phrase pauses them too, which changes nothing drawn: the phrase it hands away weighs
+   * nothing from then on, and nothing under it weighs anything by then.
    */
   private fadeTo(
     state: EntityRenderState,
@@ -3190,16 +3213,36 @@ export class WorldScene implements WorldRenderSurface {
     time?: number,
     pose?: AnimationPose,
   ): THREE.AnimationAction {
-    state.action = blendTo(state.clips, 'body', next, seconds, time);
+    const layer = state.clips.body;
+    const rising = layer.rising;
+    let nextTime = time;
+    if (state.posing?.pose === 'dancing' && rising !== undefined && isDancePhrase(rising.action)) {
+      for (const { action } of [rising, ...layer.falling]) action.paused = true;
+      if (!isDancePhrase(next)) {
+        const at = rising.action.getMixer().time;
+        const weights = layerWeights(layer, at);
+        layer.falling = layer.falling.map(({ action }) => ({ action, from: weights.get(action) ?? 0, startsAt: at, endsAt: at + seconds }));
+        // A clip taken again before may be held as a copy of it, so the held one is found by its clip's name, the most drawn where several are.
+        const held = layer.falling
+          .filter(({ action }) => action.getClip().name === next.getClip().name)
+          .reduce<THREE.AnimationAction | undefined>(
+            (most, { action }) => (most === undefined || weights.get(action)! > weights.get(most)! ? action : most),
+            undefined,
+          );
+        if (nextTime === undefined && held !== undefined) nextTime = held.time;
+      }
+    }
+    state.action = blendTo(state.clips, 'body', next, seconds, nextTime);
     state.pose = pose;
     return state.action;
   }
 
   /**
    * Starts an action from its beginning, whole, in place of every clip of the body's own layer, with
-   * no fade. Only for a pose never seen (`layFallen`, `layPosed`), so nothing drawn jumps.
+   * no fade. Only for a pose never seen (`layFallen`, `layPosed`, `layStance`), so nothing drawn jumps.
+   * `pose` names the movement pose `next` plays, as `fadeTo`'s does.
    */
-  private cutTo(state: EntityRenderState, next: THREE.AnimationAction): void {
+  private cutTo(state: EntityRenderState, next: THREE.AnimationAction, pose?: AnimationPose): void {
     const layer = state.clips.body;
     for (const { action } of [...layer.falling, ...(layer.rising === undefined ? [] : [layer.rising])]) if (action !== next) letGoOf(action);
     restart(next).play();
@@ -3207,7 +3250,7 @@ export class WorldScene implements WorldRenderSurface {
     layer.falling = [];
     layer.rising = { action: next, from: 1, startsAt: at, endsAt: at };
     state.action = next;
-    state.pose = undefined;
+    state.pose = pose;
   }
 
   /**
@@ -3262,26 +3305,58 @@ export class WorldScene implements WorldRenderSurface {
     // guard above never latches and `bodyClip` re-runs every frame for as long as that entity holds
     // the pose.
     state.pose = pose;
-    const clip = this.bodyClip(state, (names) => resolveClipName(pose, names));
-    if (clip === undefined) return;
-    const next = state.mixer.clipAction(clip);
+    const next = this.movementAction(state, pose);
+    if (next !== undefined) this.fadeTo(state, next, fadeSeconds, undefined, pose);
+  }
+
+  /** The looping action that plays a movement pose, or `undefined` for a model with no clip for it. */
+  private movementAction(state: EntityRenderState, pose: AnimationPose): THREE.AnimationAction | undefined {
+    const mixer = state.mixer;
+    const clip = mixer === undefined ? undefined : this.bodyClip(state, (names) => resolveClipName(pose, names));
+    if (mixer === undefined || clip === undefined) return undefined;
+    const action = mixer.clipAction(clip);
     // Clips are cadence-tuned as authored, so they loop verbatim with no rate scaling.
     // A strafe a swap slowed is set back to its pace.
-    next.setLoop(THREE.LoopRepeat, Infinity);
-    next.timeScale = 1;
-    this.fadeTo(state, next, fadeSeconds, undefined, pose);
+    action.setLoop(THREE.LoopRepeat, Infinity);
+    action.timeScale = 1;
+    return action;
+  }
+
+  /**
+   * Whether the body stands squared up for a fight, in `Combat_Idle` where it would stand idle. The
+   * player's own does while slot 1 acts on a nightmare they target, since slot 1 acts on a nightmare
+   * only as Attack. Any other body does while its posture says so, which the server sends at its step,
+   * at most once per 250 ms a dreamer, so the flag can lag by up to 250 ms. A fallen or posed body never
+   * does, whatever its posture says, since the flag can outlast a fall by as much.
+   */
+  private attacking(state: EntityRenderState): boolean {
+    if (state.condition === 'fallen' || state.posture?.pose !== undefined) return false;
+    if (state.kind !== 'player') return state.posture?.attacking === true;
+    const target = this.selection?.mark.acting === true ? this.entityStates.get(this.selection.id) : undefined;
+    return target?.kind === 'monster';
+  }
+
+  /** The movement pose a body standing still takes: squared up while `attacking`, and idle otherwise. */
+  private standingPose(state: EntityRenderState): 'combatIdle' | 'idle' {
+    return this.attacking(state) ? 'combatIdle' : 'idle';
+  }
+
+  /** Puts a body placed squared up for a fight straight into the stance, cut from the idle pose it was measured in, which was never seen. */
+  private layStance(state: EntityRenderState): void {
+    const stance = this.movementAction(state, 'combatIdle');
+    if (stance !== undefined) this.cutTo(state, stance, 'combatIdle');
   }
 
   /**
    * Takes the body into the posture's pose, or out of the pose it holds. Into a pose, it fades into
-   * the pose's way down, or into its loop where it has none: from standing over the usual crossfade,
-   * and from another pose over `POSE_CHANGE_SECONDS`. A seated body put on another place of its seat
+   * the pose's way down, or into its loop where it has none (`poseLoop`): from standing and from a
+   * dance over the usual crossfade, and from another pose over `POSE_CHANGE_SECONDS`. A seated body put on another place of its seat
    * shuffles there (`shuffleTo`). Out of a pose, it plays the way up or the release (`leavePose`).
    * The shift rides the way down or up along the hips' travel (`POSE_TRAVEL`, `setPosing`).
    *
    * A fallen body takes no pose, and one that fell while posed holds the pose until its fall takes it
    * from there. A pose taken cuts a one-shot (one on the torso layer fades out over the pose's own
-   * fade), a wave's or a cheer's sequence, and a sheathe or a draw under way. A pose that lies the
+   * fade), a gesture's sequence, and a sheathe or a draw under way. A pose that lies the
    * other way up from a clip the body draws is never blended with it: the body stands up first and
    * takes the new pose from standing (`overturn`).
    */
@@ -3304,7 +3379,7 @@ export class WorldScene implements WorldRenderSurface {
       }
     }
     const clips = POSE_CLIPS[pose];
-    const idle = this.poseAction(state, clips.idle, true);
+    const idle = this.poseLoop(state, pose);
     if (idle === undefined) {
       if (posing !== undefined) this.setPosing(state, undefined, POSE_CUT_SECONDS, WHOLE_CLIP);
       return;
@@ -3316,8 +3391,9 @@ export class WorldScene implements WorldRenderSurface {
     }
     const down = this.poseAction(state, clips.down, false);
     const next = down ?? idle;
-    const fade = posing === undefined ? CLIP_TRANSITION_DURATION : POSE_CHANGE_SECONDS;
-    const rising = this.fadeTo(state, next, fade);
+    const fade = posing === undefined || posing.pose === 'dancing' ? CLIP_TRANSITION_DURATION : POSE_CHANGE_SECONDS;
+    // A phrase is played once from its start, so one still drawn from the last dance starts afresh as a copy.
+    const rising = this.fadeTo(state, next, fade, isDancePhrase(next) ? 0 : undefined);
     blendTo(state.clips, 'torso', undefined, fade);
     state.oneShot = undefined;
     const sitting = this.sittingOf(pose, posture);
@@ -3327,8 +3403,8 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Plays the way up of the pose the body holds, or, for a pose with none, fades it into standing over
-   * `POSE_RELEASE_SECONDS`, `overturning` where the body only stands up to turn over into the
-   * posture's pose.
+   * `POSE_RELEASE_SECONDS`, and a dance over the usual crossfade, `overturning` where the body only
+   * stands up to turn over into the posture's pose.
    */
   private leavePose(state: EntityRenderState, posing: Extract<Posing, { phase: 'down' | 'idle' | 'shuffle' }>, overturning: boolean): void {
     const { pose: was, seat, way, turn } = posing;
@@ -3344,9 +3420,10 @@ export class WorldScene implements WorldRenderSurface {
       );
       return;
     }
-    const endsAt = this.sceneClock + POSE_RELEASE_SECONDS;
-    this.setPosing(state, { pose: was, seat, way, turn, phase: 'release', endsAt, overturning }, POSE_RELEASE_SECONDS, WHOLE_CLIP);
-    this.applyPose('idle', state, POSE_RELEASE_SECONDS);
+    const fade = was === 'dancing' ? CLIP_TRANSITION_DURATION : POSE_RELEASE_SECONDS;
+    const endsAt = this.sceneClock + fade;
+    this.setPosing(state, { pose: was, seat, way, turn, phase: 'release', endsAt, overturning }, fade, WHOLE_CLIP);
+    this.applyPose(this.standingPose(state), state, fade);
   }
 
   /**
@@ -3421,7 +3498,7 @@ export class WorldScene implements WorldRenderSurface {
    */
   private layPosed(state: EntityRenderState, posture: Posture): void {
     const pose = posture.pose;
-    const idle = pose === undefined ? undefined : this.poseAction(state, POSE_CLIPS[pose].idle, true);
+    const idle = pose === undefined ? undefined : this.poseLoop(state, pose);
     if (pose === undefined || idle === undefined) return;
     this.cutTo(state, idle);
     state.posing = { ...this.sittingOf(pose, posture), phase: 'idle', action: idle };
@@ -3443,7 +3520,7 @@ export class WorldScene implements WorldRenderSurface {
       case 'down':
       case 'shuffle': {
         if (posing.action.isRunning()) return true;
-        const idle = this.poseAction(state, POSE_CLIPS[posing.pose].idle, true)!;
+        const idle = this.poseLoop(state, posing.pose)!;
         this.fadeTo(state, idle);
         state.posing = { ...posing, phase: 'idle', action: idle };
         return true;
@@ -3591,6 +3668,10 @@ export class WorldScene implements WorldRenderSurface {
       case 'sitting':
       case 'pushups':
       case 'situps':
+      case 'dancing':
+      case 'kneeling':
+      case 'laughing':
+      case 'crying':
         return standing;
     }
   }
@@ -3710,6 +3791,42 @@ export class WorldScene implements WorldRenderSurface {
     }
   }
 
+  /**
+   * The action a pose holds the body in: its loop, or for a dance the next phrase of the body's own
+   * shuffle; `undefined` for a body without it, which takes the pose without a loop.
+   */
+  private poseLoop(state: EntityRenderState, pose: Pose): THREE.AnimationAction | undefined {
+    return pose === 'dancing' ? this.nextPhrase(state) : this.poseAction(state, POSE_CLIPS[pose].idle, true);
+  }
+
+  /**
+   * The action of the next phrase the body dances (`EntityRenderState.dance`), played once and held,
+   * or `undefined` for a body without a mixer or whose model lacks any of `DANCE_PHRASES`, which draws
+   * none from its shuffle.
+   */
+  private nextPhrase(state: EntityRenderState): THREE.AnimationAction | undefined {
+    if (state.mixer === undefined || DANCE_PHRASES.some((name) => this.bodyClip(state, () => name) === undefined)) return undefined;
+    return this.poseAction(state, state.dance(), false);
+  }
+
+  /**
+   * Joins the phrase a dancing body plays to its next where this step of `seconds` reaches the
+   * phrase's end, the next starting as far into it as the step goes past that end, so no beat is lost
+   * or danced twice. The phrases meet at their ends, so the join is a cut that draws no blend. It runs
+   * just before the mixer moves on by the same step, a hit-pause holding both, and only while the
+   * phrase it started still rises, so one a change took over from never takes the body back. A
+   * phrase outlasts `MAX_TICK_DELTA`, so a step crosses one end at most.
+   */
+  private stepDance(state: EntityRenderState, seconds: number): void {
+    const posing = state.posing;
+    if (posing?.pose !== 'dancing' || posing.phase !== 'idle' || posing.action !== state.action) return;
+    const over = posing.action.time + seconds - posing.action.getClip().duration;
+    const next = over < 0 ? undefined : this.nextPhrase(state);
+    if (next === undefined) return;
+    // Started `seconds` before `over`, so the mixer moving on by the step stands it there.
+    state.posing = { ...posing, action: this.fadeTo(state, next, 0, over - seconds) };
+  }
+
   /** The action of one of a pose's clips on the body, looping or played once and held; `undefined` for a body without a mixer or without the clip. */
   private poseAction(state: EntityRenderState, clipName: string | undefined, loop: boolean): THREE.AnimationAction | undefined {
     if (state.mixer === undefined || clipName === undefined) return undefined;
@@ -3743,7 +3860,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Whether the hands are drawn empty: sheathed, held in a pose, drawn posed until the body stands,
-   * put away for a wave or a cheer, or lying fallen. While a sheathe plays they are put away from its
+   * put away for a gesture, or lying fallen. While a sheathe plays they are put away from its
    * contact on, and while a draw plays they come back at its contact.
    */
   private handsHidden(state: EntityRenderState): boolean {
@@ -3845,7 +3962,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Cuts a wave's or a cheer's sequence and a sheathe or a draw under way, fading the clips out from
+   * Cuts a gesture's sequence and a sheathe or a draw under way, fading the clips out from
    * where they weigh with the one that cuts them (`blendTo`), and the hands follow the posture at once.
    */
   private cutSheathing(state: EntityRenderState): void {
@@ -3856,8 +3973,8 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Plays a wave or a cheer. A dreamer whose hands hold something drawn puts it away first, waves or
-   * cheers with them empty, and draws it again after (`stepEmoteSequence`), so nothing they hold
+   * Plays a gesture. A dreamer whose hands hold something drawn puts it away first, gestures with
+   * them empty, and draws it again after (`stepEmoteSequence`), so nothing they hold
    * passes through their head. Hands empty, sheathed, or already drawn empty, by a pose or a draw
    * short of its contact, go straight to the gesture. Under reduced motion, or while a one-shot plays,
    * the hands empty at once. A model without the gesture's clip plays nothing.
@@ -3882,14 +3999,14 @@ export class WorldScene implements WorldRenderSurface {
     if (state.sheathing === undefined) this.startGesture(state, emote);
   }
 
-  /** Plays a wave's or a cheer's clip with the hands drawn empty, until the sequence draws them again. */
+  /** Plays a gesture's clip with the hands drawn empty, until the sequence draws them again. */
   private startGesture(state: EntityRenderState, emote: Gesture): void {
     state.emoteSequence = this.playOneShot(state, emote) === undefined ? undefined : { emote, phase: 'gesture' };
     this.showHands(state);
   }
 
   /**
-   * Moves a wave's or a cheer's sequence on: from putting the hands away into the gesture once the
+   * Moves a gesture's sequence on: from putting the hands away into the gesture once the
    * sheathe has played, and from the gesture to drawing them again once it has. The hands end as the
    * posture holds them, however it changed meanwhile, drawn by `DRAW_CLIP` where they are drawn,
    * hold something, and the body may play it.
@@ -4027,6 +4144,7 @@ export class WorldScene implements WorldRenderSurface {
     this.hangHeldProps(state);
     // A fall still waiting for its blow plays from the start once the blow lands (`fallsAt`).
     if (state.condition === 'fallen' && state.fallsAt === undefined) this.layFallen(state);
+    else if (this.attacking(state)) this.layStance(state);
     else if (state.condition !== 'fallen' && state.posture !== undefined) this.layPosed(state, state.posture);
     this.dressBody(state);
   }
@@ -5482,6 +5600,11 @@ function poseDrawnBy(action: THREE.AnimationAction): Pose | undefined {
   });
 }
 
+/** Whether an action plays one of the phrases a dancing body joins one after another (`WorldScene.stepDance`). */
+function isDancePhrase(action: THREE.AnimationAction): boolean {
+  return (DANCE_PHRASES as readonly string[]).includes(action.getClip().name);
+}
+
 /** Which way a body seated on `from` shuffles to sit on `to`, to its own left or its right as it looks the seat's way. */
 function shuffleSide(from: PlacedSeat, to: PlacedSeat): keyof typeof SEAT_SHUFFLE_CLIPS {
   const radians = headingRadians(to.facing);
@@ -5568,7 +5691,9 @@ function layersOf(clips: BodyClips): ClipLayer[] {
  * - Each action moves from the weight it is drawn at now, read off the layer, however soon after
  *   another change this one comes. The action rising until now begins to fall from there to nothing
  *   over `seconds`, and every action already falling keeps its own deadline, which no later change
- *   moves, so a burst of changes never holds a falling action drawn.
+ *   moves but one: leaving a dance re-times every action falling on the body's own layer to fall from
+ *   the weight it is drawn at over the handover's `seconds` (`WorldScene.fadeTo`). So a burst of
+ *   changes that leaves no dance never holds a falling action drawn.
  * - `next` rises from the weight it is drawn at, nothing where it was drawn nowhere. On the body's own
  *   layer it weighs exactly what the falling ones leave free, so the layer weighs whole at every
  *   frame, as three draws a body whose clips weigh less partly in its rest pose, and is whole once the
@@ -5581,7 +5706,8 @@ function layersOf(clips: BodyClips): ClipLayer[] {
  *   hands clip takes over from the other; a clip still drawn is never set back for it, but plays on as
  *   it falls, and a copy of it drawn nowhere starts at `time` and rises (`undrawnCopy`). Without a time,
  *   `next` plays on from where it is while it is drawn, so a pose taken again on its way out goes on
- *   from there, and starts from its beginning while it weighs nothing.
+ *   from there, and starts from its beginning while it weighs nothing. It rises unpaused, though a
+ *   dance left may have paused it as it fell before (`WorldScene.fadeTo`).
  * - No bone is written here, so a body a hit-pause holds keeps its pose through any number of changes
  *   until the pause ends, and since the layer runs on its mixer's clock, its fades hold with it.
  * - A one-shot handed between the body's own layer and the torso layer (`WorldScene.carryOneShot`)
@@ -5623,6 +5749,7 @@ function blendTo(
     incoming.time = time ?? 0;
   }
   layer.rising = { action: incoming, from: incoming === next && drawn ? weights.get(next)! : 0, startsAt: at, endsAt: at + seconds };
+  incoming.paused = false;
   incoming.play();
   return incoming;
 }
@@ -5786,10 +5913,11 @@ const clipCopies = new WeakMap<THREE.AnimationClip, THREE.AnimationClip[]>();
  * The action of a copy of `action`'s clip that its mixer draws nowhere, set to loop and hold as
  * `action` does. The copies are searched in the order they were made, each given an action on this
  * mixer only as the search reaches it, and a copy is made only once every one is drawn, so one held at
- * no weight until the clips settle (`settleClips`) is taken up again before the copies grow. Since each
- * action that begins to fall is drawn no more than its crossfade after (`blendTo`), restarts at least
- * `gap` apart draw at most `ceil(seconds / gap) + 1` of a clip at once, the clip and as many copies
- * less one.
+ * no weight until the clips settle (`settleClips`) is taken up again before the copies grow. Each
+ * action that begins to fall is drawn no more than its crossfade after (`blendTo`), unless leaving a
+ * dance re-times it (`WorldScene.fadeTo`). So restarts at least `gap` apart, with no dance left
+ * between them, draw at most `ceil(seconds / gap) + 1` of a clip at once, the clip and as many
+ * copies less one.
  */
 function undrawnCopy(action: THREE.AnimationAction, drawn: (action: THREE.AnimationAction) => boolean): THREE.AnimationAction {
   const mixer = action.getMixer();

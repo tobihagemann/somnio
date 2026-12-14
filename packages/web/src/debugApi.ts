@@ -53,9 +53,11 @@ export interface SomnioDebugAPI {
   /**
    * `people` is a dreamer's people, or the people whose body an NPC is drawn in, and is absent for
    * anything else. `outfit` is what that body wears and holds: each item by slot, base id, tier, and a
-   * set piece's line, and an NPC-only piece by slot and wear id. `posture` is a dreamer's pose, seat, the way a floor sit sat down facing, the quarter turns a sitter's body has
-   * taken, and sheathed hands, absent while they stand with their hands drawn. `rank`
-   * is an elite's or a boss's, and `trait` an elite's; absent for any other entity.
+   * set piece's line, and an NPC-only piece by slot and wear id. `posture` is a dreamer's pose, seat,
+   * the way a floor sit sat down facing, the quarter turns a sitter's body has taken, sheathed hands,
+   * and whether they stand with slot 1 on as Attack. It is absent while they stand with their hands
+   * drawn and slot 1 not attacking. `rank` is an elite's or a boss's, and `trait` an elite's; absent
+   * for any other entity.
    */
   entities(): {
     id: string;

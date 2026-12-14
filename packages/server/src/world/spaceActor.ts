@@ -338,6 +338,10 @@ interface PlayerSlot {
   target: string | undefined;
   /** Whether slot 1 is on: the dreamer attacks their target, a nightmare, or a Healer mends or raises their target, a dreamer. */
   engaged: boolean;
+  /** Whether everyone who sees the dreamer was last told they stand squared up to strike, which the step brings in line with `attackingNow`. */
+  attacking: boolean;
+  /** When the step last told everyone who sees the dreamer of a change of their stance. */
+  attackingSentAt: number;
   /** The health share of their target last sent to the dreamer, and when. */
   vitals: { entityId: string; health: number; at: number } | undefined;
   effects: HeldEffect[];
@@ -769,6 +773,8 @@ const STOP_SLACK = 0.01;
 const STEER_DEGREES = [30, 60, 90];
 /** The least time between two `vitals` frames about one entity to one dreamer. */
 const VITALS_INTERVAL_MS = 250;
+/** The least time between two changes of a dreamer's stance the step sends, four a second. */
+const STANCE_INTERVAL_MS = 250;
 /**
  * How far a sum of step times may fall short of a figure and still reach it, since rounding lands it
  * just under: a Healer's seconds held against the next whole unit of spirit, and a raise's work
@@ -910,14 +916,15 @@ function isFallen(slot: PlayerSlot): boolean {
   return slot.condition === 'fallen';
 }
 
-/** How the dreamer's body stands as the wire carries it: no pose, an unturned body, and drawn hands are left out. */
-function postureOf({ pose, seat, sitFacing, turn, sheathed }: PlayerSlot): Posture {
+/** How the dreamer's body stands as the wire carries it: no pose, an unturned body, drawn hands, and no stance are left out. */
+function postureOf({ pose, seat, sitFacing, turn, sheathed, attacking }: PlayerSlot): Posture {
   return {
     ...(pose === undefined ? {} : { pose }),
     ...(seat === undefined ? {} : { seat }),
     ...(sitFacing === undefined ? {} : { facing: sitFacing }),
     ...(turn === 0 ? {} : { turn }),
     ...(sheathed ? { sheathed: true } : {}),
+    ...(attacking ? { attacking: true } : {}),
   };
 }
 
@@ -1228,6 +1235,8 @@ export class SpaceActor {
       questOffer: undefined,
       target: undefined,
       engaged: false,
+      attacking: false,
+      attackingSentAt: -Infinity,
       vitals: undefined,
       effects: transient.effects.map(({ effectId, seconds, sourceId, rank, ...carried }) =>
         heldEffect(effectId, now + seconds * 1000, sourceId, rank, now, carried),
@@ -1667,12 +1676,12 @@ export class SpaceActor {
   }
 
   /**
-   * Plays an emote. A wave or a cheer ends the dreamer's pose and plays once, and any other sets its
-   * pose, off any seat. Everyone in the space within a say's reach of the emoter, whatever sectors
-   * they see, the emoter included, is sent it with its line. The line names the emoter and the target
-   * they hold, when that is another body in their view. Everyone else who sees the emoter is sent a
-   * wave or a cheer without the line, which draws the one-shot, and a pose only as its `posture`. A
-   * fallen dreamer, and one dragging a body, emotes nothing.
+   * Plays an emote. A gesture, one `EMOTE_POSES` gives no pose, ends the dreamer's pose and plays
+   * once, and any other sets its pose, off any seat. Everyone in the space within a say's reach of the
+   * emoter, whatever sectors they see, the emoter included, is sent it with its line. The line names
+   * the emoter and the target they hold, when that is another body in their view. Everyone else who
+   * sees the emoter is sent a gesture without the line, which draws the one-shot, and a pose only as
+   * its `posture`. A fallen dreamer, and one dragging a body, emotes nothing.
    */
   handleEmote(emoteId: Emote, entityId: string): void {
     const player = this.players.get(entityId);
@@ -1712,10 +1721,14 @@ export class SpaceActor {
     if (player !== undefined) this.endPose(player, entry === undefined ? undefined : this.exitOnto(player, entry));
   }
 
-  /** Puts away what the dreamer's hands hold, or draws it again. A fallen dreamer does neither. */
+  /**
+   * Puts away what the dreamer's hands hold, or draws it again. A fallen dreamer does neither, and
+   * one with slot 1 on as Attack puts nothing away, though they may draw. A refusal is dropped silently.
+   */
   handleSheathe(entityId: string): void {
     const player = this.players.get(entityId);
     if (player === undefined || isFallen(player)) return;
+    if (!player.sheathed && player.engaged && this.engagedAction(player) === 'attack') return;
     this.setPosture(player, { pose: player.pose, seat: player.seat, sheathed: !player.sheathed });
   }
 
@@ -2147,35 +2160,33 @@ export class SpaceActor {
 
   /**
    * Chooses the entity a dreamer acts on, themselves included, or none. Choosing does nothing to
-   * the entity. One out of their view is refused, and the refusal switches slot 1 off.
+   * the entity. One out of their view is refused, and the refusal leaves them with no target, which
+   * switches slot 1 off.
    */
   handleTarget(targetId: string | undefined, entityId: string): void {
     const player = this.players.get(entityId);
     if (player === undefined) return;
-    if (targetId !== undefined && !this.seesEntity(player, targetId)) {
-      player.engaged = false;
-      return;
-    }
     const previous = player.target;
-    player.target = targetId;
+    player.target = targetId === undefined || this.seesEntity(player, targetId) ? targetId : undefined;
     // Slot 1 stays on at a new target it can act on and goes off at anything else, as it does on the client.
     player.engaged &&= this.engagedAction(player) !== undefined;
     this.sendVitals(player);
-    if (targetId === previous) return;
+    if (player.target === previous) return;
     this.sendTargetEffects(player);
     this.sendTargetChannel(player);
   }
 
   /**
    * Switches slot 1 on or off. Off is always taken. On is taken only from a standing dreamer whose
-   * target slot 1 can act on at that moment (`engageAction`), and ends their pose. A refusal is
-   * dropped silently.
+   * target slot 1 can act on at that moment (`engageAction`), and switching it on ends their pose.
+   * An on while it is on already ends no pose. A refusal is dropped silently.
    */
   handleEngage(on: boolean, entityId: string): void {
     const player = this.players.get(entityId);
     if (player === undefined) return;
+    const switchedOn = !player.engaged;
     player.engaged = on && !isFallen(player) && this.engagedAction(player) !== undefined;
-    if (player.engaged) this.endPose(player);
+    if (player.engaged && switchedOn) this.endPose(player);
   }
 
   /**
@@ -3553,6 +3564,28 @@ export class SpaceActor {
     return engageAction(this.engageKind(slot), slot.character.lucidity.role, slot.inventory.equipped, slot.character.quests.active);
   }
 
+  /** Whether the dreamer stands squared up to strike: slot 1 on as Attack, neither posed nor fallen. */
+  private attackingNow(slot: PlayerSlot): boolean {
+    return slot.engaged && slot.pose === undefined && !isFallen(slot) && this.engagedAction(slot) === 'attack';
+  }
+
+  /**
+   * Tells everyone who sees the dreamer's sector that their stance changed since they were last told.
+   * It tells them at the step, no sooner than `STANCE_INTERVAL_MS` after the last change it told,
+   * whatever the client sends. A change held back goes at the first step past the interval, as the
+   * stance then stands, so one that came and went meanwhile sends nothing. A pose taken clears the
+   * stance at once, in the pose's own `posture` (`setPosture`).
+   */
+  private syncAttacking(slot: PlayerSlot): void {
+    const attacking = this.attackingNow(slot);
+    if (attacking === slot.attacking) return;
+    const now = this.now();
+    if (now - slot.attackingSentAt < STANCE_INTERVAL_MS) return;
+    slot.attacking = attacking;
+    slot.attackingSentAt = now;
+    this.broadcast({ tag: 'posture', payload: { entityId: slot.character.id, posture: postureOf(slot) } }, slot.sector);
+  }
+
   private engageKind(slot: PlayerSlot): EngageTarget | undefined {
     return this.abilityBody(slot, slot.target)?.kind;
   }
@@ -3777,6 +3810,7 @@ export class SpaceActor {
     this.runChannels();
     this.runBolts();
     this.runEngaged();
+    for (const slot of this.players.values()) this.syncAttacking(slot);
     for (const target of this.players.values()) {
       if (target.raise !== undefined) this.advanceRaise(target, target.raise);
     }
@@ -4188,6 +4222,7 @@ export class SpaceActor {
     slot.seat = next.seat;
     slot.turn = turn;
     slot.sheathed = next.sheathed;
+    if (next.pose !== undefined) slot.attacking = false;
     const payload = { entityId: slot.character.id, posture: postureOf(slot), ...(stoodOnto === undefined ? {} : { exit: stoodOnto }) };
     if (!reseated) {
       this.broadcast({ tag: 'posture', payload }, slot.sector);
@@ -4575,6 +4610,7 @@ export class SpaceActor {
   }
 
   private playerEntity(slot: PlayerSlot): EntityMessage {
+    const posture = postureOf(slot);
     return {
       id: slot.character.id,
       kind: 'player',
@@ -4587,7 +4623,7 @@ export class SpaceActor {
       gait: slot.gait,
       condition: slot.condition,
       outfit: slot.outfit,
-      ...(slot.pose === undefined && !slot.sheathed ? {} : { posture: postureOf(slot) }),
+      ...(Object.keys(posture).length > 0 ? { posture } : {}),
     };
   }
 

@@ -378,3 +378,13 @@ export function nightmareTargetKey(kindName: string, trait: EliteTraitId | undef
   if (!MONSTER_KIND_IDS.some((id) => MONSTER_KINDS[id].name === kindName)) return undefined;
   return `the ${nightmareLabelKey(kindName, trait)}`;
 }
+
+/**
+ * The catalog key a nightmare is named by as what Point points at, with the preposition ("at the
+ * Ghost", "auf das Gespenst"), since German puts it in the accusative there where `nightmareTargetKey`
+ * gives the dative. `undefined` for a kind this build does not know.
+ */
+export function nightmarePointedAtKey(kindName: string, trait: EliteTraitId | undefined): string | undefined {
+  const key = nightmareTargetKey(kindName, trait);
+  return key === undefined ? undefined : `at ${key}`;
+}

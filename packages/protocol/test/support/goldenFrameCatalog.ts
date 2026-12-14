@@ -701,6 +701,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   },
   { name: 'posture-sitting-turned', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'sitting', facing: 135, turn: 1 } } } },
   { name: 'posture-sheathed', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { sheathed: true } } } },
+  { name: 'posture-attacking', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { attacking: true } } } },
   { name: 'posture-standing', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: {} } } },
   { name: 'posture-left-seat', message: { tag: 'posture', payload: { entityId: OTHER_PLAYER_ID, posture: { pose: 'sitting', facing: 270 }, exit: 5 } } },
   {

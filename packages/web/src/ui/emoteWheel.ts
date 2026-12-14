@@ -40,6 +40,13 @@ const CHOICES: Record<EmoteChoice, { label: () => string; art: HUDGlyph }> = {
   stand: { label: () => t('Stand up'), art: HUD_ICONS.stand },
   wave: { label: () => t('Wave'), art: HUD_ICONS.wave },
   cheer: { label: () => t('Cheer'), art: HUD_ICONS.cheer },
+  bow: { label: () => t('Bow'), art: HUD_ICONS.bow },
+  salute: { label: () => t('Salute'), art: HUD_ICONS.salute },
+  point: { label: () => t('Point'), art: HUD_ICONS.point },
+  laugh: { label: () => t('Laugh'), art: HUD_ICONS.laugh },
+  cry: { label: () => t('Cry'), art: HUD_ICONS.cry },
+  dance: { label: () => t('Dance'), art: HUD_ICONS.dance },
+  kneel: { label: () => t('Kneel'), art: HUD_ICONS.kneel },
   sit: { label: () => t('Sit'), art: HUD_ICONS.sit },
   lie: { label: () => t('Lie down'), art: HUD_ICONS.lie },
   pushups: { label: () => t('Push-ups'), art: HUD_ICONS.pushups },
@@ -82,11 +89,14 @@ export interface TargetMoves {
  * drawn, in their order: the emotes, then Sheathe or Draw, then Swap, Push, and Drag, or Let go in
  * Drag's place while the player drags someone, then Follow, or Stop following in its place while the
  * player follows someone. While posed, Stand up takes the place of the emote whose pose the body
- * holds (`standsIn`). A move refused but by reach carries why.
+ * holds (`standsIn`). Sheathe is refused while the player is `attacking`, and a move refused but by
+ * reach carries why.
  */
-export function emoteChoices(posture: Posture | undefined, moves: TargetMoves): EmotePlace[] {
+export function emoteChoices(posture: Posture | undefined, attacking: boolean, moves: TargetMoves): EmotePlace[] {
   const standing = standsIn(posture?.pose);
-  const own: EmoteChoice[] = [...EMOTES.map((emote): EmoteChoice => (emote === standing ? 'stand' : emote)), posture?.sheathed === true ? 'draw' : 'sheathe'];
+  const emotes = EMOTES.map((emote): EmotePlace => ({ choice: emote === standing ? 'stand' : emote }));
+  const hands: EmotePlace =
+    posture?.sheathed === true ? { choice: 'draw' } : attacking ? { choice: 'sheathe', refused: t('Not while attacking') } : { choice: 'sheathe' };
   const move = (kind: MoveKind): EmotePlace => {
     const { refusal, readyAtMs } = moves.state(kind);
     const refused = refusal === undefined ? undefined : moveRefusalLine(refusal, moves.targetName ?? '', readyAtMs, moves.nowMs);
@@ -99,7 +109,8 @@ export function emoteChoices(posture: Posture | undefined, moves: TargetMoves): 
       : { choice: 'follow', refused: followRefusalLine(refusal, moves.targetName ?? '', readyAtMs, moves.nowMs) };
   };
   return [
-    ...own.map((choice) => ({ choice })),
+    ...emotes,
+    hands,
     move('swap'),
     move('push'),
     moves.holding ? { choice: 'letGo' } : move('drag'),
@@ -177,19 +188,28 @@ function choiceNodes(choice: EmoteChoice): HTMLElement[] {
 }
 
 /**
- * The wheel's sizes, in px: how far the spokes stand from the middle, half a spoke, and the hub,
- * inside which the pointer points at nothing. The radius leaves eleven 74 px spokes apart, and
- * `.hud-wheel__ring` in `hud.css` circles 32 px outside it. Half a spoke and the hub mirror
- * `.hud-wheel__spoke` and `.hud-wheel__hub` there.
+ * The wheel's sizes, in px, before it is scaled to fit the window: how far the inner ring's spokes
+ * and the outer ring's stand from the middle, the distance from the middle past which the pointer
+ * points at the outer ring, half a spoke, and the hub, inside which the pointer points at nothing.
+ * The radii leave five 74 px spokes apart inside and thirteen outside, and the split lies halfway
+ * between them. `.hud-wheel__ring--inner` and `--outer` in `hud.css` circle 32 px outside each. Half
+ * a spoke and the hub mirror `.hud-wheel__spoke` and `.hud-wheel__hub` there.
  */
-const WHEEL = { radius: 140, spokeHalf: 37, hub: 46 } as const;
+const WHEEL = { inner: 98, outer: 182, split: 140, spokeHalf: 37, hub: 46 } as const;
 
-/** How many places the wheel lays out, whatever is offered, so no place moves with the target. */
-const WHEEL_PLACES = 11;
+/** How far the wheel reaches from its middle, to the outer spokes' far edge, before it is scaled. */
+const WHEEL_REACH = WHEEL.outer + WHEEL.spokeHalf;
 
-/** The direction a place stands in from the middle, in radians clockwise on the page from the right: the first at the top. */
-function placeAngle(index: number): number {
-  return -Math.PI / 2 + (index * 2 * Math.PI) / WHEEL_PLACES;
+type WheelRing = 'inner' | 'outer';
+
+/** The ring a choice stands on: Sheathe or Draw and the moves inside, the emotes, Stand up in an emote's place, outside. */
+function ringOf(choice: EmoteChoice): WheelRing {
+  return choice === 'sheathe' || choice === 'draw' || MOVE_CHOICES.has(choice) ? 'inner' : 'outer';
+}
+
+/** The direction the `index`th of a ring's `count` places stands in from the middle, in radians clockwise on the page from the right: the first at the top. */
+function placeAngle(index: number, count: number): number {
+  return -Math.PI / 2 + (index * 2 * Math.PI) / count;
 }
 
 /** An offset to a hundredth of a pixel, so a place straight up or across is never written as a tiny exponent, which some CSS parsers refuse. */
@@ -197,17 +217,19 @@ function pixels(offset: number): number {
   return Math.round(offset * 100) / 100;
 }
 
-/** A spoke of the wheel, at its place. */
+/** A spoke of the wheel, at its place on its ring. */
 interface Spoke {
   place: EmotePlace;
   node: HTMLElement;
+  ring: WheelRing;
 }
 
 /**
- * The wheel, a ring of round spokes round the cursor with a hub that chooses nothing. It takes no
- * pointer: the place lit is the one whose direction from the middle lies nearest the pointer's,
- * once the pointer has moved since the wheel opened and stands outside the hub. A grayed-out spoke
- * lit says why in the hub and is not chosen.
+ * The wheel, two rings of round spokes round the cursor with a hub that chooses nothing. It takes no
+ * pointer: once the pointer has moved since the wheel opened and stands outside the hub, its distance
+ * from the middle picks the ring, the inner one closer than the split, and the place lit is the one
+ * of that ring whose direction from the middle lies nearest the pointer's. A grayed-out spoke lit
+ * says why in the hub and is not chosen.
  */
 export class EmoteWheel {
   readonly root: HTMLElement;
@@ -216,6 +238,8 @@ export class EmoteWheel {
   private spokes: Spoke[] = [];
   private shown: string | undefined;
   private center = { x: 0, y: 0 };
+  /** How far the wheel is scaled down to fit the window it opened in, 1 where it fits whole. */
+  private scale = 1;
   /** Where the pointer was last seen on the page since the wheel opened. */
   private pointer: { x: number; y: number } | undefined;
   private lit: Spoke | undefined;
@@ -223,10 +247,12 @@ export class EmoteWheel {
   constructor() {
     this.spokeLayer = element('div');
     this.hub = element('div', { className: 'hud-wheel__hub' });
+    const ring = (which: WheelRing): HTMLElement =>
+      element('div', { className: `hud-wheel__ring hud-wheel__ring--${which}`, attributes: { 'aria-hidden': 'true' } });
     this.root = element('div', {
       className: 'hud-wheel hidden',
       attributes: { role: 'group', 'aria-label': t('Emotes') },
-      children: [element('div', { className: 'hud-wheel__ring', attributes: { 'aria-hidden': 'true' } }), this.hub, this.spokeLayer],
+      children: [ring('inner'), ring('outer'), this.hub, this.spokeLayer],
     });
   }
 
@@ -234,21 +260,27 @@ export class EmoteWheel {
     return !isHidden(this.root);
   }
 
-  /** Opens round a point of the page, kept whole inside the window, with nothing lit until the pointer moves. */
+  /**
+   * Opens round a point of the page, kept whole inside the window, with nothing lit until the pointer
+   * moves. Where the window is too small for the whole wheel, it is scaled down, so every place stays
+   * drawn and within reach.
+   */
   open(at: { x: number; y: number }, places: readonly EmotePlace[]): void {
-    const reach = WHEEL.radius + WHEEL.spokeHalf;
+    this.scale = Math.min(1, window.innerWidth / (2 * WHEEL_REACH), window.innerHeight / (2 * WHEEL_REACH));
+    const reach = WHEEL_REACH * this.scale;
     this.center = { x: clamp(at.x, reach, window.innerWidth - reach), y: clamp(at.y, reach, window.innerHeight - reach) };
     this.root.style.left = `${this.center.x}px`;
     this.root.style.top = `${this.center.y}px`;
+    this.root.style.transform = `scale(${this.scale})`;
     this.pointer = undefined;
     this.render(places);
     setHidden(this.root, false);
   }
 
   /**
-   * The spokes for these places, each at its place clockwise from the top. They are rebuilt only when
-   * what a place offers, or whether it is grayed out, changed. A refusal's line, which may count down,
-   * is read again each time.
+   * The spokes for these places, each on its ring at its place clockwise from the top. They are
+   * rebuilt only when what a place offers, or whether it is grayed out, changed. A refusal's line,
+   * which may count down, is read again each time.
    */
   render(places: readonly EmotePlace[]): void {
     const shown = places.map(placeKey).join();
@@ -259,7 +291,7 @@ export class EmoteWheel {
       });
     } else {
       this.shown = shown;
-      this.spokes = places.map((place, index) => spokeAt(place, index));
+      this.spokes = spokesFor(places);
       this.spokeLayer.replaceChildren(...this.spokes.map((spoke) => spoke.node));
     }
     this.light();
@@ -294,29 +326,42 @@ export class EmoteWheel {
     if (this.pointer === undefined) return undefined;
     const dx = this.pointer.x - this.center.x;
     const dy = this.pointer.y - this.center.y;
-    if (Math.hypot(dx, dy) < WHEEL.hub) return undefined;
-    const places = Math.round(((Math.atan2(dy, dx) + Math.PI / 2) * WHEEL_PLACES) / (2 * Math.PI));
-    return this.spokes[((places % WHEEL_PLACES) + WHEEL_PLACES) % WHEEL_PLACES];
+    const distance = Math.hypot(dx, dy);
+    if (distance < WHEEL.hub * this.scale) return undefined;
+    const ring: WheelRing = distance < WHEEL.split * this.scale ? 'inner' : 'outer';
+    const peers = this.spokes.filter((spoke) => spoke.ring === ring);
+    const places = Math.round(((Math.atan2(dy, dx) + Math.PI / 2) * peers.length) / (2 * Math.PI));
+    return peers[((places % peers.length) + peers.length) % peers.length];
   }
 }
 
-/** A spoke drawn at a place, dashed for a move, and grayed out while refused. */
-function spokeAt(place: EmotePlace, index: number): Spoke {
+/** The spokes for these places, in their order, each spaced evenly with the others of its ring. */
+function spokesFor(places: readonly EmotePlace[]): Spoke[] {
+  const rings: Record<WheelRing, EmotePlace[]> = { inner: [], outer: [] };
+  for (const place of places) rings[ringOf(place.choice)].push(place);
+  return places.map((place) => {
+    const ring = ringOf(place.choice);
+    return spokeAt(place, ring, rings[ring].indexOf(place), rings[ring].length);
+  });
+}
+
+/** A spoke drawn at the `index`th of its ring's `count` places, dashed for a move, and grayed out while refused. */
+function spokeAt(place: EmotePlace, ring: WheelRing, index: number, count: number): Spoke {
   const { choice, refused } = place;
   const node = element('div', {
     className: `hud-wheel__spoke${MOVE_CHOICES.has(choice) ? ' hud-wheel__spoke--move' : ''}${refused === undefined ? '' : ' hud-wheel__spoke--off'}`,
     attributes: { 'data-choice': choice, 'aria-disabled': refused === undefined ? undefined : 'true' },
     children: choiceNodes(choice),
   });
-  const angle = placeAngle(index);
-  node.style.left = `${pixels(Math.cos(angle) * WHEEL.radius)}px`;
-  node.style.top = `${pixels(Math.sin(angle) * WHEEL.radius)}px`;
-  return { place, node };
+  const angle = placeAngle(index, count);
+  node.style.left = `${pixels(Math.cos(angle) * WHEEL[ring])}px`;
+  node.style.top = `${pixels(Math.sin(angle) * WHEEL[ring])}px`;
+  return { place, node, ring };
 }
 
 /**
  * The finger's Emotes window's choices, each done by a tap while the window stays open: the body's own
- * two to a row, then the moves four to a row under "On your target", a refused one grayed out with a
+ * three to a row, then the moves four to a row under "On your target", a refused one grayed out with a
  * tip saying why.
  */
 export class EmoteGrid {

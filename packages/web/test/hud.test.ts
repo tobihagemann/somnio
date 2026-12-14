@@ -2511,7 +2511,7 @@ describe("a finger's HUD", () => {
 
   /** The Emotes window's places for a body that stands as `posture` says, with no other dreamer targeted. */
   const ownPlaces = (posture: Posture | undefined): ReturnType<typeof emoteChoices> =>
-    emoteChoices(posture, {
+    emoteChoices(posture, false, {
       targetName: undefined,
       holding: false,
       following: false,
@@ -2520,14 +2520,20 @@ describe("a finger's HUD", () => {
       nowMs: 0,
     });
 
-  it('offers the emotes in a window of two columns that follows how the body stands, and keeps it open on a tap', () => {
+  /** The emotes' places in the Emotes window, with Stand up in `standing`'s place when given. */
+  const emotePlaces = (standing?: string): string[] =>
+    ['Wave', 'Cheer', 'Bow', 'Salute', 'Point', 'Laugh', 'Cry', 'Dance', 'Kneel', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups'].map((label) =>
+      label === standing ? 'Stand up' : label,
+    );
+
+  it('offers the emotes in a window of three columns that follows how the body stands, and keeps it open on a tap', () => {
     const { hud, $, button, named } = makeHUD(true);
     hud.renderEmotes(ownPlaces(undefined));
     hud.openWindow('emotes', true);
     const window = $('.hud-window--emotes');
     const choices = (): string[] => [...window.querySelectorAll('.hud-emote')].map((node) => node.textContent ?? '');
     expect([window.classList.contains('hidden'), window.getAttribute('aria-label')]).toEqual([false, 'Emotes']);
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
+    expect(choices()).toEqual([...emotePlaces(), 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
     expect(hud.occluders).toContain(window);
 
     const shown = [...window.querySelectorAll('.hud-emote')];
@@ -2538,11 +2544,11 @@ describe("a finger's HUD", () => {
 
     // Each tile keeps its place: Stand up takes the pose held's, and Sheathe turns to Draw.
     hud.renderEmotes(ownPlaces({ pose: 'lying', sheathed: true }));
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Sit', 'Stand up', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
+    expect(choices()).toEqual([...emotePlaces('Lie down'), 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
     expect(window.querySelector('.hud-emote--stand')?.textContent).toBe('Stand up');
     // A seat is no pose an emote takes, so Stand up takes Sit's place.
     hud.renderEmotes(ownPlaces({ pose: 'seated', seat: { sector: 'Inn', placementId: 'chair-1', place: 0 } }));
-    expect(choices()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
+    expect(choices()).toEqual([...emotePlaces('Sit'), 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
 
     button('Close Emotes').click();
     expect(hud.isWindowOpen('emotes')).toBe(false);

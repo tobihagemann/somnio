@@ -3654,14 +3654,24 @@ describe('the play field and the panels through the shell', () => {
     const wheel = (): HTMLElement => container.querySelector<HTMLElement>('.hud-wheel')!;
     const wheelOpen = (): boolean => !wheel().classList.contains('hidden');
     const spokes = (): string[] => [...wheel().querySelectorAll('.hud-wheel__spoke')].map((node) => node.textContent ?? '');
+    /** How far the open wheel is scaled down to fit the window. */
+    const wheelScale = (): number => Number(/scale\((.+)\)/.exec(wheel().style.transform)?.[1]);
+    /** Where a spoke of the open wheel stands on the page as the page draws it, scaled with the wheel, or the wheel's middle. */
+    const spokePoint = (label: string): { x: number; y: number } => {
+      const spoke = [...wheel().querySelectorAll<HTMLElement>('.hud-wheel__spoke')].find((node) => node.textContent === label);
+      const offset = (side: 'left' | 'top'): number => (spoke === undefined ? 0 : parseFloat(spoke.style[side]) * wheelScale());
+      return { x: parseFloat(wheel().style.left) + offset('left'), y: parseFloat(wheel().style.top) + offset('top') };
+    };
     /** Moves the pointer onto a spoke of the open wheel as the page draws it, or onto the wheel's middle. */
     const pointAt = (label: string): void => {
-      const spoke = [...wheel().querySelectorAll<HTMLElement>('.hud-wheel__spoke')].find((node) => node.textContent === label);
-      const offset = (side: 'left' | 'top'): number => (spoke === undefined ? 0 : parseFloat(spoke.style[side]));
-      const clientX = parseFloat(wheel().style.left) + offset('left');
-      const clientY = parseFloat(wheel().style.top) + offset('top');
+      const { x: clientX, y: clientY } = spokePoint(label);
       window.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse' }));
     };
+    /** The emotes' places, on the wheel's outer ring and in the Emotes window, in their order, with Stand up in `standing`'s place when given. */
+    const emotePlaces = (standing?: string): string[] =>
+      ['Wave', 'Cheer', 'Bow', 'Salute', 'Point', 'Laugh', 'Cry', 'Dance', 'Kneel', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups'].map((label) =>
+        label === standing ? 'Stand up' : label,
+      );
     /** What the player asked of their body. */
     const asked = (p: ReturnType<typeof playing>): SomnioMessage[] => p.sent().filter(({ tag }) => ['emote', 'stand', 'sheathe', 'takeSeat'].includes(tag));
     const posture = (p: ReturnType<typeof playing>, next: Posture): void => p.deliver({ tag: 'posture', payload: { entityId: 'self', posture: next } });
@@ -3672,7 +3682,7 @@ describe('the play field and the panels through the shell', () => {
         onCanvas(p);
         key('keydown', 'e');
         expect(wheelOpen()).toBe(true);
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
+        expect(spokes()).toEqual([...emotePlaces(), 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
         pointAt('Cheer');
         expect(wheel().querySelector('.hud-wheel__spoke--lit')?.textContent).toBe('Cheer');
         key('keyup', 'e');
@@ -3692,11 +3702,13 @@ describe('the play field and the panels through the shell', () => {
         onCanvas(p);
         posture(p, { pose: 'sitting', facing: 0 });
         key('keydown', 'e');
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
+        expect(spokes()).toEqual([...emotePlaces('Sit'), 'Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
         posture(p, { pose: 'sitting', facing: 0, sheathed: true });
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Stand up', 'Lie down', 'Push-ups', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
+        expect(spokes()).toEqual([...emotePlaces('Sit'), 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
         posture(p, { pose: 'pushups', sheathed: true });
-        expect(spokes()).toEqual(['Wave', 'Cheer', 'Sit', 'Lie down', 'Stand up', 'Sit-ups', 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
+        expect(spokes()).toEqual([...emotePlaces('Push-ups'), 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
+        posture(p, { pose: 'kneeling', sheathed: true });
+        expect(spokes()).toEqual([...emotePlaces('Kneel'), 'Draw', 'Swap', 'Push', 'Drag', 'Follow']);
         pointAt('Stand up');
         key('keyup', 'e');
         expect(asked(p)).toEqual([{ tag: 'stand', payload: {} }]);
@@ -3741,9 +3753,10 @@ describe('the play field and the panels through the shell', () => {
       it('holds a freed facing as it was while open, whatever the cursor does, and lets it follow again once closed', () => {
         const p = playing();
         const pointer = onCanvas(p);
+        // The wheel opens at (219, 219), kept whole in the window, so the second point lights Sheathe, which holds no facing as a pose does.
         const [first, second] = [
           { x: 30, y: 20 },
-          { x: 170, y: 60 },
+          { x: 175, y: 97 },
         ];
         key('keydown', 'f');
         p.canvas.dispatchEvent(pointer('pointermove', first, mouse));
@@ -3787,38 +3800,96 @@ describe('the play field and the panels through the shell', () => {
         expect(wheelAt()).toEqual({ x: 600, y: 420 });
         key('keyup', 'e');
 
-        // Its spokes reach 140 + 37 px from its middle.
+        // Its outer spokes reach 182 + 37 px from its middle.
         pointerTo(window.innerWidth - 10, 20);
         key('keydown', 'e');
-        expect(wheelAt()).toEqual({ x: window.innerWidth - 177, y: 177 });
+        expect([wheelAt(), wheelScale()]).toEqual([{ x: window.innerWidth - 219, y: 219 }, 1]);
       });
 
-      it("lays out eleven places clockwise from the top, each at its own angle, Let go in Drag's while dragging", () => {
+      /** Each spoke's ring, by its distance from the middle, and its place clockwise from the top, in degrees. */
+      const places = (): Record<string, [number, number]> =>
+        Object.fromEntries(
+          [...wheel().querySelectorAll<HTMLElement>('.hud-wheel__spoke')].map((node) => {
+            const [x, y] = [parseFloat(node.style.left), parseFloat(node.style.top)];
+            const degrees = (Math.atan2(y, x) * 180) / Math.PI;
+            return [node.textContent ?? '', [Math.round(Math.hypot(x, y)), Math.round((degrees + 450) % 360)]];
+          }),
+        );
+
+      it("lays out Sheathe and the moves on an inner ring and the emotes on an outer one, each clockwise from the top, Let go in Drag's while dragging", () => {
         const p = playing();
         onCanvas(p);
-        /** Each spoke's place clockwise from the top, in degrees. */
-        const places = (): Record<string, number> =>
-          Object.fromEntries(
-            [...wheel().querySelectorAll<HTMLElement>('.hud-wheel__spoke')].map((node) => {
-              const degrees = (Math.atan2(parseFloat(node.style.top), parseFloat(node.style.left)) * 180) / Math.PI;
-              return [node.textContent ?? '', Math.round((degrees + 450) % 360)];
-            }),
-          );
-        const own = { Wave: 0, Cheer: 33, Sit: 65, 'Lie down': 98, 'Push-ups': 131, 'Sit-ups': 164, Sheathe: 196, Swap: 229, Push: 262, Follow: 327 };
+        const inner = { Sheathe: [98, 0], Swap: [98, 72], Push: [98, 144], Follow: [98, 288] };
+        const outer = Object.fromEntries(emotePlaces().map((label, index) => [label, [182, Math.round((index * 360) / 13)]]));
         key('keydown', 'e');
-        expect(places()).toEqual({ ...own, Drag: 295 });
+        expect(places()).toEqual({ ...outer, ...inner, Drag: [98, 216] });
+        expect(outer).toMatchObject({ Wave: [182, 0], Bow: [182, 55], Kneel: [182, 222], 'Sit-ups': [182, 332] });
         key('keyup', 'e');
 
         brenInTouch(p, 'fallen');
         p.deliver({ tag: 'held', payload: { targetId: 'bren', holderId: 'self', taken: true } });
         key('keydown', 'e');
-        expect(places()).toEqual({ ...own, 'Let go': 295 });
+        expect(places()).toEqual({ ...outer, ...inner, 'Let go': [98, 216] });
+      });
+
+      it("puts Stand up in Kneel's place on the outer ring while kneeling", () => {
+        const p = playing();
+        onCanvas(p);
+        posture(p, { pose: 'kneeling' });
+        key('keydown', 'e');
+        expect(places()).toMatchObject({ 'Stand up': [182, 222], Dance: [182, 194], Sit: [182, 249] });
+        expect(places()).not.toHaveProperty('Kneel');
+      });
+
+      /** What the open wheel lights with the pointer `distance` px from its middle on the page, `degrees` clockwise from the top. */
+      const litAt = (distance: number, degrees: number): string | undefined => {
+        const middle = wheelAt();
+        const radians = ((degrees - 90) * Math.PI) / 180;
+        pointerTo(middle.x + Math.cos(radians) * distance, middle.y + Math.sin(radians) * distance);
+        return wheel().querySelector('.hud-wheel__spoke--lit')?.textContent ?? undefined;
+      };
+
+      it('lights the ring the pointer stands at by its distance from the middle, inside 140 px the inner, and the place of that ring nearest its direction', () => {
+        const p = playing();
+        onCanvas(p);
+        key('keydown', 'e');
+        expect([litAt(45, 0), litAt(47, 0), litAt(139, 0), litAt(141, 0), litAt(400, 0)]).toEqual([undefined, 'Sheathe', 'Sheathe', 'Wave', 'Wave']);
+        // At 72°, Swap's direction, the outer ring's nearest place is Salute's, 83°, rather than Bow's, 55°.
+        expect([litAt(98, 72), litAt(182, 72), litAt(182, 107), litAt(98, 107)]).toEqual(['Swap', 'Salute', 'Point', 'Swap']);
+        // The inner ring's places lie 72° apart, so each takes the 36° either side of it.
+        expect([litAt(98, 109), litAt(98, 323), litAt(98, 325)]).toEqual(['Push', 'Follow', 'Sheathe']);
+      });
+
+      it('scales down to fit a window too short for it, its hub and the split between its rings with it, still pointing at every place', () => {
+        const p = playing();
+        onCanvas(p);
+        const { innerWidth, innerHeight } = window;
+        layOut(1280, 350);
+        try {
+          pointerTo(640, 20);
+          key('keydown', 'e');
+          const scale = wheelScale();
+          expect([scale, wheelAt()]).toEqual([expect.closeTo(350 / 438, 6), { x: 640, y: 175 }]);
+          const labels = spokes();
+          expect(labels).toHaveLength(18);
+          for (const label of labels) {
+            // Each spoke, 74 px across before the wheel is scaled, stands whole inside the window.
+            const { y } = spokePoint(label);
+            expect(y - 37 * scale).toBeGreaterThan(-1e-9);
+            expect(y + 37 * scale).toBeLessThan(350 + 1e-9);
+            pointAt(label);
+            expect(wheel().querySelector('.hud-wheel__spoke--lit')?.textContent).toBe(label);
+          }
+          expect([litAt(45 * scale, 0), litAt(47 * scale, 0), litAt(139 * scale, 0), litAt(141 * scale, 0)]).toEqual([undefined, 'Sheathe', 'Sheathe', 'Wave']);
+        } finally {
+          layOut(innerWidth, innerHeight);
+        }
       });
 
       it("offers every move, grayed out with why until it can be made, and Let go in Drag's place while dragging", () => {
         const p = playing();
         onCanvas(p);
-        const own = ['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe'];
+        const own = [...emotePlaces(), 'Sheathe'];
         key('keydown', 'e');
         p.shell.session.selectEntity(PUGNAX);
         expect([spokes(), grayed()]).toEqual([
@@ -3869,6 +3940,59 @@ describe('the play field and the panels through the shell', () => {
         expect(hub()).toBe('Let go of E to choose');
         key('keyup', 'e');
         expect(moves(p)).toEqual([{ tag: 'drag', payload: { on: true, targetId: 'bren' } }]);
+      });
+
+      it('grays Sheathe out while slot 1 attacks, saying so in the hub, and leaves Z and Y doing nothing', () => {
+        const p = playing();
+        onCanvas(p);
+        p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 14, z: 10 }));
+        p.shell.session.selectEntity('monster:1');
+        p.shell.session.toggleEngage();
+        key('keydown', 'e');
+        expect(grayed()).toEqual(['Sheathe', 'Swap', 'Push', 'Drag', 'Follow']);
+        pointAt('Sheathe');
+        expect(hub()).toBe('Not while attacking');
+        key('keyup', 'e');
+        key('keydown', 'z');
+        key('keydown', 'y');
+        expect(asked(p)).toEqual([]);
+
+        p.deliver({ tag: 'posture', payload: { entityId: 'self', posture: { sheathed: true } } });
+        key('keydown', 'e');
+        expect([spokes(), grayed()]).toEqual([
+          [...emotePlaces(), 'Draw', 'Swap', 'Push', 'Drag', 'Follow'],
+          ['Swap', 'Push', 'Drag', 'Follow'],
+        ]);
+        pointAt('Draw');
+        key('keyup', 'e');
+        expect(asked(p)).toEqual([{ tag: 'sheathe', payload: {} }]);
+
+        p.deliver({ tag: 'posture', payload: { entityId: 'self', posture: {} } });
+        p.shell.session.toggleEngage();
+        key('keydown', 'e');
+        expect(grayed()).toEqual(['Swap', 'Push', 'Drag', 'Follow']);
+        pointAt('Sheathe');
+        key('keyup', 'e');
+        expect(asked(p)).toEqual([
+          { tag: 'sheathe', payload: {} },
+          { tag: 'sheathe', payload: {} },
+        ]);
+      });
+
+      it('offers Sheathe while slot 1 mends a dreamer', () => {
+        const p = playing();
+        onCanvas(p);
+        p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } });
+        p.deliver(inventoryFrame(carrying({ worn: [item('moonstone')] })));
+        p.deliver(entityFrame({ id: 'bren', name: 'Bren', x: 10.8, z: 10, condition: 'wounded' }));
+        p.shell.session.selectEntity('bren');
+        p.shell.session.toggleEngage();
+        expect(p.shell.session.engageAction()).toBe('mend');
+        key('keydown', 'e');
+        expect(grayed()).not.toContain('Sheathe');
+        pointAt('Sheathe');
+        key('keyup', 'e');
+        expect(asked(p)).toEqual([{ tag: 'sheathe', payload: {} }]);
       });
 
       it('counts a cooldown down in the hub and lights its spoke as it runs out under a still pointer', () => {
@@ -4091,7 +4215,7 @@ describe('the play field and the panels through the shell', () => {
         const shown = container.querySelector('[role="tooltip"]')!;
         return [...shown.querySelectorAll('.hud-tip__title, .hud-tip__warning')].map((node) => node.textContent ?? '');
       };
-      const own = ['Wave', 'Cheer', 'Sit', 'Lie down', 'Push-ups', 'Sit-ups', 'Sheathe'];
+      const own = [...emotePlaces(), 'Sheathe'];
       expect(listed()).toEqual([...own, 'On your target', 'Swap', 'Push', 'Drag', 'Follow']);
       expect([button('Swap').disabled, button('Push').disabled, button('Drag').disabled]).toEqual([true, true, false]);
       expect(tip('Push')).toEqual(['Push', 'Bren lies fallen. Drag them instead.']);
@@ -5059,7 +5183,7 @@ describe('the play field and the panels through the shell', () => {
       expect([named(engageButton()), engageButton().getAttribute('aria-pressed'), engageButton().disabled]).toEqual(['Attack', 'true', false]);
       pressOne();
       expect(engageButton()).toBe(before);
-      expect(engages(p)).toEqual([{ on: true }, { on: false }]);
+      expect(engages(p)).toEqual([{ on: true }, { on: true }, { on: false }]);
     });
 
     it.each<[string, (p: ReturnType<typeof playing>) => void]>([

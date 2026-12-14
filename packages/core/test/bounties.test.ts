@@ -310,6 +310,10 @@ describe("the board's bounties", () => {
     expect(bountiesOfferedAt(board, bounties)).toEqual(bounties.filter((bounty) => board3.includes(bounty)));
   });
 
+  it("are posted in the order the day's seed shuffles the lands to", () => {
+    expect(posted(DAY)).toEqual(['Land5', 'Fen', 'Land3']);
+  });
+
   it('turn over from day to day', () => {
     expect(new Set(DAYS.slice(0, 8).map((day) => posted(day).sort().join())).size).toBeGreaterThan(1);
   });

@@ -1,8 +1,9 @@
+import { EMOTE_POSES } from '@somnio/core';
 import type { AbilityId, People, RelativeDirection, WorldEntityKind } from '@somnio/core';
 import type { Emote, Gait, Pose } from '@somnio/protocol';
 
 /** Pose selection and clip preference lists. */
-export type AnimationPose = 'idle' | 'sneaking' | 'walking' | 'running' | 'backpedal' | 'strafeLeft' | 'strafeRight';
+export type AnimationPose = 'idle' | 'combatIdle' | 'sneaking' | 'walking' | 'running' | 'backpedal' | 'strafeLeft' | 'strafeRight';
 
 /**
  * Movement clip per gait and travel direction.
@@ -40,6 +41,7 @@ export function movementPose(kind: WorldEntityKind, gait: Gait, direction: Relat
  */
 export const CLIP_PREFERENCES: Record<AnimationPose, readonly string[]> = {
   idle: ['Idle', 'Flying_Idle'],
+  combatIdle: ['Combat_Idle', 'Idle', 'Flying_Idle'],
   walking: ['Walking_A', 'Flying_Idle'],
   sneaking: ['Sneaking', 'Walking_A', 'Flying_Idle'],
   running: ['Running_A', 'Walking_A', 'Fast_Flying', 'Flying_Idle'],
@@ -53,18 +55,24 @@ export function resolveClipName(pose: AnimationPose, available: readonly string[
   return CLIP_PREFERENCES[pose].find((name) => available.includes(name));
 }
 
+/** An emote that plays once over the body rather than holding a pose. */
+export type Gesture = Extract<Emote, 'wave' | 'cheer' | 'bow' | 'salute' | 'point'>;
+
+export function isGesture(emote: Emote): emote is Gesture {
+  return EMOTE_POSES[emote] === undefined;
+}
+
 /**
  * Clips that play once, over whatever pose is looping: the fall, which then holds its last frame
  * for as long as the entity lies fallen, a blow given or taken, an item thrown to the ground, an
- * ability used, a wave or a cheer, a reach for another dreamer to swap places with and a shove of
- * one, and a boss's wail and its call to its minions, after which the entity returns to its looping
- * pose.
+ * ability used, a gesture, a reach for another dreamer to swap places with and a shove of one, and a
+ * boss's wail and its call to its minions, after which the entity returns to its looping pose.
  *
  * A table of its own rather than more poses: a pose is what an entity is doing and has to reach a
  * clip on every model, while a one-shot is an event and has no fallback. A model with none of its
  * clips keeps its looping pose.
  */
-export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | 'reach' | 'shove' | Extract<Emote, 'wave' | 'cheer'> | AbilityId;
+export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | 'reach' | 'shove' | Gesture | AbilityId;
 
 export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   fallen: ['Death_A', 'Death'],
@@ -77,6 +85,9 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   shove: ['Melee_Block'],
   wave: ['Waving'],
   cheer: ['Cheering'],
+  bow: ['Bow'],
+  salute: ['Salute'],
+  point: ['Point'],
   cleave: ['Melee_1H_Attack_Slice_Horizontal'],
   challenge: ['Ranged_Magic_Raise'],
   brace: ['Melee_Block'],
@@ -138,7 +149,9 @@ export const DRAW_CONTACT_SECONDS = 5 / 24;
 /**
  * The clips a body holds a pose by: the way down into it, the loop it holds, and the way back up to
  * standing. Each way down ends on its loop's first frame, and each way up starts there and ends on
- * the standing `Idle`. Push-ups and sit-ups are a loop alone, since the rig has neither way for them.
+ * the standing `Idle`. Push-ups, sit-ups, laughing, and crying are a loop alone, since the rig has
+ * neither way for them. Dancing has neither way either. It plays `DANCE_PHRASES` in the body's own
+ * shuffle (`phraseBag`) in place of a loop, so its `idle` names only the first of them.
  */
 export interface PoseClips {
   down?: string;
@@ -152,7 +165,14 @@ export const POSE_CLIPS: Record<Pose, PoseClips> = {
   lying: { down: 'Lie_Down', idle: 'Lie_Idle', standUp: 'Lie_StandUp' },
   pushups: { idle: 'Push_Ups' },
   situps: { idle: 'Sit_Ups' },
+  dancing: { idle: 'Dance_A' },
+  kneeling: { down: 'Kneel_Down', idle: 'Kneel_Idle', standUp: 'Kneel_StandUp' },
+  laughing: { idle: 'Laugh' },
+  crying: { idle: 'Cry' },
 };
+
+/** The phrases a dancing body plays, each once, in its own shuffle (`phraseBag`), each starting and ending on the same frame so any one joins any other. */
+export const DANCE_PHRASES = ['Dance_A', 'Dance_B', 'Dance_C', 'Dance_D'] as const;
 
 /**
  * Which way up each pose holds the body: on its back, on its front, or upright. three blends a body's
@@ -167,6 +187,10 @@ const POSE_LIES: Record<Pose, 'faceUp' | 'faceDown' | 'upright'> = {
   lying: 'faceUp',
   pushups: 'faceDown',
   situps: 'faceUp',
+  dancing: 'upright',
+  kneeling: 'upright',
+  laughing: 'upright',
+  crying: 'upright',
 };
 
 /** Whether going between two poses turns the body over, face-up to face-down or back, so the two are never drawn at once. */
@@ -222,7 +246,11 @@ export interface PoseFootprint {
  * with three's `GLTFLoader` and posed by an `AnimationMixer`. Lying, the head reaches 0.46 to 0.6 m
  * behind the root. At push-ups it reaches 0.49 to 0.6 m ahead, and at sit-ups 0.44 to 0.57 m behind.
  * The floor sit reaches at most 0.28 m from the root, within the 0.3 m of a dreamer standing, so it
- * has none.
+ * has none. Nor does kneeling: it reaches 0.24 to 0.28 m at rest, and 0.25 to 0.304 m only half way
+ * through its way down or up. Laughing (0.32 to 0.42 m, leaning back), crying (0.33 to 0.39 m,
+ * leaning forward), and dancing (0.26 to 0.41 m, arms out to the side) reach past it only by an
+ * upright body's lean and its arms above the floor, as a wave's arms do. Turning the body would not
+ * clear arms out to both sides, so none of them has one either.
  */
 export const POSE_FOOTPRINTS: Partial<Record<Pose, Record<People, PoseFootprint>>> = {
   lying: {
@@ -257,10 +285,10 @@ export const POSE_TRAVEL: Record<'seated' | 'lying', { down: readonly [number, n
   lying: { down: [0.05, 0.25], standUp: [0.55, 0.85] },
 };
 
-/** How long a body takes to fade from one pose straight into another's way down, or into push-ups' or sit-ups' loop. */
+/** How long a body takes to fade from one pose but a dance straight into another's way down, or into the loop of a pose without one. */
 export const POSE_CHANGE_SECONDS = 0.3;
 
-/** How long push-ups and sit-ups take to fade into standing, since the rig has no way up for them. */
+/** How long push-ups, sit-ups, laughing, and crying take to fade into standing, since the rig has no way up for them. A dance fades over `CLIP_TRANSITION_DURATION`. */
 export const POSE_RELEASE_SECONDS = 0.25;
 
 /** How long a pose's offset and lift take to ease away when a one-shot cuts the pose, its way up included, or a body without the pose's loop is asked to take it. */

@@ -12,9 +12,15 @@ interface EntityState {
   readonly modelHolder: THREE.Object3D;
   /** The mixer that plays the body, `undefined` for a placeholder. */
   readonly mixer: THREE.AnimationMixer | undefined;
+  /** The action the body's own layer last took up, what it plays now. */
+  readonly action: THREE.AnimationAction | undefined;
   /** Where the entity stands on the ground plane. */
   readonly position: Point;
   readonly namePlaque: THREE.Object3D | undefined;
+  /** How far above its node the model reaches standing, measured as the model is put in. */
+  readonly headHeight: number;
+  /** How far across the ground the model reaches from its feet, measured as the model is put in. */
+  readonly bodyReach: number;
 }
 
 /** The scene's own state of an entity's body, read past its privacy. The entity must be in the scene. */

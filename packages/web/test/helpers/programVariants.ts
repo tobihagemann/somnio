@@ -71,3 +71,12 @@ export function recordingCompiler(): {
     released: (...roots) => drawn(roots).filter((variant) => holders.get(variant)?.size === 0),
   };
 }
+
+/** How many lights the scene holds anywhere in its graph. A light added changes every lit program, so a prewarm that adds one compiles in vain. */
+export function sceneLightCount(scene: THREE.Scene): number {
+  let count = 0;
+  scene.traverse((object) => {
+    if ((object as THREE.Light).isLight) count += 1;
+  });
+  return count;
+}

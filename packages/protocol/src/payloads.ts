@@ -72,8 +72,8 @@ export type Role = (typeof ROLES)[number];
 export const CONDITIONS = ['hale', 'grazed', 'wounded', 'hurt', 'failing', 'fallen'] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
-/** What a dreamer does for others to see, each saying a line to those near enough to hear a say. */
-export const EMOTES = ['wave', 'cheer', 'sit', 'lie', 'pushups', 'situps'] as const;
+/** What a dreamer does for others to see. Each says a line to those near enough to hear a say. The emote wheel and window draw them in this order. */
+export const EMOTES = ['wave', 'cheer', 'bow', 'salute', 'point', 'laugh', 'cry', 'dance', 'kneel', 'sit', 'lie', 'pushups', 'situps'] as const;
 export type Emote = (typeof EMOTES)[number];
 
 /** The moves by which one dreamer moves another at once, each a body the server places: trading places, and shoving away. */
@@ -81,7 +81,7 @@ export const FORCED_MOVES = ['swap', 'push'] as const;
 export type ForcedMove = (typeof FORCED_MOVES)[number];
 
 /** What a dreamer's body holds until they stand: a pose an emote began, or a seat they took. */
-export const POSES = ['sitting', 'lying', 'pushups', 'situps', 'seated'] as const;
+export const POSES = ['sitting', 'lying', 'pushups', 'situps', 'seated', 'dancing', 'kneeling', 'laughing', 'crying'] as const;
 export type Pose = (typeof POSES)[number];
 
 export const RAISING_STATES = ['holding', 'broken', 'done'] as const;
@@ -397,7 +397,8 @@ export interface SeatRef {
 /**
  * How a dreamer's body stands: the pose it holds, the seat it holds exactly when the pose is `seated`,
  * the way a floor sit sat down facing exactly when the pose is `sitting`, the quarter turns a sitter's
- * body has taken from the seat's way or that facing, and whether its hands are sheathed.
+ * body has taken from the seat's way or that facing, whether its hands are sheathed, and whether it
+ * stands with slot 1 on as Attack.
  */
 export interface Posture {
   pose?: Pose;
@@ -405,6 +406,7 @@ export interface Posture {
   facing?: number;
   turn?: number;
   sheathed?: true;
+  attacking?: true;
 }
 
 /** A player carries its `people`, which its body follows, and every other kind its `characterModelId`. */
@@ -425,7 +427,7 @@ export interface EntityMessage {
   service?: Service;
   /** Present on a dreamer, and on an NPC dressed in a people's body. */
   outfit?: Outfit;
-  /** Present on a dreamer posed or sheathed. */
+  /** Present on a dreamer posed, sheathed, or attacking. */
   posture?: Posture;
   /** Present on a nightmare above its kind's ordinary run. */
   rank?: NightmareRank;
@@ -1274,7 +1276,8 @@ export function decodeEntityMessage(container: Record<string, unknown>, path: st
 /**
  * A seat is held exactly in the `seated` pose, and a facing exactly in the `sitting` one, so either
  * without the other is refused. A turn is told only of a sitter, on a seat or the floor, and a turn of
- * none by leaving it out. Drawn hands are told by leaving `sheathed` out.
+ * none by leaving it out. Drawn hands are told by leaving `sheathed` out, and a body not attacking by
+ * leaving `attacking` out. A posed body is never attacking, so `attacking` beside a pose is refused.
  */
 function decodePosture(container: Record<string, unknown>, path: string): Posture {
   const pose = isAbsent(container, 'pose') ? undefined : requireStringEnum(container, 'pose', path, POSES);
@@ -1292,12 +1295,17 @@ function decodePosture(container: Record<string, unknown>, path: string): Postur
   if (!isAbsent(container, 'sheathed') && !requireBool(container, 'sheathed', path)) {
     throw new WireDecodingError(`${path}.sheathed`, 'expected true or nothing');
   }
+  if (!isAbsent(container, 'attacking')) {
+    if (!requireBool(container, 'attacking', path)) throw new WireDecodingError(`${path}.attacking`, 'expected true or nothing');
+    if (pose !== undefined) throw new WireDecodingError(`${path}.attacking`, 'expected no attacking stance in a pose');
+  }
   return {
     ...(pose === undefined ? {} : { pose }),
     ...(seated ? { seat: decodeSeatRef(requireNested(container, 'seat', path), `${path}.seat`) } : {}),
     ...(sitting ? { facing: requireFloat(container, 'facing', path) } : {}),
     ...(turn === undefined ? {} : { turn }),
     ...(isAbsent(container, 'sheathed') ? {} : { sheathed: true }),
+    ...(isAbsent(container, 'attacking') ? {} : { attacking: true }),
   };
 }
 

@@ -1,7 +1,17 @@
 import { chatVerb } from '@/client/chatLine';
 import type { ChatLine, EmoteTarget } from '@/client/chatLine';
 import type { CompassPoint } from '@/client/compass';
-import { abilityTeaching, isQuestId, itemLabelKey, nightmareTargetKey, quest, roleLabelKey, teaching, trophyLabelKey } from '@somnio/core';
+import {
+  abilityTeaching,
+  isQuestId,
+  itemLabelKey,
+  nightmarePointedAtKey,
+  nightmareTargetKey,
+  quest,
+  roleLabelKey,
+  teaching,
+  trophyLabelKey,
+} from '@somnio/core';
 import type { AbilityId, QuestOrBountyId } from '@somnio/core';
 import { bountyIdParts } from '@somnio/protocol';
 import type { Emote, LootContentsMessage, Role } from '@somnio/protocol';
@@ -27,9 +37,11 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
     case 'spokenByNPC':
       return renderSpoken(line, lookup);
     case 'emotedByOwn':
-      return ownEmote(line.emoteId, emoteTargetName(line.target, lookup), lookup);
+      return ownEmote(line.emoteId, emoteTargetName(line.emoteId, line.target, lookup), lookup);
     case 'emotedByPeer':
-      return line.targetIsYou ? emoteAtYou(line.emoteId, line.name, lookup) : peerEmote(line.emoteId, line.name, emoteTargetName(line.target, lookup), lookup);
+      return line.targetIsYou
+        ? emoteAtYou(line.emoteId, line.name, lookup)
+        : peerEmote(line.emoteId, line.name, emoteTargetName(line.emoteId, line.target, lookup), lookup);
     case 'adminBroadcast':
       return lookup('Broadcast message: %@', line.message);
     case 'connectionLost':
@@ -50,8 +62,12 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
         : lookup('%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.', line.command);
     case 'emoteList':
       return line.finger
-        ? lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.')
-        : lookup('Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.');
+        ? lookup(
+            'Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.',
+          )
+        : lookup(
+            'Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.',
+          );
     case 'speakingTooFast':
       return lookup("You're speaking too fast.");
     case 'joined':
@@ -185,13 +201,16 @@ function questName(questId: QuestOrBountyId, lookup: Lookup): string {
 
 /**
  * Whom an emote was aimed at, as the line names them: a dreamer or an NPC by name, and a nightmare
- * in its definite form. A nightmare this build does not know is named by nothing, so its line reads
- * as one aimed at no one.
+ * in its definite form. Point names them with the preposition it points by ("at Mira", "auf das
+ * Gespenst"), since German puts a nightmare in the accusative there and every other emote's line
+ * in the dative. A nightmare this build does not know is named by nothing, so its line reads as one
+ * aimed at no one.
  */
-function emoteTargetName(target: EmoteTarget | undefined, lookup: Lookup): string | undefined {
+function emoteTargetName(emoteId: Emote, target: EmoteTarget | undefined, lookup: Lookup): string | undefined {
   if (target === undefined) return undefined;
-  if ('name' in target) return target.name;
-  const key = nightmareTargetKey(target.nightmare, target.trait);
+  const pointed = emoteId === 'point';
+  if ('name' in target) return pointed ? lookup('at %@', target.name) : target.name;
+  const key = (pointed ? nightmarePointedAtKey : nightmareTargetKey)(target.nightmare, target.trait);
   return key === undefined ? undefined : lookup(key);
 }
 
@@ -202,6 +221,20 @@ function ownEmote(emoteId: Emote, at: string | undefined, lookup: Lookup): strin
       return at === undefined ? lookup('You wave.') : lookup('You wave at %@.', at);
     case 'cheer':
       return at === undefined ? lookup('You cheer.') : lookup('You cheer for %@.', at);
+    case 'bow':
+      return at === undefined ? lookup('You bow.') : lookup('You bow to %@.', at);
+    case 'salute':
+      return at === undefined ? lookup('You salute.') : lookup('You salute %@.', at);
+    case 'point':
+      return at === undefined ? lookup('You point.') : lookup('You point %@.', at);
+    case 'laugh':
+      return at === undefined ? lookup('You laugh.') : lookup('You laugh with %@.', at);
+    case 'cry':
+      return at === undefined ? lookup('You cry.') : lookup('You cry in front of %@.', at);
+    case 'dance':
+      return at === undefined ? lookup('You dance.') : lookup('You dance with %@.', at);
+    case 'kneel':
+      return at === undefined ? lookup('You kneel.') : lookup('You kneel before %@.', at);
     case 'sit':
       return at === undefined ? lookup('You sit down.') : lookup('You sit down across from %@.', at);
     case 'lie':
@@ -220,6 +253,20 @@ function peerEmote(emoteId: Emote, name: string, at: string | undefined, lookup:
       return at === undefined ? lookup('%@ waves.', name) : lookup('%1$@ waves at %2$@.', name, at);
     case 'cheer':
       return at === undefined ? lookup('%@ cheers.', name) : lookup('%1$@ cheers for %2$@.', name, at);
+    case 'bow':
+      return at === undefined ? lookup('%@ bows.', name) : lookup('%1$@ bows to %2$@.', name, at);
+    case 'salute':
+      return at === undefined ? lookup('%@ salutes.', name) : lookup('%1$@ salutes %2$@.', name, at);
+    case 'point':
+      return at === undefined ? lookup('%@ points.', name) : lookup('%1$@ points %2$@.', name, at);
+    case 'laugh':
+      return at === undefined ? lookup('%@ laughs.', name) : lookup('%1$@ laughs with %2$@.', name, at);
+    case 'cry':
+      return at === undefined ? lookup('%@ cries.', name) : lookup('%1$@ cries in front of %2$@.', name, at);
+    case 'dance':
+      return at === undefined ? lookup('%@ dances.', name) : lookup('%1$@ dances with %2$@.', name, at);
+    case 'kneel':
+      return at === undefined ? lookup('%@ kneels.', name) : lookup('%1$@ kneels before %2$@.', name, at);
     case 'sit':
       return at === undefined ? lookup('%@ sits down.', name) : lookup('%1$@ sits down across from %2$@.', name, at);
     case 'lie':
@@ -238,6 +285,20 @@ function emoteAtYou(emoteId: Emote, name: string, lookup: Lookup): string {
       return lookup('%@ waves at you.', name);
     case 'cheer':
       return lookup('%@ cheers for you.', name);
+    case 'bow':
+      return lookup('%@ bows to you.', name);
+    case 'salute':
+      return lookup('%@ salutes you.', name);
+    case 'point':
+      return lookup('%@ points at you.', name);
+    case 'laugh':
+      return lookup('%@ laughs with you.', name);
+    case 'cry':
+      return lookup('%@ cries in front of you.', name);
+    case 'dance':
+      return lookup('%@ dances with you.', name);
+    case 'kneel':
+      return lookup('%@ kneels before you.', name);
     case 'sit':
       return lookup('%@ sits down across from you.', name);
     case 'lie':

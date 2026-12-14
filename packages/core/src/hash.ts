@@ -51,3 +51,13 @@ export function seededSequence(seed: number): () => number {
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** A copy of `items` shuffled from the end (Fisher-Yates), drawing one number of `sequence` for each item but the first. */
+export function seededShuffle<T>(items: readonly T[], sequence: () => number): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(sequence() * (index + 1));
+    [shuffled[index], shuffled[other]] = [shuffled[other]!, shuffled[index]!];
+  }
+  return shuffled;
+}

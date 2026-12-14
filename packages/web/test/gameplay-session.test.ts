@@ -117,7 +117,7 @@ interface Rig {
   pressMarks: [string, { x: number; z: number }?][];
   /** Whether the scene says it still draws the player's own body posed or standing up out of a pose. */
   drawnPosed: boolean;
-  /** Whether the scene says the player's own body plays a wave or a cheer. */
+  /** Whether the scene says the player's own body plays a gesture. */
   drawnGesturing: boolean;
   /** Whether the scene says it still draws the player's own body swapped or pushed. */
   drawnMoving: boolean;
@@ -3051,15 +3051,20 @@ describe('slot 1 at a nightmare', () => {
     expect(engages(rig)).toEqual([{ on: true }]);
   });
 
-  it('stays on from one nightmare to the next, sending no engage frame', () => {
+  /** The server may have switched it off at the first, driven off before this client heard of it. */
+  it('stays on from one nightmare to the next, switching it on again after the target', () => {
     const rig = fighter();
     rig.controller.dispatch(entityFrame({ id: 'monster:2', kind: 'monster', x: 14, z: 12 }));
     rig.session.selectEntity(GHOST);
     rig.session.toggleEngage();
+    rig.sent.length = 0;
     rig.session.selectEntity('monster:2');
     rig.session.runTick(100);
     expect(rig.session.engaged).toBe(true);
-    expect(engages(rig)).toEqual([{ on: true }]);
+    expect(rig.sent.filter((message) => message.tag === 'target' || message.tag === 'engage')).toEqual([
+      { tag: 'target', payload: { targetId: 'monster:2' } },
+      { tag: 'engage', payload: { on: true } },
+    ]);
   });
 
   it("slows the player when a blow names them as the attacker, and no longer than a swing slows, and not for anyone else's blow", () => {
@@ -4516,7 +4521,7 @@ describe('slot 1 at a dreamer', () => {
     rig.session.selectEntity('monster:1');
     rig.session.runTick(100);
     expect([rig.session.engaged, rig.session.engageAction()]).toEqual([true, 'attack']);
-    expect(engages(rig)).toEqual([{ on: true }]);
+    expect(engages(rig)).toEqual([{ on: true }, { on: true }, { on: true }]);
   });
 
   it('stays on when the dreamer it mends falls, since Mend raises them', () => {
@@ -5144,6 +5149,20 @@ describe('the chat input', () => {
     ['/winken', 'wave'],
     ['/cheer', 'cheer'],
     ['/jubeln', 'cheer'],
+    ['/bow', 'bow'],
+    ['/verbeugen', 'bow'],
+    ['/salute', 'salute'],
+    ['/salutieren', 'salute'],
+    ['/point', 'point'],
+    ['/zeigen', 'point'],
+    ['/laugh', 'laugh'],
+    ['/lachen', 'laugh'],
+    ['/cry', 'cry'],
+    ['/weinen', 'cry'],
+    ['/dance', 'dance'],
+    ['/tanzen', 'dance'],
+    ['/kneel', 'kneel'],
+    ['/knien', 'kneel'],
     ['/sit', 'sit'],
     ['/sitzen', 'sit'],
     ['/lie', 'lie'],
@@ -5468,6 +5487,20 @@ describe('emotes, sheathing, and seats', () => {
       expect(facing(rig)).toBeCloseTo(270, 6);
     });
 
+    it('holds the turn through a posture that changes the stance alone', () => {
+      const { rig } = backToTheWall();
+      rig.session.emote('lie');
+      const turned = facing(rig);
+
+      pose(rig, 'self', { attacking: true });
+      rig.session.toggleGazeLock();
+      rig.session.faceCursorAt({ x: 10, z: 10 });
+      ticks(rig, 0, 300);
+
+      expect(turned).not.toBe(270);
+      expect(facing(rig)).toBeCloseTo(turned, 6);
+    });
+
     it('turns the player the same way when the emote wheel holds their facing, letting go after the emote as the wheel does', () => {
       const { rig } = backToTheWall();
 
@@ -5642,13 +5675,46 @@ describe('emotes, sheathing, and seats', () => {
       expect(rig.session.predictor.walk?.kind).toBe('path');
     });
 
-    it('sends nothing while the scene draws the player waving or cheering, and sends again once it is done', () => {
+    it('sends nothing while the scene draws the player gesturing, and sends again once it is done', () => {
       const { rig } = meadowOfSeats();
       rig.drawnGesturing = true;
       rig.session.toggleSheathe();
       expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([]);
 
       rig.drawnGesturing = false;
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([{ tag: 'sheathe', payload: {} }]);
+    });
+
+    it('puts nothing away while slot 1 attacks, though it draws, and puts away again once slot 1 is off', () => {
+      const { rig } = meadowOfSeats();
+      rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', x: 14, z: 10 }));
+      rig.session.selectEntity('monster:1');
+      rig.session.toggleEngage();
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([]);
+
+      pose(rig, 'self', { sheathed: true });
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([{ tag: 'sheathe', payload: {} }]);
+
+      pose(rig, 'self', {});
+      rig.session.toggleEngage();
+      rig.session.toggleSheathe();
+      expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([
+        { tag: 'sheathe', payload: {} },
+        { tag: 'sheathe', payload: {} },
+      ]);
+    });
+
+    it('puts away while slot 1 mends a dreamer', () => {
+      const { rig } = meadowOfSeats();
+      rig.controller.dispatch(HEALER_KIT);
+      rig.controller.dispatch(MOONSTONE_IN_HAND);
+      rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'bren', condition: 'wounded' } });
+      rig.session.selectEntity('bren');
+      rig.session.toggleEngage();
+      expect([rig.session.engaged, rig.session.engageAction()]).toEqual([true, 'mend']);
       rig.session.toggleSheathe();
       expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toEqual([{ tag: 'sheathe', payload: {} }]);
     });

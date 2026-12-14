@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, bundledSoundRegistry, headingRadians, sectorView } from '@somnio/core';
+import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, bundledSoundRegistry, hashString, headingRadians, sectorView } from '@somnio/core';
 import type { Heading, People, PlacedSeat, Point } from '@somnio/core';
 import { decodeSomnioMessage } from '@somnio/protocol';
 import type { Posture, SectorView } from '@somnio/protocol';
@@ -10,6 +10,7 @@ import type { ModelAssets } from '@/scene/modelAssets';
 import {
   BODY_TURN_SECONDS,
   CLIP_TRANSITION_DURATION,
+  DANCE_PHRASES,
   DRAW_CONTACT_SECONDS,
   FALL_LANDS,
   FALL_TRAVEL,
@@ -27,6 +28,7 @@ import {
   SWAP_DRAW,
 } from '@/scene/animation';
 import { STRIKE_AT } from '@/scene/combatEffects';
+import { phraseBag } from '@/scene/dancePhrases';
 import { THROW_ARC } from '@/scene/lootMarkers';
 import { REFUSAL_PLATE_NAMES } from '@/scene/refusalPlates';
 import { ROPE_NAME } from '@/scene/ropes';
@@ -189,9 +191,40 @@ const SHUFFLE_LANDS = (9 / 12) * SHUFFLE_SECONDS;
 /** Where a cheer lifts the hips and the head by its end, onto the toes, so a cheer started over shows. */
 const CHEERED = { hips: [0, 0.25, 0], head: [0, 0.61, 0] } as const;
 
+/** How long each dance phrase lasts, as the pack publishes the Vigils'. */
+const PHRASE_SECONDS = 4;
+
+/**
+ * A clip that lifts the hips and the head by `lift` half way through and sets them down again by its
+ * end, starting and ending standing, as a dance phrase, a laugh, and a bow do. Each lifts by its own
+ * height, so a clip played in another's place, or set back or forward in time, shows.
+ */
+function bobbing(name: string, seconds: number, lift: number): THREE.AnimationClip {
+  const raised = (at: readonly number[]): number[] => [at[0]!, at[1]! + lift, at[2]!];
+  const track = (bone: keyof BonePlaces): THREE.VectorKeyframeTrack =>
+    new THREE.VectorKeyframeTrack(`${bone}.position`, [0, seconds / 2, seconds], [...STANDING[bone], ...raised(STANDING[bone]), ...STANDING[bone]]);
+  return new THREE.AnimationClip(name, seconds, [track('hips'), track('head')]);
+}
+
+/** The first `count` phrases an entity's body dances, in the shuffle its id seeds. */
+function phrasesOf(entityId: string, count: number): string[] {
+  const draw = phraseBag(hashString(entityId));
+  return Array.from({ length: count }, () => draw());
+}
+
+/** How far the stance crouches the whole body and leans it forward from its root, so a body measured in it would stand lower and reach further. */
+const CROUCH = [0, -0.05, 0.08] as const;
+
+/** `Combat_Idle` at the pack's length, crouched from the root and breathing deeper half way through. */
+function squaredUp(): THREE.AnimationClip {
+  const deeper = [CROUCH[0], CROUCH[1] - 0.02, CROUCH[2]];
+  return new THREE.AnimationClip('Combat_Idle', 2.5, [new THREE.VectorKeyframeTrack('root.position', [0, 1.25, 2.5], [...CROUCH, ...deeper, ...CROUCH])]);
+}
+
 /** Every clip the scene plays on a posed body, the poses' at the lengths the pack publishes. */
 const CLIPS = [
   leaning(holding('Idle', CLIP_SECONDS, STANDING)),
+  squaredUp(),
   walking(),
   sheathe(),
   draw(),
@@ -213,6 +246,9 @@ const CLIPS = [
   rolling(moving('Lie_StandUp', LIE_STAND_UP_SECONDS, LYING, STANDING), FACE_UP, 0),
   rolling(holding('Push_Ups', 1, SITTING), ...FACE_DOWN),
   rolling(holding('Sit_Ups', 1.7083, SITTING), FACE_UP, FACE_UP),
+  ...DANCE_PHRASES.map((name, index) => bobbing(name, PHRASE_SECONDS, 0.02 * (index + 1))),
+  bobbing('Laugh', 2, 0.03),
+  bobbing('Bow', 1.75, -0.05),
 ];
 
 /**
@@ -2982,6 +3018,411 @@ describe("the order a pose's clips give way in", () => {
   });
 });
 
+describe('a dancing body', () => {
+  const inn = room('EdariaInn');
+  const [FIRST, SECOND, THIRD] = phrasesOf('peer', 3) as [string, string, string];
+
+  /** A peer standing in the inn with a nightmare beside it, its body playing `clips`, and the clips started on it since. */
+  function dancer(clips = CLIPS): { scene: WorldScene; started: () => string[] } {
+    const { scene } = roomScene(inn, false, undefined, clips);
+    scene.placeEntity(peer({ position: { x: 3.5, z: 3.5 } }));
+    scene.placeEntity(clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 4.3, z: 3.5 } }));
+    scene.tick(MAX_TICK_DELTA);
+    const play = spyOnPlay();
+    return { scene, started: () => startedOn(scene, play, 'peer') };
+  }
+
+  /** Where a clip stands the hips at `time`, read off its keys. */
+  function hipsIn(clip: string, time: number): THREE.Vector3 {
+    const track = CLIPS.find(({ name }) => name === clip)!.tracks.find(({ name }) => name === 'hips.position')!;
+    return new THREE.Vector3().fromArray(new THREE.LinearInterpolant(track.times, track.values, 3, new Float32Array(3)).evaluate(time));
+  }
+
+  /** Where the peer's body is drawn with its hips. */
+  const hips = (scene: WorldScene): THREE.Vector3 => nodeOf(scene, 'peer').getObjectByName('hips')!.position;
+
+  /** Where the hips stand blended from every action of the peer's body as it weighs now, each at its own time in its clip. */
+  function blended(scene: WorldScene): THREE.Vector3 {
+    return mixerActions(scene, 'peer')
+      .filter((action) => action.isScheduled() && action.enabled)
+      .reduce((sum, action) => sum.addScaledVector(hipsIn(action.getClip().name, action.time), action.getEffectiveWeight()), new THREE.Vector3());
+  }
+
+  const frozen = (scene: WorldScene): boolean => (scene as unknown as { effects: { frozen(entityId: string): boolean } }).effects.frozen('peer');
+
+  it('joins each phrase to the next of its own shuffle as a step reaches its end exactly, the next starting at its first frame', () => {
+    const { scene, started } = dancer();
+    scene.updatePosture('peer', { pose: 'dancing' });
+    const step = 1 / 16;
+    for (let frame = 1; frame < PHRASE_SECONDS / step; frame += 1) scene.tick(step);
+    expect(started()).toEqual([FIRST]);
+    expect(actionOn(scene, 'peer', FIRST).time).toBe(PHRASE_SECONDS - step);
+
+    scene.tick(step);
+    expect(started()).toEqual([FIRST, SECOND]);
+    expect(actionOn(scene, 'peer', SECOND).time).toBe(0);
+    expect(actionOn(scene, 'peer', SECOND).getEffectiveWeight()).toBe(1);
+    expect(actionOn(scene, 'peer', FIRST).isScheduled()).toBe(false);
+    scene.tick(step);
+    expect(actionOn(scene, 'peer', SECOND).time).toBe(step);
+  });
+
+  it("carries the time a step goes past a phrase's end into the next with no blend, dancing exactly as long as the steps run through every join", () => {
+    const { scene, started } = dancer();
+    scene.updatePosture('peer', { pose: 'dancing' });
+    for (let frame = 1; frame < PHRASE_SECONDS * 16; frame += 1) scene.tick(1 / 16);
+    scene.tick(MAX_TICK_DELTA);
+    const leftover = MAX_TICK_DELTA - 1 / 16;
+    expect(started()).toEqual([FIRST, SECOND]);
+    expect(actionOn(scene, 'peer', SECOND).time).toBeCloseTo(leftover, 12);
+    expect(hips(scene).distanceTo(hipsIn(SECOND, leftover))).toBeLessThan(1e-6);
+
+    const steps = [0.07, 0.033, MAX_TICK_DELTA, 0.0161];
+    let elapsed = PHRASE_SECONDS + leftover;
+    for (let frame = 0; elapsed < 4.5 * PHRASE_SECONDS; frame += 1) {
+      scene.tick(steps[frame % steps.length]!);
+      elapsed += steps[frame % steps.length]!;
+    }
+    const phrases = started();
+    const dancing = phrases.at(-1)!;
+    expect(phrases).toEqual(phrasesOf('peer', Math.floor(elapsed / PHRASE_SECONDS) + 1));
+    expect(actionOn(scene, 'peer', dancing).time).toBeCloseTo(elapsed - (phrases.length - 1) * PHRASE_SECONDS, 9);
+    expect(hips(scene).distanceTo(hipsIn(dancing, actionOn(scene, 'peer', dancing).time))).toBeLessThan(1e-6);
+  });
+
+  it('holds the phrase where a hit-pause freezes the body, and joins it to the next only once the pause ends', () => {
+    const { scene, started } = dancer();
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, PHRASE_SECONDS - BLADE_LANDS - 0.01);
+    scene.showBlow('monster:1', 'peer', true);
+    for (let frame = 0; frame < 1000 && !frozen(scene); frame += 1) scene.tick(0.001);
+    expect(frozen(scene)).toBe(true);
+    const phrase = actionOn(scene, 'peer', FIRST);
+    const held = phrase.time;
+    // Each step held would take the phrase past its end.
+    const step = 0.02;
+    expect(PHRASE_SECONDS - held).toBeLessThan(step);
+    let frames = 0;
+    for (; frozen(scene); frames += 1) {
+      scene.tick(step);
+      expect(phrase.time).toBe(held);
+      expect(started()).toEqual([FIRST]);
+    }
+    expect(frames).toBeGreaterThan(1);
+
+    for (let frame = 0; frame < 50; frame += 1) scene.tick(0.001);
+    expect(started()).toEqual([FIRST, SECOND]);
+    expect(actionOn(scene, 'peer', SECOND).time).toBeCloseTo(held + 0.05 - PHRASE_SECONDS, 9);
+  });
+
+  it.each([
+    { way: 'a release', leave: (scene: WorldScene) => scene.updatePosture('peer', {}), into: 'Idle' },
+    { way: 'another pose', leave: (scene: WorldScene) => scene.updatePosture('peer', { pose: 'sitting', facing: 90 }), into: 'Sit_Floor_Down' },
+    { way: 'a one-shot', leave: (scene: WorldScene) => scene.showBlow('peer', 'monster:1', false), into: SLICE },
+    { way: 'a fall', leave: (scene: WorldScene) => scene.updateCondition('peer', 'fallen'), into: 'Death_A' },
+  ])('leaves the dance by $way at once from the frame drawn, the phrase held there as it fades out over the crossfade', ({ leave, into }) => {
+    const { scene, started } = dancer();
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, 1.5);
+    const phrase = actionOn(scene, 'peer', FIRST);
+    const held = phrase.time;
+
+    leave(scene);
+    expect(started()).toEqual([FIRST, into]);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    const next = actionOn(scene, 'peer', into);
+    expect(phrase.time).toBe(held);
+    expect(phrase.getEffectiveWeight()).toBeCloseTo(0.5, 6);
+    expect(next.getEffectiveWeight()).toBeCloseTo(0.5, 6);
+    expect(hips(scene).distanceTo(hipsIn(FIRST, held).multiplyScalar(0.5).addScaledVector(hipsIn(into, next.time), 0.5))).toBeLessThan(1e-6);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expect(next.getEffectiveWeight()).toBe(1);
+    expect(phrase.isScheduled()).toBe(false);
+  });
+
+  it('holds the whole frame drawn as the dance is left within its entrance, the laugh it was taken from held and fading out with the phrase', () => {
+    const { scene, started } = dancer();
+    scene.updatePosture('peer', { pose: 'laughing' });
+    run(scene, 0.5);
+    scene.updatePosture('peer', { pose: 'dancing' });
+    // Left well before the laugh's own deadline, which falls a crossfade and more after the exit.
+    run(scene, POSE_CHANGE_SECONDS / 6);
+    const [laugh, phrase] = [actionOn(scene, 'peer', 'Laugh'), actionOn(scene, 'peer', FIRST)];
+    const held = [laugh.time, phrase.time];
+    expect(laugh.getEffectiveWeight()).toBeCloseTo(5 / 6, 6);
+
+    // What a viewer gets of a bow from the dance: the pose ended, then the bow.
+    scene.updatePosture('peer', {});
+    scene.showEmote('peer', 'bow');
+    expect(started()).toEqual(['Laugh', FIRST, 'Idle', 'Bow']);
+    const step = 0.01;
+    for (let frame = 1; frame < CLIP_TRANSITION_DURATION / step; frame += 1) {
+      scene.tick(step);
+      const left = 1 - (frame * step) / CLIP_TRANSITION_DURATION;
+      expect([laugh.time, phrase.time]).toEqual(held);
+      expect(laugh.getEffectiveWeight()).toBeCloseTo((5 / 6) * left, 6);
+      expect(phrase.getEffectiveWeight()).toBeCloseTo((1 / 6) * left, 6);
+      expect(hips(scene).distanceTo(blended(scene))).toBeLessThan(1e-6);
+    }
+    scene.tick(step);
+    expect([laugh.isScheduled(), phrase.isScheduled()]).toEqual([false, false]);
+    expect(actionOn(scene, 'peer', 'Bow').getEffectiveWeight()).toBe(1);
+  });
+
+  it('laughs again as a copy from the frame the dance left the laugh it was taken from held at, the held laugh fading out frozen', () => {
+    const { scene } = dancer();
+    scene.updatePosture('peer', { pose: 'laughing' });
+    run(scene, 0.5);
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, POSE_CHANGE_SECONDS / 6);
+    const [laugh, phrase] = [actionOn(scene, 'peer', 'Laugh'), actionOn(scene, 'peer', FIRST)];
+    const held = [laugh.time, phrase.time] as const;
+
+    scene.updatePosture('peer', { pose: 'laughing' });
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    const copy = actionsNamed(scene, 'peer', 'Laugh').find((action) => action !== laugh)!;
+    expect([laugh.time, phrase.time]).toEqual(held);
+    expect(copy.time).toBeCloseTo(held[0] + CLIP_TRANSITION_DURATION / 2, 9);
+    expect(laugh.getEffectiveWeight()).toBeCloseTo(5 / 12, 6);
+    expect(phrase.getEffectiveWeight()).toBeCloseTo(1 / 12, 6);
+    expect(copy.getEffectiveWeight()).toBeCloseTo(1 / 2, 6);
+    const expected = hipsIn('Laugh', held[0])
+      .multiplyScalar(5 / 12)
+      .addScaledVector(hipsIn(FIRST, held[1]), 1 / 12)
+      .addScaledVector(hipsIn('Laugh', copy.time), 1 / 2);
+    expect(hips(scene).distanceTo(expected)).toBeLessThan(1e-6);
+  });
+
+  it('laughs again from the frame the dance left the laugh held at when that laugh is the copy an earlier time round took', () => {
+    const { scene } = dancer();
+    scene.updatePosture('peer', { pose: 'laughing' });
+    run(scene, 0.5);
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, POSE_CHANGE_SECONDS / 6);
+    scene.updatePosture('peer', { pose: 'laughing' });
+    run(scene, 0.5);
+    const laugh = entityStateOf(scene, 'peer').action!;
+    expect(laugh).not.toBe(actionOn(scene, 'peer', 'Laugh'));
+    expect(actionOn(scene, 'peer', 'Laugh').isScheduled()).toBe(false);
+
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, POSE_CHANGE_SECONDS / 6);
+    const held = laugh.time;
+    expect(held).toBeCloseTo(0.5 + POSE_CHANGE_SECONDS / 6 + 0.5 + POSE_CHANGE_SECONDS / 6, 9);
+
+    scene.updatePosture('peer', { pose: 'laughing' });
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    const rising = entityStateOf(scene, 'peer').action!;
+    expect(rising.getClip().name).toBe('Laugh');
+    expect(laugh.time).toBe(held);
+    expect(rising.time).toBeCloseTo(held + CLIP_TRANSITION_DURATION / 2, 9);
+  });
+
+  it('dances on with the next phrase of its shuffle when it dances again', () => {
+    const { scene, started } = dancer();
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, 1);
+    scene.updatePosture('peer', {});
+    run(scene, 1);
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, PHRASE_SECONDS + 0.5);
+    expect(started()).toEqual([FIRST, 'Idle', SECOND, THIRD]);
+  });
+
+  it('starts a phrase it dances again from its first frame, though the dance left still holds that phrase near its end', () => {
+    const { scene } = dancer();
+    const phrases = phrasesOf('peer', 5);
+    // The fifth phrase of the shuffle is the second again, which is left near its end below.
+    expect(phrases[4]).toBe(phrases[1]);
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, 2 * PHRASE_SECONDS - 0.1);
+    const step = 0.02;
+    for (let again = 0; again < 3; again += 1) {
+      scene.updatePosture('peer', {});
+      scene.tick(step);
+      scene.updatePosture('peer', { pose: 'dancing' });
+      scene.tick(step);
+    }
+
+    const rising = entityStateOf(scene, 'peer').action!;
+    expect(rising.getClip().name).toBe(phrases[1]);
+    expect(rising.time).toBeCloseTo(step, 9);
+    const held = actionsNamed(scene, 'peer', phrases[1]!).filter((action) => action !== rising);
+    expect(held.map((action) => [action.time, action.getEffectiveWeight() > 0])).toEqual([[expect.closeTo(PHRASE_SECONDS - 0.1, 9), true]]);
+  });
+
+  it('takes the pose without a loop on a model missing a phrase, dancing none', () => {
+    const { scene, started } = dancer(CLIPS.filter(({ name }) => name !== 'Dance_B'));
+    scene.updatePosture('peer', { pose: 'dancing' });
+    run(scene, 2 * PHRASE_SECONDS);
+    expect(started()).toEqual([]);
+    expect(actionOn(scene, 'peer', 'Idle').getEffectiveWeight()).toBe(1);
+  });
+});
+
+describe('the combat stance', () => {
+  const inn = room('EdariaInn');
+
+  /** The player's own body and a peer holding a sword, as `posture` says, standing in the inn beside a nightmare and another dreamer, as `condition` says, drawn for a tick. */
+  function standoff(posture?: Posture, condition: ClientEntity['condition'] = 'hale'): WorldScene {
+    const { scene } = roomScene(inn);
+    scene.placeEntity(clientEntity({ position: { x: 3.5, z: 2.5 } }));
+    scene.placeEntity(peer({ position: { x: 3.5, z: 3.5 }, outfit: outfit({ mainHand: 'sword' }), posture }));
+    scene.placeEntity(clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 4.3, z: 3.5 } }));
+    scene.placeEntity(peer({ id: 'brin', name: 'Brin', position: { x: 2.7, z: 2.5 }, condition }));
+    scene.tick(MAX_TICK_DELTA);
+    return scene;
+  }
+
+  /** How much a clip weighs on an entity's body, every copy of it together. */
+  function weightOf(scene: WorldScene, entityId: string, clip: string): number {
+    return actionsNamed(scene, entityId, clip).reduce((sum, action) => sum + (action.isScheduled() && action.enabled ? action.getEffectiveWeight() : 0), 0);
+  }
+
+  /** That the stance and the plain idle weigh on an entity's body as `weights` say, in that order. */
+  function expectStance(scene: WorldScene, entityId: string, weights: readonly [number, number]): void {
+    expect(weightOf(scene, entityId, 'Combat_Idle')).toBeCloseTo(weights[0], 6);
+    expect(weightOf(scene, entityId, 'Idle')).toBeCloseTo(weights[1], 6);
+  }
+
+  const SQUARED_UP = [1, 0] as const;
+  const HALFWAY = [0.5, 0.5] as const;
+  const IDLE = [0, 1] as const;
+
+  it("blends a peer into the stance and out of it over the crossfade as their posture's attacking comes and goes", () => {
+    const scene = standoff();
+    scene.updatePosture('peer', { attacking: true });
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'peer', HALFWAY);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'peer', SQUARED_UP);
+
+    scene.updatePosture('peer', {});
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'peer', HALFWAY);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'peer', IDLE);
+  });
+
+  it("returns a peer's swing to the stance", () => {
+    const scene = standoff({ attacking: true });
+    scene.showBlow('peer', 'monster:1', false);
+    run(scene, CLIP_SECONDS / 2);
+    expect(weightOf(scene, 'peer', SLICE)).toBe(1);
+    run(scene, CLIP_SECONDS / 2 + CLIP_TRANSITION_DURATION + MAX_TICK_DELTA);
+    expectStance(scene, 'peer', SQUARED_UP);
+  });
+
+  it('plays Sheathe and Draw over the stance, which stays whole under them', () => {
+    const scene = standoff({ attacking: true });
+    scene.updatePosture('peer', { sheathed: true, attacking: true });
+    run(scene, SHEATHE_SECONDS / 2);
+    expect(weightOf(scene, 'peer', 'Sheathe')).toBeGreaterThan(0);
+    expectStance(scene, 'peer', SQUARED_UP);
+
+    run(scene, SHEATHE_SECONDS);
+    scene.updatePosture('peer', { attacking: true });
+    run(scene, DRAW_SECONDS / 2);
+    expect(weightOf(scene, 'peer', 'Draw')).toBeGreaterThan(0);
+    expectStance(scene, 'peer', SQUARED_UP);
+  });
+
+  it('places an attacker straight in the stance on its first frame, measured as a body placed standing', () => {
+    const placed = (posture?: Posture): WorldScene => {
+      const { scene } = roomScene(inn);
+      scene.placeEntity(peer({ position: { x: 3.5, z: 3.5 }, posture }));
+      scene.tick(1 / 60);
+      return scene;
+    };
+    const measured = (scene: WorldScene): { headHeight: number; bodyReach: number } => {
+      const { headHeight, bodyReach } = entityStateOf(scene, 'peer');
+      return { headHeight, bodyReach };
+    };
+    const attacker = placed({ attacking: true });
+    expectStance(attacker, 'peer', SQUARED_UP);
+    expect(measured(attacker)).toEqual(measured(placed()));
+  });
+
+  it('takes the own body into the stance in the tick slot 1 goes on at a nightmare, before any posture says so', () => {
+    const scene = standoff();
+    scene.showSelection('monster:1', { locked: true, acting: true });
+    scene.tick(CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'self', HALFWAY);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'self', SQUARED_UP);
+  });
+
+  it("holds the own stance by slot 1's mark alone, whatever the own posture says", () => {
+    const scene = standoff();
+    scene.showSelection('monster:1', { locked: true, acting: true });
+    scene.updatePosture('self', {});
+    run(scene, 0.5);
+    expectStance(scene, 'self', SQUARED_UP);
+
+    scene.showSelection('monster:1', { locked: true, acting: false });
+    scene.updatePosture('self', { attacking: true });
+    run(scene, 0.5);
+    expectStance(scene, 'self', IDLE);
+  });
+
+  it.each([
+    { dreamer: 'a standing dreamer', condition: 'hale' },
+    { dreamer: 'a fallen dreamer', condition: 'fallen' },
+  ] as const)('stands the own body idle with slot 1 acting at $dreamer', ({ condition }) => {
+    const scene = standoff(undefined, condition);
+    scene.showSelection('monster:1', { locked: true, acting: true });
+    run(scene, 0.5);
+    expectStance(scene, 'self', SQUARED_UP);
+
+    scene.showSelection('brin', { locked: true, acting: true });
+    run(scene, 0.5);
+    expectStance(scene, 'self', IDLE);
+  });
+
+  it('blends a peer falling to a blow still on its way out of the stance, though its posture still says it attacks', () => {
+    const scene = standoff({ attacking: true });
+    scene.showBlow('monster:1', 'peer', true);
+    scene.updateCondition('peer', 'fallen');
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expect(weightOf(scene, 'peer', 'Death_A')).toBe(0);
+    expectStance(scene, 'peer', HALFWAY);
+  });
+
+  it('releases the own body acting at a nightmare out of a laugh into the stance', () => {
+    const scene = standoff();
+    scene.showSelection('monster:1', { locked: true, acting: true });
+    scene.updatePosture('self', { pose: 'laughing' });
+    run(scene, 0.5);
+    scene.updatePosture('self', {});
+    run(scene, POSE_RELEASE_SECONDS / 2);
+    expectStance(scene, 'self', [0.5, 0]);
+    run(scene, POSE_RELEASE_SECONDS / 2);
+    expectStance(scene, 'self', SQUARED_UP);
+  });
+
+  it('stands the own body acting at a nightmare up idle from sit-ups to turn over into push-ups', () => {
+    const scene = standoff();
+    scene.showSelection('monster:1', { locked: true, acting: true });
+    scene.updatePosture('self', { pose: 'situps' });
+    run(scene, 0.5);
+    scene.updatePosture('self', { pose: 'pushups' });
+    run(scene, POSE_RELEASE_SECONDS / 2);
+    expect(weightOf(scene, 'self', 'Idle')).toBeGreaterThan(0);
+    expect(weightOf(scene, 'self', 'Combat_Idle')).toBe(0);
+  });
+
+  it('leaves the own stance over the crossfade as slot 1 goes off', () => {
+    const scene = standoff();
+    scene.showSelection('monster:1', { locked: true, acting: true });
+    run(scene, 0.5);
+    scene.showSelection('monster:1', { locked: true, acting: false });
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'self', HALFWAY);
+    run(scene, CLIP_TRANSITION_DURATION / 2);
+    expectStance(scene, 'self', IDLE);
+  });
+});
+
 describe("a sitter's look", () => {
   const inn = room('EdariaInn');
 
@@ -3401,6 +3842,45 @@ describe('one dreamer moving another', () => {
     run(scene, PUSH_SLIDE_SECONDS);
     expectNear(drawnAt(scene, 'brin'), away, 9);
     expectNear(drawnAt(scene, 'mira'), MIRA, 9);
+  });
+
+  it.each([
+    { label: 'sits down', posture: { pose: 'sitting', facing: 270 }, clip: 'Sit_Floor_Down' },
+    { label: 'starts dancing', posture: { pose: 'dancing' }, clip: phrasesOf('brin', 1)[0]! },
+  ] as const)('plays no side-step for a swapped body that $label before it sets out, so its pose holds while its draw goes on', ({ posture, clip }) => {
+    const scene = standingPair();
+    const play = spyOnPlay();
+    scene.showMove('swap', 'mira', 'brin', BRIN, MIRA);
+    arrive(scene, ['mira', BRIN], ['brin', MIRA]);
+    run(scene, SWAP_DRAW.reachSeconds / 2);
+    scene.updatePosture('brin', posture);
+
+    run(scene, SWAP_DRAW.reachSeconds / 2 + 0.05);
+    expect(startedOn(scene, play, 'brin')).toEqual([clip]);
+    expect(startedOn(scene, play, 'mira').at(-1)).toBe('Running_Strafe_Left');
+    expect(scene.drawnPosed('brin')).toBe(true);
+    run(scene, SWAP_SECONDS);
+    expectNear(drawnAt(scene, 'brin'), MIRA, 9);
+    expect(scene.drawnPosed('brin')).toBe(true);
+  });
+
+  it.each([
+    { label: 'sits down', posture: { pose: 'sitting', facing: 270 }, clip: 'Sit_Floor_Down' },
+    { label: 'starts dancing', posture: { pose: 'dancing' }, clip: phrasesOf('brin', 1)[0]! },
+  ] as const)('plays no flinch for a pushed body that $label before the shove meets it, so its pose holds while it slides', ({ posture, clip }) => {
+    const away = { x: 4.65, z: 3 };
+    const scene = standingPair();
+    run(scene, 1);
+    const play = spyOnPlay();
+    scene.showMove('push', 'mira', 'brin', undefined, away);
+    arrive(scene, ['brin', away]);
+    run(scene, PUSH_CONTACT_SECONDS / 2);
+    scene.updatePosture('brin', posture);
+
+    run(scene, PUSH_CONTACT_SECONDS / 2 + PUSH_SLIDE_SECONDS + 0.05);
+    expect(startedOn(scene, play, 'brin')).toEqual([clip]);
+    expect(scene.drawnPosed('brin')).toBe(true);
+    expectNear(drawnAt(scene, 'brin'), away, 9);
   });
 
   it('starts a second move of a body mid-draw from where it is drawn then, a swap of one still sliding from a push included, and ends it where the server put it', () => {

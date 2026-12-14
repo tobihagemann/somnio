@@ -46,9 +46,13 @@ export const FRAME_BUDGETS: Budgets<FrameKind> = { limits: FRAME_LIMITS, keyFiel
  * A tag mapped to `undefined` spends none. Either it answers only its sender, or it is refused once
  * the player is in the world, or something else already paces what it shows others: the global
  * cooldown paces `useAbility`, an NPC's reading time and its skip floor `interact`, the swing and touch timers
- * `engage`, having to fall first `wake`, and a quest turned in only once the gift a trial's
- * `turnInQuest` hands. The budgeted `shareQuest` paces `answerQuestOffer`, since each answer
- * settles one offer a share made. The follow cooldown paces a `follow` that starts. One that stops
+ * `engage`'s blows, having to fall first `wake`, and a quest turned in only once the gift a trial's
+ * `turnInQuest` hands. The space's step paces the attacking stance that `engage` and `target` show.
+ * It tells viewers of a change at most once per 250 ms a dreamer, whatever the client sends. A pose
+ * taken clears the stance at once, in the pose's own `posture`. A budget on either frame would drop
+ * an honest player's slot-1 toggle silently, since nothing tells the client its toggle was dropped.
+ * The budgeted `shareQuest` paces `answerQuestOffer`, since each answer settles one offer a share
+ * made. The follow cooldown paces a `follow` that starts. One that stops
  * tells the leader only of a follow a start recorded, so it needs no budget of its own, and none
  * ever drops the stop a leader is owed. A `posture` that `engage`, `interact`, or `useAbility` sends by
  * standing the dreamer up or drawing their hands is paced by the budgeted frame that posed them or

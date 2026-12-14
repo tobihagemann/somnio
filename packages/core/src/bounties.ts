@@ -1,6 +1,6 @@
 import { BOUNTY_OBJECTIVES, bountyId, bountyIdParts, decodeBountyMessage, requireObject } from '@somnio/protocol';
 import type { BountyMessage, BountyObjective, Service } from '@somnio/protocol';
-import { hashString, seededSequence } from './hash.ts';
+import { hashString, seededSequence, seededShuffle } from './hash.ts';
 import { isTier } from './items.ts';
 import type { Tier } from './items.ts';
 import { keeperOf } from './lands.ts';
@@ -184,13 +184,8 @@ export function bountyQuest(bounty: Bounty): QuestTerms {
 export function boardBounties(bounties: readonly Bounty[]): Bounty[] {
   const day = bounties[0]?.day;
   if (day === undefined) return [];
-  const shuffle = seededSequence(hashString(`board:${day}`));
-  const shuffled = [...bounties].sort((a, b) => (a.land < b.land ? -1 : 1));
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const other = Math.floor(shuffle() * (index + 1));
-    [shuffled[index], shuffled[other]] = [shuffled[other]!, shuffled[index]!];
-  }
-  return shuffled.slice(0, BOARD_SIZE);
+  const byLand = [...bounties].sort((a, b) => (a.land < b.land ? -1 : 1));
+  return seededShuffle(byLand, seededSequence(hashString(`board:${day}`))).slice(0, BOARD_SIZE);
 }
 
 /** The day's bounties the carrier offers: any bounty board those it posts (`boardBounties`), and a land's keeper its own land's. */

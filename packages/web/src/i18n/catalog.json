@@ -163,13 +163,13 @@
     "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.",
     "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten oder halte E gedrückt."
   },
-  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.": {
-    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen."
+  "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.": {
+    "en": "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.",
+    "de": "Gesten: /winken, /jubeln, /verbeugen, /salutieren, /zeigen, /lachen, /weinen, /tanzen, /knien, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen."
   },
-  "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.": {
-    "en": "Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.",
-    "de": "Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten."
+  "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.": {
+    "en": "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.",
+    "de": "Gesten: /winken, /jubeln, /verbeugen, /salutieren, /zeigen, /lachen, /weinen, /tanzen, /knien, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten."
   },
   "You wave.": {
     "en": "You wave.",
@@ -186,6 +186,66 @@
   "You cheer for %@.": {
     "en": "You cheer for %@.",
     "de": "Du jubelst %@ zu."
+  },
+  "You bow.": {
+    "en": "You bow.",
+    "de": "Du verbeugst dich."
+  },
+  "You bow to %@.": {
+    "en": "You bow to %@.",
+    "de": "Du verbeugst dich vor %@."
+  },
+  "You salute.": {
+    "en": "You salute.",
+    "de": "Du salutierst."
+  },
+  "You salute %@.": {
+    "en": "You salute %@.",
+    "de": "Du salutierst vor %@."
+  },
+  "You point.": {
+    "en": "You point.",
+    "de": "Du zeigst nach vorn."
+  },
+  "You point %@.": {
+    "en": "You point %@.",
+    "de": "Du zeigst %@."
+  },
+  "at %@": {
+    "en": "at %@",
+    "de": "auf %@"
+  },
+  "You laugh.": {
+    "en": "You laugh.",
+    "de": "Du lachst."
+  },
+  "You laugh with %@.": {
+    "en": "You laugh with %@.",
+    "de": "Du lachst mit %@."
+  },
+  "You cry.": {
+    "en": "You cry.",
+    "de": "Du weinst."
+  },
+  "You cry in front of %@.": {
+    "en": "You cry in front of %@.",
+    "de": "Du weinst vor %@."
+  },
+  "You dance.": {
+    "en": "You dance.",
+    "de": "Du tanzt."
+  },
+  "You dance with %@.": {
+    "en": "You dance with %@.",
+    "de": "Du tanzt mit %@."
+  },
+  "You kneel.": {
+    "en": "You kneel.",
+    "de": "Du kniest nieder."
+  },
+  "You kneel before %@.": {
+    "en": "You kneel before %@.",
+    "de": "Du kniest vor %@ nieder."
   },
   "You sit down.": {
     "en": "You sit down.",
@@ -235,6 +295,62 @@
     "en": "%1$@ cheers for %2$@.",
     "de": "%1$@ jubelt %2$@ zu."
   },
+  "%@ bows.": {
+    "en": "%@ bows.",
+    "de": "%@ verbeugt sich."
+  },
+  "%1$@ bows to %2$@.": {
+    "en": "%1$@ bows to %2$@.",
+    "de": "%1$@ verbeugt sich vor %2$@."
+  },
+  "%@ salutes.": {
+    "en": "%@ salutes.",
+    "de": "%@ salutiert."
+  },
+  "%1$@ salutes %2$@.": {
+    "en": "%1$@ salutes %2$@.",
+    "de": "%1$@ salutiert vor %2$@."
+  },
+  "%@ points.": {
+    "en": "%@ points.",
+    "de": "%@ zeigt nach vorn."
+  },
+  "%1$@ points %2$@.": {
+    "en": "%1$@ points %2$@.",
+    "de": "%1$@ zeigt %2$@."
+  },
+  "%@ laughs.": {
+    "en": "%@ laughs.",
+    "de": "%@ lacht."
+  },
+  "%1$@ laughs with %2$@.": {
+    "en": "%1$@ laughs with %2$@.",
+    "de": "%1$@ lacht mit %2$@."
+  },
+  "%@ cries.": {
+    "en": "%@ cries.",
+    "de": "%@ weint."
+  },
+  "%1$@ cries in front of %2$@.": {
+    "en": "%1$@ cries in front of %2$@.",
+    "de": "%1$@ weint vor %2$@."
+  },
+  "%@ dances.": {
+    "en": "%@ dances.",
+    "de": "%@ tanzt."
+  },
+  "%1$@ dances with %2$@.": {
+    "en": "%1$@ dances with %2$@.",
+    "de": "%1$@ tanzt mit %2$@."
+  },
+  "%@ kneels.": {
+    "en": "%@ kneels.",
+    "de": "%@ kniet nieder."
+  },
+  "%1$@ kneels before %2$@.": {
+    "en": "%1$@ kneels before %2$@.",
+    "de": "%1$@ kniet vor %2$@ nieder."
+  },
   "%@ sits down.": {
     "en": "%@ sits down.",
     "de": "%@ setzt sich."
@@ -274,6 +390,34 @@
   "%@ cheers for you.": {
     "en": "%@ cheers for you.",
     "de": "%@ jubelt dir zu."
+  },
+  "%@ bows to you.": {
+    "en": "%@ bows to you.",
+    "de": "%@ verbeugt sich vor dir."
+  },
+  "%@ salutes you.": {
+    "en": "%@ salutes you.",
+    "de": "%@ salutiert vor dir."
+  },
+  "%@ points at you.": {
+    "en": "%@ points at you.",
+    "de": "%@ zeigt auf dich."
+  },
+  "%@ laughs with you.": {
+    "en": "%@ laughs with you.",
+    "de": "%@ lacht mit dir."
+  },
+  "%@ cries in front of you.": {
+    "en": "%@ cries in front of you.",
+    "de": "%@ weint vor dir."
+  },
+  "%@ dances with you.": {
+    "en": "%@ dances with you.",
+    "de": "%@ tanzt mit dir."
+  },
+  "%@ kneels before you.": {
+    "en": "%@ kneels before you.",
+    "de": "%@ kniet vor dir nieder."
   },
   "%@ sits down across from you.": {
     "en": "%@ sits down across from you.",
@@ -627,6 +771,10 @@
     "en": "Bounty done. Turn it in to %@.",
     "de": "Kopfgeld erfüllt. Gib es bei %@ ab."
   },
+  "Bow": {
+    "en": "Bow",
+    "de": "Ver\u00adbeugen"
+  },
   "Braced": {
     "en": "Braced",
     "de": "Gewappnet"
@@ -747,6 +895,10 @@
     "en": "Create",
     "de": "Erstellen"
   },
+  "Cry": {
+    "en": "Cry",
+    "de": "Weinen"
+  },
   "Crypt": {
     "en": "Crypt",
     "de": "Gruft"
@@ -754,6 +906,10 @@
   "Damage a swing": {
     "en": "Damage a swing",
     "de": "Schaden pro Schlag"
+  },
+  "Dance": {
+    "en": "Dance",
+    "de": "Tanzen"
   },
   "Defense": {
     "en": "Defense",
@@ -1023,6 +1179,14 @@
     "en": "Items",
     "de": "Gegenstände"
   },
+  "Kneel": {
+    "en": "Kneel",
+    "de": "Knien"
+  },
+  "Laugh": {
+    "en": "Laugh",
+    "de": "Lachen"
+  },
   "Leap to the nightmare you target. Each rank readies it sooner.": {
     "en": "Leap to the nightmare you target. Each rank readies it sooner.",
     "de": "Spring zu dem Albtraum, den du als Ziel gewählt hast. Mit jedem Rang ist der Sprung früher wieder bereit."
@@ -1243,6 +1407,10 @@
     "en": "Not while a quest forbids striking",
     "de": "Nicht, solange eine Quest das Zuschlagen verbietet"
   },
+  "Not while attacking": {
+    "en": "Not while attacking",
+    "de": "Nicht, solange du angreifst"
+  },
   "Not while channeling": {
     "en": "Not while channeling",
     "de": "Nicht, während du wirkst"
@@ -1342,6 +1510,10 @@
   "Players: %@": {
     "en": "Players: %@",
     "de": "Spieler: %@"
+  },
+  "Point": {
+    "en": "Point",
+    "de": "Zeigen"
   },
   "Pools": {
     "en": "Pools",
@@ -1450,6 +1622,10 @@
   "Runs out in %@, when the board turns.": {
     "en": "Runs out in %@, when the board turns.",
     "de": "Verfällt in %@, wenn die Tafel wechselt."
+  },
+  "Salute": {
+    "en": "Salute",
+    "de": "Salu\u00adtieren"
   },
   "Sell %1$@ for %2$@c": {
     "en": "Sell %1$@ for %2$@c",
@@ -1581,7 +1757,7 @@
   },
   "Stop following": {
     "en": "Stop fol\u00adlowing",
-    "de": "Nicht mehr folgen"
+    "de": "Folgen beenden"
   },
   "Stony": {
     "en": "Stony",

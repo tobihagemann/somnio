@@ -119,6 +119,33 @@ export const HUD_ICONS = {
   ),
   /** A figure with both arms thrown up. */
   cheer: drawn(head(12, 4.5) + line('M12 8v7M12 15l-3 6M12 15l3 6M12 10 6 4M12 10l6-6', LIMB)),
+  /** A figure bent forward at the hips, its head low, over the ground. */
+  bow: drawn(head(6, 8.5) + line('M8.5 9.5 15 11.5M15 11.5l-1 4.5v5M15 11.5l2 4.5v5M10 10.5l-.5 5M3 22h18', LIMB)),
+  /** A figure with its hand raised to its brow. */
+  salute: drawn(head(12, 5) + line('M12 8v7M12 15l-3 6M12 15l3 6M12 10l-4 3M12 10l3.5-1-1-5', LIMB)),
+  /** A figure with its arm held out level, an arrowhead beyond the hand. */
+  point: drawn(head(7, 5) + line('M7 8v7M7 15l-2.5 6M7 15l2.5 6M7 10l-2.5 3.5M7 10h10', LIMB) + line('M17 7.5 21 10l-4 2.5', 1.8)),
+  /** A face with its eyes screwed shut and its mouth wide open. */
+  laugh: drawn(
+    line('M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 1 1 0-19z', LIMB) +
+      line('M7 9.5l2-1.5 2 1.5M13 9.5l2-1.5 2 1.5', 1.8) +
+      '<path d="M6.5 13h11a5.5 5.5 0 0 1-11 0z"/>',
+  ),
+  /** A face with its mouth turned down and a tear falling from one eye. */
+  cry: drawn(
+    line('M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 1 1 0-19z', LIMB) +
+      line('M7 9h3M14 9h3M8.5 17a4 4 0 0 1 7 0', 1.8) +
+      '<path d="M8.5 11.5l1.4 2.6a1.6 1.6 0 1 1-2.8 0z"/>',
+  ),
+  /** A figure dancing, one arm flung up and one knee lifted, beside a note. */
+  dance: drawn(
+    head(11, 4) +
+      line('M11 7l1 7M12 14l-4 2-1 5M12 14l4 6M11 9 6 6M11.5 9.5 17 7l2-4', LIMB) +
+      line('M19 13v5M19 13l3-1', 1.6) +
+      '<circle cx="18" cy="18.5" r="1.4"/>',
+  ),
+  /** A figure down on one knee over the ground. */
+  kneel: drawn(head(10, 4) + line('M10 7v7M10 14h6l1 6M10 14l-1 5.5H5M10 9.5l4 3M2 21.5h20', LIMB)),
   /** A figure sitting on the ground, knees up. */
   sit: drawn(head(9, 4.5) + line('M9 8v6h6v7M9 10l5 2M4 21h16', LIMB)),
   /** A figure standing, arms at its sides. */

@@ -116,7 +116,7 @@ export interface WorldRenderSurface {
   updatePosture(entityId: string, posture: Posture | undefined): void;
   /** Whether the body is drawn posed, or on its way up out of a pose. A posed body that draws no pose counts as posed. */
   drawnPosed(entityId: string): boolean;
-  /** Whether the body plays a wave or a cheer, from the sheathe before it through the gesture. */
+  /** Whether the body plays a gesture, from the sheathe before it through the gesture. */
   gesturing(entityId: string): boolean;
   /**
    * One dreamer moved another at once: each body is drawn from where it is drawn now to where the
@@ -151,7 +151,7 @@ export interface WorldRenderSurface {
   showOwnLeap(leap: OwnLeap): void;
   /** Every effect an entity holds, with the seconds each has left; told only of the player's own and their target's. */
   showEffects(entityId: string, effects: readonly { effectId: EffectId; seconds?: number }[]): void;
-  /** An emote the body plays once, a wave or a cheer; one that holds a pose is drawn by its posture instead. */
+  /** An emote the body plays once, a gesture; one that holds a pose is drawn by its posture instead. */
   showEmote(entityId: string, emoteId: Emote): void;
   /** A raise under way on a fallen entity; `undefined` ends it, with `outcome` when the server ended it. */
   showRaising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void;

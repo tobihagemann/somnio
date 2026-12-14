@@ -436,13 +436,13 @@ describe('renderChatLine', () => {
     ],
     [
       { kind: 'emoteList', finger: false },
-      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen.',
+      'Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.',
+      'Gesten: /winken, /jubeln, /verbeugen, /salutieren, /zeigen, /lachen, /weinen, /tanzen, /knien, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen.',
     ],
     [
       { kind: 'emoteList', finger: true },
-      'Emotes: /wave, /cheer, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.',
-      'Gesten: /winken, /jubeln, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten.',
+      'Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.',
+      'Gesten: /winken, /jubeln, /verbeugen, /salutieren, /zeigen, /lachen, /weinen, /tanzen, /knien, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten.',
     ],
   ])('renders %j in both locales', (line, english, german) => {
     expect(renderChatLine(line, catalogTables, 'en')).toBe(english);
@@ -483,6 +483,41 @@ describe('an emote line', () => {
       'cheer',
       ['You cheer.', 'You cheer for Mira.', 'Aurel cheers.', 'Aurel cheers for Mira.', 'Aurel cheers for you.'],
       ['Du jubelst.', 'Du jubelst Mira zu.', 'Aurel jubelt.', 'Aurel jubelt Mira zu.', 'Aurel jubelt dir zu.'],
+    ],
+    [
+      'bow',
+      ['You bow.', 'You bow to Mira.', 'Aurel bows.', 'Aurel bows to Mira.', 'Aurel bows to you.'],
+      ['Du verbeugst dich.', 'Du verbeugst dich vor Mira.', 'Aurel verbeugt sich.', 'Aurel verbeugt sich vor Mira.', 'Aurel verbeugt sich vor dir.'],
+    ],
+    [
+      'salute',
+      ['You salute.', 'You salute Mira.', 'Aurel salutes.', 'Aurel salutes Mira.', 'Aurel salutes you.'],
+      ['Du salutierst.', 'Du salutierst vor Mira.', 'Aurel salutiert.', 'Aurel salutiert vor Mira.', 'Aurel salutiert vor dir.'],
+    ],
+    [
+      'point',
+      ['You point.', 'You point at Mira.', 'Aurel points.', 'Aurel points at Mira.', 'Aurel points at you.'],
+      ['Du zeigst nach vorn.', 'Du zeigst auf Mira.', 'Aurel zeigt nach vorn.', 'Aurel zeigt auf Mira.', 'Aurel zeigt auf dich.'],
+    ],
+    [
+      'laugh',
+      ['You laugh.', 'You laugh with Mira.', 'Aurel laughs.', 'Aurel laughs with Mira.', 'Aurel laughs with you.'],
+      ['Du lachst.', 'Du lachst mit Mira.', 'Aurel lacht.', 'Aurel lacht mit Mira.', 'Aurel lacht mit dir.'],
+    ],
+    [
+      'cry',
+      ['You cry.', 'You cry in front of Mira.', 'Aurel cries.', 'Aurel cries in front of Mira.', 'Aurel cries in front of you.'],
+      ['Du weinst.', 'Du weinst vor Mira.', 'Aurel weint.', 'Aurel weint vor Mira.', 'Aurel weint vor dir.'],
+    ],
+    [
+      'dance',
+      ['You dance.', 'You dance with Mira.', 'Aurel dances.', 'Aurel dances with Mira.', 'Aurel dances with you.'],
+      ['Du tanzt.', 'Du tanzt mit Mira.', 'Aurel tanzt.', 'Aurel tanzt mit Mira.', 'Aurel tanzt mit dir.'],
+    ],
+    [
+      'kneel',
+      ['You kneel.', 'You kneel before Mira.', 'Aurel kneels.', 'Aurel kneels before Mira.', 'Aurel kneels before you.'],
+      ['Du kniest nieder.', 'Du kniest vor Mira nieder.', 'Aurel kniet nieder.', 'Aurel kniet vor Mira nieder.', 'Aurel kniet vor dir nieder.'],
     ],
     [
       'sit',
@@ -552,6 +587,19 @@ describe('an emote line', () => {
     expect(renderChatLine({ kind: 'emotedByOwn', emoteId: 'sit', target: { nightmare: 'Wolf', trait: 'shielded' } }, catalogTables, 'de')).toBe(
       'Du setzt dich dem Schildbewehrten Wolf gegenüber.',
     );
+  });
+
+  it('points at a nightmare in German in the accusative, an elite by its trait', () => {
+    const own = (target: EmoteTarget, locale: 'en' | 'de'): string => renderChatLine({ kind: 'emotedByOwn', emoteId: 'point', target }, catalogTables, locale);
+    const peer = (target: EmoteTarget, locale: 'en' | 'de'): string =>
+      renderChatLine({ kind: 'emotedByPeer', name: 'Aurel', emoteId: 'point', target, targetIsYou: false }, catalogTables, locale);
+
+    expect([own({ nightmare: 'Ghost' }, 'en'), own({ nightmare: 'Ghost' }, 'de')]).toEqual(['You point at the Ghost.', 'Du zeigst auf das Gespenst.']);
+    expect([peer({ nightmare: 'Boar', trait: 'stony' }, 'en'), peer({ nightmare: 'Boar', trait: 'stony' }, 'de')]).toEqual([
+      'Aurel points at the Stony Boar.',
+      'Aurel zeigt auf den Steinernen Keiler.',
+    ]);
+    expect(own({ nightmare: 'Ghost', trait: 'shielded' }, 'de')).toBe('Du zeigst auf das Schildbewehrte Gespenst.');
   });
 
   it('says a line aimed at a nightmare this build does not know as one aimed at no one', () => {

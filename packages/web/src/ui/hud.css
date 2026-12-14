@@ -1441,8 +1441,8 @@
 
 /*
  * The wheel round the cursor while E is held (`EmoteWheel`). `WHEEL` in `emoteWheel.ts`
- * mirrors the spoke's and the hub's sizes. It takes no pointer, so the play field under it keeps the
- * cursor.
+ * mirrors the rings', the spoke's, and the hub's sizes. `EmoteWheel.open` scales the whole wheel
+ * about its middle in a window too small for it. It takes no pointer, so the play field under it keeps the cursor.
  */
 .hud-wheel {
   position: fixed;
@@ -1451,14 +1451,25 @@
   pointer-events: none;
 }
 
+/* A dashed circle 32 px outside the radius each ring's spokes stand at. */
 .hud-wheel__ring {
   position: absolute;
-  left: -172px;
-  top: -172px;
-  width: 344px;
-  height: 344px;
   border: 2px dashed rgb(255 255 255 / 0.25);
   border-radius: 50%;
+}
+
+.hud-wheel__ring--inner {
+  left: -130px;
+  top: -130px;
+  width: 260px;
+  height: 260px;
+}
+
+.hud-wheel__ring--outer {
+  left: -214px;
+  top: -214px;
+  width: 428px;
+  height: 428px;
 }
 
 .hud-wheel__hub,
@@ -1522,49 +1533,41 @@
 }
 
 /*
- * A finger's Emotes window: two emotes to a row, each its glyph and its name, with Stand up lit while
- * the body holds a pose. The moves follow four to a row, so a phone on its side shows them all without
- * scrolling. A name too wide for its button breaks onto a second line at the catalog's soft hyphen.
+ * A finger's Emotes window: the body's own places three to a row, with Stand up lit while the body
+ * holds a pose, and the moves four to a row after them, on twelve columns. A third of the row is too
+ * narrow for a name beside its glyph, so each name stands under it. A name too wide for its button
+ * breaks onto a second line at the catalog's soft hyphen, as the German moves' do. The glyph, the
+ * padding, and the gap between rows are small enough that a phone on its side (844 × 390) shows
+ * every place without scrolling, a row of two-line names included.
  */
 .hud-emotes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px 8px;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px 8px;
   min-height: 0;
   overflow-y: auto;
 }
 
 .hud-emotes .hud-emote {
-  grid-column: span 2;
-  grid-template-columns: 24px 1fr;
-  place-items: center start;
-  gap: 8px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  font-size: 14px;
-  text-align: left;
-}
-
-/*
- * A quarter of the row is too narrow for a name beside its glyph, so a move's name stands under it. A name
- * can take three lines ("Nicht mehr folgen"), so its lines sit close under the glyph, which keeps the window
- * clear of scrolling on a phone on its side.
- */
-.hud-emotes .hud-emote--move {
-  grid-column: span 1;
+  grid-column: span 4;
   grid-template-columns: 1fr;
   place-items: center;
   gap: 0;
-  padding: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px 4px;
   font-size: 13px;
   line-height: 1.1;
   text-align: center;
 }
 
+.hud-emotes .hud-emote--move {
+  grid-column: span 3;
+}
+
 .hud-emotes .hud-emote .hud-glyph {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 .hud-emotes .hud-emote--stand {
@@ -2587,8 +2590,9 @@
   padding: 16px 20px;
 }
 
+/* Wide enough that the longest German name of the body's own places ("Wegstecken") stands on one line, three to a row. */
 .hud--coarse .hud-window--emotes {
-  width: min(300px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
+  width: min(320px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
 }
 
 .hud--coarse .hud-window__close.fantasy-button {

@@ -2119,8 +2119,8 @@ export class GameplaySession {
    * An emote that holds a pose first turns the player where the pose's body would not fit the way they
    * face (`roomToPose`), standing them up before that turn while they hold a pose. It then settles
    * movement, so the report carries the facing the pose is asked at. Where the body fits no way,
-   * nothing is sent and no pace is spent, and the player is told so over their head. A wave and a cheer
-   * only send the report the heartbeat holds back, so the walk goes on. Nothing is sent while a door's
+   * nothing is sent and no pace is spent, and the player is told so over their head. A gesture only
+   * sends the report the heartbeat holds back, so the walk goes on. Nothing is sent while a door's
    * answer is pending or the player drags a body, nor a pose during a leap.
    */
   emote(emoteId: Emote): boolean {
@@ -2194,11 +2194,13 @@ export class GameplaySession {
   /**
    * Puts away what the hands hold, or draws it again. The server flips the hands from however they are
    * as it arrives, so two asks flip them twice. Nothing is sent while the player's own body plays a
-   * wave or a cheer, which ends on the hands as they were.
+   * gesture, which ends on the hands as they were, nor while they attack with their hands drawn, which
+   * the server puts nothing away for.
    */
   toggleSheathe(): void {
     const selfId = this.controller.selfId;
     if (!this.acting || (selfId !== undefined && this.controller.renderSurface.gesturing(selfId))) return;
+    if (this.attacking && this.ownPosture?.sheathed !== true) return;
     this.send({ tag: 'sheathe', payload: {} });
   }
 
@@ -2472,6 +2474,11 @@ export class GameplaySession {
     return this.engageAction() !== undefined;
   }
 
+  /** Whether slot 1 is on as Attack, which keeps drawn hands drawn. */
+  get attacking(): boolean {
+    return this.engaged && this.engageAction() === 'attack';
+  }
+
   /** Slot 1 on or off. On only while `engageable`, and it never walks the player toward the target. */
   toggleEngage(): void {
     if (this.engaged) {
@@ -2587,7 +2594,12 @@ export class GameplaySession {
     this.onStateChanged?.();
   }
 
-  /** Acts on `entityId` from now on, or on nothing, marks it, and tells the server when that is a change. */
+  /**
+   * Acts on `entityId` from now on, or on nothing, marks it, and tells the server when that is a
+   * change. Slot 1 kept on across the change is switched on again after the `target`, since the
+   * server may have switched it off at the old target, a nightmare driven off, before this client
+   * learned of it.
+   */
   select(entityId: string | undefined): void {
     if (entityId === this.target) return;
     // The walk toward a body is for acting on it as the target, so another target ends it, as it does the walk held back for a leap.
@@ -2600,6 +2612,7 @@ export class GameplaySession {
     if (entityId !== undefined) this.dequeue(entityId);
     this.engaged &&= this.engageable;
     this.send({ tag: 'target', payload: entityId === undefined ? {} : { targetId: entityId } });
+    if (this.engaged) this.send({ tag: 'engage', payload: { on: true } });
     this.markTarget();
     this.onStateChanged?.();
   }
@@ -3340,7 +3353,7 @@ export class GameplaySession {
   }
 
   /**
-   * An emote. The scene plays a wave or a cheer, since a pose is drawn from its posture. This frame is
+   * An emote. The scene plays a gesture, since a pose is drawn from its posture. This frame is
    * the only source of an emote's chat line, the player's own included. One without a line, from
    * another dreamer too far off to hear, only plays.
    */
@@ -3357,7 +3370,8 @@ export class GameplaySession {
    * A body's posture changed. The player's own frame moves them as the server did (`settleSeat`):
    * onto the seat's point, facing its way, or off it onto the entry the frame names. It answers a
    * `stand` only once it holds no pose, and a turn only once it shows that turn or starts a new pose or
-   * seat. So a late answer to an earlier turn neither sends the stand again nor asks the turn again.
+   * seat. So a late answer to an earlier turn neither sends the stand again nor asks the turn again. A
+   * frame that changes the stance alone answers nothing the player asked.
    *
    * Another body taking the place the player is on their way to sit on, or one their walk to it passes,
    * presses the place again for them (`pressSeat`). Where another entry still reaches it, they walk
@@ -3367,9 +3381,11 @@ export class GameplaySession {
   private handlePostureChanged(entityId: string, previous: Posture | undefined, next: Posture | undefined, seatMove: SeatMove): void {
     const selfId = this.controller.selfId;
     if (entityId === selfId) {
-      if (next?.pose === undefined) this.standSentAtMs = undefined;
-      this.poseAsked = undefined;
-      if (reposed(previous, next) || (next?.turn ?? 0) === this.turnAsked?.quarters) this.turnAsked = undefined;
+      if (!stanceAlone(previous, next)) {
+        if (next?.pose === undefined) this.standSentAtMs = undefined;
+        this.poseAsked = undefined;
+        if (reposed(previous, next) || (next?.turn ?? 0) === this.turnAsked?.quarters) this.turnAsked = undefined;
+      }
       this.settleSeat(previous?.seat, next?.seat, seatMove);
       this.onStateChanged?.();
     } else if (next?.seat !== undefined && !sameSeat(previous?.seat, next.seat)) {
@@ -3597,6 +3613,17 @@ function whereWalkHeads(walk: Exclude<Readonly<Walk>, { kind: 'leap' }>, from: P
 
 /** What the walk Follow makes does on arriving behind the leader: it only ends there. */
 function standStill(): void {}
+
+/** Whether a posture changes the one before it in the stance alone, which answers no pose, stand, or turn asked. */
+function stanceAlone(previous: Posture | undefined, next: Posture | undefined): boolean {
+  return (
+    previous?.attacking !== next?.attacking &&
+    !reposed(previous, next) &&
+    previous?.facing === next?.facing &&
+    previous?.turn === next?.turn &&
+    previous?.sheathed === next?.sheathed
+  );
+}
 
 /** Whether a place another body just took is the place the player is on their way to sit on, or one their walk to it passes. */
 function blocksPendingSeat(taken: SeatRef, pending: PendingSeat): boolean {
