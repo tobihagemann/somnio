@@ -2,12 +2,13 @@
 // Holds the asset pack's `Web/Audio/` to what `packages/core/data/SoundRegistry.json` binds, and
 // prints one line per fault, naming its clip and binding, exiting 1 on any.
 //
-// Every clip a cue or a place names must be in `audio.json` under the kind its binding plays it as
-// (`sfx` for a cue, `ambience` or `music` for a place's slot), with an `opus` and an `mp3`
-// rendition whose files are in the directory. The client picks one rendition by `canPlayType`, so a
-// missing one is silence on some browsers only. A place's music streams through a media element,
-// which can loop only its whole file, so its `loop` must be exactly `{start: 0, end: frames}`. An
-// ambience bed is decoded and looped between its points, so they must lie inside the clip.
+// Every clip a cue, the title, or a place names must be in `audio.json` under the kind its binding
+// plays it as: `sfx` for a cue, `music` for the title, and `ambience` or `music` for a place's slot.
+// Each needs an `opus` and an `mp3` rendition whose files are in the directory. The client picks one
+// rendition by `canPlayType`, so a missing one is silence on some browsers only. Music streams
+// through a media element, which can loop only its whole file, so a track either plays once, with no
+// `loop`, or loops exactly `{start: 0, end: frames}`. An ambience bed is decoded and looped between
+// its points, so they must lie inside the clip.
 //
 // Plain JS rather than TypeScript: CI's pack check runs it on the runner's own Node, which does not
 // strip types.
@@ -36,6 +37,7 @@ function bind(clipId, kind, where) {
 for (const [cueId, cue] of Object.entries(registry.cues ?? {})) {
   for (const clipId of cue.clips ?? []) bind(clipId, 'sfx', `cues.${cueId}`)
 }
+bind(registry.title, 'music', 'title')
 for (const [placeId, place] of Object.entries(registry.places ?? {})) {
   for (const kind of ['ambience', 'music']) {
     for (const time of ['day', 'night']) bind(place[kind]?.[time], kind, `places.${placeId}.${kind}.${time}`)
@@ -55,7 +57,7 @@ function loopFault(kind, loop, frames) {
   const start = loop?.start
   const end = loop?.end
   if (kind === 'music') {
-    return start === 0 && end === frames ? undefined : `loops ${start}..${end}, not its whole file 0..${frames}`
+    return loop === undefined || (start === 0 && end === frames) ? undefined : `loops ${start}..${end}, not its whole file 0..${frames}`
   }
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= end || end > frames) {
     return `loops ${start}..${end}, not within 0..${frames}`

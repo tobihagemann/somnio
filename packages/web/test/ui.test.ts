@@ -2440,11 +2440,12 @@ describe('the sound through the shell', () => {
     ),
   };
 
-  /** The meadows' beds by day and by night and the tavern's, beside every effect. */
+  /** The meadows' beds by day and by night and the tavern's, and the title, beside every effect. */
   const PLACES_PACK = {
     version: 1,
     clips: {
       ...EFFECTS_PACK.clips,
+      'music-title': { kind: 'music', renditions: [{ file: 'music-title.mp3', codec: 'mp3', rate: 48_000, channels: 2, frames: 6_288_270, gain: 0 }] },
       ...Object.fromEntries(
         ['ambience-meadows-1', 'ambience-meadows-night-1', 'ambience-tavern-1'].map((clipId) => [
           clipId,
@@ -2490,10 +2491,10 @@ describe('the sound through the shell', () => {
       deliver(entityFrame());
       await prewarmed();
     };
-    return { shell, audio, asked, logIn, placed, prewarmed };
+    return { shell, audio, asked, latest, logIn, placed, prewarmed };
   }
 
-  it('stays silent on the login card, the character card, and up to the body placed, plays from then on, and stops as the session ends', async () => {
+  it('plays no effect on the login card, the character card, and up to the body placed, plays them from then on, and stops as the session ends', async () => {
     const { shell, asked, logIn, prewarmed } = listening();
     expect(shell.sound.audible()).toBe(false);
     const deliver = logIn();
@@ -2611,6 +2612,117 @@ describe('the sound through the shell', () => {
       frame(shell);
       expect(places(shell)).toEqual([[clipId, 'in']]);
     });
+  });
+
+  it('plays the title over the login card and the character card, and fades it out for the place once the body is placed', async () => {
+    const { shell, logIn } = listening('running', PLACES_PACK);
+    await shell.sound.clips?.prewarmEffects();
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([['music-title', 'in']]);
+    });
+    const deliver = logIn();
+    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils' }] } });
+    frame(shell);
+    expect(places(shell).map(([clipId]) => clipId)).toEqual(['music-title']);
+
+    deliver(enterSpaceFrame('outdoors', 12 * 3600));
+    deliver(sectorFrame(outdoorSector('NorthMeadow', { x: 0, z: 0 })));
+    // The card has gone with the join, and the title plays on until the body is placed.
+    expect(shell.controller.presentedOverlay).toBeUndefined();
+    frame(shell);
+    expect(places(shell).map(([clipId, fade]) => [clipId, fade === 'out'])).toEqual([['music-title', false]]);
+
+    deliver(entityFrame());
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([
+        ['ambience-meadows-1', 'in'],
+        ['music-title', 'out'],
+      ]);
+    });
+  });
+
+  it('plays the title afresh on the login card after Log Out on the character card', async () => {
+    const { shell, logIn } = listening('running', PLACES_PACK);
+    await shell.sound.clips?.prewarmEffects();
+    const deliver = logIn();
+    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils' }] } });
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([['music-title', 'steady']]);
+    });
+
+    [...container.querySelectorAll('button')].find((button) => button.textContent === 'Log Out')!.click();
+    frame(shell);
+    expect(shell.controller.presentedOverlay?.kind).toBe('login');
+    expect(places(shell)).toEqual([['music-title', 'in']]);
+  });
+
+  it('plays the title afresh on the login card after a session that ended in the world, though it had played out', async () => {
+    const { shell, audio, latest, logIn } = listening('running', PLACES_PACK);
+    await shell.sound.clips?.prewarmEffects();
+    const deliver = logIn();
+    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils' }] } });
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([['music-title', 'steady']]);
+    });
+    // The shell's own element, which happy-dom never plays to its end.
+    Object.defineProperty(audio.mediaSources.at(-1)!.mediaElement, 'ended', { value: true });
+    frame(shell);
+    expect(places(shell)).toEqual([]);
+
+    deliver(enterSpaceFrame('outdoors', 12 * 3600));
+    deliver(sectorFrame(outdoorSector('NorthMeadow', { x: 0, z: 0 })));
+    deliver(entityFrame());
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([['ambience-meadows-1', 'in']]);
+    });
+
+    latest().deliverClose();
+    frame(shell);
+    expect(shell.controller.presentedOverlay?.kind).toBe('login');
+    expect(places(shell)).toEqual([['music-title', 'in']]);
+  });
+
+  it('plays the title on through a login the server never answers, on the same login card', async () => {
+    const { shell, latest } = listening('running', PLACES_PACK);
+    await shell.sound.clips?.prewarmEffects();
+    await vi.waitFor(() => {
+      frame(shell);
+      expect(places(shell)).toEqual([['music-title', 'steady']]);
+    });
+
+    shell.controller.beginSession({ kind: 'login', credentials: { email: 'tester@example.com', password: 'hunter22', rememberMe: false } });
+    latest().deliverError();
+    frame(shell);
+    expect(shell.controller.presentedOverlay?.kind).toBe('login');
+    expect(places(shell)).toEqual([['music-title', 'steady']]);
+  });
+
+  it('plays no title while a remembered session resumes with no card up, and plays it once a card shows', async () => {
+    localStorage.setItem('somnio.sessionToken', JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }));
+    try {
+      const { shell } = listening('running', PLACES_PACK);
+      await shell.sound.clips?.prewarmEffects();
+      expect(shell.controller.presentedOverlay).toBeUndefined();
+      frame(shell);
+      expect(places(shell)).toEqual([]);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(shell.controller.presentedOverlay?.kind).toBe('gameMenu');
+      frame(shell);
+      expect(places(shell)).toEqual([]);
+
+      shell.controller.leaveGame();
+      await vi.waitFor(() => {
+        frame(shell);
+        expect(places(shell)).toEqual([['music-title', 'in']]);
+      });
+    } finally {
+      localStorage.removeItem('somnio.sessionToken');
+    }
   });
 
   it("holds the last place's bed through a door until the new space's body is placed, then crossfades to the new place's", async () => {

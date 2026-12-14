@@ -14,9 +14,9 @@ import { registryReaders } from './registryReaders.ts';
  * The sound registry: the game's moments to the effect cues they play, each cue to the clips of the
  * published audio pack it picks from, what each item sounds like taken up and what each nightmare's
  * body and blow sound like, the bodies that step audibly and where in each gait clip their feet come
- * down, and each place's ambience and music by day and night, with the place each sector lies in. It
- * names clip ids, which the pack's manifest describes, so one file binds the browser's sound and the
- * pack's check.
+ * down, the title theme over the pre-login screens, and each place's ambience and music by day and
+ * night, with the place each sector lies in. It names clip ids, which the pack's manifest describes, so
+ * one file binds the browser's sound and the pack's check.
  */
 
 /** How a cue's takes vary: by pitch and level, by level alone, or not at all. */
@@ -116,13 +116,23 @@ export interface SoundRegistry {
   equip: Partial<Record<BaseItemId, EquipKind>>;
   monsters: Partial<Record<MonsterKindId, MonsterSound>>;
   footsteps: FootstepSounds;
+  /** The music over the pre-login screens. */
+  title: string | undefined;
   places: Record<string, PlaceSounds>;
   /** The place each sector, by name, lies in. */
   sectors: Record<string, string>;
 }
 
 /** Empty registry: every lookup resolves `undefined`, so nothing sounds. */
-const SILENT_REGISTRY: SoundRegistry = { cues: {}, equip: {}, monsters: {}, footsteps: { models: [], contacts: {} }, places: {}, sectors: {} };
+const SILENT_REGISTRY: SoundRegistry = {
+  cues: {},
+  equip: {},
+  monsters: {},
+  footsteps: { models: [], contacts: {} },
+  title: undefined,
+  places: {},
+  sectors: {},
+};
 
 /** The kind of blow a main hand of `kind` lands, an empty hand a blunt one. */
 export function hitClassOf(kind: EquipKind | undefined): HitClass {
@@ -166,6 +176,7 @@ export function parseSoundRegistry(raw: unknown, models: ModelRegistry): SoundRe
       };
     }),
     footsteps: parseFootsteps(root['footsteps'], models),
+    title: requireNonEmptyString(root['title'], 'registry.title'),
     places,
     sectors: parseSectors(root['sectors'], places),
   };

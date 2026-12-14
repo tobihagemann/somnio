@@ -17,7 +17,7 @@ import { HttpModelAssets } from '@/scene/modelAssets';
 import { canvasWidthMeasurer } from '@/scene/speechBubbleText';
 import { SplashDirector } from '@/splash/director';
 import { SoundEngine, VISIBILITY_FADE_SECONDS } from '@/audio/soundEngine';
-import { PlaceSound } from '@/audio/placeSound';
+import { PlaceSound, TITLE } from '@/audio/placeSound';
 import { GameSounds } from '@/audio/gameSounds';
 import { readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { SoundSettings } from '@/audio/soundSettings';
@@ -135,6 +135,9 @@ const SCREEN_RIGHT: Point = { x: worldMovement(1, 0).dx, z: worldMovement(1, 0).
 /** The presses inside which a browser lets the page start its sound. A touch is activated on its release. */
 const UNLOCKING_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'] as const;
 
+/** The pre-login cards, any of which lets the title play once shown. The game menu and the overlays it opens are left out, since a resume at page load shows them over no card. */
+const TITLE_CARDS: ReadonlySet<OverlayKind['kind']> = new Set(['login', 'registration', 'characters', 'newCharacter', 'deleteCharacter']);
+
 /** A phone held upright, which is asked to turn: a tablet upright has room to play, and a phone on its side plays. */
 export const UPRIGHT_PHONE_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
 
@@ -227,6 +230,8 @@ export class AppShell {
   private soundSettings: SoundSettings;
   /** Whether the session's sound plays: from the player's own body placed until the session ends. */
   private soundLive = false;
+  /** Whether the pre-login screens hear the title: once a pre-login card has shown, so a resume at page load, which shows none, hears none. */
+  private hearsTitle = false;
   /** The timer that pauses a hidden tab's sound once it has faded out. */
   private soundPause: ReturnType<typeof setTimeout> | undefined;
   /** Where the scene draws a body a sound sounds at. */
@@ -404,7 +409,12 @@ export class AppShell {
       // `leaveGame` is a complete recovery path — it revokes, clears storage, tears down, shows the
       // splash, and presents login as its last statement. Presenting again here would fire
       // `onOverlayChanged` twice for one click, running `letGo` and a full `render()` twice.
-      onLeaveGame: () => this.controller.leaveGame(),
+      //
+      // Log Out and Leave Game start a new login visit, so the title plays afresh on the login card.
+      onLeaveGame: () => {
+        this.controller.leaveGame();
+        this.placeSound.stop();
+      },
       onPlay: (characterId) => {
         this.overlays.showCharacterError(undefined);
         this.controller.selectCharacter(characterId);
@@ -1137,7 +1147,7 @@ export class AppShell {
     void context?.suspend().then(() => (document.visibilityState === 'visible' ? context.resume() : undefined));
   }
 
-  /** The session's sound is live once the pre-login screens give way, so the reel and the cards stay silent, and stops as the session ends. */
+  /** The session's sound is live once the pre-login screens give way, so the reel and the cards play no effect, and stops as the session ends. */
   private followSessionSound(inWorld: boolean): void {
     if (inWorld === this.soundLive) return;
     this.soundLive = inWorld;
@@ -1147,15 +1157,18 @@ export class AppShell {
   }
 
   /**
-   * Each frame the place's ambience and music follow the sector the player stands in and the sun.
-   * A door's new space names no sector until its body is placed, so the last one holds until then
-   * and the place crossfades rather than falling silent.
+   * Each frame the place's ambience and music follow the sector the player stands in and the sun,
+   * and before the session's sound is live the title plays once `hearsTitle` holds. A door's new space names no
+   * sector until its body is placed, so the last one holds until then and the place crossfades rather than falling silent.
    */
   private followPlace(nowMs: number): void {
     this.soundSector = this.soundLive ? (this.controller.world?.predictedSector ?? this.soundSector) : undefined;
+    const overlay = this.controller.presentedOverlay?.kind;
+    this.hearsTitle ||= !this.soundLive && overlay !== undefined && TITLE_CARDS.has(overlay);
     const worldSeconds = this.controller.worldSecondsNow();
     const place = this.soundSector === undefined ? undefined : this.soundPlaces[this.soundSector];
-    this.placeSound.update(place, worldSeconds === undefined || sunIsUp(hourOfDay(worldSeconds)), nowMs / 1000);
+    const soundscape = this.soundLive ? place : this.hearsTitle ? TITLE : undefined;
+    this.placeSound.update(soundscape, worldSeconds === undefined || sunIsUp(hourOfDay(worldSeconds)), nowMs / 1000);
   }
 
   /** Each frame the sound hears from the player's own body as drawn, and each body sounds where the scene draws it. */

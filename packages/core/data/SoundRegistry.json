@@ -443,6 +443,7 @@
       "Running_Strafe_Right": [0.13, 0.61]
     }
   },
+  "title": "music-title",
   "places": {
     "edaria": {
       "ambience": {

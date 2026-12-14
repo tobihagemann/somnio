@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SoundRegistry } from '@somnio/core';
-import { PlaceSound } from '@/audio/placeSound';
+import { PlaceSound, TITLE } from '@/audio/placeSound';
+import type { Soundscape } from '@/audio/placeSound';
 import { SoundEngine } from '@/audio/soundEngine';
 import { DEFAULT_SOUND_SETTINGS } from '@/audio/soundSettings';
 import { FakeAudioContext, FakeMediaElement, serveAudioPack } from './helpers/fakeAudio';
@@ -24,6 +25,11 @@ function track(clipId: string, gain = 0): unknown {
   };
 }
 
+/** A track the manifest gives no loop, which plays once. */
+function once(clipId: string): unknown {
+  return { kind: 'music', renditions: [{ file: `${clipId}.mp3`, codec: 'mp3', rate: 48_000, channels: 2, frames: 4_800_000, gain: 0 }] };
+}
+
 const MANIFEST = {
   version: 1,
   clips: {
@@ -33,12 +39,17 @@ const MANIFEST = {
     'ambience-crypt': bed('ambience-crypt'),
     'ambience-chamber': bed('ambience-chamber'),
     'ambience-rooms': bed('ambience-rooms'),
+    'ambience-meadows': bed('ambience-meadows'),
+    'ambience-meadows-night': bed('ambience-meadows-night'),
     'music-square-day': track('music-square-day', -4),
     'music-square-night': track('music-square-night'),
     'music-woods-day': track('music-woods-day'),
     'music-woods-night': track('music-woods-night'),
     'music-grave': track('music-grave'),
     'music-rooms': track('music-rooms'),
+    'music-meadows-day': once('music-meadows-day'),
+    'music-meadows-night': once('music-meadows-night'),
+    'music-title': once('music-title'),
   },
 };
 
@@ -47,12 +58,18 @@ const REGISTRY: SoundRegistry = {
   equip: {},
   monsters: {},
   footsteps: { models: [], contacts: {} },
+  title: 'music-title',
   places: {
     square: { ambience: { day: 'ambience-square', night: 'ambience-square-night' }, music: { day: 'music-square-day', night: 'music-square-night' } },
     woods: { ambience: { day: 'ambience-woods', night: 'ambience-woods' }, music: { day: 'music-woods-day', night: 'music-woods-night' } },
     crypt: { ambience: { day: 'ambience-crypt', night: 'ambience-crypt' }, music: { day: 'music-grave', night: 'music-grave' } },
     chamber: { ambience: { day: 'ambience-chamber', night: 'ambience-chamber' }, music: { day: 'music-grave', night: 'music-grave' } },
     rooms: { ambience: { day: 'ambience-rooms', night: 'ambience-rooms' }, music: { day: 'music-rooms', night: 'music-rooms' } },
+    meadows: {
+      ambience: { day: 'ambience-meadows', night: 'ambience-meadows-night' },
+      music: { day: 'music-meadows-day', night: 'music-meadows-night' },
+    },
+    pasture: { ambience: { day: 'ambience-meadows', night: 'ambience-meadows' }, music: { day: 'music-meadows-day', night: 'music-meadows-day' } },
   },
   sectors: { Square: 'square', NorthWood: 'woods', AutumnWood: 'woods', Crypt: 'crypt', BurialChamber: 'chamber', Hall: 'rooms' },
 };
@@ -64,9 +81,10 @@ const SQUARE_DAY_TRACK = dB(-4);
 /**
  * A place layer over a running, live engine, its clock at 0 on both the page and the audio clock,
  * and the pack's manifest read. `frame` moves both clocks to `t` and runs a frame there, and a test
- * moves the page's clock alone (`clock.ms`) for time that passes with no frame.
+ * moves the page's clock alone (`clock.ms`) for time that passes with no frame. A track that plays
+ * to its end rests halfway between its least and most, unless `random` says otherwise.
  */
-async function placeSound(options: { held?: string[] } = {}) {
+async function placeSound(options: { held?: string[]; random?: () => number } = {}) {
   const context = new FakeAudioContext();
   for (const file of options.held ?? []) context.heldDecodes.add(file);
   const asked = serveAudioPack(MANIFEST);
@@ -80,16 +98,17 @@ async function placeSound(options: { held?: string[] } = {}) {
       return element.asElement();
     },
     now: () => clock.ms,
+    random: options.random ?? (() => 0.5),
   });
   context.setState('running');
   engine.setLive(true);
   const clips = engine.clips!;
   await vi.waitFor(() => expect(clips.clip('ambience-square')).toBeDefined());
 
-  const frame = (placeId: string | undefined, day: boolean, t: number): void => {
+  const frame = (soundscape: Soundscape | undefined, day: boolean, t: number): void => {
     context.currentTime = t;
     clock.ms = t * 1000;
-    place.update(placeId, day, t);
+    place.update(soundscape, day, t);
   };
   /** A frame, then another at the same moment once the bed it asked for has decoded. */
   const frameDecoded = async (placeId: string, day: boolean, t: number): Promise<void> => {
@@ -395,6 +414,197 @@ describe('PlaceSound by day and night', () => {
     expect(context.sources).toHaveLength(1);
     expect(elements).toHaveLength(1);
     expect(place.debugState()).toEqual(before);
+  });
+});
+
+describe('PlaceSound playing once', () => {
+  it('plays a track the manifest gives no loop once, lets the bed carry its rest, and plays it again whole once the rest is over', async () => {
+    const { place, elements, frame, bedSources, trackFader, arrive } = await placeSound({ random: () => 0.25 });
+    const first = await arrive('meadows');
+    expect(first.loop).toBe(false);
+    first.end(140);
+    frame('meadows', true, 140);
+    expect(first.src).toBe('');
+    expect(bedSources('ambience-meadows')[0]!.stopTime).toBeUndefined();
+    expect(place.debugState()).toEqual([{ clipId: 'ambience-meadows', gain: 1, fade: 'steady' }]);
+
+    frame('meadows', true, 364.9);
+    expect(elements).toHaveLength(1);
+    frame('meadows', true, 365);
+    const again = elements[1]!;
+    expect(again.src).toBe('/assets/Audio/music-meadows-day.mp3');
+    await again.allow();
+    frame('meadows', true, 365);
+    expect(trackFader(again).gain.automated).toBe(1);
+  });
+
+  it('waits out a rest wherever its track is wanted, while a place whose track is not resting starts it 5 s after the crossing', async () => {
+    const { elements, frame, frameDecoded, arrive } = await placeSound();
+    const meadows = await arrive('meadows');
+    meadows.end(140);
+    frame('meadows', true, 140);
+    await frameDecoded('woods', true, 150);
+    frame('woods', true, 155);
+    expect(elements.map((element) => element.src)).toEqual(['', '/assets/Audio/music-woods-day.mp3']);
+
+    await frameDecoded('meadows', true, 160);
+    frame('meadows', true, 409.9);
+    expect(elements).toHaveLength(2);
+    frame('meadows', true, 410);
+    expect(elements[2]!.src).toBe('/assets/Audio/music-meadows-day.mp3');
+  });
+
+  it('waits out a rest through sunset, and then plays the night’s track at full level', async () => {
+    const { elements, frame, frameDecoded, bedFader, trackFader, arrive } = await placeSound();
+    const day = await arrive('meadows');
+    day.end(140);
+    frame('meadows', true, 140);
+    await frameDecoded('meadows', false, 200);
+    expect(bedFader('ambience-meadows-night').gain.valueAt(204)).toBeCloseTo(1, 9);
+    frame('meadows', false, 409.9);
+    expect(elements).toHaveLength(1);
+    frame('meadows', false, 410);
+    const night = elements[1]!;
+    expect(night.src).toBe('/assets/Audio/music-meadows-night.mp3');
+    await night.allow();
+    frame('meadows', false, 410);
+    expect(trackFader(night).gain.automated).toBe(1);
+  });
+
+  it('never plays an ended track again on a return from a hide that came before a frame found it ended', async () => {
+    const { engine, place, elements, frame, arrive } = await placeSound();
+    const meadows = await arrive('meadows');
+    meadows.end(140);
+    engine.setVisible(false);
+    place.pause();
+    engine.setVisible(true);
+    frame('meadows', true, 150);
+    expect(meadows.plays).toBe(1);
+    expect(meadows.src).toBe('');
+    expect(elements).toHaveLength(1);
+  });
+});
+
+describe('PlaceSound resting a clip', () => {
+  it.each([
+    ['a crossing', 'woods', true],
+    ['sunset', 'meadows', false],
+  ] as const)('rests a track that ends in the frame %s comes', async (_label, to, day) => {
+    const { elements, frame, arrive } = await placeSound();
+    const meadows = await arrive('meadows');
+    meadows.end(140);
+    frame(to, day, 140);
+    frame('meadows', day, 150);
+    frame('meadows', day, 409.9);
+    expect(elements).toHaveLength(1);
+    frame('meadows', day, 410);
+    expect(elements.at(-1)!.src).toBe(`/assets/Audio/music-meadows-${day ? 'day' : 'night'}.mp3`);
+  });
+
+  it('rests nothing for a track that ends while it fades out, so the place it left plays it again 5 s after a return', async () => {
+    const { elements, frame, frameDecoded, arrive } = await placeSound();
+    const meadows = await arrive('meadows');
+    await frameDecoded('woods', true, 100);
+    meadows.end(101);
+    frame('woods', true, 101);
+    frame('woods', true, 105);
+    expect(elements.map((element) => element.src)).toEqual(['', '/assets/Audio/music-woods-day.mp3']);
+
+    await frameDecoded('meadows', true, 110);
+    frame('meadows', true, 115);
+    expect(elements.at(-1)!.src).toBe('/assets/Audio/music-meadows-day.mp3');
+  });
+
+  it('rests a clip wherever it is wanted, a place sharing it after a detour included', async () => {
+    const { elements, frame, frameDecoded, arrive } = await placeSound();
+    const meadows = await arrive('meadows');
+    meadows.end(140);
+    frame('meadows', true, 140);
+    await frameDecoded('woods', true, 150);
+    frame('woods', true, 155);
+    await frameDecoded('pasture', true, 160);
+    frame('pasture', true, 409.9);
+    expect(elements).toHaveLength(2);
+    frame('pasture', true, 410);
+    expect(elements.at(-1)!.src).toBe('/assets/Audio/music-meadows-day.mp3');
+  });
+
+  it('waits out a rest for a change of hour that comes after the deadline', async () => {
+    const { elements, frame, frameDecoded, arrive } = await placeSound();
+    const meadows = await arrive('meadows');
+    meadows.end(140);
+    frame('meadows', true, 140);
+    await frameDecoded('woods', true, 150);
+    await frameDecoded('meadows', false, 300);
+    frame('meadows', false, 305);
+    expect(elements.at(-1)!.src).toBe('/assets/Audio/music-meadows-night.mp3');
+    await elements.at(-1)!.allow();
+    frame('meadows', false, 305);
+
+    frame('meadows', true, 350);
+    frame('meadows', true, 409.9);
+    expect(elements.filter((element) => element.src === '/assets/Audio/music-meadows-day.mp3')).toHaveLength(0);
+    frame('meadows', true, 410);
+    expect(elements.at(-1)!.src).toBe('/assets/Audio/music-meadows-day.mp3');
+  });
+
+  it('plays a track again whole after its rest, though it first rose over a sunrise', async () => {
+    const { elements, frame, frameDecoded, trackFader, arrive } = await placeSound();
+    await arrive('meadows', false);
+    await frameDecoded('meadows', true, 50);
+    const day = elements.at(-1)!;
+    await day.allow();
+    frame('meadows', true, 50);
+    expect(trackFader(day).gain.valueAt(52)).toBeCloseTo(0.5, 9);
+
+    day.end(200);
+    frame('meadows', true, 200);
+    frame('meadows', true, 470);
+    const again = elements.at(-1)!;
+    expect(again).not.toBe(day);
+    await again.allow();
+    frame('meadows', true, 470);
+    expect(trackFader(again).gain.automated).toBe(1);
+  });
+});
+
+describe('PlaceSound before login', () => {
+  it('plays the title at once while the session is not live, once, and never again while the pre-login screens stay', async () => {
+    const { engine, place, elements, frame, trackFader } = await placeSound();
+    engine.setLive(false);
+    frame(TITLE, true, 0);
+    const title = elements[0]!;
+    expect(title.src).toBe('/assets/Audio/music-title.mp3');
+    expect(title.loop).toBe(false);
+    await title.allow();
+    frame(TITLE, true, 0.02);
+    expect(trackFader(title).gain.automated).toBe(1);
+
+    title.end(131);
+    frame(TITLE, false, 131);
+    frame(TITLE, true, 10_000);
+    expect(title.src).toBe('');
+    expect(elements).toHaveLength(1);
+    expect(place.debugState()).toEqual([]);
+
+    place.stop();
+    frame(TITLE, true, 10_001);
+    expect(elements.map((element) => element.src)).toEqual(['', '/assets/Audio/music-title.mp3']);
+  });
+
+  it('fades the title out over 3 s as the world’s first place takes over, fading its bed in over 2 s and its music 5 s later', async () => {
+    const { elements, frame, frameDecoded, bedFader, trackFader } = await placeSound();
+    frame(TITLE, true, 0);
+    const title = elements[0]!;
+    await title.allow();
+    frame(TITLE, true, 0);
+    await frameDecoded('square', true, 10);
+    expect(trackFader(title).gain.valueAt(11.5)).toBeCloseTo(0.5, 9);
+    expect(bedFader('ambience-square').gain.valueAt(11)).toBeCloseTo(SQUARE_BED / 2, 9);
+    frame('square', true, 13);
+    expect(title.src).toBe('');
+    frame('square', true, 15);
+    expect(elements[1]!.src).toBe('/assets/Audio/music-square-day.mp3');
   });
 });
 

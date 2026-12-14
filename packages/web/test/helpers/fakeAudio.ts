@@ -228,7 +228,8 @@ export class FakeMediaElementSource extends FakeNode {
  * rejects it with a `DOMException` of the given name, `reject` with any error, and `fail` fires the
  * element's `error` with the given `MediaError` code. As in a browser, `pause()` and `load()` reject
  * a `play()` still pending with an `AbortError`, unless `keepsSuperseded` is set, where they keep its
- * answer for `allowLate` to settle, as a play that had already begun may.
+ * answer for `allowLate` to settle, as a play that had already begun may. `end` plays it to its end,
+ * which a looping element never reaches, and `play()` on an ended element starts it over from 0.
  */
 export class FakeMediaElement extends EventTarget {
   src = '';
@@ -236,6 +237,7 @@ export class FakeMediaElement extends EventTarget {
   preload = '';
   currentTime = 0;
   paused = true;
+  ended = false;
   error: { code: number } | null = null;
   plays = 0;
   keepsSuperseded = false;
@@ -244,6 +246,10 @@ export class FakeMediaElement extends EventTarget {
 
   play(): Promise<void> {
     this.plays += 1;
+    if (this.ended) {
+      this.ended = false;
+      this.currentTime = 0;
+    }
     this.paused = false;
     return new Promise((resolve, reject) => (this.answer = { resolve, reject }));
   }
@@ -259,6 +265,7 @@ export class FakeMediaElement extends EventTarget {
 
   load(): void {
     this.paused = true;
+    this.ended = false;
     this.currentTime = 0;
     this.supersede('The play() request was interrupted by a new load request.');
   }
@@ -284,6 +291,14 @@ export class FakeMediaElement extends EventTarget {
     this.superseded = undefined;
     answer?.resolve();
     await Promise.resolve();
+  }
+
+  /** Plays a non-looping element to its end, `seconds` long, where it stops. */
+  end(seconds: number): void {
+    if (this.loop) return;
+    this.currentTime = seconds;
+    this.paused = true;
+    this.ended = true;
   }
 
   /** Fires `error` with `code`: 2 for a read the network failed, 3 for one that will not decode, and 4 for a source the browser cannot play. */

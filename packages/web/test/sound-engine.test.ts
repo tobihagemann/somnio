@@ -50,6 +50,7 @@ const REGISTRY: SoundRegistry = {
   equip: {},
   monsters: {},
   footsteps: { models: [], contacts: {} },
+  title: undefined,
   places: {},
   sectors: {},
 };
@@ -348,6 +349,17 @@ describe('SoundEngine gate', () => {
     engine.setVisible(true);
     expect(engine.play('ui-open').status).toBe('playing');
     expect(context.sources.map((source) => source.buffer!.file)).toEqual(['ui-open-2.mp3']);
+  });
+
+  it('opens the place layer while not live, so the title sounds before login, and shuts it while hidden or suspended', async () => {
+    const { engine, context } = await engineWith({ running: false });
+    engine.setLive(false);
+    expect(engine.placeAudible()).toBe(false);
+    context.setState('running');
+    expect(engine.placeAudible()).toBe(true);
+    expect(engine.audible()).toBe(false);
+    engine.setVisible(false);
+    expect(engine.placeAudible()).toBe(false);
   });
 
   it('opens again on a return before the context suspends, with no statechange', async () => {

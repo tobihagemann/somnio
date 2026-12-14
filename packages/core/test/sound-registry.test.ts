@@ -90,6 +90,7 @@ describe('structural invariants the JSON shape cannot express', () => {
       (registry: Raw) => ((registry['footsteps']!['contacts'] as Record<string, number[]>)['Walking_A'] = [0.5, 0]),
       /contacts\.Walking_A: expected ascending contacts/,
     ],
+    ['a registry without its title', (registry: Raw) => delete (registry as Record<string, unknown>)['title'], /registry\.title/],
     ['a sector of no place', (registry: Raw) => (registry['sectors']!['EdariaInn'] = 'cellar'), /sectors\.EdariaInn: no place "cellar"/],
     ['a place without its night music', (registry: Raw) => delete (registry['places']!['woods'] as Raw)['music']!['night'], /places\.woods\.music\.night/],
   ])('rejects %s', (_label, mutate, message) => {

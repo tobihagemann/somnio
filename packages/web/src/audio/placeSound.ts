@@ -1,13 +1,15 @@
 /**
  * The place's ambience and music: a looping bed and a streamed track for the place the player stands
- * in, by day and by night.
+ * in, by day and by night, and the title alone over the pre-login screens.
  *
  * Each frame `update` reconciles what the place and the time want against the voices sounding, each
  * with its own fader. Beds are keyed by their clip, so a bed still fading out comes back when its
  * clip is wanted again. A track plays on through a crossing into a place that wants its clip at that
- * hour, and any other arrival or crossing starts the new place's track afresh. Nothing is driven by
- * a stored timer or a completion: a decode and an element's `play()` only mark a voice ready, and
- * the next frame decides whether it sounds.
+ * hour, and any other arrival or crossing starts the new place's track afresh. A track the manifest
+ * gives no loop plays once. The frame that finds it ended rests its clip, a place's for a random
+ * while and the title's until the place layer stops, and the clip waits out its rest wherever it is
+ * wanted. Nothing is driven by a stored timer or a completion: a decode, an element's `play()`, and
+ * its end only mark a voice ready or done, and the next frame decides whether it sounds.
  */
 import type { DayAndNight, SoundRegistry } from '@somnio/core';
 import { Fader } from './fader';
@@ -21,6 +23,8 @@ const CROSSING_FADE_SECONDS = 3;
 const DAYLIGHT_FADE_SECONDS = 4;
 /** How long after an arrival or a crossing the place's music starts. */
 const MUSIC_DELAY_SECONDS = 5;
+/** How long a place's track that played to its end rests before it plays again, at random between the two. */
+const REST_SECONDS = { least: 180, most: 360 };
 /** `MediaError.MEDIA_ERR_DECODE`: the file arrived and is broken. */
 const MEDIA_ERR_DECODE = 3;
 /** How long a voice no longer wanted waits for its replacement to start before it fades out anyway. */
@@ -49,10 +53,21 @@ interface WantedTrack {
   fadeOut: number;
 }
 
+/** The pre-login screens' soundscape: the registry's title, with no bed. */
+export const TITLE = Symbol('title');
+/** The soundscape the place layer plays: the title, or the place the player stands in by its id. */
+export type Soundscape = typeof TITLE | string;
+
+/** What a soundscape plays: a place's bed and track, or the title's track and no bed. */
+interface SoundscapeSounds {
+  ambience: DayAndNight | undefined;
+  music: DayAndNight;
+}
+
 interface Wanted {
-  placeId: string;
+  soundscape: Soundscape;
   day: boolean;
-  bed: WantedBed;
+  bed: WantedBed | undefined;
   track: WantedTrack;
 }
 
@@ -105,33 +120,47 @@ export class PlaceSound {
   private readonly engine: SoundEngine;
   private readonly registry: SoundRegistry;
   private readonly createElement: () => HTMLAudioElement;
+  private readonly random: () => number;
   private readonly bedClipIds: string[];
   private wanted: Wanted | undefined;
   private readonly beds = new Map<string, Bed>();
   private tracks: Track[] = [];
+  /** Until when, on the page's clock in seconds, each clip whose track played to its end rests. */
+  private readonly rests = new Map<string, number>();
   /** When each clip whose track failed may be tried again, on the page's clock in ms from the failure. */
   private readonly failures: FailureLedger;
 
-  constructor(engine: SoundEngine, registry: SoundRegistry, options: { createElement?: () => HTMLAudioElement; now?: () => number } = {}) {
+  constructor(
+    engine: SoundEngine,
+    registry: SoundRegistry,
+    options: { createElement?: () => HTMLAudioElement; now?: () => number; random?: () => number } = {},
+  ) {
     this.engine = engine;
     this.registry = registry;
     this.createElement = options.createElement ?? (() => new Audio());
+    this.random = options.random ?? Math.random;
     this.failures = new FailureLedger(options.now ?? (() => performance.now()));
     this.bedClipIds = [...new Set(Object.values(registry.places).flatMap((place) => [place.ambience.day, place.ambience.night]))];
     engine.onUnlock(() => this.retryBlocked());
   }
 
-  /** Each frame: the place the player stands in, or `undefined` for none, whether the sun is up, and the page's clock in seconds. */
-  update(placeId: string | undefined, day: boolean, now: number): void {
+  /**
+   * Each frame: the soundscape the player hears, or `undefined` for none, whether the sun is up, and
+   * the page's clock in seconds. A current track that has ended is let go before the frame's want
+   * changes, so a track that ends in the frame a crossing or an hour change comes still rests its clip.
+   */
+  update(soundscape: Soundscape | undefined, day: boolean, now: number): void {
     const graph = this.engine.graph;
     const clips = this.engine.clips;
     if (graph === undefined || clips === undefined) return;
-    this.want(placeId, day, now);
-    const audible = this.engine.audible();
+    const ended = this.tracks.find((track) => this.isCurrent(track) && track.element.ended);
+    if (ended !== undefined) this.finish(ended, now);
+    this.want(soundscape, day, now);
+    const audible = this.engine.placeAudible();
     this.updateBeds(graph, clips, audible, now);
     this.updateTracks(graph, clips, audible, now);
     for (const clipId of this.bedClipIds) {
-      if (clipId !== this.wanted?.bed.clipId && !this.beds.has(clipId)) clips.release(clipId);
+      if (clipId !== this.wanted?.bed?.clipId && !this.beds.has(clipId)) clips.release(clipId);
     }
   }
 
@@ -142,9 +171,10 @@ export class PlaceSound {
     }
   }
 
-  /** Stops every voice as the session ends, so the next arrival starts afresh. */
+  /** Stops every voice and lets every clip's rest go, so the next arrival, or the title, starts afresh. */
   stop(): void {
     this.wanted = undefined;
+    this.rests.clear();
     for (const bed of this.beds.values()) this.disposeBed(bed);
     for (const track of this.tracks) disposeTrack(track);
     this.tracks = [];
@@ -158,38 +188,69 @@ export class PlaceSound {
     ];
   }
 
-  private want(placeId: string | undefined, day: boolean, now: number): void {
-    const place = placeId === undefined ? undefined : this.registry.places[placeId];
-    if (placeId === undefined || place === undefined) {
+  private want(soundscape: Soundscape | undefined, day: boolean, now: number): void {
+    const sounds = soundscape === undefined ? undefined : this.soundsOf(soundscape);
+    if (soundscape === undefined || sounds === undefined) {
       this.wanted = undefined;
       return;
     }
     const wanted = this.wanted;
-    if (wanted === undefined || wanted.placeId !== placeId) {
-      const track = ofTime(place.music, day);
+    if (wanted === undefined || wanted.soundscape !== soundscape) {
+      const bed = bedOf(sounds, day);
+      const track = ofTime(sounds.music, day);
+      const delay = soundscape === TITLE ? 0 : MUSIC_DELAY_SECONDS;
       this.wanted = {
-        placeId,
+        soundscape,
         day,
-        bed: {
-          clipId: ofTime(place.ambience, day),
-          fadeIn: wanted === undefined ? ARRIVAL_FADE_SECONDS : CROSSING_FADE_SECONDS,
-          fadeOut: CROSSING_FADE_SECONDS,
-        },
-        track: wanted?.track.clipId === track ? wanted.track : { clipId: track, startsAt: now + MUSIC_DELAY_SECONDS, rise: 0, fadeOut: CROSSING_FADE_SECONDS },
+        bed:
+          bed === undefined
+            ? undefined
+            : { clipId: bed, fadeIn: wanted?.bed === undefined ? ARRIVAL_FADE_SECONDS : CROSSING_FADE_SECONDS, fadeOut: CROSSING_FADE_SECONDS },
+        track:
+          wanted?.track.clipId === track
+            ? wanted.track
+            : { clipId: track, startsAt: this.restedAt(track, now + delay), rise: 0, fadeOut: CROSSING_FADE_SECONDS },
       };
       return;
     }
     if (wanted.day === day) return;
     wanted.day = day;
-    const bed = ofTime(place.ambience, day);
-    if (bed !== wanted.bed.clipId) wanted.bed = { clipId: bed, fadeIn: DAYLIGHT_FADE_SECONDS, fadeOut: DAYLIGHT_FADE_SECONDS };
-    const track = ofTime(place.music, day);
+    const bed = bedOf(sounds, day);
+    if (bed !== undefined && bed !== wanted.bed?.clipId) wanted.bed = { clipId: bed, fadeIn: DAYLIGHT_FADE_SECONDS, fadeOut: DAYLIGHT_FADE_SECONDS };
+    const track = ofTime(sounds.music, day);
     if (track === wanted.track.clipId) return;
-    // Before the deadline nothing plays yet, so the new time's track starts there as the old one would have.
+    // Before the deadline nothing plays yet, so the new hour's track keeps it, a rest the old clip waits out included.
+    // Either way the track also waits out its own clip's rest.
+    const startsAt = this.restedAt(track, wanted.track.startsAt);
     wanted.track =
       now < wanted.track.startsAt
-        ? { ...wanted.track, clipId: track }
-        : { ...wanted.track, clipId: track, rise: DAYLIGHT_FADE_SECONDS, fadeOut: DAYLIGHT_FADE_SECONDS };
+        ? { ...wanted.track, clipId: track, startsAt }
+        : { ...wanted.track, clipId: track, startsAt, rise: DAYLIGHT_FADE_SECONDS, fadeOut: DAYLIGHT_FADE_SECONDS };
+  }
+
+  private soundsOf(soundscape: Soundscape): SoundscapeSounds | undefined {
+    if (soundscape !== TITLE) return this.registry.places[soundscape];
+    const title = this.registry.title;
+    return title === undefined ? undefined : { ambience: undefined, music: { day: title, night: title } };
+  }
+
+  /** `at`, or later while the clip rests. */
+  private restedAt(clipId: string, at: number): number {
+    return Math.max(at, this.rests.get(clipId) ?? at);
+  }
+
+  /**
+   * Rests the clip of the current track, which played to its end, and lets the track go. A place's
+   * clip rests a random while, and the title until the place layer stops, so it plays once a
+   * login visit. The wanted track waits out the rest, and plays whole once it is over.
+   */
+  private finish(track: Track, now: number): void {
+    const wanted = this.wanted!;
+    const rest = wanted.soundscape === TITLE ? Infinity : now + REST_SECONDS.least + this.random() * (REST_SECONDS.most - REST_SECONDS.least);
+    this.rests.set(track.clipId, rest);
+    wanted.track = { ...wanted.track, startsAt: rest, rise: 0 };
+    disposeTrack(track);
+    this.tracks = this.tracks.filter((other) => other !== track);
   }
 
   private updateBeds(graph: SoundGraph, clips: HttpSoundClips, audible: boolean, now: number): void {
@@ -236,7 +297,7 @@ export class PlaceSound {
     if (due !== undefined && current === undefined && audible) {
       const clip = clips.clip(due.clipId);
       if (clip !== undefined) {
-        current = this.startTrack(graph, due, clip.url, dbGain(clip.gain));
+        current = this.startTrack(graph, due, clip.url, dbGain(clip.gain), clip.loop !== undefined);
         this.tracks.push(current);
       }
     }
@@ -272,9 +333,9 @@ export class PlaceSound {
     return track.retirement === undefined && track.clipId === this.wanted?.track.clipId;
   }
 
-  private startTrack(graph: SoundGraph, wanted: WantedTrack, url: string, level: number): Track {
+  private startTrack(graph: SoundGraph, wanted: WantedTrack, url: string, level: number, loops: boolean): Track {
     const element = this.createElement();
-    element.loop = true;
+    element.loop = loops;
     element.preload = 'auto';
     element.src = url;
     const source = graph.context.createMediaElementSource(element);
@@ -363,6 +424,10 @@ export class PlaceSound {
 
 function ofTime(clips: DayAndNight, day: boolean): string {
   return day ? clips.day : clips.night;
+}
+
+function bedOf(sounds: SoundscapeSounds, day: boolean): string | undefined {
+  return sounds.ambience === undefined ? undefined : ofTime(sounds.ambience, day);
 }
 
 /**

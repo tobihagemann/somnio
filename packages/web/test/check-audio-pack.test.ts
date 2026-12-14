@@ -8,13 +8,14 @@ import { REPO_ROOT } from './helpers/paths';
 /**
  * `Scripts/check-audio-pack.mjs`, the check that holds the private audio pack to the sound registry.
  * No `npm test` sees the pack, so these run the script over a synthetic one: a registry with one cue
- * and one place, and a manifest whose renditions are empty files.
+ * and one place besides the title, and a manifest whose renditions are empty files.
  */
 
 const FRAMES = 96_000;
 
 const REGISTRY = {
   cues: { swing: { clips: ['swing-1'], vary: 'pitch' } },
+  title: 'title-theme',
   places: { town: { ambience: { day: 'town-day', night: 'town-night' }, music: { day: 'town-theme', night: 'town-nocturne' } } },
 };
 
@@ -42,13 +43,14 @@ function clip(id: string, kind: string, extra: Partial<Clip> = {}): Clip {
   return { kind, renditions, ...extra };
 }
 
-/** A pack that passes: every bound clip of its binding's kind, both renditions, and loops in bounds. */
+/** A pack that passes: every bound clip of its binding's kind, both renditions, and loops in bounds, a track played once or looped whole. */
 function passingClips(): Record<string, Clip> {
   return {
     'swing-1': clip('swing-1', 'sfx', { impact: 1_200 }),
     'town-day': clip('town-day', 'ambience', { loop: { start: 4_800, end: FRAMES } }),
     'town-night': clip('town-night', 'ambience', { loop: { start: 0, end: FRAMES - 4_800 } }),
-    'town-theme': clip('town-theme', 'music', { loop: { start: 0, end: FRAMES } }),
+    'title-theme': clip('title-theme', 'music'),
+    'town-theme': clip('town-theme', 'music'),
     'town-nocturne': clip('town-nocturne', 'music', { loop: { start: 0, end: FRAMES } }),
   };
 }
@@ -114,6 +116,14 @@ describe('check-audio-pack', () => {
     writePack(clips);
 
     expect(check()).toEqual({ status: 1, stdout: '', errors: ["ERROR: Web/Audio clip 'swing-1' (cues.swing) is a 'ambience' clip, bound as 'sfx'."] });
+  });
+
+  it('fails a title the manifest holds as another kind', () => {
+    const clips = passingClips();
+    clips['title-theme']!.kind = 'ambience';
+    writePack(clips);
+
+    expect(check()).toEqual({ status: 1, stdout: '', errors: ["ERROR: Web/Audio clip 'title-theme' (title) is a 'ambience' clip, bound as 'music'."] });
   });
 
   it('fails a bound clip the manifest lacks', () => {

@@ -3,9 +3,10 @@
  * the effects it schedules on the audio clock.
  *
  * master (the saved mix and Mute) → visibility (1, or 0 while the tab is hidden) → destination, with
- * the effects, ambience, and music buses feeding master. A sound starts only while the engine is
- * live, the tab visible, and the context running, read on every call: a sound asked for otherwise is
- * dropped, never queued, and nothing that completes later (a decode, a resume) starts one.
+ * the effects, ambience, and music buses feeding master. A sound starts only while the tab is visible
+ * and the context running, and an effect only while the engine is live as well, each read on every
+ * call. A sound asked for otherwise is dropped, never queued, and nothing that completes later (a
+ * decode, a resume) starts one.
  */
 import type { CueId, Point, SoundRegistry, SoundVariation } from '@somnio/core';
 import { Fader } from './fader';
@@ -135,9 +136,14 @@ export class SoundEngine {
     };
   }
 
-  /** Whether a sound asked for now may start. */
+  /** Whether an effect asked for now may start. */
   audible(): boolean {
-    return this.graph !== undefined && this.live && this.visible && this.graph.context.state === 'running';
+    return this.live && this.placeAudible();
+  }
+
+  /** Whether a place voice may start now: `audible` without the live gate, so the title sounds over the pre-login screens. */
+  placeAudible(): boolean {
+    return this.graph !== undefined && this.visible && this.graph.context.state === 'running';
   }
 
   /** Live from the player's body placed until the session ends; going out of it stops every effect. */
