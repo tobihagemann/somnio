@@ -1,5 +1,7 @@
-import { OUTDOOR_SPACE_ID, WorldError, buildSpaceCollision, buildWorld, neighborSectors, rectsOverlap, sectorRect } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, WorldError, buildSpaceCollision, buildWorld, neighborSectors, rectsOverlap, sectorRect, sectorView } from '@somnio/core';
 import type { ModelRegistry, Sector, WorldIssue } from '@somnio/core';
+import { groundFieldMaterials } from '@/scene/groundField';
+import { MAX_GROUND_MATERIALS } from '@/scene/groundMaterials';
 
 /**
  * The document among the other sectors the file API holds: which of them border it, and what the
@@ -25,9 +27,15 @@ export interface DocumentIssues {
 /**
  * Builds the world the server would from the document and the other sectors. A world that
  * cannot be built reports why, and the document's collision issues are then read from its own
- * space.
+ * space. Either way it adds what only the client would show: a ground past the floor materials
+ * one ground carries.
  */
 export function documentIssues(document: Sector, others: readonly Sector[], registry: ModelRegistry): DocumentIssues {
+  const { error, records } = worldIssues(document, others, registry);
+  return { error, records: [...records, ...groundIssues(document, others)] };
+}
+
+function worldIssues(document: Sector, others: readonly Sector[], registry: ModelRegistry): DocumentIssues {
   const sectors = [document, ...others.filter((other) => other.name !== document.name)];
   // A door with no target sector yet is reported as that, not as a missing door in a sector with no name.
   const untargeted = (issue: WorldIssue): boolean =>
@@ -43,6 +51,21 @@ export function documentIssues(document: Sector, others: readonly Sector[], regi
       records: own(buildSpaceCollision({ id: document.name, sectors: [document, ...neighbors(document, others)] }, registry).issues),
     };
   }
+}
+
+/**
+ * A ground that takes more floor materials than one carries, whose last marks are left
+ * unpainted: the document's own, or a neighbor's that the document's background or marks reach.
+ */
+function groundIssues(document: Sector, others: readonly Sector[]): WorldIssue[] {
+  const sectors = [document, ...others.filter((other) => other.name !== document.name)];
+  return [document, ...neighbors(document, others)].flatMap((sector): WorldIssue[] => {
+    const materials = groundFieldMaterials({ sector: sectorView(sector), neighbors: neighbors(sector, sectors).map(sectorView) });
+    if (materials.length <= MAX_GROUND_MATERIALS) return [];
+    const whose = sector === document ? 'its ground' : `the ground of ${sector.name}`;
+    const message = `${whose} takes ${materials.length} floor materials (${materials.join(', ')}), past the ${MAX_GROUND_MATERIALS} one ground carries`;
+    return [{ sector: document.name, record: 'sector', id: document.name, message }];
+  });
 }
 
 export function issueMessages(issues: DocumentIssues): string[] {

@@ -334,13 +334,13 @@ describe('the debug API', () => {
     const api = makeDebugAPI(app);
     const wail = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 30 } as const;
     expect(api.telegraphs()).toEqual([]);
-    app.controller.dispatch({ tag: 'telegraph', payload: { ...wail, seconds: 2.5 } });
+    app.controller.dispatch({ tag: 'telegraph', payload: { ...wail, seconds: 2.5, totalSeconds: 2.5 } });
     now.mockReturnValue(2000);
     expect(api.telegraphs()).toEqual([{ ...wail, area: { shape: 'circle', radius: 4 }, seconds: 1.5 }]);
     now.mockReturnValue(3500);
     expect(api.telegraphs()).toEqual([]);
 
-    app.controller.dispatch({ tag: 'telegraph', payload: { ...wail, id: 'telegraph-2', seconds: 2.5 } });
+    app.controller.dispatch({ tag: 'telegraph', payload: { ...wail, id: 'telegraph-2', seconds: 2.5, totalSeconds: 2.5 } });
     app.controller.entities.set('monster:1', { ...boss, condition: 'fallen' });
     expect(api.telegraphs()).toEqual([]);
     app.controller.entities.set('monster:1', boss);
@@ -443,7 +443,7 @@ describe('the debug API', () => {
     ]);
   });
 
-  it('reports whether the sound engine can play, its bus levels, the cues it scheduled, and the places playing', () => {
+  it('reports whether the sound engine can play, its bus levels, the cues it scheduled, the fliers voiced, and the places playing', () => {
     const audio = new FakeAudioContext();
     const api = makeDebugAPI(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, createAudioContext: () => audio.asContext() }));
 
@@ -453,6 +453,7 @@ describe('the debug API', () => {
       running: false,
       gains: { master: 1, visibility: 1, effects: 1, ambience: expect.closeTo(10 ** (-6 / 20)), music: expect.closeTo(10 ** (-12 / 20)) },
       scheduled: [],
+      flights: [],
       places: [],
     });
     audio.setState('running');

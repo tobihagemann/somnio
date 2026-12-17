@@ -15,11 +15,11 @@ export function scaledOr<F>(value: Scaled | undefined, rank: number, fallback: F
 }
 
 /**
- * An effect on a dreamer or a nightmare, timed or held as long as its holder, and what it changes
+ * An effect on a dreamer or a nightmare, timed or held until it is taken off, and what it changes
  * while it holds. A share left out is 1, so it changes nothing.
  */
 export interface Effect {
-  /** How long it holds, by the rank of the ability that applied it; left out for an elite's trait, which holds as long as its holder. */
+  /** How long it holds, by the rank of the ability that applied it; left out for one held until taken off, as an elite's trait, which holds as long as its holder. */
   seconds?: Scaled;
   /** The share of the harm that reaches its holder. */
   damageTaken?: number;
@@ -44,9 +44,11 @@ export interface Effect {
 }
 
 /**
- * The effects, by id: the abilities' timed ones and the elites' traits, which hold as long as their
- * holder. An id travels the wire, so it is kebab-case like a teaching id. An effect applied again
- * to a holder that has it starts its seconds over rather than stacking.
+ * The effects, by id: the abilities' timed ones, the elites' traits, which hold as long as their
+ * holder, and the states a boss's fight lays, which come from the world rather than a dreamer's
+ * ability (see `BOSS_MOVES`): `spent`, `hungry`, the `gorged` stacks, and `overgrown` on a boss, and
+ * `royal-jelly` on a dreamer. An id travels the wire, so it is kebab-case like a teaching id. An
+ * effect applied again to a holder that has it starts its seconds over rather than stacking.
  */
 export const EFFECTS = {
   braced: { seconds: { atRank1: 4, perRank: 1 }, damageTaken: 0.5, movement: 'noRun' },
@@ -59,6 +61,14 @@ export const EFFECTS = {
   veiled: { seconds: 5, unseen: true },
   stony: { damageTaken: 0.6 },
   shielded: { absorb: 15 },
+  spent: { seconds: 5, damageTaken: 1.5 },
+  hungry: { seconds: 2.2 },
+  'gorged-1': { damageDealt: 1.15 },
+  'gorged-2': { damageDealt: 1.3 },
+  'gorged-3': { damageDealt: 1.45 },
+  'gorged-4': { damageDealt: 1.6 },
+  overgrown: { damageDealt: 1.3 },
+  'royal-jelly': { seconds: 8, damageDealt: 1.25, healthPerSecond: 2 },
 } as const satisfies Record<string, Effect>;
 export type EffectId = keyof typeof EFFECTS;
 

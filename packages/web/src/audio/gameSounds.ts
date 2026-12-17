@@ -1,25 +1,45 @@
 /**
  * What each moment the scene reports sounds like: the cue it plays, chosen by the bodies it names,
- * what their hands hold, and what each nightmare's body and blow sound like, played at the body it
- * sounds at.
+ * what their hands hold, and what each nightmare's body, blow, and fall sound like, played at the
+ * body it sounds at, and the fliers' wings, which the moments and the nightmares standing move.
  */
-import { hitClassOf, isBaseItemId, isBossKindId } from '@somnio/core';
-import type { AbilityId, BossKindId, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
+import { BOSS_KIND_IDS, BOSS_MOVES, hitClassOf, isBaseItemId, isBossKindId } from '@somnio/core';
+import type { AbilityId, BossKindId, BossMoves, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SceneSoundSink, SoundSubject } from '@/scene/worldScene';
+import type { Sighting } from './flightVoices';
 import type { SoundEngine, VoiceHandle } from './soundEngine';
 
 /** The cast each channeled ability sounds while it channels. */
 const CHANNEL_CASTS: Partial<Record<AbilityId, CueId>> = { 'deep-mend': 'ability-deep-mend-cast' };
 
+/** The boss whose summons, broken, give Royal Jelly: the one whose rotation calls them. */
+const JELLY_BOSS: BossKindId | undefined = BOSS_KIND_IDS.find((kind) => {
+  const moves: BossMoves = BOSS_MOVES[kind];
+  return moves.schedule === 'rotation' && moves.call !== undefined;
+});
+
+/** A cue a moment plays. */
+interface MomentCue {
+  cueId: CueId;
+  /** Seconds past the moment it plays. */
+  after?: number;
+  /** Seconds past the moment it is cut to end, where given. */
+  until?: number;
+  /** dB off its level. */
+  gainDb?: number;
+  /** Whether it plays from its start or lands its impact; the moment's own choice where unset. */
+  fromStart?: boolean;
+}
+
 export class GameSounds implements SceneSoundSink {
   readonly footsteps: FootstepSounds;
-  private readonly engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace'>;
+  private readonly engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights'>;
   private readonly registry: SoundRegistry;
   private readonly subjectOf: (entityId: string) => SoundSubject | undefined;
 
   constructor(
-    engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace'>,
+    engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights'>,
     registry: SoundRegistry,
     subjectOf: (entityId: string) => SoundSubject | undefined,
   ) {
@@ -29,14 +49,28 @@ export class GameSounds implements SceneSoundSink {
     this.footsteps = registry.footsteps;
   }
 
-  /** Plays the moment's cues at its body, and answers the voice of the first. */
+  /** Plays the moment's cues at its body, and answers the voice of the first. A flier's attack dives its wings, and its fall runs them down. */
   sound(event: CombatSound): VoiceHandle | undefined {
+    if (this.subjectOf(event.entityId)?.kind === 'monster') {
+      if (event.kind === 'swing') this.engine.flights?.dive(event.entityId, event.landsIn);
+      if (event.kind === 'fall') this.engine.flights?.fall(event.entityId, event.landsIn, event.fallSeconds);
+    }
     let first: VoiceHandle | undefined;
-    for (const cueId of this.cuesOf(event)) {
-      const voice = this.engine.play(cueId, { landsIn: event.landsIn, ...(event.fromStart === true ? { fromStart: true } : {}), subject: event.entityId });
+    for (const { cueId, after = 0, until, gainDb, fromStart = event.fromStart === true } of this.momentCues(event)) {
+      const voice = this.engine.play(cueId, {
+        landsIn: event.landsIn + after,
+        ...(fromStart ? { fromStart: true } : {}),
+        ...(gainDb === undefined ? {} : { gainDb }),
+        subject: event.entityId,
+      });
+      if (until !== undefined) voice.cutIn(event.landsIn + until);
       first ??= voice;
     }
     return first;
+  }
+
+  standing(sightings: readonly Sighting[]): void {
+    this.engine.flights?.sight(sightings);
   }
 
   audible(): boolean {
@@ -45,6 +79,34 @@ export class GameSounds implements SceneSoundSink {
 
   silenceSpace(): void {
     this.engine.silenceSpace();
+  }
+
+  /**
+   * A nightmare's fall plays what its kind's `falls` entry lists, at fractions of its fall clip, and
+   * a boss's call casts from its summon clip's start until the call lands. Every other moment plays
+   * its cues at the moment.
+   */
+  private momentCues(event: CombatSound): MomentCue[] {
+    const plain = this.cuesOf(event).map((cueId) => ({ cueId }));
+    if (event.kind === 'fall') {
+      const kind = this.subjectOf(event.entityId)?.monsterKind;
+      const sounds = kind === undefined ? undefined : this.registry.falls[kind];
+      return (
+        sounds?.map(({ cue, at, until, gain }) => ({
+          cueId: cue,
+          after: at * event.fallSeconds,
+          // A body with no fall clip cuts nothing, so its cries are not cut away as they start.
+          ...(until === undefined || event.fallSeconds === 0 ? {} : { until: until * event.fallSeconds }),
+          ...(gain === 0 ? {} : { gainDb: gain }),
+          fromStart: false,
+        })) ?? plain
+      );
+    }
+    if (event.kind === 'call') {
+      const cast = this.bossCue(event.entityId, (boss) => `boss-${boss}-call-cast`);
+      return [...cast.map((cueId) => ({ cueId, after: -event.landsIn, until: 0, fromStart: true })), ...plain];
+    }
+    return plain;
   }
 
   private cuesOf(event: CombatSound): CueId[] {
@@ -83,6 +145,18 @@ export class GameSounds implements SceneSoundSink {
         return this.cry(event.entityId, 'aggro');
       case 'call':
         return this.bossCue(event.entityId, (boss) => `boss-${boss}-call`);
+      case 'rouse':
+        return this.cry(event.entityId, 'aggro');
+      case 'spent':
+        return this.bossCue(event.entityId, (boss) => `boss-${boss}-spent`);
+      case 'fullBloom':
+        return this.bossCue(event.entityId, (boss) => `boss-${boss}-full-bloom`);
+      case 'feed':
+        return this.bossCue(event.entityId, (boss) => `boss-${boss}-feed`);
+      case 'boon':
+        return event.effectId === 'royal-jelly' && JELLY_BOSS !== undefined ? [`boss-${JELLY_BOSS}-jelly`] : [];
+      case 'bud':
+        return this.bossCue(event.bossId, (boss) => `boss-${boss}-bud-${event.moment}`);
       case 'crumble':
         return this.cry(event.entityId, 'death');
       case 'fall':

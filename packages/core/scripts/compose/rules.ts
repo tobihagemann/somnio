@@ -95,6 +95,24 @@ export const ROADS: Road[] = [
     ],
   },
   {
+    // From the Graveyard's road, round the north of its yard, into the Autumn Wood's glade.
+    id: 'gen-road-autumn-wood',
+    materialId: 'dirt-path',
+    radius: 1.6,
+    opacity: 1,
+    points: [
+      { x: -34, z: 20.4 },
+      { x: -34.5, z: 10 },
+      { x: -36, z: 4.5 },
+      { x: -60, z: 4 },
+      { x: -63.67, z: 0 },
+      { x: -64.32, z: -9.96 },
+      { x: -65.32, z: -18.96 },
+      { x: -69.32, z: -27.46 },
+      { x: -71.12, z: -30.36 },
+    ],
+  },
+  {
     id: 'gen-road-east',
     materialId: 'dirt-path',
     radius: 1.6,
@@ -105,6 +123,112 @@ export const ROADS: Road[] = [
       { x: 63, z: 21 },
       { x: 74, z: 20.3 },
       { x: 81.92, z: 20.6 },
+      // Through Bee Fields along the lane its clover leaves open, on to the Orchards.
+      { x: 93, z: 20.4 },
+      { x: 104.1, z: 20.15 },
+      { x: 117.9, z: 20.85 },
+      { x: 122.88, z: 20.7 },
+      // Down the Orchards' cart lane between the rows, bending south past the fruit stall, on to the Overgrown Ruin.
+      { x: 129.5, z: 20.6 },
+      { x: 132.4, z: 21.4 },
+      { x: 149.5, z: 21.4 },
+      { x: 152.2, z: 20.6 },
+      { x: 163.84, z: 20.48 },
+      // Down the Overgrown Ruin's old street to the Jungle's edge.
+      { x: 204.8, z: 20.48 },
+      // Winding through the Jungle between its roots and giant leaves, then north out of it.
+      { x: 210.9, z: 20.48 },
+      { x: 215.6, z: 23.8 },
+      { x: 222.16, z: 20.36 },
+      { x: 221.08, z: 14.61 },
+      { x: 225.6, z: 9.3 },
+      { x: 221.44, z: 5.5 },
+      { x: 221.44, z: 0 },
+      // Up through Ver's Heart to the great bloom she rests on.
+      { x: 220.12, z: -5.36 },
+      { x: 223.62, z: -10.71 },
+      { x: 221.44, z: -23.04 },
+    ],
+  },
+  {
+    // From the Ruin's old street north up its side street, through the gap in the toppled north walls, into Troll
+    // Village, between the huts and over the east log bridge to the inner bank before the chieftain's hall.
+    id: 'gen-road-troll-village',
+    materialId: 'dirt-path',
+    radius: 1,
+    opacity: 1,
+    points: [
+      { x: 195.09, z: 20.48 },
+      { x: 195.09, z: 6.5 },
+      { x: 193.84, z: 2 },
+      { x: 193.84, z: -0.5 },
+      { x: 194.24, z: -7.96 },
+      { x: 193.28, z: -14.96 },
+      { x: 193.28, z: -25.16 },
+      { x: 192.14, z: -26.56 },
+    ],
+  },
+  {
+    // From the Orchards' road north up the rows' west lane, past the comb-drying shed, to the west bridge over the thaw.
+    id: 'gen-road-thaw-rivers',
+    materialId: 'dirt-path',
+    radius: 1,
+    opacity: 1,
+    points: [
+      { x: 135.03, z: 21.4 },
+      { x: 134.38, z: 15.63 },
+      { x: 135.13, z: 0.88 },
+      { x: 134.75, z: -16.56 },
+    ],
+  },
+  {
+    // Along the thaw's south bank, past the ferry bell, to the east bridge.
+    id: 'gen-trail-thaw-south-bank',
+    materialId: 'dirt-path',
+    radius: 0.8,
+    opacity: 0.9,
+    points: [
+      { x: 134.8, z: -14.36 },
+      { x: 155.2, z: -14.36 },
+      { x: 157.44, z: -16.56 },
+    ],
+  },
+  {
+    // From the south-bank trail down to the old ford.
+    id: 'gen-trail-thaw-ford',
+    materialId: 'dirt-path',
+    radius: 0.8,
+    opacity: 0.9,
+    points: [
+      { x: 147.2, z: -14.36 },
+      { x: 147.2, z: -16.56 },
+    ],
+  },
+  {
+    // From the south-bank trail east across into Troll Village, between the net menders' and the rush weavers' huts, to the village road.
+    id: 'gen-trail-troll-village',
+    materialId: 'dirt-path',
+    radius: 0.8,
+    opacity: 0.9,
+    points: [
+      { x: 155.2, z: -14.36 },
+      { x: 163.84, z: -10.36 },
+      { x: 175.84, z: -9.36 },
+      { x: 186.84, z: -8.66 },
+      { x: 193.94, z: -8.46 },
+    ],
+  },
+  {
+    // From the south edge of Bee Fields into Blossom Wood, to the woodcutter's clearing.
+    id: 'gen-trail-blossom-wood',
+    materialId: 'dirt-path',
+    radius: 0.6,
+    opacity: 0.85,
+    points: [
+      { x: 100.9, z: 40 },
+      { x: 100.3, z: 45 },
+      { x: 98.9, z: 49.6 },
+      { x: 98, z: 53.2 },
     ],
   },
   {
@@ -240,15 +364,52 @@ const MEADOW = {
 
 export const LANDS: LandRules[] = [
   {
+    sector: 'BlossomMeadow',
+    seed: 1801,
+    // Open ground round the dry well and round Verna by the road.
+    clearings: [
+      { x: 59.96, z: 30.5, radius: 2.6 },
+      { x: 45.6, z: 17, radius: 2.6 },
+    ],
+    worn: [
+      { x: 46.2, z: 18.4, radius: 1 },
+      { x: 60.3, z: 29.1, radius: 0.9 },
+    ],
+    clustersPerWindow: 1.6,
+    clusterTrees: [1, 3],
+    clusterRadius: 2.4,
+    propsPerWindow: 6,
+    trees: ['bloom-tree-a', 'bloom-tree-b', 'bloom-tree-c', 'bloom-tree-d'],
+    bushes: ['hawthorn-c'],
+    rocks: ['petal-drift-a', 'petal-drift-b', 'petal-drift-c'],
+  },
+  {
+    sector: 'BlossomWood',
+    seed: 1901,
+    // Open ground round Lupinus's chopping block, where the trail ends.
+    clearings: [{ x: 97.12, z: 56.36, radius: 3.6 }],
+    worn: [
+      { x: 96.7, z: 57.2, radius: 1.2 },
+      { x: 98.2, z: 55.4, radius: 0.8 },
+    ],
+    clustersPerWindow: 2.2,
+    clusterTrees: [2, 3],
+    clusterRadius: 2.6,
+    propsPerWindow: 5,
+    trees: ['wood-cherry-a', 'wood-cherry-b', 'wood-cherry-c', 'wood-apple-a', 'wood-apple-b', 'wood-apple-c'],
+    bushes: ['wood-fern-a', 'wood-fern-b'],
+    rocks: ['wood-stump-a', 'wood-stump-b', 'wood-stump-c', 'wood-fern-a', 'wood-fern-b'],
+  },
+  {
     sector: 'AutumnWood',
     seed: 1101,
     clearings: [
-      { x: 50, z: 8, radius: 4 },
-      { x: 56, z: 33, radius: 3.5 },
+      { x: -72.88, z: -32.96, radius: 4 },
+      { x: -66.88, z: -7.96, radius: 3.5 },
     ],
     worn: [
-      { x: 57, z: 24, radius: 1.4 },
-      { x: 68, z: 17.5, radius: 1.1 },
+      { x: -65.88, z: -16.96, radius: 1.4 },
+      { x: -54.88, z: -23.46, radius: 1.1 },
     ],
     clustersPerWindow: 2.5,
     clusterTrees: [2, 4],

@@ -9,9 +9,10 @@ import {
   sizeWorldRenderer,
   watchViewport,
 } from '@/scene/worldScene';
+import type { ViewSweep } from '@/scene/worldScene';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HttpModelAssets, prototypeMeshesOf } from '@/scene/modelAssets';
-import type { ModelAssets } from '@/scene/modelAssets';
+import type { ModelAssets, PrototypeMesh } from '@/scene/modelAssets';
 import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection, scaleForZoomFactor } from '@/scene/cameraRig';
 import { SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
 import { PROP_LIGHT_PRESETS } from '@/scene/propLights';
@@ -35,8 +36,12 @@ import { REFUSAL_PLATE, REFUSAL_PLATE_NAMES } from '@/scene/refusalPlates';
 import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT } from '@/scene/placement';
 import { GrassSpring } from '@/scene/grassSpring';
 import { rasterizeGround } from '@/scene/groundField';
+import type { GroundFieldInputs } from '@/scene/groundField';
+import { groundProgramKey } from '@/scene/groundMaterials';
+import type { GroundMaterialId } from '@/scene/groundMaterials';
 import type { GroundRasterizer } from '@/scene/groundRasterizer';
-import { PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
+import { GRASS_MODEL_IDS, PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
+import type { ScatterInputs } from '@/scene/scatter';
 import type { Scatterer } from '@/scene/scatterer';
 import {
   NAME_PLAQUE,
@@ -81,6 +86,7 @@ import { FIXED_LIGHTS, castDirection, drawnDirection } from './helpers/fixedLigh
 import type { RecordingRenderer } from './helpers/recordingRenderer';
 import { recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
+import { stubModelAssets } from './helpers/modelAssets';
 import { setLocale } from '@/i18n';
 
 /**
@@ -88,39 +94,13 @@ import { setLocale } from '@/i18n';
  * and self-heal decisions all live in the scene graph and are.
  */
 
-/** Assets that resolve nothing, so everything renders a placeholder until `resolving()` swaps in. */
-function emptyAssets(): ModelAssets {
-  return {
-    prewarm: async () => {},
-    character: () => undefined,
-    hand: () => undefined,
-    ground: () => undefined,
-    trophy: () => undefined,
-    object: () => undefined,
-    wear: () => Promise.resolve(undefined),
-    retryWear: () => {},
-    clipsFor: () => [],
-    prototypeMeshes: () => undefined,
-  };
-}
-
+/** Assets that resolve every body and object, where `stubModelAssets` resolves nothing and draws placeholders. */
 function resolvingAssets(): ModelAssets {
-  return {
-    prewarm: async () => {},
-    character: () => new THREE.Object3D(),
-    hand: () => undefined,
-    ground: () => undefined,
-    trophy: () => undefined,
-    object: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)),
-    wear: () => Promise.resolve(undefined),
-    retryWear: () => {},
-    clipsFor: () => [],
-    prototypeMeshes: () => undefined,
-  };
+  return stubModelAssets({ character: () => new THREE.Object3D(), object: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)) });
 }
 
 function makeScene(
-  assets: ModelAssets = emptyAssets(),
+  assets: ModelAssets = stubModelAssets(),
   now?: () => number,
   rasterizer?: GroundRasterizer,
   scatterer?: Scatterer,
@@ -205,9 +185,17 @@ function groundAt(scene: WorldScene, x: number, z: number): THREE.Mesh | undefin
   return groundMeshes(scene).find((mesh) => Math.abs(mesh.position.x - x) < 1e-9 && Math.abs(mesh.position.z - z) < 1e-9);
 }
 
-/** The weight textures a ground mesh's material owns. */
+/** The textures a ground mesh's material owns: its two weight textures, then its borders. */
 function weightTextures(mesh: THREE.Mesh): THREE.DataTexture[] {
   return (mesh.material as THREE.Material).userData['somnioOwnedTextures'] as THREE.DataTexture[];
+}
+
+/** The materials a ground mesh's channels carry, by the program it draws with. */
+function channelMaterials(mesh: THREE.Mesh): GroundMaterialId[] {
+  const key = (mesh.material as THREE.Material).customProgramCacheKey();
+  const materials = key.slice(key.indexOf(':') + 1).split(',') as GroundMaterialId[];
+  expect(groundProgramKey(materials)).toBe(key);
+  return materials;
 }
 
 function planeSize(mesh: THREE.Mesh): { width: number; height: number } {
@@ -518,7 +506,7 @@ describe('sectors entering and leaving in play', () => {
     const clock = { ms: 0, buildMs: SECTOR_STEP_MS.build };
     const box = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, boxHeight, 1).translate(0, boxHeight / 2, 0);
     const assets: ModelAssets = {
-      ...emptyAssets(),
+      ...stubModelAssets(),
       object: (id) => {
         clock.ms += clock.buildMs;
         return id === 'box' ? new THREE.Mesh(box()) : undefined;
@@ -932,6 +920,97 @@ describe('sectors entering and leaving in play', () => {
     scene.tick(MAX_TICK_DELTA);
     expect([calls(), built(scene, near)]).toEqual([[1, 1, 1], waiting + 3 * STEPS_PER_TICK]);
   });
+
+  describe('a sweep of the camera', () => {
+    /** A camera held on the player's point, (10, 10), at the default zoom in a square window, at `hour`, its focus straying up to `stray` meters. */
+    const standing = (hour: number, stray = 0): ViewSweep => ({
+      legs: [{ from: { x: 10, z: 10 }, to: { x: 10, z: 10 }, stray }],
+      scale: ORTHO_RIG.defaultScale,
+      aspect: 1,
+      worldSeconds: { from: hour * 3600, to: hour * 3600 },
+    });
+    /**
+     * A scene to frame sectors in, whose box is `boxHeight` meters tall and a meter across, and whose scatter models stand
+     * `grassHeight` meters tall and nothing across, or are not measured yet while it is `'unmeasured'`.
+     */
+    function framingScene(boxHeight = 3, grassHeight: number | 'unmeasured' = 0): WorldScene {
+      const mesh = (height: number, across: number): PrototypeMesh => ({
+        geometry: new THREE.BoxGeometry(across, height, across).translate(0, height / 2, 0),
+        material: new THREE.MeshBasicMaterial(),
+        matrix: new THREE.Matrix4(),
+      });
+      const scatter: readonly string[] = [...GRASS_MODEL_IDS, PEBBLE_MODEL_ID];
+      return makeScene({
+        ...stubModelAssets(),
+        prototypeMeshes: (id) =>
+          id === 'box'
+            ? [mesh(boxHeight, 1)]
+            : scatter.includes(id) && grassHeight !== 'unmeasured'
+              ? grassHeight === 0
+                ? []
+                : [mesh(grassHeight, 0)]
+              : undefined,
+      });
+    }
+    /** An outdoor sector 40 m from the player toward where the sun stands at `hour`, so its props' shadows fall back toward them under a low sun. */
+    const towardLight = (hour: number): SectorView => {
+      const { x, z } = sunState(hour, undefined).direction;
+      const across = Math.hypot(x, z);
+      return meadow('FarMeadow', { x: 10 + (x / across) * 40 - 10, z: 10 + (z / across) * 40 - 10 }, 5);
+    };
+
+    it('frames from a camera held still exactly the sectors a camera standing there builds in reach', () => {
+      const cases = [
+        { boxHeight: 3, hour: 12, view: far(5), frames: false },
+        { boxHeight: 3, hour: 12, view: meadow('EastMeadow', { x: 30, z: 0 }, 5, { x: 0.5, z: 10 }), frames: false },
+        { boxHeight: 9, hour: 12, view: meadow('EastMeadow', { x: 30, z: 0 }, 5, { x: 0.5, z: 10 }), frames: true },
+        { boxHeight: 12, hour: 7, view: towardLight(7), frames: true },
+        { boxHeight: 12, hour: 12, view: towardLight(12), frames: false },
+      ];
+      for (const { boxHeight, hour, view, frames } of cases) {
+        const playing = spreadingScene(boxHeight).scene;
+        playing.setClock(hour * 3600);
+        playing.addSector(view);
+        playing.tick(MAX_TICK_DELTA);
+        const builds = built(playing, view) === view.placements.length;
+
+        expect([framingScene(boxHeight).framesSector(view, standing(hour)), builds], `${view.name} at ${hour}:00, ${boxHeight} m props`).toEqual([
+          frames,
+          frames,
+        ]);
+      }
+    });
+
+    it('frames a sector the focus passes between two framings, and one a stray off its way brings within reach', () => {
+      const scene = framingScene();
+      const view = far(5);
+      const passing = (z: number): ViewSweep => ({ ...standing(12), legs: [{ from: { x: 10, z }, to: { x: 150, z }, stray: 0 }] });
+      // The view's near edge stands 50 m east of the player, where the ground starts.
+      expect([scene.framesSector(view, passing(10)), scene.framesSector(view, passing(80))]).toEqual([true, false]);
+      expect([scene.framesSector(view, standing(12, 50 - FLAT_REACH - 0.01)), scene.framesSector(view, standing(12, 50 - FLAT_REACH + 0.01))]).toEqual([
+        false,
+        true,
+      ]);
+    });
+
+    it('frames a sector whose props throw a shadow into view at any hour a running clock passes, and none it leaves out still', () => {
+      const scene = framingScene(12);
+      const view = towardLight(7);
+      const running = (from: number, to: number): ViewSweep => ({ ...standing(from), worldSeconds: { from: from * 3600, to: to * 3600 } });
+      expect([scene.framesSector(view, standing(12)), scene.framesSector(view, running(16, 31))]).toEqual([false, true]);
+    });
+
+    it('frames a sector whose ground lies out of reach but whose grass, standing and leaning over, reaches into view', () => {
+      // Its near edge half a meter past where the view reaches; grass 0.4 m tall reaches 0.8 m past it, as tall again as it leans.
+      const view = outdoorSector('FarMeadow', { x: 10 + FLAT_REACH + 0.5, z: 0 });
+      expect([framingScene(3, 0).framesSector(view, standing(12)), framingScene(3, 0.4).framesSector(view, standing(12))]).toEqual([false, true]);
+    });
+
+    it('frames any sector of a model not measured yet, a scatter model included', () => {
+      const view = outdoorSector('FarMeadow', { x: 600, z: 0 }, { placements: [placement('rug-1', 'rug')] });
+      expect([framingScene().framesSector(view, standing(12)), framingScene(3, 'unmeasured').framesSector(far(5), standing(12))]).toEqual([true, true]);
+    });
+  });
 });
 
 describe("a body's culling sphere", () => {
@@ -943,7 +1022,7 @@ describe("a body's culling sphere", () => {
 
   it('is set round the feet as the body is put in, holding every vertex, so culling never skins it', () => {
     const { root } = skinnedModel();
-    const scene = makeScene({ ...emptyAssets(), character: () => root });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root });
     scene.placeEntity(player());
     const mesh = root.children[0] as THREE.SkinnedMesh;
 
@@ -976,7 +1055,7 @@ describe("a body's culling sphere", () => {
     const footMesh = new THREE.SkinnedMesh(foot, new THREE.MeshBasicMaterial());
     root.add(footMesh);
     footMesh.bind(skeleton);
-    const scene = makeScene({ ...emptyAssets(), character: () => root });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root });
     scene.placeEntity(player());
     const body = root.children[0] as THREE.SkinnedMesh;
 
@@ -987,7 +1066,7 @@ describe("a body's culling sphere", () => {
 
   it('holds a pose that carries the body past its idle reach, as a punch or a leap does', () => {
     const { root, bone } = skinnedModel();
-    const scene = makeScene({ ...emptyAssets(), character: () => root });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root });
     scene.placeEntity(player());
     const mesh = root.children[0] as THREE.SkinnedMesh;
     const { center, radius } = mesh.boundingSphere;
@@ -1006,7 +1085,7 @@ describe("a body's culling sphere", () => {
     bone.name = 'Root';
     const lying = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
     const fall = new THREE.AnimationClip('Death_A', 1, [new THREE.QuaternionKeyframeTrack('Root.quaternion', [0, 1], [0, 0, 0, 1, ...lying.toArray()])]);
-    const scene = makeScene({ ...emptyAssets(), character: () => root, clipsFor: () => [new THREE.AnimationClip('Idle', 1, []), fall] });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root, clipsFor: () => [new THREE.AnimationClip('Idle', 1, []), fall] });
     scene.placeEntity(player({ id: 'peer', kind: 'peer', condition: 'fallen' }));
     const mesh = root.children[0] as THREE.SkinnedMesh;
     const standing = new THREE.Sphere().setFromPoints(skinnedVertices(scene, mesh));
@@ -1037,9 +1116,44 @@ describe('the painted ground', () => {
     outdoorSector('West', { x: 0, z: 0 }, { ground: { backgroundMaterialId: 'grass', marks } });
   const east = (): SectorView => outdoorSector('East', { x: 20, z: 0 }, { ground: { backgroundMaterialId: 'forest-floor', marks: [] } });
 
+  it('paints a sector beside one held undrawn from what it would beside that one drawn, and paints nothing for the one held', () => {
+    const asked = (hold: boolean): GroundFieldInputs[] => {
+      const held = heldJobs(rasterizeGround);
+      const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
+      if (hold) scene.holdBeside(east());
+      else scene.addSector(east());
+      scene.addSector(west([road]));
+      scene.tick(0.016);
+      return held.jobs.map((job) => job.inputs);
+    };
+
+    const drawn = asked(false).find((inputs) => inputs.sector.name === 'West');
+    expect(asked(true)).toEqual([drawn]);
+    expect(drawn?.neighbors.map((neighbor) => neighbor.name)).toEqual(['East']);
+  });
+
+  it('is settled for the sectors named once their grounds are painted, however far the others have come', () => {
+    const held = heldJobs(rasterizeGround);
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
+    scene.addSector(west());
+    scene.addSector(outdoorSector('Far', { x: 200, z: 0 }));
+    scene.tick(0.016);
+    const [painted] = held.jobs.splice(
+      held.jobs.findIndex((job) => job.inputs.sector.name === 'West'),
+      1,
+    );
+    painted!.done(rasterizeGround(painted!.inputs));
+    scene.tick(0.016);
+    expect([scene.isSettled(['West']), scene.isSettled(['Far']), scene.isSettled()]).toEqual([true, false, false]);
+
+    held.release();
+    scene.tick(0.016);
+    expect(scene.isSettled()).toBe(true);
+  });
+
   it('rasterizes a new sector and each sector it joins, once each, nearest the camera first', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
     scene.tick(0.016);
     held.release();
@@ -1054,11 +1168,11 @@ describe('the painted ground', () => {
 
   it('draws the field it has until the next one arrives, and drops a field for inputs that changed since it was asked', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
     scene.tick(0.016);
     const flat = groundAt(scene, 10, 10)!;
-    expect(weightTextures(flat).map((texture) => texture.image.width)).toEqual([1, 1]);
+    expect(weightTextures(flat).map((texture) => texture.image.width)).toEqual([1, 1, 1]);
     const stale = held.jobs.splice(0);
 
     scene.addSector(west([road]));
@@ -1072,12 +1186,14 @@ describe('the painted ground', () => {
     const painted = groundAt(scene, 10, 10)!;
     expect(painted).not.toBe(flat);
     expect(weightTextures(painted)[0]!.image.width).toBeGreaterThan(1);
+    // Drawn in the channels the field carries its materials in.
+    expect(channelMaterials(painted)).toEqual(['grass-meadow', 'dirt-path']);
     for (const spy of flatDisposes) expect(spy).toHaveBeenCalled();
   });
 
   it('re-rasterizes a sector and its neighbor when a mark reaches across their border, and again when it is undone', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
     scene.addSector(east());
     scene.tick(0.016);
@@ -1095,7 +1211,7 @@ describe('the painted ground', () => {
 
   it('asks nothing again for a sector re-added with its ground and its neighbors unchanged', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
     scene.tick(0.016);
     held.release();
@@ -1118,30 +1234,58 @@ describe('the painted ground', () => {
 
   it('draws a new sector flat in its own background until its field arrives, in the first recipe for one with none', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(outdoorSector('Forest', { x: 0, z: 0 }, { ground: { backgroundMaterialId: 'forest-floor', marks: [] } }));
     scene.addSector(outdoorSector('Lava', { x: 40, z: 0 }, { ground: { backgroundMaterialId: 'lava', marks: [] } }));
     scene.addSector(outdoorSector('Wood', { x: 80, z: 0 }, { ground: { backgroundMaterialId: 'wood-warm', marks: [] } }));
     const texels = (x: number, z: number): number[][] => weightTextures(groundAt(scene, x, z)!).map((texture) => [...(texture.image.data as Uint8Array)]);
+    // The one texel's weight lies in the channel of the material it draws.
+    const drawnIn = (x: number, z: number): GroundMaterialId | undefined => {
+      const channel = texels(x, z).flat().indexOf(255);
+      return texels(x, z)
+        .flat()
+        .filter((weight) => weight !== 0).length === 1
+        ? channelMaterials(groundAt(scene, x, z)!)[channel]
+        : undefined;
+    };
 
-    expect(texels(10, 10)).toEqual([
-      [0, 255, 0, 0],
-      [0, 0, 0, 0],
-    ]);
-    expect(texels(50, 10)).toEqual([
-      [255, 0, 0, 0],
-      [0, 0, 0, 0],
-    ]);
-    // Channels past the fourth are in the second texture.
-    expect(texels(90, 10)).toEqual([
-      [0, 0, 0, 0],
-      [0, 255, 0, 0],
-    ]);
+    expect([drawnIn(10, 10), drawnIn(50, 10), drawnIn(90, 10)]).toEqual(['forest-floor', 'grass-meadow', 'wood-warm']);
+  });
+
+  /** A ground's program depends on the materials its field carries, so it compiles as the sector arrives, and a first draw would compile it in the frame. */
+  it('draws a field once its program has compiled, the ground before it meanwhile, and compiles each program once', async () => {
+    const held = heldJobs(rasterizeGround);
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
+    const compiling: Array<() => void> = [];
+    const compileAsync = vi.fn((root: THREE.Object3D) =>
+      root.name === 'somnio-ground' ? new Promise<THREE.Object3D>((resolve) => compiling.push(() => resolve(root))) : Promise.resolve(root),
+    );
+    await scene.prewarm({ compileAsync });
+    scene.addSector(west([road]));
+    scene.tick(0.016);
+    const flat = groundAt(scene, 10, 10)!;
+    held.release();
+    scene.tick(0.016);
+    expect(groundAt(scene, 10, 10)).toBe(flat);
+    expect(scene.isSettled()).toBe(false);
+
+    for (const resolve of compiling.splice(0)) resolve();
+    await Promise.resolve();
+    scene.tick(0.016);
+    expect(weightTextures(groundAt(scene, 10, 10)!)[0]!.image.width).toBeGreaterThan(1);
+
+    // Another sector whose field carries the same materials draws with the program already compiled.
+    scene.addSector(outdoorSector('Far', { x: 200, z: 0 }, { ground: { backgroundMaterialId: 'grass-meadow', marks: [{ ...road, id: 'far-road' }] } }));
+    scene.tick(0.016);
+    held.release();
+    scene.tick(0.016);
+    expect(weightTextures(groundAt(scene, 210, 10)!)[0]!.image.width).toBeGreaterThan(1);
+    expect(compileAsync.mock.calls.filter(([root]) => root.name === 'somnio-ground')).toHaveLength(1);
   });
 
   it('drops a field that arrives for a sector no longer drawn', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
     scene.tick(0.016);
     expect(held.jobs).toHaveLength(1);
@@ -1153,7 +1297,7 @@ describe('the painted ground', () => {
 
   it('asks nothing again for a sector re-added unchanged while its field is still on the way', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(west());
     scene.tick(0.016);
     scene.addSector(west());
@@ -1165,7 +1309,7 @@ describe('the painted ground', () => {
   /** A door transfer or a login shows painted ground at once: the field under the player is rasterized on the spot. */
   it('reveals a held space with the ground under the player painted, and drops the field the worker answers later', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(emptyAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
     scene.addSector(sector());
     scene.placeEntity(player());
     scene.tick(0.016);
@@ -1205,7 +1349,7 @@ describe('a body out of view', () => {
   it("is left out of the suns' shadow passes while its shadow falls away from the view, and kept while it falls into it", () => {
     // A tower of a body, 20 m tall, whose shadow from the 30° the dawn sun casts from runs 34.6 m.
     const tower = new THREE.BoxGeometry(0.6, 20, 0.6).translate(0, 10, 0);
-    const scene = makeScene({ ...emptyAssets(), character: () => new THREE.Group().add(new THREE.Mesh(tower, new THREE.MeshStandardMaterial())) });
+    const scene = makeScene({ ...stubModelAssets(), character: () => new THREE.Group().add(new THREE.Mesh(tower, new THREE.MeshStandardMaterial())) });
     scene.setClock(7 * 3600);
     scene.frameShot({ x: 0, z: 0 }, scaleForZoomFactor(PLAYER_ZOOM.minFactor));
     const { x, z } = sunState(7, undefined).direction;
@@ -1273,7 +1417,7 @@ describe('placeholders', () => {
 
   it('scales a resolved character model by the one character scale', () => {
     const model = new THREE.Object3D();
-    const scene = makeScene({ ...emptyAssets(), character: () => model });
+    const scene = makeScene({ ...stubModelAssets(), character: () => model });
 
     scene.placeEntity(player());
 
@@ -1283,7 +1427,7 @@ describe('placeholders', () => {
   it('asks the assets for the character model the entity names', () => {
     const asked: string[] = [];
     const scene = makeScene({
-      ...emptyAssets(),
+      ...stubModelAssets(),
       character: (id) => {
         asked.push(id);
         return undefined;
@@ -1300,7 +1444,7 @@ describe('placeholders', () => {
     const bones = { mainHand: Object.assign(new THREE.Bone(), { name: 'handslotr' }), offHand: Object.assign(new THREE.Bone(), { name: 'handslotl' }) };
     model.add(bones.mainHand, bones.offHand);
     const scene = makeScene({
-      ...emptyAssets(),
+      ...stubModelAssets(),
       character: () => model,
       hand: (baseId) => (baseId === 'unknown' ? undefined : Object.assign(new THREE.Object3D(), { name: baseId })),
     });
@@ -1320,7 +1464,7 @@ describe('placeholders', () => {
     const model = new THREE.Object3D();
     const bone = Object.assign(new THREE.Bone(), { name: 'handslotr' });
     model.add(bone);
-    const scene = makeScene({ ...emptyAssets(), character: () => model, hand: (baseId) => Object.assign(new THREE.Object3D(), { name: baseId }) });
+    const scene = makeScene({ ...stubModelAssets(), character: () => model, hand: (baseId) => Object.assign(new THREE.Object3D(), { name: baseId }) });
     scene.placeEntity(player({ outfit: outfit({ mainHand: 'sword', chest: 'tunic' }) }));
     const dressBody = vi.spyOn(scene as unknown as { dressBody: (state: unknown) => void }, 'dressBody');
 
@@ -1416,7 +1560,8 @@ describe('the world clock', () => {
   const WHOLE = (1 << 4) | (1 << 9);
 
   /** A scene whose world clock runs on `wallNow`, with the page's monotonic clock standing still. */
-  const clockedScene = (wallNow: () => number, assets: ModelAssets = emptyAssets()): WorldScene => makeScene(assets, () => 0, undefined, undefined, wallNow);
+  const clockedScene = (wallNow: () => number, assets: ModelAssets = stubModelAssets()): WorldScene =>
+    makeScene(assets, () => 0, undefined, undefined, wallNow);
 
   /**
    * A scene whose snapshots have settled at `seconds` of the world, with a wall clock `ms` that runs
@@ -1689,7 +1834,7 @@ describe('room lights', () => {
   });
 
   function litScene(options: { assets?: ModelAssets; wallNow?: () => number; reducedMotion?: boolean } = {}): WorldScene {
-    return new WorldScene(options.assets ?? emptyAssets(), registry, 1, options.reducedMotion ?? false, undefined, undefined, undefined, options.wallNow);
+    return new WorldScene(options.assets ?? stubModelAssets(), registry, 1, options.reducedMotion ?? false, undefined, undefined, undefined, options.wallNow);
   }
 
   /** A 10 m room lit by a candle, a lamp, and a torch, whose door gap is on the south wall at x 5. */
@@ -1778,8 +1923,17 @@ describe('room lights', () => {
     expect(first).not.toBe(second);
   });
 
+  it('has flames past the pool share its lights, every one of them drawing its halo and lighting the room', () => {
+    const scene = litScene({ reducedMotion: true });
+    const candles = Array.from({ length: 12 }, (_, index) => placement(`candle-${index}`, 'candle', { x: 1 + (index % 6) * 1.5, z: index < 6 ? 2 : 2.5 }));
+    scene.addSector(room('EdariaInn', { placements: candles }));
+    expect(halos(scene)).toHaveLength(12);
+    expect(lit(scene)).toHaveLength(8);
+    expect(lit(scene).reduce((sum, light) => sum + light.intensity, 0)).toBeCloseTo(12 * PROP_LIGHT_PRESETS.candle.intensity);
+  });
+
   it('keeps the halo of a placement drawn as a placeholder once its model resolves', async () => {
-    const assets = emptyAssets();
+    const assets = stubModelAssets();
     const scene = litScene({ assets });
     scene.addSector(room('EdariaInn'));
     const halo = halos(scene).find((sprite) => sprite.parent === scene.placementNode('EdariaInn', 'lamp-1'))!;
@@ -2233,7 +2387,7 @@ describe('post-prewarm self-heal', () => {
    * An arrival that wins the race against prewarm must not keep gray boxes for the session.
    */
   it('swaps placeholders for real models once the cache warms', async () => {
-    const assets = emptyAssets();
+    const assets = stubModelAssets();
     const scene = makeScene(assets);
     scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
     expect(scene._placeholderObjectCount()).toBe(1);
@@ -2260,7 +2414,7 @@ describe('post-prewarm self-heal', () => {
    * player whose sector loaded before its models did.
    */
   it('keeps the placement where it stood and as it was turned when its model resolves', async () => {
-    const assets = emptyAssets();
+    const assets = stubModelAssets();
     const scene = makeScene(assets);
     scene.addSector(sector({ placements: [placement('door-1', 'door', { yaw: 270 })] }));
     const node = scene.placementNode('EdariaSquare', 'door-1')!;
@@ -2688,7 +2842,7 @@ describe('overlay quads', () => {
     bone.name = 'Root';
     bone.position.y = -15;
     const idle = new THREE.AnimationClip('Idle', 1, [new THREE.VectorKeyframeTrack('Root.position', [0], [0, 0, 0])]);
-    const scene = makeScene({ ...emptyAssets(), character: () => root, clipsFor: () => [idle] });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root, clipsFor: () => [idle] });
     scene.placeEntity(player());
 
     scene.showSpeechBubble(said('self', ['Hallo'], 3000));
@@ -2698,7 +2852,7 @@ describe('overlay quads', () => {
 
   /** The model that replaces a placeholder has a height of its own, and stands wherever the entity already does. */
   it('measures again when a model replaces the placeholder of an entity on raised ground', async () => {
-    const assets = emptyAssets();
+    const assets = stubModelAssets();
     const scene = makeScene(assets);
     const entered = world();
     scene.enterSpace(entered);
@@ -2730,7 +2884,7 @@ describe('overlay quads', () => {
       const { root, head } = skinnedModel();
       const idle = new THREE.AnimationClip('Idle', 1, []);
       const fall = new THREE.AnimationClip('Death_A', 1, [new THREE.VectorKeyframeTrack('head.position', [0, 1], [0, 0.9, 0, 1.2, 0.2, 0])]);
-      const scene = makeScene({ ...emptyAssets(), character: (id) => (id === 'fallen' ? root : undefined), clipsFor: () => [idle, fall] });
+      const scene = makeScene({ ...stubModelAssets(), character: (id) => (id === 'fallen' ? root : undefined), clipsFor: () => [idle, fall] });
       scene.placeEntity(player());
       scene.placeEntity(player({ id: 'peer', kind: 'peer', characterModelId: 'fallen', position: { x: 12, z: 10 } }));
       scene.updateCondition('peer', 'fallen');
@@ -2868,7 +3022,7 @@ describe('what a pointer is over, and the target', () => {
   it("picks a body the ray enters by its head's round end ahead of the side of a taller body behind it", () => {
     const { root } = skinnedModel();
     root.scale.y = 2;
-    const scene = makeScene({ ...emptyAssets(), character: (id) => (id === 'tall' ? root : undefined) });
+    const scene = makeScene({ ...stubModelAssets(), character: (id) => (id === 'tall' ? root : undefined) });
     scene.placeEntity(player());
     scene.camera.updateMatrixWorld();
     const away = new THREE.Vector3().setFromMatrixColumn(scene.camera.matrixWorld, 2).setY(0).normalize().multiplyScalar(-0.48);
@@ -2933,7 +3087,7 @@ describe('what a pointer is over, and the target', () => {
     root.add(hand);
     const idle = new THREE.AnimationClip('Idle', 1, [new THREE.VectorKeyframeTrack('Root.scale', [0], [5, 1, 5])]);
     const blade = (): THREE.Object3D => new THREE.Mesh(new THREE.BoxGeometry(1 / CHARACTER_SCALE, 0.02, 0.02).translate(0.5 / CHARACTER_SCALE, 0, 0));
-    const scene = makeScene({ ...emptyAssets(), character: (id) => (id === 'wide' ? root : undefined), hand: blade, clipsFor: () => [idle] });
+    const scene = makeScene({ ...stubModelAssets(), character: (id) => (id === 'wide' ? root : undefined), hand: blade, clipsFor: () => [idle] });
     scene.placeEntity(player());
     scene.placeEntity(player({ id: 'peer', kind: 'peer', characterModelId: 'wide', position: { x: 13, z: 10 }, outfit: outfit({ mainHand: 'sword' }) }));
     for (const [meters, picked] of [
@@ -2958,7 +3112,7 @@ describe('what a pointer is over, and the target', () => {
 
     /** The player at (10, 10), and the board standing at (4, 6). */
     function boardScene(): WorldScene {
-      const scene = makeScene({ ...emptyAssets(), object: boardFace });
+      const scene = makeScene({ ...stubModelAssets(), object: boardFace });
       const entered = world();
       scene.enterSpace(entered);
       entered.addSector(boardSector);
@@ -3008,7 +3162,7 @@ describe('what a pointer is over, and the target', () => {
     }
 
     /** The player at (10, 10), a Ghost standing on a drop at (13, 10), and a drop on open ground at (10, 13). */
-    function dropsAround(scene = makeScene({ ...emptyAssets(), ground: lyingDagger })): WorldScene {
+    function dropsAround(scene = makeScene({ ...stubModelAssets(), ground: lyingDagger })): WorldScene {
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 13, z: 10 } }));
@@ -3052,7 +3206,7 @@ describe('what a pointer is over, and the target', () => {
 
     it('stands its name centered under its model on screen, its top edge clear of the model, whatever way the model lies', () => {
       const laid: THREE.Mesh[] = [];
-      const scene = dropsAround(makeScene({ ...emptyAssets(), ground: () => laid[laid.push(lyingDagger()) - 1] }));
+      const scene = dropsAround(makeScene({ ...stubModelAssets(), ground: () => laid[laid.push(lyingDagger()) - 1] }));
       const plates: THREE.Mesh[] = [];
       scene.scene.getObjectByName(LOOT_MARKERS_NAME)!.traverseVisible((object) => {
         if ((object as THREE.Mesh).isMesh && ((object as THREE.Mesh).material as THREE.Material).depthTest === false) plates.push(object as THREE.Mesh);
@@ -3072,7 +3226,7 @@ describe('what a pointer is over, and the target', () => {
     it("stands a full bag's plate a gap clear above its model on screen, centered over it, a long model lying any way included", () => {
       const laid: THREE.Mesh[] = [];
       const longFlat = (): THREE.Mesh => new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.12).translate(0, 0.025, 0));
-      const scene = makeScene({ ...emptyAssets(), ground: () => laid[laid.push(longFlat()) - 1] });
+      const scene = makeScene({ ...stubModelAssets(), ground: () => laid[laid.push(longFlat()) - 1] });
       scene.enterSpace(world());
       scene.placeEntity(player());
       const { x, z } = offsetDirection();
@@ -3115,7 +3269,7 @@ describe('what a pointer is over, and the target', () => {
 
     it("takes a full bag's plate away once the scene's clock has run its hold", () => {
       const clock = { now: 1000 };
-      const scene = makeScene(emptyAssets(), () => clock.now);
+      const scene = makeScene(stubModelAssets(), () => clock.now);
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.showLoot(drop('bare', 10, 12));
@@ -3131,7 +3285,7 @@ describe('what a pointer is over, and the target', () => {
 
     it('lies at a yaw of its own, the same each time it is drawn', () => {
       const laid: THREE.Object3D[] = [];
-      const scene = dropsAround(makeScene({ ...emptyAssets(), ground: () => laid[laid.push(lyingDagger()) - 1] }));
+      const scene = dropsAround(makeScene({ ...stubModelAssets(), ground: () => laid[laid.push(lyingDagger()) - 1] }));
       const [under, open] = laid.map((model) => model.parent!.rotation.y);
       expect(Math.abs(under! - open!)).toBeGreaterThan(0.1);
       scene.removeLoot('under', false);
@@ -3141,7 +3295,7 @@ describe('what a pointer is over, and the target', () => {
 
     it('draws its name alone while it has no model, and lays its model once the models are loaded', async () => {
       let loaded = false;
-      const scene = dropsAround(makeScene({ ...emptyAssets(), ground: () => (loaded ? lyingDagger() : undefined) }));
+      const scene = dropsAround(makeScene({ ...stubModelAssets(), ground: () => (loaded ? lyingDagger() : undefined) }));
       expect(scene._viewportPointOfLoot('open', 'model')).toBeUndefined();
       const label = scene._viewportPointOfLoot('open', 'label')!;
       expect(scene.pressTargetAt(label.x, label.y)).toEqual({ kind: 'loot', lootId: 'open' });
@@ -3153,7 +3307,10 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it("lays armor as its design's ground model at the tier it rolled, a set piece as its line's", () => {
-      const scene = makeScene({ ...emptyAssets(), ground: (baseId, tier, line) => Object.assign(lyingDagger(), { name: `${baseId}:${tier}:${line ?? ''}` }) });
+      const scene = makeScene({
+        ...stubModelAssets(),
+        ground: (baseId, tier, line) => Object.assign(lyingDagger(), { name: `${baseId}:${tier}:${line ?? ''}` }),
+      });
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.showLoot({ lootId: 'tunic', x: 13, z: 10, contents: { kind: 'item', baseId: 'tunic', tier: 1, rarity: 'common' } });
@@ -3165,7 +3322,7 @@ describe('what a pointer is over, and the target', () => {
 
     it("names a drop of armor after its design at the tier it rolled, a set piece after its line's", () => {
       const named = vi.spyOn(LootMarkers.prototype, 'show');
-      const scene = makeScene(emptyAssets());
+      const scene = makeScene(stubModelAssets());
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.showLoot({ lootId: 'raincoat', x: 10, z: 13, contents: { kind: 'item', baseId: 'tunic', tier: 3, rarity: 'common' } });
@@ -3174,7 +3331,7 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it("lays a trophy as its kind's model, and one whose kind has none as its name alone", () => {
-      const scene = makeScene({ ...emptyAssets(), trophy: (monsterKind) => (monsterKind === 'ghost' ? lyingDagger() : undefined) });
+      const scene = makeScene({ ...stubModelAssets(), trophy: (monsterKind) => (monsterKind === 'ghost' ? lyingDagger() : undefined) });
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.showLoot({ lootId: 'wisp', x: 13, z: 10, contents: { kind: 'trophy', monsterKind: 'ghost' } });
@@ -3188,7 +3345,7 @@ describe('what a pointer is over, and the target', () => {
 
     it('raises a beam from a rare and an epic drop, glows under an uncommon, a rare, and an epic one, and names each, all in its color, a trophy as a common drop', () => {
       expect(RARITY_COLORS).toEqual({ common: 0xf2efe8, uncommon: 0x7aea4b, rare: 0x4998fe, epic: 0xd06fed });
-      const scene = makeScene({ ...emptyAssets(), ground: lyingDagger, trophy: lyingDagger });
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger, trophy: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
       const inks: unknown[] = [];
@@ -3223,7 +3380,7 @@ describe('what a pointer is over, and the target', () => {
 
     it('brightens and dims a rare and an epic beam together, and holds them steady under reduced motion', () => {
       for (const reducedMotion of [false, true]) {
-        const scene = new WorldScene({ ...emptyAssets(), ground: lyingDagger }, TEST_REGISTRY, 1, reducedMotion);
+        const scene = new WorldScene({ ...stubModelAssets(), ground: lyingDagger }, TEST_REGISTRY, 1, reducedMotion);
         scene.enterSpace(world());
         scene.placeEntity(player());
         scene.showLoot(drop('rare', 12, 10));
@@ -3248,7 +3405,7 @@ describe('what a pointer is over, and the target', () => {
       let wallMs = 0;
       const laid: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
       const ground = (): THREE.Mesh => laid[laid.push(lyingDagger() as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>) - 1]!;
-      const scene = dropsAround(new WorldScene({ ...emptyAssets(), ground }, TEST_REGISTRY, 1, reducedMotion, () => wallMs));
+      const scene = dropsAround(new WorldScene({ ...stubModelAssets(), ground }, TEST_REGISTRY, 1, reducedMotion, () => wallMs));
       const tick = (seconds: number): void => {
         for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.05) {
           wallMs += 50;
@@ -3376,7 +3533,7 @@ describe('what a pointer is over, and the target', () => {
 
     it('waits for a free marker beyond the pool, the newer of two drops as far from the player, and takes the first one freed, once its drop has faded or at once under reduced motion', () => {
       for (const reducedMotion of [false, true]) {
-        const scene = new WorldScene(emptyAssets(), TEST_REGISTRY, 1, reducedMotion, () => 0);
+        const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, 1, reducedMotion, () => 0);
         scene.enterSpace(world());
         scene.placeEntity(player());
         for (let index = 0; index <= LOOT_MARKER_POOL_SIZE; index += 1) scene.showLoot(drop(`loot-${index}`, 2 + index, 4));
@@ -3395,7 +3552,7 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it('draws the drops nearest the player while more lie than the pool holds, and chooses them again as the player walks', () => {
-      const scene = makeScene({ ...emptyAssets(), ground: lyingDagger });
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
       // The pool's worth of older drops lie along the north edge, the first furthest from the player at (10, 10).
@@ -3424,7 +3581,7 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it('chooses the drops it draws again once a waiting one lies a quarter meter nearer than a drawn one, and trades no marker over less', () => {
-      const scene = makeScene({ ...emptyAssets(), ground: lyingDagger });
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
       for (let index = 0; index < LOOT_MARKER_POOL_SIZE - 1; index += 1)
@@ -3458,7 +3615,7 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it('draws a drop that comes to the feet of a player among a cluster of drops once it lies a margin nearer than a drawn one', () => {
-      const scene = makeScene({ ...emptyAssets(), ground: lyingDagger });
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
       // Thrown drops lie about a meter round the player at (10, 10): one more than the pool holds, the newest waiting.
@@ -3481,7 +3638,7 @@ describe('what a pointer is over, and the target', () => {
     it('hands the marker a far drop in the air held to a nearer drop waiting once it lands, the player standing still', () => {
       for (const stall of [false, true]) {
         let now = 0;
-        const scene = makeScene({ ...emptyAssets(), ground: lyingDagger }, () => now);
+        const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger }, () => now);
         scene.enterSpace(world());
         scene.placeEntity(player());
         for (let index = 0; index < LOOT_MARKER_POOL_SIZE - 1; index += 1)
@@ -3507,7 +3664,7 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it('keeps the marker of a drop in the air until it lands, whatever comes nearer meanwhile', () => {
-      const scene = makeScene({ ...emptyAssets(), ground: lyingDagger });
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
       scene.showLoot({ ...drop('thrown', 4, 4), from: { x: 4.5, z: 4 } });
@@ -3530,20 +3687,40 @@ describe('what a pointer is over, and the target', () => {
     const rooms = committed.filter((each) => each.kind === 'interior');
     /** Each space of the committed world: the outdoor sectors together, then each room alone. */
     const spaces = [committed.filter((each) => each.kind === 'outdoor'), ...rooms.map((room) => [room])];
-    /** The doors whose way out faces the camera: every outdoor door, and the crypt's door to the burial chamber, in a wall the camera sees. */
+    /** The outdoor doors turned away from the camera: the Honey Loft's shed turns its door west, and in Troll Village the Horn Watch's and the Reed Cradle's huts theirs west and the Bridgewrights' its north. */
+    const turnedAway = ['Orchards/to-honeyloft', 'TrollVillage/to-hornwatch', 'TrollVillage/to-reedcradle', 'TrollVillage/to-bridgewrights'];
+    /** A room's door in a wall the camera sees: the crypt's to the burial chamber, the Hive Combs' to the Queen's Cell, and the way out of each room whose hut turns its door away. */
+    const roomDoorsSeen = [
+      'GraveyardCrypt/to-graveyardburialchamber',
+      'HiveCombs/royal',
+      'HoneyLoft/exit',
+      'HornWatch/exit',
+      'ReedCradle/exit',
+      'Bridgewrights/exit',
+    ];
+    /** The doors whose way out faces the camera: every outdoor door but those turned away, and a room's door in a wall the camera sees. */
     const facingCamera = (door: ClientDoor): boolean =>
-      door.sector !== 'GraveyardCrypt' ? !rooms.some((room) => room.name === door.sector) : door.doorId === 'to-graveyardburialchamber';
+      (!rooms.some((room) => room.name === door.sector) && !turnedAway.includes(`${door.sector}/${door.doorId}`)) ||
+      roomDoorsSeen.includes(`${door.sector}/${door.doorId}`);
+
+    /**
+     * The client's world of each space, by its id, built the first time a test asks for it. A scene
+     * only reads it, so every test shares it, while each test draws it in a scene of its own.
+     */
+    const worlds = new Map<string, ClientWorld>();
 
     /** A scene holding one space of the committed world, and the doors the client holds there. */
-    function committedSpace(sectors: readonly SectorView[], assets = emptyAssets()): { scene: WorldScene; entered: ClientWorld } {
-      const scene = new WorldScene(assets, registry, 1, false);
-      const entered = new ClientWorld(sectors[0]!.kind === 'outdoor' ? OUTDOOR_SPACE_ID : sectors[0]!.name, registry);
-      scene.enterSpace(entered);
-      for (const each of sectors) {
-        const outdoor = outdoorDoorIds(each, committed);
-        entered.addSector(each, outdoor);
-        scene.addSector(each, outdoor);
+    function committedSpace(sectors: readonly SectorView[], assets = stubModelAssets()): { scene: WorldScene; entered: ClientWorld } {
+      const spaceId = sectors[0]!.kind === 'outdoor' ? OUTDOOR_SPACE_ID : sectors[0]!.name;
+      let entered = worlds.get(spaceId);
+      if (entered === undefined) {
+        entered = new ClientWorld(spaceId, registry);
+        for (const each of sectors) entered.addSector(each, outdoorDoorIds(each, committed));
+        worlds.set(spaceId, entered);
       }
+      const scene = new WorldScene(assets, registry, 1, false);
+      scene.enterSpace(entered);
+      for (const each of sectors) scene.addSector(each, outdoorDoorIds(each, committed));
       return { scene, entered };
     }
 
@@ -3567,8 +3744,10 @@ describe('what a pointer is over, and the target', () => {
 
     it('is pressed at the point it reports and at its widened edges, upright where its way out faces the camera and on the floor where it faces away', () => {
       const facing: string[] = [];
+      const doors: ClientDoor[] = [];
       for (const space of spaces) {
         const { scene, entered } = committedSpace(space);
+        doors.push(...entered.doors);
         for (const door of entered.doors) {
           frameOn(scene, door);
           const picked = { kind: 'door', sector: door.sector, doorId: door.doorId };
@@ -3585,8 +3764,7 @@ describe('what a pointer is over, and the target', () => {
           if ((arrival.x - doorway.x) * toward.x + (arrival.z - doorway.z) * toward.z > 0) facing.push(`${door.sector}/${door.doorId}`);
         }
       }
-      const doors = spaces.flatMap((space) => committedSpace(space).entered.doors);
-      expect(doors).toHaveLength(18);
+      expect(doors).toHaveLength(42);
       expect(facing).toEqual(doors.filter(facingCamera).map((door) => `${door.sector}/${door.doorId}`));
     });
 
@@ -3626,7 +3804,7 @@ describe('what a pointer is over, and the target', () => {
     it('is pressed after a body standing in its doorway, and then reports a point the body leaves exposed, if any', () => {
       /** A body as tall as a dreamer's. */
       const standing = (): THREE.Object3D => new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.4, 0.3).translate(0, 1.2, 0));
-      const { scene, entered } = committedSpace(spaces[0]!, { ...emptyAssets(), character: standing });
+      const { scene, entered } = committedSpace(spaces[0]!, { ...stubModelAssets(), character: standing });
       const door = entered.doors.find((candidate) => candidate.doorId === 'to-edariashop')!;
       frameOn(scene, door);
       const middle = scene._viewportPointOfDoor(door.sector, door.doorId)!;
@@ -4160,7 +4338,7 @@ describe('the ring a press on the ground drops', () => {
   /** A scene over `daisSector` on a clock the test moves, and its press rings. */
   function pressing(reducedMotion = false): { scene: WorldScene; clock: { ms: number }; markers: () => THREE.Mesh[] } {
     const clock = { ms: 0 };
-    const scene = new WorldScene(emptyAssets(), TEST_REGISTRY, 1, reducedMotion, () => clock.ms);
+    const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, 1, reducedMotion, () => clock.ms);
     const entered = world();
     scene.enterSpace(entered);
     entered.addSector(daisSector);
@@ -4312,7 +4490,7 @@ describe('shadow casting survives every path a model can reach the scene by', ()
   });
 
   it('enrolls a placement model that resolves through the heal, not only on a cold load', async () => {
-    const assets = emptyAssets();
+    const assets = stubModelAssets();
     const scene = makeScene(assets);
     scene.addSector(sector({ placements: [placement('door-1', 'door')] }));
     expect(scene._placeholderObjectCount()).toBe(1);
@@ -4360,7 +4538,7 @@ describe("the sun's snapshots follow what the static casters do", () => {
   });
 
   it('captures again once a placeholder is swapped for its model', async () => {
-    const assets = emptyAssets();
+    const assets = stubModelAssets();
     const scene = makeScene(assets);
     scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
     const renderer = recordingRenderer();
@@ -4441,7 +4619,7 @@ describe('movement poses', () => {
   /** A model with one clip per pose, so the selected pose is observable through the mixer. */
   function animatedScene(): WorldScene {
     const clips = ['Idle', 'Walking_A', 'Running_A', 'Sneaking', 'Walking_Backwards'].map((name) => new THREE.AnimationClip(name, 1, []));
-    return makeScene({ ...emptyAssets(), character: () => new THREE.Object3D(), clipsFor: () => clips });
+    return makeScene({ ...stubModelAssets(), character: () => new THREE.Object3D(), clipsFor: () => clips });
   }
 
   it('walks while the position keeps changing and idles a grace window after it stops', () => {
@@ -4520,7 +4698,7 @@ describe('blows, falls, and raises', () => {
     now?: () => number,
   ): { scene: WorldScene; actions: () => THREE.AnimationAction[]; started: () => string[]; last: () => THREE.AnimationAction } {
     const clips = names.map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, []));
-    const scene = makeScene({ ...emptyAssets(), character: () => new THREE.Object3D(), clipsFor: () => clips }, now);
+    const scene = makeScene({ ...stubModelAssets(), character: () => new THREE.Object3D(), clipsFor: () => clips }, now);
     const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
     const actions = (): THREE.AnimationAction[] => play.mock.contexts as THREE.AnimationAction[];
     return { scene, actions, started: () => actions().map((action) => action.getClip().name), last: () => actions().at(-1)! };
@@ -4905,7 +5083,7 @@ describe('elite auras', () => {
     [false, true],
     [true, false],
   ])('breathes while reduced motion is %s: %s', (reducedMotion, breathes) => {
-    const scene = new WorldScene(emptyAssets(), TEST_REGISTRY, 1, reducedMotion);
+    const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, 1, reducedMotion);
     scene.placeEntity(elite('monster:1', 'stony'));
     const opacities = [0.4, 0.8, 0.8].map((seconds) => {
       scene.tick(seconds);
@@ -4983,7 +5161,7 @@ describe('quest marks', () => {
   });
 
   it("stands over the top of a fixture's model the session marks, unturned with it, and goes with its sector", () => {
-    const scene = makeScene({ ...emptyAssets(), object: () => new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 0.1).translate(0, 1.1, 0)) });
+    const scene = makeScene({ ...stubModelAssets(), object: () => new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 0.1).translate(0, 1.1, 0)) });
     const boardSector = sector({
       placements: [placement('notice-board-1', 'box', { x: 4, z: 6, yaw: 35 })],
       fixtures: [{ id: 'fixture-1', placement: 'notice-board-1', service: 'bountyBoard' }],
@@ -5342,7 +5520,7 @@ describe('scatter', () => {
   function scatterAssets(): ModelAssets & { prototype: THREE.Object3D } {
     const prototype = tuftModel();
     return {
-      ...emptyAssets(),
+      ...stubModelAssets(),
       prototype,
       object: () => prototype.clone(),
       prototypeMeshes: () => prototypeMeshesOf(prototype),
@@ -5468,7 +5646,7 @@ describe('scatter', () => {
   });
 
   /** A program compiled on its first draw stalls the frame it draws in. */
-  it("compiles the programs the ground, what grows on it, a prop, a drop and a trophy lying on it, and a tap's ring draw in the prewarm, and keeps them past a door", async () => {
+  it("compiles the programs what grows on the ground, a prop, a drop and a trophy lying on it, and a tap's ring draw in the prewarm, a ground's as its sector arrives, and keeps them past a door", async () => {
     // Each kind drawn with a material of its own type, so each is a program of its own.
     const model = (material: THREE.Material): THREE.Object3D => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), material));
     const grass = model(new THREE.MeshLambertMaterial());
@@ -5496,6 +5674,8 @@ describe('scatter', () => {
     scene.showLoot({ lootId: 'cap', x: 12, z: 12, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'common' } });
     scene.showLoot({ lootId: 'wisp', x: 14, z: 12, contents: { kind: 'trophy', monsterKind: 'ghost' } });
     scene.showPressMarker({ x: 5, z: 5 });
+    // Each ground's program compiles as its sector arrives, and its field draws once that is done.
+    await Promise.resolve();
     for (let frame = 0; frame < 3; frame += 1) scene.tick(0.016);
     expect(scatterGroups(scene)).toHaveLength(2);
     expect(uncompiled(scene.scene)).toEqual([]);
@@ -5549,7 +5729,7 @@ describe('scatter', () => {
     prototype.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2), new THREE.MeshStandardMaterial()));
     prototype.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(0, 0.3, 0), new THREE.MeshStandardMaterial()));
     const scene = makeScene({
-      ...emptyAssets(),
+      ...stubModelAssets(),
       object: () => prototype.clone(),
       prototypeMeshes: () => prototypeMeshesOf(prototype),
       character: () => footed(0),
@@ -5700,6 +5880,23 @@ describe('scatter', () => {
     scene.addSector(doorAt(0.3));
     scene.tick(0.016);
     expect(instancesNear(westGroup(), { x: 19.7, z: 10 }, 0.3)).toBe(0);
+  });
+
+  it("keeps off a placement of a neighbor held undrawn beside it as off a drawn one's, and grows nothing for the one held", () => {
+    const east = outdoorSector('East', { x: 20, z: 0 }, { placements: [placement('box-1', 'box', { x: 0.2, z: 5 })] });
+    const asked = (hold: boolean): ScatterInputs[] => {
+      const held = heldJobs(scatterSector);
+      const scene = makeScene(scatterAssets(), undefined, undefined, { scatter: held.run });
+      if (hold) scene.holdBeside(east);
+      else scene.addSector(east);
+      scene.addSector(outdoorSector('West', { x: 0, z: 0 }));
+      for (let frame = 0; frame < 3; frame += 1) scene.tick(0.016);
+      return held.jobs.map((job) => job.inputs);
+    };
+
+    const drawn = asked(false).find((inputs) => inputs.sector.name === 'West');
+    expect(asked(true)).toEqual([drawn]);
+    expect(drawn?.neighbors).toEqual([east]);
   });
 
   it('grows on a sector drawn before its models were cached once they are', async () => {
@@ -5944,7 +6141,7 @@ describe('GPU resource disposal', () => {
     const material = new THREE.MeshBasicMaterial();
     const geometryDispose = vi.spyOn(geometry, 'dispose');
     const materialDispose = vi.spyOn(material, 'dispose');
-    const scene = makeScene({ ...emptyAssets(), object: () => new THREE.Mesh(geometry, material) });
+    const scene = makeScene({ ...stubModelAssets(), object: () => new THREE.Mesh(geometry, material) });
     scene.addSector(sector({ placements: [placement('box-1', 'box')] }));
     expect(scene._placeholderObjectCount()).toBe(0);
 
@@ -5964,7 +6161,7 @@ describe('GPU resource disposal', () => {
   it('disposes a cloned skeleton when its entity leaves', () => {
     const { root, skeleton } = skinnedModel();
     const skeletonDispose = vi.spyOn(skeleton, 'dispose');
-    const scene = makeScene({ ...emptyAssets(), character: () => root });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root });
     scene.placeEntity(player());
 
     scene.removeEntity('self');
@@ -5975,7 +6172,7 @@ describe('GPU resource disposal', () => {
   it('disposes a cloned skeleton when the splash takes the space down', () => {
     const { root, skeleton } = skinnedModel();
     const skeletonDispose = vi.spyOn(skeleton, 'dispose');
-    const scene = makeScene({ ...emptyAssets(), character: () => root });
+    const scene = makeScene({ ...stubModelAssets(), character: () => root });
     scene.placeEntity(player());
 
     scene.showSplash();
@@ -5989,7 +6186,7 @@ describe('GPU resource disposal', () => {
     const skeletonDispose = vi.spyOn(skeleton, 'dispose');
     let handedOut = false;
     const scene = makeScene({
-      ...emptyAssets(),
+      ...stubModelAssets(),
       character: () => {
         if (handedOut) return undefined;
         handedOut = true;
@@ -6020,7 +6217,7 @@ describe('a nightmare fading out', () => {
     let wallMs = 0;
     const scene = new WorldScene(
       {
-        ...emptyAssets(),
+        ...stubModelAssets(),
         character: () => {
           const model = cloneSkinned(prototype);
           models.push(model);
@@ -6150,7 +6347,7 @@ describe('a nightmare fading out', () => {
 
 describe('speech bubbles leave as they are replaced and expire', () => {
   function sceneWithEntity(now?: () => number): WorldScene {
-    const scene = makeScene(emptyAssets(), now);
+    const scene = makeScene(stubModelAssets(), now);
     scene.placeEntity(player());
     return scene;
   }
@@ -6275,7 +6472,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
 
   /** The player at (10, 10), and a peer `x` meters along. */
   function sceneWithPeer(x: number, aspect = 1, now?: () => number): WorldScene {
-    const scene = new WorldScene(emptyAssets(), TEST_REGISTRY, aspect, false, now);
+    const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, aspect, false, now);
     scene.placeEntity(player());
     scene.placeEntity(player({ id: 'peer', kind: 'peer', position: { x, z: 10 } }));
     return scene;
@@ -6426,7 +6623,7 @@ describe('speech bubbles hang round a head on screen and are pinned at the edge 
   describe('in a room', () => {
     /** The player in the middle of a 10 x 10 m room, zoomed by `zoom`, in a window `aspect` times as wide as it is tall. */
     function roomScene(zoom: number, aspect = 1): WorldScene {
-      const scene = new WorldScene(emptyAssets(), TEST_REGISTRY, aspect, false);
+      const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, aspect, false);
       const entered = world('Hall');
       scene.enterSpace(entered);
       const room = interiorSector('Hall');
@@ -6903,7 +7100,7 @@ describe('per-entity resources are freed when they are swapped out', () => {
   it('disposes the placeholder geometry when a model resolves after prewarm', async () => {
     let resolved = false;
     const scene = makeScene({
-      ...emptyAssets(),
+      ...stubModelAssets(),
       character: () => (resolved ? new THREE.Object3D() : undefined),
       prewarm: () => {
         resolved = true;

@@ -129,7 +129,7 @@ export interface SomnioDebugAPI {
    * or the global one, whichever ends later; 0 while none runs.
    */
   abilities(): { abilityId: AbilityId; usable: boolean; cooldownSeconds: number }[];
-  /** The effects the server last sent of the player or of their target, with the seconds each has left; none of anyone else. */
+  /** The effects the server last sent of an entity in view, the player included, with the seconds each has left. */
   effects(entityId: string): { effectId: EffectId; seconds?: number }[];
   /** The channel the server last showed the entity has under way, with the seconds it has left; `undefined` while none runs. */
   channel(entityId: string): { abilityId: AbilityId; seconds: number } | undefined;
@@ -200,7 +200,7 @@ export interface SomnioDebugAPI {
   splashShot(): string | undefined;
   /** What the last few seconds of frames cost the main thread, by part, and what they drew; `undefined` until a second frame is drawn. */
   frameStats(): FrameStatsSummary | undefined;
-  /** What the sound plays: whether the engine is live, hidden, and running, the bus levels, the last cues it scheduled, and each place voice, ambience and music, current or fading out. */
+  /** What the sound plays: whether the engine is live, hidden, and running, the bus levels, the last cues it scheduled, the fliers a wing loop sounds for, and each place voice, ambience and music, current or fading out. */
   sounds(): SoundEngineState & { places: PlaceVoiceState[] };
 }
 

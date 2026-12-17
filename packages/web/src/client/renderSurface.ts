@@ -2,6 +2,8 @@ import { clamp, raiseWorkOver } from '@somnio/core';
 import type { AbilityId, EffectId, Heading, Point, QuestMarker } from '@somnio/core';
 import type {
   AbilityPhase,
+  BossMoment,
+  BudOutcome,
   Condition,
   Emote,
   ForcedMove,
@@ -149,7 +151,7 @@ export interface WorldRenderSurface {
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void;
   /** How the player's own leap goes, which their Lunge's chop and burst follow. */
   showOwnLeap(leap: OwnLeap): void;
-  /** Every effect an entity holds, with the seconds each has left; told only of the player's own and their target's. */
+  /** Every effect an entity holds, with the seconds each has left, of every body in view. */
   showEffects(entityId: string, effects: readonly { effectId: EffectId; seconds?: number }[]): void;
   /** An emote the body plays once, a gesture; one that holds a pose is drawn by its posture instead. */
   showEmote(entityId: string, emoteId: Emote): void;
@@ -158,14 +160,19 @@ export interface WorldRenderSurface {
   /** A mend landing on an entity: a ring swells from its feet and fades. */
   showMend(targetId: string): void;
   /**
-   * A circle its caster strikes once its seconds have run: it fills as they run, and ends with its
-   * caster, driven off or gone from view.
+   * An area its caster strikes once its seconds have run: it fills over its whole warning, and ends
+   * with its caster, driven off or gone from view. A bud is flung to its point and fills until its
+   * outcome comes.
    */
   showTelegraph(telegraph: TelegraphMessage): void;
+  /** How a bud ended as it filled, by its telegraph's id: opened by a dreamer standing in it, or burst. */
+  showBudOutcome(budId: string, outcome: BudOutcome): void;
+  /** A moment of a boss's fight: its call beginning, its rousing at a phase, or a whole flight of its buds opened. */
+  showBossMoment(bossId: string, moment: BossMoment): void;
   /** A nightmare that stirred, which cries out: as it began a fight, or set off after the leader of the pack that stirred it. */
   showNotice(monsterId: string): void;
-  /** A minion arriving at the call of the boss that summoned it, which plays its call. */
-  showSummoned(minionId: string, summonerId: string): void;
+  /** A summon arriving at its boss's call: one that rises from the ground does so in grave light. */
+  showSummoned(minionId: string): void;
   /** The mark each carrier of a quest shows the player, by its carrier id, over an NPC's head or a fixture's model while it is drawn; one not named shows none. */
   showQuestMarkers(markers: ReadonlyMap<string, QuestMarker>): void;
   /** Where each fallen dreamer in the space lies, for a player who senses the fallen; a new space starts with none. */
@@ -195,10 +202,12 @@ export interface WorldRenderSurface {
   /** Whether the bubble was pinned at the screen's edge rather than hung round a head or by the door its voice comes through. */
   showSpeechBubble(request: SpeechBubbleRequest): boolean;
   removeEntity(entityId: string): void;
-  /** A minion whose boss's fight ended: it crumbles into grave light where it stands, sinking out of sight, and is then removed. */
+  /** A nightmare whose `leave` carries `crumbled`: it crumbles into grave light where it stands, sinking out of sight, and is then removed. */
   crumbleEntity(entityId: string): void;
   /** A nightmare whose `leave` carries no `crumbled`, its lie over, out of view, or gone from the space standing: it fades out where it is, and is then removed. */
   fadeEntity(entityId: string): void;
+  /** A summon whose `leave` names the boss it fed, `fedId`: both play their feed, and the summon then fades out and is removed. */
+  feedEntity(entityId: string, fedId: string): void;
   showSplash(): void;
 }
 
@@ -229,6 +238,8 @@ export const noopRenderSurface: WorldRenderSurface = {
   showRaising: () => {},
   showMend: () => {},
   showTelegraph: () => {},
+  showBudOutcome: () => {},
+  showBossMoment: () => {},
   showNotice: () => {},
   showSummoned: () => {},
   showQuestMarkers: () => {},
@@ -246,5 +257,6 @@ export const noopRenderSurface: WorldRenderSurface = {
   removeEntity: () => {},
   crumbleEntity: () => {},
   fadeEntity: () => {},
+  feedEntity: () => {},
   showSplash: () => {},
 };

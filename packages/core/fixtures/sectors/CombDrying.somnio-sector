@@ -1,0 +1,234 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-combdrying",
+        "sector": "Orchards"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "wood-warm"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "timber-room-wall-low",
+      "x": 0.64,
+      "z": 5.24
+    },
+    {
+      "id": "p1",
+      "modelId": "timber-room-wall-low",
+      "x": 1.92,
+      "z": 5.24
+    },
+    {
+      "id": "p2",
+      "modelId": "timber-room-wall-low",
+      "x": 3.2,
+      "z": 5.24
+    },
+    {
+      "id": "p3",
+      "modelId": "timber-room-wall-low",
+      "x": 4.48,
+      "z": 5.24
+    },
+    {
+      "id": "p4",
+      "modelId": "timber-room-wall-low",
+      "x": 5.76,
+      "z": 5.24
+    },
+    {
+      "id": "p5",
+      "modelId": "timber-room-wall-low",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p6",
+      "modelId": "timber-room-wall-low",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p7",
+      "modelId": "timber-room-wall",
+      "x": 0.64,
+      "z": -0.1
+    },
+    {
+      "id": "p8",
+      "modelId": "timber-room-wall",
+      "x": 1.92,
+      "z": -0.1
+    },
+    {
+      "id": "p9",
+      "modelId": "timber-room-window-wall",
+      "x": 3.2,
+      "z": -0.12
+    },
+    {
+      "id": "p10",
+      "modelId": "timber-room-wall",
+      "x": 4.48,
+      "z": -0.1
+    },
+    {
+      "id": "p11",
+      "modelId": "timber-room-wall",
+      "x": 5.76,
+      "z": -0.1
+    },
+    {
+      "id": "p12",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p13",
+      "modelId": "timber-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p14",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p15",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p16",
+      "modelId": "timber-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "p17",
+      "modelId": "timber-room-post",
+      "x": -0.14,
+      "z": 5.26
+    },
+    {
+      "id": "p18",
+      "modelId": "timber-room-post",
+      "x": 6.54,
+      "z": -0.14
+    },
+    {
+      "id": "p19",
+      "modelId": "timber-room-post-low",
+      "x": 6.54,
+      "z": 5.26
+    },
+    {
+      "id": "p20",
+      "modelId": "timber-room-post-low",
+      "x": 6.54,
+      "z": 1.28
+    },
+    {
+      "id": "p21",
+      "modelId": "timber-room-post-low",
+      "x": 6.54,
+      "z": 3.84
+    },
+    {
+      "id": "exit",
+      "modelId": "timber-room-threshold",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 2.56
+    },
+    {
+      "id": "p23",
+      "modelId": "stone-hearth",
+      "x": 1.24,
+      "z": 0.535
+    },
+    {
+      "id": "p24",
+      "modelId": "honey-rack",
+      "x": 4.94,
+      "z": 0.44
+    },
+    {
+      "id": "p25",
+      "modelId": "honey-rack",
+      "x": 4.02,
+      "yaw": 180,
+      "z": 4.68
+    },
+    {
+      "id": "p26",
+      "modelId": "long-table",
+      "x": 0.967,
+      "z": 2.82
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p27",
+      "modelId": "candle",
+      "x": 0.5,
+      "z": 2.82
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p28",
+      "modelId": "bottles",
+      "x": 1.14,
+      "z": 2.77
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p29",
+      "modelId": "bottles",
+      "x": 1.45,
+      "z": 2.86
+    },
+    {
+      "id": "p30",
+      "modelId": "bench",
+      "x": 0.967,
+      "yaw": 180,
+      "z": 3.51
+    },
+    {
+      "id": "p31",
+      "modelId": "apple-bins-a",
+      "x": 5.91,
+      "z": 3.68
+    },
+    {
+      "id": "p32",
+      "modelId": "barrel",
+      "x": 5.75,
+      "z": 4.61
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 6.4
+  }
+}

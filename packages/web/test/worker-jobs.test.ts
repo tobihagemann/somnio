@@ -121,7 +121,7 @@ describe('worker jobs', () => {
     const [transfer] = FakeWorker.last!.answer();
 
     expect(fields).toEqual([rasterizeGround(inputs)]);
-    expect(transfer).toEqual(fields[0]!.weights.map((bytes) => bytes.buffer));
+    expect(transfer).toEqual([...fields[0]!.weights, fields[0]!.borders].map((bytes) => bytes.buffer));
   });
 
   it('places what grows on a sector in the scatter worker', async () => {

@@ -124,70 +124,9 @@
       "z": 9.6
     },
     {
-      "elevation": 0.2,
-      "id": "pattern-banner-1",
-      "modelId": "pattern-banner",
-      "x": 8,
-      "z": 0.068
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-1",
-      "modelId": "wall-torch",
-      "x": 8.56,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.2,
-      "id": "pattern-banner-2",
-      "modelId": "pattern-banner",
-      "x": 9.06,
-      "z": 0.068
-    },
-    {
-      "id": "barrel-1",
-      "modelId": "barrel",
-      "x": 9.82,
-      "z": 0.42
-    },
-    {
-      "id": "bench-1",
-      "modelId": "bench",
-      "x": 8.86,
-      "yaw": 270,
-      "z": 2.355
-    },
-    {
-      "id": "bench-2",
-      "modelId": "bench",
-      "x": 8.86,
-      "yaw": 270,
-      "z": 7.855
-    },
-    {
-      "id": "standing-torch-1",
-      "modelId": "standing-torch",
-      "x": 9.95,
-      "z": 3.45
-    },
-    {
-      "id": "standing-torch-2",
-      "modelId": "standing-torch",
-      "x": 9.95,
-      "z": 6.79
-    },
-    {
       "id": "door-1",
       "modelId": "timber-room-threshold",
       "x": 10.36,
-      "yaw": 90,
-      "z": 5.12
-    },
-    {
-      "elevation": 0.02,
-      "id": "door-mat-1",
-      "modelId": "door-mat",
-      "x": 9.49,
       "yaw": 90,
       "z": 5.12
     },
@@ -420,6 +359,151 @@
       "modelId": "timber-room-post-low",
       "x": 10.38,
       "z": 6.4
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 3.2,
+      "z": 0.134
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-2",
+      "modelId": "wall-torch",
+      "x": 5.76,
+      "z": 0.134
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-3",
+      "modelId": "wall-torch",
+      "x": 0.134,
+      "yaw": 90,
+      "z": 5.12
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-4",
+      "modelId": "wall-torch",
+      "x": 0.134,
+      "yaw": 90,
+      "z": 1.28
+    },
+    {
+      "elevation": 1,
+      "id": "sword-shield-display-1",
+      "modelId": "sword-shield-display",
+      "x": 0.64,
+      "z": 0.073
+    },
+    {
+      "elevation": 0.34,
+      "id": "pattern-banner-1",
+      "modelId": "pattern-banner",
+      "x": 0.068,
+      "yaw": 90,
+      "z": 8.96
+    },
+    {
+      "elevation": 0.34,
+      "id": "shield-banner-1",
+      "modelId": "shield-banner",
+      "x": 8.64,
+      "z": 0.081
+    },
+    {
+      "elevation": 0.02,
+      "id": "barrel-1",
+      "modelId": "barrel",
+      "x": 9.72,
+      "z": 0.53
+    },
+    {
+      "elevation": 0.02,
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 9.35,
+      "yaw": 270,
+      "z": 1.45
+    },
+    {
+      "elevation": 0.02,
+      "id": "bench-2",
+      "modelId": "bench",
+      "x": 9.35,
+      "yaw": 270,
+      "z": 2.55
+    },
+    {
+      "elevation": 0.02,
+      "id": "bench-3",
+      "modelId": "bench",
+      "x": 9.35,
+      "yaw": 270,
+      "z": 7.69
+    },
+    {
+      "elevation": 0.02,
+      "id": "bench-4",
+      "modelId": "bench",
+      "x": 9.35,
+      "yaw": 270,
+      "z": 8.79
+    },
+    {
+      "elevation": 0.02,
+      "id": "standing-torch-1",
+      "modelId": "standing-torch",
+      "x": 9.95,
+      "z": 3.7
+    },
+    {
+      "elevation": 0.02,
+      "id": "standing-torch-2",
+      "modelId": "standing-torch",
+      "x": 9.95,
+      "z": 6.54
+    },
+    {
+      "elevation": 0.02,
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 8.6,
+      "yaw": 180,
+      "z": 9.86
+    },
+    {
+      "id": "archery-target-1",
+      "modelId": "archery-target",
+      "x": 1.92,
+      "z": 0.42
+    },
+    {
+      "id": "archery-target-2",
+      "modelId": "archery-target",
+      "x": 4.48,
+      "yaw": 14,
+      "z": 0.45
+    },
+    {
+      "id": "barrel-stack-2",
+      "modelId": "barrel-stack",
+      "x": 4.4,
+      "z": 10
+    },
+    {
+      "id": "crate-stack-1",
+      "modelId": "crate-stack",
+      "x": 5.4,
+      "z": 9.75
+    },
+    {
+      "elevation": 0.02,
+      "id": "barrel-stack-1",
+      "modelId": "barrel-stack",
+      "x": 9.65,
+      "z": 10
     }
   ],
   "size": {

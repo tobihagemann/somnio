@@ -1,0 +1,332 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-pomariaspress",
+        "sector": "Orchards"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "wood-warm"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "timber-room-wall-low",
+      "x": 0.64,
+      "z": 6.52
+    },
+    {
+      "id": "p1",
+      "modelId": "timber-room-wall-low",
+      "x": 1.92,
+      "z": 6.52
+    },
+    {
+      "id": "p2",
+      "modelId": "timber-room-wall-low",
+      "x": 5.76,
+      "z": 6.52
+    },
+    {
+      "id": "p3",
+      "modelId": "timber-room-wall-low",
+      "x": 7.04,
+      "z": 6.52
+    },
+    {
+      "id": "p4",
+      "modelId": "timber-room-wall-low",
+      "x": 8.32,
+      "z": 6.52
+    },
+    {
+      "id": "p5",
+      "modelId": "timber-room-wall-low",
+      "x": 9.08,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p6",
+      "modelId": "timber-room-wall-low",
+      "x": 9.08,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p7",
+      "modelId": "timber-room-wall-low",
+      "x": 9.08,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p8",
+      "modelId": "timber-room-wall-low",
+      "x": 9.08,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p9",
+      "modelId": "timber-room-wall-low",
+      "x": 9.08,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "p10",
+      "modelId": "timber-room-wall",
+      "x": 0.64,
+      "z": -0.1
+    },
+    {
+      "id": "p11",
+      "modelId": "timber-room-wall",
+      "x": 1.92,
+      "z": -0.1
+    },
+    {
+      "id": "p12",
+      "modelId": "timber-room-window-wall",
+      "x": 3.2,
+      "z": -0.12
+    },
+    {
+      "id": "p13",
+      "modelId": "timber-room-wall",
+      "x": 4.48,
+      "z": -0.1
+    },
+    {
+      "id": "p14",
+      "modelId": "timber-room-wall",
+      "x": 5.76,
+      "z": -0.1
+    },
+    {
+      "id": "p15",
+      "modelId": "timber-room-window-wall",
+      "x": 7.04,
+      "z": -0.12
+    },
+    {
+      "id": "p16",
+      "modelId": "timber-room-wall",
+      "x": 8.32,
+      "z": -0.1
+    },
+    {
+      "id": "p17",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p18",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p19",
+      "modelId": "timber-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p20",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p21",
+      "modelId": "timber-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "p22",
+      "modelId": "timber-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "p23",
+      "modelId": "timber-room-post",
+      "x": -0.14,
+      "z": 6.54
+    },
+    {
+      "id": "p24",
+      "modelId": "timber-room-post",
+      "x": 9.1,
+      "z": -0.14
+    },
+    {
+      "id": "p25",
+      "modelId": "timber-room-post-low",
+      "x": 9.1,
+      "z": 6.54
+    },
+    {
+      "id": "p26",
+      "modelId": "timber-room-post-low",
+      "x": 2.56,
+      "z": 6.54
+    },
+    {
+      "id": "p27",
+      "modelId": "timber-room-post-low",
+      "x": 5.12,
+      "z": 6.54
+    },
+    {
+      "id": "exit",
+      "modelId": "timber-room-threshold",
+      "x": 3.84,
+      "z": 6.52
+    },
+    {
+      "id": "p29",
+      "modelId": "bookshelf",
+      "x": 1.06,
+      "z": 0.276
+    },
+    {
+      "id": "p30",
+      "modelId": "goods-shelf",
+      "x": 0.265,
+      "yaw": 90,
+      "z": 1.85
+    },
+    {
+      "id": "p31",
+      "modelId": "desk",
+      "x": 3.2,
+      "z": 0.535
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p32",
+      "modelId": "open-book",
+      "x": 3.095,
+      "z": 0.625
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p33",
+      "modelId": "candle",
+      "x": 3.465,
+      "z": 0.42
+    },
+    {
+      "id": "p34",
+      "modelId": "chair",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 1.23
+    },
+    {
+      "id": "p35",
+      "modelId": "apple-bins-b",
+      "x": 1.04,
+      "z": 6.03
+    },
+    {
+      "id": "p36",
+      "modelId": "apple-crate",
+      "x": 0.6,
+      "z": 5.35
+    },
+    {
+      "id": "p37",
+      "modelId": "cider-press",
+      "x": 7.57,
+      "yaw": -13,
+      "z": 5.13
+    },
+    {
+      "id": "p38",
+      "modelId": "apple-bins-a",
+      "x": 6.16,
+      "z": 6.03
+    },
+    {
+      "id": "p39",
+      "modelId": "keg",
+      "x": 4.66,
+      "z": 0.535
+    },
+    {
+      "id": "p40",
+      "modelId": "barrel",
+      "x": 5.95,
+      "z": 0.51
+    },
+    {
+      "id": "p41",
+      "modelId": "barrel",
+      "x": 8.43,
+      "z": 0.51
+    },
+    {
+      "id": "p42",
+      "modelId": "long-table",
+      "x": 6.74,
+      "z": 2.15
+    },
+    {
+      "id": "p43",
+      "modelId": "bench",
+      "x": 6.74,
+      "yaw": 180,
+      "z": 2.83
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p44",
+      "modelId": "bottles",
+      "x": 6.14,
+      "z": 2.18
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p45",
+      "modelId": "bottles",
+      "x": 6.43,
+      "z": 2.08
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p46",
+      "modelId": "mug",
+      "x": 6.92,
+      "z": 2.26
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p47",
+      "modelId": "lantern",
+      "x": 7.35,
+      "z": 2.15
+    }
+  ],
+  "size": {
+    "depth": 6.4,
+    "width": 8.96
+  }
+}

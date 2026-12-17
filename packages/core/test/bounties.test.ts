@@ -19,8 +19,9 @@ import {
   storedBounty,
 } from '../src/bounties.ts';
 import type { Bounty, BountyLand } from '../src/bounties.ts';
+import { coreCatalog, lookupIn } from '../src/catalog.ts';
 import { NO_LUCIDITY } from '../src/lucidity.ts';
-import { MONSTER_KIND_IDS, bossMoves } from '../src/monsterKinds.ts';
+import { MONSTER_KIND_IDS, bossMoves, isSummonedKindId, monsterKind } from '../src/monsterKinds.ts';
 import {
   NO_QUESTS,
   advancedQuests,
@@ -46,7 +47,7 @@ import type * as Lands from '../src/lands.ts';
 import { NOBODY } from './support/questReader.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 
-/** Two lands of the year with keepers of their own, which the committed land table does not hold yet. */
+/** Two lands of the year with keepers of their own, standing in for the committed land table's keepers. */
 const KEEPERS: Record<string, string> = { Barrow: 'npc:Barrow/keeper', Fen: 'npc:Fen/keeper' };
 
 vi.mock('../src/lands.ts', async (importOriginal) => ({
@@ -97,6 +98,27 @@ describe('the lands', () => {
           { kind: 'wolf', alive: 4 },
         ],
       },
+      {
+        name: 'BeeFields',
+        kinds: [
+          { kind: 'bloom-mantis', alive: 4 },
+          { kind: 'field-bee', alive: 14 },
+        ],
+      },
+      {
+        name: 'BlossomMeadow',
+        kinds: [
+          { kind: 'meadow-hare', alive: 5 },
+          { kind: 'petal-wisp', alive: 9 },
+        ],
+      },
+      {
+        name: 'BlossomWood',
+        kinds: [
+          { kind: 'blossom-stag', alive: 1, rare: true },
+          { kind: 'nettle-sprite', alive: 9 },
+        ],
+      },
       { name: 'EdariaArena', kinds: [{ kind: 'ghost', alive: 3 }] },
       {
         name: 'Graveyard',
@@ -112,6 +134,21 @@ describe('the lands', () => {
           { kind: 'skeleton-warrior', alive: 2 },
         ],
       },
+      {
+        name: 'Hive',
+        kinds: [
+          { kind: 'hive-guard', alive: 11 },
+          { kind: 'wax-golem', alive: 3 },
+        ],
+      },
+      { name: 'HiveCombs', kinds: [{ kind: 'comb-drone', alive: 12 }] },
+      {
+        name: 'Jungle',
+        kinds: [
+          { kind: 'plume-warden', alive: 8 },
+          { kind: 'strangler-vine', alive: 3 },
+        ],
+      },
       { name: 'NorthMeadow', kinds: [{ kind: 'ghost', alive: 3 }] },
       {
         name: 'NorthWood',
@@ -120,7 +157,30 @@ describe('the lands', () => {
           { kind: 'wolf', alive: 4 },
         ],
       },
+      { name: 'Orchards', kinds: [{ kind: 'orchard-crow', alive: 6 }] },
+      {
+        name: 'OvergrownRuin',
+        kinds: [
+          { kind: 'bud-shaman', alive: 3 },
+          { kind: 'thorn-warden', alive: 8 },
+        ],
+      },
       { name: 'SouthMeadow', kinds: [{ kind: 'ghost', alive: 3 }] },
+      {
+        name: 'ThawRivers',
+        kinds: [
+          { kind: 'melt-newt', alive: 9 },
+          { kind: 'mud-toad', alive: 3 },
+        ],
+      },
+      {
+        name: 'TrollVillage',
+        kinds: [
+          { kind: 'moss-troll', alive: 3 },
+          { kind: 'troll-raider', alive: 8 },
+        ],
+      },
+      { name: 'VersHeart', kinds: [{ kind: 'bloom-thrall', alive: 6 }] },
       { name: 'WestMeadow', kinds: [{ kind: 'ghost', alive: 3 }] },
     ]);
   });
@@ -135,8 +195,37 @@ describe('the lands', () => {
     ).toEqual([]);
   });
 
-  it('name every kind but a boss, each with a trophy to gather', () => {
-    expect(MONSTER_KIND_IDS.filter(isBountyKindId)).toEqual(MONSTER_KIND_IDS.filter((kind) => bossMoves(kind) === undefined));
+  it("count a rare's spawn, one slower to come back than its kind, only for a kind no other spawn keeps, and ask for one of it", () => {
+    const spawn = { id: 'spawn-1', x: 0, z: 0, width: 4, depth: 4, maxAlive: 3, eliteChance: 0 };
+    const lands = bountyLands([
+      {
+        name: 'Ford',
+        monsterSpawns: [
+          { ...spawn, kind: 'mud-toad' },
+          { ...spawn, id: 'ford-rare', kind: 'mud-toad', maxAlive: 1, respawnSeconds: 600 },
+          { ...spawn, id: 'stag', kind: 'blossom-stag', maxAlive: 1, respawnSeconds: 750 },
+          { ...spawn, id: 'quick', kind: 'melt-newt', respawnSeconds: 5 },
+          { ...spawn, id: 'as-its-kind', kind: 'wolf', maxAlive: 2, respawnSeconds: monsterKind('wolf').respawnSeconds },
+        ],
+      },
+    ]);
+    expect(lands).toEqual([
+      {
+        name: 'Ford',
+        kinds: [
+          { kind: 'blossom-stag', alive: 1, rare: true },
+          { kind: 'melt-newt', alive: 3 },
+          { kind: 'mud-toad', alive: 3 },
+          { kind: 'wolf', alive: 2 },
+        ],
+      },
+    ]);
+    const asked = (kind: string) => DAYS.map((day) => dayBounties(day, lands)[0]!).find((bounty) => bounty.monsterKind === kind)!.count;
+    expect([asked('blossom-stag'), asked('melt-newt'), asked('mud-toad')]).toEqual([1, 3, 3]);
+  });
+
+  it('name every kind but a boss and a kind only a boss brings into its fight, each with a trophy to gather', () => {
+    expect(MONSTER_KIND_IDS.filter(isBountyKindId)).toEqual(MONSTER_KIND_IDS.filter((kind) => bossMoves(kind) === undefined && !isSummonedKindId(kind)));
     expect(Object.keys(BOUNTY_KINDS)).toEqual(MONSTER_KIND_IDS.filter(isBountyKindId));
   });
 });
@@ -220,16 +309,16 @@ describe('the bounties of a day', () => {
     expect([0, 1, 3, 6].map((count) => dayBounties(DAY, many.slice(0, count)).length)).toEqual([0, 1, 3, 6]);
   });
 
-  it("ask twice what the land keeps alive of the kind, at most ten, pay the kind's bounty for each, and about one in four an item at the land's highest tier", () => {
+  it("ask what the land keeps alive of the kind, at most ten, pay the kind's bounty for each, and about one in four an item at the land's highest tier", () => {
     const land: BountyLand = {
       name: 'Barrow',
       kinds: [
         { kind: 'ghost', alive: 2 },
-        { kind: 'skeleton-warrior', alive: 9 },
+        { kind: 'skeleton-warrior', alive: 12 },
       ],
     };
     const asked = days.map((day) => dayBounties(day, [land])[0]!);
-    expect(asked.find((bounty) => bounty.monsterKind === 'ghost')).toMatchObject({ count: 4, reward: { coins: 48 } });
+    expect(asked.find((bounty) => bounty.monsterKind === 'ghost')).toMatchObject({ count: 2, reward: { coins: 24 } });
     expect(asked.find((bounty) => bounty.monsterKind === 'skeleton-warrior')).toMatchObject({ count: 10, reward: { coins: 300 } });
     expect(new Set(asked.map(({ objective }) => objective))).toEqual(new Set(['driveOff', 'collect']));
     expect(new Set(asked.map(({ reward }) => reward.gear))).toEqual(new Set([undefined, 3]));
@@ -249,6 +338,16 @@ describe('a bounty', () => {
     expect(bountyQuest(GRAVEYARD).objectives).toEqual([
       { kind: 'collect', count: 4, monsterKind: 'skeleton-warrior', labelKey: 'Gather %@ Cracked Skulls from Skeleton Warriors.' },
     ]);
+  });
+
+  it('asks for one in the singular, in English and in German', () => {
+    const one = [bountyQuest({ ...ARENA, count: 1 }), bountyQuest({ ...GRAVEYARD, count: 1 })].map(({ objectives }) => objectives[0]!.labelKey);
+    expect(one).toEqual(['Drive off a Ghost there.', 'Gather a Cracked Skull from Skeleton Warriors.']);
+    expect(one.map((key) => lookupIn(coreCatalog, 'de', key, ['1']))).toEqual([
+      'Vertreibe dort ein Gespenst.',
+      'Sammle einen gesprungenen Schädel von Skelettkriegern.',
+    ]);
+    expect(bountyQuest({ ...ARENA, count: 2 }).objectives[0]!.labelKey).toBe('Drive off %@ Ghosts there.');
   });
 
   it('pays its coins, and an uncommon item only when it pays one', () => {

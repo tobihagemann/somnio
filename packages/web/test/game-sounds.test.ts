@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bundledSoundRegistry } from '@somnio/core';
 import type { CueId } from '@somnio/core';
+import type { FlightVoices } from '@/audio/flightVoices';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import type { CombatSound } from '@/scene/combatEffects';
@@ -17,18 +18,28 @@ const SUBJECTS: Record<string, SoundSubject> = {
   ghost: { kind: 'monster', monsterKind: 'ghost', mainHand: undefined, offHand: undefined },
   necromancer: { kind: 'monster', monsterKind: 'necromancer', mainHand: undefined, offHand: undefined },
   minion: { kind: 'monster', monsterKind: 'skeleton-minion', mainHand: undefined, offHand: undefined },
+  warden: { kind: 'monster', monsterKind: 'thorn-warden', mainHand: undefined, offHand: undefined },
+  guard: { kind: 'monster', monsterKind: 'hive-guard', mainHand: undefined, offHand: undefined },
+  bee: { kind: 'monster', monsterKind: 'field-bee', mainHand: undefined, offHand: undefined },
 };
 
-/** The bindings over a recording engine, and the cues each event plays. */
+/** The bindings over a recording engine, the cuts each voice was given, what the fliers' wings were told, and the cues each event plays. */
 function bound() {
   const played: [CueId, SoundRequest][] = [];
   const voices: VoiceHandle[] = [];
+  const cuts: [CueId, number][] = [];
+  const wings: unknown[][] = [];
   const left = { spaces: 0 };
+  const flights = {
+    sight: (...args: unknown[]) => wings.push(['sight', ...args]),
+    dive: (...args: unknown[]) => wings.push(['dive', ...args]),
+    fall: (...args: unknown[]) => wings.push(['fall', ...args]),
+  };
   const sounds = new GameSounds(
     {
       play: (cueId, request = {}) => {
         played.push([cueId, request]);
-        const voice: VoiceHandle = { status: 'scheduled', stop: () => {}, cutIn: () => {} };
+        const voice: VoiceHandle = { status: 'scheduled', stop: () => {}, cutIn: (seconds) => cuts.push([cueId, seconds]) };
         voices.push(voice);
         return voice;
       },
@@ -36,6 +47,7 @@ function bound() {
       silenceSpace: () => {
         left.spaces += 1;
       },
+      flights: flights as unknown as FlightVoices,
     },
     bundledSoundRegistry(),
     (entityId) => SUBJECTS[entityId],
@@ -45,7 +57,7 @@ function bound() {
     sounds.sound(event);
     return played.map(([cueId]) => cueId);
   };
-  return { sounds, played, voices, cues, left };
+  return { sounds, played, voices, cuts, wings, cues, left };
 }
 
 const landing = (
@@ -87,7 +99,7 @@ describe('the sounds of combat', () => {
   it('lets the death cry answer the blow that fells a nightmare, with no hurt', () => {
     const { cues } = bound();
     expect(cues(landing('swordsman', 'wolf', 'hit', { fells: true }))).toEqual(['hit-blade-flesh']);
-    expect(cues({ kind: 'fall', entityId: 'wolf', landsIn: 0.2, fromStart: true })).toEqual(['creature-wolf-death']);
+    expect(cues({ kind: 'fall', entityId: 'wolf', landsIn: 0.2, fromStart: true, fallSeconds: 1 })).toEqual(['creature-wolf-death']);
   });
 
   it("hurts a dreamer by the nightmare's kind of blow, through a Ward it breaks too, and a Ward that holds only absorbs", () => {
@@ -112,7 +124,7 @@ describe('the sounds of combat', () => {
 
   it("brings a dreamer's body down, and crumbles a minion with its death cry", () => {
     const { cues } = bound();
-    expect(cues({ kind: 'fall', entityId: 'clubber', landsIn: 0.66 })).toEqual(['body-fall']);
+    expect(cues({ kind: 'fall', entityId: 'clubber', landsIn: 0.66, fallSeconds: 1 })).toEqual(['body-fall']);
     expect(cues({ kind: 'crumble', entityId: 'minion', landsIn: 0, fromStart: true })).toEqual(['creature-skeleton-minion-death']);
   });
 
@@ -138,7 +150,7 @@ describe('the sounds of combat', () => {
     [{ kind: 'telegraph', entityId: 'necromancer', telegraph: 'wail', landsIn: 0, fromStart: true }, 'boss-necromancer-wail-cast'],
     [{ kind: 'strike', entityId: 'necromancer', telegraph: 'wail', landsIn: 0 }, 'boss-necromancer-wail'],
     [{ kind: 'notice', entityId: 'ghost', landsIn: 0, fromStart: true }, 'creature-ghost-aggro'],
-    [{ kind: 'call', entityId: 'necromancer', landsIn: 0.72 }, 'boss-necromancer-call'],
+    [{ kind: 'boon', entityId: 'clubber', effectId: 'royal-jelly', landsIn: 0, fromStart: true }, 'boss-hive-queen-jelly'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'grass', landsIn: 0, fromStart: true }, 'footstep-grass'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'stone', landsIn: 0, fromStart: true }, 'footstep-stone'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'wood', landsIn: 0, fromStart: true }, 'footstep-wood'],
@@ -158,6 +170,49 @@ describe('the sounds of combat', () => {
     sounds.sound({ kind: 'mend', entityId: 'clubber', landsIn: 0, fromStart: true });
     expect(played).toEqual([['ability-mend-tick', { landsIn: 0, fromStart: true, subject: 'clubber' }]]);
     expect(sounds.sound(landing('wolf', 'clubber', 'brace'))).toBeUndefined();
+  });
+
+  it("plays a nightmare's fall as its kind's falls say, each cue landing at its fraction of the fall clip and cut at its own, and a body with no fall clip cuts nothing", () => {
+    const { sounds, played, cuts } = bound();
+    sounds.sound({ kind: 'fall', entityId: 'warden', landsIn: 0.1, fromStart: true, fallSeconds: 0.8 });
+    expect(played).toEqual([
+      ['drop-thorn-spear', { landsIn: expect.closeTo(0.1 + 0.3158 * 0.8, 9) as number, subject: 'warden' }],
+      ['creature-thorn-warden-death', { landsIn: expect.closeTo(0.1 + 0.5789 * 0.8, 9) as number, subject: 'warden' }],
+    ]);
+    played.length = 0;
+    sounds.sound({ kind: 'fall', entityId: 'guard', landsIn: 0, fromStart: true, fallSeconds: 1.25 });
+    expect(played).toEqual([
+      ['creature-hive-guard-death', { landsIn: expect.closeTo(0.2184 * 1.25, 9) as number, subject: 'guard' }],
+      ['wing-hive-guard-death', { landsIn: 0, gainDb: -16, subject: 'guard' }],
+    ]);
+    expect(cuts).toEqual([['wing-hive-guard-death', expect.closeTo(0.2667 * 1.25, 9) as number]]);
+    sounds.sound({ kind: 'fall', entityId: 'guard', landsIn: 0, fromStart: true, fallSeconds: 0 });
+    expect(cuts).toHaveLength(1);
+  });
+
+  it("casts a boss's call from its summon clip's start until the call lands", () => {
+    const { sounds, played, cuts } = bound();
+    sounds.sound({ kind: 'call', entityId: 'necromancer', landsIn: 0.72 });
+    expect(played).toEqual([
+      ['boss-necromancer-call-cast', { landsIn: 0, fromStart: true, subject: 'necromancer' }],
+      ['boss-necromancer-call', { landsIn: 0.72, subject: 'necromancer' }],
+    ]);
+    expect(cuts).toEqual([['boss-necromancer-call-cast', 0.72]]);
+  });
+
+  it("tells the fliers' wings of the nightmares standing, a nightmare's attack and its fall, and nothing of a dreamer's", () => {
+    const { sounds, wings } = bound();
+    const standing = [{ entityId: 'bee', monsterKind: 'field-bee' as const }];
+    sounds.standing(standing);
+    sounds.sound({ kind: 'swing', entityId: 'bee', landsIn: 0.37 });
+    sounds.sound({ kind: 'fall', entityId: 'bee', landsIn: 0.2, fromStart: true, fallSeconds: 1.25 });
+    sounds.sound({ kind: 'swing', entityId: 'swordsman', landsIn: 0.2 });
+    sounds.sound({ kind: 'fall', entityId: 'clubber', landsIn: 0.66, fallSeconds: 1 });
+    expect(wings).toEqual([
+      ['sight', standing],
+      ['dive', 'bee', 0.37],
+      ['fall', 'bee', 0.2, 1.25],
+    ]);
   });
 
   it('silences the space the scene leaves through the engine', () => {

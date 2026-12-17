@@ -123,12 +123,12 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   `EdariaInn` without a spawn, a quest a quest needs that does not exist, and anything a quest in
   `packages/core/data/quests.json` names that is not loaded. That covers a
   carrier, such as `npc:Graveyard/memor` or the board's fixture `fixture:EdariaSquare/fixture-1`,
-  and a sector, such as `NorthWood`, which the Healers' trial names, or `WestMeadow`,
-  `AutumnWood`, or `NorthMeadow`. Renaming such an NPC, fixture, or sector breaks the quests that
-  name it. It is also a resize of `WestMeadow`, `AutumnWood`, or `NorthMeadow` that leaves outside
-  it the hidden place the Mystics' trial puts there (sector-relative at `(6.72, 24.88)`,
-  `(9.04, 8)`, and `(6.88, 16.72)`). Tacita's dialog in `EdariaMysticTower` hints
-  at each place, so moving one means rewording its hint.
+  and a sector, such as `BeeFields`, which the Healers' trial names, or `BlossomMeadow` or
+  `BlossomWood`. Renaming such an NPC, fixture, or sector breaks the quests that name it. It is
+  also a resize of `BlossomMeadow`, `BeeFields`, or `BlossomWood` that leaves outside it the
+  hidden place the Mystics' trial puts there (sector-relative at `(17, 39.5)`, `(37.5, 37.5)`,
+  and `(35.5, 18)`). Tacita's dialog in `EdariaMysticTower` hints at each place, so moving one
+  means rewording its hint.
 - Doors, NPCs, and monster spawns carry a text label (`<door id> -> <sector>/<door>`, the
   NPC's name, `<kind> x<maxAlive>`). The labels are DOM elements (`.editor-label`,
   `.editor-label--issue` in red), so `agent-browser snapshot` sees them.
@@ -148,10 +148,14 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   to 06:00 world time. Set it on the outer door of a pair only, so no dreamer is shut in. No
   committed door may carry it, so every master is reachable at any hour: `sector-goldens.test.ts`
   fails on one that does. Use it in a scratch sector directory.
-- A monster spawn's inspector carries `Elite chance` under `Max alive`: the chance, clamped to
-  0 to 1 and rounded to hundredths, that a monster it spawns is an elite. At 0 the key is left
-  out of the file. A spawn of the Necromancer's kind spawns a boss whatever it says. The spawn's
-  label shows only `<kind> x<maxAlive>`, not the chance.
+- A monster spawn's inspector carries `Respawn seconds` and then `Elite chance` under
+  `Max alive`. `Respawn seconds` is the spawn's own respawn time, rounded to whole seconds;
+  emptied, the key is left out of the file and the spawn takes its kind's. `Elite chance` is the
+  chance, clamped to 0 to 1 and rounded to hundredths, that a monster it spawns is an elite. At
+  0 the key is left out of the file. A spawn of a kind in `BOSS_MOVES` (the Necromancer, the
+  Hive Queen, Ver) spawns a boss whatever it says. Its `Kind` picker leaves out the kinds only
+  a boss brings into its fight (`SUMMONED_KINDS`: the Nurse Bee, the Thornling). The spawn's label
+  shows only `<kind> x<maxAlive>`, not the chance.
 - Placement tools place on tap; only the Select tool picks. The placement tool stamps the
   model of the placement selected last (the registry's first model until then); change it in
   the placed record's inspector.

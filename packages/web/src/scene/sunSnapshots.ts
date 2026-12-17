@@ -207,6 +207,7 @@ export class SunSnapshots {
   constructor() {
     this.suns.forEach((sun, index) => {
       sun.shadow.map = shadowTarget(true);
+      sun.shadow.needsUpdate = true;
       sun.shadow.camera.layers.set(MOVING_SHADOW_LAYER);
       sun.shadow.camera.layers.enable(MERGE_LAYERS[index]!);
     });
@@ -312,11 +313,15 @@ export class SunSnapshots {
     return this.falls;
   }
 
-  /** A restored context has lost every snapshot's depth, so each one due is captured again whole before the next frame shows it. */
+  /**
+   * A restored context has lost every snapshot's depth, so each one due is captured again whole before
+   * the next frame shows it. It has lost each sun's map too, so each is drawn again, a dark one's as well.
+   */
   private watchRestore(canvas: HTMLCanvasElement): void {
     if (canvas === this.canvas) return;
     this.canvas = canvas;
     canvas.addEventListener('webglcontextrestored', () => {
+      for (const sun of this.suns) sun.shadow.needsUpdate = true;
       this.held = [undefined, undefined];
       this.markDirty(true);
     });
@@ -369,16 +374,22 @@ export class SunSnapshots {
    * stay the snapshot's. Each sun lights the scene from `shading`, and the two share the light by the
    * fade. While one sun's snapshot ranks above the other's (`standing`), it carries the whole light. The
    * box's center is no part of that rank, since a snapshot taken round another center shows the same
-   * shadows wherever the view reaches.
+   * shadows wherever the view reaches. While both are wanted from one direction, as at night and in a
+   * room, the two suns would light alike, so the first carries the whole light. A sun left dark draws
+   * no shadow map, which saves a frame its moving casters and its merge caster, once its map has been
+   * drawn: three binds a sun's map to the lit materials' shadow sampler, dark or not, and a map never
+   * drawn has no texture behind it, so each sun's is drawn once as it is made and once after a restored
+   * context (`needsUpdate`).
    */
   private aimSuns(): void {
     const first = this.standing(0);
     const second = this.standing(1);
     let share = this.fade;
     if (second > first) share = 1;
-    else if (first > second) share = 0;
+    else if (first > second || this.wanted[0].direction.equals(this.wanted[1].direction)) share = 0;
     this.suns[0].intensity = this.intensity * (1 - share);
     this.suns[1].intensity = this.intensity * share;
+    for (const sun of this.suns) sun.shadow.autoUpdate = sun.intensity > 0;
     for (const index of [0, 1] as const) {
       const key = this.held[index];
       const merge = this.merges[index]!;

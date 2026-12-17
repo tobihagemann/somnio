@@ -489,7 +489,7 @@ describe('Radiance', () => {
   });
 });
 
-describe("the Healers' Set", () => {
+describe("the Votive Flame, the Healers' set at tier 3", () => {
   /** A Healer at `ALICE_AT` with the Moonstone in hand and the pieces given, targeting a dreamer at `BOB_AT` at 50 health. */
   function setHealer(worn: ItemInstance[]) {
     const field = arena({}, { ghost: false });

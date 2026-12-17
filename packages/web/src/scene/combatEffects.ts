@@ -2,9 +2,11 @@
  * Combat's feedback in the world: the arcs of swings and Cleave, what a landed blow does to the
  * bodies it names, the word over a body a blow missed, the light of a mend and of a raise, the
  * Mystic's shells, bolts, bindings, and mist, the marks of the abilities, a boss's telegraphed
- * areas, and its minions arriving and crumbling. All of it is the client's own: it reads the
- * `blow`, `ability`, `effects`, `mend`, `raising`, `telegraph`, and `notice` frames, the `summonedBy` of an
- * `entity` frame, and the `crumbled` of a `leave`, and changes nothing that is sent.
+ * areas, its buds, its moments, its slump while spent, and its fight states on the bodies that hold
+ * them, and its summons arriving and crumbling. All of it is the client's own: it reads the `blow`,
+ * `ability`, `effects`, `mend`, `raising`, `telegraph`, `budOutcome`, `bossMoment`, and `notice`
+ * frames, the `summonedBy` of an `entity` frame, and the `crumbled` and `fedId` of a `leave`, and
+ * changes nothing that is sent.
  *
  * The arcs, rings, sparks, trails, motes, bolts, cracks, domes, and miss words come from pools that
  * stop growing at their size and are reused oldest first. What lasts as long as the server says (a
@@ -33,7 +35,8 @@ import {
   pointAhead,
 } from '@somnio/core';
 import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading, Point, TelegraphArea } from '@somnio/core';
-import type { Condition, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
+import { TELEGRAPH_KINDS } from '@somnio/protocol';
+import type { BudOutcome, Condition, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import { abilityBody } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
@@ -41,6 +44,8 @@ import { raiseShownAt } from '@/client/renderSurface';
 import type { AbilityShown, OwnLeap, RaiseOutcome, RaiseProgress } from '@/client/renderSurface';
 import { FALL_LANDS, easeOutCubic as easeOut } from './animation';
 import type { OneShot } from './animation';
+import { AURA_PULSE_SECONDS } from './eliteAuras';
+import { lightMaterial, whiteTexture } from './lightMaterials';
 import { directionAt, offsetDirection } from './cameraRig';
 import { CHALLENGE_MARK, MISS_WORD, footPlate, overlayMaterial, overlayTexture, renderOutlinedText } from './overlayArt';
 import type { FootPlate, OverlayTexture } from './overlayArt';
@@ -50,7 +55,9 @@ import { BAKED_OUTFIT } from './wardrobe';
  * When the weapon lands, or the gesture peaks, as a share of each clip: measured off the clips' hand
  * bones, where the blade crosses the front, the chop comes down, the fist and the casting hand reach
  * furthest, the arms come up, the circling hands sink lowest, the long cast's hand pushes out at its
- * end, and the throwing hand lets go, coming forward fastest. A clip left out lands at once.
+ * end, and the throwing hand lets go, coming forward fastest. A boss's move and its call land at their
+ * release frames, and a summon's feed as its mandibles meet the boss's, at frame 11 of its 24. A clip
+ * left out lands at once.
  */
 export const STRIKE_AT: Readonly<Record<string, number>> = {
   Melee_1H_Attack_Slice_Horizontal: 0.2,
@@ -62,7 +69,20 @@ export const STRIKE_AT: Readonly<Record<string, number>> = {
   Ranged_Magic_Shoot: 0.35,
   Ranged_Magic_Spellcasting: 0.5,
   Ranged_Magic_Spellcasting_Long: 0.63,
+  Ranged_Magic_Summon: 0.72,
   Throw: 0.53,
+  Call: 48 / 72,
+  Sting: 40 / 60,
+  WingGust: 96 / 120,
+  Choke: 96 / 120,
+  Bloom: 84 / 108,
+  Fling: 42 / 66,
+  Feed: 11 / 24,
+};
+
+/** Where a model's own clip lands apart from `STRIKE_AT`'s share, by its character model: the Werewolf's paw lands at frame 4 of its 32-frame slice. */
+const MODEL_STRIKE_AT: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  werewolf: { Melee_1H_Attack_Slice_Horizontal: 4 / 32 },
 };
 
 /** A body as the effects read it: the entity's render state. */
@@ -80,6 +100,8 @@ export interface EffectBody {
   headHeight: number;
   /** How a dreamer's body stands; a blow on one held in a pose plays no flinch. */
   posture?: Posture | undefined;
+  /** The model it is drawn as, which picks where its own clips land (`strikeDelay`). */
+  characterModelId?: string;
 }
 
 /** The word over a body a blow missed: one mesh whose material the effects fade. */
@@ -111,10 +133,28 @@ export type CombatSound = { entityId: string; landsIn: number; fromStart?: true 
   | { kind: 'strike'; telegraph: TelegraphKind }
   | { kind: 'notice' }
   | { kind: 'call' }
+  | { kind: 'rouse' }
+  | { kind: 'spent' }
+  | { kind: 'fullBloom' }
+  | { kind: 'feed' }
+  /** A boon a boss's fight gives the dreamer at `entityId`, as a broken summon's Royal Jelly. */
+  | { kind: 'boon'; effectId: EffectId }
+  /** A bud of the boss `bossId` swelling toward its fill, opening, or bursting, heard from the bud's point, `entityId` its telegraph's id. */
+  | { kind: 'bud'; bossId: string; moment: BudMoment }
   | { kind: 'crumble' }
-  | { kind: 'fall' }
+  /** `fallSeconds` long, the fall clip's length, 0 for a body without one. */
+  | { kind: 'fall'; fallSeconds: number }
   | { kind: 'footstep'; surface: FootstepSurface }
 );
+
+/** What sounds of a bud: its swell toward its fill, and how it ended. */
+type BudMoment = 'swell' | BudOutcome;
+
+/** A bud's model with its clips, which the effects animate on their own mixer. */
+export interface BudModel {
+  model: THREE.Object3D;
+  clips: readonly THREE.AnimationClip[];
+}
 
 /** What the effects ask of the scene. */
 export interface CombatEffectsHost {
@@ -137,6 +177,12 @@ export interface CombatEffectsHost {
   paceLunge(entityId: string, strikesIn: number | undefined): void;
   /** Ends the one-shot the body plays, so its looping pose fades back in. */
   endOneShot(entityId: string): void;
+  /** How far into the clip a one-shot would play on the body it lands (`strikeDelay`), or `undefined` for a body without its clip. */
+  oneShotStrike?(entityId: string, oneShot: OneShot): number | undefined;
+  /** The one-shot the body plays, or `undefined` while it plays its looping pose. */
+  oneShotOf?(entityId: string): OneShot | undefined;
+  /** A new model of a bud, scaled as a body is, or `undefined` while it is not loaded. */
+  budModel?(): BudModel | undefined;
   /** What the `word` over a body missed or a nightmare that evaded says, in the player's language. */
   missWordText(word: MissWordKind): string;
   /** How many times its size in meters the overlay art is drawn, which the miss word follows. */
@@ -147,12 +193,15 @@ export interface CombatEffectsHost {
   sound?(event: CombatSound): VoiceHandle | undefined;
   /** Whether a sound asked for now could start. */
   audible?(): boolean;
+  /** The height of the ground drawn at a point, which a mark laid there lies over. */
+  groundHeight(point: Point): number;
 }
 
 /**
  * The pools' sizes. Past its size a pool hands out its oldest mesh again, but the marks', streams',
- * beams', raise rings', shells', runes', tethers', and telegraphs' pools only a free one, since what
- * they draw lasts as long as the server says.
+ * beams', raise rings', shells', runes', tethers', telegraphs', buds', and the boss looks' pools
+ * (`jellyMotes`, `glows`, `sprigs`) only a free one, since what they draw lasts as long as the server
+ * says.
  */
 export const EFFECT_POOL_SIZES = {
   swingArcs: 4,
@@ -173,7 +222,11 @@ export const EFFECT_POOL_SIZES = {
   runes: 4,
   tethers: 4,
   domes: 2,
-  telegraphs: 2,
+  telegraphs: 6,
+  buds: 6,
+  jellyMotes: 4,
+  glows: 2,
+  sprigs: 2,
 } as const;
 
 /** The name of the group every effect hangs on. */
@@ -361,18 +414,73 @@ const VEIL_PULSE_SECONDS = 1.2;
 
 /** The red a telegraph's area and its flare are drawn in. */
 export const TELEGRAPH_COLOR = 0xff4d5e;
+/** A bud's circle, harmless, pink until a dreamer stands in it and green while one does. */
+const BUD_COLOR = 0xf788b2;
+const TENDED_BUD_COLOR = 0x66ff9a;
 /** The rim's width, in meters, whatever the area's size. */
 const TELEGRAPH_RIM_METERS = 0.07;
 const TELEGRAPH_FLARE_SECONDS = 0.35;
+/** How long a flung bud flies from its boss's hand to its point, and how high it is thrown from. */
+const BUD_FLIGHT_SECONDS = 0.75;
+const BUD_THROW_HEIGHT = 1.45;
+/** How long a bud's `Idle` grows toward its fill, and its swell sounds before it, where its model has no `Idle` to say. */
+const BUD_SWELL_SECONDS = 8;
+/** How long a bud that opened holds its flower, and how far into `Burst` its bark cracks, which lands on the fill. */
+const BUD_BLOOM_HOLD_SECONDS = 4;
+const BUD_BURST_CRACK_SECONDS = 11 / 24;
+/** How long a bud whose outcome never came waits past its fill before it goes. */
+const BUD_OUTCOME_WAIT_SECONDS = 1.5;
+/** A slump starts a frame after the strike that left its boss spent, so the strike's own pose lands first. */
+const SLUMP_DELAY_SECONDS = 1 / 24;
+/** How long a slump's way down and its way up take, `SpentEnter`'s and `SpentRecover`'s 12 frames. */
+const SLUMP_EASE_SECONDS = 0.5;
+/** How far into its way down a slumping boss's wings have stilled, fading out with it. */
+const SLUMP_WINGS_FOLD_SECONDS = 0.3;
+/** A slump's own sound is passed over where a whole flight of buds opened this recently, whose sound it is. */
+const FULL_BLOOM_WINDOW_SECONDS = 0.25;
+/**
+ * How far short of its kind's whole seconds an effect may arrive and still be one just laid, rather
+ * than one under way told of to a viewer coming into view, which neither sounds nor slumps from the
+ * start.
+ */
+const FRESH_EFFECT_SLACK_SECONDS = 0.3;
+/** A boss's own one-shots, its moves, its call, and its slump, which a flinch, a feed, a waking, or a rousing never cuts. */
+const MOVE_ONE_SHOTS: ReadonlySet<OneShot> = new Set<OneShot>([...TELEGRAPH_KINDS, 'summon', 'spentEnter', 'spentHold', 'spentRecover']);
+/** Royal Jelly: a golden sheen breathing once a second, as Renewal's light pulses, its outline, and six motes of honey light rising round the body. */
+const JELLY = { tint: 0xffac20, edge: 0xffdf73, mote: 0xffdf77, motes: 6, moteSize: 0.125, pulseSeconds: 1 } as const;
+/** Gorged: an amber glow on the Queen's abdomen, breathing at the elites' auras' pace, and a sheen and outline, each growing with the stacks. */
+const GORGED = { tint: 0xff6d08, edge: 0xffaf26, glow: 0xff790e, bone: 'Abdomen2' } as const;
+/** Overgrown: a dark green sheen with light leaf edges, and thorn-and-leaf sprigs on Ver's collar, forearms, hands, chest, and head. */
+const OVERGROWN = { tint: 0x063e27, edge: 0x92c948 } as const;
+/**
+ * Royal Jelly's motes: how far out past the body's radius they swirl, and from what share of the
+ * body's height they rise over what share more, from its shins to past the top of its head, as the
+ * listening page's rose round a dreamer of its height.
+ */
+const JELLY_MOTE_REACH = 0.02;
+const JELLY_MOTE_FROM = 0.17;
+const JELLY_MOTE_RISE = 1.25;
+/** Hungry: one pale flicker, the body-flash's, as the health goes. */
+const HUNGRY = { tint: 0xe7e1c4, seconds: 0.38 } as const;
+/** A body look fades in over its first 0.2 s and out over its last 0.3 s. */
+const BODY_LOOK_IN_SECONDS = 0.2;
+const BODY_LOOK_OUT_SECONDS = 0.3;
+/**
+ * Where a sprig of Overgrown grows from each side of Ver: the bone, by its name less the side's
+ * letter, how far out to the side and up it stands in meters, how far it leans out, and its size.
+ */
+const SPRIG_ANCHORS = [
+  { bone: 'Collar', sided: true, reach: 0.36, height: 0.12, lean: 0.98, scale: 1.28 },
+  { bone: 'Forearm', sided: true, reach: 0.18, height: 0, lean: 1.53, scale: 1.02 },
+  { bone: 'Hand', sided: true, reach: 0.08, height: 0.07, lean: 0.47, scale: 0.83 },
+  { bone: 'Chest', sided: false, reach: 0.34, height: -0.08, lean: 1.91, scale: 1.04 },
+  { bone: 'Head', sided: false, reach: 0.41, height: 0.32, lean: 0.68, scale: 1.04 },
+] as const;
 /** The grave light a minion arrives in. */
 export const SUMMON_COLOR = 0x9fe8b8;
 const SUMMON_SECONDS = 0.55;
-/** How long a minion takes to crumble as its boss's fight ends, which the scene sinks its body over. */
+/** How long a nightmare takes to crumble, which the scene sinks its body over. */
 export const CRUMBLE_SECONDS = 0.9;
-/** The share of the boss's summon clip at which its call peaks, as its minions rise. */
-const SUMMON_AT = 0.72;
-/** Minions arriving from one boss within this are one call. */
-const CALL_WINDOW_MS = 200;
 /** How soon before a renewal's pulse its sound is booked. */
 const PULSE_BOOKING_SECONDS = 0.3;
 /** How long a raise's cast that could not start waits before it is tried again. */
@@ -596,6 +704,12 @@ const startWard = (timed: Timed): Ward => ({
   replaces: undefined,
 });
 const startBinding = (timed: Timed): Binding => ({ ...timed, runes: undefined, tethers: undefined });
+const startBodyLook = (timed: Timed): BodyLook => ({ ...timed, extra: undefined });
+
+/** Whether an effect the server holds was just laid, its seconds about its kind's whole, rather than told of under way to a viewer coming into view. */
+function freshlyLaid(effectId: EffectId, held: { seconds?: number } | undefined): boolean {
+  return held?.seconds !== undefined && held.seconds >= effectSeconds(effectId, 1) - FRESH_EFFECT_SLACK_SECONDS;
+}
 
 /**
  * A channel's look: a beam from its user to whom it lands on, unless that is the user, light
@@ -611,9 +725,10 @@ interface ChannelLook {
 
 /**
  * A telegraph's area where it was telegraphed, laid along `heading`, filling from `startsAtMs` to
- * `untilMs`, when it strikes. Those are wall time, not the effects' clock, which runs slower than the
- * server's below ten frames a second, so the area fills by the server's deadline whatever the frame
- * rate.
+ * `untilMs`, when it strikes, its whole warning however late it was told of. Those are wall time, not
+ * the effects' clock, which runs slower than the server's below ten frames a second, so the area
+ * fills by the server's deadline whatever the frame rate. A bud's fills from `fillsFromMs`, as it
+ * lands, and ends as its outcome comes, with no strike.
  */
 interface TelegraphLook {
   casterId: string;
@@ -623,11 +738,88 @@ interface TelegraphLook {
   heading: Heading;
   startsAtMs: number;
   untilMs: number;
+  fillsFromMs: number;
   mesh: THREE.Mesh | undefined;
   /** The caster's cast, cut to end as the area strikes. */
   cast: VoiceHandle | undefined;
   /** Whether its strike may sound: whether a sound could start as it was last told of, until the tab hides. */
   audible: boolean;
+}
+
+/**
+ * A bud flung at its point: thrown from its boss's hand at `releaseAtMs`, landing at `landsAtMs`, and
+ * filling at `fillsAtMs`, all wall time as its area's are. Its model grows through its `Idle` toward
+ * the fill, then opens or bursts as its outcome says, and goes. The first of a flight, the one whose
+ * warning is its kind's own, swells to its fill.
+ */
+interface BudLook {
+  casterId: string;
+  x: number;
+  z: number;
+  heading: Heading;
+  releaseAtMs: number;
+  landsAtMs: number;
+  fillsAtMs: number;
+  first: boolean;
+  holder: THREE.Object3D | undefined;
+  outcome: { kind: BudOutcome; atMs: number } | undefined;
+  swelled: boolean;
+  swell: VoiceHandle | undefined;
+}
+
+/** The model a bud's holder carries, with its own mixer and the clips it plays. */
+interface BudBody {
+  model: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+  clip: (name: string) => THREE.AnimationClip | undefined;
+}
+
+/**
+ * A spent boss's slump, on the effects' clock: down from `entersAt`, held from `holdsAt`, and back up
+ * from `recoversAt`, `SLUMP_EASE_SECONDS` before the effect ends or as the next move takes over. The
+ * effect's 1.5 times the harm runs on to `until`, which a move ending the pose leaves as it was.
+ */
+interface Slump {
+  entersAt: number;
+  holdsAt: number;
+  recoversAt: number;
+  until: number;
+  stage: 'waiting' | 'entering' | 'holding' | 'recovering' | 'over';
+  /** Whether its boss's slump sounds as it starts: one just laid, not one told of under way. */
+  sounds: boolean;
+}
+
+/** A fight state drawn on its holder's body, with what it draws besides the sheen and the outline: Royal Jelly's motes, Gorged's glow, or Overgrown's sprigs. */
+interface BodyLook extends Timed {
+  extra: THREE.Object3D | undefined;
+}
+
+interface Gorged extends BodyLook {
+  /** The `gorged` stacks the body holds, by their number from 1. */
+  stacks: Set<number>;
+}
+
+interface Hunger extends Timed {
+  /** Whether it was just laid, so its flicker shows; one told of under way shows none. */
+  flickers: boolean;
+}
+
+/** The looks of one kind held on bodies, by the body's id. */
+interface HeldLooks {
+  readonly looks: ReadonlyMap<string, unknown>;
+  /** Drops the look held on `entityId`, stopping what it draws and sounds with. */
+  drop(entityId: string): void;
+}
+
+function heldLooks<T>(looks: Map<string, T>, release?: (look: T) => void): HeldLooks {
+  return {
+    looks,
+    drop: (entityId) => {
+      const look = looks.get(entityId);
+      if (look !== undefined) release?.(look);
+      looks.delete(entityId);
+    },
+  };
 }
 
 /**
@@ -648,7 +840,7 @@ export class CombatEffects {
   private readonly host: CombatEffectsHost;
   /** The screen-aligned facing every overlay quad takes, which the miss words face the camera by. */
   private readonly orientation: THREE.Quaternion;
-  private readonly reducedMotion: boolean;
+  private reducedMotion: boolean;
   /**
    * The clock every effect but a raise's ring and a telegraph's area runs on, in seconds: each
    * tick moves it on by the frame's time, as the clips are moved on, and the tick after a stall also
@@ -681,6 +873,14 @@ export class CombatEffects {
   private readonly tethers: EffectPool<THREE.Mesh>;
   private readonly domes: EffectPool<THREE.Mesh>;
   private readonly telegraphMeshes: EffectPool<THREE.Mesh>;
+  private readonly budHolders: EffectPool<THREE.Group>;
+  private readonly jellyMotes: EffectPool<THREE.Group>;
+  private readonly glows: EffectPool<THREE.Mesh>;
+  private readonly sprigSets: EffectPool<THREE.Group>;
+  /** The items of the pools above that a look wears, which no other look takes until it lets them go. */
+  private readonly worn = new Set<THREE.Object3D>();
+  /** The model each bud holder carries, put in the first time it is worn. */
+  private readonly budBodies = new WeakMap<THREE.Object3D, BudBody>();
   private readonly jolts = new Map<string, Jolt>();
   private readonly hulls = new Map<string, Hulls>();
   /**
@@ -703,8 +903,17 @@ export class CombatEffects {
   private readonly veils = new Map<string, Pulsing>();
   /** The areas telegraphed and not yet struck, by the telegraph's id. */
   private readonly telegraphs = new Map<string, TelegraphLook>();
-  /** When each boss last called its minions up, on the wall clock, so minions arriving together sound one call. */
-  private readonly calls = new Map<string, number>();
+  /** The buds flung and not yet gone, by their telegraph's id. */
+  private readonly buds = new Map<string, BudLook>();
+  private readonly slumps = new Map<string, Slump>();
+  /** When each boss's whole flight of buds last opened, on the effects' clock, whose sound stands for its slump's. */
+  private readonly fullBlooms = new Map<string, number>();
+  private readonly jellies = new Map<string, BodyLook>();
+  private readonly hungers = new Map<string, Hunger>();
+  private readonly gorged = new Map<string, Gorged>();
+  private readonly overgrowns = new Map<string, BodyLook>();
+  /** The bodies a fight state's sheen is drawn over now, whose flash goes clear once none is. */
+  private readonly tinted = new Set<string>();
   /** How each effect's look is held to what the server says of it, so an effect with no look is a choice made here. */
   private readonly effectLooks: Record<EffectId, (entityId: string, held: { seconds?: number } | undefined, stalledFor: number) => void> = {
     braced: (entityId, held, stalledFor) => this.timeLook(this.braces, entityId, held, stalledFor, startBrace),
@@ -718,8 +927,48 @@ export class CombatEffects {
     // An elite's trait shows as its aura, which every viewer sees, not only those told of its effects.
     stony: () => {},
     shielded: () => {},
+    spent: (entityId, held, stalledFor) => this.holdSpent(entityId, held, stalledFor),
+    hungry: (entityId, held, stalledFor) =>
+      this.timeLook(this.hungers, entityId, held, stalledFor, (timed) => ({ ...timed, flickers: freshlyLaid('hungry', held) })),
+    'gorged-1': (entityId, held) => this.holdGorged(entityId, 1, held),
+    'gorged-2': (entityId, held) => this.holdGorged(entityId, 2, held),
+    'gorged-3': (entityId, held) => this.holdGorged(entityId, 3, held),
+    'gorged-4': (entityId, held) => this.holdGorged(entityId, 4, held),
+    overgrown: (entityId, held, stalledFor) => this.timeLook(this.overgrowns, entityId, held, stalledFor, startBodyLook),
+    'royal-jelly': (entityId, held, stalledFor) => this.holdJelly(entityId, held, stalledFor),
   };
   private shakeAmplitude = 0;
+  /** A raise's ring and the Healers' cast, dropped as the raise ends (`raising`) and with every other look. */
+  private readonly raiseLooks = heldLooks(this.raises, (ring) => {
+    if (ring.mesh !== undefined) this.stop(ring.mesh);
+    ring.cast?.stop();
+  });
+  /** Every look held on a body by its id, each with what it draws with: `busyWith` reads them, and `forget` and `clear` drop them. */
+  private readonly bodyLooks: readonly HeldLooks[] = [
+    heldLooks(this.braces),
+    heldLooks(this.challenged, (mark) => {
+      if (mark.sprite !== undefined) this.stop(mark.sprite);
+    }),
+    heldLooks(this.lunges, (lunge) => this.stop(lunge.trail)),
+    heldLooks(this.cleaves),
+    heldLooks(this.renewals, (renewal) => renewal.booked?.voice?.stop()),
+    heldLooks(this.calms),
+    heldLooks(this.channels, (channel) => channel.cast?.stop()),
+    this.raiseLooks,
+    heldLooks(this.wards, (ward) => this.stopShells(ward)),
+    heldLooks(this.weakens),
+    heldLooks(this.binds, (binding) => {
+      for (const mesh of [binding.runes, binding.tethers]) if (mesh !== undefined) this.stop(mesh);
+    }),
+    heldLooks(this.veils),
+    heldLooks(this.slumps),
+    heldLooks(this.hungers),
+    ...[this.jellies, this.gorged, this.overgrowns].map((looks) =>
+      heldLooks<BodyLook>(looks, ({ extra }) => {
+        if (extra !== undefined) this.release(extra);
+      }),
+    ),
+  ];
 
   constructor(host: CombatEffectsHost, orientation: THREE.Quaternion, reducedMotion: boolean) {
     this.host = host;
@@ -748,6 +997,28 @@ export class CombatEffects {
     this.tethers = this.pool(tetherMesh, EFFECT_POOL_SIZES.tethers);
     this.domes = this.pool(domeMesh, EFFECT_POOL_SIZES.domes);
     this.telegraphMeshes = this.pool(telegraphMesh, EFFECT_POOL_SIZES.telegraphs);
+    this.budHolders = this.pool(() => new THREE.Group(), EFFECT_POOL_SIZES.buds);
+    this.jellyMotes = this.pool(() => moteGroup(this.orientation), EFFECT_POOL_SIZES.jellyMotes);
+    this.glows = this.pool(() => glowMesh(this.orientation, GORGED.glow), EFFECT_POOL_SIZES.glows);
+    this.sprigSets = this.pool(sprigSet, EFFECT_POOL_SIZES.sprigs);
+  }
+
+  /**
+   * Holds the effects still or lets them move from now on. The scene fixes reduced motion as it is
+   * made, so nothing in the game calls this, and only a test changes it mid-play. Each look reads it
+   * as it draws, so a rim stops beating and a mote rises no more from the next frame, and turning
+   * motion off also ends the shake, the hit-pauses, and the staggers and lifts under way, which would
+   * otherwise play on.
+   */
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+    if (!reduced) return;
+    this.shakeAmplitude = 0;
+    for (const [id, jolt] of this.jolts) {
+      Object.assign(jolt, { frozenUntil: Number.NEGATIVE_INFINITY, knock: undefined, lift: undefined });
+      const body = this.host.body(id);
+      if (body !== undefined) resetJolt(body.jolt);
+    }
   }
 
   private pool<T extends THREE.Object3D>(make: () => T, size: number): EffectPool<T> {
@@ -815,7 +1086,7 @@ export class CombatEffects {
       this.after(cleaveDelay, () => this.land(attackerId, targetId, hit, word, CLEAVE_LANDING, flinches), hits);
       return;
     }
-    const strikeIn = strikeDelay(this.host.playOneShot(attackerId, 'swing'));
+    const strikeIn = strikeDelay(this.host.playOneShot(attackerId, 'swing'), this.host.body(attackerId)?.characterModelId);
     this.emit({ kind: 'swing', entityId: attackerId, landsIn: strikeIn });
     const attacker = this.host.body(attackerId);
     const target = this.host.body(targetId);
@@ -894,7 +1165,7 @@ export class CombatEffects {
       });
       return;
     }
-    const strikeIn = strikeDelay(this.host.playOneShot(casterId, abilityId));
+    const strikeIn = strikeDelay(this.host.playOneShot(casterId, abilityId), this.host.body(casterId)?.characterModelId);
     this.emit({ kind: 'ability', entityId: casterId, abilityId, landsIn: strikeIn });
     switch (abilityId) {
       case 'cleave':
@@ -960,9 +1231,7 @@ export class CombatEffects {
   raising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void {
     const ring = this.raises.get(targetId);
     if (raise === undefined) {
-      if (ring?.mesh !== undefined) this.stop(ring.mesh);
-      ring?.cast?.stop();
-      this.raises.delete(targetId);
+      this.raiseLooks.drop(targetId);
       if (outcome === 'done' && !this.stalled(this.host.now())) this.emit({ kind: 'raised', entityId: targetId, landsIn: 0, fromStart: true });
       return;
     }
@@ -977,23 +1246,22 @@ export class CombatEffects {
 
   /**
    * An area on the ground its caster strikes once its seconds have run, its kind's shape laid where
-   * the frame puts it: faint to its rim at first, it fills as they run, its rim beating, and flares as
-   * it strikes. A circle fills from its center out, a ring from its safe middle out, and a line from
-   * its caster's end along its heading. One first told of part-way, to a dreamer who comes into view
-   * of it, shows as full as it is. It is the server's state, so it is taken while stalled too, and
-   * runs on wall time through the stall. Its caster plays the move, its push falling as the area
-   * strikes, unless the tab has stalled, and its cast sounds until the strike. The area sent again
-   * keeps that cast. It ends with its caster, driven off or gone.
+   * the frame puts it: faint to its rim at first, it fills over its whole warning, its rim beating,
+   * and flashes as it strikes. A circle fills from its center out, a ring from its safe middle out,
+   * and a line from its caster's end along its heading. One first told of part-way, to a dreamer who
+   * comes into view of it, shows as full as it is. It is the server's state, so it is taken while
+   * stalled too, and runs on wall time through the stall. Unless the tab has stalled, its caster plays
+   * the move so its release falls as the area strikes (`castMove`), and its cast sounds over the
+   * move's own warning, from after a first cast's extra second until the strike. The area sent again
+   * keeps that cast. It ends with its caster, driven off or gone. A bud is flung instead (`bud`).
    */
-  telegraph({ id, casterId, kind, x, z, heading, seconds }: TelegraphMessage): void {
+  telegraph({ id, casterId, kind, x, z, heading, seconds, totalSeconds }: TelegraphMessage): void {
     const now = this.host.now();
     const stalled = this.stalled(now);
     const untilMs = now + seconds * 1000;
-    const startsAtMs = untilMs - Math.max(seconds, TELEGRAPHS[kind].seconds) * 1000;
+    const startsAtMs = untilMs - totalSeconds * 1000;
     const held = this.telegraphs.get(id);
-    const cast = held?.cast ?? (stalled ? undefined : this.emit({ kind: 'telegraph', entityId: casterId, telegraph: kind, landsIn: 0, fromStart: true }));
-    cast?.cutIn(seconds);
-    this.telegraphs.set(id, {
+    const look: TelegraphLook = {
       casterId,
       kind,
       x,
@@ -1001,32 +1269,176 @@ export class CombatEffects {
       heading,
       startsAtMs,
       untilMs,
+      fillsFromMs: startsAtMs,
       mesh: held?.mesh,
-      cast,
+      cast: held?.cast,
       audible: this.audibleNow(),
-    });
-    if (!stalled) this.host.playOneShot(casterId, kind, seconds);
-  }
-
-  /** A nightmare stirred, as it began a fight or set off after the leader of the pack that stirred it: it cries out. */
-  notice(monsterId: string): void {
-    if (this.stalled(this.host.now())) return;
-    this.emit({ kind: 'notice', entityId: monsterId, landsIn: 0, fromStart: true });
+    };
+    this.telegraphs.set(id, look);
+    if (kind === 'bud') {
+      look.fillsFromMs = this.bud(id, look, totalSeconds, held === undefined && !stalled);
+      return;
+    }
+    look.cast ??= stalled
+      ? undefined
+      : this.emit({ kind: 'telegraph', entityId: casterId, telegraph: kind, landsIn: seconds - TELEGRAPHS[kind].seconds, fromStart: true });
+    look.cast?.cutIn(seconds);
+    if (!stalled) this.castMove(casterId, kind, seconds);
   }
 
   /**
-   * A minion arrives at its boss's call: the boss plays its call, and a ring of grave light swells
-   * from the minion's feet as motes rise round it. Under reduced motion the ring fades where it
-   * stands, and no mote rises.
+   * A bud flung at its point. The first of a flight, whose warning is its kind's own, plays its boss's
+   * fling, its cast sounding from the fling until the bud leaves the hand at the clip's release, where
+   * the fling sounds. Every bud flies from the hand at that release to its point over
+   * `BUD_FLIGHT_SECONDS`, and its area fills from its landing. Answers when it lands.
    */
-  summon(minionId: string, summonerId: string): void {
-    const now = this.host.now();
-    if (this.stalled(now)) return;
-    const call = this.host.playOneShot(summonerId, 'summon');
-    if (now - (this.calls.get(summonerId) ?? Number.NEGATIVE_INFINITY) > CALL_WINDOW_MS) {
-      this.calls.set(summonerId, now);
-      this.emit({ kind: 'call', entityId: summonerId, landsIn: SUMMON_AT * (call?.duration ?? 0) });
+  private bud(id: string, look: TelegraphLook, totalSeconds: number, fresh: boolean): number {
+    const release = this.host.oneShotStrike?.(look.casterId, 'bud') ?? 0;
+    const releaseAtMs = look.startsAtMs + release * 1000;
+    const landsAtMs = releaseAtMs + BUD_FLIGHT_SECONDS * 1000;
+    const first = Math.abs(totalSeconds - TELEGRAPHS.bud.seconds) < 1e-6;
+    const bud = this.buds.get(id);
+    if (bud !== undefined) bud.fillsAtMs = look.untilMs;
+    else {
+      const { casterId, x, z, heading, untilMs } = look;
+      this.buds.set(id, {
+        casterId,
+        x,
+        z,
+        heading,
+        releaseAtMs,
+        landsAtMs,
+        fillsAtMs: untilMs,
+        first,
+        holder: undefined,
+        outcome: undefined,
+        swelled: false,
+        swell: undefined,
+      });
     }
+    const releaseIn = (releaseAtMs - this.host.now()) / 1000;
+    if (fresh && first && releaseIn >= 0) {
+      this.host.playOneShot(look.casterId, 'bud', releaseIn);
+      this.emit({ kind: 'telegraph', entityId: look.casterId, telegraph: 'bud', landsIn: releaseIn - release, fromStart: true })?.cutIn(releaseIn);
+      this.emit({ kind: 'strike', entityId: look.casterId, telegraph: 'bud', landsIn: releaseIn });
+    }
+    return landsAtMs;
+  }
+
+  /**
+   * How a bud ended as it filled: opened by a dreamer standing in it, or burst untended. Its area ends
+   * with no strike, and its model plays `Bloom`, holding the flower `BUD_BLOOM_HOLD_SECONDS`, or
+   * `Burst` from its crack, which lands now, and goes as it ends. Each sounds now. In a stalled tab
+   * the bud goes at once.
+   */
+  budOutcome(id: string, outcome: BudOutcome): void {
+    const look = this.telegraphs.get(id);
+    if (look?.mesh !== undefined) this.stop(look.mesh);
+    this.telegraphs.delete(id);
+    const bud = this.buds.get(id);
+    if (bud === undefined) return;
+    if (this.stalled(this.host.now())) {
+      this.dropBud(id, bud);
+      return;
+    }
+    bud.outcome = { kind: outcome, atMs: this.host.now() };
+    const body = this.budBody(bud);
+    if (body !== undefined) playBudClip(body, outcome === 'opened' ? 'Bloom' : 'Burst', outcome === 'opened' ? 0 : BUD_BURST_CRACK_SECONDS);
+    this.emit({ kind: 'bud', entityId: id, bossId: bud.casterId, moment: outcome, landsIn: 0, fromStart: true });
+  }
+
+  /** Where a bud lies, which a sound at it is heard from, or `undefined` for none flung. */
+  budPoint(id: string): Point | undefined {
+    const bud = this.buds.get(id);
+    return bud === undefined ? undefined : { x: bud.x, z: bud.z };
+  }
+
+  /**
+   * Plays a boss's move, `oneShot`, so its clip's release falls `strikeIn` seconds from now: held back
+   * while the warning runs longer than the clip's wind-up, as a first cast's extra second does, or
+   * started part-way for a warning told of part-way. A slump the boss holds recovers first, the move
+   * starting as the recovery ends, part-way where that is later than its own start. A boss not yet
+   * slumping skips its slump.
+   */
+  private castMove(casterId: string, oneShot: OneShot, strikeIn: number): void {
+    const strike = this.host.oneShotStrike?.(casterId, oneShot);
+    if (strike === undefined) {
+      this.host.playOneShot(casterId, oneShot, strikeIn);
+      return;
+    }
+    let startIn = strikeIn - strike;
+    const slump = this.slumps.get(casterId);
+    if (slump?.stage === 'waiting') slump.stage = 'over';
+    else if (slump?.stage === 'entering' || slump?.stage === 'holding') {
+      const recoverIn = Math.max(0, startIn - SLUMP_EASE_SECONDS);
+      slump.recoversAt = Math.min(slump.recoversAt, this.clock + recoverIn);
+      startIn = Math.max(startIn, recoverIn + SLUMP_EASE_SECONDS);
+    }
+    const startsIn = Math.max(0, startIn);
+    this.after(startsIn, () => this.host.playOneShot(casterId, oneShot, strikeIn - startsIn));
+  }
+
+  /** Whether the body plays one of a boss's own one-shots, a move, a call, or its slump, which a flinch, a feed, a waking, or a rousing leaves be. */
+  private holdsMove(entityId: string): boolean {
+    const oneShot = this.host.oneShotOf?.(entityId);
+    return oneShot !== undefined && MOVE_ONE_SHOTS.has(oneShot);
+  }
+
+  /** Whether a spent boss slumps with its wings stilled, from a little into its way down until its way up, so a flier's wings fall silent. */
+  wingsFolded(entityId: string): boolean {
+    const slump = this.slumps.get(entityId);
+    return slump !== undefined && ((slump.stage === 'entering' && this.clock >= slump.entersAt + SLUMP_WINGS_FOLD_SECONDS) || slump.stage === 'holding');
+  }
+
+  /**
+   * A boss begins a call: it plays its call so the clip's release falls as its summons come, its cast
+   * sounding from the call's start until then, where it calls. The Necromancer's minions arrive with
+   * the call, at once.
+   */
+  call(bossId: string): void {
+    if (this.stalled(this.host.now())) return;
+    const strike = this.host.oneShotStrike?.(bossId, 'summon') ?? 0;
+    this.castMove(bossId, 'summon', strike);
+    this.emit({ kind: 'call', entityId: bossId, landsIn: strike });
+  }
+
+  /** A boss enters a phase: it cries out, and rouses unless a move or its slump holds it. */
+  rouse(bossId: string): void {
+    if (this.stalled(this.host.now())) return;
+    this.emit({ kind: 'rouse', entityId: bossId, landsIn: 0, fromStart: true });
+    if (!this.holdsMove(bossId)) this.host.playOneShot(bossId, 'rouse');
+  }
+
+  /** Every bud of a boss's flight opened: its Full Bloom sounds, in place of the slump's own sound, which the `spent` laid with it brings. */
+  fullBloom(bossId: string): void {
+    if (this.stalled(this.host.now())) return;
+    this.fullBlooms.set(bossId, this.clock);
+    this.emit({ kind: 'fullBloom', entityId: bossId, landsIn: 0, fromStart: true });
+  }
+
+  /**
+   * A summon feeds the boss: the boss plays its feed with the summon's, unless a move or its slump
+   * holds it, and the feed sounds at the boss as the mandibles meet, `landsIn` from now.
+   */
+  feed(bossId: string, landsIn: number): void {
+    if (this.stalled(this.host.now())) return;
+    if (!this.holdsMove(bossId)) this.host.playOneShot(bossId, 'feed');
+    this.emit({ kind: 'feed', entityId: bossId, landsIn });
+  }
+
+  /** A nightmare stirred, as it began a fight or set off after the leader of the pack that stirred it: it cries out, and a boss wakes. */
+  notice(monsterId: string): void {
+    if (this.stalled(this.host.now())) return;
+    this.emit({ kind: 'notice', entityId: monsterId, landsIn: 0, fromStart: true });
+    if (!this.holdsMove(monsterId)) this.host.playOneShot(monsterId, 'wake');
+  }
+
+  /**
+   * A minion rises from the ground at its boss's call: a ring of grave light swells from its feet as
+   * motes rise round it. Under reduced motion the ring fades where it stands, and no mote rises.
+   */
+  summon(minionId: string): void {
+    if (this.stalled(this.host.now())) return;
     const minion = this.host.body(minionId);
     if (minion === undefined) return;
     this.showRing(minion.node.position, {
@@ -1043,9 +1455,10 @@ export class CombatEffects {
   }
 
   /**
-   * A minion whose boss's fight ended crumbles, its arrival run backwards: a ring of grave light
-   * closes in on its feet as motes rise off it where it stood, while the scene sinks the body. Under
-   * reduced motion the ring fades where it stands, and no mote rises.
+   * A nightmare crumbles, a summon as its boss's fight ends or a night pack's as the sun comes up:
+   * a Skeleton's arrival run backwards, a ring of grave light closing in on its feet as motes rise
+   * off it where it stood, while the scene sinks the body. Under reduced motion the ring fades where
+   * it stands, and no mote rises.
    */
   crumble(minionId: string): void {
     if (this.stalled(this.host.now())) return;
@@ -1065,8 +1478,7 @@ export class CombatEffects {
   }
 
   /**
-   * Every effect an entity holds, as the server last said. It is told only of the player's own and
-   * of their target's. Each effect's look lasts as long as these say and ends when a frame leaves it
+   * Every effect an entity holds, as the server last said, of every body in view. Each effect's look lasts as long as these say and ends when a frame leaves it
    * out, except that a ward a blow spent shatters as that blow lands (`holdWard`). It is taken while
    * stalled too, since it is the server's state rather than a moment, and the next frame that
    * changes it corrects it. Its seconds count from now, past the catch-up the next tick makes for
@@ -1082,6 +1494,60 @@ export class CombatEffects {
         stalledFor,
       );
     }
+  }
+
+  /**
+   * A boss left spent slumps a frame after the strike: down into `SpentEnter`, held in `SpentHold`, and
+   * up through `SpentRecover`, ending as the effect does (`tickSlumps`). Just laid, it sounds as it
+   * slumps. One told of under way, to a viewer coming into view, is held at once, silent. One the
+   * server ends sooner recovers now.
+   */
+  private holdSpent(entityId: string, held: { seconds?: number } | undefined, stalledFor: number): void {
+    const slump = this.slumps.get(entityId);
+    if (held === undefined) {
+      if (slump === undefined) return;
+      slump.until = Math.min(slump.until, this.clock + SLUMP_EASE_SECONDS);
+      slump.recoversAt = Math.min(slump.recoversAt, this.clock);
+      return;
+    }
+    const until = this.heldUntil(held, stalledFor);
+    const fresh = freshlyLaid('spent', held);
+    if (slump !== undefined && !(fresh && until > slump.until + FRESH_EFFECT_SLACK_SECONDS)) {
+      slump.until = until;
+      slump.recoversAt = Math.min(slump.recoversAt, until - SLUMP_EASE_SECONDS);
+      return;
+    }
+    const entersAt = fresh ? this.clock + stalledFor + SLUMP_DELAY_SECONDS : this.clock - SLUMP_EASE_SECONDS;
+    this.slumps.set(entityId, {
+      entersAt,
+      holdsAt: entersAt + SLUMP_EASE_SECONDS,
+      recoversAt: until - SLUMP_EASE_SECONDS,
+      until,
+      stage: 'waiting',
+      sounds: fresh,
+    });
+  }
+
+  /** The `gorged` stacks a boss holds, each until taken off, drawn as one look growing with the highest, which ends once none is held (`tickBodyLooks`). */
+  private holdGorged(entityId: string, stack: number, held: { seconds?: number } | undefined): void {
+    const look = this.gorged.get(entityId);
+    if (held === undefined) {
+      look?.stacks.delete(stack);
+      return;
+    }
+    if (look !== undefined && this.clock < look.until) look.stacks.add(stack);
+    else this.gorged.set(entityId, { startsAt: this.clock, until: Number.POSITIVE_INFINITY, extra: look?.extra, stacks: new Set([stack]) });
+  }
+
+  /** Royal Jelly on a dreamer, whose boon sounds at them as it is laid or laid again, not as a viewer comes into view of it. */
+  private holdJelly(entityId: string, held: { seconds?: number } | undefined, stalledFor: number): void {
+    const look = this.jellies.get(entityId);
+    const renewed =
+      held !== undefined &&
+      freshlyLaid('royal-jelly', held) &&
+      (look === undefined || this.heldUntil(held, stalledFor) > look.until + FRESH_EFFECT_SLACK_SECONDS);
+    if (renewed && stalledFor === 0) this.emit({ kind: 'boon', effectId: 'royal-jelly', entityId, landsIn: 0, fromStart: true });
+    this.timeLook(this.jellies, entityId, held, stalledFor, startBodyLook);
   }
 
   /**
@@ -1187,7 +1653,9 @@ export class CombatEffects {
     const body = this.host.body(entityId);
     if (body === undefined || this.stalled(this.host.now())) return;
     this.emit(
-      body.kind === 'monster' ? { kind: 'fall', entityId, landsIn, fromStart: true } : { kind: 'fall', entityId, landsIn: landsIn + FALL_LANDS * fallSeconds },
+      body.kind === 'monster'
+        ? { kind: 'fall', entityId, landsIn, fromStart: true, fallSeconds }
+        : { kind: 'fall', entityId, landsIn: landsIn + FALL_LANDS * fallSeconds, fallSeconds },
     );
   }
 
@@ -1231,7 +1699,10 @@ export class CombatEffects {
     this.tickWeakens();
     this.tickBinds();
     this.tickVeils();
+    this.tickBodyLooks();
     this.tickTelegraphs(stalled);
+    this.tickBuds(dt, stalled);
+    this.tickSlumps();
     this.sounding = true;
     this.shakeAmplitude = this.shakeAmplitude > 0.0005 ? this.shakeAmplitude * Math.exp(-dt / SHAKE_DECAY_SECONDS) : 0;
   }
@@ -1246,61 +1717,48 @@ export class CombatEffects {
     out.addScaledVector(right, (Math.random() * 2 - 1) * this.shakeAmplitude).addScaledVector(up, (Math.random() * 2 - 1) * this.shakeAmplitude);
   }
 
+  /**
+   * Whether any effect is under way on the entity: a blow on its way to it, a stagger, a flash or a
+   * hit-pause, any look its effects or a fight state hold on it, or a telegraph or a bud it cast. It
+   * reads the blows on their way and what `forget` drops, but the hulls, which a body keeps once
+   * built, and the full blooms.
+   */
+  busyWith(entityId: string): boolean {
+    if (this.jolts.has(entityId) || this.tinted.has(entityId) || this.scheduled.some((entry) => entry.hits === entityId)) return true;
+    if (this.bodyLooks.some(({ looks }) => looks.has(entityId))) return true;
+    for (const look of this.telegraphs.values()) if (look.casterId === entityId) return true;
+    for (const bud of this.buds.values()) if (bud.casterId === entityId) return true;
+    return false;
+  }
+
   /** Drops what the effects hold of an entity that leaves. */
   forget(entityId: string): void {
     this.jolts.delete(entityId);
     this.dropHulls(entityId);
-    this.braces.delete(entityId);
-    const mark = this.challenged.get(entityId);
-    if (mark?.sprite !== undefined) this.stop(mark.sprite);
-    this.challenged.delete(entityId);
-    const lunge = this.lunges.get(entityId);
-    if (lunge !== undefined) this.stop(lunge.trail);
-    this.lunges.delete(entityId);
-    this.cleaves.delete(entityId);
-    this.renewals.get(entityId)?.booked?.voice?.stop();
-    this.renewals.delete(entityId);
-    this.calms.delete(entityId);
-    this.channels.get(entityId)?.cast?.stop();
-    this.channels.delete(entityId);
-    this.raising(entityId, undefined);
-    const ward = this.wards.get(entityId);
-    if (ward !== undefined) this.stopShells(ward);
-    this.wards.delete(entityId);
-    this.weakens.delete(entityId);
-    const binding = this.binds.get(entityId);
-    for (const mesh of [binding?.runes, binding?.tethers]) if (mesh !== undefined) this.stop(mesh);
-    this.binds.delete(entityId);
-    this.veils.delete(entityId);
+    for (const held of this.bodyLooks) held.drop(entityId);
     for (const [id, look] of this.telegraphs) {
       if (look.casterId !== entityId) continue;
       if (look.mesh !== undefined) this.stop(look.mesh);
       look.cast?.stop();
       this.telegraphs.delete(id);
     }
-    this.calls.delete(entityId);
+    for (const [id, bud] of this.buds) if (bud.casterId === entityId) this.dropBud(id, bud);
+    this.fullBlooms.delete(entityId);
+    this.tinted.delete(entityId);
   }
 
   /** Ends every effect, for a new space, and every sound a look holds. */
   clear(): void {
     this.dropInFlight();
-    for (const renewal of this.renewals.values()) renewal.booked?.voice?.stop();
-    for (const look of [...this.channels.values(), ...this.raises.values(), ...this.telegraphs.values()]) look.cast?.stop();
+    for (const look of this.telegraphs.values()) look.cast?.stop();
+    for (const bud of this.buds.values()) bud.swell?.stop();
     for (const id of [...this.hulls.keys()]) this.dropHulls(id);
     for (const object of [...this.running.keys()]) this.stop(object);
-    this.braces.clear();
-    this.challenged.clear();
-    this.cleaves.clear();
-    this.renewals.clear();
-    this.calms.clear();
-    this.channels.clear();
-    this.raises.clear();
-    this.wards.clear();
-    this.weakens.clear();
-    this.binds.clear();
-    this.veils.clear();
+    for (const held of this.bodyLooks) for (const id of [...held.looks.keys()]) held.drop(id);
     this.telegraphs.clear();
-    this.calls.clear();
+    for (const [id, bud] of this.buds) this.dropBud(id, bud);
+    this.fullBlooms.clear();
+    this.tinted.clear();
   }
 
   /**
@@ -1335,8 +1793,8 @@ export class CombatEffects {
    * still queued unrun (a blow, sweep, or wave still to land), and every arc, ring, spark, mote,
    * bolt, crack, dome, miss word, trail, lunge, stagger, flash, hit-pause, lift, and shake under
    * way. The marks, a channel's beam and stream, a raise's ring, a ward's shell, a binding's runes
-   * and tethers, and a telegraph's area stay, because they last as long as the server says, as an
-   * outline does. The clock's catch-up ends those whose time ran out while the tab was hidden. A
+   * and tethers, a telegraph's area, a bud, and a fight state's motes, glow, and sprigs stay, because
+   * they last as long as the server says, as an outline does. The clock's catch-up ends those whose time ran out while the tab was hidden. A
    * telegraph's area ends by the wall clock instead, and a raise's ring stays until a snapshot ends it. A ward
    * spent by a blow dropped here shatters now, so the catch-up ends it too. Until a tick runs again,
    * `blow`, `ability`, and `mend` start nothing, not even a clip, so the queue stays bounded while
@@ -1354,6 +1812,7 @@ export class CombatEffects {
       ...this.runes.items,
       ...this.tethers.items,
       ...this.telegraphMeshes.items,
+      ...this.worn,
     ]);
     for (const object of [...this.running.keys()]) if (!kept.has(object)) this.stop(object);
     for (const ward of this.wards.values()) {
@@ -1481,9 +1940,9 @@ export class CombatEffects {
     if (namesPlayer) this.addShake(SHIELDED_LANDING.shakeMeters);
   }
 
-  /** What lands on the body: it flinches unless told not to, flashes, and staggers by `landing`, the bodies `frozen` hold, and the camera shakes when it names the player. */
+  /** What lands on the body: it flinches unless told not to or a boss's move or slump holds it, flashes, and staggers by `landing`, the bodies `frozen` hold, and the camera shakes when it names the player. */
   private hitBody(targetId: string, heading: Heading, landing: Landing, frozen: readonly string[], namesPlayer: boolean, flinches = true): void {
-    if (flinches) this.host.playOneShot(targetId, 'flinch');
+    if (flinches && !this.holdsMove(targetId)) this.host.playOneShot(targetId, 'flinch');
     this.jolt(targetId).flash = { start: this.clock, seconds: landing.flashSeconds };
     this.knock(targetId, heading, landing.knockMeters);
     this.freeze(frozen, landing.pauseMs);
@@ -1987,19 +2446,22 @@ export class CombatEffects {
    * ends each that struck or whose caster is driven off or gone. One that struck flares, but not on
    * the tick that ends a stall, since it struck while the tab was hidden, and not under reduced
    * motion, where its rim does not beat either. Its cast stops as it ends, struck or not, and one
-   * that struck sounds.
+   * that struck sounds. A bud's area, drawn from its landing, pink, or green while a dreamer stands
+   * in it, ends with no strike: its outcome tells how it filled (`budOutcome`).
    */
   private tickTelegraphs(stalled: boolean): void {
     const now = this.host.now();
     for (const [id, look] of this.telegraphs) {
       const caster = this.host.body(look.casterId);
       const standing = caster !== undefined && caster.condition !== 'fallen';
+      const bud = look.kind === 'bud';
       if (!standing || now >= look.untilMs) {
-        if (look.mesh !== undefined) this.stop(look.mesh);
         this.telegraphs.delete(id);
         look.cast?.stop();
-        if (standing && look.audible) this.emit({ kind: 'strike', entityId: look.casterId, telegraph: look.kind, landsIn: 0 });
-        if (standing && !stalled && !this.reducedMotion) this.flare(look, TELEGRAPHS[look.kind].area, caster.node.position.y);
+        const strikes = standing && !bud;
+        if (strikes && look.audible) this.emit({ kind: 'strike', entityId: look.casterId, telegraph: look.kind, landsIn: 0 });
+        if (strikes && !stalled && !this.reducedMotion) this.flare(look, TELEGRAPHS[look.kind].area);
+        else if (look.mesh !== undefined) this.stop(look.mesh);
         continue;
       }
       if (look.mesh !== undefined && this.running.has(look.mesh)) continue;
@@ -2007,36 +2469,372 @@ export class CombatEffects {
       look.mesh = mesh;
       if (mesh === undefined) continue;
       const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
-      const center = layTelegraph(mesh, look, TELEGRAPHS[look.kind].area);
+      const lies = layTelegraph(mesh, look, TELEGRAPHS[look.kind].area, (point) => this.groundAt(point));
+      uniforms['uSweep']!.value = bud ? 1 : 0;
+      uniforms['uFlash']!.value = 0;
+      (uniforms['uColor']!.value as THREE.Color).set(TELEGRAPH_COLOR);
       this.animate(mesh, () => {
         const held = this.telegraphs.get(id);
-        const feet = held === undefined ? undefined : this.host.body(held.casterId)?.node.position;
-        if (held?.mesh !== mesh || feet === undefined) return false;
-        const shownMs = this.host.now() - held.startsAtMs;
-        const filled = clamp(shownMs / (held.untilMs - held.startsAtMs), 0, 1);
+        if (held?.mesh !== mesh || this.host.body(held.casterId) === undefined) return false;
+        const nowMs = this.host.now();
+        const shownMs = nowMs - held.fillsFromMs;
+        mesh.visible = shownMs >= 0;
+        const filled = clamp(shownMs / (held.untilMs - held.fillsFromMs), 0, 1);
         uniforms['uFill']!.value = filled;
         // The rim beats faster as the strike nears.
         uniforms['uBeat']!.value = this.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin((shownMs / 1000) * (6 + 10 * filled));
-        mesh.position.set(center.x, feet.y + GROUND_RING_LIFT, center.z);
+        if (bud) (uniforms['uColor']!.value as THREE.Color).set(this.tended(held) ? TENDED_BUD_COLOR : BUD_COLOR);
+        mesh.position.copy(lies);
         return true;
       });
     }
   }
 
+  /** Whether a dreamer drawn standing stands in the bud's circle, which would open it if it filled now. */
+  private tended(look: TelegraphLook): boolean {
+    const radius = TELEGRAPHS.bud.area.radius;
+    for (const [, body] of this.host.bodies()) {
+      if (body.kind === 'monster' || body.kind === 'npc' || body.condition === 'fallen') continue;
+      if (distance(body.node.position, look) <= radius) return true;
+    }
+    return false;
+  }
+
   /**
-   * A struck area's flare: a ring swelling from inside its rim to past it, and fading, round a circle
-   * or a ring, and round a line's far end, as wide as the line.
+   * A struck area's flare: the whole area flashes and fades over `TELEGRAPH_FLARE_SECONDS`, and round
+   * a circle or a ring a ring swells from inside its rim to past it, fading. A line has no rim to
+   * swell round, so its flash alone runs its length.
    */
-  private flare(look: TelegraphLook, area: TelegraphArea, height: number): void {
-    const at = area.shape === 'line' ? pointAhead(look, look.heading, area.length) : look;
-    const radius = area.shape === 'line' ? area.halfWidth : area.radius;
-    this.showRing(new THREE.Vector3(at.x, height, at.z), {
+  private flare(look: TelegraphLook, area: TelegraphArea): void {
+    const mesh = look.mesh;
+    if (mesh !== undefined) {
+      const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
+      uniforms['uFill']!.value = 1;
+      this.animate(mesh, (elapsed) => {
+        const k = elapsed / TELEGRAPH_FLARE_SECONDS;
+        uniforms['uFlash']!.value = Math.max(0, 1 - k);
+        return k < 1;
+      });
+    }
+    if (area.shape === 'line') return;
+    const radius = area.radius;
+    this.showRing(new THREE.Vector3(look.x, this.groundAt(look), look.z), {
       max: radius * 1.2,
       seconds: TELEGRAPH_FLARE_SECONDS,
       width: 0.12,
       color: TELEGRAPH_COLOR,
       shape: (k) => ({ radius: radius * (0.85 + 0.3 * easeOut(k)), alpha: 1 - k }),
     });
+  }
+
+  /**
+   * Moves each spent boss's slump on by the clock: down at `entersAt`, sounding where it was just laid
+   * and no whole flight of buds opened with it, held at `holdsAt`, and up at `recoversAt`. A stage
+   * reached late, as after a stall, starts as far into its clip as it is late. A boss driven off or
+   * gone ends it, and so does its time.
+   */
+  private tickSlumps(): void {
+    for (const [id, slump] of this.slumps) {
+      const body = this.host.body(id);
+      if (body === undefined || body.condition === 'fallen' || this.clock >= slump.until) {
+        this.slumps.delete(id);
+        continue;
+      }
+      const into = (at: number) => -(this.clock - at);
+      if (slump.stage === 'waiting' && this.clock >= slump.entersAt) {
+        if (slump.sounds && this.clock - (this.fullBlooms.get(id) ?? Number.NEGATIVE_INFINITY) > FULL_BLOOM_WINDOW_SECONDS) {
+          this.emit({ kind: 'spent', entityId: id, landsIn: 0, fromStart: true });
+        }
+        slump.stage = 'entering';
+        if (this.clock < slump.holdsAt) this.host.playOneShot(id, 'spentEnter', into(slump.entersAt));
+      }
+      if (slump.stage === 'entering' && this.clock >= slump.holdsAt && this.clock < slump.recoversAt) {
+        slump.stage = 'holding';
+        this.host.playOneShot(id, 'spentHold', into(slump.holdsAt));
+      }
+      if ((slump.stage === 'entering' || slump.stage === 'holding') && this.clock >= slump.recoversAt) {
+        slump.stage = 'recovering';
+        this.host.playOneShot(id, 'spentRecover', into(slump.recoversAt));
+      }
+      if (slump.stage === 'recovering' && this.clock >= slump.recoversAt + SLUMP_EASE_SECONDS) slump.stage = 'over';
+    }
+  }
+
+  /**
+   * Draws each bud flung: hidden until it leaves its boss's hand, flying to its point, then growing
+   * through its model's `Idle` so the clip ends as it fills, its swell sounding once over the last of
+   * that for the first of a flight. An outcome plays its clip on (`budOutcome`), and the bud goes once
+   * a flower has been held or a burst has run out. One whose boss is driven off or gone before its
+   * outcome, or whose outcome never comes, goes. Under reduced motion it lands at once, with no
+   * flight.
+   */
+  private tickBuds(dt: number, stalled: boolean): void {
+    const now = this.host.now();
+    for (const [id, bud] of this.buds) {
+      const caster = this.host.body(bud.casterId);
+      const outcome = bud.outcome;
+      const gone =
+        outcome === undefined
+          ? caster === undefined || caster.condition === 'fallen' || now > bud.fillsAtMs + BUD_OUTCOME_WAIT_SECONDS * 1000
+          : stalled || now - outcome.atMs > (outcome.kind === 'opened' ? BUD_BLOOM_HOLD_SECONDS : this.burstLeft(bud)) * 1000;
+      if (gone) {
+        this.dropBud(id, bud);
+        continue;
+      }
+      if (bud.first && !bud.swelled && outcome === undefined) {
+        const swellSeconds = this.budIdleSeconds(bud);
+        const fillsIn = (bud.fillsAtMs - now) / 1000;
+        if (fillsIn <= swellSeconds) {
+          bud.swelled = true;
+          if (!stalled)
+            bud.swell = this.emit({ kind: 'bud', entityId: id, bossId: bud.casterId, moment: 'swell', landsIn: fillsIn - swellSeconds, fromStart: true });
+        }
+      }
+      if (now < bud.releaseAtMs) continue;
+      bud.holder ??= this.wearBud();
+      const holder = bud.holder;
+      const body = this.budBody(bud);
+      if (holder === undefined || body === undefined) continue;
+      holder.visible = true;
+      const k = this.reducedMotion ? 1 : clamp((now - bud.releaseAtMs) / (bud.landsAtMs - bud.releaseAtMs), 0, 1);
+      const ground = this.groundAt(bud);
+      const from = caster?.node.position ?? new THREE.Vector3(bud.x, ground, bud.z);
+      holder.position.set(from.x + (bud.x - from.x) * k, from.y + (ground - from.y) * k + (1 - k) * (BUD_THROW_HEIGHT + 6 * k), from.z + (bud.z - from.z) * k);
+      holder.rotation.y = headingRadians(bud.heading);
+      if (outcome === undefined) {
+        const idle = body.clip('Idle');
+        if (idle !== undefined) {
+          const action = body.mixer.clipAction(idle);
+          action.play();
+          action.paused = true;
+          action.time = clamp(idle.duration - (bud.fillsAtMs - now) / 1000, 0, idle.duration);
+        }
+        body.mixer.update(0);
+      } else body.mixer.update(dt);
+    }
+  }
+
+  /** How long a bud's model grows through its `Idle`, which its swell sounds over. */
+  private budIdleSeconds(bud: BudLook): number {
+    return this.budBody(bud)?.clip('Idle')?.duration ?? BUD_SWELL_SECONDS;
+  }
+
+  /** How long a burst bud's clip runs on past its crack. */
+  private burstLeft(bud: BudLook): number {
+    return Math.max(0, (this.budBody(bud)?.clip('Burst')?.duration ?? BUD_BURST_CRACK_SECONDS) - BUD_BURST_CRACK_SECONDS);
+  }
+
+  private groundAt(point: Point): number {
+    return this.host.groundHeight(point);
+  }
+
+  /** The model a bud wears, or `undefined` while it wears none. */
+  private budBody(bud: BudLook): BudBody | undefined {
+    return bud.holder === undefined ? undefined : this.budBodies.get(bud.holder);
+  }
+
+  /** A free bud holder with its model put in, or `undefined` while none is free or the model is not loaded. */
+  private wearBud(): THREE.Group | undefined {
+    const holder = this.budHolders.takeFree((item) => this.worn.has(item));
+    if (holder === undefined) return undefined;
+    if (!this.budBodies.has(holder)) {
+      const loaded = this.host.budModel?.();
+      if (loaded === undefined) return undefined;
+      holder.add(loaded.model);
+      this.budBodies.set(holder, {
+        model: loaded.model,
+        mixer: new THREE.AnimationMixer(loaded.model),
+        clip: (name) => loaded.clips.find((clip) => clip.name === name),
+      });
+    }
+    this.worn.add(holder);
+    return holder;
+  }
+
+  private dropBud(id: string, bud: BudLook): void {
+    bud.swell?.stop();
+    if (bud.holder !== undefined) {
+      bud.holder.visible = false;
+      this.budBody(bud)?.mixer.stopAllAction();
+      this.worn.delete(bud.holder);
+    }
+    this.buds.delete(id);
+  }
+
+  /**
+   * Draws each boss's fight state and each boon on the body that holds it, as the listening page
+   * approved them. Over the body's own surface, through its flash hull, a sheen in the state's
+   * color, which a blow's white flash and a veil's mist each take over while they show: Hungry's one
+   * pale flicker as it is laid, else Royal Jelly's gold breathing once a second, else Gorged's amber
+   * growing with its stacks, else Overgrown's dark green. Its outline is drawn in `tickOutlines`.
+   * Beside them, Royal Jelly's motes rise round the dreamer, Gorged's glow breathes on the Queen's
+   * abdomen at the elites' auras' pace, and Overgrown's sprigs grow from Ver's bones. Each fades in and
+   * out by its seconds, and under reduced motion the motes show none and the glow and the sheen hold
+   * still.
+   */
+  private tickBodyLooks(): void {
+    const ids = new Set([...this.jellies.keys(), ...this.hungers.keys(), ...this.gorged.keys(), ...this.overgrowns.keys(), ...this.tinted]);
+    for (const id of ids) {
+      const body = this.host.body(id);
+      const stacked = this.gorged.get(id);
+      if (stacked?.stacks.size === 0) stacked.until = Math.min(stacked.until, this.clock);
+      const jelly = this.endedLook(this.jellies, id, this.jellyMotes);
+      const gorged = this.endedLook(this.gorged, id, this.glows);
+      const overgrown = this.endedLook(this.overgrowns, id, this.sprigSets);
+      let hunger = this.hungers.get(id);
+      if (hunger !== undefined && this.clock >= hunger.until) {
+        this.hungers.delete(id);
+        hunger = undefined;
+      }
+      if (body === undefined) {
+        this.tinted.delete(id);
+        continue;
+      }
+      const shown = body.condition !== 'fallen';
+      const tint = shown ? this.bodyTint(hunger, jelly, gorged, overgrown) : undefined;
+      const flashing = this.jolts.get(id)?.flash !== undefined;
+      const veiled = this.veils.has(id);
+      if (!flashing && !veiled) {
+        const hulls = tint === undefined && !this.tinted.has(id) ? undefined : this.hullsFor(id, body);
+        if (hulls !== undefined) {
+          hulls.flashMaterial.color.set(tint?.color ?? WHITE);
+          hulls.flashMaterial.opacity = tint?.opacity ?? 0;
+          for (const mesh of hulls.flash) mesh.visible = tint !== undefined;
+        }
+      }
+      if (tint === undefined) this.tinted.delete(id);
+      else this.tinted.add(id);
+      this.showJellyMotes(body, shown ? jelly : undefined);
+      this.showGorgedGlow(body, shown ? gorged : undefined);
+      this.showSprigs(body, shown ? overgrown : undefined);
+    }
+  }
+
+  /** A look of `looks` on the body while it shows, its extra taken from `pool` when free; one ended gives its extra back and is gone. */
+  private endedLook<T extends BodyLook>(looks: Map<string, T>, id: string, pool: EffectPool<THREE.Object3D>): T | undefined {
+    const look = looks.get(id);
+    if (look === undefined) return undefined;
+    if (this.clock >= look.until || this.host.body(id) === undefined) {
+      if (look.extra !== undefined) this.release(look.extra);
+      looks.delete(id);
+      return undefined;
+    }
+    look.extra ??= this.wear(pool);
+    return this.clock >= look.startsAt ? look : undefined;
+  }
+
+  private wear(pool: EffectPool<THREE.Object3D>): THREE.Object3D | undefined {
+    const item = pool.takeFree((candidate) => this.worn.has(candidate));
+    if (item !== undefined) this.worn.add(item);
+    return item;
+  }
+
+  private release(item: THREE.Object3D): void {
+    item.visible = false;
+    this.worn.delete(item);
+  }
+
+  /** The outline a boon or a boss's fight state shown draws round its body: its color, its width in meters, and its opacity. */
+  private lookOutline(shown: Timed, jelly: BodyLook | undefined, gorged: Gorged | undefined): [number, number, number] {
+    if (shown === jelly) return [JELLY.edge, 0.016 + 0.005 * this.jellyPulse(shown), 0.82];
+    if (shown === gorged) return [GORGED.edge, 0.017 + 0.009 * gorgedStacks(gorged), 0.88];
+    return [OVERGROWN.edge, 0.03, 0.82];
+  }
+
+  /** How far a body look shows: in over its first `BODY_LOOK_IN_SECONDS`, out over its last `BODY_LOOK_OUT_SECONDS`. */
+  private lookFade(look: Timed): number {
+    return clamp(Math.min((this.clock - look.startsAt) / BODY_LOOK_IN_SECONDS, (look.until - this.clock) / BODY_LOOK_OUT_SECONDS), 0, 1);
+  }
+
+  /** The sheen a body's fight states draw over it now, the first that shows of Hungry's flicker, Royal Jelly, Gorged, and Overgrown. */
+  private bodyTint(
+    hunger: Hunger | undefined,
+    jelly: BodyLook | undefined,
+    gorged: Gorged | undefined,
+    overgrown: BodyLook | undefined,
+  ): { color: number; opacity: number } | undefined {
+    const age = (look: Timed) => this.clock - look.startsAt;
+    if (hunger?.flickers === true && age(hunger) < HUNGRY.seconds) {
+      return { color: HUNGRY.tint, opacity: (this.reducedMotion ? 0.3 : 0.63) * (1 - age(hunger) / HUNGRY.seconds) ** 1.4 };
+    }
+    if (jelly !== undefined) return { color: JELLY.tint, opacity: (0.21 + 0.14 * this.jellyPulse(jelly)) * this.lookFade(jelly) };
+    if (gorged !== undefined) return { color: GORGED.tint, opacity: (0.12 + 0.065 * gorgedStacks(gorged)) * this.lookFade(gorged) };
+    if (overgrown !== undefined) return { color: OVERGROWN.tint, opacity: 0.38 * this.lookFade(overgrown) };
+    return undefined;
+  }
+
+  /** Royal Jelly's pulse, once a second from when it was laid, as Renewal's light pulses: whole at each beat, easing off before the next. Steady under reduced motion. */
+  private jellyPulse(jelly: Timed): number {
+    return this.reducedMotion ? 0.35 : (1 - ((this.clock - jelly.startsAt) % JELLY.pulseSeconds) / JELLY.pulseSeconds) ** 3;
+  }
+
+  /** Gorged's breath, the elites' auras' slow cycle; whole under reduced motion. */
+  private gorgedBreath(gorged: Timed): number {
+    return this.reducedMotion ? 1 : 0.85 + 0.15 * Math.cos(((this.clock - gorged.startsAt) * 2 * Math.PI) / AURA_PULSE_SECONDS);
+  }
+
+  /**
+   * Royal Jelly's motes, rising round the dreamer from their shins to past their head, each on
+   * its own beat of a second, swirling as they rise. None show under reduced motion.
+   */
+  private showJellyMotes(body: EffectBody, jelly: BodyLook | undefined): void {
+    const group = jelly?.extra;
+    if (group === undefined) return;
+    group.visible = !this.reducedMotion;
+    if (!group.visible) return;
+    body.jolt.getWorldPosition(group.position);
+    const fade = this.lookFade(jelly!);
+    const age = this.clock - jelly!.startsAt;
+    const radius = body.radius + JELLY_MOTE_REACH;
+    group.children.forEach((mote, index) => {
+      const k = (age + index * 0.157) % 1;
+      const angle = index * 2.4 + k * 0.42;
+      mote.position.set(Math.sin(angle) * radius, body.headHeight * (JELLY_MOTE_FROM + JELLY_MOTE_RISE * k), Math.cos(angle) * radius);
+      ((mote as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.85 * fade * Math.sin(Math.PI * k);
+    });
+  }
+
+  /** Gorged's glow on the Queen's abdomen, or her middle on a model without that bone, wider and brighter with each stack. */
+  private showGorgedGlow(body: EffectBody, gorged: Gorged | undefined): void {
+    const glow = gorged?.extra as THREE.Mesh | undefined;
+    if (glow === undefined) return;
+    glow.visible = true;
+    const abdomen = body.modelHolder.getObjectByName(GORGED.bone);
+    if (abdomen !== undefined) abdomen.getWorldPosition(glow.position);
+    else body.jolt.getWorldPosition(glow.position).setY(body.node.position.y + body.headHeight / 2);
+    const stacks = gorgedStacks(gorged!);
+    const fade = this.lookFade(gorged!);
+    const breath = this.gorgedBreath(gorged!);
+    glow.scale.setScalar((1.02 + 0.32 * stacks) * (0.92 + 0.08 * breath) * fade);
+    (glow.material as THREE.MeshBasicMaterial).opacity = (0.3 + 0.135 * stacks) * breath * fade;
+  }
+
+  /**
+   * Overgrown's sprigs, a pair from each of Ver's collars, forearms, and hands, her chest, and her
+   * head, standing out to either side as she faces and leaning out. A sprig whose bone the model
+   * lacks shows none. They grow in and wither with the look, whole under reduced motion.
+   */
+  private showSprigs(body: EffectBody, overgrown: BodyLook | undefined): void {
+    const set = overgrown?.extra;
+    if (set === undefined) return;
+    set.visible = true;
+    const fade = this.lookFade(overgrown!);
+    const facing = body.modelHolder.getWorldQuaternion(new THREE.Quaternion());
+    const offset = new THREE.Vector3();
+    let index = 0;
+    for (const side of [-1, 1]) {
+      for (const anchor of SPRIG_ANCHORS) {
+        const sprig = set.children[index++] as THREE.Mesh;
+        const bone = body.modelHolder.getObjectByName(anchor.sided ? anchor.bone + (side < 0 ? 'R' : 'L') : anchor.bone);
+        sprig.visible = bone !== undefined;
+        if (bone === undefined) continue;
+        bone.getWorldPosition(sprig.position).add(offset.set(side * anchor.reach, anchor.height, 0.025).applyQuaternion(facing));
+        sprig.quaternion.copy(facing);
+        sprig.rotateZ(-side * anchor.lean);
+        sprig.scale.setScalar(anchor.scale * (this.reducedMotion ? 1 : fade));
+        (sprig.material as THREE.MeshBasicMaterial).opacity = fade;
+      }
+    }
   }
 
   /**
@@ -2173,13 +2971,16 @@ export class CombatEffects {
   }
 
   /**
-   * A body's one outline, a brace's, a calm's, or a curse's, in that order. A brace's pops on in
-   * white, flickers a little, swells when the brace takes a blow, and fades as the brace ends. A
-   * calm's is a thin cool line that breathes slowly, and a weakened nightmare's a thinner, dimmer
-   * violet one, each steady under reduced motion and fading as its effect ends.
+   * A body's one outline, a brace's, a calm's, a curse's, or a fight state's, in that order. A brace's
+   * pops on in white, flickers a little, swells when the brace takes a blow, and fades as the brace
+   * ends. A calm's is a thin cool line that breathes slowly, and a weakened nightmare's a thinner,
+   * dimmer violet one, each steady under reduced motion and fading as its effect ends. Royal Jelly's
+   * is soft gold, swelling with its pulse, Gorged's amber, thicker with each stack, and Overgrown's
+   * leaf green, each fading in and out with its look.
    */
   private tickOutlines(): void {
-    for (const id of new Set([...this.braces.keys(), ...this.calms.keys(), ...this.weakens.keys()])) {
+    const ids = [...this.braces.keys(), ...this.calms.keys(), ...this.weakens.keys(), ...this.jellies.keys(), ...this.gorged.keys(), ...this.overgrowns.keys()];
+    for (const id of new Set(ids)) {
       const body = this.host.body(id);
       const hulls = body === undefined ? undefined : this.hullsFor(id, body);
       const brace = this.braces.get(id);
@@ -2188,9 +2989,20 @@ export class CombatEffects {
       if (brace !== undefined && this.clock >= brace.until) this.braces.delete(id);
       if (calm !== undefined && this.clock >= calm.until) this.calms.delete(id);
       const shows = (look: Timed | undefined): look is Timed => look !== undefined && this.clock >= look.startsAt && this.clock < look.until;
-      const shown = shows(brace) ? brace : shows(calm) ? calm : shows(weaken) ? weaken : undefined;
-      for (const mesh of hulls?.outline ?? []) mesh.visible = shown !== undefined;
+      const jelly = this.jellies.get(id);
+      const gorged = this.gorged.get(id);
+      const overgrown = this.overgrowns.get(id);
+      const shown = [brace, calm, weaken, jelly, gorged, overgrown].find(shows);
+      for (const mesh of hulls?.outline ?? []) mesh.visible = shown !== undefined && body?.condition !== 'fallen';
       if (shown === undefined || hulls === undefined) continue;
+      if (shown === jelly || shown === gorged || shown === overgrown) {
+        const fade = this.lookFade(shown);
+        const [edge, meters, opacity] = this.lookOutline(shown, jelly, gorged);
+        hulls.outlineMaterial.color.set(edge);
+        hulls.thickness.value = meters * hulls.unitsPerMeter * fade;
+        hulls.outlineMaterial.opacity = opacity * fade;
+        continue;
+      }
       const intro = Math.min(1, (this.clock - shown.startsAt) / 0.2);
       const outro = Math.min(1, (shown.until - this.clock) / 0.3);
       if (shown === calm) {
@@ -3050,9 +3862,31 @@ export class CombatEffects {
   }
 }
 
-/** When the clip's blow lands, in seconds from its start; at once for no clip, or one whose moment is not known. */
-export function strikeDelay(clip: THREE.AnimationClip | undefined): number {
-  return clip === undefined ? 0 : clip.duration * (STRIKE_AT[clip.name] ?? 0);
+/**
+ * When the clip's blow lands, in seconds from its start, on the model `characterModelId` names where
+ * its own clip lands apart (`MODEL_STRIKE_AT`); at once for no clip, or one whose moment is not known.
+ */
+export function strikeDelay(clip: THREE.AnimationClip | undefined, characterModelId?: string): number {
+  if (clip === undefined) return 0;
+  const own = characterModelId === undefined ? undefined : MODEL_STRIKE_AT[characterModelId]?.[clip.name];
+  return clip.duration * (own ?? STRIKE_AT[clip.name] ?? 0);
+}
+
+/** The highest of a boss's `gorged` stacks, which its look grows with. */
+function gorgedStacks(gorged: Gorged): number {
+  return Math.max(0, ...gorged.stacks);
+}
+
+/** Plays one of a bud's clips once from `from` seconds in, holding its last frame, in place of whatever it played. */
+function playBudClip(body: BudBody, name: string, from: number): void {
+  const clip = body.clip(name);
+  if (clip === undefined) return;
+  body.mixer.stopAllAction();
+  const action = body.mixer.clipAction(clip);
+  action.setLoop(THREE.LoopOnce, 1);
+  action.clampWhenFinished = true;
+  action.reset().play();
+  action.time = Math.min(from, clip.duration);
 }
 
 function headingBetween(from: EffectBody, to: EffectBody): Heading {
@@ -3921,12 +4755,14 @@ const DOME_MATERIAL = new THREE.ShaderMaterial({
 });
 
 /**
- * A telegraph's area on one quad scaled to its half-extent in meters (`uHalf`): a circle of radius
- * `uHalf.x`, a ring of it from `uInner` out, its middle left clear, or with `uLine` a rectangle
- * along the quad's x. It draws a faint fill to its edges, a firmer rim `uRim` meters wide that
- * `uBeat` brightens, and its fill, brighter, out to `uFill` of the way across it from its middle,
+ * A telegraph's area on a grid two units square, from -1 to 1, scaled to its half-extent in meters
+ * (`uHalf`), cut by the grid's own x and y whatever height each vertex is laid at: a circle of
+ * radius `uHalf.x`, a ring of it from `uInner` out, its middle left clear, or with `uLine` a
+ * rectangle along the grid's x. It draws a faint fill to its edges, a firmer rim `uRim` meters wide
+ * that `uBeat` brightens, and its fill, brighter, out to `uFill` of the way across it from its middle,
  * its inner edge, or its first end, with a line at its front, so the area says at a glance how near
- * its strike is.
+ * its strike is. With `uSweep` a circle fills round like a clock's hand from its north instead, as a
+ * bud's does, and `uFlash` brightens the whole area as it strikes.
  */
 const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
   uniforms: {
@@ -3936,11 +4772,13 @@ const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
     uHalf: { value: new THREE.Vector2(1, 1) },
     uInner: { value: 0 },
     uLine: { value: 0 },
+    uSweep: { value: 0 },
+    uFlash: { value: 0 },
     uColor: { value: new THREE.Color(TELEGRAPH_COLOR) },
   },
   vertexShader: /* glsl */ `varying vec2 vPlane; void main() { vPlane = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform float uFill, uRim, uBeat, uInner, uLine; uniform vec2 uHalf; uniform vec3 uColor; varying vec2 vPlane;
+    uniform float uFill, uRim, uBeat, uInner, uLine, uSweep, uFlash; uniform vec2 uHalf; uniform vec3 uColor; varying vec2 vPlane;
     void main() {
       vec2 p = vPlane * uHalf;
       float inside;
@@ -3955,6 +4793,10 @@ const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
         inside = uInner > 0.0 ? min(uHalf.x - away, away - uInner) : uHalf.x - away;
         span = uHalf.x - uInner;
         across = (away - uInner) / span;
+        if (uSweep > 0.5) {
+          span = max(6.2831853 * away, 0.001);
+          across = fract(atan(p.x, p.y) / 6.2831853 + 1.0);
+        }
       }
       float soft = uRim * 0.5;
       float edge = smoothstep(0.0, soft, inside);
@@ -3962,7 +4804,7 @@ const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
       float rim = 1.0 - smoothstep(uRim, uRim + soft, inside);
       float fill = 1.0 - smoothstep(uFill - soft / span, uFill, across);
       float front = uFill > 0.0 ? 1.0 - smoothstep(0.0, uRim / span, abs(across - uFill)) : 0.0;
-      float alpha = max(max(0.1, 0.24 * fill), max(rim * (0.7 + 0.3 * uBeat), 0.65 * front)) * edge;
+      float alpha = max(max(max(0.1, 0.24 * fill), max(rim * (0.7 + 0.3 * uBeat), 0.65 * front)), 0.85 * uFlash) * edge;
       gl_FragColor = vec4(uColor, alpha);
       #include <colorspace_fragment>
     }`,
@@ -3973,9 +4815,13 @@ const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
 
 /**
  * Shapes and turns a telegraph's mesh to its kind's area, laid at the look's point and along its
- * heading, and answers the middle of the area on the ground, where the mesh stands.
+ * heading, and answers the middle of the area, `GROUND_RING_LIFT` over the ground there, where the
+ * mesh stands. Its grid is cut into cells `TELEGRAPH_CELL_METERS` across at most, and every vertex
+ * lies `GROUND_RING_LIFT` over the ground under it, so an area cast from a dais onto the floor shows
+ * over both, where laid flat at its middle it would pass under the dais on one side and float over
+ * the floor on the other.
  */
-function layTelegraph(mesh: THREE.Mesh, look: TelegraphLook, area: TelegraphArea): Point {
+function layTelegraph(mesh: THREE.Mesh, look: TelegraphLook, area: TelegraphArea, groundAt: (point: Point) => number): THREE.Vector3 {
   const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
   const line = area.shape === 'line';
   const half = line ? { x: area.length / 2, y: area.halfWidth } : { x: area.radius, y: area.radius };
@@ -3983,16 +4829,164 @@ function layTelegraph(mesh: THREE.Mesh, look: TelegraphLook, area: TelegraphArea
   uniforms['uInner']!.value = area.shape === 'ring' ? area.innerRadius : 0;
   uniforms['uLine']!.value = line ? 1 : 0;
   mesh.scale.set(half.x, half.y, 1);
-  // The quad lies flat with its x along the space's x; turned by the heading less a quarter, its x runs along the heading.
+  // The grid lies flat with its x along the space's x; turned by the heading less a quarter, its x runs along the heading.
   mesh.rotation.z = line ? headingRadians(look.heading) - Math.PI / 2 : 0;
-  return line ? pointAhead(look, look.heading, half.x) : { x: look.x, z: look.z };
+  const center = line ? pointAhead(look, look.heading, half.x) : { x: look.x, z: look.z };
+  const ground = groundAt(center);
+  const lies = new THREE.Vector3(center.x, ground + GROUND_RING_LIFT, center.z);
+  mesh.position.copy(lies);
+  mesh.updateMatrix();
+  const geometry = mesh.geometry;
+  const vertices = geometry.getAttribute('position');
+  const corners = geometry.getIndex()!;
+  const columns = gridCells(2 * half.x);
+  const rows = gridCells(2 * half.y);
+  let low = 0;
+  let high = 0;
+  for (let row = 0; row <= rows; row += 1) {
+    for (let column = 0; column <= columns; column += 1) {
+      const index = row * (columns + 1) + column;
+      const x = (2 * column) / columns - 1;
+      const y = (2 * row) / rows - 1;
+      // The mesh's own z stands up from the ground once it is laid flat, so each vertex rises by the ground under it less the ground at the middle.
+      const rise = groundAt(LAID_VERTEX.set(x, y, 0).applyMatrix4(mesh.matrix)) - ground;
+      vertices.setXYZ(index, x, y, rise);
+      low = Math.min(low, rise);
+      high = Math.max(high, rise);
+      if (row === rows || column === columns) continue;
+      const cell = 6 * (row * columns + column);
+      const above = index + columns + 1;
+      corners
+        .setX(cell, index)
+        .setX(cell + 1, index + 1)
+        .setX(cell + 2, above + 1);
+      corners
+        .setX(cell + 3, index)
+        .setX(cell + 4, above + 1)
+        .setX(cell + 5, above);
+    }
+  }
+  geometry.setDrawRange(0, 6 * rows * columns);
+  vertices.needsUpdate = true;
+  corners.needsUpdate = true;
+  // Reckoned from the vertices this lay draws, not the buffer's whole length, whose rest an earlier, larger lay left behind.
+  const sphere = (geometry.boundingSphere ??= new THREE.Sphere());
+  sphere.center.set(0, 0, (low + high) / 2);
+  sphere.radius = Math.hypot(Math.SQRT2, (high - low) / 2);
+  return lies;
 }
 
+/**
+ * How far apart a telegraph's vertices lie at most, so the edge of a raised surface under an area
+ * shows within a step of where it stands, and a lay samples the ground about as often as its area is
+ * large: a bud's 3 m across 13 by 13 times, Bloom's 16 m 65 by 65.
+ */
+const TELEGRAPH_CELL_METERS = 0.25;
+
+/** The cells a side of a telegraph's grid `meters` long is cut into. */
+function gridCells(meters: number): number {
+  return Math.max(1, Math.ceil(meters / TELEGRAPH_CELL_METERS));
+}
+
+/** The most cells a side of any telegraph's grid is cut into, which each mesh's buffers are sized for. */
+const TELEGRAPH_MAX_CELLS = Math.max(
+  ...Object.values(TELEGRAPHS).map(({ area }) => (area.shape === 'line' ? gridCells(Math.max(area.length, 2 * area.halfWidth)) : gridCells(2 * area.radius))),
+);
+const LAID_VERTEX = new THREE.Vector3();
+
 function telegraphMesh(): THREE.Mesh {
-  const mesh = new THREE.Mesh(RING_QUAD, TELEGRAPH_MATERIAL.clone());
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * (TELEGRAPH_MAX_CELLS + 1) ** 2), 3));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(6 * TELEGRAPH_MAX_CELLS ** 2), 1));
+  const mesh = new THREE.Mesh(geometry, TELEGRAPH_MATERIAL.clone());
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = 3;
   return mesh;
+}
+
+/** A soft round light, brightest at its middle, which Royal Jelly's motes and Gorged's glow are drawn with. */
+const SOFT_LIGHT = whiteTexture(64, 64, (u, v) => Math.max(0, 1 - (Math.hypot(u - 0.5, v - 0.5) * 2) ** 2) ** 2.4);
+const LIGHT_QUAD = new THREE.PlaneGeometry(1, 1);
+
+/** A quad of soft additive light facing the camera, a meter across at scale 1. */
+function glowMesh(orientation: THREE.Quaternion, color: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(LIGHT_QUAD, lightMaterial(SOFT_LIGHT, color, 0));
+  mesh.quaternion.copy(orientation);
+  mesh.renderOrder = 4;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** Royal Jelly's motes round one dreamer, each a small glow of its own material, placed from the group's origin at the dreamer's feet. */
+function moteGroup(orientation: THREE.Quaternion): THREE.Group {
+  const group = new THREE.Group();
+  for (let index = 0; index < JELLY.motes; index += 1) {
+    const mote = glowMesh(orientation, JELLY.mote);
+    mote.scale.setScalar(JELLY.moteSize);
+    group.add(mote);
+  }
+  return group;
+}
+
+/**
+ * One faceted, hooked thorn with a pair of folded leaves, its local +y pointing out from the body,
+ * each face flat in its own color, as the listening page drew Overgrown's sprigs.
+ */
+const SPRIG_GEOMETRY = (() => {
+  const points: number[] = [];
+  const colors: number[] = [];
+  const face = (a: readonly number[], b: readonly number[], c: readonly number[], tint: number) => {
+    points.push(...a, ...b, ...c);
+    const rgb = new THREE.Color(tint).toArray();
+    colors.push(...rgb, ...rgb, ...rgb);
+  };
+  const base = [
+    [-0.07, 0, 0],
+    [0.05, 0, 0.07],
+    [0.07, 0, -0.06],
+  ] as const;
+  const bend = [
+    [-0.075, 0.23, 0.01],
+    [0.01, 0.22, 0.04],
+    [0.01, 0.22, -0.04],
+  ] as const;
+  const tip = [0.058, 0.44, 0.016];
+  for (let index = 0; index < 3; index += 1) {
+    const next = (index + 1) % 3;
+    const stem = [0x426031, 0x152d20, 0x273b19][index]!;
+    face(base[index]!, bend[index]!, base[next]!, stem);
+    face(base[next]!, bend[index]!, bend[next]!, stem);
+    face(bend[index]!, bend[next]!, tip, [0xf3cb71, 0xbf6544, 0x763a29][index]!);
+  }
+  for (const side of [-1, 1]) {
+    const foot = [0, 0.055, 0];
+    const ridge = [side * 0.11, 0.16, 0.08];
+    const leafTip = [side * 0.24, side < 0 ? 0.27 : 0.19, 0.035];
+    for (const half of [-1, 1]) {
+      const lip = [side * 0.13, 0.14 + half * 0.077, -0.03];
+      face(foot, ridge, lip, half < 0 ? 0x103825 : 0x387f38);
+      face(ridge, leafTip, lip, half < 0 ? 0x235f2d : 0x9aca4d);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
+})();
+
+const SPRIG_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false });
+
+/** Overgrown's sprigs on one body, two for each of `SPRIG_ANCHORS`, sharing one geometry and one clone of its material. */
+function sprigSet(): THREE.Group {
+  const group = new THREE.Group();
+  const material = SPRIG_MATERIAL.clone();
+  for (let index = 0; index < 2 * SPRIG_ANCHORS.length; index += 1) {
+    const sprig = new THREE.Mesh(SPRIG_GEOMETRY, material);
+    sprig.renderOrder = 4;
+    sprig.frustumCulled = false;
+    group.add(sprig);
+  }
+  return group;
 }
 
 function domeMesh(): THREE.Mesh {

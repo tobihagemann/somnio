@@ -17,6 +17,7 @@ import type { Condition, Gait, Outfit, SpeechKind } from '@somnio/protocol';
 import type { RaiseProgress } from '@/client/renderSurface';
 import { currentLocale, t } from '@/i18n';
 import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
+import type { ViewSweep } from '@/scene/worldScene';
 
 /**
  * The splash reel: a fixed sequence of short shots of the committed world, staged in the browser
@@ -613,13 +614,7 @@ export function pathPoint(actor: StagedActor, seconds: number): Point {
 
 /** How long an actor takes to walk its whole path. */
 export function pathSeconds(actor: StagedActor): number {
-  let length = 0;
-  let from = actor.start;
-  for (const to of actor.path) {
-    length += distance(from, to);
-    from = to;
-  }
-  return actor.metersPerSecond === 0 ? 0 : length / actor.metersPerSecond;
+  return pathTurns(actor).at(-1) ?? 0;
 }
 
 /** Eases in and out, so a push-in or a pan starts and settles gently. */
@@ -661,12 +656,52 @@ export function shotFraming(shot: StagedShot, seconds: number, viewport: Viewpor
   return { focus: shotFocus(subjectPoint(shot, camera.subject, seconds), camera.side, camera.drop, scale, viewport), scale };
 }
 
+/**
+ * The ground a shot's camera sweeps, as `WorldScene.framesSector` reads it. Between the moments its
+ * subject turns a corner of its path or stops, the subject moves in a straight line, so the focus moves
+ * along the leg between the framings at those moments. It strays off that leg only by as much as its
+ * offset beside the card changes with the scale over the leg, since its scale eases rather than moving
+ * evenly. A pan's focus moves along its one leg exactly.
+ */
+export function shotSweep(shot: StagedShot, viewport: Viewport): ViewSweep {
+  const camera = shot.camera;
+  const turns = camera.kind === 'subject' && typeof camera.subject === 'string' ? pathTurns(subjectActor(shot, camera.subject)) : [];
+  const moments = [0, ...turns.filter((seconds) => seconds > 0 && seconds < shot.seconds), shot.seconds];
+  const framings = moments.map((seconds) => shotFraming(shot, seconds, viewport));
+  // How far the focus stands from the subject a meter of scale.
+  const offset = camera.kind === 'subject' ? distance(shotFocus({ x: 0, z: 0 }, camera.side, camera.drop, 1, viewport), { x: 0, z: 0 }) : 0;
+  return {
+    legs: framings.slice(1).map((to, index) => {
+      const from = framings[index]!;
+      return { from: from.focus, to: to.focus, stray: Math.abs(to.scale - from.scale) * offset };
+    }),
+    scale: Math.max(...framings.map((framing) => framing.scale)),
+    aspect: viewport.width / viewport.height,
+    worldSeconds: { from: shotWorldSeconds(shot, 0), to: shotWorldSeconds(shot, shot.seconds) },
+  };
+}
+
+/** The seconds into its shot at which an actor reaches each point of its path. */
+function pathTurns(actor: StagedActor): number[] {
+  if (actor.metersPerSecond === 0) return [];
+  let length = 0;
+  let from = actor.start;
+  return actor.path.map((to) => {
+    length += distance(from, to);
+    from = to;
+    return length / actor.metersPerSecond;
+  });
+}
+
 /** Where a shot's subject stands `seconds` in: its actor's place on its path, or the fixed point it names. */
 function subjectPoint(shot: StagedShot, subject: string | Point, seconds: number): Point {
-  if (typeof subject !== 'string') return subject;
-  const actor = shot.actors.find((candidate) => candidate.id === subject);
-  if (actor === undefined) throw new Error(`splash shot ${shot.id}: no subject ${subject}`);
-  return pathPoint(actor, seconds);
+  return typeof subject === 'string' ? pathPoint(subjectActor(shot, subject), seconds) : subject;
+}
+
+function subjectActor(shot: StagedShot, id: string): StagedActor {
+  const actor = shot.actors.find((candidate) => candidate.id === id);
+  if (actor === undefined) throw new Error(`splash shot ${shot.id}: no subject ${id}`);
+  return actor;
 }
 
 /** The world seconds lighting a shot `seconds` in. */

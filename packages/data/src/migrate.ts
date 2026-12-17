@@ -10,6 +10,7 @@ import { down as dropNPCDialogStatesDown, up as dropNPCDialogStatesUp } from './
 import { down as wardrobeSlotsDown, up as wardrobeSlotsUp } from './migrations/0006_wardrobe_slots.ts';
 import { down as itemLinesDown, up as itemLinesUp } from './migrations/0007_item_lines.ts';
 import { down as dropWorldClockDown, up as dropWorldClockUp } from './migrations/0008_drop_world_clock.ts';
+import { down as autumnWoodMovedDown, up as autumnWoodMovedUp } from './migrations/0009_autumn_wood_moved.ts';
 
 /** The migration list, in order. In memory rather than a filesystem walk: nothing compiles the tree. */
 const MIGRATIONS: Record<string, Migration> = {
@@ -21,6 +22,7 @@ const MIGRATIONS: Record<string, Migration> = {
   '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
   '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
   '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
+  '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
 };
 
 const provider: MigrationProvider = {

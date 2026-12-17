@@ -23,6 +23,10 @@
     "en": "You know your way about now, $name. The masters will teach you the rest.",
     "de": "Jetzt kennst du dich aus, $name. Den Rest lehren dich die Meister."
   },
+  "The east gate opens on spring, $name. Verna keeps the meadow there. Tell her I sent you.": {
+    "en": "The east gate opens on spring, $name. Verna keeps the meadow there. Tell her I sent you.",
+    "de": "Das Osttor führt zum Frühling, $name. Dort hütet Verna die Wiese. Sag ihr, ich schicke dich."
+  },
   "And running is forbidden in here!": {
     "en": "And running is forbidden in here!",
     "de": "Außerdem ist das Rennen hier verboten!"
@@ -47,10 +51,6 @@
     "en": "Have a look around. There is not much yet.",
     "de": "Sieh dich ruhig um. Viel ist es noch nicht."
   },
-  "The next delivery comes with the trader from the Autumn Wood. Until then, only the bare essentials.": {
-    "en": "The next delivery comes with the trader from the Autumn Wood. Until then, only the bare essentials.",
-    "de": "Die nächste Lieferung kommt mit dem Händler aus dem Herbstwald. Bis dahin: nur das Nötigste."
-  },
   "Well, $name? Stand up straight when you speak to me.": {
     "en": "Well, $name? Stand up straight when you speak to me.",
     "de": "Na, $name? Halt dich gerade, wenn du mit mir sprichst."
@@ -71,10 +71,6 @@
     "en": "You walk another path now. Walk it upright.",
     "de": "Du gehst jetzt einen anderen Weg. Geh ihn aufrecht."
   },
-  "Memor keeps the Graveyard beyond the West Meadow. He has asked for one of mine.": {
-    "en": "Memor keeps the Graveyard beyond the West Meadow. He has asked for one of mine.",
-    "de": "Memor hütet den Friedhof hinter der Westwiese. Er hat um jemanden von den Meinen gebeten."
-  },
   "In the north the dream frays. Go and see for yourself, but do not go alone.": {
     "en": "In the north the dream frays. Go and see for yourself, but do not go alone.",
     "de": "Im Norden franst der Traum aus. Geh hin und sieh selbst, aber geh nicht allein."
@@ -83,13 +79,13 @@
     "en": "Be welcome, $name. The Moonstone takes what it gives.",
     "de": "Sei willkommen, $name. Der Mondstein nimmt, was er gibt."
   },
-  "Whoever would heal first walks into the North Wood and comes back without striking a blow.": {
-    "en": "Whoever would heal first walks into the North Wood and comes back without striking a blow.",
-    "de": "Wer heilen will, geht erst bis in den Nordwald und kehrt zurück, ohne einen Schlag zu führen."
+  "Whoever would heal first walks to the Bee Fields and comes back without striking a blow.": {
+    "en": "Whoever would heal first walks to the Bee Fields and comes back without striking a blow.",
+    "de": "Wer heilen will, geht erst bis zu den Bienenfeldern und kehrt zurück, ohne einen Schlag zu führen."
   },
-  "Into the North Wood, $name, and back again. Strike nothing, however it tempts you.": {
-    "en": "Into the North Wood, $name, and back again. Strike nothing, however it tempts you.",
-    "de": "Bis in den Nordwald, $name, und wieder zurück. Schlag nichts, wie sehr es dich auch reizt."
+  "Past the Blossom Meadow's wisps to the Bee Fields, $name, and back. Strike nothing.": {
+    "en": "Past the Blossom Meadow's wisps to the Bee Fields, $name, and back. Strike nothing.",
+    "de": "Vorbei an den Blütenirrlichtern zu den Bienenfeldern, $name, und zurück. Schlag nichts."
   },
   "Mend them before they fall. Drawing Back costs you far more.": {
     "en": "Mend them before they fall. Drawing Back costs you far more.",
@@ -115,17 +111,17 @@
     "en": "Take my trial, and I will tell you where they lie.",
     "de": "Nimm meine Prüfung an, dann sage ich dir, wo sie liegen."
   },
-  "Where the sun sets, the West Meadow keeps a ring of open grass, far out and south of the road.": {
-    "en": "Where the sun sets, the West Meadow keeps a ring of open grass, far out and south of the road.",
-    "de": "Wo die Sonne sinkt, hütet die Westwiese einen Grasring, weit draußen und südlich des Weges."
+  "Where the sun rises, the Blossom Meadow keeps fallen petals by its hedge, far south of the road.": {
+    "en": "Where the sun rises, the Blossom Meadow keeps fallen petals by its hedge, far south of the road.",
+    "de": "Wo die Sonne aufgeht, hütet die Blütenwiese Blütenblätter an ihrer Hecke, weit südlich des Weges."
   },
-  "Where it rises, the Autumn Wood hides a glade just past the gate, north of the road.": {
-    "en": "Where it rises, the Autumn Wood hides a glade just past the gate, north of the road.",
-    "de": "Wo sie aufgeht, verbirgt der Herbstwald eine Lichtung gleich hinter dem Tor, nördlich des Weges."
+  "Beyond it, the Bee Fields keep a corner of tall clover far to the south-east, where nothing hums.": {
+    "en": "Beyond it, the Bee Fields keep a corner of tall clover far to the south-east, where nothing hums.",
+    "de": "Dahinter hüten die Bienenfelder eine Ecke voll hohem Klee, weit im Südosten, wo nichts summt."
   },
-  "Toward the north, the North Meadow lies open west of the road.": {
-    "en": "Toward the north, the North Meadow lies open west of the road.",
-    "de": "Im Norden liegt die Nordwiese offen, westlich des Weges."
+  "South of the fields, the Blossom Wood hides old stumps where its trees close in, far to the east.": {
+    "en": "South of the fields, the Blossom Wood hides old stumps where its trees close in, far to the east.",
+    "de": "Südlich der Felder verbirgt der Blütenwald alte Stümpfe, wo seine Bäume dicht stehen, ganz im Osten."
   },
   "Stand in all three, then come back to me.": {
     "en": "Stand in all three, then come back to me.",
@@ -198,5 +194,493 @@
   "No grave holds me. The dream frays, and I rise again.": {
     "en": "No grave holds me. The dream frays, and I rise again.",
     "de": "Kein Grab hält mich. Der Traum franst aus, und ich erhebe mich wieder."
+  },
+  "More mouths at my comb? Then you will feed it.": {
+    "en": "More mouths at my comb? Then you will feed it.",
+    "de": "Noch mehr Mäuler an meiner Wabe? Dann werdet ihr sie füttern."
+  },
+  "Daughters, wake. Your queen hungers.": {
+    "en": "Daughters, wake. Your queen hungers.",
+    "de": "Erwacht, Töchter. Eure Königin hungert."
+  },
+  "Hold still. One sting, and you sleep.": {
+    "en": "Hold still. One sting, and you sleep.",
+    "de": "Halt still. Ein Stich, und du schläfst."
+  },
+  "Down, all of you. Feel the hive breathe.": {
+    "en": "Down, all of you. Feel the hive breathe.",
+    "de": "Nieder mit euch allen. Spürt, wie der Stock atmet."
+  },
+  "You cut my comb. Now every cell wakes.": {
+    "en": "You cut my comb. Now every cell wakes.",
+    "de": "Ihr habt meine Wabe zerschnitten. Nun erwacht jede Zelle."
+  },
+  "The comb outlives its queen. Next spring, another.": {
+    "en": "The comb outlives its queen. Next spring, another.",
+    "de": "Die Wabe überdauert ihre Königin. Im nächsten Frühling eine andere."
+  },
+  "Is it spring? Still? I woke so long ago, and nothing will stop waking.": {
+    "en": "Is it spring? Still? I woke so long ago, and nothing will stop waking.",
+    "de": "Ist es Frühling? Noch immer? Ich erwachte vor so langer Zeit, und nichts hört auf zu erwachen."
+  },
+  "Take them. Every bud wants to wake.": {
+    "en": "Take them. Every bud wants to wake.",
+    "de": "Nehmt sie. Jede Knospe will erwachen."
+  },
+  "Breathe it in. Breathe until you sleep.": {
+    "en": "Breathe it in. Breathe until you sleep.",
+    "de": "Atmet es ein. Atmet, bis ihr schlaft."
+  },
+  "Come close. The bloom is gentlest at its heart.": {
+    "en": "Come close. The bloom is gentlest at its heart.",
+    "de": "Kommt näher. In ihrem Herzen ist die Blüte am sanftesten."
+  },
+  "Quiet now... I remember the thaw. The first green. Let me rest.": {
+    "en": "Quiet now... I remember the thaw. The first green. Let me rest.",
+    "de": "Still jetzt... Ich erinnere mich an das Tauen. Das erste Grün. Lasst mich ruhen."
+  },
+  "Well met, $name. Spring lies just past this gate.": {
+    "en": "Well met, $name. Spring lies just past this gate.",
+    "de": "Sei gegrüßt, $name. Gleich hinter diesem Tor liegt der Frühling."
+  },
+  "My people were born of spring's memory. Out there, the year is still waking.": {
+    "en": "My people were born of spring's memory. Out there, the year is still waking.",
+    "de": "Mein Volk entstand aus der Erinnerung des Frühlings. Dort draußen erwacht das Jahr noch."
+  },
+  "Four gates, four seasons. Start in the east. Spring is the gentlest of them.": {
+    "en": "Four gates, four seasons. Start in the east. Spring is the gentlest of them.",
+    "de": "Vier Tore, vier Jahreszeiten. Fang im Osten an. Der Frühling ist die sanfteste von ihnen."
+  },
+  "Warm days to you, $name.": {
+    "en": "Warm days to you, $name.",
+    "de": "Warme Tage wünsche ich dir, $name."
+  },
+  "Summer lies south of this gate, the year at its brightest. My people were born of it.": {
+    "en": "Summer lies south of this gate, the year at its brightest. My people were born of it.",
+    "de": "Südlich dieses Tores liegt der Sommer, das Jahr im hellsten Licht. Mein Volk entstand aus ihm."
+  },
+  "Edaria keeps no season of its own. That is why it is so calm here.": {
+    "en": "Edaria keeps no season of its own. That is why it is so calm here.",
+    "de": "Edaria hat keine eigene Jahreszeit. Darum ist es hier so ruhig."
+  },
+  "New bounties every day, $name. I read them before anyone else.": {
+    "en": "New bounties every day, $name. I read them before anyone else.",
+    "de": "Jeden Tag neue Kopfgelder, $name. Ich lese sie vor allen anderen."
+  },
+  "Autumn lies west of here, where my people come from. They say the dead walk there.": {
+    "en": "Autumn lies west of here, where my people come from. They say the dead walk there.",
+    "de": "Westlich von hier liegt der Herbst, aus dem mein Volk stammt. Dort sollen die Toten umgehen."
+  },
+  "The nightmares never rest for long. Neither does the board.": {
+    "en": "The nightmares never rest for long. Neither does the board.",
+    "de": "Die Albträume ruhen nie lange. Die Kopfgeldtafel auch nicht."
+  },
+  "Cold past the north gate, $name. Take care.": {
+    "en": "Cold past the north gate, $name. Take care.",
+    "de": "Kalt hinter dem Nordtor, $name. Gib acht."
+  },
+  "Winter is my people's season. The year sleeps deepest there.": {
+    "en": "Winter is my people's season. The year sleeps deepest there.",
+    "de": "Der Winter ist die Jahreszeit meines Volkes. Dort schläft das Jahr am tiefsten."
+  },
+  "Mind the petals, $name. Some of them drift on their own.": {
+    "en": "Mind the petals, $name. Some of them drift on their own.",
+    "de": "Achte auf die Blüten, $name. Manche treiben ganz von allein."
+  },
+  "Awake at last, and one of us. Does the meadow smell like home to you too, $name?": {
+    "en": "Awake at last, and one of us. Does the meadow smell like home to you too, $name?",
+    "de": "Endlich wach, und aus unserem Volk. Riecht die Wiese für dich auch nach Zuhause, $name?"
+  },
+  "So Libus sent you. Good. Spring begins here, and here it is still gentle.": {
+    "en": "So Libus sent you. Good. Spring begins here, and here it is still gentle.",
+    "de": "Libus schickt dich also. Gut. Hier beginnt der Frühling, und hier ist er noch sanft."
+  },
+  "The year woke too early out here, and it will not stop waking.": {
+    "en": "The year woke too early out here, and it will not stop waking.",
+    "de": "Hier draußen ist das Jahr zu früh erwacht, und es hört nicht auf zu erwachen."
+  },
+  "Our people were born of this, $name. The first green, the first light after the long sleep.": {
+    "en": "Our people were born of this, $name. The first green, the first light after the long sleep.",
+    "de": "Daraus ist unser Volk geboren, $name: das erste Grün, das erste Licht nach dem langen Schlaf."
+  },
+  "The wisps grow from petals I can't sweep fast enough. Drive a few back for me?": {
+    "en": "The wisps grow from petals I can't sweep fast enough. Drive a few back for me?",
+    "de": "Die Irrlichter wachsen aus Blüten, die ich nicht schnell genug fege. Vertreibst du ein paar?"
+  },
+  "Five wisps, $name. They drift north and south of the road.": {
+    "en": "Five wisps, $name. They drift north and south of the road.",
+    "de": "Fünf Irrlichter, $name. Sie treiben nördlich und südlich der Straße."
+  },
+  "Pomaria keeps the Orchards past the Bee Fields. Go and tell her I sent you.": {
+    "en": "Pomaria keeps the Orchards past the Bee Fields. Go and tell her I sent you.",
+    "de": "Pomaria hütet die Obstgärten hinter den Bienenfeldern. Sag ihr, ich schicke dich."
+  },
+  "The hares are worse. They nip at ankles and bolt down the road.": {
+    "en": "The hares are worse. They nip at ankles and bolt down the road.",
+    "de": "Die Hasen sind schlimmer. Sie zwicken in die Knöchel und flitzen die Straße hinunter."
+  },
+  "Three Hare's Feet, $name. The hares keep to the road and the grass north of it.": {
+    "en": "Three Hare's Feet, $name. The hares keep to the road and the grass north of it.",
+    "de": "Drei Hasenpfoten, $name. Die Hasen bleiben auf der Straße und im Gras nördlich davon."
+  },
+  "Slow now, $name. The bees are restless, and so am I.": {
+    "en": "Slow now, $name. The bees are restless, and so am I.",
+    "de": "Langsam, $name. Die Bienen sind unruhig, und ich bin es auch."
+  },
+  "You hear it too, $name. The hum we woke to.": {
+    "en": "You hear it too, $name. The hum we woke to.",
+    "de": "Du hörst es auch, $name. Das Summen, zu dem wir erwacht sind."
+  },
+  "These were my hives once. Now the swarm answers to something in the north.": {
+    "en": "These were my hives once. Now the swarm answers to something in the north.",
+    "de": "Das waren einmal meine Stöcke. Jetzt gehorcht der Schwarm etwas im Norden."
+  },
+  "The old songs say we woke to a hum like this. I never thought I'd come to hate it.": {
+    "en": "The old songs say we woke to a hum like this. I never thought I'd come to hate it.",
+    "de": "Die alten Lieder sagen, wir erwachten zu so einem Summen. Nie dachte ich, dass ich es hassen würde."
+  },
+  "Pomaria sent you for the bees? Take as many as you like.": {
+    "en": "Pomaria sent you for the bees? Take as many as you like.",
+    "de": "Pomaria schickt dich wegen der Bienen? Nimm, so viele du willst."
+  },
+  "Worse are the mantises in the tall clover. They take my bees, and anyone near.": {
+    "en": "Worse are the mantises in the tall clover. They take my bees, and anyone near.",
+    "de": "Schlimmer sind die Mantiden im hohen Klee. Sie holen meine Bienen und jeden in der Nähe."
+  },
+  "Three mantises, $name. Look where the clover stands tallest.": {
+    "en": "Three mantises, $name. Look where the clover stands tallest.",
+    "de": "Drei Mantiden, $name. Such dort, wo der Klee am höchsten steht."
+  },
+  "Fine day, $name. Be out of my wood by dusk.": {
+    "en": "Fine day, $name. Be out of my wood by dusk.",
+    "de": "Schöner Tag, $name. Sei vor der Dämmerung aus meinem Wald."
+  },
+  "You sleep light too, $name? I hardly sleep at all.": {
+    "en": "You sleep light too, $name? I hardly sleep at all.",
+    "de": "Du schläfst auch so leicht, $name? Ich schlafe kaum noch."
+  },
+  "Cherry and apple, and all of it in bloom at once. No wood should bloom like this.": {
+    "en": "Cherry and apple, and all of it in bloom at once. No wood should bloom like this.",
+    "de": "Kirsche und Apfel, und alles blüht zugleich. Kein Wald sollte so blühen."
+  },
+  "We were made to wake, you and I. Some of us can't stop, not even at night.": {
+    "en": "We were made to wake, you and I. Some of us can't stop, not even at night.",
+    "de": "Wir sind zum Erwachen gemacht, du und ich. Manche hören nicht damit auf, nicht mal nachts."
+  },
+  "Something walks my wood at night. It keeps to my paths, as if it knew them. Drive it off.": {
+    "en": "Something walks my wood at night. It keeps to my paths, as if it knew them. Drive it off.",
+    "de": "Nachts geht etwas durch meinen Wald. Es hält sich an meine Pfade, als kenne es sie. Vertreib es."
+  },
+  "Two of them, $name, and only after dark. They come out of my clearing, never into it.": {
+    "en": "Two of them, $name, and only after dark. They come out of my clearing, never into it.",
+    "de": "Zwei davon, $name, und nur nachts. Sie kommen aus meiner Lichtung, nie hinein."
+  },
+  "Gone, then. I slept last night, $name. First time in a long while.": {
+    "en": "Gone, then. I slept last night, $name. First time in a long while.",
+    "de": "Fort also. Letzte Nacht habe ich geschlafen, $name. Zum ersten Mal seit Langem."
+  },
+  "A stag walks this wood, blossom from tine to tine. It gores whoever it meets.": {
+    "en": "A stag walks this wood, blossom from tine to tine. It gores whoever it meets.",
+    "de": "Ein Hirsch, blühend bis in die Sprossen, streift durch den Wald und spießt jeden auf."
+  },
+  "It never stands still, $name. Wait by the trails, and it will come by.": {
+    "en": "It never stands still, $name. Wait by the trails, and it will come by.",
+    "de": "Er steht nie still, $name. Warte an den Pfaden, dann kommt er vorbei."
+  },
+  "...Stings. Do not mind them, $name.": {
+    "en": "...Stings. Do not mind them, $name.",
+    "de": "...Stiche. Achte nicht auf sie, $name."
+  },
+  "...You too, $name. Far from the cold.": {
+    "en": "...You too, $name. Far from the cold.",
+    "de": "...Du auch, $name. Weit weg von der Kälte."
+  },
+  "...I came for the quiet. The hive hums me to sleep. Almost.": {
+    "en": "...I came for the quiet. The hive hums me to sleep. Almost.",
+    "de": "...Ich kam wegen der Ruhe. Der Stock summt mich in den Schlaf. Beinahe."
+  },
+  "...The mound leads down into the combs. Past them... the queen.": {
+    "en": "...The mound leads down into the combs. Past them... the queen.",
+    "de": "...Der Hügel führt hinab in die Waben. Dahinter... die Königin."
+  },
+  "...Winter is our season. Spring is loud. But it is warm.": {
+    "en": "...Winter is our season. Spring is loud. But it is warm.",
+    "de": "...Der Winter ist unsere Zeit. Der Frühling ist laut. Aber er ist warm."
+  },
+  "...She calls nurses from the walls to feed her. Break them before they reach her.": {
+    "en": "...She calls nurses from the walls to feed her. Break them before they reach her.",
+    "de": "...Sie ruft Ammen aus den Wänden, die sie füttern. Halte sie auf, bevor sie bei ihr sind."
+  },
+  "Drive her off, $name. Bring friends. She is not small.": {
+    "en": "Drive her off, $name. Bring friends. She is not small.",
+    "de": "Vertreib sie, $name. Bring Freunde mit. Sie ist nicht klein."
+  },
+  "...Her sting runs in a line. Her wings strike in a circle. Step out of both.": {
+    "en": "...Her sting runs in a line. Her wings strike in a circle. Step out of both.",
+    "de": "...Ihr Stachel trifft in einer Linie, ihre Flügel im Kreis. Tritt aus beidem heraus."
+  },
+  "...Quiet. Almost. Thank you, $name.": {
+    "en": "...Quiet. Almost. Thank you, $name.",
+    "de": "...Ruhe. Beinahe. Danke, $name."
+  },
+  "...The drones crowd the passage below. Thin them for me.": {
+    "en": "...The drones crowd the passage below. Thin them for me.",
+    "de": "...Die Drohnen verstopfen den Gang dort unten. Lichte sie für mich."
+  },
+  "...Eight drones, $name. Down in the combs.": {
+    "en": "...Eight drones, $name. Down in the combs.",
+    "de": "...Acht Drohnen, $name. Unten in den Waben."
+  },
+  "Welcome to the Orchards, $name. Rest. The trees still remember.": {
+    "en": "Welcome to the Orchards, $name. Rest. The trees still remember.",
+    "de": "Willkommen in den Obstgärten, $name. Ruh dich aus. Die Bäume erinnern sich noch."
+  },
+  "Home, $name. As near as any of us gets.": {
+    "en": "Home, $name. As near as any of us gets.",
+    "de": "Zuhause, $name. Näher kommen wir ihm nicht."
+  },
+  "Verna sent you? Good. I have work for anyone she trusts.": {
+    "en": "Verna sent you? Good. I have work for anyone she trusts.",
+    "de": "Verna schickt dich? Gut. Für jeden, dem sie traut, habe ich Arbeit."
+  },
+  "This is the Vigils' town, and home to anyone who needs rest. Sarcina sells at the fruit stall.": {
+    "en": "This is the Vigils' town, and home to anyone who needs rest. Sarcina sells at the fruit stall.",
+    "de": "Das ist die Stadt der Vigils und aller, die Ruhe suchen. Sarcina verkauft am Obststand."
+  },
+  "We were born of spring, $name, the year waking. Some of us half-remember the waking world.": {
+    "en": "We were born of spring, $name, the year waking. Some of us half-remember the waking world.",
+    "de": "Wir stammen aus dem erwachenden Jahr, $name. Manche erinnern sich halb an die wache Welt."
+  },
+  "The hive to the north swells by the day, and its bees strip my blossoms bare.": {
+    "en": "The hive to the north swells by the day, and its bees strip my blossoms bare.",
+    "de": "Der Stock im Norden schwillt jeden Tag an, und seine Bienen fressen meine Blüten kahl."
+  },
+  "Six bees in the Bee Fields, $name, and two wax cores from the golems at the Hive.": {
+    "en": "Six bees in the Bee Fields, $name, and two wax cores from the golems at the Hive.",
+    "de": "Sechs Bienen auf den Bienenfeldern, $name, und zwei Wachskerne von den Golems am Bienenstock."
+  },
+  "Something feeds that hive. Lentus watches it. Ask him what lies below.": {
+    "en": "Something feeds that hive. Lentus watches it. Ask him what lies below.",
+    "de": "Etwas nährt diesen Stock. Lentus behält ihn im Auge. Frag ihn, was darunter liegt."
+  },
+  "North of here the rivers run with meltwater, and newts crawl out of it. Rivus needs a hand.": {
+    "en": "North of here the rivers run with meltwater, and newts crawl out of it. Rivus needs a hand.",
+    "de": "Nördlich von hier führen die Flüsse Schmelzwasser, und Molche kriechen heraus. Rivus braucht Hilfe."
+  },
+  "Some places out here remember the waking world. Stand in them, $name, and you'll feel it.": {
+    "en": "Some places out here remember the waking world. Stand in them, $name, and you'll feel it.",
+    "de": "Manche Orte hier erinnern sich an die wache Welt. Stell dich hinein, $name, und du spürst es."
+  },
+  "A dry well in the meadow, a lone doorframe in the ruin, the ferry bell at the rivers.": {
+    "en": "A dry well in the meadow, a lone doorframe in the ruin, the ferry bell at the rivers.",
+    "de": "Ein trockener Brunnen auf der Wiese, ein Türrahmen allein in der Ruine, die Fährglocke am Fluss."
+  },
+  "You felt it too. We are the dream, remembering it was once awake.": {
+    "en": "You felt it too. We are the dream, remembering it was once awake.",
+    "de": "Du hast es auch gespürt. Wir sind der Traum, der sich erinnert, einst wach gewesen zu sein."
+  },
+  "And the crows! They pick my rows clean. Drive a few off, would you?": {
+    "en": "And the crows! They pick my rows clean. Drive a few off, would you?",
+    "de": "Und die Krähen! Sie plündern meine Reihen. Vertreibst du ein paar?"
+  },
+  "Six crows, $name. They keep to the outer rows.": {
+    "en": "Six crows, $name. They keep to the outer rows.",
+    "de": "Sechs Krähen, $name. Sie halten sich an die äußeren Reihen."
+  },
+  "Buying, selling, carrying. Mostly carrying, $name.": {
+    "en": "Buying, selling, carrying. Mostly carrying, $name.",
+    "de": "Kaufen, verkaufen, tragen. Meistens tragen, $name."
+  },
+  "One of ours! I'll pay you fair, $name. Fair enough, anyway.": {
+    "en": "One of ours! I'll pay you fair, $name. Fair enough, anyway.",
+    "de": "Aus unserem Volk! Ich zahle dir einen fairen Preis, $name. Fair genug jedenfalls."
+  },
+  "I carry what Mercus sells, so you needn't walk back to Edaria.": {
+    "en": "I carry what Mercus sells, so you needn't walk back to Edaria.",
+    "de": "Ich führe, was Mercus verkauft. Du musst also nicht nach Edaria zurück."
+  },
+  "And I buy whatever the road gives you. Most of it, anyway.": {
+    "en": "And I buy whatever the road gives you. Most of it, anyway.",
+    "de": "Und ich kaufe, was dir unterwegs zufällt. Fast alles jedenfalls."
+  },
+  "Mind the ice, $name. It goes before it groans.": {
+    "en": "Mind the ice, $name. It goes before it groans.",
+    "de": "Vorsicht mit dem Eis, $name. Es bricht, ehe es ächzt."
+  },
+  "Feel that cold, $name? Winter hasn't let go of us yet.": {
+    "en": "Feel that cold, $name? Winter hasn't let go of us yet.",
+    "de": "Spürst du die Kälte, $name? Der Winter hat uns noch nicht losgelassen."
+  },
+  "I ferried folk across before the newts came. Now I mostly watch the ice.": {
+    "en": "I ferried folk across before the newts came. Now I mostly watch the ice.",
+    "de": "Ich habe Leute übergesetzt, bevor die Molche kamen. Jetzt sehe ich meist dem Eis zu."
+  },
+  "Our kind came out of the thaw, they say. You can see why I stayed.": {
+    "en": "Our kind came out of the thaw, they say. You can see why I stayed.",
+    "de": "Unsereins kam aus der Schmelze, heißt es. Du siehst, warum ich geblieben bin."
+  },
+  "Pomaria sent you? Five newts, $name. They crawl up the banks north of the bridges.": {
+    "en": "Pomaria sent you? Five newts, $name. They crawl up the banks north of the bridges.",
+    "de": "Pomaria schickt dich? Fünf Molche, $name. Sie kriechen nördlich der Brücken die Ufer hinauf."
+  },
+  "The banks are quieter. Vetus, in the ruin past the Orchards, could use you too.": {
+    "en": "The banks are quieter. Vetus, in the ruin past the Orchards, could use you too.",
+    "de": "Die Ufer sind ruhiger. Vetus in der Ruine hinter den Obstgärten könnte dich auch brauchen."
+  },
+  "Toads wake in the slush, and the one at the old ford is the worst. Drive off three?": {
+    "en": "Toads wake in the slush, and the one at the old ford is the worst. Drive off three?",
+    "de": "Im Matsch erwachen Kröten, und die an der alten Furt ist die schlimmste. Vertreibst du drei?"
+  },
+  "Three toads, $name. Any three, but mind the one at the ford.": {
+    "en": "Three toads, $name. Any three, but mind the one at the ford.",
+    "de": "Drei Kröten, $name. Welche, ist gleich, aber gib auf die an der Furt acht."
+  },
+  "Softly, $name. They woke before the frost was out of them.": {
+    "en": "Softly, $name. They woke before the frost was out of them.",
+    "de": "Leise, $name. Sie sind erwacht, bevor der Frost aus ihnen heraus war."
+  },
+  "A light this far east, $name? Stay. They calm near us.": {
+    "en": "A light this far east, $name? Stay. They calm near us.",
+    "de": "Ein Licht so weit im Osten, $name? Bleib. In unserer Nähe werden sie ruhiger."
+  },
+  "Trolls should sleep until summer. Spring woke them early, and now they're sore and hungry.": {
+    "en": "Trolls should sleep until summer. Spring woke them early, and now they're sore and hungry.",
+    "de": "Trolle sollten bis zum Sommer schlafen. Zu früh geweckt, sind sie nun gereizt und hungrig."
+  },
+  "The ravine shuts Ver's Heart off from here. The way in is through the Jungle.": {
+    "en": "The ravine shuts Ver's Heart off from here. The way in is through the Jungle.",
+    "de": "Die Schlucht trennt Vers Herz von hier. Der Weg hinein führt durch den Dschungel."
+  },
+  "We are summer's people, $name. I came to warm what spring woke too soon.": {
+    "en": "We are summer's people, $name. I came to warm what spring woke too soon.",
+    "de": "Wir sind das Volk des Sommers, $name. Ich wärme, was der Frühling zu früh geweckt hat."
+  },
+  "The moss trolls are the worst of it. Drive four back to sleep, if you can.": {
+    "en": "The moss trolls are the worst of it. Drive four back to sleep, if you can.",
+    "de": "Die Moostrolle sind am schlimmsten. Schick vier zurück in den Schlaf, wenn du kannst."
+  },
+  "Four moss trolls, $name. Their chieftain is one of them, and twice as cross.": {
+    "en": "Four moss trolls, $name. Their chieftain is one of them, and twice as cross.",
+    "de": "Vier Moostrolle, $name. Ihr Häuptling ist einer davon, und doppelt so grantig."
+  },
+  "Troll tusks make fine pegs for the bridges. Bring me three from the raiders.": {
+    "en": "Troll tusks make fine pegs for the bridges. Bring me three from the raiders.",
+    "de": "Trollhauer geben gute Pflöcke für die Brücken. Bring mir drei von den Plünderern."
+  },
+  "Three tusks, $name. The raiders cross the bridges in pairs.": {
+    "en": "Three tusks, $name. The raiders cross the bridges in pairs.",
+    "de": "Drei Hauer, $name. Die Plünderer gehen paarweise über die Brücken."
+  },
+  "This was a town once, $name. The green ate it in one spring.": {
+    "en": "This was a town once, $name. The green ate it in one spring.",
+    "de": "Das war einmal eine Stadt, $name. Das Grün hat sie in einem einzigen Frühling gefressen."
+  },
+  "You see it too, $name. The shadows the vines leave.": {
+    "en": "You see it too, $name. The shadows the vines leave.",
+    "de": "Du siehst es auch, $name. Die Schatten, die die Ranken zurücklassen."
+  },
+  "I write down what this town was, before the vines forget it for good.": {
+    "en": "I write down what this town was, before the vines forget it for good.",
+    "de": "Ich schreibe auf, was diese Stadt war, bevor die Ranken es für immer vergessen."
+  },
+  "Autumn is ours, $name, and autumn knows how things end. This town ended too fast.": {
+    "en": "Autumn is ours, $name, and autumn knows how things end. This town ended too fast.",
+    "de": "Der Herbst ist unser, $name, und er weiß, wie Dinge enden. Diese Stadt endete zu schnell."
+  },
+  "Thorn Wardens hold the street, and Bud Shamans make them grow. Drive them off.": {
+    "en": "Thorn Wardens hold the street, and Bud Shamans make them grow. Drive them off.",
+    "de": "Dornenwächter halten die Straße, und Knospenschamanen lassen sie wachsen. Vertreib sie."
+  },
+  "Four wardens and two shamans, $name. They stand in bands along the street.": {
+    "en": "Four wardens and two shamans, $name. They stand in bands along the street.",
+    "de": "Vier Wächter und zwei Schamanen, $name. Sie stehen in Trupps entlang der Straße."
+  },
+  "Past here the bloom runs wilder still. Semita guides folk through the Jungle.": {
+    "en": "Past here the bloom runs wilder still. Semita guides folk through the Jungle.",
+    "de": "Dahinter wuchert die Blüte noch wilder. Semita führt Leute durch den Dschungel."
+  },
+  "At night, moths come to the broken lamps and glow like eyes. Drive four off.": {
+    "en": "At night, moths come to the broken lamps and glow like eyes. Drive four off.",
+    "de": "Nachts kommen Motten an die zerbrochenen Laternen und leuchten wie Augen. Vertreib vier."
+  },
+  "Four moths, $name, round the lamps, and only after dark.": {
+    "en": "Four moths, $name, round the lamps, and only after dark.",
+    "de": "Vier Motten, $name, an den Laternen, und nur nach Einbruch der Dunkelheit."
+  },
+  "Keep to my path, $name. Everything else here grows teeth.": {
+    "en": "Keep to my path, $name. Everything else here grows teeth.",
+    "de": "Bleib auf meinem Pfad, $name. Alles andere hier wächst Zähne."
+  },
+  "Still awake, $name? Good. Out here, sleep is what gets you.": {
+    "en": "Still awake, $name? Good. Out here, sleep is what gets you.",
+    "de": "Noch wach, $name? Gut. Hier draußen holt dich der Schlaf."
+  },
+  "This is spring at its end, run wild. Ver's Heart lies north of here.": {
+    "en": "This is spring at its end, run wild. Ver's Heart lies north of here.",
+    "de": "Das ist der Frühling an seinem Ende, verwildert. Vers Herz liegt nördlich von hier."
+  },
+  "We wake, $name. That is all we do. Here the bloom would swallow even that.": {
+    "en": "We wake, $name. That is all we do. Here the bloom would swallow even that.",
+    "de": "Wir erwachen, $name. Mehr tun wir nicht. Hier würde die Blüte selbst das verschlingen."
+  },
+  "Plume Wardens patrol my path. With their plumes I can mark a safe way through. Bring me four.": {
+    "en": "Plume Wardens patrol my path. With their plumes I can mark a safe way through. Bring me four.",
+    "de": "Federwächter bewachen meinen Pfad. Mit ihren Federn markiere ich den sicheren Weg. Bring mir vier."
+  },
+  "Four plumes, $name. The wardens walk in pairs.": {
+    "en": "Four plumes, $name. The wardens walk in pairs.",
+    "de": "Vier Federbüsche, $name. Die Wächter gehen zu zweit."
+  },
+  "The way is marked. Custos keeps watch at the Heart. Go gently.": {
+    "en": "The way is marked. Custos keeps watch at the Heart. Go gently.",
+    "de": "Der Weg ist markiert. Custos hält Wache am Herzen. Geh behutsam."
+  },
+  "Strangler Vines wait at the bends and drag down whoever passes. Clear three.": {
+    "en": "Strangler Vines wait at the bends and drag down whoever passes. Clear three.",
+    "de": "Würgranken lauern an den Biegungen und reißen jeden nieder, der vorbeikommt. Räum drei aus dem Weg."
+  },
+  "Three vines, $name. Look at the bends of the path.": {
+    "en": "Three vines, $name. Look at the bends of the path.",
+    "de": "Drei Ranken, $name. Sieh an den Biegungen des Pfades nach."
+  },
+  "Hush, $name. She sleeps badly, and she is so very close.": {
+    "en": "Hush, $name. She sleeps badly, and she is so very close.",
+    "de": "Still, $name. Sie schläft schlecht, und sie ist so nah."
+  },
+  "She made us, $name. Be gentle with her.": {
+    "en": "She made us, $name. Be gentle with her.",
+    "de": "Sie hat uns gemacht, $name. Sei sanft mit ihr."
+  },
+  "Ver keeps spring's memory. Torn as she is, she cannot stop the year from waking.": {
+    "en": "Ver keeps spring's memory. Torn as she is, she cannot stop the year from waking.",
+    "de": "Ver bewahrt das Gedächtnis des Frühlings. Zerrissen, wie sie ist, hält sie das Jahr nicht im Schlaf."
+  },
+  "Every Vigil comes here once, $name, to see where we began.": {
+    "en": "Every Vigil comes here once, $name, to see where we began.",
+    "de": "Jeder Vigil kommt einmal hierher, $name, um zu sehen, wo wir begonnen haben."
+  },
+  "She cannot be beaten, only soothed. Will you help me quiet her?": {
+    "en": "She cannot be beaten, only soothed. Will you help me quiet her?",
+    "de": "Besiegen kann man sie nicht, nur besänftigen. Hilfst du mir, sie zu beruhigen?"
+  },
+  "She flings her buds. Stand in one as it opens, and it soothes her. Leave it, and thorns rise.": {
+    "en": "She flings her buds. Stand in one as it opens, and it soothes her. Leave it, and thorns rise.",
+    "de": "Sie wirft ihre Knospen. Steh in einer, wenn sie aufgeht, das besänftigt sie. Sonst wachsen Dornen."
+  },
+  "Tend her buds, $name, and step out of her choke and her bloom. Bring friends.": {
+    "en": "Tend her buds, $name, and step out of her choke and her bloom. Bring friends.",
+    "de": "Pflege ihre Knospen, $name, und tritt aus ihrem Würgen und ihrer Blüte. Bring Freunde mit."
+  },
+  "She rests, $name. For now, spring remembers itself. The other seasons still wait.": {
+    "en": "She rests, $name. For now, spring remembers itself. The other seasons still wait.",
+    "de": "Sie ruht, $name. Fürs Erste erinnert sich der Frühling. Die anderen Jahreszeiten warten noch."
+  },
+  "Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.": {
+    "en": "Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.",
+    "de": "Verna hütet die Blütenwiese hinter dem Osttor. Sie hat um jemanden von den Meinen gebeten."
+  },
+  "Out in the Orchards, Sarcina sells what I sell. Handy, once you have gone that far.": {
+    "en": "Out in the Orchards, Sarcina sells what I sell. Handy, once you have gone that far.",
+    "de": "In den Obstgärten verkauft Sarcina dasselbe wie ich. Praktisch, wenn du so weit gekommen bist."
   }
 }

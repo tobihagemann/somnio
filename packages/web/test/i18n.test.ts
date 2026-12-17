@@ -378,8 +378,8 @@ describe('renderChatLine', () => {
     expect(renderChatLine({ kind: 'questDone', questId: 'restless-graves', turnIn: 'Memor' }, catalogTables, 'en')).toBe(
       'Quest done: Restless Graves. Return to Memor.',
     );
-    expect(renderChatLine({ kind: 'questDone', questId: 'word-for-memor-fighter', turnIn: 'Memor' }, catalogTables, 'en')).toBe(
-      'Quest done: A Word for Memor. Turn it in to Memor.',
+    expect(renderChatLine({ kind: 'questDone', questId: 'word-for-memor-fighter', turnIn: 'Verna' }, catalogTables, 'en')).toBe(
+      'Quest done: A Word for Verna. Turn it in to Verna.',
     );
   });
 

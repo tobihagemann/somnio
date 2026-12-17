@@ -32,6 +32,12 @@ const MANIFEST = {
     'block-wood-1': sfx('block-wood-1', 9600, -1),
     'mend-tick-1': sfx('mend-tick-1', 0),
     'ui-open-2': sfx('ui-open-2', 16_322),
+    'fall-cut-1': { ...(sfx('fall-cut-1', 2400) as object), start: 2400 },
+    'flight-bee': {
+      kind: 'ambience',
+      renditions: [{ file: 'flight-bee.mp3', codec: 'mp3', rate: 48_000, channels: 1, frames: 480_000, gain: 0 }],
+      loop: { start: 0, end: 480_000 },
+    },
     'ambience-town': {
       kind: 'ambience',
       renditions: [{ file: 'ambience-town.mp3', codec: 'mp3', rate: 48_000, channels: 2, frames: 960_000, gain: 0 }],
@@ -49,6 +55,8 @@ const REGISTRY: SoundRegistry = {
   },
   equip: {},
   monsters: {},
+  flights: { 'field-bee': { hover: 'flight-bee', travel: undefined, stop: 0.25 } },
+  falls: {},
   footsteps: { models: [], contacts: {} },
   title: undefined,
   places: {},
@@ -59,14 +67,21 @@ const START = 10;
 
 /** An engine over the fake context at `START`, every effect decoded, the context running and the engine live unless asked otherwise. */
 async function engineWith(
-  options: { settings?: SoundSettings; random?: () => number; running?: boolean; prewarm?: boolean; durations?: Record<string, number> } = {},
+  options: {
+    registry?: SoundRegistry;
+    settings?: SoundSettings;
+    random?: () => number;
+    running?: boolean;
+    prewarm?: boolean;
+    durations?: Record<string, number>;
+  } = {},
 ) {
   const context = new FakeAudioContext();
   Object.assign(context.durations, options.durations);
   context.currentTime = START;
   const asked = serveAudioPack(MANIFEST);
   const engine = new SoundEngine({
-    registry: REGISTRY,
+    registry: options.registry ?? REGISTRY,
     settings: options.settings ?? DEFAULT_SOUND_SETTINGS,
     createContext: () => context.asContext(),
     random: options.random ?? (() => 0.5),
@@ -154,6 +169,24 @@ describe('SoundEngine timing', () => {
     const late = context.sources.at(-1)!;
     expect(late.startTime).toBe(START);
     expect(late.offset).toBeCloseTo(impactSeconds - 0.1 * SEMITONE, 9);
+  });
+
+  it('plays a take from its manifest start, fading in over 1 ms there, so its impact there lands on the moment, and sets a play off its level by its gain', async () => {
+    const { engine, context } = await engineWith({
+      registry: { ...REGISTRY, cues: { ...REGISTRY.cues, 'body-fall': { clips: ['fall-cut-1'], vary: 'none' } } },
+    });
+    engine.play('body-fall', { landsIn: 0.5 });
+    const cut = context.sources.at(-1)!;
+    expect(cut.startTime).toBeCloseTo(START + 0.5, 9);
+    expect(cut.offset).toBeCloseTo(2400 / 48_000, 9);
+    const fadeIn = only<FakeGainNode>(cut.outputs).gain;
+    expect(fadeIn.valueAt(START + 0.5)).toBe(0);
+    expect(fadeIn.valueAt(START + 0.5005)).toBeCloseTo(0.5, 9);
+    expect(fadeIn.valueAt(START + 0.501)).toBe(1);
+
+    engine.play('ability-mend-tick', { gainDb: -16 });
+    expect(engine.debugState().scheduled.at(-1)!.gainDb).toBeCloseTo(-16, 9);
+    expect(faderOf(context.sources.at(-1)!).gain.automated).toBeCloseTo(dB(-16), 9);
   });
 
   it('cancels a voice stopped before its start, fades one stopped while playing, and leaves one that has ended', async () => {
@@ -335,6 +368,34 @@ describe('SoundEngine hearing', () => {
 });
 
 describe('SoundEngine gate', () => {
+  it('starts the fliers’ wings only while an effect may start, and stops them on a hide, as the session ends, and at a door', async () => {
+    for (const end of [
+      (engine: SoundEngine) => engine.setVisible(false),
+      (engine: SoundEngine) => engine.setLive(false),
+      (engine: SoundEngine) => engine.silenceSpace(),
+    ]) {
+      const { engine, context } = await engineWith();
+      const listener: Listener = { position: { x: 0, z: 0 }, right: { x: 1, z: 0 }, self: 'me' };
+      const fly = () => {
+        engine.flights!.sight([{ entityId: 'bee', monsterKind: 'field-bee' }]);
+        engine.update(listener, () => ({ x: 1, z: 0 }));
+      };
+      fly();
+      await vi.waitFor(() => expect(engine.clips!.buffer('flight-bee')).toBeDefined());
+      engine.setLive(false);
+      fly();
+      expect(context.sources).toHaveLength(0);
+
+      engine.setLive(true);
+      fly();
+      const wings = only<FakeBufferSource>(new Set(context.sources));
+      expect(engine.debugState().flights).toEqual(['bee']);
+      end(engine);
+      expect(wings.stopTime).toBeCloseTo(START + 0.2, 9);
+      expect(engine.debugState().flights).toEqual([]);
+    }
+  });
+
   it('schedules nothing while not live, hidden, or suspended, and after the context runs plays a fresh cue and none from before', async () => {
     const { engine, context } = await engineWith({ running: false });
     expect(engine.play('swing').status).toBe('skipped');

@@ -4,28 +4,13 @@ import { PLACEHOLDER_REGISTRY } from '@somnio/core';
 import { ORTHO_RIG, PLAYER_ZOOM, WHEEL_NOTCH, frustumBounds, wheelDeltaToZoomDelta } from '@/scene/cameraRig';
 import { WorldScene } from '@/scene/worldScene';
 import { AppShell, element } from '@/ui';
-import type { ModelAssets } from '@/scene/modelAssets';
+import { stubModelAssets } from './helpers/modelAssets';
 import { tabTo } from './helpers/visibility';
 
 /**
  * Browser-host correctness: a hidden tab, a lost window focus, Esc colliding with the browser's
  * fullscreen handling, and a resize that must not change how much world is visible.
  */
-
-function emptyAssets(): ModelAssets {
-  return {
-    prewarm: async () => {},
-    character: () => undefined,
-    hand: () => undefined,
-    ground: () => undefined,
-    trophy: () => undefined,
-    object: () => undefined,
-    wear: () => Promise.resolve(undefined),
-    retryWear: () => {},
-    clipsFor: () => [],
-    prototypeMeshes: () => undefined,
-  };
-}
 
 /**
  * Reads the presented overlay through a call so TypeScript does not narrow the field to `undefined`
@@ -112,7 +97,7 @@ describe('scroll zoom', () => {
 
 describe('the resize invariant', () => {
   it('holds the vertical world extent constant and lets aspect drive width', () => {
-    const scene = new WorldScene(emptyAssets(), PLACEHOLDER_REGISTRY, 1, false);
+    const scene = new WorldScene(stubModelAssets(), PLACEHOLDER_REGISTRY, 1, false);
     const tallTop = scene.camera.top;
     const tallHeight = scene.camera.top - scene.camera.bottom;
 
@@ -127,7 +112,7 @@ describe('the resize invariant', () => {
   });
 
   it('keeps the camera scale untouched by a resize', () => {
-    const scene = new WorldScene(emptyAssets(), PLACEHOLDER_REGISTRY, 1, false);
+    const scene = new WorldScene(stubModelAssets(), PLACEHOLDER_REGISTRY, 1, false);
     const before = scene._cameraScale();
 
     scene.setViewportSize(400, 1000);

@@ -57,6 +57,8 @@ export interface SoundClip {
   url: string;
   /** dB, to bring the clip to the pack's level. */
   gain: number;
+  /** The frame a take plays from, past a lead-in cut away, 0 for its first. */
+  start: number;
   /** The frame where an effect's sound lands, 0 for one that starts on it. */
   impact: number;
   loop: { start: number; end: number } | undefined;
@@ -65,6 +67,7 @@ export interface SoundClip {
 interface ManifestClip {
   renditions: { file: string; codec: 'opus' | 'mp3'; gain: number }[];
   loop?: { start: number; end: number };
+  start?: number;
   impact?: number;
 }
 
@@ -206,6 +209,7 @@ export class HttpSoundClips {
       clips.set(clipId, {
         url: `${AUDIO_URL}/${rendition.file}`,
         gain: rendition.gain,
+        start: entry.start ?? 0,
         impact: entry.impact ?? 0,
         loop: entry.loop,
       });

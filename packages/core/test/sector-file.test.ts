@@ -99,6 +99,14 @@ describe('the written form', () => {
     expect(writeSectorFile(readSectorFile(text, 'Crypt'))).toBe(text);
   });
 
+  it("writes a monster spawn's own respawn time and reads it back, and writes none for a spawn without one", () => {
+    const sector = interiorSector('Crypt', { monsterSpawns: [monsterSpawn({ respawnSeconds: 750 }), monsterSpawn({ id: 'spawn-2' })] });
+    const text = writeSectorFile(sector);
+    expect(text.match(/"respawnSeconds"/g)).toHaveLength(1);
+    expect(text).toContain('"respawnSeconds": 750');
+    expect(readSectorFile(text, 'Crypt')).toEqual(sector);
+  });
+
   it('writes what differs from a default', () => {
     const sector = outdoorSector(
       'Town',
@@ -190,6 +198,7 @@ describe('reader validation', () => {
     ['an id outside the id alphabet', '"id": "bench-1"', '"id": "Bench 1"', /lowercase letters, digits, and hyphens/],
     ['a door on a placement the sector lacks', '"placement": "door-1"', '"placement": "door-9"', /no placement "door-9"/],
     ['an unknown monster kind', '"kind": "ghost"', '"kind": "drache"', /monsterSpawns\[0\]\.kind/],
+    ['a spawn of a kind only a boss brings into its fight', '"kind": "ghost"', '"kind": "thornling"', /monsterSpawns\[0\]\.kind: unknown value "thornling"/],
     ['a spawn that keeps nothing alive', '"maxAlive": 3', '"maxAlive": 0', /maxAlive: expected 1 to 16/],
     ['a spawn area without extent', '"width": 2.84', '"width": 0', /expected a positive length/],
     ['an elite chance above 1', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": 1.5', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
@@ -202,6 +211,14 @@ describe('reader validation', () => {
       /monsterSpawns\[0\]\.route\[1\]: lies outside the spawn's area/,
     ],
     ['hours it does not know', '"maxAlive": 3', '"maxAlive": 3, "hours": "day"', /monsterSpawns\[0\]\.hours: unknown value "day"/],
+    ['a respawn time of no seconds', '"maxAlive": 3', '"maxAlive": 3, "respawnSeconds": 0', /monsterSpawns\[0\]\.respawnSeconds: expected 1 to 3600, got 0/],
+    [
+      'a respawn time past an hour',
+      '"maxAlive": 3',
+      '"maxAlive": 3, "respawnSeconds": 3601',
+      /monsterSpawns\[0\]\.respawnSeconds: expected 1 to 3600, got 3601/,
+    ],
+    ['a respawn time in part of a second', '"maxAlive": 3', '"maxAlive": 3, "respawnSeconds": 60.5', /monsterSpawns\[0\]\.respawnSeconds: expected Int32/],
   ])('rejects %s', (_name, from, to, message) => {
     const text = edited('EdariaArena', from, to);
     expect(() => readSectorFile(text, 'EdariaArena')).toThrow(SectorFileError);
@@ -272,8 +289,8 @@ describe('reader validation', () => {
     ],
     [
       'an item in a design that does not exist',
-      { outfit: [{ slot: 'head', baseId: 'cap', tier: 1, line: 'healer' }] },
-      /outfit\[0\]: no design of cap at tier 1 in the healer line/,
+      { outfit: [{ slot: 'head', baseId: 'cap', tier: 2, line: 'healer' }] },
+      /outfit\[0\]: no design of cap at tier 2 in the healer line/,
     ],
     ['an item past the tiers', { outfit: [{ slot: 'head', baseId: 'cap', tier: 6 }] }, /outfit\[0\]: no design of cap at tier 6/],
     [

@@ -11,6 +11,8 @@ import {
   bundledModelRegistry,
   groundModelStem,
   handModelStem,
+  hangsOnHand,
+  heldInHand,
   missingClips,
   modelForCharacter,
   modelForObjectId,
@@ -24,7 +26,8 @@ import {
   wornLook,
   wornStem,
 } from '../src/modelRegistry.ts';
-import { BASE_ITEMS } from '../src/items.ts';
+import type { IdleGesture, ModelRegistry } from '../src/modelRegistry.ts';
+import { BASE_ITEMS, SET_TIERS } from '../src/items.ts';
 import { MONSTER_KIND_IDS, MONSTER_KINDS } from '../src/monsterKinds.ts';
 import { PEOPLES } from '../src/people.ts';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
@@ -35,6 +38,11 @@ import { TEST_REGISTRY } from './support/worldFixture.ts';
  * Parses the committed registry: one file describes the pack for the browser, the editor, the
  * server's collision, and the asset pipeline's gates.
  */
+
+/** Where the `Idle` of the character model `id` carries its calm gesture. */
+function gestureOf(registry: ModelRegistry, id: string): IdleGesture | undefined {
+  return registry.characterModels.find((rule) => rule.id === id)?.idleGesture;
+}
 
 describe('the committed registry parses', () => {
   const registry = parseModelRegistry(registryJSON);
@@ -77,6 +85,52 @@ describe('the committed registry parses', () => {
     expect(modelForCharacter(registry, 'skeleton-warrior')?.stem).toBe('SkeletonWarrior');
     expect(modelForCharacter(registry, 'skeleton-minion')?.stem).toBe('SkeletonMinion');
     expect(modelForCharacter(registry, 'necromancer')?.stem).toBe('Necromancer');
+  });
+
+  /** A calm idle plays its gesture now and then only on a model whose row gives the gesture's window. */
+  it("knows where each calm idle carries its gesture: every spring nightmare's but the Petal Wisp's, the Nurse Bee's, and the bosses', and the four keepers' in bodies of their own", () => {
+    const withGesture = registry.characterModels.filter((rule) => rule.idleGesture !== undefined).map((rule) => rule.id);
+    expect(withGesture.sort()).toEqual(
+      [
+        'bloom-mantis',
+        'bloom-thrall',
+        'blossom-stag',
+        'bud-shaman',
+        'comb-drone',
+        'custos',
+        'field-bee',
+        'hive-guard',
+        'lantern-moth',
+        'lupinus',
+        'meadow-hare',
+        'melt-newt',
+        'moss-troll',
+        'mud-toad',
+        'nettle-sprite',
+        'orchard-crow',
+        'plume-warden',
+        'pomaria',
+        'sarcina',
+        'strangler-vine',
+        'thorn-warden',
+        'thornling',
+        'troll-raider',
+        'wax-golem',
+        'werewolf',
+      ].sort(),
+    );
+    expect(gestureOf(registry, 'nettle-sprite')).toEqual({ from: 40, to: 106 });
+    expect(gestureOf(registry, 'wolf')).toBeUndefined();
+  });
+
+  it("holds each keeper's tool in a hand, covering nothing", () => {
+    const tools = registry.npcWear.filter((row) => row.slot === 'mainHand' || row.slot === 'offHand');
+    expect(tools.map((row) => [row.id, row.wear.default, row.covers, row.hairFit])).toEqual([
+      ['lentus-smoker', 'HandLentusSmoker', [], undefined],
+      ['rivus-pole', 'HandRivusPole', [], undefined],
+      ['lucilla-horn', 'HandLucillaHorn', [], undefined],
+      ['semita-machete', 'HandSemitaMachete', [], undefined],
+    ]);
   });
 
   it('returns undefined for an unmapped character so the loader renders a placeholder', () => {
@@ -150,15 +204,17 @@ describe('the committed registry parses', () => {
     expect(wardrobeRow(registry, 'sword', 1)).toBeUndefined();
   });
 
-  it("draws each role's set piece of every armor and jewelry base at tier 3 in its line's own design", () => {
-    expect(registry.wardrobe.filter((row) => row.line !== undefined)).toHaveLength(24);
+  it("draws each role's set piece of every armor and jewelry base at each set tier in its line's own design", () => {
+    expect(registry.wardrobe.filter((row) => row.line !== undefined)).toHaveLength(8 * ROLES.length * SET_TIERS.length);
     for (const base of ['cap', 'shoulders', 'tunic', 'gloves', 'trousers', 'boots', 'amulet', 'bracelet']) {
-      for (const role of ROLES) {
-        const row = wardrobeRow(registry, base, 3, role);
-        expect(row, `${role} ${base}`).toMatchObject({ base, tier: 3, line: role });
-        expect(row!.ground).not.toBe(wardrobeRow(registry, base, 3)!.ground);
+      for (const tier of SET_TIERS) {
+        for (const role of ROLES) {
+          const row = wardrobeRow(registry, base, tier, role);
+          expect(row, `${role} ${base} at tier ${tier}`).toMatchObject({ base, tier, line: role });
+          expect(row!.ground).not.toBe(wardrobeRow(registry, base, tier)!.ground);
+        }
       }
-      expect(wardrobeRow(registry, base, 1, 'healer'), base).toBeUndefined();
+      expect(wardrobeRow(registry, base, 2, 'healer'), base).toBeUndefined();
     }
     const wimple = wardrobeRow(registry, 'cap', 3, 'healer')!;
     expect(wimple.ground).toBe('GroundCapHealerT3');
@@ -173,10 +229,33 @@ describe('the committed registry parses', () => {
     expect(wardrobeRow(registry, 'gloves', 3, 'fighter')).toMatchObject({ covers: ['HandL', 'HandR'], wear: { default: 'WearGlovesFighterT3' } });
   });
 
-  /** A nightmare kind added without a trophy model would drop its trophy as a bare name. */
+  /** A nightmare kind added without a trophy model would drop its trophy as a bare name. A boss's summons drop no trophy, so they need none. */
   it("lays every nightmare's trophy as its own ground model", () => {
     expect(registry.trophyModels).toEqual([
       { id: 'ghost', stem: 'GroundGhostlyWisp' },
+      { id: 'petal-wisp', stem: 'GroundWispPetal' },
+      { id: 'meadow-hare', stem: 'GroundHareFoot' },
+      { id: 'field-bee', stem: 'GroundBeeSting' },
+      { id: 'bloom-mantis', stem: 'GroundMantisHook' },
+      { id: 'nettle-sprite', stem: 'GroundNettleBarb' },
+      { id: 'blossom-stag', stem: 'GroundBlossomAntler' },
+      { id: 'werewolf', stem: 'GroundWerewolfTuft' },
+      { id: 'hive-guard', stem: 'GroundGuardMandible' },
+      { id: 'wax-golem', stem: 'GroundWaxCore' },
+      { id: 'comb-drone', stem: 'GroundWaxPlate' },
+      { id: 'orchard-crow', stem: 'GroundCrowFeather' },
+      { id: 'melt-newt', stem: 'GroundNewtCrest' },
+      { id: 'mud-toad', stem: 'GroundWartStone' },
+      { id: 'bud-shaman', stem: 'GroundShamanBud' },
+      { id: 'lantern-moth', stem: 'GroundEyespotScale' },
+      { id: 'troll-raider', stem: 'GroundTrollTusk' },
+      { id: 'thorn-warden', stem: 'GroundWardenThorn' },
+      { id: 'moss-troll', stem: 'GroundMossCap' },
+      { id: 'plume-warden', stem: 'GroundPlume' },
+      { id: 'bloom-thrall', stem: 'GroundThrallBriar' },
+      { id: 'strangler-vine', stem: 'GroundVineNectary' },
+      { id: 'hive-queen', stem: 'GroundQueenCrown' },
+      { id: 'ver', stem: 'GroundHeartbloom' },
       { id: 'wolf', stem: 'GroundWolfFang' },
       { id: 'boar', stem: 'GroundBoarTusk' },
       { id: 'bogey', stem: 'GroundBogeyKnot' },
@@ -184,7 +263,7 @@ describe('the committed registry parses', () => {
       { id: 'skeleton-warrior', stem: 'GroundCrackedSkull' },
       { id: 'necromancer', stem: 'GroundNecromancerSigil' },
     ]);
-    for (const kind of MONSTER_KIND_IDS) expect(trophyModelStem(registry, kind), kind).toBeDefined();
+    expect(MONSTER_KIND_IDS.filter((kind) => trophyModelStem(registry, kind) === undefined)).toEqual(['nurse-bee', 'thornling']);
   });
 
   it('lists every model once, character models before object models', () => {
@@ -229,7 +308,7 @@ describe('the committed registry parses', () => {
     expect(objectModel(registry, 'stone-wall-corner')?.colliders).toHaveLength(2);
   });
 
-  it('gives a door anchor to the six buildings with an interior, to the crypt, and to the two room thresholds', () => {
+  it("gives a door anchor to the buildings with an interior, to the crypt and the comb mound, to the ruin's breach, and to the room thresholds", () => {
     const anchored = registry.objectModels.filter((rule) => rule.doors.length > 0).map((rule) => rule.id);
     expect(anchored.sort()).toEqual([
       'building-barracks',
@@ -238,9 +317,20 @@ describe('the committed registry parses', () => {
       'building-tavern',
       'building-tower',
       'building-townhall',
+      'chieftain-hall',
+      'cider-house',
+      'comb-mound',
+      'comb-threshold-a',
+      'comb-threshold-b',
       'crypt',
+      'keeper-shed-a',
+      'keeper-shed-b',
+      'ruin-breach',
       'stone-room-threshold',
       'timber-room-threshold',
+      'turf-hut-a',
+      'turf-hut-b',
+      'turf-hut-c',
     ]);
   });
 
@@ -274,6 +364,11 @@ describe('the committed registry parses', () => {
       'stone-hearth': 'hearth',
       'skull-candle': 'candle',
       'candle-shrine': 'candle',
+      'wax-lamp': 'candle',
+      'ruin-lamp-a': 'lamp',
+      'ruin-lamp-b': 'lamp',
+      'ruin-lamp-c': 'lamp',
+      'custos-shrine': 'lamp',
     });
   });
 });
@@ -307,7 +402,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     trophyModels: [{ id: 'ghost', stem: 'GroundGhostlyWisp' }],
     // The role rows come first, so a lookup that ignored the line would find one of them in place of the neutral row.
     wardrobe: [
-      ...wardrobeBases.flatMap((base) => ROLES.map((role) => rawRow(base, 3, role))),
+      ...wardrobeBases.flatMap((base) => SET_TIERS.flatMap((tier) => ROLES.map((role) => rawRow(base, tier, role)))),
       ...wardrobeBases.flatMap((base) => [1, 2, 3, 4, 5].map((tier) => rawRow(base, tier))),
     ],
     npcWear: [
@@ -380,6 +475,25 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(wornLook(registry, { slot: 'head', wearId: 'apron' }, 'vigils')).toBeUndefined();
   });
 
+  it("holds in a hand whatever is in a hand slot, an NPC's tool too, and hangs a hand model there for an item alone", () => {
+    const registry = parseModelRegistry(valid);
+    const pin = { slot: 'mainHand', wearId: 'rolling-pin' } as const;
+    const sword = { slot: 'mainHand', baseId: 'sword', tier: 1 } as const;
+    const apron = { slot: 'chest', wearId: 'apron' } as const;
+    expect([pin, sword, apron].map((piece) => [heldInHand(piece), hangsOnHand(piece)])).toEqual([
+      [true, false],
+      [true, true],
+      [false, false],
+    ]);
+    expect(wornLook(registry, pin, 'umbrae')).toEqual({ row: registry.npcWear[1], stem: 'WearRollingPin' });
+  });
+
+  it("reads where a model's Idle carries its gesture, and nothing for a model without one", () => {
+    const registry = parseModelRegistry(broken((raw) => Object.assign(raw.characterModels[0]!, { idleGesture: { from: 40, to: 106 } })));
+    expect(gestureOf(registry, 'hero')).toEqual({ from: 40, to: 106 });
+    expect(gestureOf(parseModelRegistry(valid), 'hero')).toBeUndefined();
+  });
+
   it.each([
     ['an empty stem', (registry: typeof valid) => (registry.objectModels[0]!.model.stem = ''), /non-empty string/],
     ['an empty object id', (registry: typeof valid) => (registry.objectModels[0]!.id = ''), /non-empty string/],
@@ -422,14 +536,14 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'a role row outside the set tiers',
       (registry: typeof valid) => registry.wardrobe.push(rawRow('boots', 2, 'fighter')),
-      /wardrobe\[64\]\.line: no set piece is made at tier 2/,
+      /wardrobe\[88\]\.line: no set piece is made at tier 2/,
     ],
-    ['a row of no role', (registry: typeof valid) => (row(registry, 'cap', 3, 'mystic').line = 'bard'), /wardrobe\[2\]\.line: no role "bard"/],
-    ['a wardrobe row of no tier', (registry: typeof valid) => (row(registry, 'cap', 5).tier = 6), /wardrobe\[28\]\.tier: expected a tier from 1 to 5/],
+    ['a row of no role', (registry: typeof valid) => (row(registry, 'cap', 3, 'mystic').line = 'bard'), /wardrobe\[5\]\.line: no role "bard"/],
+    ['a wardrobe row of no tier', (registry: typeof valid) => (row(registry, 'cap', 5).tier = 6), /wardrobe\[52\]\.tier: expected a tier from 1 to 5/],
     [
       'a wardrobe row of a held item',
       (registry: typeof valid) => (row(registry, 'cap', 1).base = 'sword'),
-      /wardrobe\[24\]\.base: no armor or jewelry "sword"/,
+      /wardrobe\[48\]\.base: no armor or jewelry "sword"/,
     ],
     [
       'a bracelet row missing a wrist',
@@ -449,7 +563,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'a row that leaves a people without a piece',
       (registry: typeof valid) => (row(registry, 'cap', 1).wear = { peoples: { vigils: 'WearCapVigils' } }),
-      /wardrobe\[24\]\.wear: no piece for sopors in head/,
+      /wardrobe\[48\]\.wear: no piece for sopors in head/,
     ],
     [
       'a piece fitted to no people',
@@ -483,6 +597,42 @@ describe('structural invariants the JSON shape cannot express', () => {
       'an NPC-only piece covering no body region',
       (registry: typeof valid) => (registry.npcWear[0]!.covers = ['Tail']),
       /npcWear\[0\]\.covers\[0\]: no body region "Tail"/,
+    ],
+    [
+      'a tool in a hand that covers a body region',
+      (registry: typeof valid) => (registry.npcWear[1]!.covers = ['HandR']),
+      /npcWear\[1\]: a tool in a hand is held there, so it covers nothing and tucks no hair/,
+    ],
+    [
+      'a tool in a hand that tucks the hair',
+      (registry: typeof valid) => Object.assign(registry.npcWear[1]!, { hairFit: 'Kerchief' }),
+      /npcWear\[1\]: a tool in a hand is held there/,
+    ],
+    [
+      'an idle gesture on a model that expects no Idle',
+      (registry: typeof valid) =>
+        Object.assign(registry.characterModels[0]!, { model: { stem: 'A', expectedClips: ['Fly'] }, idleGesture: { from: 1, to: 2 } }),
+      /characterModels\[0\]\.idleGesture: the model expects no Idle/,
+    ],
+    [
+      'an idle gesture ending where it starts',
+      (registry: typeof valid) => Object.assign(registry.characterModels[0]!, { idleGesture: { from: 40, to: 40 } }),
+      /characterModels\[0\]\.idleGesture: expected two whole frames, from before to/,
+    ],
+    [
+      'an idle gesture between parts of frames',
+      (registry: typeof valid) => Object.assign(registry.characterModels[0]!, { idleGesture: { from: 40.5, to: 106 } }),
+      /idleGesture: expected two whole frames/,
+    ],
+    [
+      'an idle gesture before the loop',
+      (registry: typeof valid) => Object.assign(registry.characterModels[0]!, { idleGesture: { from: -1, to: 106 } }),
+      /idleGesture: expected two whole frames/,
+    ],
+    [
+      'an idle gesture without its end',
+      (registry: typeof valid) => Object.assign(registry.characterModels[0]!, { idleGesture: { from: 1 } }),
+      /idleGesture\.to: expected a number/,
     ],
     ['a footprint without extent', (registry: typeof valid) => (registry.objectModels[0]!.footprint.depth = 0), /footprint\.depth: expected a positive number/],
     [

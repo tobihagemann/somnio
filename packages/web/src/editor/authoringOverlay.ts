@@ -6,6 +6,7 @@ import {
   headingRadians,
   modelToWorld,
   objectModel,
+  rectCenter,
   rectContains,
   resolveDoor,
   sectorOrigin,
@@ -246,10 +247,6 @@ export function overlayLabels(sector: Sector, registry: ModelRegistry, issues: r
 }
 
 const GRID_NAME = 'authoring-grid';
-
-function rectCenter(rect: Rect): Point {
-  return { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
-}
 
 /** An empty group standing where a placement does, so its children are positioned in model space. */
 function turned(transform: Transform): THREE.Group {

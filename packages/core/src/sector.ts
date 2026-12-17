@@ -1,6 +1,7 @@
 import type { Fixture, Outfit, SectorView, Service } from '@somnio/protocol';
 import type { Point, Rect } from './geometry.ts';
 import type { Heading } from './heading.ts';
+import { monsterKind } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
 import type { DialogStep } from './npcDialog.ts';
 import type { People } from './people.ts';
@@ -60,11 +61,18 @@ export interface MonsterSpawn {
   route?: Point[];
   /** The hours it keeps its monsters alive in: every hour unless given. */
   hours?: SpawnHours;
+  /** The whole seconds it waits to refill a slot, in place of its kind's `respawnSeconds`. */
+  respawnSeconds?: number;
 }
 
 /** The hours a monster spawn may keep its monsters to: `night`, while the sun is down. */
 export const SPAWN_HOURS = ['night'] as const;
 export type SpawnHours = (typeof SPAWN_HOURS)[number];
+
+/** How long the spawn waits to refill a slot: its own respawn time, else its kind's. */
+export function spawnRespawnSeconds(spawn: MonsterSpawn): number {
+  return spawn.respawnSeconds ?? monsterKind(spawn.kind).respawnSeconds;
+}
 
 /** The spawn's route in its space: its points from the area's corner. */
 export function spawnRoute(sector: SectorView, spawn: MonsterSpawn): Point[] | undefined {

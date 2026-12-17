@@ -1332,6 +1332,166 @@
     ]
   },
   "kind": "outdoor",
+  "npcs": [
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "My people were born of spring's memory. Out there, the year is still waking."
+        },
+        {
+          "text": "Four gates, four seasons. Start in the east. Spring is the gentlest of them."
+        }
+      ],
+      "facing": 135,
+      "greeting": "Well met, $name. Spring lies just past this gate.",
+      "id": "oriens",
+      "name": "Oriens",
+      "outfit": [
+        {
+          "baseId": "cap",
+          "slot": "head",
+          "tier": 1
+        },
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 2
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 2
+        }
+      ],
+      "x": 37.6,
+      "z": 23.6
+    },
+    {
+      "characterModelId": "dreamer-lumina",
+      "dialog": [
+        {
+          "text": "Summer lies south of this gate, the year at its brightest. My people were born of it."
+        },
+        {
+          "text": "Edaria keeps no season of its own. That is why it is so calm here."
+        }
+      ],
+      "facing": 300,
+      "greeting": "Warm days to you, $name.",
+      "id": "unda",
+      "name": "Unda",
+      "outfit": [
+        {
+          "baseId": "shoulders",
+          "slot": "shoulders",
+          "tier": 1
+        },
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 2
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        }
+      ],
+      "x": 23.4,
+      "z": 37
+    },
+    {
+      "characterModelId": "dreamer-umbrae",
+      "dialog": [
+        {
+          "text": "Autumn lies west of here, where my people come from. They say the dead walk there."
+        },
+        {
+          "text": "The nightmares never rest for long. Neither does the board."
+        }
+      ],
+      "facing": 55,
+      "greeting": "New bounties every day, $name. I read them before anyone else.",
+      "id": "nuntius",
+      "name": "Nuntius",
+      "outfit": [
+        {
+          "baseId": "cap",
+          "slot": "head",
+          "tier": 2
+        },
+        {
+          "baseId": "shoulders",
+          "slot": "shoulders",
+          "tier": 2
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 2
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        }
+      ],
+      "x": 16.9,
+      "z": 17.3
+    },
+    {
+      "characterModelId": "dreamer-sopors",
+      "dialog": [
+        {
+          "text": "Winter is my people's season. The year sleeps deepest there."
+        }
+      ],
+      "facing": 240,
+      "greeting": "Cold past the north gate, $name. Take care.",
+      "id": "lapis",
+      "name": "Lapis",
+      "outfit": [
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 2
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 2
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 2
+        }
+      ],
+      "x": 23.5,
+      "z": 3.4
+    }
+  ],
   "origin": {
     "x": 0,
     "z": 0

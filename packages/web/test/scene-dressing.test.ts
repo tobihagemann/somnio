@@ -15,6 +15,7 @@ import type * as Wardrobe from '@/scene/wardrobe';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { entityStateOf } from './helpers/entityState';
+import { stubModelAssets } from './helpers/modelAssets';
 import { recordingCompiler } from './helpers/programVariants';
 
 /**
@@ -72,10 +73,11 @@ const WARDROBE: WardrobeRow[] = [
   { base: 'shoulders', tier: 1, ground: 'GroundShoulders', covers: [], wear: { default: 'WearMantle' } },
 ];
 
-/** An apron over the torso and a rolling pin in the hand, which only NPCs wear. */
+/** An apron over the torso, a rolling pin in the hand, and a sash over the torso exported without a skin, which only NPCs wear. */
 const NPC_WEAR: NPCWearRow[] = [
   { id: 'apron', slot: 'chest', covers: ['Torso'], wear: { default: 'WearApron' } },
-  { id: 'rolling-pin', slot: 'mainHand', covers: [], wear: { default: 'WearRollingPin' } },
+  { id: 'rolling-pin', slot: 'mainHand', covers: [], wear: { default: 'HandRollingPin' } },
+  { id: 'sash', slot: 'chest', covers: ['Torso'], wear: { default: 'WearStiffSash' } },
 ];
 
 /** The images the tier-3 tunic's map and the mantle's draw, each closed once its layer holds it. */
@@ -144,9 +146,15 @@ function bodyPrototype(headTurn = 0): THREE.Object3D {
  * A worn piece on a rig of its own, as the pack publishes one: a cap low on the head, under the
  * crown's top, a hat from the crown's top to 1.3 m, a tunic round the torso, the tier-3 one drawn
  * from an image, a mantle on the shoulders drawn from another, or boots whose second mesh is skinned
- * to a joint no body has.
+ * to a joint no body has. A rolling pin is a static model held at its grip, as a hand model is, and so
+ * is the sash, which the pack failed to skin.
  */
 function piecePrototype(stem: string): THREE.Object3D {
+  if (stem === 'HandRollingPin' || stem === 'WearStiffSash') {
+    const model = new THREE.Object3D();
+    model.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4), new THREE.MeshStandardMaterial()), { name: stem }));
+    return model;
+  }
   const { root, bones } = rig();
   const geometry =
     stem === 'WearCap'
@@ -216,8 +224,7 @@ function dressingScene(options: { character?: boolean; ground?: ModelAssets['gro
     }
     return load;
   };
-  const assets: ModelAssets = {
-    prewarm: async () => {},
+  const assets = stubModelAssets({
     character: () => {
       if (options.character === false) return undefined;
       const model = cloneSkinned(prototype);
@@ -226,20 +233,18 @@ function dressingScene(options: { character?: boolean; ground?: ModelAssets['gro
     },
     hand: (baseId) => Object.assign(new THREE.Object3D(), { name: baseId }),
     ground: options.ground ?? (() => undefined),
-    trophy: () => undefined,
     object: () => {
       if (options.sectors !== true) return undefined;
       work.ms += work.slowBuild ?? SECTOR_STEP_MS.build;
       return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
     },
     wear: (stem) => held(stem).promise,
-    retryWear: () => {},
     clipsFor: () => (options.idleRise === undefined ? [] : [idleClip(options.idleRise)]),
     prototypeMeshes: (id) =>
       options.sectors === true && id === 'box'
         ? [{ geometry: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), material: new THREE.MeshBasicMaterial(), matrix: new THREE.Matrix4() }]
         : undefined,
-  };
+  });
   const scene = new WorldScene(assets, REGISTRY, 1, false, () => work.ms, { rasterize: () => {} });
   scene.spreadSectors = options.sectors === true;
   const wear = vi.spyOn(assets, 'wear');
@@ -334,22 +339,38 @@ describe('dressing a body', () => {
     expect(vertexCount(mesh!)).toBe(pieceVertices('WearCap') + pieceVertices('WearTunic') + regionVertices(models[0]!, 'Crown', 'ThighL'));
   });
 
-  it("dresses an NPC in a people's body at its people's scale in NPC-only pieces, a tool in its hand worn as the rest are", async () => {
-    const { scene, models, load } = dressingScene();
+  it("dresses an NPC in a people's body at its people's scale in NPC-only pieces, and hangs its tool on its hand", async () => {
+    const { scene, models, wear, load } = dressingScene();
     const worn: Outfit = [
       { slot: 'mainHand', wearId: 'rolling-pin' },
       { slot: 'chest', wearId: 'apron' },
     ];
     scene.placeEntity(clientEntity({ id: 'npc:Bakery/baker', kind: 'npc', name: 'Baker', people: 'sopors', outfit: worn }));
-    await load('WearRollingPin');
+    const hand = models[0]!.getObjectByName('handslotr')!;
+    expect(hand.children).toEqual([]);
+    await load('HandRollingPin');
     await load('WearApron');
     dressAll(scene);
 
     const model = models[0]!;
     expect(model.parent!.scale.toArray()).toEqual(SOPORS.map((axis) => axis * CHARACTER_SCALE));
     expect(region(model, 'Torso').visible).toBe(false);
-    expect(vertexCount(bakeOf(model)!)).toBe(pieceVertices('WearRollingPin') + pieceVertices('WearApron') + regionVertices(model, 'Crown', 'ThighL'));
-    expect(model.getObjectByName('handslotr')!.children).toEqual([]);
+    expect(vertexCount(bakeOf(model)!)).toBe(pieceVertices('WearApron') + regionVertices(model, 'Crown', 'ThighL'));
+    expect(hand.children.map((prop) => [prop.getObjectByName('HandRollingPin')?.type, prop.visible, prop.position.toArray()])).toEqual([
+      ['Mesh', true, [0, 0, 0]],
+    ]);
+    expect(wear.mock.calls.map(([stem]) => stem).sort()).toEqual(['HandRollingPin', 'WearApron']);
+  });
+
+  it('wears nothing of a piece with no skinned mesh, and says so, leaving the region it would cover drawn', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { scene, models, load } = dressingScene();
+    scene.placeEntity(clientEntity({ id: 'npc:Bakery/baker', kind: 'npc', name: 'Baker', people: 'vigils', outfit: [{ slot: 'chest', wearId: 'sash' }] }));
+    await load('WearStiffSash');
+    dressAll(scene);
+
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('worn piece "WearStiffSash" has no skinned mesh'));
+    expect(vertexCount(bakeOf(models[0]!)!)).toBe(regionVertices(models[0]!, 'Torso', 'Crown', 'ThighL'));
   });
 
   it('frames the portraits to the top of a hat standing above the head, as far again over the head as the hat stands', async () => {

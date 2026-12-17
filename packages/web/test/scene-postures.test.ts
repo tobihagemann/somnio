@@ -39,6 +39,7 @@ import { GameplayTransport } from '@/transport';
 import { GOLDEN_FRAMES_PATH } from '../../protocol/test/support/fixtures.ts';
 import { entityStateOf } from './helpers/entityState';
 import { fakeSocketFactory } from './helpers/fakeSocket';
+import { stubModelAssets } from './helpers/modelAssets';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { clientEntity, enterSpaceFrame, entityFrame, outfit, sectorFrame } from './helpers/worldFixture';
@@ -426,18 +427,12 @@ function bench(): THREE.Object3D {
 }
 
 function assets(clips: THREE.AnimationClip[] = CLIPS, body: () => THREE.Object3D = posableBody): ModelAssets {
-  return {
-    prewarm: async () => {},
+  return stubModelAssets({
     character: () => body(),
     hand: (baseId) => Object.assign(new THREE.Object3D(), { name: baseId }),
-    ground: () => undefined,
-    trophy: () => undefined,
     object: (modelId) => (modelId === 'bench' ? bench() : undefined),
-    wear: () => Promise.resolve(undefined),
-    retryWear: () => {},
     clipsFor: () => clips,
-    prototypeMeshes: () => undefined,
-  };
+  });
 }
 
 /** A committed room, by name. */
@@ -2612,6 +2607,7 @@ describe('sheathing and drawing', () => {
               if (event.kind === 'footstep' && event.entityId === 'peer') steps.push(frame);
               return undefined;
             },
+            standing: () => {},
             audible: () => true,
             silenceSpace: () => {},
           });
@@ -2867,6 +2863,77 @@ describe('a wave or a cheer with something in hand', () => {
     expect(started()).not.toContain('Draw');
     expect(mainHandShown(scene)).toBe(true);
   });
+});
+
+describe("a keeper's tool", () => {
+  /** Each spring keeper who holds a tool, the tool, the stem it is drawn as, and the keeper's people. */
+  const KEEPERS = [
+    ['Lentus', 'lentus-smoker', 'HandLentusSmoker', 'sopors'],
+    ['Rivus', 'rivus-pole', 'HandRivusPole', 'vigils'],
+    ['Lucilla', 'lucilla-horn', 'HandLucillaHorn', 'lumina'],
+    ['Semita', 'semita-machete', 'HandSemitaMachete', 'vigils'],
+  ] as const;
+
+  /** A keeper holding `wearId` in the off hand, as the committed sectors have each, once the tool has loaded, and the clips started on the keeper since. */
+  async function keeper(wearId: string, people: People): Promise<{ scene: WorldScene; started: () => string[]; wear: ReturnType<typeof vi.fn> }> {
+    const wear = vi.fn((stem: string) =>
+      Promise.resolve<THREE.Object3D | undefined>(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05)), { name: stem })),
+    );
+    const scene = new WorldScene({ ...assets(), wear }, REGISTRY, 16 / 9, false);
+    scene.placeEntity(
+      clientEntity({
+        id: 'npc:Glade/keeper',
+        kind: 'npc',
+        name: 'Keeper',
+        characterModelId: `dreamer-${people}`,
+        people,
+        outfit: [{ slot: 'offHand', wearId }],
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    scene.tick(MAX_TICK_DELTA);
+    const play = spyOnPlay();
+    return { scene, started: () => startedOn(scene, play, 'npc:Glade/keeper'), wear };
+  }
+
+  /** What each hand slot of the keeper holds, by name, and whether it shows. */
+  function hands(scene: WorldScene): { offHand: [string, boolean][]; mainHand: [string, boolean][] } {
+    const on = (bone: string): [string, boolean][] =>
+      nodeOf(scene, 'npc:Glade/keeper')
+        .getObjectByName(bone)!
+        .children.map(({ name, visible }) => [name, visible]);
+    return { offHand: on('handslotl'), mainHand: on('handslotr') };
+  }
+
+  it.each(KEEPERS)("%s holds the tool on the off hand's bone, a static model the body does not wear", async (_name, wearId, stem, people) => {
+    const { scene, wear } = await keeper(wearId, people);
+
+    expect(hands(scene)).toEqual({ offHand: [[stem, true]], mainHand: [] });
+    expect(nodeOf(scene, 'npc:Glade/keeper').getObjectByName(stem)!.parent!.name).toBe('handslotl');
+    expect(wear.mock.calls).toEqual([[stem]]);
+  });
+
+  it.each(KEEPERS)(
+    '%s puts the tool away for the whole of a wave, from the start of the sheathe to the end of the draw',
+    async (_name, wearId, stem, people) => {
+      const { scene, started } = await keeper(wearId, people);
+      scene.showEmote('npc:Glade/keeper', 'wave');
+
+      expect(started()).toEqual(['Sheathe']);
+      scene.tick(0.01);
+      expect(hands(scene).offHand).toEqual([[stem, false]]);
+      for (let tick = 0; tick < 400 && !started().includes('Draw'); tick += 1) {
+        expect(hands(scene).offHand).toEqual([[stem, false]]);
+        scene.tick(0.01);
+      }
+      expect(started()).toEqual(['Sheathe', 'Waving', 'Draw']);
+      // Past the contact a held item comes back at, and short of the end of the draw.
+      run(scene, DRAW_SECONDS - 0.04);
+      expect(hands(scene).offHand).toEqual([[stem, false]]);
+      run(scene, 0.08);
+      expect(hands(scene).offHand).toEqual([[stem, true]]);
+    },
+  );
 });
 
 describe("the order a pose's clips give way in", () => {

@@ -9,6 +9,7 @@ import { sunState } from '@/scene/dayNightSun';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { FIXED_LIGHTS, drawnDirection } from './helpers/fixedLights';
 import { recordingRenderer } from './helpers/recordingRenderer';
+import { stubModelAssets } from './helpers/modelAssets';
 import { clientEntity, outfit } from './helpers/worldFixture';
 
 /** A body with the rig's two hand bones, as the pack's characters carry them. */
@@ -20,18 +21,10 @@ function rig(): THREE.Object3D {
 }
 
 function assets(resolves: () => boolean): ModelAssets {
-  return {
-    prewarm: async () => {},
+  return stubModelAssets({
     character: () => (resolves() ? rig() : undefined),
     hand: (baseId) => Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.1)), { name: baseId }),
-    ground: () => undefined,
-    trophy: () => undefined,
-    object: () => undefined,
-    wear: () => Promise.resolve(undefined),
-    retryWear: () => {},
-    clipsFor: () => [],
-    prototypeMeshes: () => undefined,
-  };
+  });
 }
 
 function makeScene(resolves = () => false): WorldScene {

@@ -1602,7 +1602,7 @@ describe('the service panel', () => {
     expect(p.panel.root.querySelector('h1')?.textContent).toBe('Sana');
     expect(p.text()).toContain('Master of the Healers');
     expect(p.text()).toContain('Passing it commits you to nothing');
-    expect(p.text()).toContain('Walk to the North Wood and come back.');
+    expect(p.text()).toContain('Walk to the Bee Fields and come back.');
     expect(p.text()).toContain('You cannot strike while you hold this quest.');
     // At the row's trailing edge, as every quest's button is.
     expect(p.panel.root.querySelector('.service-body button')?.parentElement?.className).toBe('teaching-action');
@@ -1786,7 +1786,7 @@ describe('the service panel', () => {
     expect(p.row('guard')).toContain('Study this');
     expect(p.row('follow-through')).toContain('Needs Strike at rank 2');
     expect(p.row('toughening')).toContain('Rank 5 of 5');
-    // One control per teaching that has something to do, none for the rest, and the word for Memor to take.
+    // One control per teaching that has something to do, none for the rest, and the quest to take word to Verna.
     expect(p.buttons()).toEqual(['Take the quest', 'Study this', 'Study this', 'Study this', 'Close']);
     p.press('Study this');
     expect(p.calls).toEqual(['study:guard']);
@@ -1796,7 +1796,7 @@ describe('the service panel', () => {
     const p = mount();
     p.render(p.npc('fighterMaster'), { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }] });
     const first = p.panel.root.querySelector('.service-body')!.firstElementChild!;
-    expect([first.getAttribute('data-quest'), first.textContent]).toEqual(['word-for-memor-fighter', expect.stringContaining('A Word for Memor')]);
+    expect([first.getAttribute('data-quest'), first.textContent]).toEqual(['word-for-memor-fighter', expect.stringContaining('A Word for Verna')]);
   });
 
   it('walks a teaching earned by a task from taking the task to learning it, saying what the task is before it is taken', () => {
@@ -1833,6 +1833,7 @@ describe('the service panel', () => {
     const MEMOR = 'npc:Graveyard/memor';
     const libus = () => clientEntity({ id: LIBUS, kind: 'npc', name: 'Libus' });
     const memor = () => clientEntity({ id: MEMOR, kind: 'npc', name: 'Memor' });
+    const verna = () => clientEntity({ id: 'npc:BlossomMeadow/verna', kind: 'npc', name: 'Verna' });
 
     it("offers Libus's errand under his name alone, with what it asks and pays, and takes it on", () => {
       const p = mount();
@@ -1866,7 +1867,7 @@ describe('the service panel', () => {
 
     it('takes in a quest given elsewhere under the name of the master who gave it', () => {
       const p = mount();
-      p.holding(memor(), { role: 'fighter', ranks: [] }, 'word-for-memor-fighter', [1]);
+      p.holding(verna(), { role: 'fighter', ranks: [] }, 'word-for-memor-fighter', [1]);
       expect(p.quest('word-for-memor-fighter')).toContain('You did what Pugnax asked.');
       p.press('Turn in');
       expect(p.calls).toEqual(['turnIn:word-for-memor-fighter']);
@@ -2225,7 +2226,7 @@ describe('the service panel', () => {
       p.render(mercus(), { ranks: [] }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
-        ["Healers' Set (3/6)", true],
+        ['The Votive Flame (3/6)', true],
         ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
@@ -2233,17 +2234,17 @@ describe('the service panel', () => {
       p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
-        ["Healers' Set (3/6)", true],
+        ['The Votive Flame (3/6)', true],
         ['(2) Renewal lasts 4 s longer.', true],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
       ]);
-      // Two pieces of its set and three of the line's set of a tier `SET_TIERS` does not hold yet: that set counts, so none of its steps is lit.
-      const outnumbered = setOf(5, 'healer').map((piece, index) => (index < 2 ? piece : ({ ...piece, tier: 4 } as unknown as ItemInstance)));
+      // Two pieces of its set and three of the line's set at another tier: that set counts, so none of its steps is lit.
+      const outnumbered = setOf(5, 'healer').map((piece, index) => (index < 2 ? piece : { ...piece, tier: 1 as const }));
       p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 1000, worn: outnumbered }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
-        ["Healers' Set (2/6)", true],
+        ['The Votive Flame (2/6)', true],
         ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
@@ -2472,6 +2473,9 @@ describe('the sound through the shell', () => {
       socketFactory: factory,
       createAudioContext: () => audio.asContext(),
     });
+    // These tests hear the title over the splash and never look at it. Its first frame would draw the
+    // grounds of every sector its shots frame, inline with no `Worker` here, which takes seconds a test.
+    vi.spyOn(shell.splash!, 'update').mockImplementation(() => {});
     const logIn = (): ((message: SomnioMessage) => void) => {
       shell.controller.beginSession({ kind: 'login', credentials: { email: 'tester@example.com', password: 'hunter22', rememberMe: false } });
       const socket = latest();

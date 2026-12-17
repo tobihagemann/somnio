@@ -1,0 +1,1340 @@
+{
+  "blockers": [
+    {
+      "depth": 40.96,
+      "id": "ravine",
+      "width": 5.12,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 40.96,
+      "id": "bloom-wall",
+      "width": 12.8,
+      "x": 28.16,
+      "z": 0
+    },
+    {
+      "depth": 6.1,
+      "id": "north-band",
+      "width": 23.04,
+      "x": 5.12,
+      "z": 0
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "jungle-floor",
+    "marks": [
+      {
+        "id": "gen-road-east",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 16.64,
+              "z": 40.184
+            },
+            {
+              "x": 16.42,
+              "z": 40.067
+            },
+            {
+              "x": 16.2,
+              "z": 39.173
+            },
+            {
+              "x": 15.98,
+              "z": 38.28
+            },
+            {
+              "x": 15.76,
+              "z": 37.387
+            },
+            {
+              "x": 15.54,
+              "z": 36.493
+            },
+            {
+              "x": 15.32,
+              "z": 35.6
+            },
+            {
+              "x": 15.82,
+              "z": 34.836
+            },
+            {
+              "x": 16.32,
+              "z": 34.071
+            },
+            {
+              "x": 16.82,
+              "z": 33.307
+            },
+            {
+              "x": 17.32,
+              "z": 32.543
+            },
+            {
+              "x": 17.82,
+              "z": 31.779
+            },
+            {
+              "x": 18.32,
+              "z": 31.014
+            },
+            {
+              "x": 18.82,
+              "z": 30.25
+            },
+            {
+              "x": 18.652,
+              "z": 29.302
+            },
+            {
+              "x": 18.485,
+              "z": 28.353
+            },
+            {
+              "x": 18.317,
+              "z": 27.405
+            },
+            {
+              "x": 18.149,
+              "z": 26.456
+            },
+            {
+              "x": 17.982,
+              "z": 25.508
+            },
+            {
+              "x": 17.814,
+              "z": 24.559
+            },
+            {
+              "x": 17.646,
+              "z": 23.611
+            },
+            {
+              "x": 17.478,
+              "z": 22.662
+            },
+            {
+              "x": 17.311,
+              "z": 21.714
+            },
+            {
+              "x": 17.143,
+              "z": 20.765
+            },
+            {
+              "x": 16.975,
+              "z": 19.817
+            },
+            {
+              "x": 16.808,
+              "z": 18.868
+            },
+            {
+              "x": 16.64,
+              "z": 17.92
+            }
+          ],
+          "radius": 1.6
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 16,
+      "id": "ver",
+      "kind": "ver",
+      "maxAlive": 1,
+      "width": 16,
+      "x": 8.64,
+      "z": 9.92
+    },
+    {
+      "depth": 3.4,
+      "eliteChance": 0.15,
+      "id": "bloom-thralls-path",
+      "kind": "bloom-thrall",
+      "maxAlive": 3,
+      "width": 2.3,
+      "x": 19.4,
+      "z": 30.6
+    },
+    {
+      "depth": 4.4,
+      "eliteChance": 0.15,
+      "id": "bloom-thralls-east",
+      "kind": "bloom-thrall",
+      "maxAlive": 3,
+      "width": 2.2,
+      "x": 25.8,
+      "z": 30.6
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "custos",
+      "dialog": [
+        {
+          "text": "Ver keeps spring's memory. Torn as she is, she cannot stop the year from waking."
+        },
+        {
+          "text": "Every Vigil comes here once, $name, to see where we began.",
+          "when": {
+            "people": "vigils"
+          }
+        },
+        {
+          "text": "She cannot be beaten, only soothed. Will you help me quiet her?",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "She flings her buds. Stand in one as it opens, and it soothes her. Leave it, and thorns rise.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Tend her buds, $name, and step out of her choke and her bloom. Bring friends.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "held"
+          }
+        },
+        {
+          "text": "She rests, $name. For now, spring remembers itself. The other seasons still wait.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "done"
+          }
+        }
+      ],
+      "facing": 36,
+      "greeting": "Hush, $name. She sleeps badly, and she is so very close.",
+      "greetings": [
+        {
+          "people": "vigils",
+          "text": "She made us, $name. Be gentle with her."
+        }
+      ],
+      "id": "custos",
+      "name": "Custos",
+      "x": 12.73,
+      "z": 34.61
+    }
+  ],
+  "origin": {
+    "x": 204.8,
+    "z": -40.96
+  },
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "ravine-a",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 2.56
+    },
+    {
+      "id": "p1",
+      "modelId": "ravine-b",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 7.68
+    },
+    {
+      "id": "p2",
+      "modelId": "ravine-c",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 12.8
+    },
+    {
+      "id": "p3",
+      "modelId": "ravine-b",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 17.92
+    },
+    {
+      "id": "p4",
+      "modelId": "ravine-a",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 23.04
+    },
+    {
+      "id": "p5",
+      "modelId": "ravine-c",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 28.16
+    },
+    {
+      "id": "p6",
+      "modelId": "ravine-a",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 33.28
+    },
+    {
+      "id": "p7",
+      "modelId": "ravine-b",
+      "x": 2.56,
+      "yaw": 90,
+      "z": 38.4
+    },
+    {
+      "id": "heart",
+      "modelId": "heart-bloom",
+      "x": 16.64,
+      "z": 17.92
+    },
+    {
+      "id": "custos",
+      "modelId": "custos-shrine",
+      "x": 11.92,
+      "yaw": 8,
+      "z": 33.4
+    },
+    {
+      "id": "p10",
+      "modelId": "rim-spire-a",
+      "x": 28.626,
+      "yaw": 38,
+      "z": 25.3911
+    },
+    {
+      "id": "p11",
+      "modelId": "rim-rose-a",
+      "x": 35.185,
+      "yaw": 22,
+      "z": 24.6363
+    },
+    {
+      "id": "p12",
+      "modelId": "rim-spire-a",
+      "x": 29.9154,
+      "yaw": 49,
+      "z": 34.076
+    },
+    {
+      "id": "p13",
+      "modelId": "rim-spire-a",
+      "x": 36.3251,
+      "yaw": -28,
+      "z": 14.0463
+    },
+    {
+      "id": "p14",
+      "modelId": "rim-spire-b",
+      "x": 28.6912,
+      "yaw": -4,
+      "z": 28.7556
+    },
+    {
+      "id": "p15",
+      "modelId": "rim-rose-c",
+      "x": 35.928,
+      "yaw": -7,
+      "z": 17.708
+    },
+    {
+      "id": "p16",
+      "modelId": "rim-rose-a",
+      "x": 31.0443,
+      "yaw": 22,
+      "z": 26.6635
+    },
+    {
+      "id": "p17",
+      "modelId": "rim-spire-a",
+      "x": 33.6257,
+      "yaw": 6,
+      "z": 32.3107
+    },
+    {
+      "id": "p18",
+      "modelId": "rim-rose-c",
+      "x": 38.2059,
+      "yaw": 3,
+      "z": 10.9504
+    },
+    {
+      "id": "p19",
+      "modelId": "rim-spire-c",
+      "x": 39.224,
+      "yaw": -5,
+      "z": 4.7379
+    },
+    {
+      "id": "p20",
+      "modelId": "rim-rose-a",
+      "x": 38.9655,
+      "yaw": -50,
+      "z": 20.8574
+    },
+    {
+      "id": "p21",
+      "modelId": "rim-spire-c",
+      "x": 30.8331,
+      "yaw": -15,
+      "z": 5.6463
+    },
+    {
+      "id": "p22",
+      "modelId": "rim-spire-c",
+      "x": 29.4348,
+      "yaw": 3,
+      "z": 38.1761
+    },
+    {
+      "id": "p23",
+      "modelId": "rim-spire-b",
+      "x": 29.3165,
+      "yaw": -20,
+      "z": 8.8187
+    },
+    {
+      "id": "p24",
+      "modelId": "rim-rose-a",
+      "x": 32.9472,
+      "yaw": 4,
+      "z": 20.582
+    },
+    {
+      "id": "p25",
+      "modelId": "rim-rose-c",
+      "x": 36.787,
+      "yaw": -29,
+      "z": 28.4657
+    },
+    {
+      "id": "p26",
+      "modelId": "rim-rose-b",
+      "x": 38.5691,
+      "yaw": -9,
+      "z": 24.3591
+    },
+    {
+      "id": "p27",
+      "modelId": "rim-rose-b",
+      "x": 33.2582,
+      "yaw": 16,
+      "z": 2.0945
+    },
+    {
+      "id": "p28",
+      "modelId": "rim-spire-a",
+      "x": 37.8437,
+      "yaw": 23,
+      "z": 37.4861
+    },
+    {
+      "id": "p29",
+      "modelId": "rim-rose-c",
+      "x": 34.6368,
+      "yaw": 30,
+      "z": 6.7233
+    },
+    {
+      "id": "p30",
+      "modelId": "rim-rose-a",
+      "x": 31.2218,
+      "yaw": 14,
+      "z": 23.9793
+    },
+    {
+      "id": "p31",
+      "modelId": "rim-rose-c",
+      "x": 29.6725,
+      "yaw": 27,
+      "z": 12.693
+    },
+    {
+      "id": "p32",
+      "modelId": "rim-rose-b",
+      "x": 30.4336,
+      "yaw": 38,
+      "z": 17.962
+    },
+    {
+      "id": "p33",
+      "modelId": "rim-spire-b",
+      "x": 32.7713,
+      "yaw": 26,
+      "z": 13.9834
+    },
+    {
+      "id": "p34",
+      "modelId": "rim-spire-b",
+      "x": 38.2967,
+      "yaw": 29,
+      "z": 7.6874
+    },
+    {
+      "id": "p35",
+      "modelId": "rim-rose-b",
+      "x": 38.8604,
+      "yaw": -8,
+      "z": 33.4683
+    },
+    {
+      "id": "p36",
+      "modelId": "rim-rose-c",
+      "x": 33.3647,
+      "yaw": -19,
+      "z": 38.5005
+    },
+    {
+      "id": "p37",
+      "modelId": "rim-rose-b",
+      "x": 29.6505,
+      "yaw": -17,
+      "z": 1.7813
+    },
+    {
+      "id": "p38",
+      "modelId": "rim-rose-a",
+      "x": 32.672,
+      "yaw": -19,
+      "z": 29.7539
+    },
+    {
+      "id": "p39",
+      "modelId": "rim-rose-a",
+      "x": 35.1614,
+      "yaw": -32,
+      "z": 10.7392
+    },
+    {
+      "id": "p40",
+      "modelId": "rim-rose-a",
+      "x": 39.2043,
+      "yaw": -14,
+      "z": 15.6288
+    },
+    {
+      "id": "p41",
+      "modelId": "rim-spire-c",
+      "x": 28.7792,
+      "yaw": 34,
+      "z": 20.7516
+    },
+    {
+      "id": "p42",
+      "modelId": "rim-rose-a",
+      "x": 31.8363,
+      "yaw": 16,
+      "z": 10.597
+    },
+    {
+      "id": "p43",
+      "modelId": "rim-spire-b",
+      "x": 37.4433,
+      "yaw": 39,
+      "z": 1.8485
+    },
+    {
+      "id": "p44",
+      "modelId": "rim-rose-a",
+      "x": 30.3865,
+      "yaw": 33,
+      "z": 31.0452
+    },
+    {
+      "id": "p45",
+      "modelId": "rim-rose-b",
+      "x": 32.8651,
+      "yaw": -10,
+      "z": 35.2765
+    },
+    {
+      "id": "p46",
+      "modelId": "rim-rose-a",
+      "x": 35.8876,
+      "yaw": -23,
+      "z": 34.1499
+    },
+    {
+      "id": "p47",
+      "modelId": "rim-rose-a",
+      "x": 39.0863,
+      "yaw": -45,
+      "z": 30.1217
+    },
+    {
+      "id": "p48",
+      "modelId": "rim-spire-c",
+      "x": 34.0926,
+      "yaw": 31,
+      "z": 27.2956
+    },
+    {
+      "id": "p49",
+      "modelId": "rim-rose-a",
+      "x": 36.4686,
+      "yaw": 8,
+      "z": 21.4156
+    },
+    {
+      "id": "p50",
+      "modelId": "rim-spire-c",
+      "x": 36.4514,
+      "yaw": 3,
+      "z": 31.4863
+    },
+    {
+      "id": "p51",
+      "modelId": "rim-spire-b",
+      "x": 28.0131,
+      "yaw": -2,
+      "z": 15.4332
+    },
+    {
+      "id": "p52",
+      "modelId": "heart-sprig-b",
+      "x": 39.0162,
+      "yaw": -21,
+      "z": 39.9296
+    },
+    {
+      "id": "p53",
+      "modelId": "heart-sprig-a",
+      "x": 39.5447,
+      "yaw": 26,
+      "z": 26.6395
+    },
+    {
+      "id": "p54",
+      "modelId": "heart-sprig-a",
+      "x": 34.5842,
+      "yaw": -22,
+      "z": 14.3496
+    },
+    {
+      "id": "p55",
+      "modelId": "heart-sprig-a",
+      "x": 28.1479,
+      "yaw": 22,
+      "z": 6.5361
+    },
+    {
+      "id": "p56",
+      "modelId": "heart-sprig-b",
+      "x": 39.8838,
+      "yaw": -37,
+      "z": 1.7743
+    },
+    {
+      "id": "p57",
+      "modelId": "heart-sprig-b",
+      "x": 32.4385,
+      "yaw": -8,
+      "z": 8.3977
+    },
+    {
+      "id": "p58",
+      "modelId": "heart-sprig-a",
+      "x": 31.8504,
+      "yaw": 22,
+      "z": 33.3509
+    },
+    {
+      "id": "p59",
+      "modelId": "heart-sprig-b",
+      "x": 28.9703,
+      "yaw": 23,
+      "z": 4.5012
+    },
+    {
+      "id": "p60",
+      "modelId": "heart-sprig-a",
+      "x": 28.2655,
+      "yaw": -38,
+      "z": 17.6419
+    },
+    {
+      "id": "p61",
+      "modelId": "heart-sprig-a",
+      "x": 32.5061,
+      "yaw": 29,
+      "z": 17.497
+    },
+    {
+      "id": "p62",
+      "modelId": "heart-sprig-a",
+      "x": 28.2436,
+      "yaw": -25,
+      "z": 31.9961
+    },
+    {
+      "id": "p63",
+      "modelId": "heart-sprig-c",
+      "x": 35.2316,
+      "yaw": 27,
+      "z": 3.3345
+    },
+    {
+      "id": "p64",
+      "modelId": "heart-sprig-a",
+      "x": 28.1784,
+      "yaw": 34,
+      "z": 30.4814
+    },
+    {
+      "id": "p65",
+      "modelId": "heart-sprig-a",
+      "x": 35.9963,
+      "yaw": 45,
+      "z": 39.0895
+    },
+    {
+      "id": "p66",
+      "modelId": "heart-sprig-a",
+      "x": 38.7956,
+      "yaw": 7,
+      "z": 17.6353
+    },
+    {
+      "id": "p67",
+      "modelId": "heart-sprig-a",
+      "x": 39.602,
+      "yaw": -13,
+      "z": 37.2663
+    },
+    {
+      "id": "p68",
+      "modelId": "heart-sprig-b",
+      "x": 35.6374,
+      "yaw": 40,
+      "z": 37.3056
+    },
+    {
+      "id": "p69",
+      "modelId": "heart-sprig-b",
+      "x": 33.8918,
+      "yaw": -26,
+      "z": 16.2606
+    },
+    {
+      "id": "p70",
+      "modelId": "heart-sprig-b",
+      "x": 33.7177,
+      "yaw": 44,
+      "z": 23.0572
+    },
+    {
+      "id": "p71",
+      "modelId": "heart-sprig-a",
+      "x": 31.612,
+      "yaw": 38,
+      "z": 3.963
+    },
+    {
+      "id": "p72",
+      "modelId": "heart-sprig-c",
+      "x": 39.9384,
+      "yaw": 1,
+      "z": 13.0498
+    },
+    {
+      "id": "p73",
+      "modelId": "heart-sprig-a",
+      "x": 30.5538,
+      "yaw": 30,
+      "z": 21.4566
+    },
+    {
+      "id": "p74",
+      "modelId": "heart-sprig-b",
+      "x": 28.2481,
+      "yaw": -39,
+      "z": 36.1638
+    },
+    {
+      "id": "p75",
+      "modelId": "heart-sprig-b",
+      "x": 30.4706,
+      "yaw": -4,
+      "z": 15.3857
+    },
+    {
+      "id": "p76",
+      "modelId": "heart-sprig-a",
+      "x": 30.2524,
+      "yaw": -15,
+      "z": 35.8195
+    },
+    {
+      "id": "p77",
+      "modelId": "heart-sprig-a",
+      "x": 36.2449,
+      "yaw": 7,
+      "z": 8.7639
+    },
+    {
+      "id": "p78",
+      "modelId": "heart-sprig-a",
+      "x": 36.7785,
+      "yaw": -42,
+      "z": 4.0176
+    },
+    {
+      "id": "p79",
+      "modelId": "heart-sprig-c",
+      "x": 39.5392,
+      "yaw": -40,
+      "z": 35.5926
+    },
+    {
+      "id": "p80",
+      "modelId": "heart-sprig-a",
+      "x": 35.5112,
+      "yaw": -42,
+      "z": 1.251
+    },
+    {
+      "id": "p81",
+      "modelId": "heart-sprig-b",
+      "x": 36.627,
+      "yaw": 3,
+      "z": 26.1077
+    },
+    {
+      "id": "p82",
+      "modelId": "rim-rose-b",
+      "x": 16.1483,
+      "yaw": 5,
+      "z": 4.3105
+    },
+    {
+      "id": "p83",
+      "modelId": "rim-rose-a",
+      "x": 8.2562,
+      "yaw": 7,
+      "z": 3.3118
+    },
+    {
+      "id": "p84",
+      "modelId": "rim-rose-c",
+      "x": 8.9513,
+      "yaw": -18,
+      "z": 6.0869
+    },
+    {
+      "id": "p85",
+      "modelId": "rim-rose-b",
+      "x": 24.0323,
+      "yaw": 18,
+      "z": 3.0613
+    },
+    {
+      "id": "p86",
+      "modelId": "rim-rose-a",
+      "x": 18.3189,
+      "yaw": -26,
+      "z": 6.0233
+    },
+    {
+      "id": "p87",
+      "modelId": "rim-rose-b",
+      "x": 11.8388,
+      "yaw": 33,
+      "z": 3.7832
+    },
+    {
+      "id": "p88",
+      "modelId": "rim-spire-a",
+      "x": 21.0728,
+      "yaw": 22,
+      "z": 5.7835
+    },
+    {
+      "id": "p89",
+      "modelId": "rim-spire-a",
+      "x": 18.339,
+      "yaw": -5,
+      "z": 2.1943
+    },
+    {
+      "id": "p90",
+      "modelId": "rim-rose-b",
+      "x": 26.832,
+      "yaw": -21,
+      "z": 2.3696
+    },
+    {
+      "id": "p91",
+      "modelId": "rim-rose-a",
+      "x": 25.6547,
+      "yaw": 49,
+      "z": 5.2912
+    },
+    {
+      "id": "p92",
+      "modelId": "rim-spire-b",
+      "x": 13.9302,
+      "yaw": 12,
+      "z": 1.5937
+    },
+    {
+      "id": "p93",
+      "modelId": "rim-rose-a",
+      "x": 21.5685,
+      "yaw": 37,
+      "z": 1.9394
+    },
+    {
+      "id": "p94",
+      "modelId": "rim-spire-c",
+      "x": 13.5136,
+      "yaw": -36,
+      "z": 6.3122
+    },
+    {
+      "id": "p95",
+      "modelId": "heart-sprig-b",
+      "x": 6.4987,
+      "yaw": -9,
+      "z": 1.156
+    },
+    {
+      "id": "p96",
+      "modelId": "heart-sprig-a",
+      "x": 14.0299,
+      "yaw": 8,
+      "z": 3.9771
+    },
+    {
+      "id": "p97",
+      "modelId": "heart-sprig-b",
+      "x": 8.9139,
+      "yaw": 47,
+      "z": 1.3486
+    },
+    {
+      "id": "p98",
+      "modelId": "heart-sprig-b",
+      "x": 11.8201,
+      "yaw": 42,
+      "z": 1.275
+    },
+    {
+      "id": "p99",
+      "modelId": "heart-sprig-a",
+      "x": 6.4587,
+      "yaw": 33,
+      "z": 4.5736
+    },
+    {
+      "id": "p100",
+      "modelId": "heart-sprig-a",
+      "x": 15.5862,
+      "yaw": -21,
+      "z": 6.4551
+    },
+    {
+      "id": "p101",
+      "modelId": "heart-sprig-a",
+      "x": 11.4747,
+      "yaw": -25,
+      "z": 6.1734
+    },
+    {
+      "id": "p102",
+      "modelId": "heart-sprig-c",
+      "x": 6.4521,
+      "yaw": -16,
+      "z": 6.1771
+    },
+    {
+      "id": "p103",
+      "modelId": "heart-sprig-b",
+      "x": 20.0076,
+      "yaw": 40,
+      "z": 3.9245
+    },
+    {
+      "id": "p104",
+      "modelId": "heart-sprig-b",
+      "x": 23.5263,
+      "yaw": 17,
+      "z": 5.2274
+    },
+    {
+      "id": "p105",
+      "modelId": "heart-sprig-b",
+      "x": 16.1517,
+      "yaw": -31,
+      "z": 1.7466
+    },
+    {
+      "id": "p106",
+      "modelId": "heart-sprig-a",
+      "x": 6.067,
+      "yaw": 35,
+      "z": 2.6346
+    },
+    {
+      "id": "p107",
+      "modelId": "rim-rose-b",
+      "x": 7.1143,
+      "yaw": 90,
+      "z": 8.6373
+    },
+    {
+      "id": "p108",
+      "modelId": "rim-rose-a",
+      "x": 7.8832,
+      "z": 33.0707
+    },
+    {
+      "id": "p109",
+      "modelId": "rim-spire-c",
+      "x": 25.6413,
+      "yaw": 10,
+      "z": 35.6597
+    },
+    {
+      "id": "p110",
+      "modelId": "rim-spire-a",
+      "x": 21.8043,
+      "yaw": 90,
+      "z": 38.4778
+    },
+    {
+      "id": "p111",
+      "modelId": "rim-rose-a",
+      "x": 11.7973,
+      "yaw": 90,
+      "z": 30.0999
+    },
+    {
+      "id": "p112",
+      "modelId": "rim-spire-a",
+      "x": 22.8001,
+      "yaw": -8,
+      "z": 29.5868
+    },
+    {
+      "id": "p113",
+      "modelId": "rim-spire-c",
+      "x": 22.7053,
+      "yaw": -8,
+      "z": 32.4041
+    },
+    {
+      "id": "p114",
+      "modelId": "rim-spire-c",
+      "x": 24.779,
+      "yaw": -8,
+      "z": 27.3145
+    },
+    {
+      "id": "p115",
+      "modelId": "rim-spire-b",
+      "x": 6.8094,
+      "yaw": -8,
+      "z": 38.6572
+    },
+    {
+      "id": "p116",
+      "modelId": "rim-spire-a",
+      "x": 25.821,
+      "z": 8.1573
+    },
+    {
+      "id": "p117",
+      "modelId": "rim-rose-c",
+      "x": 25.7001,
+      "yaw": 90,
+      "z": 11.6034
+    },
+    {
+      "id": "p118",
+      "modelId": "rim-rose-b",
+      "x": 25.5225,
+      "z": 31.7487
+    },
+    {
+      "id": "p119",
+      "modelId": "rim-spire-b",
+      "x": 7.3766,
+      "yaw": 90,
+      "z": 23.5449
+    },
+    {
+      "id": "p120",
+      "modelId": "rim-spire-b",
+      "x": 6.9091,
+      "yaw": 10,
+      "z": 28.9387
+    },
+    {
+      "id": "p121",
+      "modelId": "rim-rose-c",
+      "x": 10.241,
+      "yaw": -8,
+      "z": 27.2398
+    },
+    {
+      "id": "p122",
+      "modelId": "rim-spire-b",
+      "x": 18.8164,
+      "yaw": 10,
+      "z": 37.5947
+    },
+    {
+      "id": "p123",
+      "modelId": "rim-spire-a",
+      "x": 14.9627,
+      "yaw": -8,
+      "z": 29.6617
+    },
+    {
+      "id": "p124",
+      "modelId": "rim-rose-c",
+      "x": 10.4407,
+      "yaw": 10,
+      "z": 38.094
+    },
+    {
+      "id": "p125",
+      "modelId": "rim-spire-a",
+      "x": 10.8973,
+      "yaw": -8,
+      "z": 8.5883
+    },
+    {
+      "id": "p126",
+      "modelId": "rim-rose-b",
+      "x": 21.2256,
+      "z": 35.6374
+    },
+    {
+      "id": "p127",
+      "modelId": "heart-sprig-b",
+      "x": 26.8844,
+      "yaw": -17,
+      "z": 18.5971
+    },
+    {
+      "id": "p128",
+      "modelId": "heart-sprig-c",
+      "x": 26.1932,
+      "yaw": 20,
+      "z": 29.3368
+    },
+    {
+      "id": "p129",
+      "modelId": "heart-sprig-c",
+      "x": 23.9209,
+      "yaw": 40,
+      "z": 37.3218
+    },
+    {
+      "id": "p130",
+      "modelId": "heart-sprig-b",
+      "x": 18.7686,
+      "yaw": 13,
+      "z": 39.7041
+    },
+    {
+      "id": "p131",
+      "modelId": "heart-sprig-a",
+      "x": 13.7515,
+      "yaw": -36,
+      "z": 28.3493
+    },
+    {
+      "id": "p132",
+      "modelId": "heart-sprig-a",
+      "x": 27.3992,
+      "yaw": -38,
+      "z": 34.1147
+    },
+    {
+      "id": "p133",
+      "modelId": "heart-sprig-a",
+      "x": 10.0805,
+      "yaw": -28,
+      "z": 34.7048
+    },
+    {
+      "id": "p134",
+      "modelId": "heart-sprig-b",
+      "x": 6.634,
+      "yaw": 37,
+      "z": 17.6561
+    },
+    {
+      "id": "p135",
+      "modelId": "heart-sprig-b",
+      "x": 7.1026,
+      "yaw": 33,
+      "z": 12.0383
+    },
+    {
+      "id": "p136",
+      "modelId": "heart-sprig-a",
+      "x": 26.8897,
+      "yaw": -41,
+      "z": 26.732
+    },
+    {
+      "id": "p137",
+      "modelId": "heart-sprig-a",
+      "x": 8.1301,
+      "yaw": -45,
+      "z": 36.4485
+    },
+    {
+      "id": "p138",
+      "modelId": "heart-sprig-c",
+      "x": 21.828,
+      "yaw": 43,
+      "z": 8.9599
+    },
+    {
+      "id": "p139",
+      "modelId": "heart-sprig-a",
+      "x": 22.908,
+      "yaw": 48,
+      "z": 7.5928
+    },
+    {
+      "id": "p140",
+      "modelId": "heart-sprig-c",
+      "x": 25.8085,
+      "yaw": -15,
+      "z": 22.123
+    },
+    {
+      "id": "p141",
+      "modelId": "heart-sprig-c",
+      "x": 8.6597,
+      "yaw": -38,
+      "z": 11.3624
+    },
+    {
+      "id": "p142",
+      "modelId": "heart-sprig-c",
+      "x": 8.1102,
+      "yaw": -30,
+      "z": 25.9011
+    },
+    {
+      "id": "p143",
+      "modelId": "heart-sprig-a",
+      "x": 23.3215,
+      "yaw": 2,
+      "z": 9.3364
+    },
+    {
+      "id": "p144",
+      "modelId": "heart-sprig-c",
+      "x": 27.1034,
+      "yaw": -5,
+      "z": 37.8953
+    },
+    {
+      "id": "p145",
+      "modelId": "heart-sprig-c",
+      "x": 6.0876,
+      "yaw": 31,
+      "z": 25.7224
+    },
+    {
+      "id": "p146",
+      "modelId": "heart-sprig-a",
+      "x": 24.7991,
+      "yaw": 43,
+      "z": 38.6861
+    },
+    {
+      "id": "p147",
+      "modelId": "heart-sprig-c",
+      "x": 6.1248,
+      "yaw": 7,
+      "z": 20.1563
+    },
+    {
+      "id": "p148",
+      "modelId": "heart-sprig-c",
+      "x": 13.9797,
+      "yaw": 7,
+      "z": 37.56
+    },
+    {
+      "id": "p149",
+      "modelId": "heart-sprig-b",
+      "x": 6.4918,
+      "yaw": 23,
+      "z": 31.5663
+    },
+    {
+      "id": "p150",
+      "modelId": "heart-sprig-b",
+      "x": 15.3045,
+      "yaw": 23,
+      "z": 32.1559
+    },
+    {
+      "id": "p151",
+      "modelId": "heart-sprig-b",
+      "x": 16.7924,
+      "yaw": 6,
+      "z": 28.5252
+    },
+    {
+      "id": "p152",
+      "modelId": "heart-sprig-b",
+      "x": 9.4003,
+      "yaw": 32,
+      "z": 29.6591
+    },
+    {
+      "id": "p153",
+      "modelId": "heart-sprig-a",
+      "x": 27.0725,
+      "yaw": -48,
+      "z": 23.7696
+    },
+    {
+      "id": "p154",
+      "modelId": "heart-sprig-a",
+      "x": 20.6723,
+      "yaw": -45,
+      "z": 30.3315
+    },
+    {
+      "id": "p155",
+      "modelId": "heart-sprig-a",
+      "x": 9.9958,
+      "yaw": -42,
+      "z": 31.6753
+    },
+    {
+      "id": "p156",
+      "modelId": "heart-sprig-b",
+      "x": 26.0361,
+      "yaw": 26,
+      "z": 14.1643
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  }
+}

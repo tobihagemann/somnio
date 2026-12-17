@@ -46,7 +46,7 @@
           }
         },
         {
-          "text": "Memor keeps the Graveyard beyond the West Meadow. He has asked for one of mine.",
+          "text": "Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.",
           "when": {
             "quest": "word-for-memor-fighter",
             "state": "offered"
@@ -61,7 +61,7 @@
       "id": "pugnax",
       "name": "Pugnax",
       "service": "fighterMaster",
-      "x": 3.2,
+      "x": 3.84,
       "z": 1.55
     }
   ],
@@ -121,140 +121,10 @@
       "z": 5.12
     },
     {
-      "elevation": 0.2,
-      "id": "shield-banner-1",
-      "modelId": "shield-banner",
-      "x": 3.2,
-      "z": 0.081
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-1",
-      "modelId": "wall-torch",
-      "x": 1.92,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-2",
-      "modelId": "wall-torch",
-      "x": 4.48,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.7,
-      "id": "sword-shield-display-1",
-      "modelId": "sword-shield-display",
-      "x": 0.073,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "elevation": 0.7,
-      "id": "sword-shield-display-2",
-      "modelId": "sword-shield-display",
-      "x": 0.073,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-3",
-      "modelId": "wall-torch",
-      "x": 0.133,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "barrel-stack-1",
-      "modelId": "barrel-stack",
-      "x": 6.38,
-      "z": 7.465
-    },
-    {
-      "id": "barrel-1",
-      "modelId": "barrel",
-      "x": 0.42,
-      "z": 0.95
-    },
-    {
-      "id": "chest-1",
-      "modelId": "chest",
-      "x": 1.6,
-      "z": 0.42
-    },
-    {
-      "id": "archery-target-1",
-      "modelId": "archery-target",
-      "x": 6,
-      "yaw": 326,
-      "z": 1.1
-    },
-    {
-      "id": "archery-target-2",
-      "modelId": "archery-target",
-      "x": 7,
-      "yaw": 310,
-      "z": 1.8
-    },
-    {
-      "id": "bench-1",
-      "modelId": "bench",
-      "x": 0.375,
-      "yaw": 90,
-      "z": 3.875
-    },
-    {
-      "id": "bench-2",
-      "modelId": "bench",
-      "x": 0.375,
-      "yaw": 90,
-      "z": 6.375
-    },
-    {
-      "id": "bench-3",
-      "modelId": "bench",
-      "x": 7.305,
-      "yaw": 270,
-      "z": 3.375
-    },
-    {
-      "id": "bench-4",
-      "modelId": "bench",
-      "x": 7.305,
-      "yaw": 270,
-      "z": 5.875
-    },
-    {
-      "id": "chest-2",
-      "modelId": "chest",
-      "x": 7.3,
-      "yaw": 180,
-      "z": 7.25
-    },
-    {
-      "id": "standing-torch-1",
-      "modelId": "standing-torch",
-      "x": 2,
-      "z": 7.15
-    },
-    {
-      "id": "standing-torch-2",
-      "modelId": "standing-torch",
-      "x": 5.7,
-      "z": 7.15
-    },
-    {
       "id": "door-1",
       "modelId": "stone-room-threshold",
       "x": 3.84,
       "z": 7.896
-    },
-    {
-      "id": "door-mat-1",
-      "modelId": "door-mat",
-      "x": 3.84,
-      "z": 6.93
     },
     {
       "id": "wall-north-1",
@@ -435,6 +305,138 @@
       "modelId": "stone-room-pillar-low",
       "x": 5.12,
       "z": 8.004
+    },
+    {
+      "elevation": 0.34,
+      "id": "shield-banner-1",
+      "modelId": "shield-banner",
+      "x": 3.84,
+      "z": 0.081
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 2.88,
+      "z": 0.134
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-2",
+      "modelId": "wall-torch",
+      "x": 4.8,
+      "z": 0.134
+    },
+    {
+      "elevation": 0.34,
+      "id": "pattern-banner-1",
+      "modelId": "pattern-banner",
+      "x": 1.6,
+      "z": 0.068
+    },
+    {
+      "id": "barrel-1",
+      "modelId": "barrel",
+      "x": 0.45,
+      "z": 0.45
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 0.33,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "elevation": 1,
+      "id": "sword-shield-display-1",
+      "modelId": "sword-shield-display",
+      "x": 0.073,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "elevation": 1,
+      "id": "sword-shield-display-2",
+      "modelId": "sword-shield-display",
+      "x": 0.073,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-3",
+      "modelId": "wall-torch",
+      "x": 0.134,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "archery-target-1",
+      "modelId": "archery-target",
+      "x": 6,
+      "yaw": 326,
+      "z": 1.1
+    },
+    {
+      "id": "archery-target-2",
+      "modelId": "archery-target",
+      "x": 7.05,
+      "yaw": 290,
+      "z": 1.9
+    },
+    {
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 0.3,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "bench-2",
+      "modelId": "bench",
+      "x": 0.3,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "bench-3",
+      "modelId": "bench",
+      "x": 7.3,
+      "yaw": 258,
+      "z": 3.45
+    },
+    {
+      "id": "bench-4",
+      "modelId": "bench",
+      "x": 7.38,
+      "yaw": 270,
+      "z": 5.875
+    },
+    {
+      "id": "standing-torch-1",
+      "modelId": "standing-torch",
+      "x": 2,
+      "z": 7.15
+    },
+    {
+      "id": "standing-torch-2",
+      "modelId": "standing-torch",
+      "x": 5.7,
+      "z": 7.15
+    },
+    {
+      "id": "barrel-stack-1",
+      "modelId": "barrel-stack",
+      "x": 6.38,
+      "z": 7.4
+    },
+    {
+      "id": "chest-2",
+      "modelId": "chest",
+      "x": 7.3,
+      "yaw": 180,
+      "z": 7.25
     }
   ],
   "size": {

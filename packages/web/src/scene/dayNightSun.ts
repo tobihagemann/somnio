@@ -72,6 +72,11 @@ export const SUN_SHADOW = {
   normalBias: 0.02,
 } as const;
 
+/** How far across the ground a top `height` up throws its shadow at the longest, at any hour: cast from `shadowFloorRadians`, never lower. */
+export function longestShadow(height: number): number {
+  return height / Math.tan(DAY_NIGHT.shadowFloorRadians);
+}
+
 /** A color in linear RGB, the space three.js lights in. */
 interface LinearColor {
   r: number;

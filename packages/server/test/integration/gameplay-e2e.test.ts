@@ -178,7 +178,7 @@ describe('gameplay end to end', () => {
     expect(selfPosition(cheat)).toEqual(start);
     cheat.client.send(frame({ tag: 'move', payload: { ...target, facing: 0, gait: 'run', placementRevision: 0 } }));
     cheat.client.send(frame({ tag: 'useDoor', payload: { sector: 'EdariaSquare', doorId: 'to-edarialibrary' } }));
-    // Nightmares moving in the Autumn Wood next door are in view too, so only the answers to the two requests are read.
+    // Nightmares moving in Blossom Meadow next door are in view too, so only the answers to the two requests are read.
     const answers = (await drainFrames(cheat.client)).filter((message) => message.tag === 'correction' || message.tag === 'doorRefused');
     expect(answers).toEqual([
       { tag: 'correction', payload: start },

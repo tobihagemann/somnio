@@ -102,9 +102,21 @@ export type TradeKind = (typeof TRADE_KINDS)[number];
 export const NIGHTMARE_RANKS = ['elite', 'boss'] as const;
 export type NightmareRank = (typeof NIGHTMARE_RANKS)[number];
 
-/** What a nightmare telegraphs on the ground before it strikes there. */
-export const TELEGRAPH_KINDS = ['wail'] as const;
+/** What a nightmare telegraphs on the ground before it strikes there, or, for a `bud`, the harmless circle a bud fills. */
+export const TELEGRAPH_KINDS = ['wail', 'sting', 'wing-gust', 'choke', 'bloom', 'bud'] as const;
 export type TelegraphKind = (typeof TELEGRAPH_KINDS)[number];
+
+/**
+ * What befalls a boss that no other frame says: it calls up summons (`call`), which come with the
+ * call, or at its release for a boss that holds still to call; it enters a new phase of its fight
+ * (`rouse`); or every bud of one flight was tended (`fullBloom`).
+ */
+export const BOSS_MOMENTS = ['call', 'rouse', 'fullBloom'] as const;
+export type BossMoment = (typeof BOSS_MOMENTS)[number];
+
+/** How a bud ends as it fills: `opened` by a dreamer standing in it, or `burst` with no one there. */
+export const BUD_OUTCOMES = ['opened', 'burst'] as const;
+export type BudOutcome = (typeof BUD_OUTCOMES)[number];
 
 /** What a drop lying on the ground is: an item, or the trophy a nightmare leaves for a dreamer who collects it. */
 export const LOOT_KINDS = ['item', 'trophy'] as const;
@@ -614,13 +626,15 @@ export interface LootGoneMessage {
 }
 
 /**
- * `crumbled` is set on a minion that crumbles where it stands as its boss's fight ends, rather than falling.
+ * `crumbled` is set on a nightmare that crumbles where it stands rather than falling: a summon as its boss's fight ends, or a night pack's by day.
+ * `fedId` names the boss a summon reached and fed, which is how it leaves the space, and is never set beside `crumbled`.
  * `door` names the door a dreamer took out of the space, or was dragged through after their dragger, and is absent on any other leave.
  */
 export interface LeaveMessage {
   entityId: string;
   leftGame: boolean;
   crumbled?: boolean;
+  fedId?: string;
   door?: UseDoorMessage;
 }
 
@@ -872,11 +886,12 @@ export interface MendMessage {
 
 /**
  * An area on the ground that `casterId` strikes once `seconds` have run, hitting every dreamer
- * inside it whom nightmares do not leave alone. Its shape and size are its kind's, which both sides
- * read from core's table, laid at `x`/`z` and, for a line, along `heading`, fixed as it was cast. It
- * goes to everyone who sees the caster's sector as it begins, and with the seconds left to a
- * dreamer who comes into view of it under way. Its end sends nothing: it strikes, or it ends with
- * its caster, driven off or out of view.
+ * inside it whom nightmares do not leave alone, or a bud that fills over them. Its shape and size are
+ * its kind's, which both sides read from core's table, laid at `x`/`z` and, for a line, along
+ * `heading`, fixed as it was cast. `totalSeconds` is its whole warning, which may be longer than its
+ * kind's, and `seconds` never exceeds it. It goes to everyone who sees the caster's sector as it
+ * begins, and with the seconds left to a dreamer who comes into view of it under way. Its end sends
+ * nothing but a bud's `budOutcome`: it strikes, or it ends with its caster, driven off or out of view.
  */
 export interface TelegraphMessage {
   id: string;
@@ -887,13 +902,26 @@ export interface TelegraphMessage {
   /** Continuous heading in degrees (0 = south, 90 = east) the move was cast along. */
   heading: number;
   seconds: number;
+  totalSeconds: number;
+}
+
+/** The bud of telegraph `id` filled: `opened`, or `burst`. It goes to everyone who sees its caster's sector then. */
+export interface BudOutcomeMessage {
+  id: string;
+  outcome: BudOutcome;
+}
+
+/** A moment of boss `bossId`'s fight (`BOSS_MOMENTS`). It goes to everyone who sees the boss's sector then. */
+export interface BossMomentMessage {
+  bossId: string;
+  moment: BossMoment;
 }
 
 /**
  * `monsterId` stirred. It goes to everyone who sees the nightmare's sector, once a stir: as it begins
  * a fight, or as it sets off after its leader when its pack stirred it. A nightmare told of as it set
- * off is not told of again as it begins its own fight. It names no dreamer. A minion a boss called
- * sends none.
+ * off is not told of again as it begins its own fight. It names no dreamer. A summon a boss brought
+ * into its fight sends none.
  */
 export interface NoticeMessage {
   monsterId: string;
@@ -1564,10 +1592,14 @@ export function decodeLootGoneMessage(container: Record<string, unknown>, path: 
 }
 
 export function decodeLeaveMessage(container: Record<string, unknown>, path: string): LeaveMessage {
+  if (!isAbsent(container, 'crumbled') && !isAbsent(container, 'fedId')) {
+    throw new WireDecodingError(`${path}.fedId`, 'expected no fedId beside crumbled');
+  }
   return {
     entityId: requireEntityId(container, 'entityId', path),
     leftGame: requireBool(container, 'leftGame', path),
     ...(isAbsent(container, 'crumbled') ? {} : { crumbled: requireBool(container, 'crumbled', path) }),
+    ...(isAbsent(container, 'fedId') ? {} : { fedId: requireEntityId(container, 'fedId', path) }),
     ...(isAbsent(container, 'door') ? {} : { door: decodeUseDoorMessage(requireNested(container, 'door', path), `${path}.door`) }),
   };
 }
@@ -1900,6 +1932,11 @@ export function decodeMendMessage(container: Record<string, unknown>, path: stri
 }
 
 export function decodeTelegraphMessage(container: Record<string, unknown>, path: string): TelegraphMessage {
+  const seconds = requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`);
+  const totalSeconds = requireFloat(container, 'totalSeconds', path);
+  if (totalSeconds < seconds) {
+    throw new WireDecodingError(`${path}.totalSeconds`, `expected at least the seconds left (${seconds}), got ${totalSeconds}`);
+  }
   return {
     id: requireId(container, 'id', path),
     casterId: requireEntityId(container, 'casterId', path),
@@ -1907,8 +1944,17 @@ export function decodeTelegraphMessage(container: Record<string, unknown>, path:
     x: requireMeters(container, 'x', path),
     z: requireMeters(container, 'z', path),
     heading: requireFloat(container, 'heading', path),
-    seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
+    seconds,
+    totalSeconds,
   };
+}
+
+export function decodeBudOutcomeMessage(container: Record<string, unknown>, path: string): BudOutcomeMessage {
+  return { id: requireId(container, 'id', path), outcome: requireStringEnum(container, 'outcome', path, BUD_OUTCOMES) };
+}
+
+export function decodeBossMomentMessage(container: Record<string, unknown>, path: string): BossMomentMessage {
+  return { bossId: requireEntityId(container, 'bossId', path), moment: requireStringEnum(container, 'moment', path, BOSS_MOMENTS) };
 }
 
 export function decodeNoticeMessage(container: Record<string, unknown>, path: string): NoticeMessage {

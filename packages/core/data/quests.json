@@ -9,7 +9,7 @@
     "labelKey": "The Healers' Trial",
     "giver": "npc:EdariaHealerHall/sana",
     "turnIn": "npc:EdariaHealerHall/sana",
-    "objectives": [{ "kind": "reach", "sector": "NorthWood", "labelKey": "Walk to the North Wood and come back." }],
+    "objectives": [{ "kind": "reach", "sector": "BeeFields", "labelKey": "Walk to the Bee Fields and come back." }],
     "withoutStriking": true
   },
   "mystic-trial": {
@@ -17,9 +17,9 @@
     "giver": "npc:EdariaMysticTower/tacita",
     "turnIn": "npc:EdariaMysticTower/tacita",
     "objectives": [
-      { "kind": "reach", "sector": "WestMeadow", "place": { "x": 6.72, "z": 24.88, "radius": 3 }, "labelKey": "Find the hidden places Tacita speaks of." },
-      { "kind": "reach", "sector": "AutumnWood", "place": { "x": 9.04, "z": 8, "radius": 3 }, "labelKey": "Find the hidden places Tacita speaks of." },
-      { "kind": "reach", "sector": "NorthMeadow", "place": { "x": 6.88, "z": 16.72, "radius": 3 }, "labelKey": "Find the hidden places Tacita speaks of." }
+      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 17, "z": 39.5, "radius": 3 }, "labelKey": "Find the hidden places Tacita speaks of." },
+      { "kind": "reach", "sector": "BeeFields", "place": { "x": 37.5, "z": 37.5, "radius": 3 }, "labelKey": "Find the hidden places Tacita speaks of." },
+      { "kind": "reach", "sector": "BlossomWood", "place": { "x": 35.5, "z": 18, "radius": 3 }, "labelKey": "Find the hidden places Tacita speaks of." }
     ]
   },
   "follow-through-task": {
@@ -50,26 +50,231 @@
     ],
     "reward": { "coins": 15 }
   },
+  "east-of-the-gate": {
+    "labelKey": "East of the Gate",
+    "giver": "npc:EdariaLibrary/libus",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "newcomer-errand" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:BlossomMeadow/verna", "labelKey": "Find Verna in the Blossom Meadow." }],
+    "reward": { "coins": 10 }
+  },
   "word-for-memor-fighter": {
-    "labelKey": "A Word for Memor",
+    "labelKey": "A Word for Verna",
     "giver": "npc:EdariaFighterHall/pugnax",
-    "turnIn": "npc:Graveyard/memor",
+    "turnIn": "npc:BlossomMeadow/verna",
     "needs": { "role": "fighter" },
-    "objectives": [{ "kind": "visit", "carrier": "npc:Graveyard/memor", "labelKey": "Find Memor in the Graveyard." }]
+    "objectives": [{ "kind": "visit", "carrier": "npc:BlossomMeadow/verna", "labelKey": "Find Verna in the Blossom Meadow." }]
   },
   "word-for-memor-healer": {
-    "labelKey": "A Word for Memor",
+    "labelKey": "A Word for Verna",
     "giver": "npc:EdariaHealerHall/sana",
-    "turnIn": "npc:Graveyard/memor",
+    "turnIn": "npc:BlossomMeadow/verna",
     "needs": { "role": "healer" },
-    "objectives": [{ "kind": "visit", "carrier": "npc:Graveyard/memor", "labelKey": "Find Memor in the Graveyard." }]
+    "objectives": [{ "kind": "visit", "carrier": "npc:BlossomMeadow/verna", "labelKey": "Find Verna in the Blossom Meadow." }]
   },
   "word-for-memor-mystic": {
-    "labelKey": "A Word for Memor",
+    "labelKey": "A Word for Verna",
     "giver": "npc:EdariaMysticTower/tacita",
-    "turnIn": "npc:Graveyard/memor",
+    "turnIn": "npc:BlossomMeadow/verna",
     "needs": { "role": "mystic" },
-    "objectives": [{ "kind": "visit", "carrier": "npc:Graveyard/memor", "labelKey": "Find Memor in the Graveyard." }]
+    "objectives": [{ "kind": "visit", "carrier": "npc:BlossomMeadow/verna", "labelKey": "Find Verna in the Blossom Meadow." }]
+  },
+  "the-first-green": {
+    "labelKey": "The First Green",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "petal-wisp", "sector": "BlossomMeadow", "count": 5, "labelKey": "Drive off 5 Petal Wisps in the Blossom Meadow." }
+    ],
+    "reward": { "coins": 25, "practice": 15 }
+  },
+  "a-word-to-the-orchards": {
+    "labelKey": "A Word to the Orchards",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "the-first-green" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:Orchards/pomaria", "labelKey": "Find Pomaria in the Orchards." }],
+    "reward": { "coins": 20 }
+  },
+  "the-swollen-comb": {
+    "labelKey": "The Swollen Comb",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "a-word-to-the-orchards" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "field-bee", "sector": "BeeFields", "count": 6, "labelKey": "Drive off 6 Field Bees in the Bee Fields." },
+      { "kind": "collect", "monsterKind": "wax-golem", "count": 2, "labelKey": "Gather 2 Wax Cores from Wax Golems." }
+    ],
+    "reward": { "coins": 60, "practice": 30 }
+  },
+  "the-queen-in-the-comb": {
+    "labelKey": "The Queen in the Comb",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "needs": { "quest": "the-swollen-comb" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "hive-queen", "count": 1, "labelKey": "Drive off the Hive Queen in the Queen's Cell." }],
+    "reward": { "coins": 150, "practice": 50, "gear": 1, "setPiece": true }
+  },
+  "what-the-thaw-carries": {
+    "labelKey": "What the Thaw Carries",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:ThawRivers/rivus",
+    "needs": { "quest": "the-queen-in-the-comb" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "melt-newt", "sector": "ThawRivers", "count": 5, "labelKey": "Drive off 5 Melt Newts at the Thaw Rivers." }
+    ],
+    "reward": { "coins": 70, "practice": 30 }
+  },
+  "the-strangled-town": {
+    "labelKey": "The Strangled Town",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "what-the-thaw-carries" },
+    "objectives": [
+      {
+        "kind": "driveOff",
+        "monsterKind": "thorn-warden",
+        "sector": "OvergrownRuin",
+        "count": 4,
+        "labelKey": "Drive off 4 Thorn Wardens in the Overgrown Ruin."
+      },
+      { "kind": "driveOff", "monsterKind": "bud-shaman", "sector": "OvergrownRuin", "count": 2, "labelKey": "Drive off 2 Bud Shamans in the Overgrown Ruin." }
+    ],
+    "reward": { "coins": 100, "practice": 40, "gear": 1 }
+  },
+  "into-the-bloom": {
+    "labelKey": "Into the Bloom",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "needs": { "quest": "the-strangled-town" },
+    "objectives": [{ "kind": "collect", "monsterKind": "plume-warden", "count": 4, "labelKey": "Gather 4 Plumes from Plume Wardens." }],
+    "reward": { "coins": 120, "practice": 50 }
+  },
+  "soothing-ver": {
+    "labelKey": "Soothing Ver",
+    "giver": "npc:VersHeart/custos",
+    "turnIn": "npc:VersHeart/custos",
+    "needs": { "quest": "into-the-bloom" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "ver", "count": 1, "labelKey": "Soothe Ver in her Heart." }],
+    "reward": { "coins": 300, "practice": 80, "gear": 1, "setPiece": true }
+  },
+  "half-remembered": {
+    "labelKey": "Half-Remembered",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "a-word-to-the-orchards", "people": "vigils" },
+    "objectives": [
+      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 19, "z": 29, "radius": 2.5 }, "labelKey": "Stand at the dry well in the Blossom Meadow." },
+      {
+        "kind": "reach",
+        "sector": "OvergrownRuin",
+        "place": { "x": 20.48, "z": 15.92, "radius": 2 },
+        "labelKey": "Stand in the lone doorframe in the Overgrown Ruin."
+      },
+      { "kind": "reach", "sector": "ThawRivers", "place": { "x": 17.85, "z": 25.24, "radius": 2.5 }, "labelKey": "Stand by the ferry bell at the Thaw Rivers." }
+    ],
+    "reward": { "coins": 80, "practice": 40, "gear": 1 }
+  },
+  "hares-on-the-road": {
+    "labelKey": "Hares on the Road",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "objectives": [{ "kind": "collect", "monsterKind": "meadow-hare", "count": 3, "labelKey": "Gather 3 Hare's Feet from Meadow Hares." }],
+    "reward": { "coins": 30, "practice": 15 }
+  },
+  "the-mantis-in-the-clover": {
+    "labelKey": "The Mantis in the Clover",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "bloom-mantis", "sector": "BeeFields", "count": 3, "labelKey": "Drive off 3 Bloom Mantises in the Bee Fields." }
+    ],
+    "reward": { "coins": 40, "practice": 20 }
+  },
+  "what-walks-at-night": {
+    "labelKey": "What Walks at Night",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "werewolf", "sector": "BlossomWood", "count": 2, "labelKey": "Drive off 2 Werewolves in the Blossom Wood." }
+    ],
+    "reward": { "coins": 60, "practice": 25, "gear": 1 }
+  },
+  "the-stag-in-bloom": {
+    "labelKey": "The Stag in Bloom",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "blossom-stag", "sector": "BlossomWood", "count": 1, "labelKey": "Drive off the Blossom Stag in the Blossom Wood." }
+    ],
+    "reward": { "coins": 50, "practice": 25 }
+  },
+  "comb-by-comb": {
+    "labelKey": "Comb by Comb",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "comb-drone", "sector": "HiveCombs", "count": 8, "labelKey": "Drive off 8 Comb Drones in the Hive Combs." }
+    ],
+    "reward": { "coins": 60, "practice": 30 }
+  },
+  "crows-in-the-rows": {
+    "labelKey": "Crows in the Rows",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "orchard-crow", "sector": "Orchards", "count": 6, "labelKey": "Drive off 6 Orchard Crows in the Orchards." }
+    ],
+    "reward": { "coins": 50, "practice": 25 }
+  },
+  "toads-at-the-ford": {
+    "labelKey": "Toads at the Ford",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "mud-toad", "sector": "ThawRivers", "count": 3, "labelKey": "Drive off 3 Mud Toads at the Thaw Rivers." }
+    ],
+    "reward": { "coins": 60, "practice": 30, "gear": 1 }
+  },
+  "woken-too-early": {
+    "labelKey": "Woken Too Early",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "moss-troll", "sector": "TrollVillage", "count": 4, "labelKey": "Drive off 4 Moss Trolls in Troll Village." }
+    ],
+    "reward": { "coins": 80, "practice": 35, "gear": 1 }
+  },
+  "tusks-for-the-bridge": {
+    "labelKey": "Tusks for the Bridge",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "objectives": [{ "kind": "collect", "monsterKind": "troll-raider", "count": 3, "labelKey": "Gather 3 Troll Tusks from Troll Raiders." }],
+    "reward": { "coins": 70, "practice": 30 }
+  },
+  "moths-at-the-lamps": {
+    "labelKey": "Moths at the Lamps",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "objectives": [
+      {
+        "kind": "driveOff",
+        "monsterKind": "lantern-moth",
+        "sector": "OvergrownRuin",
+        "count": 4,
+        "labelKey": "Drive off 4 Lantern Moths in the Overgrown Ruin."
+      }
+    ],
+    "reward": { "coins": 80, "practice": 35 }
+  },
+  "strangled-paths": {
+    "labelKey": "Strangled Paths",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "strangler-vine", "sector": "Jungle", "count": 3, "labelKey": "Drive off 3 Strangler Vines in the Jungle." }
+    ],
+    "reward": { "coins": 90, "practice": 40, "gear": 1 }
   },
   "restless-graves": {
     "labelKey": "Restless Graves",

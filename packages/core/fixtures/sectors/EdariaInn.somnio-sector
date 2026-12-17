@@ -36,267 +36,9 @@
   ],
   "placements": [
     {
-      "id": "stone-hearth-1",
-      "modelId": "stone-hearth",
-      "x": 2.56,
-      "z": 0.435
-    },
-    {
-      "id": "rug-1",
-      "modelId": "rug",
-      "x": 2.56,
-      "z": 1.5
-    },
-    {
-      "id": "bench-1",
-      "modelId": "bench",
-      "x": 2.625,
-      "yaw": 180,
-      "z": 1.625
-    },
-    {
-      "id": "stool-1",
-      "modelId": "stool",
-      "x": 2.55,
-      "yaw": 270,
-      "z": 3.875
-    },
-    {
-      "id": "stool-2",
-      "modelId": "stool",
-      "x": 4.125,
-      "yaw": 270,
-      "z": 0.625
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-1",
-      "modelId": "wall-torch",
-      "x": 4.48,
-      "z": 0.133
-    },
-    {
-      "id": "bed-1",
-      "modelId": "bed",
-      "x": 5.2,
-      "yaw": 270,
-      "z": 0.648
-    },
-    {
-      "id": "bed-2",
-      "modelId": "bed",
-      "x": 6.98,
-      "yaw": 270,
-      "z": 0.648
-    },
-    {
-      "id": "side-table-1",
-      "modelId": "side-table",
-      "x": 6.09,
-      "z": 0.35
-    },
-    {
-      "elevation": 0.432,
-      "id": "candle-1",
-      "modelId": "candle",
-      "x": 6.09,
-      "z": 0.35
-    },
-    {
-      "id": "counter-1",
-      "modelId": "counter",
-      "x": 1.9,
-      "yaw": 90,
-      "z": 3
-    },
-    {
-      "id": "counter-2",
-      "modelId": "counter",
-      "x": 1.9,
-      "yaw": 90,
-      "z": 3.86
-    },
-    {
-      "id": "counter-3",
-      "modelId": "counter",
-      "x": 1.9,
-      "yaw": 90,
-      "z": 4.72
-    },
-    {
-      "elevation": 0.432,
-      "id": "lantern-1",
-      "modelId": "lantern",
-      "x": 1.9,
-      "z": 4.75
-    },
-    {
-      "elevation": 0.432,
-      "id": "mug-1",
-      "modelId": "mug",
-      "x": 1.85,
-      "z": 3.1
-    },
-    {
-      "elevation": 0.432,
-      "id": "mug-2",
-      "modelId": "mug",
-      "x": 1.95,
-      "yaw": 30,
-      "z": 3.6
-    },
-    {
-      "id": "stool-4",
-      "modelId": "stool",
-      "x": 2.55,
-      "yaw": 270,
-      "z": 2.875
-    },
-    {
-      "id": "stool-5",
-      "modelId": "stool",
-      "x": 2.55,
-      "yaw": 270,
-      "z": 4.875
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-shelf-1",
-      "modelId": "wall-shelf",
-      "x": 0.108,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-shelf-2",
-      "modelId": "wall-shelf",
-      "x": 0.108,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "elevation": 1.144,
-      "id": "bottles-1",
-      "modelId": "bottles",
-      "x": 0.108,
-      "z": 2.95
-    },
-    {
-      "elevation": 1.144,
-      "id": "bottles-2",
-      "modelId": "bottles",
-      "x": 0.108,
-      "z": 3.4
-    },
-    {
-      "elevation": 1.144,
-      "id": "bottles-3",
-      "modelId": "bottles",
-      "x": 0.108,
-      "z": 4.3
-    },
-    {
-      "elevation": 1.144,
-      "id": "bottles-4",
-      "modelId": "bottles",
-      "x": 0.108,
-      "z": 4.7
-    },
-    {
-      "id": "barrel-stack-1",
-      "modelId": "barrel-stack",
-      "x": 0.215,
-      "yaw": 90,
-      "z": 3.4
-    },
-    {
-      "id": "barrel-stack-2",
-      "modelId": "barrel-stack",
-      "x": 0.215,
-      "yaw": 90,
-      "z": 4.4
-    },
-    {
-      "id": "keg-1",
-      "modelId": "keg",
-      "x": 0.43,
-      "yaw": 90,
-      "z": 6.6
-    },
-    {
-      "id": "long-table-1",
-      "modelId": "long-table",
-      "x": 5.25,
-      "z": 5.75
-    },
-    {
-      "elevation": 0.432,
-      "id": "candle-2",
-      "modelId": "candle",
-      "x": 5.25,
-      "z": 5.75
-    },
-    {
-      "elevation": 0.432,
-      "id": "mug-3",
-      "modelId": "mug",
-      "x": 4.7,
-      "yaw": 200,
-      "z": 5.47
-    },
-    {
-      "elevation": 0.432,
-      "id": "mug-4",
-      "modelId": "mug",
-      "x": 5.8,
-      "yaw": 60,
-      "z": 6.03
-    },
-    {
-      "id": "chair-1",
-      "modelId": "chair",
-      "x": 4.675,
-      "z": 5.06
-    },
-    {
-      "id": "chair-2",
-      "modelId": "chair",
-      "x": 5.825,
-      "z": 5.06
-    },
-    {
-      "id": "chair-3",
-      "modelId": "chair",
-      "x": 4.675,
-      "yaw": 180,
-      "z": 6.44
-    },
-    {
-      "id": "chair-4",
-      "modelId": "chair",
-      "x": 5.825,
-      "yaw": 180,
-      "z": 6.44
-    },
-    {
-      "id": "chest-1",
-      "modelId": "chest",
-      "x": 7.15,
-      "yaw": 180,
-      "z": 7.25
-    },
-    {
       "id": "door-1",
       "modelId": "timber-room-threshold",
       "x": 7.8,
-      "yaw": 90,
-      "z": 3.84
-    },
-    {
-      "id": "door-mat-1",
-      "modelId": "door-mat",
-      "x": 6.93,
       "yaw": 90,
       "z": 3.84
     },
@@ -477,6 +219,326 @@
       "modelId": "timber-room-post-low",
       "x": 7.82,
       "z": 5.12
+    },
+    {
+      "id": "stone-hearth-1",
+      "modelId": "stone-hearth",
+      "x": 2.56,
+      "z": 0.535
+    },
+    {
+      "id": "rug-1",
+      "modelId": "rug-hearth",
+      "x": 2.56,
+      "z": 1.365
+    },
+    {
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 2.56,
+      "yaw": 180,
+      "z": 1.97
+    },
+    {
+      "id": "apple-crate-1",
+      "modelId": "apple-crate",
+      "x": 0.4,
+      "z": 0.32
+    },
+    {
+      "id": "flour-sacks-1",
+      "modelId": "flour-sacks",
+      "x": 0.86,
+      "yaw": 15,
+      "z": 0.24
+    },
+    {
+      "id": "flour-sacks-2",
+      "modelId": "flour-sacks",
+      "x": 0.36,
+      "yaw": 80,
+      "z": 0.72
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 4.2,
+      "z": 0.134
+    },
+    {
+      "id": "bed-1",
+      "modelId": "bed",
+      "x": 5.25,
+      "yaw": 270,
+      "z": 0.75
+    },
+    {
+      "id": "bed-2",
+      "modelId": "bed",
+      "x": 6.93,
+      "yaw": 270,
+      "z": 0.75
+    },
+    {
+      "id": "side-table-1",
+      "modelId": "side-table",
+      "x": 6.09,
+      "z": 0.43
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 6.09,
+      "z": 0.43
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 5.25,
+      "z": 1.75
+    },
+    {
+      "id": "counter-1",
+      "modelId": "counter",
+      "x": 1.9,
+      "yaw": 90,
+      "z": 3
+    },
+    {
+      "id": "counter-2",
+      "modelId": "counter",
+      "x": 1.9,
+      "yaw": 90,
+      "z": 3.87
+    },
+    {
+      "id": "counter-3",
+      "modelId": "counter",
+      "x": 1.9,
+      "yaw": 90,
+      "z": 4.74
+    },
+    {
+      "elevation": 0.43206,
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 1.9,
+      "z": 4.75
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 1.85,
+      "z": 3.1
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-2",
+      "modelId": "mug",
+      "x": 1.99,
+      "yaw": 30,
+      "z": 3.36
+    },
+    {
+      "elevation": 0.43206,
+      "id": "bottles-5",
+      "modelId": "bottles",
+      "x": 1.78,
+      "z": 4.5
+    },
+    {
+      "id": "stool-4",
+      "modelId": "stool",
+      "x": 2.55,
+      "yaw": 270,
+      "z": 2.875
+    },
+    {
+      "id": "stool-1",
+      "modelId": "stool",
+      "x": 2.55,
+      "yaw": 270,
+      "z": 3.875
+    },
+    {
+      "id": "stool-5",
+      "modelId": "stool",
+      "x": 2.55,
+      "yaw": 270,
+      "z": 4.875
+    },
+    {
+      "elevation": 0.98,
+      "id": "wall-shelf-1",
+      "modelId": "wall-shelf",
+      "x": 0.109,
+      "yaw": 90,
+      "z": 3.14
+    },
+    {
+      "id": "barrel-stack-1",
+      "modelId": "barrel-stack",
+      "x": 0.316,
+      "yaw": 90,
+      "z": 3.14
+    },
+    {
+      "elevation": 1.17443,
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 0.109,
+      "z": 2.95
+    },
+    {
+      "elevation": 1.17443,
+      "id": "bottles-2",
+      "modelId": "bottles",
+      "x": 0.109,
+      "z": 3.33
+    },
+    {
+      "elevation": 0.98,
+      "id": "wall-shelf-2",
+      "modelId": "wall-shelf",
+      "x": 0.109,
+      "yaw": 90,
+      "z": 4.55
+    },
+    {
+      "id": "barrel-stack-2",
+      "modelId": "barrel-stack",
+      "x": 0.316,
+      "yaw": 90,
+      "z": 4.55
+    },
+    {
+      "elevation": 1.17443,
+      "id": "bottles-3",
+      "modelId": "bottles",
+      "x": 0.109,
+      "z": 4.36
+    },
+    {
+      "elevation": 1.17443,
+      "id": "bottles-4",
+      "modelId": "bottles",
+      "x": 0.109,
+      "z": 4.74
+    },
+    {
+      "id": "keg-1",
+      "modelId": "keg",
+      "x": 0.534,
+      "yaw": 90,
+      "z": 6.62
+    },
+    {
+      "id": "long-table-1",
+      "modelId": "long-table",
+      "x": 5.25,
+      "z": 5.75
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-2",
+      "modelId": "candle",
+      "x": 5.25,
+      "z": 5.75
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-3",
+      "modelId": "mug",
+      "x": 4.72,
+      "yaw": 200,
+      "z": 5.58
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-4",
+      "modelId": "mug",
+      "x": 5.8,
+      "yaw": 60,
+      "z": 5.88
+    },
+    {
+      "elevation": 0.43206,
+      "id": "berry-basket-1",
+      "modelId": "berry-basket",
+      "x": 4.85,
+      "yaw": 20,
+      "z": 5.86
+    },
+    {
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 4.675,
+      "z": 5.06
+    },
+    {
+      "id": "chair-2",
+      "modelId": "chair",
+      "x": 5.825,
+      "z": 5.06
+    },
+    {
+      "id": "chair-3",
+      "modelId": "chair",
+      "x": 4.675,
+      "yaw": 180,
+      "z": 6.44
+    },
+    {
+      "id": "chair-4",
+      "modelId": "chair",
+      "x": 6.12,
+      "yaw": 215,
+      "z": 6.52
+    },
+    {
+      "id": "round-table-1",
+      "modelId": "round-table",
+      "x": 2.95,
+      "z": 6.3
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-5",
+      "modelId": "mug",
+      "x": 2.83,
+      "yaw": 110,
+      "z": 6.21
+    },
+    {
+      "elevation": 0.43206,
+      "id": "bottles-6",
+      "modelId": "bottles",
+      "x": 3.1,
+      "z": 6.41
+    },
+    {
+      "id": "stool-2",
+      "modelId": "stool",
+      "x": 2.3,
+      "yaw": 300,
+      "z": 5.85
+    },
+    {
+      "id": "stool-3",
+      "modelId": "stool",
+      "x": 3.55,
+      "yaw": 20,
+      "z": 5.6
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "mat-double",
+      "x": 6.94,
+      "yaw": 90,
+      "z": 3.84
     }
   ],
   "size": {

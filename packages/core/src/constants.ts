@@ -19,6 +19,8 @@ export const SOMNIO_CONSTANTS = {
   maxSpawnAlive: 16,
   /** Cap on the points of one monster spawn's route. */
   maxSpawnRoutePoints: 32,
+  /** Cap on one monster spawn's own respawn time, an hour. */
+  maxSpawnRespawnSeconds: 3600,
   /** The graphemes an NPC line, greeting or step, is written to, in every language, so its bubble keeps to about four lines. */
   npcDialogLineGraphemes: 100,
   /** What each `$name` in an NPC line counts toward `npcDialogLineGraphemes`. */

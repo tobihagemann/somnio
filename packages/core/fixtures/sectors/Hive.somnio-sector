@@ -1,0 +1,3364 @@
+{
+  "blockers": [
+    {
+      "depth": 4.4,
+      "id": "wax-border-blocker-1",
+      "width": 9,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 4.4,
+      "id": "wax-border-blocker-2",
+      "width": 10,
+      "x": 7,
+      "z": 0
+    },
+    {
+      "depth": 6.375,
+      "id": "wax-border-blocker-3",
+      "width": 10,
+      "x": 15,
+      "z": 0
+    },
+    {
+      "depth": 5.9,
+      "id": "wax-border-blocker-4",
+      "width": 6,
+      "x": 23,
+      "z": 0
+    },
+    {
+      "depth": 7,
+      "id": "wax-border-blocker-5",
+      "width": 4.525,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 10,
+      "id": "wax-border-blocker-6",
+      "width": 4.4,
+      "x": 0,
+      "z": 6
+    },
+    {
+      "depth": 3,
+      "id": "wax-border-blocker-7",
+      "width": 5.6,
+      "x": 0,
+      "z": 14
+    },
+    {
+      "depth": 10,
+      "id": "wax-border-blocker-8",
+      "width": 4.4,
+      "x": 0,
+      "z": 16
+    },
+    {
+      "depth": 5,
+      "id": "wax-border-blocker-9",
+      "width": 4.4,
+      "x": 0,
+      "z": 24
+    },
+    {
+      "depth": 8.96,
+      "id": "wax-border-blocker-10",
+      "width": 6.506,
+      "x": 0,
+      "z": 32
+    },
+    {
+      "depth": 2.5,
+      "id": "channel-spring-1",
+      "width": 1.96,
+      "x": 39,
+      "z": 0
+    },
+    {
+      "depth": 2.5,
+      "id": "channel-spring-2",
+      "width": 1.56,
+      "x": 39.4,
+      "z": 2.5
+    },
+    {
+      "depth": 1.4,
+      "id": "channel-spring-3",
+      "width": 0.76,
+      "x": 40.2,
+      "z": 5
+    },
+    {
+      "depth": 5.12,
+      "id": "branch-spring",
+      "width": 2.56,
+      "x": 38.4,
+      "z": 17.92
+    },
+    {
+      "depth": 15.9,
+      "id": "thaw-seal",
+      "width": 2.4,
+      "x": 37,
+      "z": 2.5
+    }
+  ],
+  "doors": [
+    {
+      "anchor": "combs",
+      "id": "mound",
+      "placement": "mound",
+      "target": {
+        "door": "exit",
+        "sector": "HiveCombs"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "petal-meadow",
+    "marks": [
+      {
+        "id": "wax-crust-soil",
+        "materialId": "dirt-path",
+        "opacity": 0.54,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 27.528,
+              "z": 17
+            },
+            {
+              "x": 26.464,
+              "z": 19
+            },
+            {
+              "x": 24.945,
+              "z": 20.433
+            },
+            {
+              "x": 24.128,
+              "z": 22.128
+            },
+            {
+              "x": 22.598,
+              "z": 23.232
+            },
+            {
+              "x": 20.622,
+              "z": 23.054
+            },
+            {
+              "x": 19,
+              "z": 23.089
+            },
+            {
+              "x": 17.25,
+              "z": 23.532
+            },
+            {
+              "x": 15.256,
+              "z": 23.485
+            },
+            {
+              "x": 13.124,
+              "z": 22.876
+            },
+            {
+              "x": 11.753,
+              "z": 21.184
+            },
+            {
+              "x": 12.412,
+              "z": 18.765
+            },
+            {
+              "x": 13.368,
+              "z": 17
+            },
+            {
+              "x": 12.787,
+              "z": 15.335
+            },
+            {
+              "x": 12.683,
+              "z": 13.353
+            },
+            {
+              "x": 14.115,
+              "z": 12.115
+            },
+            {
+              "x": 15.518,
+              "z": 10.969
+            },
+            {
+              "x": 16.957,
+              "z": 9.376
+            },
+            {
+              "x": 19,
+              "z": 8.929
+            },
+            {
+              "x": 20.915,
+              "z": 9.855
+            },
+            {
+              "x": 22.336,
+              "z": 11.222
+            },
+            {
+              "x": 23.137,
+              "z": 12.863
+            },
+            {
+              "x": 24.016,
+              "z": 14.104
+            },
+            {
+              "x": 26.089,
+              "z": 15.1
+            }
+          ]
+        }
+      },
+      {
+        "id": "wax-crust-fringe",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.52,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 27.318,
+              "z": 17
+            },
+            {
+              "x": 26.261,
+              "z": 18.946
+            },
+            {
+              "x": 24.764,
+              "z": 20.328
+            },
+            {
+              "x": 23.98,
+              "z": 21.98
+            },
+            {
+              "x": 22.493,
+              "z": 23.05
+            },
+            {
+              "x": 20.568,
+              "z": 22.851
+            },
+            {
+              "x": 19,
+              "z": 22.879
+            },
+            {
+              "x": 17.304,
+              "z": 23.329
+            },
+            {
+              "x": 15.361,
+              "z": 23.303
+            },
+            {
+              "x": 13.273,
+              "z": 22.727
+            },
+            {
+              "x": 11.934,
+              "z": 21.079
+            },
+            {
+              "x": 12.615,
+              "z": 18.711
+            },
+            {
+              "x": 13.578,
+              "z": 17
+            },
+            {
+              "x": 12.99,
+              "z": 15.39
+            },
+            {
+              "x": 12.864,
+              "z": 13.458
+            },
+            {
+              "x": 14.264,
+              "z": 12.264
+            },
+            {
+              "x": 15.623,
+              "z": 11.151
+            },
+            {
+              "x": 17.012,
+              "z": 9.579
+            },
+            {
+              "x": 19,
+              "z": 9.139
+            },
+            {
+              "x": 20.86,
+              "z": 10.058
+            },
+            {
+              "x": 22.231,
+              "z": 11.404
+            },
+            {
+              "x": 22.988,
+              "z": 13.012
+            },
+            {
+              "x": 23.834,
+              "z": 14.209
+            },
+            {
+              "x": 25.886,
+              "z": 15.155
+            }
+          ]
+        }
+      },
+      {
+        "id": "wax-crust-dab-1",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 27.408,
+              "z": 17.822
+            }
+          ],
+          "radius": 0.493
+        }
+      },
+      {
+        "id": "wax-crust-dab-2",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 25.365,
+              "z": 19.883
+            }
+          ],
+          "radius": 0.511
+        }
+      },
+      {
+        "id": "wax-crust-dab-3",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 23.479,
+              "z": 22.619
+            }
+          ],
+          "radius": 0.33
+        }
+      },
+      {
+        "id": "wax-crust-dab-4",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.826,
+              "z": 22.888
+            }
+          ],
+          "radius": 0.564
+        }
+      },
+      {
+        "id": "wax-crust-dab-5",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 18.759,
+              "z": 23.239
+            }
+          ],
+          "radius": 0.381
+        }
+      },
+      {
+        "id": "wax-crust-dab-6",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 15.941,
+              "z": 23.414
+            }
+          ],
+          "radius": 0.304
+        }
+      },
+      {
+        "id": "wax-crust-dab-7",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 12.214,
+              "z": 22.337
+            }
+          ],
+          "radius": 0.478
+        }
+      },
+      {
+        "id": "wax-crust-dab-8",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 12.239,
+              "z": 19.071
+            }
+          ],
+          "radius": 0.329
+        }
+      },
+      {
+        "id": "wax-crust-dab-9",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 13.271,
+              "z": 17.667
+            }
+          ],
+          "radius": 0.41
+        }
+      },
+      {
+        "id": "wax-crust-dab-10",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 12.9,
+              "z": 15.24
+            }
+          ],
+          "radius": 0.48
+        }
+      },
+      {
+        "id": "wax-crust-dab-11",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14.062,
+              "z": 12.423
+            }
+          ],
+          "radius": 0.494
+        }
+      },
+      {
+        "id": "wax-crust-dab-12",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 16.679,
+              "z": 9.692
+            }
+          ],
+          "radius": 0.54
+        }
+      },
+      {
+        "id": "wax-crust-dab-13",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 18.78,
+              "z": 9.215
+            }
+          ],
+          "radius": 0.595
+        }
+      },
+      {
+        "id": "wax-crust-dab-14",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.202,
+              "z": 11.031
+            }
+          ],
+          "radius": 0.575
+        }
+      },
+      {
+        "id": "wax-crust-dab-15",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 23.156,
+              "z": 12.899
+            }
+          ],
+          "radius": 0.542
+        }
+      },
+      {
+        "id": "wax-crust-dab-16",
+        "materialId": "honeycomb-wax",
+        "opacity": 0.91,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 24.443,
+              "z": 14.301
+            }
+          ],
+          "radius": 0.494
+        }
+      },
+      {
+        "id": "wax-crust",
+        "materialId": "honeycomb-wax",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 27.048,
+              "z": 17
+            },
+            {
+              "x": 26.001,
+              "z": 18.876
+            },
+            {
+              "x": 24.53,
+              "z": 20.193
+            },
+            {
+              "x": 23.789,
+              "z": 21.789
+            },
+            {
+              "x": 22.358,
+              "z": 22.817
+            },
+            {
+              "x": 20.498,
+              "z": 22.59
+            },
+            {
+              "x": 19,
+              "z": 22.609
+            },
+            {
+              "x": 17.374,
+              "z": 23.069
+            },
+            {
+              "x": 15.496,
+              "z": 23.069
+            },
+            {
+              "x": 13.464,
+              "z": 22.536
+            },
+            {
+              "x": 12.168,
+              "z": 20.944
+            },
+            {
+              "x": 12.875,
+              "z": 18.641
+            },
+            {
+              "x": 13.848,
+              "z": 17
+            },
+            {
+              "x": 13.25,
+              "z": 15.459
+            },
+            {
+              "x": 13.098,
+              "z": 13.593
+            },
+            {
+              "x": 14.455,
+              "z": 12.455
+            },
+            {
+              "x": 15.758,
+              "z": 11.385
+            },
+            {
+              "x": 17.081,
+              "z": 9.84
+            },
+            {
+              "x": 19,
+              "z": 9.409
+            },
+            {
+              "x": 20.79,
+              "z": 10.318
+            },
+            {
+              "x": 22.096,
+              "z": 11.638
+            },
+            {
+              "x": 22.797,
+              "z": 13.203
+            },
+            {
+              "x": 23.6,
+              "z": 14.344
+            },
+            {
+              "x": 25.626,
+              "z": 15.225
+            }
+          ]
+        }
+      },
+      {
+        "id": "channel-spring-wet-outer",
+        "materialId": "wet-bank",
+        "opacity": 0.38,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 41.31,
+              "z": 8.057
+            },
+            {
+              "x": 41,
+              "z": 7.9
+            },
+            {
+              "x": 40.543,
+              "z": 7.825
+            },
+            {
+              "x": 40.094,
+              "z": 7.603
+            },
+            {
+              "x": 39.661,
+              "z": 7.236
+            },
+            {
+              "x": 39.25,
+              "z": 6.731
+            },
+            {
+              "x": 38.869,
+              "z": 6.097
+            },
+            {
+              "x": 38.525,
+              "z": 5.345
+            },
+            {
+              "x": 38.223,
+              "z": 4.486
+            },
+            {
+              "x": 37.969,
+              "z": 3.538
+            },
+            {
+              "x": 37.766,
+              "z": 2.514
+            },
+            {
+              "x": 37.619,
+              "z": 1.433
+            },
+            {
+              "x": 37.53,
+              "z": 0.314
+            },
+            {
+              "x": 37.5,
+              "z": -0.825
+            },
+            {
+              "x": 39.75,
+              "z": -0.825
+            },
+            {
+              "x": 39.761,
+              "z": 0.02
+            },
+            {
+              "x": 39.793,
+              "z": 0.851
+            },
+            {
+              "x": 39.845,
+              "z": 1.653
+            },
+            {
+              "x": 39.917,
+              "z": 2.413
+            },
+            {
+              "x": 40.008,
+              "z": 3.117
+            },
+            {
+              "x": 40.116,
+              "z": 3.754
+            },
+            {
+              "x": 40.239,
+              "z": 4.312
+            },
+            {
+              "x": 40.375,
+              "z": 4.783
+            },
+            {
+              "x": 40.522,
+              "z": 5.157
+            },
+            {
+              "x": 40.676,
+              "z": 5.429
+            },
+            {
+              "x": 40.837,
+              "z": 5.595
+            },
+            {
+              "x": 41,
+              "z": 5.65
+            },
+            {
+              "x": 41.31,
+              "z": 5.65
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-spring-wet-outer",
+        "materialId": "wet-bank",
+        "opacity": 0.38,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 41.31,
+              "z": 16.359
+            },
+            {
+              "x": 40.96,
+              "z": 16.299
+            },
+            {
+              "x": 39.88,
+              "z": 16.449
+            },
+            {
+              "x": 38.885,
+              "z": 16.885
+            },
+            {
+              "x": 38.046,
+              "z": 17.566
+            },
+            {
+              "x": 37.418,
+              "z": 18.435
+            },
+            {
+              "x": 37.031,
+              "z": 19.427
+            },
+            {
+              "x": 36.9,
+              "z": 20.48
+            },
+            {
+              "x": 37.033,
+              "z": 21.532
+            },
+            {
+              "x": 37.426,
+              "z": 22.52
+            },
+            {
+              "x": 38.06,
+              "z": 23.38
+            },
+            {
+              "x": 38.899,
+              "z": 24.05
+            },
+            {
+              "x": 39.889,
+              "z": 24.477
+            },
+            {
+              "x": 40.96,
+              "z": 24.624
+            },
+            {
+              "x": 41.31,
+              "z": 24.532
+            },
+            {
+              "x": 41.31,
+              "z": 22.29
+            },
+            {
+              "x": 40.96,
+              "z": 22.29
+            },
+            {
+              "x": 40.492,
+              "z": 22.228
+            },
+            {
+              "x": 40.055,
+              "z": 22.048
+            },
+            {
+              "x": 39.68,
+              "z": 21.76
+            },
+            {
+              "x": 39.392,
+              "z": 21.385
+            },
+            {
+              "x": 39.212,
+              "z": 20.948
+            },
+            {
+              "x": 39.15,
+              "z": 20.48
+            },
+            {
+              "x": 39.212,
+              "z": 20.012
+            },
+            {
+              "x": 39.392,
+              "z": 19.575
+            },
+            {
+              "x": 39.68,
+              "z": 19.2
+            },
+            {
+              "x": 40.055,
+              "z": 18.912
+            },
+            {
+              "x": 40.492,
+              "z": 18.732
+            },
+            {
+              "x": 40.96,
+              "z": 18.67
+            },
+            {
+              "x": 41.31,
+              "z": 18.67
+            }
+          ]
+        }
+      },
+      {
+        "id": "channel-spring-wet",
+        "materialId": "wet-bank",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 41.31,
+              "z": 7.601
+            },
+            {
+              "x": 41,
+              "z": 7.35
+            },
+            {
+              "x": 40.615,
+              "z": 7.28
+            },
+            {
+              "x": 40.236,
+              "z": 7.071
+            },
+            {
+              "x": 39.871,
+              "z": 6.728
+            },
+            {
+              "x": 39.525,
+              "z": 6.255
+            },
+            {
+              "x": 39.204,
+              "z": 5.661
+            },
+            {
+              "x": 38.914,
+              "z": 4.956
+            },
+            {
+              "x": 38.66,
+              "z": 4.152
+            },
+            {
+              "x": 38.445,
+              "z": 3.263
+            },
+            {
+              "x": 38.275,
+              "z": 2.303
+            },
+            {
+              "x": 38.151,
+              "z": 1.291
+            },
+            {
+              "x": 38.075,
+              "z": 0.242
+            },
+            {
+              "x": 38.05,
+              "z": -0.825
+            },
+            {
+              "x": 39.75,
+              "z": -0.825
+            },
+            {
+              "x": 39.761,
+              "z": 0.02
+            },
+            {
+              "x": 39.793,
+              "z": 0.851
+            },
+            {
+              "x": 39.845,
+              "z": 1.653
+            },
+            {
+              "x": 39.917,
+              "z": 2.413
+            },
+            {
+              "x": 40.008,
+              "z": 3.117
+            },
+            {
+              "x": 40.116,
+              "z": 3.754
+            },
+            {
+              "x": 40.239,
+              "z": 4.312
+            },
+            {
+              "x": 40.375,
+              "z": 4.783
+            },
+            {
+              "x": 40.522,
+              "z": 5.157
+            },
+            {
+              "x": 40.676,
+              "z": 5.429
+            },
+            {
+              "x": 40.837,
+              "z": 5.595
+            },
+            {
+              "x": 41,
+              "z": 5.65
+            },
+            {
+              "x": 41.31,
+              "z": 5.65
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-spring-wet",
+        "materialId": "wet-bank",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 41.31,
+              "z": 16.857
+            },
+            {
+              "x": 40.96,
+              "z": 16.898
+            },
+            {
+              "x": 40.034,
+              "z": 17.025
+            },
+            {
+              "x": 39.178,
+              "z": 17.394
+            },
+            {
+              "x": 38.453,
+              "z": 17.973
+            },
+            {
+              "x": 37.905,
+              "z": 18.716
+            },
+            {
+              "x": 37.565,
+              "z": 19.57
+            },
+            {
+              "x": 37.45,
+              "z": 20.48
+            },
+            {
+              "x": 37.587,
+              "z": 21.384
+            },
+            {
+              "x": 37.977,
+              "z": 22.202
+            },
+            {
+              "x": 38.572,
+              "z": 22.868
+            },
+            {
+              "x": 39.304,
+              "z": 23.348
+            },
+            {
+              "x": 40.115,
+              "z": 23.632
+            },
+            {
+              "x": 40.96,
+              "z": 23.726
+            },
+            {
+              "x": 41.31,
+              "z": 23.641
+            },
+            {
+              "x": 41.31,
+              "z": 22.29
+            },
+            {
+              "x": 40.96,
+              "z": 22.29
+            },
+            {
+              "x": 40.492,
+              "z": 22.228
+            },
+            {
+              "x": 40.055,
+              "z": 22.048
+            },
+            {
+              "x": 39.68,
+              "z": 21.76
+            },
+            {
+              "x": 39.392,
+              "z": 21.385
+            },
+            {
+              "x": 39.212,
+              "z": 20.948
+            },
+            {
+              "x": 39.15,
+              "z": 20.48
+            },
+            {
+              "x": 39.212,
+              "z": 20.012
+            },
+            {
+              "x": 39.392,
+              "z": 19.575
+            },
+            {
+              "x": 39.68,
+              "z": 19.2
+            },
+            {
+              "x": 40.055,
+              "z": 18.912
+            },
+            {
+              "x": 40.492,
+              "z": 18.732
+            },
+            {
+              "x": 40.96,
+              "z": 18.67
+            },
+            {
+              "x": 41.31,
+              "z": 18.67
+            }
+          ]
+        }
+      },
+      {
+        "id": "channel-spring-pocket",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.9,
+              "z": 7.9
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "branch-spring-pocket",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.2,
+              "z": 25.6
+            }
+          ],
+          "radius": 1.2
+        }
+      },
+      {
+        "id": "channel-spring-water",
+        "materialId": "meltwater",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 41.31,
+              "z": -0.825
+            },
+            {
+              "x": 39,
+              "z": -0.825
+            },
+            {
+              "x": 39.017,
+              "z": 0.118
+            },
+            {
+              "x": 39.068,
+              "z": 1.045
+            },
+            {
+              "x": 39.152,
+              "z": 1.94
+            },
+            {
+              "x": 39.268,
+              "z": 2.788
+            },
+            {
+              "x": 39.413,
+              "z": 3.573
+            },
+            {
+              "x": 39.586,
+              "z": 4.284
+            },
+            {
+              "x": 39.782,
+              "z": 4.907
+            },
+            {
+              "x": 40,
+              "z": 5.432
+            },
+            {
+              "x": 40.235,
+              "z": 5.85
+            },
+            {
+              "x": 40.482,
+              "z": 6.154
+            },
+            {
+              "x": 40.739,
+              "z": 6.338
+            },
+            {
+              "x": 41,
+              "z": 6.4
+            },
+            {
+              "x": 41.31,
+              "z": 6.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-spring-water",
+        "materialId": "meltwater",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 41.31,
+              "z": 17.92
+            },
+            {
+              "x": 40.96,
+              "z": 17.92
+            },
+            {
+              "x": 40.297,
+              "z": 18.007
+            },
+            {
+              "x": 39.68,
+              "z": 18.263
+            },
+            {
+              "x": 39.15,
+              "z": 18.67
+            },
+            {
+              "x": 38.743,
+              "z": 19.2
+            },
+            {
+              "x": 38.487,
+              "z": 19.817
+            },
+            {
+              "x": 38.4,
+              "z": 20.48
+            },
+            {
+              "x": 38.487,
+              "z": 21.143
+            },
+            {
+              "x": 38.743,
+              "z": 21.76
+            },
+            {
+              "x": 39.15,
+              "z": 22.29
+            },
+            {
+              "x": 39.68,
+              "z": 22.697
+            },
+            {
+              "x": 40.297,
+              "z": 22.953
+            },
+            {
+              "x": 40.96,
+              "z": 23.04
+            },
+            {
+              "x": 41.31,
+              "z": 23.04
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 4,
+      "id": "guards-north",
+      "kind": "hive-guard",
+      "maxAlive": 3,
+      "width": 5,
+      "x": 7.5,
+      "z": 8
+    },
+    {
+      "depth": 2,
+      "id": "golem-north",
+      "kind": "wax-golem",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 9,
+      "z": 9
+    },
+    {
+      "depth": 4.5,
+      "id": "guards-west",
+      "kind": "hive-guard",
+      "maxAlive": 3,
+      "width": 6,
+      "x": 7,
+      "z": 22
+    },
+    {
+      "depth": 2,
+      "id": "golem-west",
+      "kind": "wax-golem",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 9,
+      "z": 23.3
+    },
+    {
+      "depth": 4.5,
+      "id": "guards-south",
+      "kind": "hive-guard",
+      "maxAlive": 3,
+      "width": 5.5,
+      "x": 24,
+      "z": 27.5
+    },
+    {
+      "depth": 2,
+      "id": "golem-south",
+      "kind": "wax-golem",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 25.4,
+      "z": 28.4
+    },
+    {
+      "depth": 7.5,
+      "id": "guards-roaming",
+      "kind": "hive-guard",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 0.3,
+          "z": 0.4
+        },
+        {
+          "x": 7.5,
+          "z": 0.5
+        },
+        {
+          "x": 7.5,
+          "z": 7
+        },
+        {
+          "x": 0.3,
+          "z": 7.1
+        }
+      ],
+      "width": 7.9,
+      "x": 27.7,
+      "z": 12.3
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-sopors",
+      "dialog": [
+        {
+          "text": "...I came for the quiet. The hive hums me to sleep. Almost."
+        },
+        {
+          "text": "...The mound leads down into the combs. Past them... the queen."
+        },
+        {
+          "text": "...Winter is our season. Spring is loud. But it is warm.",
+          "when": {
+            "people": "sopors"
+          }
+        },
+        {
+          "text": "...She calls nurses from the walls to feed her. Break them before they reach her.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Drive her off, $name. Bring friends. She is not small.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "...Her sting runs in a line. Her wings strike in a circle. Step out of both.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "held"
+          }
+        },
+        {
+          "text": "...Quiet. Almost. Thank you, $name.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "done"
+          }
+        },
+        {
+          "text": "...The drones crowd the passage below. Thin them for me.",
+          "when": {
+            "quest": "comb-by-comb",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "...Eight drones, $name. Down in the combs.",
+          "when": {
+            "quest": "comb-by-comb",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 212,
+      "greeting": "...Stings. Do not mind them, $name.",
+      "greetings": [
+        {
+          "people": "sopors",
+          "text": "...You too, $name. Far from the cold."
+        }
+      ],
+      "id": "lentus",
+      "name": "Lentus",
+      "outfit": [
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 4
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 4
+        },
+        {
+          "slot": "chest",
+          "wearId": "lentus-wrap"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "lentus-smoker"
+        }
+      ],
+      "x": 21,
+      "z": 21.3
+    }
+  ],
+  "origin": {
+    "x": 81.92,
+    "z": -40.96
+  },
+  "placements": [
+    {
+      "id": "mound",
+      "modelId": "comb-mound",
+      "x": 19,
+      "yaw": 90,
+      "z": 17
+    },
+    {
+      "id": "p1",
+      "modelId": "wax-hollow-d",
+      "x": 2.2,
+      "yaw": 236,
+      "z": 2.1
+    },
+    {
+      "id": "p2",
+      "modelId": "wax-hollow-c",
+      "x": 6.18,
+      "yaw": 255,
+      "z": 2.1
+    },
+    {
+      "id": "p3",
+      "modelId": "wax-hollow-a",
+      "x": 10.16,
+      "yaw": 197,
+      "z": 2.1
+    },
+    {
+      "id": "p4",
+      "modelId": "wax-hollow-b",
+      "x": 14.14,
+      "yaw": 106,
+      "z": 2.1
+    },
+    {
+      "id": "p5",
+      "modelId": "wax-hollow-a",
+      "x": 18.12,
+      "yaw": 349,
+      "z": 2.1
+    },
+    {
+      "id": "p6",
+      "modelId": "wax-hollow-b",
+      "x": 22.1,
+      "yaw": 207,
+      "z": 2.1
+    },
+    {
+      "id": "p7",
+      "modelId": "wax-hollow-a",
+      "x": 26.08,
+      "yaw": 186,
+      "z": 2.1
+    },
+    {
+      "id": "p8",
+      "modelId": "wax-hollow-a",
+      "x": 30.06,
+      "yaw": 240,
+      "z": 2.1
+    },
+    {
+      "id": "p9",
+      "modelId": "wax-hollow-c",
+      "x": 34.04,
+      "yaw": 9,
+      "z": 2.1
+    },
+    {
+      "id": "p10",
+      "modelId": "wax-hollow-c",
+      "x": 38.02,
+      "yaw": 248,
+      "z": 2.1
+    },
+    {
+      "id": "p11",
+      "modelId": "wax-hollow-a",
+      "x": 2.2,
+      "yaw": 95,
+      "z": 6.45
+    },
+    {
+      "id": "p12",
+      "modelId": "wax-hollow-c",
+      "x": 6.11,
+      "yaw": 99,
+      "z": 6.99
+    },
+    {
+      "id": "p13",
+      "modelId": "wax-hollow-d",
+      "x": 13.93,
+      "yaw": 88,
+      "z": 8.07
+    },
+    {
+      "id": "p14",
+      "modelId": "wax-hollow-d",
+      "x": 17.84,
+      "yaw": 330,
+      "z": 8.61
+    },
+    {
+      "id": "p15",
+      "modelId": "wax-hollow-a",
+      "x": 21.75,
+      "yaw": 128,
+      "z": 9.15
+    },
+    {
+      "id": "p16",
+      "modelId": "wax-hollow-d",
+      "x": 25.66,
+      "yaw": 239,
+      "z": 9.69
+    },
+    {
+      "id": "p17",
+      "modelId": "wax-hollow-d",
+      "x": 29.57,
+      "yaw": 129,
+      "z": 10.23
+    },
+    {
+      "id": "p18",
+      "modelId": "wax-hollow-d",
+      "x": 33.48,
+      "yaw": 309,
+      "z": 10.77
+    },
+    {
+      "id": "p19",
+      "modelId": "wax-hollow-c",
+      "x": 2.1,
+      "yaw": 79,
+      "z": 11
+    },
+    {
+      "id": "p20",
+      "modelId": "wax-hollow-b",
+      "x": 4.79,
+      "yaw": 2,
+      "z": 14.28
+    },
+    {
+      "id": "p21",
+      "modelId": "wax-hollow-d",
+      "x": 7.48,
+      "yaw": 140,
+      "z": 17.56
+    },
+    {
+      "id": "p22",
+      "modelId": "wax-hollow-a",
+      "x": 15.55,
+      "yaw": 84,
+      "z": 27.4
+    },
+    {
+      "id": "p23",
+      "modelId": "wax-hollow-a",
+      "x": 18.24,
+      "yaw": 235,
+      "z": 30.68
+    },
+    {
+      "id": "p24",
+      "modelId": "wax-hollow-d",
+      "x": 20.93,
+      "yaw": 145,
+      "z": 33.96
+    },
+    {
+      "id": "p25",
+      "modelId": "wax-hollow-d",
+      "x": 3,
+      "yaw": 84,
+      "z": 19
+    },
+    {
+      "id": "p26",
+      "modelId": "wax-hollow-b",
+      "x": 3.25,
+      "yaw": 300,
+      "z": 23.52
+    },
+    {
+      "id": "p27",
+      "modelId": "wax-hollow-a",
+      "x": 3.5,
+      "yaw": 21,
+      "z": 28.04
+    },
+    {
+      "id": "p28",
+      "modelId": "wax-hollow-a",
+      "x": 3.75,
+      "yaw": 21,
+      "z": 32.56
+    },
+    {
+      "id": "p29",
+      "modelId": "wax-hollow-c",
+      "x": 4,
+      "yaw": 171,
+      "z": 37.08
+    },
+    {
+      "id": "p30",
+      "modelId": "wax-hollow-a",
+      "x": 29.64,
+      "yaw": 79,
+      "z": 14.57
+    },
+    {
+      "id": "p31",
+      "modelId": "wax-hollow-b",
+      "x": 38,
+      "yaw": 335,
+      "z": 10
+    },
+    {
+      "id": "p32",
+      "modelId": "wax-hollow-d",
+      "x": 37.7,
+      "yaw": 337,
+      "z": 14.49
+    },
+    {
+      "id": "p33",
+      "modelId": "wax-hollow-b",
+      "x": 37.4,
+      "yaw": 146,
+      "z": 18.98
+    },
+    {
+      "id": "p34",
+      "modelId": "wax-hollow-a",
+      "x": 37.1,
+      "yaw": 93,
+      "z": 23.47
+    },
+    {
+      "id": "p35",
+      "modelId": "wax-hollow-d",
+      "x": 36.8,
+      "yaw": 245,
+      "z": 27.96
+    },
+    {
+      "id": "p36",
+      "modelId": "wax-hollow-d",
+      "x": 36.5,
+      "yaw": 23,
+      "z": 32.45
+    },
+    {
+      "id": "p37",
+      "modelId": "wax-hollow-d",
+      "x": 36.2,
+      "yaw": 260,
+      "z": 36.94
+    },
+    {
+      "id": "p38",
+      "modelId": "wax-hollow-a",
+      "x": 13,
+      "yaw": 10,
+      "z": 12.45
+    },
+    {
+      "id": "p39",
+      "modelId": "wax-hollow-d",
+      "x": 16.93,
+      "yaw": 309,
+      "z": 12.41
+    },
+    {
+      "id": "p40",
+      "modelId": "wax-hollow-c",
+      "x": 24.8,
+      "yaw": 151,
+      "z": 34.66
+    },
+    {
+      "id": "p41",
+      "modelId": "wax-hollow-b",
+      "x": 27.08,
+      "yaw": 57,
+      "z": 38.14
+    },
+    {
+      "id": "p42",
+      "modelId": "wax-hollow-a",
+      "x": 9.67,
+      "yaw": 1,
+      "z": 28.27
+    },
+    {
+      "id": "p43",
+      "modelId": "wax-hollow-a",
+      "x": 10.58,
+      "yaw": 332,
+      "z": 32.7
+    },
+    {
+      "id": "p44",
+      "modelId": "wax-hollow-a",
+      "x": 11.49,
+      "yaw": 194,
+      "z": 37.13
+    },
+    {
+      "id": "p45",
+      "modelId": "wax-hollow-b",
+      "x": 29.2,
+      "yaw": 222,
+      "z": 25
+    },
+    {
+      "id": "p46",
+      "modelId": "wax-hollow-a",
+      "x": 31.13,
+      "yaw": 138,
+      "z": 28.58
+    },
+    {
+      "id": "p47",
+      "modelId": "comb-bed-c",
+      "x": 30.3119,
+      "yaw": 58,
+      "z": 20.56481
+    },
+    {
+      "id": "p48",
+      "modelId": "comb-bed-a",
+      "x": 31.94844,
+      "yaw": 62,
+      "z": 17.35589
+    },
+    {
+      "id": "p49",
+      "modelId": "comb-bed-a",
+      "x": 32.70291,
+      "yaw": 116,
+      "z": 23.56482
+    },
+    {
+      "id": "p50",
+      "modelId": "comb-bed-a",
+      "x": 32.44885,
+      "yaw": 137,
+      "z": 26.10829
+    },
+    {
+      "id": "p51",
+      "modelId": "comb-bed-a",
+      "x": 24.46481,
+      "yaw": 348,
+      "z": 25.4212
+    },
+    {
+      "id": "p52",
+      "modelId": "comb-bed-c",
+      "x": 9.83642,
+      "yaw": 193,
+      "z": 19.41619
+    },
+    {
+      "id": "p53",
+      "modelId": "comb-bed-b",
+      "x": 7.84608,
+      "yaw": 197,
+      "z": 5.24033
+    },
+    {
+      "id": "p54",
+      "modelId": "comb-bed-b",
+      "x": 13.25463,
+      "yaw": 177,
+      "z": 34.86187
+    },
+    {
+      "id": "p55",
+      "modelId": "comb-bed-a",
+      "x": 32.897,
+      "yaw": 173,
+      "z": 14.16238
+    },
+    {
+      "id": "p56",
+      "modelId": "comb-bed-c",
+      "x": 30.72194,
+      "yaw": 332,
+      "z": 22.92093
+    },
+    {
+      "id": "p57",
+      "modelId": "comb-bed-c",
+      "x": 4.61745,
+      "yaw": 101,
+      "z": 11.48435
+    },
+    {
+      "id": "p58",
+      "modelId": "comb-bed-a",
+      "x": 28.26816,
+      "yaw": 192,
+      "z": 6.86967
+    },
+    {
+      "id": "p59",
+      "modelId": "comb-bed-c",
+      "x": 19.46355,
+      "yaw": 12,
+      "z": 4.47492
+    },
+    {
+      "id": "p60",
+      "modelId": "comb-bed-b",
+      "x": 17.2021,
+      "yaw": 80,
+      "z": 37.23295
+    },
+    {
+      "id": "p61",
+      "modelId": "comb-bed-b",
+      "x": 13.31222,
+      "yaw": 336,
+      "z": 32.8132
+    },
+    {
+      "id": "p62",
+      "modelId": "comb-bed-c",
+      "x": 31.19647,
+      "yaw": 102,
+      "z": 32.09838
+    },
+    {
+      "id": "p63",
+      "modelId": "comb-bed-a",
+      "x": 23.05562,
+      "yaw": 358,
+      "z": 22.38095
+    },
+    {
+      "id": "p64",
+      "modelId": "comb-bed-c",
+      "x": 39.84461,
+      "yaw": 253,
+      "z": 6.04662
+    },
+    {
+      "id": "p65",
+      "modelId": "comb-bed-a",
+      "x": 24.549,
+      "yaw": 223,
+      "z": 21.03376
+    },
+    {
+      "id": "p66",
+      "modelId": "comb-bed-a",
+      "x": 24.41216,
+      "yaw": 97,
+      "z": 28.35533
+    },
+    {
+      "id": "p67",
+      "modelId": "comb-bed-c",
+      "x": 13.60621,
+      "yaw": 156,
+      "z": 4.85417
+    },
+    {
+      "id": "p68",
+      "modelId": "comb-bed-a",
+      "x": 15.14099,
+      "yaw": 116,
+      "z": 18.86931
+    },
+    {
+      "id": "p69",
+      "modelId": "comb-bed-c",
+      "x": 10.97733,
+      "yaw": 212,
+      "z": 13.64474
+    },
+    {
+      "id": "p70",
+      "modelId": "comb-bed-a",
+      "x": 29.4418,
+      "yaw": 323,
+      "z": 34.97212
+    },
+    {
+      "id": "p71",
+      "modelId": "comb-bed-c",
+      "x": 20.65236,
+      "yaw": 201,
+      "z": 23.48619
+    },
+    {
+      "id": "p72",
+      "modelId": "comb-bed-c",
+      "x": 33.93432,
+      "yaw": 275,
+      "z": 34.86949
+    },
+    {
+      "id": "p73",
+      "modelId": "comb-bed-b",
+      "x": 21.70162,
+      "yaw": 329,
+      "z": 36.51436
+    },
+    {
+      "id": "p74",
+      "modelId": "comb-bed-c",
+      "x": 26.70576,
+      "yaw": 42,
+      "z": 32.09559
+    },
+    {
+      "id": "p75",
+      "modelId": "comb-bed-b",
+      "x": 20.48467,
+      "yaw": 301,
+      "z": 11.46546
+    },
+    {
+      "id": "p76",
+      "modelId": "comb-bed-a",
+      "x": 15.37569,
+      "yaw": 86,
+      "z": 36.10483
+    },
+    {
+      "id": "p78",
+      "modelId": "comb-bed-a",
+      "x": 6.70664,
+      "yaw": 254,
+      "z": 33.808
+    },
+    {
+      "id": "p79",
+      "modelId": "comb-bed-c",
+      "x": 38.87137,
+      "yaw": 109,
+      "z": 38.91633
+    },
+    {
+      "id": "p80",
+      "modelId": "comb-bed-c",
+      "x": 35.31018,
+      "yaw": 310,
+      "z": 25.19929
+    },
+    {
+      "id": "p81",
+      "modelId": "comb-bed-b",
+      "x": 8.95723,
+      "yaw": 40,
+      "z": 7.46662
+    },
+    {
+      "id": "p82",
+      "modelId": "comb-bed-b",
+      "x": 25.37777,
+      "yaw": 78,
+      "z": 23.15847
+    },
+    {
+      "id": "p83",
+      "modelId": "comb-bed-a",
+      "x": 33.18182,
+      "yaw": 128,
+      "z": 5.28825
+    },
+    {
+      "id": "p84",
+      "modelId": "comb-bed-a",
+      "x": 22.14691,
+      "yaw": 247,
+      "z": 27.052
+    },
+    {
+      "id": "p85",
+      "modelId": "comb-bed-c",
+      "x": 32.64706,
+      "yaw": 269,
+      "z": 38.97993
+    },
+    {
+      "id": "p86",
+      "modelId": "comb-bed-a",
+      "x": 21.02266,
+      "yaw": 329,
+      "z": 28.86221
+    },
+    {
+      "id": "p87",
+      "modelId": "comb-bed-c",
+      "x": 7.36183,
+      "yaw": 269,
+      "z": 9.45351
+    },
+    {
+      "id": "p88",
+      "modelId": "comb-bed-a",
+      "x": 39.72008,
+      "yaw": 234,
+      "z": 33.35676
+    },
+    {
+      "id": "p89",
+      "modelId": "comb-bed-a",
+      "x": 23.13625,
+      "yaw": 11,
+      "z": 13.5251
+    },
+    {
+      "id": "p90",
+      "modelId": "comb-bed-c",
+      "x": 7.87708,
+      "yaw": 21,
+      "z": 21.8026
+    },
+    {
+      "id": "p91",
+      "modelId": "comb-bed-c",
+      "x": 22.73072,
+      "yaw": 52,
+      "z": 6.78823
+    },
+    {
+      "id": "p92",
+      "modelId": "comb-bed-c",
+      "x": 30.92967,
+      "yaw": 134,
+      "z": 4.81653
+    },
+    {
+      "id": "p93",
+      "modelId": "comb-bed-a",
+      "x": 9.91356,
+      "yaw": 312,
+      "z": 25.67887
+    },
+    {
+      "id": "p94",
+      "modelId": "comb-bed-a",
+      "x": 7.92291,
+      "yaw": 304,
+      "z": 14.9142
+    },
+    {
+      "id": "p95",
+      "modelId": "comb-bed-b",
+      "x": 36.27325,
+      "yaw": 27,
+      "z": 4.92965
+    },
+    {
+      "id": "p97",
+      "modelId": "comb-bed-a",
+      "x": 34.11389,
+      "yaw": 349,
+      "z": 32.90066
+    },
+    {
+      "id": "p98",
+      "modelId": "comb-bed-a",
+      "x": 6.52384,
+      "yaw": 191,
+      "z": 31.51397
+    },
+    {
+      "id": "p99",
+      "modelId": "comb-bed-b",
+      "x": 13.04846,
+      "yaw": 216,
+      "z": 27.42551
+    },
+    {
+      "id": "p100",
+      "modelId": "comb-bed-c",
+      "x": 39.38176,
+      "yaw": 60,
+      "z": 28.3806
+    },
+    {
+      "id": "p101",
+      "modelId": "comb-bed-c",
+      "x": 6.68547,
+      "yaw": 145,
+      "z": 27.9847
+    },
+    {
+      "id": "p102",
+      "modelId": "comb-bed-c",
+      "x": 31.61677,
+      "yaw": 168,
+      "z": 34.33176
+    },
+    {
+      "id": "p103",
+      "modelId": "comb-bed-b",
+      "x": 39.70998,
+      "yaw": 350,
+      "z": 7.92254
+    },
+    {
+      "id": "p104",
+      "modelId": "comb-bed-a",
+      "x": 15.31262,
+      "yaw": 203,
+      "z": 22.27646
+    },
+    {
+      "id": "p105",
+      "modelId": "comb-bed-a",
+      "x": 20.79,
+      "yaw": 342,
+      "z": 30.94355
+    },
+    {
+      "id": "p106",
+      "modelId": "comb-bed-a",
+      "x": 1.50184,
+      "yaw": 339,
+      "z": 16.46632
+    },
+    {
+      "id": "p107",
+      "modelId": "comb-bed-a",
+      "x": 26.77061,
+      "yaw": 166,
+      "z": 4.38371
+    },
+    {
+      "id": "p108",
+      "modelId": "comb-bed-c",
+      "x": 9.68121,
+      "yaw": 248,
+      "z": 23.67827
+    },
+    {
+      "id": "p109",
+      "modelId": "comb-bed-b",
+      "x": 12.93843,
+      "yaw": 262,
+      "z": 30.86479
+    },
+    {
+      "id": "p110",
+      "modelId": "comb-bed-c",
+      "x": 27.88412,
+      "yaw": 88,
+      "z": 33.5115
+    },
+    {
+      "id": "p111",
+      "modelId": "comb-bed-b",
+      "x": 34.46161,
+      "yaw": 236,
+      "z": 28.30413
+    },
+    {
+      "id": "p112",
+      "modelId": "comb-bed-b",
+      "x": 35.49556,
+      "yaw": 333,
+      "z": 8.43499
+    },
+    {
+      "id": "p113",
+      "modelId": "comb-bed-a",
+      "x": 22.16605,
+      "yaw": 95,
+      "z": 39.61581
+    },
+    {
+      "id": "p114",
+      "modelId": "comb-bed-a",
+      "x": 37.8179,
+      "yaw": 28,
+      "z": 34.80064
+    },
+    {
+      "id": "p115",
+      "modelId": "comb-bed-b",
+      "x": 28.67874,
+      "yaw": 19,
+      "z": 30.86654
+    },
+    {
+      "id": "p116",
+      "modelId": "comb-bed-b",
+      "x": 34.42093,
+      "yaw": 182,
+      "z": 19.58413
+    },
+    {
+      "id": "p117",
+      "modelId": "comb-bed-b",
+      "x": 12.07455,
+      "yaw": 327,
+      "z": 25.26173
+    },
+    {
+      "id": "p118",
+      "modelId": "comb-bed-c",
+      "x": 11.15288,
+      "yaw": 243,
+      "z": 10.51219
+    },
+    {
+      "id": "p119",
+      "modelId": "comb-bed-a",
+      "x": 10.85466,
+      "yaw": 356,
+      "z": 6.41894
+    },
+    {
+      "id": "p120",
+      "modelId": "comb-bed-b",
+      "x": 39.35709,
+      "yaw": 99,
+      "z": 24.90188
+    },
+    {
+      "id": "p121",
+      "modelId": "comb-bed-b",
+      "x": 23.15462,
+      "yaw": 54,
+      "z": 16.29259
+    },
+    {
+      "id": "p122",
+      "modelId": "comb-bed-b",
+      "x": 26.73863,
+      "yaw": 234,
+      "z": 24.62826
+    },
+    {
+      "id": "p123",
+      "modelId": "comb-bed-b",
+      "x": 4.34424,
+      "yaw": 338,
+      "z": 9.48736
+    },
+    {
+      "id": "p124",
+      "modelId": "comb-bed-a",
+      "x": 5.37434,
+      "yaw": 223,
+      "z": 39.52267
+    },
+    {
+      "id": "p125",
+      "modelId": "comb-bed-b",
+      "x": 5.80947,
+      "yaw": 311,
+      "z": 21.51269
+    },
+    {
+      "id": "p126",
+      "modelId": "comb-bed-b",
+      "x": 11.45108,
+      "yaw": 160,
+      "z": 18.05739
+    },
+    {
+      "id": "p127",
+      "modelId": "comb-bed-a",
+      "x": 8.63153,
+      "yaw": 138,
+      "z": 36.66854
+    },
+    {
+      "id": "p128",
+      "modelId": "comb-bed-a",
+      "x": 15.31216,
+      "yaw": 251,
+      "z": 30.24215
+    },
+    {
+      "id": "p129",
+      "modelId": "comb-bed-a",
+      "x": 34.59112,
+      "yaw": 325,
+      "z": 22.35488
+    },
+    {
+      "id": "p130",
+      "modelId": "comb-bed-b",
+      "x": 39.90112,
+      "yaw": 327,
+      "z": 35.46008
+    },
+    {
+      "id": "p131",
+      "modelId": "comb-bed-b",
+      "x": 1.83486,
+      "yaw": 92,
+      "z": 21.4946
+    },
+    {
+      "id": "p132",
+      "modelId": "comb-bed-b",
+      "x": 26.72992,
+      "yaw": 309,
+      "z": 16.8688
+    },
+    {
+      "id": "p133",
+      "modelId": "comb-bed-c",
+      "x": 28.58416,
+      "yaw": 265,
+      "z": 22.14048
+    },
+    {
+      "id": "p134",
+      "modelId": "comb-bed-c",
+      "x": 7.80826,
+      "yaw": 221,
+      "z": 25.37553
+    },
+    {
+      "id": "p135",
+      "modelId": "comb-bed-c",
+      "x": 23.45768,
+      "yaw": 157,
+      "z": 37.169
+    },
+    {
+      "id": "p136",
+      "modelId": "comb-bed-a",
+      "x": 19.98137,
+      "yaw": 347,
+      "z": 6.93136
+    },
+    {
+      "id": "p137",
+      "modelId": "comb-bed-a",
+      "x": 5.31348,
+      "yaw": 340,
+      "z": 18.3703
+    },
+    {
+      "id": "p138",
+      "modelId": "comb-bed-b",
+      "x": 35.94162,
+      "yaw": 282,
+      "z": 20.79362
+    },
+    {
+      "id": "p139",
+      "modelId": "comb-bed-c",
+      "x": 25.08759,
+      "yaw": 94,
+      "z": 6.59214
+    },
+    {
+      "id": "p140",
+      "modelId": "comb-bed-c",
+      "x": 37.97998,
+      "yaw": 121,
+      "z": 6.84277
+    },
+    {
+      "id": "p141",
+      "modelId": "comb-bed-a",
+      "x": 35.31909,
+      "yaw": 6,
+      "z": 14.44398
+    },
+    {
+      "id": "p142",
+      "modelId": "comb-bed-a",
+      "x": 29.66367,
+      "yaw": 181,
+      "z": 39.45288
+    },
+    {
+      "id": "p143",
+      "modelId": "comb-bed-c",
+      "x": 33.40343,
+      "yaw": 352,
+      "z": 7.69785
+    },
+    {
+      "id": "p144",
+      "modelId": "comb-bed-b",
+      "x": 7.5755,
+      "yaw": 150,
+      "z": 12.51724
+    },
+    {
+      "id": "p145",
+      "modelId": "comb-bed-c",
+      "x": 15.98292,
+      "yaw": 235,
+      "z": 33.0105
+    },
+    {
+      "id": "p146",
+      "modelId": "comb-bed-b",
+      "x": 6.93514,
+      "yaw": 241,
+      "z": 35.76444
+    },
+    {
+      "id": "p147",
+      "modelId": "comb-bed-c",
+      "x": 11.11394,
+      "yaw": 204,
+      "z": 16.18843
+    },
+    {
+      "id": "p148",
+      "modelId": "comb-bed-b",
+      "x": 31.17428,
+      "yaw": 258,
+      "z": 12.05716
+    },
+    {
+      "id": "p149",
+      "modelId": "comb-bed-b",
+      "x": 14.40074,
+      "yaw": 334,
+      "z": 24.20696
+    },
+    {
+      "id": "p150",
+      "modelId": "comb-bed-a",
+      "x": 13.39659,
+      "yaw": 192,
+      "z": 39.62212
+    },
+    {
+      "id": "p151",
+      "modelId": "comb-bed-b",
+      "x": 8.30375,
+      "yaw": 154,
+      "z": 30.68983
+    },
+    {
+      "id": "p152",
+      "modelId": "comb-bed-b",
+      "x": 27.69064,
+      "yaw": 194,
+      "z": 12.85634
+    },
+    {
+      "id": "p153",
+      "modelId": "comb-bed-b",
+      "x": 27.33884,
+      "yaw": 202,
+      "z": 26.95174
+    },
+    {
+      "id": "p154",
+      "modelId": "comb-bed-b",
+      "x": 27.37446,
+      "yaw": 75,
+      "z": 20.571
+    },
+    {
+      "id": "p155",
+      "modelId": "comb-bed-a",
+      "x": 34.53324,
+      "yaw": 170,
+      "z": 30.25853
+    },
+    {
+      "id": "p156",
+      "modelId": "comb-bed-c",
+      "x": 11.03217,
+      "yaw": 87,
+      "z": 21.96754
+    },
+    {
+      "id": "p157",
+      "modelId": "comb-bed-b",
+      "x": 30.25835,
+      "yaw": 221,
+      "z": 37.54858
+    },
+    {
+      "id": "p158",
+      "modelId": "comb-bed-a",
+      "x": 1.40793,
+      "yaw": 255,
+      "z": 32.18736
+    },
+    {
+      "id": "p159",
+      "modelId": "comb-bed-c",
+      "x": 10.91768,
+      "yaw": 128,
+      "z": 8.63708
+    },
+    {
+      "id": "p160",
+      "modelId": "comb-bed-b",
+      "x": 22.67436,
+      "yaw": 44,
+      "z": 4.84749
+    },
+    {
+      "id": "p161",
+      "modelId": "comb-bed-b",
+      "x": 39.62298,
+      "yaw": 11,
+      "z": 12.77965
+    },
+    {
+      "id": "p162",
+      "modelId": "comb-bed-b",
+      "x": 15.9911,
+      "yaw": 240,
+      "z": 4.94376
+    },
+    {
+      "id": "p163",
+      "modelId": "comb-bed-a",
+      "x": 24.86127,
+      "yaw": 180,
+      "z": 4.55818
+    },
+    {
+      "id": "p164",
+      "modelId": "comb-bed-a",
+      "x": 13.46137,
+      "yaw": 295,
+      "z": 15.12805
+    },
+    {
+      "id": "p165",
+      "modelId": "comb-bed-a",
+      "x": 2.34871,
+      "yaw": 151,
+      "z": 13.68366
+    },
+    {
+      "id": "p166",
+      "modelId": "comb-bed-b",
+      "x": 1.34084,
+      "yaw": 96,
+      "z": 26.34079
+    },
+    {
+      "id": "p167",
+      "modelId": "comb-bed-b",
+      "x": 1.78702,
+      "yaw": 262,
+      "z": 35.72744
+    },
+    {
+      "id": "p168",
+      "modelId": "comb-bed-c",
+      "x": 33.96364,
+      "yaw": 31,
+      "z": 17.7836
+    },
+    {
+      "id": "p169",
+      "modelId": "comb-bed-c",
+      "x": 36.40754,
+      "yaw": 333,
+      "z": 39.28641
+    },
+    {
+      "id": "wax-border-1",
+      "modelId": "wax-hollow-a",
+      "x": 9.14,
+      "yaw": 171,
+      "z": 5.338
+    },
+    {
+      "id": "wax-border-2",
+      "modelId": "wax-hollow-d",
+      "x": 11.455,
+      "yaw": 178,
+      "z": 5.605
+    },
+    {
+      "id": "wax-border-3",
+      "modelId": "wax-hollow-a",
+      "x": 26.7,
+      "yaw": 15,
+      "z": 7.2
+    },
+    {
+      "id": "wax-border-4",
+      "modelId": "wax-hollow-c",
+      "x": 30.92,
+      "yaw": 314,
+      "z": 7.895
+    },
+    {
+      "id": "wax-border-5",
+      "modelId": "wax-hollow-d",
+      "x": 4.38,
+      "yaw": 196,
+      "z": 4.066
+    },
+    {
+      "id": "wax-border-6",
+      "modelId": "wax-hollow-a",
+      "x": 15.428,
+      "yaw": 173,
+      "z": 5.846
+    },
+    {
+      "id": "wax-border-7",
+      "modelId": "wax-hollow-d",
+      "x": 19.839,
+      "yaw": 350,
+      "z": 7.551
+    },
+    {
+      "id": "wax-border-8",
+      "modelId": "wax-hollow-c",
+      "x": 23.979,
+      "yaw": 357,
+      "z": 6.564
+    },
+    {
+      "id": "wax-border-9",
+      "modelId": "wax-hollow-b",
+      "x": 34.62,
+      "yaw": 338,
+      "z": 8.242
+    },
+    {
+      "id": "wax-border-10",
+      "modelId": "wax-hollow-a",
+      "x": 38.718,
+      "yaw": 182,
+      "z": 7.416
+    },
+    {
+      "id": "wax-border-11",
+      "modelId": "wax-hollow-c",
+      "x": 5.097,
+      "yaw": 262,
+      "z": 9.596
+    },
+    {
+      "id": "wax-border-12",
+      "modelId": "wax-hollow-d",
+      "x": 5.594,
+      "yaw": 303,
+      "z": 21.403
+    },
+    {
+      "id": "wax-border-13",
+      "modelId": "wax-hollow-b",
+      "x": 5.113,
+      "yaw": 107,
+      "z": 25.629
+    },
+    {
+      "id": "wax-border-14",
+      "modelId": "wax-hollow-a",
+      "x": 6.719,
+      "yaw": 245,
+      "z": 29.842
+    },
+    {
+      "id": "wax-border-15",
+      "modelId": "wax-hollow-c",
+      "x": 8.893,
+      "yaw": 57,
+      "z": 34.464
+    },
+    {
+      "id": "wax-border-16",
+      "modelId": "wax-hollow-c",
+      "x": 8.161,
+      "yaw": 122,
+      "z": 38.552
+    },
+    {
+      "id": "wax-border-17",
+      "modelId": "wax-hollow-a",
+      "x": 5.158,
+      "yaw": 127,
+      "z": 18.518
+    },
+    {
+      "id": "wax-border-18",
+      "modelId": "wax-hollow-c",
+      "x": 0.95,
+      "yaw": 110,
+      "z": 29.886
+    },
+    {
+      "id": "wax-border-19",
+      "modelId": "wax-hollow-a",
+      "x": 1.692,
+      "yaw": 94,
+      "z": 39.684
+    },
+    {
+      "id": "wax-border-20",
+      "modelId": "wax-hollow-b",
+      "x": 1.591,
+      "yaw": 119,
+      "z": 16.595
+    },
+    {
+      "id": "wax-border-22",
+      "modelId": "wax-hollow-d",
+      "x": 0.577,
+      "yaw": 186,
+      "z": 22.304
+    },
+    {
+      "id": "wax-border-23",
+      "modelId": "wax-hollow-a",
+      "x": 5.987,
+      "yaw": 128,
+      "z": 34.94
+    },
+    {
+      "id": "wax-border-24",
+      "modelId": "wax-hollow-b",
+      "x": 0.914,
+      "yaw": 295,
+      "z": 35.41
+    },
+    {
+      "id": "wax-border-25",
+      "modelId": "wax-hollow-a",
+      "x": 32.742,
+      "yaw": 307,
+      "z": 4.15
+    },
+    {
+      "id": "wax-border-26",
+      "modelId": "wax-hollow-c",
+      "x": 37.353,
+      "yaw": 130,
+      "z": 4.871
+    },
+    {
+      "id": "wax-border-27",
+      "modelId": "wax-hollow-a",
+      "x": 29.873,
+      "yaw": 4,
+      "z": 4.37
+    },
+    {
+      "id": "wax-border-28",
+      "modelId": "wax-hollow-d",
+      "x": 1.392,
+      "yaw": 58,
+      "z": 27.152
+    },
+    {
+      "id": "wax-border-29",
+      "modelId": "wax-hollow-a",
+      "x": 4.181,
+      "yaw": 36,
+      "z": 39.475
+    },
+    {
+      "id": "wax-border-30",
+      "modelId": "wax-hollow-a",
+      "x": 0.756,
+      "yaw": 67,
+      "z": 13.811
+    },
+    {
+      "id": "wax-border-31",
+      "modelId": "wax-hollow-d",
+      "x": 24.245,
+      "yaw": 152,
+      "z": 4.273
+    },
+    {
+      "id": "wax-border-32",
+      "modelId": "wax-hollow-a",
+      "x": 20.115,
+      "yaw": 18,
+      "z": 4.974
+    },
+    {
+      "id": "wax-border-33",
+      "modelId": "wax-hollow-a",
+      "x": 34.821,
+      "yaw": 130,
+      "z": 5.23
+    },
+    {
+      "id": "wax-border-34",
+      "modelId": "wax-hollow-d",
+      "x": 31.921,
+      "yaw": 74,
+      "z": 0.91
+    },
+    {
+      "id": "wax-border-35",
+      "modelId": "wax-hollow-d",
+      "x": 16.31,
+      "yaw": 171,
+      "z": 0.526
+    },
+    {
+      "id": "wax-border-36",
+      "modelId": "wax-hollow-d",
+      "x": 17.479,
+      "yaw": 53,
+      "z": 4.302
+    },
+    {
+      "id": "wax-border-37",
+      "modelId": "wax-hollow-d",
+      "x": 8.262,
+      "yaw": 37,
+      "z": 0.71
+    },
+    {
+      "id": "wax-border-38",
+      "modelId": "wax-hollow-d",
+      "x": 0.602,
+      "yaw": 283,
+      "z": 8.926
+    },
+    {
+      "id": "wax-border-39",
+      "modelId": "wax-hollow-c",
+      "x": 27.496,
+      "yaw": 229,
+      "z": 3.908
+    },
+    {
+      "id": "wax-border-41",
+      "modelId": "wax-hollow-d",
+      "x": 4.388,
+      "yaw": 8,
+      "z": 30.394
+    },
+    {
+      "id": "wax-border-42",
+      "modelId": "wax-hollow-d",
+      "x": 0.574,
+      "yaw": 46,
+      "z": 4.262
+    },
+    {
+      "id": "wax-border-43",
+      "modelId": "wax-hollow-d",
+      "x": 28.042,
+      "yaw": 154,
+      "z": 1.079
+    },
+    {
+      "id": "wax-border-44",
+      "modelId": "wax-hollow-a",
+      "x": 1.449,
+      "yaw": 160,
+      "z": 32.48
+    },
+    {
+      "id": "wax-border-45",
+      "modelId": "comb-bed-b",
+      "x": 3.605,
+      "yaw": 346,
+      "z": 8.246
+    },
+    {
+      "id": "wax-border-46",
+      "modelId": "comb-bed-b",
+      "x": 5.76,
+      "yaw": 54,
+      "z": 23.703
+    },
+    {
+      "id": "wax-border-47",
+      "modelId": "comb-bed-a",
+      "x": 28.849,
+      "yaw": 229,
+      "z": 7.238
+    },
+    {
+      "id": "wax-border-48",
+      "modelId": "comb-bed-a",
+      "x": 0.531,
+      "yaw": 132,
+      "z": 1.372
+    },
+    {
+      "id": "wax-border-49",
+      "modelId": "comb-bed-a",
+      "x": 7.478,
+      "yaw": 238,
+      "z": 35.887
+    },
+    {
+      "id": "wax-border-50",
+      "modelId": "comb-bed-b",
+      "x": 32.537,
+      "yaw": 17,
+      "z": 6.434
+    },
+    {
+      "id": "wax-border-51",
+      "modelId": "comb-bed-a",
+      "x": 9.092,
+      "yaw": 290,
+      "z": 31.721
+    },
+    {
+      "id": "wax-border-52",
+      "modelId": "comb-bed-b",
+      "x": 13.127,
+      "yaw": 35,
+      "z": 4.014
+    },
+    {
+      "id": "wax-border-53",
+      "modelId": "comb-bed-c",
+      "x": 6.582,
+      "yaw": 158,
+      "z": 15.585
+    },
+    {
+      "id": "wax-border-54",
+      "modelId": "comb-bed-c",
+      "x": 9.418,
+      "yaw": 181,
+      "z": 36.798
+    },
+    {
+      "id": "wax-border-55",
+      "modelId": "comb-bed-c",
+      "x": 6.889,
+      "yaw": 16,
+      "z": 19.776
+    },
+    {
+      "id": "wax-border-56",
+      "modelId": "comb-bed-b",
+      "x": 24.422,
+      "yaw": 250,
+      "z": 2.565
+    },
+    {
+      "id": "wax-border-57",
+      "modelId": "comb-bed-a",
+      "x": 16.387,
+      "yaw": 115,
+      "z": 2.991
+    },
+    {
+      "id": "wax-border-58",
+      "modelId": "comb-bed-c",
+      "x": 36.416,
+      "yaw": 216,
+      "z": 7.297
+    },
+    {
+      "id": "wax-border-59",
+      "modelId": "comb-bed-a",
+      "x": 3.683,
+      "yaw": 182,
+      "z": 20.807
+    },
+    {
+      "id": "wax-border-61",
+      "modelId": "comb-bed-b",
+      "x": 8.383,
+      "yaw": 308,
+      "z": 30.661
+    },
+    {
+      "id": "wax-border-62",
+      "modelId": "comb-bed-b",
+      "x": 2.8,
+      "yaw": 160,
+      "z": 4.732
+    },
+    {
+      "id": "wax-border-63",
+      "modelId": "comb-bed-a",
+      "x": 4.391,
+      "yaw": 57,
+      "z": 11.702
+    },
+    {
+      "id": "wax-border-64",
+      "modelId": "comb-bed-b",
+      "x": 19.663,
+      "yaw": 224,
+      "z": 0.536
+    },
+    {
+      "id": "wax-border-65",
+      "modelId": "comb-bed-c",
+      "x": 5.116,
+      "yaw": 322,
+      "z": 28.652
+    },
+    {
+      "id": "wax-border-66",
+      "modelId": "comb-bed-c",
+      "x": 6.173,
+      "yaw": 108,
+      "z": 32.177
+    },
+    {
+      "id": "wax-border-67",
+      "modelId": "comb-bed-b",
+      "x": 11.781,
+      "yaw": 133,
+      "z": 3.549
+    },
+    {
+      "id": "wax-border-68",
+      "modelId": "comb-bed-b",
+      "x": 23.99,
+      "yaw": 72,
+      "z": 0.993
+    },
+    {
+      "id": "wax-border-69",
+      "modelId": "comb-bed-b",
+      "x": 6.118,
+      "yaw": 12,
+      "z": 12.669
+    },
+    {
+      "id": "wax-border-70",
+      "modelId": "comb-bed-b",
+      "x": 5.877,
+      "yaw": 91,
+      "z": 37.444
+    },
+    {
+      "id": "wax-border-71",
+      "modelId": "comb-bed-c",
+      "x": 2.211,
+      "yaw": 94,
+      "z": 25.587
+    },
+    {
+      "id": "wax-border-72",
+      "modelId": "comb-bed-b",
+      "x": 20.558,
+      "yaw": 339,
+      "z": 10.356
+    },
+    {
+      "id": "wax-border-73",
+      "modelId": "comb-bed-b",
+      "x": 22.537,
+      "yaw": 201,
+      "z": 5.344
+    },
+    {
+      "id": "wax-border-74",
+      "modelId": "comb-bed-c",
+      "x": 39.908,
+      "yaw": 9,
+      "z": 8.936
+    },
+    {
+      "id": "wax-border-75",
+      "modelId": "comb-bed-c",
+      "x": 14.627,
+      "yaw": 49,
+      "z": 4.242
+    },
+    {
+      "id": "wax-border-76",
+      "modelId": "comb-bed-b",
+      "x": 3.82,
+      "yaw": 170,
+      "z": 16.45
+    },
+    {
+      "id": "wax-border-77",
+      "modelId": "comb-bed-a",
+      "x": 8.791,
+      "yaw": 210,
+      "z": 3.507
+    },
+    {
+      "id": "wax-border-78",
+      "modelId": "comb-bed-a",
+      "x": 17.161,
+      "yaw": 52,
+      "z": 6.814
+    },
+    {
+      "id": "wax-border-79",
+      "modelId": "comb-bed-c",
+      "x": 0.767,
+      "yaw": 178,
+      "z": 18.778
+    },
+    {
+      "id": "wax-border-80",
+      "modelId": "comb-bed-c",
+      "x": 7.419,
+      "yaw": 297,
+      "z": 5.628
+    },
+    {
+      "id": "wax-border-81",
+      "modelId": "comb-bed-c",
+      "x": 4.152,
+      "yaw": 325,
+      "z": 5.85
+    },
+    {
+      "id": "wax-border-82",
+      "modelId": "comb-bed-b",
+      "x": 7.097,
+      "yaw": 256,
+      "z": 33.612
+    },
+    {
+      "id": "wax-border-83",
+      "modelId": "comb-bed-a",
+      "x": 7.423,
+      "yaw": 237,
+      "z": 13.392
+    },
+    {
+      "id": "wax-border-84",
+      "modelId": "comb-bed-a",
+      "x": 3.167,
+      "yaw": 74,
+      "z": 12.589
+    },
+    {
+      "id": "thaw-spring-ice-1",
+      "modelId": "ice-shelf-b",
+      "x": 39.75,
+      "yaw": 115,
+      "z": 1.1
+    },
+    {
+      "id": "thaw-spring-ice-2",
+      "modelId": "ice-shelf-a",
+      "x": 40.3,
+      "yaw": 200,
+      "z": 4.6
+    },
+    {
+      "id": "thaw-spring-slush-1",
+      "modelId": "thaw-slush-a",
+      "x": 39.6,
+      "yaw": 75,
+      "z": 3
+    },
+    {
+      "id": "thaw-spring-reeds-1",
+      "modelId": "reed-bed-a",
+      "x": 39.35,
+      "yaw": 30,
+      "z": 5.7
+    },
+    {
+      "id": "thaw-spring-ice-3",
+      "modelId": "ice-shelf-c",
+      "x": 39.1,
+      "yaw": 92,
+      "z": 20.4
+    },
+    {
+      "id": "thaw-spring-slush-2",
+      "modelId": "thaw-slush-b",
+      "x": 39.7,
+      "yaw": 12,
+      "z": 18.6
+    },
+    {
+      "id": "thaw-spring-bank-1",
+      "modelId": "thaw-bank-a",
+      "x": 40.2,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "thaw-spring-reeds-2",
+      "modelId": "reed-bed-b",
+      "x": 39.25,
+      "yaw": 150,
+      "z": 23.55
+    },
+    {
+      "id": "thaw-spring-reeds-3",
+      "modelId": "reed-bed-a",
+      "x": 38.75,
+      "yaw": 260,
+      "z": 22.4
+    },
+    {
+      "id": "thaw-seal-hollow-1",
+      "modelId": "wax-hollow-c",
+      "x": 38.3,
+      "yaw": 40,
+      "z": 12.35
+    },
+    {
+      "id": "thaw-seal-hollow-2",
+      "modelId": "wax-hollow-d",
+      "x": 38.05,
+      "yaw": 300,
+      "z": 16.6
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  }
+}

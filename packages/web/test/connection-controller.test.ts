@@ -1283,7 +1283,7 @@ describe('a minion a boss calls up', () => {
       renderSurface: {
         ...noopRenderSurface,
         placeEntity: (entity) => shown.push(['placed', entity.id]),
-        showSummoned: (minionId, summonerId) => shown.push(['summoned', minionId, summonerId]),
+        showSummoned: (minionId) => shown.push(['summoned', minionId]),
       },
     });
     rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });
@@ -1295,12 +1295,12 @@ describe('a minion a boss calls up', () => {
     rig.deliver(entityFrame({ id: 'monster:3', kind: 'monster', name: 'Skeleton' }));
     expect(shown).toEqual([
       ['placed', 'monster:2'],
-      ['summoned', 'monster:2', 'monster:1'],
+      ['summoned', 'monster:2'],
       ['placed', 'monster:3'],
     ]);
   });
 
-  it('crumbles once its boss gives its fight up, where any other nightmare that leaves fades, fallen or standing, and any other body is removed', () => {
+  it('crumbles once its boss gives its fight up, feeds the boss a leave names, where any other nightmare that leaves fades, fallen or standing, and any other body is removed', () => {
     const shown: string[][] = [];
     const rig = makeRig({
       renderSurface: {
@@ -1308,6 +1308,7 @@ describe('a minion a boss calls up', () => {
         removeEntity: (entityId) => shown.push(['removed', entityId]),
         crumbleEntity: (entityId) => shown.push(['crumbled', entityId]),
         fadeEntity: (entityId) => shown.push(['faded', entityId]),
+        feedEntity: (entityId, fedId) => shown.push(['fed', entityId, fedId]),
       },
     });
     rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });
@@ -1318,13 +1319,16 @@ describe('a minion a boss calls up', () => {
     rig.deliver(entityFrame({ id: 'monster:2', kind: 'monster', name: 'Skeleton' }));
     rig.deliver(entityFrame({ id: 'monster:3', kind: 'monster', name: 'Skeleton', condition: 'fallen' }));
     rig.deliver(entityFrame({ id: 'monster:4', kind: 'monster', name: 'Skeleton' }));
+    rig.deliver(entityFrame({ id: 'monster:5', kind: 'monster', name: 'Nurse Bee' }));
     rig.deliver(entityFrame({ id: 'npc:Square/wirt', kind: 'npc', name: 'Wirt' }));
     rig.deliver({ tag: 'leave', payload: { entityId: 'monster:2', leftGame: false, crumbled: true } });
+    rig.deliver({ tag: 'leave', payload: { entityId: 'monster:5', leftGame: false, fedId: 'monster:1' } });
     rig.deliver({ tag: 'leave', payload: { entityId: 'monster:3', leftGame: false } });
     rig.deliver({ tag: 'leave', payload: { entityId: 'monster:4', leftGame: false } });
     rig.deliver({ tag: 'leave', payload: { entityId: 'npc:Square/wirt', leftGame: false } });
     expect(shown).toEqual([
       ['crumbled', 'monster:2'],
+      ['fed', 'monster:5', 'monster:1'],
       ['faded', 'monster:3'],
       ['faded', 'monster:4'],
       ['removed', 'npc:Square/wirt'],

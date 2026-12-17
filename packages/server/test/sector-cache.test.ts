@@ -35,7 +35,7 @@ describe('loadSectorCache', () => {
 
   it('returns one entry per loaded sector', () => {
     const sectors = loadSectorCache(DEV_SECTORS_DIRECTORY);
-    expect(sectors.size).toBe(16);
+    expect(sectors.size).toBe(38);
     expect(sectors.get('EdariaArena')?.monsterSpawns.length).toBe(1);
   });
 
@@ -106,6 +106,8 @@ describe('loadWorld', () => {
     expect(world.issues).toEqual([]);
     expect([...world.spaces.keys()]).toEqual([
       OUTDOOR_SPACE_ID,
+      'Bridgewrights',
+      'CombDrying',
       'EdariaArena',
       'EdariaFighterHall',
       'EdariaHealerHall',
@@ -115,6 +117,16 @@ describe('loadWorld', () => {
       'EdariaShop',
       'GraveyardBurialChamber',
       'GraveyardCrypt',
+      'HiveCombs',
+      'HoneyLoft',
+      'HornWatch',
+      'NetMenders',
+      'PomariasPress',
+      'QueensCell',
+      'ReedCradle',
+      'RushWeavers',
+      'SmokeKitchen',
+      'TwoBridges',
     ]);
     expect(world.starterSpawn).toMatchObject({ space: STARTER_SECTOR });
   });
@@ -125,11 +137,11 @@ describe('loadWorld', () => {
       'sector EdariaInn has no spawn to wake at',
       'the fighter-trial quest names carrier npc:EdariaFighterHall/pugnax, which is not loaded',
       'the healer-trial quest names carrier npc:EdariaHealerHall/sana, which is not loaded',
-      'the healer-trial quest names sector NorthWood, which is not loaded',
+      'the healer-trial quest names sector BeeFields, which is not loaded',
       'the mystic-trial quest names carrier npc:EdariaMysticTower/tacita, which is not loaded',
-      'the mystic-trial quest names sector WestMeadow, which is not loaded',
-      'the mystic-trial quest names sector AutumnWood, which is not loaded',
-      'the mystic-trial quest names sector NorthMeadow, which is not loaded',
+      'the mystic-trial quest names sector BlossomMeadow, which is not loaded',
+      'the mystic-trial quest names sector BeeFields, which is not loaded',
+      'the mystic-trial quest names sector BlossomWood, which is not loaded',
       'the follow-through-task quest names carrier npc:EdariaFighterHall/pugnax, which is not loaded',
       'the drawing-back-task quest names carrier npc:EdariaHealerHall/sana, which is not loaded',
       'the newcomer-errand quest names carrier npc:EdariaLibrary/libus, which is not loaded',
@@ -138,20 +150,75 @@ describe('loadWorld', () => {
       'the newcomer-errand quest names carrier npc:EdariaFighterHall/pugnax, which is not loaded',
       'the newcomer-errand quest names carrier npc:EdariaHealerHall/sana, which is not loaded',
       'the newcomer-errand quest names sector EdariaSquare, which is not loaded',
+      'the east-of-the-gate quest names carrier npc:EdariaLibrary/libus, which is not loaded',
+      'the east-of-the-gate quest names carrier npc:BlossomMeadow/verna, which is not loaded',
       'the word-for-memor-fighter quest names carrier npc:EdariaFighterHall/pugnax, which is not loaded',
-      'the word-for-memor-fighter quest names carrier npc:Graveyard/memor, which is not loaded',
+      'the word-for-memor-fighter quest names carrier npc:BlossomMeadow/verna, which is not loaded',
       'the word-for-memor-healer quest names carrier npc:EdariaHealerHall/sana, which is not loaded',
-      'the word-for-memor-healer quest names carrier npc:Graveyard/memor, which is not loaded',
+      'the word-for-memor-healer quest names carrier npc:BlossomMeadow/verna, which is not loaded',
       'the word-for-memor-mystic quest names carrier npc:EdariaMysticTower/tacita, which is not loaded',
-      'the word-for-memor-mystic quest names carrier npc:Graveyard/memor, which is not loaded',
+      'the word-for-memor-mystic quest names carrier npc:BlossomMeadow/verna, which is not loaded',
+      'the the-first-green quest names carrier npc:BlossomMeadow/verna, which is not loaded',
+      'the the-first-green quest names sector BlossomMeadow, which is not loaded',
+      'the a-word-to-the-orchards quest names carrier npc:BlossomMeadow/verna, which is not loaded',
+      'the a-word-to-the-orchards quest names carrier npc:Orchards/pomaria, which is not loaded',
+      'the the-swollen-comb quest names carrier npc:Orchards/pomaria, which is not loaded',
+      'the the-swollen-comb quest names sector BeeFields, which is not loaded',
+      'the the-queen-in-the-comb quest names carrier npc:Hive/lentus, which is not loaded',
+      'the what-the-thaw-carries quest names carrier npc:Orchards/pomaria, which is not loaded',
+      'the what-the-thaw-carries quest names carrier npc:ThawRivers/rivus, which is not loaded',
+      'the what-the-thaw-carries quest names sector ThawRivers, which is not loaded',
+      'the the-strangled-town quest names carrier npc:OvergrownRuin/vetus, which is not loaded',
+      'the the-strangled-town quest names sector OvergrownRuin, which is not loaded',
+      'the the-strangled-town quest names sector OvergrownRuin, which is not loaded',
+      'the into-the-bloom quest names carrier npc:Jungle/semita, which is not loaded',
+      'the soothing-ver quest names carrier npc:VersHeart/custos, which is not loaded',
+      'the half-remembered quest names carrier npc:Orchards/pomaria, which is not loaded',
+      'the half-remembered quest names sector BlossomMeadow, which is not loaded',
+      'the half-remembered quest names sector OvergrownRuin, which is not loaded',
+      'the half-remembered quest names sector ThawRivers, which is not loaded',
+      'the hares-on-the-road quest names carrier npc:BlossomMeadow/verna, which is not loaded',
+      'the the-mantis-in-the-clover quest names carrier npc:BeeFields/mellita, which is not loaded',
+      'the the-mantis-in-the-clover quest names sector BeeFields, which is not loaded',
+      'the what-walks-at-night quest names carrier npc:BlossomWood/lupinus, which is not loaded',
+      'the what-walks-at-night quest names sector BlossomWood, which is not loaded',
+      'the the-stag-in-bloom quest names carrier npc:BlossomWood/lupinus, which is not loaded',
+      'the the-stag-in-bloom quest names sector BlossomWood, which is not loaded',
+      'the comb-by-comb quest names carrier npc:Hive/lentus, which is not loaded',
+      'the comb-by-comb quest names sector HiveCombs, which is not loaded',
+      'the crows-in-the-rows quest names carrier npc:Orchards/pomaria, which is not loaded',
+      'the crows-in-the-rows quest names sector Orchards, which is not loaded',
+      'the toads-at-the-ford quest names carrier npc:ThawRivers/rivus, which is not loaded',
+      'the toads-at-the-ford quest names sector ThawRivers, which is not loaded',
+      'the woken-too-early quest names carrier npc:TrollVillage/lucilla, which is not loaded',
+      'the woken-too-early quest names sector TrollVillage, which is not loaded',
+      'the tusks-for-the-bridge quest names carrier npc:TrollVillage/lucilla, which is not loaded',
+      'the moths-at-the-lamps quest names carrier npc:OvergrownRuin/vetus, which is not loaded',
+      'the moths-at-the-lamps quest names sector OvergrownRuin, which is not loaded',
+      'the strangled-paths quest names carrier npc:Jungle/semita, which is not loaded',
+      'the strangled-paths quest names sector Jungle, which is not loaded',
       'the restless-graves quest names carrier npc:Graveyard/memor, which is not loaded',
       'the restless-graves quest names sector Graveyard, which is not loaded',
       'the cracked-skulls quest names carrier npc:Graveyard/memor, which is not loaded',
       'the into-the-crypt quest names carrier npc:Graveyard/memor, which is not loaded',
     ]);
-    const land = { size: { width: 30.72, depth: 30.72 } };
+    const land = { size: { width: 40.96, depth: 40.96 } };
     const inn = interiorSector('EdariaInn', { spawn: { x: 5, z: 5, facing: 0 } });
-    const lands = ['NorthWood', 'WestMeadow', 'AutumnWood', 'NorthMeadow'].map((name) => makeSector(name, land));
+    const lands = (
+      [
+        ['BlossomMeadow', 'verna'],
+        ['BeeFields', 'mellita'],
+        ['BlossomWood', 'lupinus'],
+        ['Hive', 'lentus'],
+        ['Orchards', 'pomaria'],
+        ['ThawRivers', 'rivus'],
+        ['TrollVillage', 'lucilla'],
+        ['OvergrownRuin', 'vetus'],
+        ['Jungle', 'semita'],
+        ['VersHeart', 'custos'],
+      ] as const
+    ).map(([name, keeper]) => makeSector(name, { ...land, npcs: [makeNPC(keeper, { x: 5, z: 5 }, {})] }));
+    const combs = interiorSector('HiveCombs');
     const halls = (
       [
         ['EdariaFighterHall', 'pugnax'],
@@ -168,10 +235,12 @@ describe('loadWorld', () => {
       placements: [board],
       fixtures: [{ id: 'fixture-1', placement: board.id, service: 'bountyBoard' }],
     });
-    expect(ruleSectorIssues(sectorsOf(starter, inn, ...lands, ...halls, graveyard, square))).toEqual([]);
-    expect(ruleSectorIssues(sectorsOf(starter, inn, ...lands, ...halls, graveyard, square, makeSector('WestMeadow')))).toEqual([
-      'the mystic-trial quest names a place at (6.72, 24.88) outside sector WestMeadow',
-    ]);
+    expect(ruleSectorIssues(sectorsOf(starter, inn, ...lands, combs, ...halls, graveyard, square))).toEqual([]);
+    expect(
+      ruleSectorIssues(
+        sectorsOf(starter, inn, ...lands, combs, ...halls, graveyard, square, makeSector('BlossomWood', { npcs: [makeNPC('lupinus', { x: 5, z: 5 }, {})] })),
+      ),
+    ).toEqual(['the mystic-trial quest names a place at (35.5, 18) outside sector BlossomWood']);
   });
 
   it('names a quest that a quest needs, alone or among several, and that does not exist', async () => {

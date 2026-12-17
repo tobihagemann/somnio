@@ -1,0 +1,1580 @@
+{
+  "ground": {
+    "backgroundMaterialId": "petal-meadow",
+    "marks": [
+      {
+        "id": "gen-road-east",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.776,
+              "z": 20.48
+            },
+            {
+              "x": 0.92,
+              "z": 20.448
+            },
+            {
+              "x": 1.84,
+              "z": 20.417
+            },
+            {
+              "x": 2.76,
+              "z": 20.385
+            },
+            {
+              "x": 3.68,
+              "z": 20.353
+            },
+            {
+              "x": 4.6,
+              "z": 20.322
+            },
+            {
+              "x": 5.52,
+              "z": 20.29
+            },
+            {
+              "x": 6.44,
+              "z": 20.258
+            },
+            {
+              "x": 7.36,
+              "z": 20.227
+            },
+            {
+              "x": 8.28,
+              "z": 20.195
+            },
+            {
+              "x": 9.2,
+              "z": 20.163
+            },
+            {
+              "x": 10.12,
+              "z": 20.132
+            },
+            {
+              "x": 11.04,
+              "z": 20.1
+            },
+            {
+              "x": 11.957,
+              "z": 20.175
+            },
+            {
+              "x": 12.873,
+              "z": 20.25
+            },
+            {
+              "x": 13.79,
+              "z": 20.325
+            },
+            {
+              "x": 14.707,
+              "z": 20.4
+            },
+            {
+              "x": 15.623,
+              "z": 20.475
+            },
+            {
+              "x": 16.54,
+              "z": 20.55
+            },
+            {
+              "x": 17.457,
+              "z": 20.625
+            },
+            {
+              "x": 18.373,
+              "z": 20.7
+            },
+            {
+              "x": 19.29,
+              "z": 20.775
+            },
+            {
+              "x": 20.207,
+              "z": 20.85
+            },
+            {
+              "x": 21.123,
+              "z": 20.925
+            },
+            {
+              "x": 22.04,
+              "z": 21
+            },
+            {
+              "x": 22.957,
+              "z": 20.942
+            },
+            {
+              "x": 23.873,
+              "z": 20.883
+            },
+            {
+              "x": 24.79,
+              "z": 20.825
+            },
+            {
+              "x": 25.707,
+              "z": 20.767
+            },
+            {
+              "x": 26.623,
+              "z": 20.708
+            },
+            {
+              "x": 27.54,
+              "z": 20.65
+            },
+            {
+              "x": 28.457,
+              "z": 20.592
+            },
+            {
+              "x": 29.373,
+              "z": 20.533
+            },
+            {
+              "x": 30.29,
+              "z": 20.475
+            },
+            {
+              "x": 31.207,
+              "z": 20.417
+            },
+            {
+              "x": 32.123,
+              "z": 20.358
+            },
+            {
+              "x": 33.04,
+              "z": 20.3
+            },
+            {
+              "x": 34.03,
+              "z": 20.338
+            },
+            {
+              "x": 35.02,
+              "z": 20.375
+            },
+            {
+              "x": 36.01,
+              "z": 20.413
+            },
+            {
+              "x": 37,
+              "z": 20.45
+            },
+            {
+              "x": 37.99,
+              "z": 20.488
+            },
+            {
+              "x": 38.98,
+              "z": 20.525
+            },
+            {
+              "x": 39.97,
+              "z": 20.563
+            },
+            {
+              "x": 40.184,
+              "z": 20.6
+            },
+            {
+              "x": 40.184,
+              "z": 20.583
+            }
+          ],
+          "radius": 1.6
+        }
+      },
+      {
+        "id": "gen-street-west-east",
+        "materialId": "cobble-town",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.776,
+              "z": 20.48
+            }
+          ],
+          "radius": 1.6
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 5.24,
+              "z": 18.4
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "gen-worn-2",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 19.34,
+              "z": 29.1
+            }
+          ],
+          "radius": 0.9
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 6,
+      "id": "wisps-north",
+      "kind": "petal-wisp",
+      "maxAlive": 3,
+      "width": 7.5,
+      "x": 9,
+      "z": 9.2
+    },
+    {
+      "depth": 5.4,
+      "id": "hares-north",
+      "kind": "meadow-hare",
+      "maxAlive": 3,
+      "width": 8,
+      "x": 22,
+      "z": 10.2
+    },
+    {
+      "depth": 7,
+      "id": "wisps-southwest",
+      "kind": "petal-wisp",
+      "maxAlive": 3,
+      "width": 9,
+      "x": 4,
+      "z": 27
+    },
+    {
+      "depth": 6.4,
+      "id": "wisps-southeast",
+      "kind": "petal-wisp",
+      "maxAlive": 3,
+      "width": 10,
+      "x": 27,
+      "z": 31
+    },
+    {
+      "depth": 3.6,
+      "id": "hares-road",
+      "kind": "meadow-hare",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 1,
+          "z": 0.7
+        },
+        {
+          "x": 13,
+          "z": 0.6
+        },
+        {
+          "x": 12.6,
+          "z": 2.9
+        },
+        {
+          "x": 1.4,
+          "z": 3
+        }
+      ],
+      "width": 14,
+      "x": 23,
+      "z": 25
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "So Libus sent you. Good. Spring begins here, and here it is still gentle.",
+          "when": {
+            "quest": "east-of-the-gate",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Your master sent word ahead. I am glad you came.",
+          "when": {
+            "quest": "word-for-memor-fighter",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Your master sent word ahead. I am glad you came.",
+          "when": {
+            "quest": "word-for-memor-healer",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Your master sent word ahead. I am glad you came.",
+          "when": {
+            "quest": "word-for-memor-mystic",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The year woke too early out here, and it will not stop waking."
+        },
+        {
+          "text": "Our people were born of this, $name. The first green, the first light after the long sleep.",
+          "when": {
+            "people": "vigils"
+          }
+        },
+        {
+          "text": "The wisps grow from petals I can't sweep fast enough. Drive a few back for me?",
+          "when": {
+            "quest": "the-first-green",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Five wisps, $name. They drift north and south of the road.",
+          "when": {
+            "quest": "the-first-green",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Pomaria keeps the Orchards past the Bee Fields. Go and tell her I sent you.",
+          "when": {
+            "quest": "a-word-to-the-orchards",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The hares are worse. They nip at ankles and bolt down the road.",
+          "when": {
+            "quest": "hares-on-the-road",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three Hare's Feet, $name. The hares keep to the road and the grass north of it.",
+          "when": {
+            "quest": "hares-on-the-road",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 20,
+      "greeting": "Mind the petals, $name. Some of them drift on their own.",
+      "greetings": [
+        {
+          "people": "vigils",
+          "text": "Awake at last, and one of us. Does the meadow smell like home to you too, $name?"
+        }
+      ],
+      "id": "verna",
+      "name": "Verna",
+      "outfit": [
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        },
+        {
+          "slot": "chest",
+          "wearId": "verna-apron"
+        },
+        {
+          "slot": "head",
+          "wearId": "verna-petals"
+        }
+      ],
+      "x": 4.6,
+      "z": 17.3
+    }
+  ],
+  "origin": {
+    "x": 40.96,
+    "z": 0
+  },
+  "placements": [
+    {
+      "id": "hawthorn-north-1",
+      "modelId": "hawthorn-b",
+      "x": 2.677,
+      "yaw": 336,
+      "z": 9.757
+    },
+    {
+      "id": "hawthorn-north-2",
+      "modelId": "hawthorn-a",
+      "x": 5.226,
+      "yaw": 209,
+      "z": 9.504
+    },
+    {
+      "id": "hawthorn-north-3",
+      "modelId": "hawthorn-b",
+      "x": 7.776,
+      "yaw": 29,
+      "z": 7.96
+    },
+    {
+      "id": "hawthorn-north-4",
+      "modelId": "hawthorn-a",
+      "x": 10.325,
+      "yaw": 30,
+      "z": 6.682
+    },
+    {
+      "id": "hawthorn-north-5",
+      "modelId": "hawthorn-c",
+      "x": 12.45,
+      "yaw": 345,
+      "z": 5.794
+    },
+    {
+      "id": "hawthorn-north-6",
+      "modelId": "hawthorn-a",
+      "x": 14.575,
+      "yaw": 346,
+      "z": 6.424
+    },
+    {
+      "id": "hawthorn-north-7",
+      "modelId": "hawthorn-b",
+      "x": 17.125,
+      "yaw": 20,
+      "z": 6.306
+    },
+    {
+      "id": "hawthorn-north-8",
+      "modelId": "hawthorn-c",
+      "x": 19.254,
+      "yaw": 195,
+      "z": 5.435
+    },
+    {
+      "id": "hawthorn-north-9",
+      "modelId": "hawthorn-b",
+      "x": 21.384,
+      "yaw": 345,
+      "z": 5.438
+    },
+    {
+      "id": "hawthorn-north-10",
+      "modelId": "hawthorn-a",
+      "x": 23.933,
+      "yaw": 165,
+      "z": 5.854
+    },
+    {
+      "id": "hawthorn-north-11",
+      "modelId": "hawthorn-b",
+      "x": 26.482,
+      "yaw": 151,
+      "z": 7.332
+    },
+    {
+      "id": "hawthorn-north-12",
+      "modelId": "hawthorn-b",
+      "x": 29.036,
+      "yaw": 329,
+      "z": 8.647
+    },
+    {
+      "id": "hawthorn-north-13",
+      "modelId": "hawthorn-a",
+      "x": 31.585,
+      "yaw": 329,
+      "z": 10.289
+    },
+    {
+      "id": "hawthorn-north-14",
+      "modelId": "hawthorn-b",
+      "x": 34.135,
+      "yaw": 169,
+      "z": 11.027
+    },
+    {
+      "id": "hawthorn-north-15",
+      "modelId": "hawthorn-a",
+      "x": 36.684,
+      "yaw": 204,
+      "z": 10.839
+    },
+    {
+      "id": "hawthorn-north-16",
+      "modelId": "hawthorn-a",
+      "x": 39.229,
+      "yaw": 22,
+      "z": 9.845
+    },
+    {
+      "id": "hawthorn-north-17",
+      "modelId": "hawthorn-b",
+      "x": 3.327,
+      "yaw": 343,
+      "z": 8.691
+    },
+    {
+      "id": "hawthorn-north-18",
+      "modelId": "hawthorn-c",
+      "x": 5.456,
+      "yaw": 34,
+      "z": 7.983
+    },
+    {
+      "id": "hawthorn-north-19",
+      "modelId": "hawthorn-a",
+      "x": 7.581,
+      "yaw": 208,
+      "z": 6.838
+    },
+    {
+      "id": "hawthorn-north-20",
+      "modelId": "hawthorn-b",
+      "x": 10.131,
+      "yaw": 207,
+      "z": 5.299
+    },
+    {
+      "id": "hawthorn-north-21",
+      "modelId": "hawthorn-a",
+      "x": 12.68,
+      "yaw": 170,
+      "z": 4.501
+    },
+    {
+      "id": "hawthorn-north-22",
+      "modelId": "hawthorn-c",
+      "x": 14.805,
+      "yaw": 165,
+      "z": 4.967
+    },
+    {
+      "id": "hawthorn-north-23",
+      "modelId": "hawthorn-b",
+      "x": 16.935,
+      "yaw": 200,
+      "z": 5.167
+    },
+    {
+      "id": "hawthorn-north-24",
+      "modelId": "hawthorn-a",
+      "x": 19.484,
+      "yaw": 201,
+      "z": 3.983
+    },
+    {
+      "id": "hawthorn-north-25",
+      "modelId": "hawthorn-a",
+      "x": 22.029,
+      "yaw": 352,
+      "z": 4.334
+    },
+    {
+      "id": "hawthorn-north-26",
+      "modelId": "hawthorn-b",
+      "x": 24.579,
+      "yaw": 155,
+      "z": 4.915
+    },
+    {
+      "id": "hawthorn-north-27",
+      "modelId": "hawthorn-b",
+      "x": 27.132,
+      "yaw": 336,
+      "z": 6.413
+    },
+    {
+      "id": "hawthorn-north-28",
+      "modelId": "hawthorn-b",
+      "x": 29.686,
+      "yaw": 147,
+      "z": 7.96
+    },
+    {
+      "id": "hawthorn-north-29",
+      "modelId": "hawthorn-a",
+      "x": 32.235,
+      "yaw": 348,
+      "z": 9.491
+    },
+    {
+      "id": "hawthorn-north-30",
+      "modelId": "hawthorn-b",
+      "x": 34.785,
+      "yaw": 171,
+      "z": 9.646
+    },
+    {
+      "id": "hawthorn-north-31",
+      "modelId": "hawthorn-b",
+      "x": 37.338,
+      "yaw": 202,
+      "z": 9.294
+    },
+    {
+      "id": "hawthorn-north-32",
+      "modelId": "hawthorn-a",
+      "x": 39.888,
+      "yaw": 25,
+      "z": 8.321
+    },
+    {
+      "id": "hawthorn-north-33",
+      "modelId": "hawthorn-c",
+      "x": 33.522,
+      "yaw": 236,
+      "z": 1.728
+    },
+    {
+      "id": "hawthorn-north-34",
+      "modelId": "hawthorn-c",
+      "x": 1.468,
+      "yaw": 223,
+      "z": 2.358
+    },
+    {
+      "id": "hawthorn-north-35",
+      "modelId": "hawthorn-a",
+      "x": 2.019,
+      "yaw": 31,
+      "z": 5.571
+    },
+    {
+      "id": "hawthorn-north-36",
+      "modelId": "hawthorn-b",
+      "x": 8.331,
+      "yaw": 60,
+      "z": 0.651
+    },
+    {
+      "id": "hawthorn-north-37",
+      "modelId": "hawthorn-c",
+      "x": 7.816,
+      "yaw": 93,
+      "z": 2.752
+    },
+    {
+      "id": "hawthorn-north-38",
+      "modelId": "hawthorn-b",
+      "x": 35.691,
+      "yaw": 189,
+      "z": 5.18
+    },
+    {
+      "id": "hawthorn-north-39",
+      "modelId": "hawthorn-b",
+      "x": 4.287,
+      "yaw": 43,
+      "z": 1.133
+    },
+    {
+      "id": "hawthorn-north-40",
+      "modelId": "hawthorn-b",
+      "x": 40.22,
+      "yaw": 159,
+      "z": 3.409
+    },
+    {
+      "id": "hawthorn-north-41",
+      "modelId": "hawthorn-a",
+      "x": 36.15,
+      "yaw": 305,
+      "z": 1.56
+    },
+    {
+      "id": "hawthorn-north-42",
+      "modelId": "hawthorn-a",
+      "x": 30.242,
+      "yaw": 144,
+      "z": 5.751
+    },
+    {
+      "id": "hawthorn-north-43",
+      "modelId": "hawthorn-c",
+      "x": 25.929,
+      "yaw": 186,
+      "z": 1.159
+    },
+    {
+      "id": "hawthorn-north-44",
+      "modelId": "hawthorn-c",
+      "x": 39.468,
+      "yaw": 12,
+      "z": 1.416
+    },
+    {
+      "id": "hawthorn-north-45",
+      "modelId": "hawthorn-a",
+      "x": 29.734,
+      "yaw": 72,
+      "z": 2.387
+    },
+    {
+      "id": "hawthorn-north-46",
+      "modelId": "hawthorn-b",
+      "x": 6.577,
+      "yaw": 257,
+      "z": 4.555
+    },
+    {
+      "id": "hawthorn-north-47",
+      "modelId": "hawthorn-c",
+      "x": 19.16,
+      "yaw": 184,
+      "z": 1.394
+    },
+    {
+      "id": "hawthorn-north-48",
+      "modelId": "hawthorn-a",
+      "x": 11.192,
+      "yaw": 2,
+      "z": 1.597
+    },
+    {
+      "id": "hawthorn-north-49",
+      "modelId": "hawthorn-c",
+      "x": 38.041,
+      "yaw": 81,
+      "z": 5.606
+    },
+    {
+      "id": "hawthorn-north-50",
+      "modelId": "hawthorn-c",
+      "x": 16.949,
+      "yaw": 84,
+      "z": 1.239
+    },
+    {
+      "id": "hawthorn-north-51",
+      "modelId": "hawthorn-c",
+      "x": 31.692,
+      "yaw": 284,
+      "z": 7.41
+    },
+    {
+      "id": "hawthorn-north-52",
+      "modelId": "hawthorn-b",
+      "x": 4.476,
+      "yaw": 30,
+      "z": 4.126
+    },
+    {
+      "id": "hawthorn-north-53",
+      "modelId": "hawthorn-b",
+      "x": 22.367,
+      "yaw": 270,
+      "z": 0.548
+    },
+    {
+      "id": "hawthorn-north-54",
+      "modelId": "hawthorn-a",
+      "x": 14.677,
+      "yaw": 276,
+      "z": 2.871
+    },
+    {
+      "id": "hawthorn-north-55",
+      "modelId": "hawthorn-a",
+      "x": 35.865,
+      "yaw": 246,
+      "z": 7.336
+    },
+    {
+      "id": "hawthorn-north-56",
+      "modelId": "hawthorn-a",
+      "x": 32.57,
+      "yaw": 333,
+      "z": 5.291
+    },
+    {
+      "id": "hawthorn-north-57",
+      "modelId": "hawthorn-b",
+      "x": 13.604,
+      "yaw": 152,
+      "z": 0.641
+    },
+    {
+      "id": "hawthorn-north-58",
+      "modelId": "hawthorn-b",
+      "x": 28.615,
+      "yaw": 212,
+      "z": 4.274
+    },
+    {
+      "id": "hawthorn-north-59",
+      "modelId": "hawthorn-c",
+      "x": 28.541,
+      "yaw": 264,
+      "z": 0.589
+    },
+    {
+      "id": "hawthorn-north-60",
+      "modelId": "hawthorn-b",
+      "x": 33.798,
+      "yaw": 256,
+      "z": 7.349
+    },
+    {
+      "id": "hawthorn-north-61",
+      "modelId": "hawthorn-c",
+      "x": 37.601,
+      "yaw": 175,
+      "z": 3.602
+    },
+    {
+      "id": "hawthorn-north-62",
+      "modelId": "hawthorn-c",
+      "x": 26.309,
+      "yaw": 33,
+      "z": 3.566
+    },
+    {
+      "id": "hawthorn-north-63",
+      "modelId": "hawthorn-b",
+      "x": 24.337,
+      "yaw": 24,
+      "z": 2.622
+    },
+    {
+      "id": "hawthorn-north-64",
+      "modelId": "hawthorn-b",
+      "x": 40.185,
+      "yaw": 55,
+      "z": 6.178
+    },
+    {
+      "id": "hawthorn-north-65",
+      "modelId": "hawthorn-c",
+      "x": 31.524,
+      "yaw": 107,
+      "z": 1.091
+    },
+    {
+      "id": "hawthorn-north-66",
+      "modelId": "hawthorn-c",
+      "x": 31.593,
+      "yaw": 288,
+      "z": 3.425
+    },
+    {
+      "id": "hawthorn-north-67",
+      "modelId": "hawthorn-c",
+      "x": 9.845,
+      "yaw": 166,
+      "z": 3.243
+    },
+    {
+      "id": "hawthorn-south-1",
+      "modelId": "hawthorn-a",
+      "x": 2.764,
+      "yaw": 188,
+      "z": 39.502
+    },
+    {
+      "id": "hawthorn-south-2",
+      "modelId": "hawthorn-c",
+      "x": 8.52,
+      "yaw": 2,
+      "z": 39.121
+    },
+    {
+      "id": "hawthorn-south-3",
+      "modelId": "hawthorn-b",
+      "x": 14.025,
+      "yaw": 356,
+      "z": 39.664
+    },
+    {
+      "id": "hawthorn-south-4",
+      "modelId": "hawthorn-b",
+      "x": 18.908,
+      "yaw": 169,
+      "z": 39.496
+    },
+    {
+      "id": "hawthorn-south-5",
+      "modelId": "hawthorn-c",
+      "x": 24.342,
+      "yaw": 184,
+      "z": 38.686
+    },
+    {
+      "id": "hawthorn-south-6",
+      "modelId": "hawthorn-c",
+      "x": 30.044,
+      "yaw": 170,
+      "z": 39.795
+    },
+    {
+      "id": "hawthorn-south-7",
+      "modelId": "hawthorn-b",
+      "x": 36.701,
+      "yaw": 6,
+      "z": 39.254
+    },
+    {
+      "id": "bloom-tree-road-1",
+      "modelId": "bloom-tree-d",
+      "x": 10.832,
+      "yaw": 227,
+      "z": 15.897
+    },
+    {
+      "id": "bloom-tree-road-2",
+      "modelId": "bloom-tree-a",
+      "x": 19.207,
+      "yaw": 76,
+      "z": 16.618
+    },
+    {
+      "id": "bloom-tree-road-3",
+      "modelId": "bloom-tree-d",
+      "x": 26.201,
+      "yaw": 174,
+      "z": 16.595
+    },
+    {
+      "id": "bloom-tree-road-4",
+      "modelId": "bloom-tree-d",
+      "x": 32.466,
+      "yaw": 160,
+      "z": 16.52
+    },
+    {
+      "id": "bloom-tree-road-5",
+      "modelId": "bloom-tree-c",
+      "x": 6.679,
+      "yaw": 162,
+      "z": 24.156
+    },
+    {
+      "id": "bloom-tree-road-6",
+      "modelId": "bloom-tree-d",
+      "x": 14.033,
+      "yaw": 354,
+      "z": 24.426
+    },
+    {
+      "id": "bloom-tree-road-7",
+      "modelId": "bloom-tree-a",
+      "x": 22.262,
+      "yaw": 329,
+      "z": 25.199
+    },
+    {
+      "id": "bloom-tree-road-8",
+      "modelId": "bloom-tree-b",
+      "x": 29.055,
+      "yaw": 280,
+      "z": 24.809
+    },
+    {
+      "id": "bloom-tree-road-9",
+      "modelId": "bloom-tree-a",
+      "x": 35.617,
+      "yaw": 259,
+      "z": 24.168
+    },
+    {
+      "id": "dry-well-1",
+      "modelId": "dry-well",
+      "x": 19,
+      "yaw": 20,
+      "z": 30.5
+    },
+    {
+      "id": "petal-sweeper-1",
+      "modelId": "petal-sweeper",
+      "x": 6.2,
+      "yaw": 28,
+      "z": 16.4
+    },
+    {
+      "id": "gen-bloom-tree-c-1",
+      "modelId": "bloom-tree-c",
+      "x": 11.798,
+      "yaw": 345,
+      "z": 26.22
+    },
+    {
+      "id": "gen-bloom-tree-c-2",
+      "modelId": "bloom-tree-c",
+      "x": 11.408,
+      "yaw": 123,
+      "z": 28.411
+    },
+    {
+      "id": "gen-bloom-tree-b-1",
+      "modelId": "bloom-tree-b",
+      "x": 12.482,
+      "yaw": 329,
+      "z": 29.206
+    },
+    {
+      "id": "gen-bloom-tree-d-1",
+      "modelId": "bloom-tree-d",
+      "x": 18.158,
+      "yaw": 356,
+      "z": 7.421
+    },
+    {
+      "id": "gen-bloom-tree-b-2",
+      "modelId": "bloom-tree-b",
+      "x": 20.486,
+      "yaw": 5,
+      "z": 7.171
+    },
+    {
+      "id": "gen-bloom-tree-b-3",
+      "modelId": "bloom-tree-b",
+      "x": 34.545,
+      "yaw": 100,
+      "z": 3.933
+    },
+    {
+      "id": "gen-bloom-tree-d-2",
+      "modelId": "bloom-tree-d",
+      "x": 21.496,
+      "yaw": 264,
+      "z": 12.552
+    },
+    {
+      "id": "gen-bloom-tree-a-1",
+      "modelId": "bloom-tree-a",
+      "x": 17.644,
+      "yaw": 309,
+      "z": 13.03
+    },
+    {
+      "id": "gen-hawthorn-c-1",
+      "modelId": "hawthorn-c",
+      "x": 19.93,
+      "yaw": 111,
+      "z": 10.096
+    },
+    {
+      "id": "gen-bloom-tree-c-3",
+      "modelId": "bloom-tree-c",
+      "x": 1.574,
+      "yaw": 153,
+      "z": 36.586
+    },
+    {
+      "id": "gen-bloom-tree-a-2",
+      "modelId": "bloom-tree-a",
+      "x": 10.327,
+      "yaw": 72,
+      "z": 12.885
+    },
+    {
+      "id": "gen-bloom-tree-b-4",
+      "modelId": "bloom-tree-b",
+      "x": 30.745,
+      "yaw": 124,
+      "z": 37.642
+    },
+    {
+      "id": "gen-bloom-tree-b-5",
+      "modelId": "bloom-tree-b",
+      "x": 36.199,
+      "yaw": 158,
+      "z": 34.516
+    },
+    {
+      "id": "gen-bloom-tree-d-3",
+      "modelId": "bloom-tree-d",
+      "x": 38.631,
+      "yaw": 187,
+      "z": 35.856
+    },
+    {
+      "id": "gen-bloom-tree-d-4",
+      "modelId": "bloom-tree-d",
+      "x": 36.726,
+      "yaw": 282,
+      "z": 35.715
+    },
+    {
+      "id": "gen-bloom-tree-a-3",
+      "modelId": "bloom-tree-a",
+      "x": 39.121,
+      "yaw": 129,
+      "z": 26.606
+    },
+    {
+      "id": "gen-bloom-tree-a-4",
+      "modelId": "bloom-tree-a",
+      "x": 37.625,
+      "yaw": 243,
+      "z": 12.157
+    },
+    {
+      "id": "gen-bloom-tree-b-6",
+      "modelId": "bloom-tree-b",
+      "x": 8.232,
+      "yaw": 341,
+      "z": 26.457
+    },
+    {
+      "id": "gen-bloom-tree-b-7",
+      "modelId": "bloom-tree-b",
+      "x": 9.668,
+      "yaw": 17,
+      "z": 27.053
+    },
+    {
+      "id": "gen-bloom-tree-b-8",
+      "modelId": "bloom-tree-b",
+      "x": 28.733,
+      "yaw": 295,
+      "z": 10.269
+    },
+    {
+      "id": "gen-bloom-tree-b-9",
+      "modelId": "bloom-tree-b",
+      "x": 29.638,
+      "yaw": 142,
+      "z": 12.197
+    },
+    {
+      "id": "gen-bloom-tree-a-5",
+      "modelId": "bloom-tree-a",
+      "x": 34.762,
+      "yaw": 112,
+      "z": 32.218
+    },
+    {
+      "id": "gen-bloom-tree-c-4",
+      "modelId": "bloom-tree-c",
+      "x": 38.465,
+      "yaw": 20,
+      "z": 32.05
+    },
+    {
+      "id": "gen-bloom-tree-a-6",
+      "modelId": "bloom-tree-a",
+      "x": 35.759,
+      "yaw": 288,
+      "z": 33.15
+    },
+    {
+      "id": "gen-hawthorn-c-2",
+      "modelId": "hawthorn-c",
+      "x": 38.288,
+      "yaw": 172,
+      "z": 34.232
+    },
+    {
+      "id": "gen-bloom-tree-c-5",
+      "modelId": "bloom-tree-c",
+      "x": 7.638,
+      "yaw": 210,
+      "z": 37.417
+    },
+    {
+      "id": "gen-bloom-tree-c-6",
+      "modelId": "bloom-tree-c",
+      "x": 4.6,
+      "yaw": 33,
+      "z": 38.061
+    },
+    {
+      "id": "gen-bloom-tree-c-7",
+      "modelId": "bloom-tree-c",
+      "x": 6.652,
+      "yaw": 60,
+      "z": 36.523
+    },
+    {
+      "id": "gen-hawthorn-c-3",
+      "modelId": "hawthorn-c",
+      "x": 5.429,
+      "yaw": 16,
+      "z": 34.531
+    },
+    {
+      "id": "gen-bloom-tree-c-8",
+      "modelId": "bloom-tree-c",
+      "x": 40.149,
+      "yaw": 167,
+      "z": 11.451
+    },
+    {
+      "id": "gen-bloom-tree-d-5",
+      "modelId": "bloom-tree-d",
+      "x": 5.677,
+      "yaw": 184,
+      "z": 12.41
+    },
+    {
+      "id": "gen-bloom-tree-a-7",
+      "modelId": "bloom-tree-a",
+      "x": 7.21,
+      "yaw": 236,
+      "z": 12.529
+    },
+    {
+      "id": "gen-bloom-tree-a-8",
+      "modelId": "bloom-tree-a",
+      "x": 1.418,
+      "yaw": 109,
+      "z": 11.629
+    },
+    {
+      "id": "gen-bloom-tree-b-10",
+      "modelId": "bloom-tree-b",
+      "x": 13.561,
+      "yaw": 327,
+      "z": 33.174
+    },
+    {
+      "id": "gen-bloom-tree-c-9",
+      "modelId": "bloom-tree-c",
+      "x": 15.022,
+      "yaw": 317,
+      "z": 34.668
+    },
+    {
+      "id": "gen-bloom-tree-d-6",
+      "modelId": "bloom-tree-d",
+      "x": 34.212,
+      "yaw": 352,
+      "z": 39.9
+    },
+    {
+      "id": "gen-bloom-tree-c-10",
+      "modelId": "bloom-tree-c",
+      "x": 34.319,
+      "yaw": 103,
+      "z": 38.037
+    },
+    {
+      "id": "gen-bloom-tree-b-11",
+      "modelId": "bloom-tree-b",
+      "x": 39.166,
+      "yaw": 232,
+      "z": 13.002
+    },
+    {
+      "id": "gen-bloom-tree-a-9",
+      "modelId": "bloom-tree-a",
+      "x": 16.588,
+      "yaw": 164,
+      "z": 7.93
+    },
+    {
+      "id": "gen-bloom-tree-a-10",
+      "modelId": "bloom-tree-a",
+      "x": 9.963,
+      "yaw": 90,
+      "z": 36.036
+    },
+    {
+      "id": "gen-bloom-tree-b-12",
+      "modelId": "bloom-tree-b",
+      "x": 6.948,
+      "yaw": 10,
+      "z": 33.591
+    },
+    {
+      "id": "gen-hawthorn-c-4",
+      "modelId": "hawthorn-c",
+      "x": 8.534,
+      "yaw": 263,
+      "z": 32.535
+    },
+    {
+      "id": "gen-bloom-tree-a-11",
+      "modelId": "bloom-tree-a",
+      "x": 14.583,
+      "yaw": 131,
+      "z": 30.753
+    },
+    {
+      "id": "gen-bloom-tree-a-12",
+      "modelId": "bloom-tree-a",
+      "x": 14.766,
+      "yaw": 167,
+      "z": 28.98
+    },
+    {
+      "id": "gen-bloom-tree-d-7",
+      "modelId": "bloom-tree-d",
+      "x": 14.54,
+      "yaw": 19,
+      "z": 32.277
+    },
+    {
+      "id": "gen-bloom-tree-b-13",
+      "modelId": "bloom-tree-b",
+      "x": 9.118,
+      "yaw": 256,
+      "z": 30.827
+    },
+    {
+      "id": "gen-bloom-tree-b-14",
+      "modelId": "bloom-tree-b",
+      "x": 5.457,
+      "yaw": 181,
+      "z": 30.262
+    },
+    {
+      "id": "gen-bloom-tree-d-8",
+      "modelId": "bloom-tree-d",
+      "x": 22.732,
+      "yaw": 54,
+      "z": 35.952
+    },
+    {
+      "id": "gen-bloom-tree-d-9",
+      "modelId": "bloom-tree-d",
+      "x": 24.104,
+      "yaw": 253,
+      "z": 35.4
+    },
+    {
+      "id": "gen-bloom-tree-d-10",
+      "modelId": "bloom-tree-d",
+      "x": 25.573,
+      "yaw": 211,
+      "z": 37.442
+    },
+    {
+      "id": "gen-hawthorn-c-5",
+      "modelId": "hawthorn-c",
+      "x": 25.093,
+      "yaw": 219,
+      "z": 34.461
+    },
+    {
+      "id": "gen-petal-drift-b-1",
+      "modelId": "petal-drift-b",
+      "x": 12.293,
+      "yaw": 157,
+      "z": 38.283
+    },
+    {
+      "id": "gen-petal-drift-c-1",
+      "modelId": "petal-drift-c",
+      "x": 22.726,
+      "yaw": 3,
+      "z": 14.635
+    },
+    {
+      "id": "gen-petal-drift-a-1",
+      "modelId": "petal-drift-a",
+      "x": 36.726,
+      "yaw": 72,
+      "z": 8.388
+    },
+    {
+      "id": "gen-petal-drift-c-2",
+      "modelId": "petal-drift-c",
+      "x": 9.555,
+      "yaw": 19,
+      "z": 0.809
+    },
+    {
+      "id": "gen-petal-drift-c-3",
+      "modelId": "petal-drift-c",
+      "x": 24.704,
+      "yaw": 160,
+      "z": 29.281
+    },
+    {
+      "id": "gen-petal-drift-a-2",
+      "modelId": "petal-drift-a",
+      "x": 0.25,
+      "yaw": 171,
+      "z": 15.959
+    },
+    {
+      "id": "gen-hawthorn-c-6",
+      "modelId": "hawthorn-c",
+      "x": 1.646,
+      "yaw": 298,
+      "z": 30.348
+    },
+    {
+      "id": "gen-petal-drift-b-2",
+      "modelId": "petal-drift-b",
+      "x": 0.158,
+      "yaw": 277,
+      "z": 5.84
+    },
+    {
+      "id": "gen-hawthorn-c-7",
+      "modelId": "hawthorn-c",
+      "x": 6.47,
+      "yaw": 77,
+      "z": 29.369
+    },
+    {
+      "id": "gen-petal-drift-b-3",
+      "modelId": "petal-drift-b",
+      "x": 15.128,
+      "yaw": 112,
+      "z": 36.498
+    },
+    {
+      "id": "gen-petal-drift-a-3",
+      "modelId": "petal-drift-a",
+      "x": 0.785,
+      "yaw": 79,
+      "z": 13.654
+    },
+    {
+      "id": "gen-petal-drift-a-4",
+      "modelId": "petal-drift-a",
+      "x": 37.914,
+      "yaw": 192,
+      "z": 24.589
+    },
+    {
+      "id": "gen-petal-drift-b-4",
+      "modelId": "petal-drift-b",
+      "x": 40.79,
+      "yaw": 162,
+      "z": 40.682
+    },
+    {
+      "id": "gen-petal-drift-a-5",
+      "modelId": "petal-drift-a",
+      "x": 0.676,
+      "yaw": 315,
+      "z": 1.455
+    },
+    {
+      "id": "gen-petal-drift-a-6",
+      "modelId": "petal-drift-a",
+      "x": 29.632,
+      "yaw": 29,
+      "z": 15.049
+    },
+    {
+      "id": "gen-petal-drift-a-7",
+      "modelId": "petal-drift-a",
+      "x": 32.53,
+      "yaw": 3,
+      "z": 37.849
+    },
+    {
+      "id": "gen-petal-drift-b-5",
+      "modelId": "petal-drift-b",
+      "x": 17.558,
+      "yaw": 89,
+      "z": 40.58
+    },
+    {
+      "id": "gen-hawthorn-c-8",
+      "modelId": "hawthorn-c",
+      "x": 23.794,
+      "yaw": 283,
+      "z": 33.99
+    },
+    {
+      "id": "gen-petal-drift-b-6",
+      "modelId": "petal-drift-b",
+      "x": 32.079,
+      "yaw": 170,
+      "z": 5.975
+    },
+    {
+      "id": "gen-petal-drift-a-8",
+      "modelId": "petal-drift-a",
+      "x": 14.981,
+      "yaw": 93,
+      "z": 38.951
+    },
+    {
+      "id": "gen-petal-drift-a-9",
+      "modelId": "petal-drift-a",
+      "x": 7.464,
+      "yaw": 45,
+      "z": 11.031
+    },
+    {
+      "id": "gen-petal-drift-c-4",
+      "modelId": "petal-drift-c",
+      "x": 11.616,
+      "yaw": 350,
+      "z": 36.454
+    },
+    {
+      "id": "gen-petal-drift-c-5",
+      "modelId": "petal-drift-c",
+      "x": 23.262,
+      "yaw": 322,
+      "z": 0.634
+    },
+    {
+      "id": "gen-hawthorn-c-9",
+      "modelId": "hawthorn-c",
+      "x": 1.331,
+      "yaw": 210,
+      "z": 14.567
+    },
+    {
+      "id": "gen-hawthorn-c-10",
+      "modelId": "hawthorn-c",
+      "x": 15.882,
+      "yaw": 212,
+      "z": 10.04
+    },
+    {
+      "id": "gen-petal-drift-b-7",
+      "modelId": "petal-drift-b",
+      "x": 21.303,
+      "yaw": 20,
+      "z": 14.987
+    },
+    {
+      "id": "gen-petal-drift-b-8",
+      "modelId": "petal-drift-b",
+      "x": 12.616,
+      "yaw": 47,
+      "z": 3.578
+    },
+    {
+      "id": "gen-petal-drift-b-9",
+      "modelId": "petal-drift-b",
+      "x": 11.152,
+      "yaw": 92,
+      "z": 34.567
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  }
+}

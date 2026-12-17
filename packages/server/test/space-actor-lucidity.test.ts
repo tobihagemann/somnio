@@ -11,6 +11,7 @@ import {
   monsterKind,
   parseModelRegistry,
   resolveDoor,
+  sectorPointInSpace,
 } from '@somnio/core';
 import type {
   BaseItemId,
@@ -73,6 +74,7 @@ const SANA = 'npc:EdariaHealerHall/sana';
 const TACITA = 'npc:EdariaMysticTower/tacita';
 const MERCUS = 'npc:EdariaShop/mercus';
 const MEMOR = 'npc:Graveyard/memor';
+const VERNA = 'npc:BlossomMeadow/verna';
 const AT_PUGNAX: Point = { x: -4, z: -15 };
 const AT_SANA: Point = { x: 24, z: -15 };
 const AT_TACITA: Point = { x: 10, z: -23 };
@@ -87,20 +89,22 @@ const AT_SANA_NORTH: Point = { x: 44, z: -15 };
 const AT_TOWER_DOOR: Point = { x: 72.6, z: 32.23 };
 
 /**
- * The town round a Ghost, with the North Meadow north of it, the North Wood east, the Autumn Wood
- * south, and the West Meadow west. The North Wood is where the Healers' trial sends a dreamer, and
- * each of the other three holds a place of the Mystic's trial where the trial puts it. The masters
- * stand in their halls, named as the committed ones so their quests are theirs: the Fighter Hall
- * west of the North Meadow, the Healer Hall east of it, and the Mystic Tower north of it.
+ * The town round a Ghost, with the North Meadow north of it, the Bee Fields east, the Blossom Wood
+ * south of the Bee Fields, and the Blossom Meadow west. The Bee Fields are where the Healers' trial
+ * sends a dreamer, and each of the three spring lands, the size of a committed land, holds a place
+ * of the Mystic's trial where the trial puts it. The masters stand in their halls, named as the
+ * committed ones so their quests are theirs: the Fighter Hall west of the North Meadow, the Healer
+ * Hall east of it, and the Mystic Tower north of it.
  */
 const TOWN: Partial<Sector> = { spawn: { x: 10, z: 18, facing: 0 } };
+const LAND = { size: { width: 40.96, depth: 40.96 } };
 
 function town() {
   return arena(TOWN, {
     sectors: [
-      outdoorSector('NorthWood', { x: 20, z: 0 }),
-      outdoorSector('WestMeadow', { x: -30.72, z: 0 }, { size: { width: 30.72, depth: 30.72 } }),
-      outdoorSector('AutumnWood', { x: 0, z: 20 }),
+      outdoorSector('BeeFields', { x: 20, z: 0 }, LAND),
+      outdoorSector('BlossomMeadow', { x: -40.96, z: 0 }, LAND),
+      outdoorSector('BlossomWood', { x: 20, z: 40.96 }, LAND),
       outdoorSector('NorthMeadow', { x: 0, z: -20 }),
       outdoorSector('EdariaFighterHall', { x: -20, z: -20 }, { npcs: [makeNPC('pugnax', { x: 16, z: 4 }, {}, 'fighterMaster')] }),
       outdoorSector('EdariaHealerHall', { x: 20, z: -20 }, { npcs: [makeNPC('sana', { x: 4, z: 4 }, {}, 'healerMaster')] }),
@@ -288,7 +292,7 @@ describe('a trial', () => {
     });
   });
 
-  it('makes a Healer of a dreamer who reaches the North Wood and returns, and gives them a Moonstone', async () => {
+  it('makes a Healer of a dreamer who reaches the Bee Fields and returns, and gives them a Moonstone', async () => {
     const world = town();
     const alice = attachPlayer(world.space, AT_SANA, 'alice', { inventory: carrying({ coins: COINS }) });
     world.space.handleAcceptQuest(SANA, 'healer-trial', alice.entityId);
@@ -316,17 +320,17 @@ describe('a trial', () => {
     const alice = attachPlayer(world.space, AT_TACITA, 'alice', { inventory: carrying({ coins: COINS }) });
     world.space.handleAcceptQuest(TACITA, 'mystic-trial', alice.entityId);
     const progress = () => progressOf(world.space, alice.entityId, 'mystic-trial');
-    // The North Meadow's place, then the West Meadow's, each found once.
-    walk(world, alice.entityId, { x: 6.88, z: -3.28 });
+    // The Blossom Wood's place, by way of the Bee Fields, then the Blossom Meadow's, each found once.
+    walk(world, alice.entityId, { x: 55.5, z: 56.5 }, { x: 30, z: 5 });
     expect(progress()).toEqual([0, 0, 1]);
-    walk(world, alice.entityId, { x: -24, z: 21.8 }, { x: 5, z: 5 });
+    walk(world, alice.entityId, { x: -23.96, z: 36.4 }, { x: 30, z: 30 }, { x: 25, z: 10 }, { x: 5, z: 10 });
     expect(progress()).toEqual([0, 0, 1]);
-    walk(world, alice.entityId, { x: -24, z: 22 });
+    walk(world, alice.entityId, { x: -23.96, z: 36.6 });
     expect(progress()).toEqual([1, 0, 1]);
     walk(world, alice.entityId, AT_TACITA, { x: 5, z: 5 });
     world.space.handleTurnInQuest(TACITA, 'mystic-trial', alice.entityId);
     expect(lucidityOf(world.space, alice.entityId).role).toBeUndefined();
-    walk(world, alice.entityId, { x: 9.04, z: 28 });
+    walk(world, alice.entityId, { x: 57.5, z: 34.6 });
     expect(progress()).toEqual([1, 1, 1]);
     walk(world, alice.entityId, AT_TACITA);
     world.space.handleTurnInQuest(TACITA, 'mystic-trial', alice.entityId);
@@ -708,6 +712,37 @@ describe('a quest', () => {
     expect(inventoryOf(world, alice.entityId).coins).toBe(COINS + 15);
     // It pays no item, so its frame names none.
     expect(payloads(await collectMessages(alice.outbox), 'inventory').at(-1)).toEqual({ coins: COINS + 15, equipped: [], bag: [] });
+  });
+
+  it("sends a dreamer who finished Libus's errand east of the gate, taken at Libus and turned in at Verna in the committed Blossom Meadow", () => {
+    const town = graveyard();
+    const newcomer = attachPlayer(town.space, AT_LIBUS, 'newcomer');
+    town.space.handleAcceptQuest(LIBUS, 'east-of-the-gate', newcomer.entityId);
+    expect(questsOf(town.space, newcomer.entityId)).toEqual(NO_QUESTS);
+    const alice = attachPlayer(town.space, AT_LIBUS, 'alice', { character: { quests: holding('newcomer-errand', [1, 1, 1, 1, 1]) } });
+    town.space.handleTurnInQuest(LIBUS, 'newcomer-errand', alice.entityId);
+    town.space.handleAcceptQuest(LIBUS, 'east-of-the-gate', alice.entityId);
+    expect(questsOf(town.space, alice.entityId)).toEqual(holding('east-of-the-gate', [0], ['newcomer-errand']));
+
+    const world = loadWorld(loadSectorCache(DEV_SECTORS_DIRECTORY), registryJSON);
+    const meadow = world.spaces.get(OUTDOOR_SPACE_ID)!.sectors.find((sector) => sector.name === 'BlossomMeadow')!;
+    const verna = meadow.npcs.find((npc) => npc.id === 'verna')!;
+    const { space } = makeClockedSpace(world, OUTDOOR_SPACE_ID);
+    const bob = attachPlayer(space, sectorPointInSpace(meadow, { x: verna.x + 1, z: verna.z + 1 }), 'bob', {
+      character: { quests: holding('east-of-the-gate', [0], ['newcomer-errand']) },
+      inventory: carrying({ coins: COINS }),
+    });
+    space.handleInteract(VERNA, bob.entityId);
+    expect(progressOf(space, bob.entityId, 'east-of-the-gate')).toEqual([1]);
+    space.handleTurnInQuest(VERNA, 'east-of-the-gate', bob.entityId);
+    expect(questsOf(space, bob.entityId)).toEqual({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] });
+    expect(coinsOf(space, bob.entityId)).toBe(COINS + 10);
+    // Asking her to take it in is itself the visit, as at any carrier.
+    const carol = attachPlayer(space, sectorPointInSpace(meadow, { x: verna.x + 1, z: verna.z - 1 }), 'carol', {
+      character: { quests: holding('east-of-the-gate', [0], ['newcomer-errand']) },
+    });
+    space.handleTurnInQuest(VERNA, 'east-of-the-gate', carol.entityId);
+    expect(questsOf(space, carol.entityId)).toEqual({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] });
   });
 
   it("chains Memor's quests, each offered only once the one before it is turned in", () => {

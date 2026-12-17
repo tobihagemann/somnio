@@ -9,6 +9,7 @@ import {
   buildWorld,
   bundledModelRegistry,
   canStand,
+  closestOnSegment,
   distance,
   groundHeightAt,
   isLegalMove,
@@ -25,8 +26,9 @@ import type { Outfit } from '@somnio/protocol';
 import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
 import { NAME_PLAQUE, OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification, renderNamePlaque } from '@/scene/overlayArt';
 import { splashSectors } from '@/splash/sectors';
-import { DIP_SECONDS, PRE_LOGIN_CARD, SPLASH_REEL, WORDMARK_BAND_INSET, pathPoint, pathSeconds, shotFraming, stageReel } from '@/splash/reel';
+import { DIP_SECONDS, PRE_LOGIN_CARD, SPLASH_REEL, WORDMARK_BAND_INSET, pathPoint, pathSeconds, shotFraming, shotSweep, stageReel } from '@/splash/reel';
 import type { StagedActor, StagedShot, Viewport } from '@/splash/reel';
+import type { ViewSweep } from '@/scene/worldScene';
 import { SECTOR_FIXTURES_DIRECTORY } from '../../core/test/support/sectorFixture.ts';
 
 /**
@@ -51,6 +53,21 @@ const VIEWPORTS: Viewport[] = [900, 1024, 1440, 1920, 2560, 3200, 3840].flatMap(
     .filter((height) => height >= 640 && width / height >= 4 / 3 - 1e-9 && width / height <= 21 / 9 + 1e-9)
     .map((height) => ({ width, height })),
 );
+
+/** How finely a shot's framing is sampled against its sweep. */
+const SWEEP_STEP_SECONDS = 0.05;
+
+/** The shot following Aurel round his corner, its camera pulling back meanwhile, so its scale eases along both legs. */
+const pullingBack: StagedShot = (() => {
+  const shot = reel.find(({ id }) => id === 'follow-dreamer')!;
+  if (shot.camera.kind !== 'subject') throw new Error('follow-dreamer follows a subject');
+  return { ...shot, camera: { ...shot.camera, scale: { from: 5, to: 7 } } };
+})();
+
+/** How far `point` lies off the nearest leg of `sweep`, past the stray that leg allows: at most 0 where the sweep holds it. */
+function offSweep(point: Point, sweep: ViewSweep): number {
+  return Math.min(...sweep.legs.map((leg) => distance(point, closestOnSegment(point, { a: leg.from, b: leg.to })) - leg.stray));
+}
 
 /** The moments a shot's framing passes through: its start, its end, and every quarter second between. */
 function moments(shot: StagedShot): number[] {
@@ -310,6 +327,21 @@ describe('the splash reel', () => {
       }
     },
   );
+
+  it.each([
+    ...reel.filter((shot) => shot.space === OUTDOOR_SPACE_ID).map((shot) => [shot.id, shot] as const),
+    ['follow-dreamer pulling back', pullingBack] as const,
+  ])("sweeps every focus and scale the camera passes through in %s, round its subject's corners and as its scale eases", (_id, shot) => {
+    for (const viewport of VIEWPORTS) {
+      const sweep = shotSweep(shot, viewport);
+      for (let step = 0; step * SWEEP_STEP_SECONDS <= shot.seconds; step++) {
+        const { focus, scale } = shotFraming(shot, step * SWEEP_STEP_SECONDS, viewport);
+        const where = `${viewport.width}x${viewport.height} at ${step * SWEEP_STEP_SECONDS}s`;
+        expect(offSweep(focus, sweep), where).toBeLessThanOrEqual(1e-9);
+        expect(scale, where).toBeLessThanOrEqual(sweep.scale);
+      }
+    }
+  });
 
   it.each(reel.map((shot) => [shot.id, shot] as const))(
     'draws every figure %s is about, and every figure standing in a followed shot, whole on screen, its plate included, clear of the card and the wordmark',

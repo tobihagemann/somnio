@@ -36,7 +36,7 @@ const GROUND = spawnArea(
  * where it stands. Every other spawn the North Meadow sees fills later, so the Wolf stands alone there.
  */
 async function northWood() {
-  const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID, { random: seededRandom(11), wanderRandom: seededRandom(11) });
+  const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID, { random: seededRandom(12), wanderRandom: seededRandom(12) });
   clock.ms = WOLF.respawnSeconds * 1000;
   const scout = attachPlayer(space, SCOUT_AT, 'scout');
   space.step(0);

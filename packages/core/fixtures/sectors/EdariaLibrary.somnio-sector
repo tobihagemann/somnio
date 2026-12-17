@@ -55,6 +55,13 @@
           }
         },
         {
+          "text": "The east gate opens on spring, $name. Verna keeps the meadow there. Tell her I sent you.",
+          "when": {
+            "quest": "east-of-the-gate",
+            "state": "offered"
+          }
+        },
+        {
           "text": "And running is forbidden in here!"
         }
       ],
@@ -68,149 +75,10 @@
   ],
   "placements": [
     {
-      "id": "bookshelf-ornate-1",
-      "modelId": "bookshelf-ornate",
-      "x": 0.64,
-      "z": 0.21
-    },
-    {
-      "id": "grand-bookcase-1",
-      "modelId": "grand-bookcase",
-      "x": 2.56,
-      "z": 0.175
-    },
-    {
-      "id": "bookshelf-ornate-2",
-      "modelId": "bookshelf-ornate",
-      "x": 4.48,
-      "z": 0.21
-    },
-    {
-      "id": "bookshelf-1",
-      "modelId": "bookshelf",
-      "x": 0.175,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "bookshelf-2",
-      "modelId": "bookshelf",
-      "x": 0.175,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "bookshelf-3",
-      "modelId": "bookshelf",
-      "x": 0.175,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-1",
-      "modelId": "wall-torch",
-      "x": 0.133,
-      "yaw": 90,
-      "z": 6.9
-    },
-    {
-      "id": "study-table-1",
-      "modelId": "study-table",
-      "x": 1.5,
-      "z": 4.4
-    },
-    {
-      "id": "chair-1",
-      "modelId": "chair",
-      "x": 1.93,
-      "yaw": 270,
-      "z": 4.4
-    },
-    {
-      "id": "oval-rug-1",
-      "modelId": "oval-rug",
-      "x": 5.39,
-      "z": 1.75
-    },
-    {
-      "id": "armchair-1",
-      "modelId": "armchair",
-      "x": 3.96,
-      "yaw": 90,
-      "z": 1.75
-    },
-    {
-      "id": "armchair-2",
-      "modelId": "armchair",
-      "x": 6.82,
-      "yaw": 270,
-      "z": 1.75
-    },
-    {
-      "id": "low-table-1",
-      "modelId": "low-table",
-      "x": 5.39,
-      "yaw": 90,
-      "z": 1.75
-    },
-    {
-      "id": "floor-lamp-1",
-      "modelId": "floor-lamp",
-      "x": 7.45,
-      "z": 1.75
-    },
-    {
-      "id": "floor-lamp-2",
-      "modelId": "floor-lamp",
-      "x": 3.33,
-      "z": 1.75
-    },
-    {
-      "id": "potted-plant-1",
-      "modelId": "potted-plant",
-      "x": 7.3,
-      "z": 3.4
-    },
-    {
-      "id": "desk-1",
-      "modelId": "desk",
-      "x": 5.3,
-      "yaw": 180,
-      "z": 5.75
-    },
-    {
-      "elevation": 0.432,
-      "id": "open-book-1",
-      "modelId": "open-book",
-      "x": 5.1,
-      "yaw": 180,
-      "z": 5.75
-    },
-    {
-      "elevation": 0.432,
-      "id": "candle-1",
-      "modelId": "candle",
-      "x": 5.6,
-      "z": 5.6
-    },
-    {
-      "id": "potted-plant-2",
-      "modelId": "potted-plant",
-      "x": 7.25,
-      "z": 7.25
-    },
-    {
       "id": "door-1",
       "modelId": "timber-room-threshold",
       "x": 2.56,
       "z": 7.8
-    },
-    {
-      "id": "door-mat-1",
-      "modelId": "door-mat",
-      "x": 2.56,
-      "z": 6.93
     },
     {
       "id": "wall-north-1",
@@ -391,6 +259,217 @@
       "modelId": "timber-room-post-low",
       "x": 3.84,
       "z": 7.82
+    },
+    {
+      "id": "bookshelf-ornate-1",
+      "modelId": "bookshelf-ornate",
+      "x": 0.64,
+      "z": 0.21
+    },
+    {
+      "id": "grand-bookcase-1",
+      "modelId": "grand-bookcase",
+      "x": 2.56,
+      "z": 0.19
+    },
+    {
+      "id": "bookshelf-ornate-2",
+      "modelId": "bookshelf-ornate",
+      "x": 4.48,
+      "z": 0.21
+    },
+    {
+      "id": "bookshelf-1",
+      "modelId": "bookshelf",
+      "x": 0.19,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "bookshelf-2",
+      "modelId": "bookshelf",
+      "x": 0.19,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "bookshelf-3",
+      "modelId": "bookshelf",
+      "x": 0.19,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 0.134,
+      "yaw": 90,
+      "z": 6.9
+    },
+    {
+      "id": "long-table-1",
+      "modelId": "long-table",
+      "x": 2.15,
+      "z": 2.35
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-2",
+      "modelId": "candle",
+      "x": 2.15,
+      "z": 2.35
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-2",
+      "modelId": "open-book",
+      "x": 1.7,
+      "z": 2.2
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-3",
+      "modelId": "open-book",
+      "x": 2.6,
+      "yaw": 180,
+      "z": 2.5
+    },
+    {
+      "id": "chair-2",
+      "modelId": "chair",
+      "x": 1.7,
+      "z": 1.66
+    },
+    {
+      "id": "chair-3",
+      "modelId": "chair",
+      "x": 2.6,
+      "z": 1.66
+    },
+    {
+      "id": "chair-4",
+      "modelId": "chair",
+      "x": 1.7,
+      "yaw": 180,
+      "z": 3.04
+    },
+    {
+      "id": "chair-5",
+      "modelId": "chair",
+      "x": 2.6,
+      "yaw": 180,
+      "z": 3.04
+    },
+    {
+      "id": "armchair-1",
+      "modelId": "armchair",
+      "x": 4.26,
+      "yaw": 90,
+      "z": 1.75
+    },
+    {
+      "id": "armchair-2",
+      "modelId": "armchair",
+      "x": 7.12,
+      "yaw": 270,
+      "z": 1.75
+    },
+    {
+      "id": "low-table-1",
+      "modelId": "low-table",
+      "x": 5.69,
+      "yaw": 90,
+      "z": 1.75
+    },
+    {
+      "elevation": 0.2161,
+      "id": "open-book-4",
+      "modelId": "open-book",
+      "x": 5.66,
+      "yaw": 90,
+      "z": 1.55
+    },
+    {
+      "elevation": 0.2161,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 5.72,
+      "yaw": 40,
+      "z": 2
+    },
+    {
+      "id": "floor-lamp-2",
+      "modelId": "floor-lamp",
+      "x": 4.305,
+      "z": 1.04
+    },
+    {
+      "id": "floor-lamp-1",
+      "modelId": "floor-lamp",
+      "x": 7.075,
+      "z": 1.04
+    },
+    {
+      "id": "study-table-1",
+      "modelId": "study-table",
+      "x": 0.9,
+      "z": 4.48
+    },
+    {
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 1.33,
+      "yaw": 270,
+      "z": 4.48
+    },
+    {
+      "id": "desk-1",
+      "modelId": "desk",
+      "x": 5.3,
+      "yaw": 180,
+      "z": 5.75
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-1",
+      "modelId": "open-book",
+      "x": 5.1,
+      "yaw": 180,
+      "z": 5.858
+    },
+    {
+      "elevation": 0.43206,
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 5.6,
+      "z": 5.858
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 5.56,
+      "z": 5.642
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 6.42,
+      "yaw": 270,
+      "z": 5
+    },
+    {
+      "id": "potted-plant-2",
+      "modelId": "potted-plant",
+      "x": 7.25,
+      "z": 7.25
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "mat-double",
+      "x": 2.56,
+      "z": 6.94
     }
   ],
   "size": {

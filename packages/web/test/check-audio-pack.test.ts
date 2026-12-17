@@ -7,8 +7,8 @@ import { REPO_ROOT } from './helpers/paths';
 
 /**
  * `Scripts/check-audio-pack.mjs`, the check that holds the private audio pack to the sound registry.
- * No `npm test` sees the pack, so these run the script over a synthetic one: a registry with one cue
- * and one place besides the title, and a manifest whose renditions are empty files.
+ * No `npm test` sees the pack, so these run the script over a synthetic one: a registry with one cue,
+ * one place, and one flight besides the title, and a manifest whose renditions are empty files.
  */
 
 const FRAMES = 96_000;
@@ -17,6 +17,7 @@ const REGISTRY = {
   cues: { swing: { clips: ['swing-1'], vary: 'pitch' } },
   title: 'title-theme',
   places: { town: { ambience: { day: 'town-day', night: 'town-night' }, music: { day: 'town-theme', night: 'town-nocturne' } } },
+  flights: { 'field-bee': { hover: 'bee-hover', travel: 'bee-travel', stop: 0.25 } },
 };
 
 interface Rendition {
@@ -43,7 +44,7 @@ function clip(id: string, kind: string, extra: Partial<Clip> = {}): Clip {
   return { kind, renditions, ...extra };
 }
 
-/** A pack that passes: every bound clip of its binding's kind, both renditions, and loops in bounds, a track played once or looped whole. */
+/** A pack that passes: every bound clip of its binding's kind, both renditions, and loops in bounds, a track played once or looped whole, and a flight's loops equally long. */
 function passingClips(): Record<string, Clip> {
   return {
     'swing-1': clip('swing-1', 'sfx', { impact: 1_200 }),
@@ -52,6 +53,8 @@ function passingClips(): Record<string, Clip> {
     'title-theme': clip('title-theme', 'music'),
     'town-theme': clip('town-theme', 'music'),
     'town-nocturne': clip('town-nocturne', 'music', { loop: { start: 0, end: FRAMES } }),
+    'bee-hover': clip('bee-hover', 'ambience', { loop: { start: 0, end: FRAMES } }),
+    'bee-travel': clip('bee-travel', 'ambience', { loop: { start: 0, end: FRAMES } }),
   };
 }
 
@@ -116,6 +119,33 @@ describe('check-audio-pack', () => {
     writePack(clips);
 
     expect(check()).toEqual({ status: 1, stdout: '', errors: ["ERROR: Web/Audio clip 'swing-1' (cues.swing) is a 'ambience' clip, bound as 'sfx'."] });
+  });
+
+  it('passes a travel loop as long as its hover loop in a longer recording, its renditions listed the other way round', () => {
+    const clips = passingClips();
+    const travel = clips['bee-travel']!;
+    travel.loop = { start: 4_800, end: FRAMES + 4_800 };
+    for (const rendition of travel.renditions) rendition.frames = FRAMES + 9_600;
+    travel.renditions.reverse();
+    writePack(clips);
+
+    expect(check()).toEqual({ status: 0, stdout: '', errors: [] });
+  });
+
+  it('fails a flight loop the manifest holds as another kind, and a travel loop not as long as its hover loop in a recording as long', () => {
+    const clips = passingClips();
+    clips['bee-hover']!.kind = 'sfx';
+    clips['bee-travel']!.loop = { start: 0, end: FRAMES - 1 };
+    writePack(clips);
+
+    expect(check()).toEqual({
+      status: 1,
+      stdout: '',
+      errors: [
+        "ERROR: Web/Audio clip 'bee-hover' (flights.field-bee.hover) is a 'sfx' clip, bound as 'ambience'.",
+        "ERROR: Web/Audio clip 'bee-travel' (flights.field-bee.travel) loops 95999 frames, not as long as its hover loop 'bee-hover' (96000).",
+      ],
+    });
   });
 
   it('fails a title the manifest holds as another kind', () => {

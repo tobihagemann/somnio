@@ -10,6 +10,7 @@
  */
 import type { CueId, Point, SoundRegistry, SoundVariation } from '@somnio/core';
 import { Fader } from './fader';
+import { FlightVoices } from './flightVoices';
 import { hearing } from './hearing';
 import type { Listener } from './hearing';
 import { HttpSoundClips, MANIFEST_FRAME_RATE } from './soundClips';
@@ -20,6 +21,8 @@ const AMBIENCE_BUS_DB = -6;
 const MUSIC_BUS_DB = -12;
 /** How fast a cast or an effect fades out when it is stopped or cut. */
 const CAST_FADE = 0.08;
+/** How fast a take played from past its first frame fades in, so its cut does not click. */
+const CUT_FADE_IN = 0.001;
 /** How long a hidden tab's sound takes to fade out, and a returning one's to fade back. */
 export const VISIBILITY_FADE_SECONDS = 0.3;
 /** A short ramp, so a slider's move changes the level at once without a click. */
@@ -49,6 +52,8 @@ export interface SoundRequest {
   fromStart?: boolean;
   /** The entity it sounds at, faded by distance and panned, and silent until it is located; without one, it plays centered at full level. */
   subject?: string;
+  /** dB off the take's level. */
+  gainDb?: number;
 }
 
 export interface SoundGraph {
@@ -78,6 +83,8 @@ export interface SoundEngineState {
   running: boolean;
   gains: Record<Bus, number> | undefined;
   scheduled: ScheduledCue[];
+  /** The entities a flight voice sounds for. */
+  flights: string[];
 }
 
 export interface SoundEngineOptions {
@@ -102,6 +109,8 @@ const UNHEARD = { gain: 0, pan: 0 };
 export class SoundEngine {
   readonly graph: SoundGraph | undefined;
   readonly clips: HttpSoundClips | undefined;
+  /** The fliers' wings, which play through the effects bus under the effects' gates. */
+  readonly flights: FlightVoices | undefined;
   private readonly buses: Record<Bus, Fader> | undefined;
   private readonly registry: SoundRegistry;
   private readonly random: () => number;
@@ -125,6 +134,7 @@ export class SoundEngine {
     const graph = busGraph(context);
     this.graph = graph;
     this.clips = new HttpSoundClips(options.registry, context, options.now ?? (() => performance.now()));
+    this.flights = new FlightVoices(context, graph.effects, this.clips, options.registry.flights, this.random);
     const levels = busLevels(options.settings);
     const now = context.currentTime;
     this.buses = {
@@ -184,10 +194,11 @@ export class SoundEngine {
 
   /**
    * Plays a cue's take, picked so it never repeats the cue's last when it has another, and varied by
-   * the cue's `vary`. Its impact lands `landsIn` from now, and a cue whose impact would fall before
-   * now starts now that far into the clip. An interface cue, and one asked `fromStart`, starts at the
-   * moment instead. A cue asked for while the engine cannot play is skipped. So is one whose take is
-   * not decoded yet, which starts the take's decode.
+   * the cue's `vary`. The take plays from its manifest `start`, fading in there. Its impact lands
+   * `landsIn` from now, and a cue whose impact would fall before now starts now that far into the
+   * clip. An interface cue, and one asked `fromStart`, starts at the moment instead. A cue asked for
+   * while the engine cannot play is skipped. So is one whose take is not decoded yet, which starts the
+   * take's decode.
    */
   play(cueId: CueId, request: SoundRequest = {}): VoiceHandle {
     const cue = this.registry.cues[cueId];
@@ -198,22 +209,23 @@ export class SoundEngine {
     if (buffer === undefined || clip === undefined) return SKIPPED;
     this.lastClips.set(cueId, clipId);
     const { rate, db } = variation(cue.vary, this.random);
+    const gainDb = clip.gain + db + (request.gainDb ?? 0);
     const interfaceCue = cueId.startsWith('ui-');
     const now = this.graph.context.currentTime;
     const landsAt = now + (request.landsIn ?? 0);
-    const due = landsAt - (interfaceCue || request.fromStart === true ? 0 : clip.impact / MANIFEST_FRAME_RATE / rate);
+    const due = landsAt - (interfaceCue || request.fromStart === true ? 0 : (clip.impact - clip.start) / MANIFEST_FRAME_RATE / rate);
     const startAt = Math.max(due, now);
-    const voice = new Voice(this.graph.context, this.graph.effects, buffer, rate, dbGain(clip.gain + db), interfaceCue ? undefined : request.subject);
+    const voice = new Voice(this.graph.context, this.graph.effects, buffer, rate, dbGain(gainDb), interfaceCue ? undefined : request.subject);
     const heard = this.heard(voice);
     voice.hear(heard);
-    voice.start(startAt, (startAt - due) * rate);
+    voice.start(startAt, clip.start / MANIFEST_FRAME_RATE + (startAt - due) * rate, clip.start > 0);
     this.voices.add(voice);
-    this.scheduled.push({ cueId, clipId, startAt, landsAt, rate, gainDb: clip.gain + db, pan: heard.pan });
+    this.scheduled.push({ cueId, clipId, startAt, landsAt, rate, gainDb, pan: heard.pan });
     if (this.scheduled.length > SCHEDULED_KEPT) this.scheduled.shift();
     return voice;
   }
 
-  /** Each frame: where the player hears from and where each subject stands, so every positional voice follows its subject. It also tries the pack's failed reads again once they may be. */
+  /** Each frame: where the player hears from and where each subject stands, so every positional voice follows its subject, and the fliers' wings follow theirs. It also tries the pack's failed reads again once they may be. */
   update(listener: Listener, locate: (subject: string) => Point | undefined): void {
     this.listener = listener;
     this.locate = locate;
@@ -222,12 +234,14 @@ export class SoundEngine {
       if (voice.status === 'ended' || voice.status === 'stopped') this.voices.delete(voice);
       else voice.hear(this.heard(voice));
     }
+    this.flights?.update(listener, locate, this.audible());
   }
 
-  /** Stops every effect voice, scheduled or playing. */
+  /** Stops every effect voice, scheduled or playing, the fliers' wings included. */
   silenceEffects(fadeSeconds = CAST_FADE): void {
     for (const voice of this.voices) voice.stop(fadeSeconds);
     this.voices.clear();
+    this.flights?.silence();
   }
 
   /** Stops every voice that sounds at a body, scheduled or playing, as the player leaves the space they were asked for in. */
@@ -237,9 +251,10 @@ export class SoundEngine {
       voice.stop(fadeSeconds);
       this.voices.delete(voice);
     }
+    this.flights?.silence();
   }
 
-  /** The debug read: whether the engine can play, the bus levels, and the last cues it scheduled. */
+  /** The debug read: whether the engine can play, the bus levels, the last cues it scheduled, and the fliers a wing loop sounds for. */
   debugState(): SoundEngineState {
     const graph = this.graph;
     const buses = this.buses;
@@ -259,6 +274,7 @@ export class SoundEngine {
               music: buses.music.levelAt(now),
             },
       scheduled: [...this.scheduled],
+      flights: this.flights?.voiced ?? [],
     };
   }
 
@@ -306,7 +322,6 @@ class Voice implements VoiceHandle {
     this.source.buffer = buffer;
     this.source.playbackRate.value = rate;
     this.fader = new Fader(context.createGain(), level, context.currentTime);
-    this.source.connect(this.fader.node);
     if (subject === undefined) {
       this.output = this.fader.node;
     } else {
@@ -323,10 +338,18 @@ class Voice implements VoiceHandle {
     return now < this.startAt ? 'scheduled' : now < this.endAt ? 'playing' : 'ended';
   }
 
-  /** Starts the clip `offset` seconds of the clip in, at context time `startAt`. */
-  start(startAt: number, offset: number): void {
+  /** Starts the clip `offset` seconds of the clip in, at context time `startAt`, fading in there where it is `cut`, through a gain of its own that nothing else moves. */
+  start(startAt: number, offset: number, cut: boolean): void {
     this.startAt = startAt;
     this.endAt = startAt + (this.duration - offset) / this.rate;
+    if (cut) {
+      const fadeIn = this.context.createGain();
+      fadeIn.gain.setValueAtTime(0, startAt);
+      fadeIn.gain.linearRampToValueAtTime(1, startAt + CUT_FADE_IN / this.rate);
+      this.source.connect(fadeIn).connect(this.fader.node);
+    } else {
+      this.source.connect(this.fader.node);
+    }
     this.source.start(startAt, offset);
   }
 

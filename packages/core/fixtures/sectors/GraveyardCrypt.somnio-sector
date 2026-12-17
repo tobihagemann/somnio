@@ -55,155 +55,11 @@
       "z": 5.12
     },
     {
-      "id": "door-mat-1",
-      "modelId": "door-mat",
-      "x": 14.61,
-      "yaw": 90,
-      "z": 5.12
-    },
-    {
       "id": "door-2",
       "modelId": "stone-room-threshold",
       "x": -0.216,
       "yaw": 270,
       "z": 5.12
-    },
-    {
-      "id": "door-mat-2",
-      "modelId": "door-mat",
-      "x": 0.75,
-      "yaw": 90,
-      "z": 5.12
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-1",
-      "modelId": "wall-torch",
-      "x": 1.92,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-2",
-      "modelId": "wall-torch",
-      "x": 5.76,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-3",
-      "modelId": "wall-torch",
-      "x": 9.6,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-4",
-      "modelId": "wall-torch",
-      "x": 13.44,
-      "z": 0.133
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-5",
-      "modelId": "wall-torch",
-      "x": 0.133,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "elevation": 0.95,
-      "id": "wall-torch-6",
-      "modelId": "wall-torch",
-      "x": 0.133,
-      "yaw": 90,
-      "z": 8.32
-    },
-    {
-      "id": "candle-shrine-1",
-      "modelId": "candle-shrine",
-      "x": 14.81,
-      "z": 3.5
-    },
-    {
-      "id": "candle-shrine-2",
-      "modelId": "candle-shrine",
-      "x": 14.81,
-      "z": 6.74
-    },
-    {
-      "id": "coffin-1",
-      "modelId": "coffin",
-      "x": 3.84,
-      "z": 0.62
-    },
-    {
-      "id": "coffin-2",
-      "modelId": "coffin",
-      "x": 7.68,
-      "z": 0.62
-    },
-    {
-      "id": "coffin-3",
-      "modelId": "coffin",
-      "x": 11.52,
-      "z": 0.62
-    },
-    {
-      "id": "coffin-open-1",
-      "modelId": "coffin-open",
-      "x": 4.2,
-      "yaw": 180,
-      "z": 9.6
-    },
-    {
-      "id": "coffin-4",
-      "modelId": "coffin",
-      "x": 9,
-      "yaw": 180,
-      "z": 9.6
-    },
-    {
-      "id": "bones-1",
-      "modelId": "bones",
-      "x": 3.4,
-      "yaw": 40,
-      "z": 3.1
-    },
-    {
-      "id": "bone-1",
-      "modelId": "bone",
-      "x": 5.9,
-      "yaw": 110,
-      "z": 6.7
-    },
-    {
-      "id": "skull-1",
-      "modelId": "skull",
-      "x": 8.6,
-      "yaw": 160,
-      "z": 4.3
-    },
-    {
-      "id": "bones-2",
-      "modelId": "bones",
-      "x": 10.4,
-      "yaw": 250,
-      "z": 7.6
-    },
-    {
-      "id": "ribcage-1",
-      "modelId": "ribcage",
-      "x": 6.6,
-      "yaw": 20,
-      "z": 2.4
-    },
-    {
-      "id": "bone-2",
-      "modelId": "bone",
-      "x": 11.2,
-      "yaw": 300,
-      "z": 3
     },
     {
       "id": "wall-north-1",
@@ -480,6 +336,373 @@
       "modelId": "stone-room-pillar",
       "x": -0.324,
       "z": 6.4
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 1.92,
+      "z": 0.134
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-2",
+      "modelId": "wall-torch",
+      "x": 5.76,
+      "z": 0.134
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-3",
+      "modelId": "wall-torch",
+      "x": 9.6,
+      "z": 0.134
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-4",
+      "modelId": "wall-torch",
+      "x": 13.44,
+      "z": 0.134
+    },
+    {
+      "id": "coffin-1",
+      "modelId": "coffin",
+      "x": 3.14,
+      "z": 0.535
+    },
+    {
+      "id": "coffin-2",
+      "modelId": "coffin-open",
+      "x": 4.62,
+      "yaw": 9,
+      "z": 0.8
+    },
+    {
+      "id": "rock-1",
+      "modelId": "rock-1-d",
+      "x": 7.3,
+      "yaw": 20,
+      "z": 0.36
+    },
+    {
+      "id": "rock-2",
+      "modelId": "rock-3-a",
+      "x": 7.86,
+      "yaw": 75,
+      "z": 0.3
+    },
+    {
+      "id": "rock-3",
+      "modelId": "rock-1-a",
+      "x": 8.25,
+      "yaw": 140,
+      "z": 0.62
+    },
+    {
+      "id": "pebble-1",
+      "modelId": "pebble",
+      "x": 7.55,
+      "z": 0.78
+    },
+    {
+      "id": "pebble-2",
+      "modelId": "pebble",
+      "x": 8.6,
+      "yaw": 40,
+      "z": 0.35
+    },
+    {
+      "id": "coffin-5",
+      "modelId": "coffin",
+      "x": 10.85,
+      "yaw": 354,
+      "z": 0.56
+    },
+    {
+      "id": "coffin-6",
+      "modelId": "coffin-open",
+      "x": 12.3,
+      "yaw": 186,
+      "z": 0.72
+    },
+    {
+      "id": "coffin-3",
+      "modelId": "coffin",
+      "x": 3.92,
+      "yaw": 13,
+      "z": 3.05
+    },
+    {
+      "id": "coffin-9",
+      "modelId": "coffin",
+      "x": 3.84,
+      "yaw": 180,
+      "z": 7.24
+    },
+    {
+      "id": "coffin-10",
+      "modelId": "coffin-open",
+      "x": 11.45,
+      "yaw": 352,
+      "z": 3.1
+    },
+    {
+      "id": "coffin-11",
+      "modelId": "coffin",
+      "x": 11.6,
+      "yaw": 168,
+      "z": 7.3
+    },
+    {
+      "id": "coffin-open-1",
+      "modelId": "coffin-open",
+      "x": 3.14,
+      "yaw": 180,
+      "z": 9.7
+    },
+    {
+      "id": "coffin-8",
+      "modelId": "coffin",
+      "x": 4.54,
+      "yaw": 184,
+      "z": 9.7
+    },
+    {
+      "id": "coffin-4",
+      "modelId": "coffin",
+      "x": 10.82,
+      "yaw": 176,
+      "z": 9.7
+    },
+    {
+      "id": "coffin-7",
+      "modelId": "coffin-open",
+      "x": 12.25,
+      "yaw": 190,
+      "z": 9.62
+    },
+    {
+      "id": "bones-1",
+      "modelId": "bones",
+      "x": 2.2,
+      "yaw": 40,
+      "z": 9.6
+    },
+    {
+      "id": "ribcage-1",
+      "modelId": "ribcage",
+      "x": 2.9,
+      "yaw": 20,
+      "z": 8.95
+    },
+    {
+      "id": "bone-1",
+      "modelId": "bone",
+      "x": 3.55,
+      "yaw": 100,
+      "z": 8.98
+    },
+    {
+      "id": "bones-4",
+      "modelId": "bones",
+      "x": 4.25,
+      "yaw": 160,
+      "z": 8.45
+    },
+    {
+      "id": "bone-4",
+      "modelId": "bone",
+      "x": 5.05,
+      "yaw": 20,
+      "z": 8.2
+    },
+    {
+      "id": "bones-5",
+      "modelId": "bones",
+      "x": 11.6,
+      "yaw": 70,
+      "z": 8.9
+    },
+    {
+      "id": "bone-5",
+      "modelId": "bone",
+      "x": 10.85,
+      "yaw": 75,
+      "z": 8.6
+    },
+    {
+      "id": "bone-6",
+      "modelId": "bone",
+      "x": 5.4,
+      "yaw": 60,
+      "z": 1.55
+    },
+    {
+      "id": "bones-6",
+      "modelId": "bones",
+      "x": 5.95,
+      "yaw": 10,
+      "z": 1.95
+    },
+    {
+      "id": "bone-7",
+      "modelId": "bone",
+      "x": 6.55,
+      "yaw": 140,
+      "z": 2.45
+    },
+    {
+      "id": "bones-7",
+      "modelId": "bones",
+      "x": 12.1,
+      "yaw": 100,
+      "z": 1.5
+    },
+    {
+      "id": "bone-8",
+      "modelId": "bone",
+      "x": 11.35,
+      "yaw": 110,
+      "z": 1.8
+    },
+    {
+      "id": "bones-8",
+      "modelId": "bones",
+      "x": 10.55,
+      "yaw": 30,
+      "z": 3.75
+    },
+    {
+      "id": "bone-9",
+      "modelId": "bone",
+      "x": 9.9,
+      "yaw": 30,
+      "z": 3.95
+    },
+    {
+      "id": "bone-10",
+      "modelId": "bone",
+      "x": 7.1,
+      "yaw": 10,
+      "z": 3.1
+    },
+    {
+      "id": "bones-9",
+      "modelId": "bones",
+      "x": 8.45,
+      "yaw": 200,
+      "z": 6.75
+    },
+    {
+      "id": "bone-11",
+      "modelId": "bone",
+      "x": 6.6,
+      "yaw": 120,
+      "z": 7.3
+    },
+    {
+      "id": "ribcage-3",
+      "modelId": "ribcage",
+      "x": 0.45,
+      "yaw": 30,
+      "z": 0.42
+    },
+    {
+      "id": "bones-2",
+      "modelId": "bones",
+      "x": 0.95,
+      "yaw": 75,
+      "z": 0.3
+    },
+    {
+      "id": "bone-2",
+      "modelId": "bone",
+      "x": 0.35,
+      "yaw": 20,
+      "z": 1
+    },
+    {
+      "id": "rock-4",
+      "modelId": "rock-1-a",
+      "x": 1.3,
+      "yaw": 210,
+      "z": 0.32
+    },
+    {
+      "id": "ribcage-2",
+      "modelId": "ribcage",
+      "x": 14.85,
+      "yaw": 210,
+      "z": 0.42
+    },
+    {
+      "id": "bones-3",
+      "modelId": "bones",
+      "x": 14.35,
+      "yaw": 120,
+      "z": 0.3
+    },
+    {
+      "id": "bone-3",
+      "modelId": "bone",
+      "x": 14.9,
+      "yaw": 70,
+      "z": 1.05
+    },
+    {
+      "id": "ribcage-4",
+      "modelId": "ribcage",
+      "x": 0.45,
+      "yaw": 120,
+      "z": 9.8
+    },
+    {
+      "id": "bones-10",
+      "modelId": "bones",
+      "x": 0.95,
+      "yaw": 15,
+      "z": 9.95
+    },
+    {
+      "id": "candle-shrine-1",
+      "modelId": "candle-shrine",
+      "x": 14.81,
+      "z": 3.5
+    },
+    {
+      "id": "candle-shrine-2",
+      "modelId": "candle-shrine",
+      "x": 14.81,
+      "z": 6.74
+    },
+    {
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 14.86,
+      "z": 2.95
+    },
+    {
+      "id": "candle-2",
+      "modelId": "candle",
+      "x": 14.86,
+      "z": 7.3
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-5",
+      "modelId": "wall-torch",
+      "x": 0.134,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "elevation": 1.235,
+      "id": "wall-torch-6",
+      "modelId": "wall-torch",
+      "x": 0.134,
+      "yaw": 90,
+      "z": 7.04
     }
   ],
   "size": {

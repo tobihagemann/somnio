@@ -5,7 +5,7 @@ import { element } from './dom';
  * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Most are those icons, in
  * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
  * nothing that fits (the chat, the Moonstone, Cleave, Radiance, Dream-Bolt, a fallen dreamer, the
- * elites' traits, the emotes, Stand up, Sheathe, Draw, the moves on another dreamer, Follow, Stop
+ * elites' traits, the bosses' fight states and Royal Jelly, the emotes, Stand up, Sheathe, Draw, the moves on another dreamer, Follow, Stop
  * following, and a finger's next target and pickup) one is drawn here on a 24-unit grid instead. Each is a CSS mask
  * (`.hud-glyph` in `hud.css`), so it takes the ink of the control it sits on. Items are drawn as
  * pictures, not glyphs (`itemIcons.ts`).
@@ -108,6 +108,16 @@ export const HUD_ICONS = {
       line('M15 11.6a3.1 3.1 0 1 1-1-2.6', 2.2) +
       '<path d="M15.9 6.6l.3 4.2-4-1.1z"/>',
   ),
+  /** A drop of honey with a gleam inside it, for Royal Jelly. */
+  royalJelly: drawn(line('M12 2C9 8 4.5 11 4.5 15.5a7.5 7.5 0 0 0 15 0C19.5 11 15 8 12 2zM8.8 14.5v1q0 3.2 3.2 3.2', 2.4)),
+  /** An unfilled comb cell with a minus in it, for a boss gone Hungry. */
+  hungry: drawn(line('M12 2l8.7 5v10L12 22l-8.7-5V7zM8 12h8', 2.4)),
+  /** An unfilled comb cell with a plus in it, for a boss Gorged on what its nurses fed it. */
+  gorged: drawn(line('M12 2l8.7 5v10L12 22l-8.7-5V7zM12 8v8M8 12h8', 2.4)),
+  /** A stem with two leaves, for a boss Overgrown while its Thornlings stand. */
+  overgrown: drawn(line('M10.5 22Q10.5 12 15 3M10.5 16.5Q2 16.5 2.5 8Q11.5 8.5 10.5 16.5zM12 11Q12.5 3 21.5 2.5Q21.5 10.5 12 11z', 2.2)),
+  /** Two chevrons sinking, for a boss Spent and slumped. */
+  spent: drawn(line('M3.5 5l8.5 7 8.5-7M3.5 12l8.5 7 8.5-7', 2.6)),
   /** A dreamer lying fallen on the ground. */
   fallen: drawn('<path d="M7 12.5a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 1 1 5.5 0zM11 10h9a2.5 2.5 0 0 1 0 5h-9a2.5 2.5 0 0 1 0-5z"/>' + line('M2 19.5h20', 2.2)),
   /** An open hand, its fingers spread, for the emotes. */
@@ -192,7 +202,7 @@ export const ABILITY_GLYPHS: Record<AbilityId, HUDGlyph> = {
   veil: HUD_ICONS.veil,
 };
 
-/** Each effect's glyph on the unit frames: the glyph of the ability that puts it on its holder, or of the elite's trait it is. */
+/** Each effect's glyph on the unit frames: the glyph of the ability that puts it on its holder, of the elite's trait it is, or of the boss's fight state or boon. */
 export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
   braced: HUD_ICONS.brace,
   challenged: HUD_ICONS.challenge,
@@ -204,6 +214,14 @@ export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
   veiled: HUD_ICONS.veil,
   stony: HUD_ICONS.stony,
   shielded: HUD_ICONS.shielded,
+  spent: HUD_ICONS.spent,
+  hungry: HUD_ICONS.hungry,
+  'gorged-1': HUD_ICONS.gorged,
+  'gorged-2': HUD_ICONS.gorged,
+  'gorged-3': HUD_ICONS.gorged,
+  'gorged-4': HUD_ICONS.gorged,
+  overgrown: HUD_ICONS.overgrown,
+  'royal-jelly': HUD_ICONS.royalJelly,
 };
 
 /** A glyph as an element, decorative by construction: the accessible name lives on the control. */

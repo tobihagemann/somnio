@@ -1,0 +1,278 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-smokekitchen",
+        "sector": "TrollVillage"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "stone-arena"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "stone-room-wall-low",
+      "x": 0.64,
+      "z": 5.336
+    },
+    {
+      "id": "p1",
+      "modelId": "stone-room-wall-low",
+      "x": 1.92,
+      "z": 5.336
+    },
+    {
+      "id": "p2",
+      "modelId": "stone-room-wall-low",
+      "x": 3.2,
+      "z": 5.336
+    },
+    {
+      "id": "p3",
+      "modelId": "stone-room-wall-low",
+      "x": 7.04,
+      "z": 5.336
+    },
+    {
+      "id": "p4",
+      "modelId": "stone-room-wall-low",
+      "x": 7.896,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p5",
+      "modelId": "stone-room-wall-low",
+      "x": 7.896,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p6",
+      "modelId": "stone-room-wall-low",
+      "x": 7.896,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p7",
+      "modelId": "stone-room-wall-low",
+      "x": 7.896,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p8",
+      "modelId": "stone-room-wall",
+      "x": 0.64,
+      "z": -0.216
+    },
+    {
+      "id": "p9",
+      "modelId": "stone-room-wall",
+      "x": 1.92,
+      "z": -0.216
+    },
+    {
+      "id": "p10",
+      "modelId": "stone-room-window-wall",
+      "x": 3.2,
+      "z": -0.216
+    },
+    {
+      "id": "p11",
+      "modelId": "stone-room-wall",
+      "x": 4.48,
+      "z": -0.216
+    },
+    {
+      "id": "p12",
+      "modelId": "stone-room-wall",
+      "x": 5.76,
+      "z": -0.216
+    },
+    {
+      "id": "p13",
+      "modelId": "stone-room-wall",
+      "x": 7.04,
+      "z": -0.216
+    },
+    {
+      "id": "p14",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p15",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p16",
+      "modelId": "stone-room-window-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p17",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p18",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": -0.324
+    },
+    {
+      "id": "p19",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": 5.444
+    },
+    {
+      "id": "p20",
+      "modelId": "stone-room-pillar",
+      "x": 8.004,
+      "z": -0.324
+    },
+    {
+      "id": "p21",
+      "modelId": "stone-room-pillar-low",
+      "x": 8.004,
+      "z": 5.444
+    },
+    {
+      "id": "p22",
+      "modelId": "stone-room-pillar-low",
+      "x": 3.84,
+      "z": 5.444
+    },
+    {
+      "id": "p23",
+      "modelId": "stone-room-pillar-low",
+      "x": 6.4,
+      "z": 5.444
+    },
+    {
+      "id": "exit",
+      "modelId": "stone-room-threshold",
+      "x": 5.12,
+      "z": 5.336
+    },
+    {
+      "id": "p25",
+      "modelId": "stone-hearth",
+      "x": 1.34,
+      "z": 0.535
+    },
+    {
+      "id": "p26",
+      "modelId": "village-kettle",
+      "x": 1.41,
+      "z": 1.88
+    },
+    {
+      "id": "p27",
+      "modelId": "bark-stack-a",
+      "x": 1.64,
+      "z": 4.41
+    },
+    {
+      "id": "p28",
+      "modelId": "jar-shelf",
+      "x": 4.41,
+      "z": 0.21
+    },
+    {
+      "elevation": 0.84251,
+      "id": "p29",
+      "modelId": "bottles",
+      "x": 4.17,
+      "z": 0.21
+    },
+    {
+      "elevation": 0.84251,
+      "id": "p30",
+      "modelId": "bottles",
+      "x": 4.57,
+      "z": 0.21
+    },
+    {
+      "id": "p31",
+      "modelId": "long-table",
+      "x": 3.86,
+      "z": 1.22
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p32",
+      "modelId": "berry-basket",
+      "x": 3.42,
+      "z": 1.22
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p33",
+      "modelId": "lantern",
+      "x": 4.31,
+      "z": 1.22
+    },
+    {
+      "id": "p34",
+      "modelId": "bench",
+      "x": 3.86,
+      "yaw": 180,
+      "z": 1.91
+    },
+    {
+      "id": "p35",
+      "modelId": "fish-barrel",
+      "x": 6.19,
+      "z": 0.38
+    },
+    {
+      "id": "p36",
+      "modelId": "fish-barrel",
+      "x": 6.9,
+      "z": 0.38
+    },
+    {
+      "id": "p37",
+      "modelId": "goods-shelf",
+      "x": 7.415,
+      "yaw": 270,
+      "z": 2.36
+    },
+    {
+      "id": "p38",
+      "modelId": "barrel",
+      "x": 7.06,
+      "z": 4.61
+    },
+    {
+      "id": "p39",
+      "modelId": "flour-sacks",
+      "x": 6.35,
+      "z": 4.69
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 7.68
+  }
+}

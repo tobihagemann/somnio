@@ -72,6 +72,8 @@ export type GameplayMessage = Extract<
       | 'cooldowns'
       | 'sensed'
       | 'telegraph'
+      | 'budOutcome'
+      | 'bossMoment'
       | 'notice'
       | 'emoted'
       | 'moved'
@@ -665,6 +667,8 @@ export class ConnectionController {
       case 'cooldowns':
       case 'sensed':
       case 'telegraph':
+      case 'budOutcome':
+      case 'bossMoment':
       case 'notice':
       case 'emoted':
       case 'moved':
@@ -955,7 +959,7 @@ export class ConnectionController {
     // space with its ground already under the character.
     if (kind === 'player') this.world?.follow(entity.position, this.renderSurface);
     this.renderSurface.placeEntity(entity);
-    if (payload.summonedBy !== undefined) this.renderSurface.showSummoned(entity.id, payload.summonedBy);
+    if (payload.summonedBy !== undefined) this.renderSurface.showSummoned(entity.id);
     // Before the roster push below, whose repaint is what shows the world in place of the splash,
     // or the cover over it while the body is still being dressed.
     if (kind === 'player') {
@@ -1035,11 +1039,12 @@ export class ConnectionController {
 
   /**
    * Dropping `leave` leaves departed peers rendered forever, which is why it is called out as
-   * an easy tag to miss. A minion whose boss's fight ended crumbles on screen before it goes, and
-   * any other nightmare fades out, its lie over, out of view, or gone from the space standing.
+   * an easy tag to miss. A nightmare whose `leave` carries `crumbled` crumbles on screen before it goes, a
+   * summon that fed its boss feeds it on screen and fades, and any other nightmare fades out, its lie
+   * over, out of view, or gone from the space standing.
    */
   private handleLeave(leave: LeaveMessage): void {
-    const { entityId, leftGame, crumbled } = leave;
+    const { entityId, leftGame, crumbled, fedId } = leave;
     if (entityId === this.selfId && leftGame) {
       // The server ended *our* session, so the world on screen is dead. Recovering rather than
       // tearing down bare: this arrives while attached, so a bare teardown would leave the last
@@ -1052,6 +1057,7 @@ export class ConnectionController {
     this.entities.delete(entityId);
     this.onEntityReset?.(entityId);
     if (crumbled === true) this.renderSurface.crumbleEntity(entityId);
+    else if (fedId !== undefined) this.renderSurface.feedEntity(entityId, fedId);
     else if (leaving.kind === 'monster') this.renderSurface.fadeEntity(entityId);
     else this.renderSurface.removeEntity(entityId);
     if (leaving.kind === 'peer') {

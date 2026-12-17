@@ -45,8 +45,8 @@ describe('structural invariants the JSON shape cannot express', () => {
     ['a missing fixed cue', (registry: Raw) => delete registry['cues']!['ui-open'], /registry\.cues: no cue "ui-open"/],
     [
       'a cue no binding plays',
-      (registry: Raw) => (registry['cues']!['boss-necromancer-call-cast'] = { clips: ['necromancer-call-1'], vary: 'none' }),
-      /cues\.boss-necromancer-call-cast: no binding plays it/,
+      (registry: Raw) => (registry['cues']!['boss-necromancer-feed'] = { clips: ['necromancer-call-1'], vary: 'none' }),
+      /cues\.boss-necromancer-feed: no binding plays it/,
     ],
     [
       'a cue of an unknown ability',
@@ -69,11 +69,55 @@ describe('structural invariants the JSON shape cannot express', () => {
       /monsters\.dragon: no nightmare kind/,
     ],
     ['an unmapped monster kind', (registry: Raw) => delete registry['monsters']!['ghost'], /registry\.monsters: nothing for "ghost"/],
+    [
+      'a flight of an unknown kind',
+      (registry: Raw) => (registry['flights']!['dragon'] = { hover: 'flight-field-bee-5', stop: 0.2 }),
+      /flights\.dragon: no nightmare kind/,
+    ],
+    [
+      'wings that stop past the fall',
+      (registry: Raw) => ((registry['flights']!['field-bee'] as Raw)['stop'] = 1 as never),
+      /flights\.field-bee\.stop: expected a fraction/,
+    ],
+    ['wings whose travel loop is blank', (registry: Raw) => ((registry['flights']!['field-bee'] as Raw)['travel'] = '' as never), /flights\.field-bee\.travel/],
+    [
+      'a fall cue whose gain is no number of dB',
+      (registry: Raw) =>
+        (registry['falls']!['thorn-warden'] = [
+          { cue: 'creature-thorn-warden-death', at: 0.5, gain: 'loud' },
+          { cue: 'drop-thorn-spear', at: 0.3 },
+        ]),
+      /falls\.thorn-warden\[0\]\.gain: expected dB/,
+    ],
+    [
+      'a fall of an unbound cue',
+      (registry: Raw) =>
+        (registry['falls']!['wolf'] = [
+          { cue: 'creature-wolf-death', at: 0 },
+          { cue: 'drop-wolf-bone', at: 0.5 },
+        ]),
+      /falls\.wolf\[1\]\.cue: no cue "drop-wolf-bone"/,
+    ],
+    [
+      'a fall without its death cry',
+      (registry: Raw) => (registry['falls']!['thorn-warden'] = [{ cue: 'drop-thorn-spear', at: 0.3 }]),
+      /falls\.thorn-warden: no "creature-thorn-warden-death"/,
+    ],
+    [
+      'a fall cut before its cue lands',
+      (registry: Raw) =>
+        (registry['falls']!['thorn-warden'] = [
+          { cue: 'creature-thorn-warden-death', at: 0.5, until: 0.5 },
+          { cue: 'drop-thorn-spear', at: 0.3 },
+        ]),
+      /falls\.thorn-warden\[0\]\.until: expected a cut after the cue lands/,
+    ],
+    ['a fall cue no fall plays', (registry: Raw) => delete registry['falls']!['troll-raider'], /registry\.falls: no fall plays "drop-raider-club"/],
     ['an unknown material', (registry: Raw) => (registry['monsters']!['wolf'] = { material: 'glass', blow: 'bite' }), /monsters\.wolf\.material/],
     [
       'an unknown footstep model',
       (registry: Raw) => (registry['footsteps']!['models'] as string[]).push('giant'),
-      /footsteps\.models\[12\]: no character model "giant"/,
+      /footsteps\.models\[15\]: no character model "giant"/,
     ],
     [
       'a contact clip no stepping model plays',

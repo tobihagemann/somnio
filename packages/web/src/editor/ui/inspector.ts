@@ -1,16 +1,16 @@
 import {
-  MONSTER_KIND_IDS,
   PEOPLES,
   QUEST_IDS,
   QUEST_STANDINGS,
   SOMNIO_CONSTANTS,
+  SPAWNED_KIND_IDS,
   clamp,
   heading,
   listenerRolesFor,
   objectModel,
   peopleLabelKey,
 } from '@somnio/core';
-import type { DialogCondition, DialogStep, ListenerRole, ModelRegistry, Point, Sector } from '@somnio/core';
+import type { DialogCondition, DialogStep, ListenerRole, ModelRegistry, People, Point, Sector } from '@somnio/core';
 import { SERVICES } from '@somnio/protocol';
 import type { Service } from '@somnio/protocol';
 import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
@@ -348,6 +348,7 @@ export class InspectorPanel {
         },
       ),
       this.greetingField(npc, actionName),
+      ...PEOPLES.map((people) => this.peopleGreetingField(npc, people, actionName)),
       this.dialogField(holder, npc, actionName),
       this.issueLines(holder),
     ]);
@@ -358,9 +359,10 @@ export class InspectorPanel {
     const spawn: Find<Sector['monsterSpawns'][number]> = (s) => byId(s.monsterSpawns, holder.record.id);
     this.setRows([
       this.idField(holder),
-      this.picker('Kind', () => idOptions(MONSTER_KIND_IDS), spawn, 'kind', actionName),
+      this.picker('Kind', () => idOptions(SPAWNED_KIND_IDS), spawn, 'kind', actionName),
       ...this.numberFields(RECT_FIELDS, spawn, actionName),
       this.numberField('Max alive', spawn, 'maxAlive', actionName, (value) => value),
+      this.respawnField(spawn, actionName),
       this.numberField('Elite chance', spawn, 'eliteChance', actionName, unitShare),
       this.routeField(spawn, actionName),
       this.toggle(
@@ -545,6 +547,29 @@ export class InspectorPanel {
   }
 
   /**
+   * A spawn's own respawn time, in whole seconds. Emptied, it removes it, so the kind's applies. The
+   * document refuses one outside what the sector file takes, so such a draft reverts.
+   */
+  private respawnField(find: Find<Sector['monsterSpawns'][number]>, actionName: string): DraftField {
+    return this.draftField(
+      'Respawn seconds',
+      (sector) => String(find(sector)?.respawnSeconds ?? ''),
+      (text) => {
+        if (text.trim() === '') return '';
+        const value = Number(text);
+        return Number.isFinite(value) ? String(Math.round(value)) : undefined;
+      },
+      (rendered) =>
+        this.callbacks.mutate(actionName, (draft) => {
+          const record = find(draft);
+          if (record === undefined) return;
+          if (rendered === '') delete record.respawnSeconds;
+          else record.respawnSeconds = Number(rendered);
+        }).accepted,
+    );
+  }
+
+  /**
    * A number of the record `find` names, under `key`. Lengths round to the millimeter; a field
    * that is not a length passes its own `normalize`.
    */
@@ -652,6 +677,28 @@ export class InspectorPanel {
           if (npc === undefined) return;
           if (rendered === '') delete npc.greeting;
           else npc.greeting = rendered;
+        }).accepted,
+    );
+  }
+
+  /**
+   * What an NPC says in place of its greeting to a dreamer of `people`. Cleared to blank, it removes
+   * that people's greeting, and the `greetings` key once none is left.
+   */
+  private peopleGreetingField(find: Find<Sector['npcs'][number]>, people: People, actionName: string): DraftField {
+    return this.lineArea(
+      `Greeting for ${peopleLabelKey(people)}`,
+      `somnio-editor-greeting-${people}`,
+      (sector) => find(sector)?.greetings?.find((greeting) => greeting.people === people)?.text ?? '',
+      (text) => (text.trim() === '' ? '' : text),
+      (rendered) =>
+        this.callbacks.mutate(actionName, (mutable) => {
+          const npc = find(mutable);
+          if (npc === undefined) return;
+          const others = (npc.greetings ?? []).filter((greeting) => greeting.people !== people);
+          const greetings = rendered === '' ? others : [...others, { people, text: rendered }];
+          if (greetings.length === 0) delete npc.greetings;
+          else npc.greetings = PEOPLES.flatMap((each) => greetings.filter((greeting) => greeting.people === each));
         }).accepted,
     );
   }

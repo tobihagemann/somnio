@@ -1,9 +1,9 @@
-import { headingFromVector, sectorView, speechReadSeconds } from '@somnio/core';
+import { headingFromVector, neighborSectors, sectorView, speechReadSeconds } from '@somnio/core';
 import type { Heading, ModelRegistry, Point } from '@somnio/core';
 import type { Condition } from '@somnio/protocol';
 import type { WorldScene } from '@/scene/worldScene';
 import { wrapSpeech } from '@/scene/speechBubbleText';
-import { DIP_SECONDS, SPLASH_REEL, pathPoint, shotFraming, shotWorldSeconds, stageReel } from './reel';
+import { DIP_SECONDS, SPLASH_REEL, pathPoint, shotFraming, shotSweep, shotWorldSeconds, stageReel } from './reel';
 import type { SplashShot, StagedActor, StagedShot, Viewport } from './reel';
 import { splashSectors } from './sectors';
 
@@ -22,6 +22,8 @@ export type SplashSurface = Pick<
   | 'setClock'
   | 'frameShot'
   | 'isSettled'
+  | 'framesSector'
+  | 'holdBeside'
 >;
 
 export interface SplashDirectorOptions {
@@ -42,15 +44,17 @@ interface ActorState {
   condition: Condition;
 }
 
-/** The longest a newly staged shot is held in the dark waiting to settle, so a field or a piece that never arrives cannot stop the reel. */
+/** The longest a shot is held in the dark waiting to settle, so a field or a piece that never arrives cannot stop the reel. */
 const SETTLE_LIMIT_SECONDS = 3;
 
 /**
  * Plays the splash reel on the scene behind the pre-login screens: each shot staged from the
  * committed sectors, its figures walked along their paths and its beats fired on time, joined to
- * the next by a dip to dark. A world staged afresh stays in the dark, its shot waiting, until the
- * scene has painted its ground, grown its scatter, and dressed its dreamers, so it never builds up
- * on screen. A shot that places a dreamer in the world already staged waits in the dark the same way.
+ * the next by a dip to dark. A space is staged with only the sectors drawn that its shots frame, up to
+ * the next shot in another space. The sectors touching those are held beside them undrawn. A shot
+ * stays in the dark, waiting, until the scene has painted the ground it frames, grown its scatter,
+ * and dressed its dreamers, so nothing builds up on screen. The first shot in a space waits for its own sectors
+ * alone, while those of the shots after it are painted as it plays.
  *
  * `waiting` wants a start and `running` plays. `halted` follows an attached session or any throw,
  * and stays still until `restart`. A splash failure must never stand between a player and the
@@ -74,6 +78,13 @@ export class SplashDirector {
   /** How long the shot staged has waited to settle, or `undefined` once it has. */
   private settling: number | undefined;
   private space: string | undefined;
+  /** The shot that staged the space on screen. */
+  private spaceStart = 0;
+  /** The names of the sectors each shot in the space on screen frames, by the shot's index. */
+  private readonly framed = new Map<number, readonly string[]>();
+  /** The sectors of the space on screen that the scene draws, and those it holds undrawn beside them. */
+  private readonly drawn = new Set<string>();
+  private readonly beside = new Set<string>();
   private readonly actors = new Map<string, ActorState>();
   private viewport: Viewport = { width: 1, height: 1 };
 
@@ -95,9 +106,13 @@ export class SplashDirector {
     return this.state === 'running' ? this.shots[this.index]?.id : undefined;
   }
 
-  /** The CSS-pixel viewport each shot is framed against. */
+  /**
+   * The CSS-pixel viewport each shot is framed against. A viewport that shows more of the space on
+   * screen has the scene draw the sectors it now frames.
+   */
   setViewport(width: number, height: number): void {
     this.viewport = { width, height };
+    if (!this.halted() && this.state === 'running') this.guarded(() => this.drawFramed());
   }
 
   /** Called every frame once the models are warm. */
@@ -173,7 +188,7 @@ export class SplashDirector {
     this.actors.clear();
     this.state = 'running';
     this.stage(0);
-    if (this.settling !== undefined && !this.surface.isSettled()) {
+    if (this.settling !== undefined && !this.surface.isSettled(this.framed.get(0))) {
       this.dip = 1;
       this.dipPhase = this.reducedMotion ? undefined : 'falling';
     } else {
@@ -188,8 +203,11 @@ export class SplashDirector {
     this.firedBeats = 0;
     if (shot.space !== this.space) {
       this.surface.showSplash();
-      for (const sector of shot.sectors) this.surface.addSector(sectorView(sector), shot.outdoorDoorIds.get(sector.name));
       this.space = shot.space;
+      this.spaceStart = index;
+      this.drawn.clear();
+      this.beside.clear();
+      this.drawFramed();
       this.settling = 0;
       this.actors.clear();
     } else {
@@ -201,8 +219,51 @@ export class SplashDirector {
     }
     const placed = shot.actors.filter((actor) => !(actor.carried && this.actors.has(actor.id)));
     for (const actor of placed) this.place(actor);
-    if (this.settling === undefined && placed.some((actor) => actor.kind === 'peer') && !this.surface.isSettled()) this.settling = 0;
+    if (this.settling === undefined && !this.surface.isSettled(this.framed.get(index))) this.settling = 0;
     this.direct(shot);
+  }
+
+  /**
+   * Has the scene draw every sector a shot in the space on screen frames, framed against the viewport,
+   * and hold the sectors touching those beside them undrawn, so the grounds drawn blend into them and
+   * their scatter keeps clear of them as though the whole space were drawn. A sector drawn already stays.
+   */
+  private drawFramed(): void {
+    const staged = this.shots[this.spaceStart]!;
+    const views = staged.sectors.map(sectorView);
+    this.framed.clear();
+    for (const index of this.spaceShots()) {
+      const sweep = shotSweep(this.shots[index]!, this.viewport);
+      this.framed.set(
+        index,
+        views.filter((view) => this.surface.framesSector(view, sweep)).map((view) => view.name),
+      );
+    }
+    const framed = new Set([...this.framed.values()].flat());
+    const space = { id: staged.space, sectors: views };
+    for (const name of framed) {
+      for (const neighbor of neighborSectors(space, name)) {
+        if (framed.has(neighbor.name) || this.beside.has(neighbor.name)) continue;
+        this.surface.holdBeside(neighbor);
+        this.beside.add(neighbor.name);
+      }
+    }
+    for (const view of views) {
+      if (!framed.has(view.name) || this.drawn.has(view.name)) continue;
+      this.surface.addSector(view, staged.outdoorDoorIds.get(view.name));
+      this.drawn.add(view.name);
+      this.beside.delete(view.name);
+    }
+  }
+
+  /** The indices of the shots in the space on screen, from the one that staged it to the last before the reel cuts to another space, round its end too. */
+  private spaceShots(): number[] {
+    const indices: number[] = [];
+    for (let index = this.spaceStart; this.shots[index]!.space === this.space; index = (index + 1) % this.shots.length) {
+      if (indices.includes(index)) break;
+      indices.push(index);
+    }
+    return indices;
   }
 
   private place(actor: StagedActor): void {
@@ -230,7 +291,7 @@ export class SplashDirector {
     const shot = this.shots[this.index]!;
     if (this.settling !== undefined) {
       this.settling += delta;
-      if (!this.surface.isSettled() && this.settling < SETTLE_LIMIT_SECONDS) {
+      if (!this.surface.isSettled(this.framed.get(this.index)) && this.settling < SETTLE_LIMIT_SECONDS) {
         this.direct(shot);
         return;
       }

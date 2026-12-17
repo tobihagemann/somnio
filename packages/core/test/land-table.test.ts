@@ -7,7 +7,7 @@ import { LAND_CELL_METERS, LAND_TABLE, SEASONS, SEASON_CELLS, keeperOf, landCell
 import type { Land, LandSeason, SeasonCells } from '../src/lands.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
 import type { ModelRegistry } from '../src/modelRegistry.ts';
-import { BOSS_MOVES, bossMoves, monsterKind } from '../src/monsterKinds.ts';
+import { BOSS_MOVES, bossMoves, bossSummons, monsterKind } from '../src/monsterKinds.ts';
 import type { MonsterKindId } from '../src/monsterKinds.ts';
 import { QUESTS } from '../src/quests.ts';
 import type { Quest } from '../src/quests.ts';
@@ -20,8 +20,8 @@ import { TEST_REGISTRY, interiorSector, outdoorSector } from './support/worldFix
 
 /**
  * What the land table promises of the committed world. Each check returns what breaks it, so a
- * small world of its own proves the check catches what it is for, while the table still holds few
- * lands or none.
+ * small world of its own proves the check catches what it is for, cases the committed table,
+ * spring's lands alone, never meets included.
  */
 
 /** The one room that keeps nightmares and is no land of a season: the Arena, whose bounty is handed in at the board. */
@@ -53,20 +53,20 @@ function cellRing(cell: Point): number {
   return Math.max(Math.abs(cell.x), Math.abs(cell.z));
 }
 
-/** The kinds a sector keeps: those its spawns name, and the kind each of its bosses calls up. */
+/** The kinds a sector keeps: those its spawns name, and the kinds each of its bosses brings into its fight. */
 function keptKinds(sector: Sector): Set<MonsterKindId> {
   const kinds = new Set<MonsterKindId>();
   for (const spawn of sector.monsterSpawns) {
     kinds.add(spawn.kind);
-    const minions = bossMoves(spawn.kind)?.minions.kind;
-    if (minions !== undefined) kinds.add(minions);
+    const moves = bossMoves(spawn.kind);
+    for (const summoned of moves === undefined ? [] : bossSummons(moves)) kinds.add(summoned);
   }
   return kinds;
 }
 
-const SUMMONED = new Set<MonsterKindId>(Object.values(BOSS_MOVES).map((moves) => moves.minions.kind));
+const SUMMONED = new Set<MonsterKindId>(Object.values(BOSS_MOVES).flatMap((moves) => bossSummons(moves)));
 
-/** A kind neither a boss nor one a boss calls up. */
+/** A kind neither a boss nor one a boss brings into its fight. */
 function ordinary(kind: MonsterKindId): boolean {
   return bossMoves(kind) === undefined && !SUMMONED.has(kind);
 }
@@ -116,7 +116,7 @@ function coverageIssues(lands: Lands, legacy: readonly string[], seasonCells: re
   return issues;
 }
 
-/** Every kind a land keeps, its bosses' minions included, is of its season's tier. */
+/** Every kind a land keeps, its bosses' summons included, is of its season's tier. */
 function tierIssues(lands: Lands, sectors: readonly Sector[]): string[] {
   return sectors.flatMap((sector) => {
     const land = lands[sector.name];
@@ -343,7 +343,7 @@ describe('the land table', () => {
     expect(coverageIssues(lands, LEGACY_LANDS, SEASON_CELLS, sectors)).toEqual([]);
   });
 
-  it("holds every land's nightmares, its bosses' minions included, to its season's tier", () => {
+  it("holds every land's nightmares, its bosses' summons included, to its season's tier", () => {
     expect(tierIssues(lands, sectors)).toEqual([]);
   });
 
@@ -420,7 +420,7 @@ describe('the land checks', () => {
     expect(coverageIssues({ Bloom: spring('Bloom') }, [], cells, sectors)).toEqual(['cell (2, 0) holds no land of its season']);
   });
 
-  it("finds a kind of another tier than its land's season, a boss's minions included", () => {
+  it("finds a kind of another tier than its land's season, a boss's summons included", () => {
     const sectors = [
       outdoor('Bloom', cell(1, 0), { monsterSpawns: [spawn('ghost'), spawn('wolf')] }),
       interiorSector('Lair', { monsterSpawns: [spawn('necromancer')] }),
@@ -433,7 +433,7 @@ describe('the land checks', () => {
     ]);
   });
 
-  it("finds a kind a land shares with another sector, a boss's minions included", () => {
+  it("finds a kind a land shares with another sector, a boss's summons included", () => {
     const sectors = [
       outdoor('Bones', cell(-2, 0), { monsterSpawns: [spawn('skeleton-minion')] }),
       interiorSector('Lair', { monsterSpawns: [spawn('necromancer')] }),
@@ -441,7 +441,7 @@ describe('the land checks', () => {
     expect(sharedKindIssues({ Lair: { season: 'autumn', keeper: '' } }, sectors)).toEqual(['Lair shares skeleton-minion with Bones']);
   });
 
-  it('finds an ordinary kind further out that a kind nearer in matches, leaving bosses and their minions out and taking the ring of an interior from its door', () => {
+  it('finds an ordinary kind further out that a kind nearer in matches, leaving bosses and their summons out and taking the ring of an interior from its door', () => {
     const near = outdoor('Near', cell(-1, 0), { monsterSpawns: [spawn('skeleton-warrior')] });
     const far = outdoor('Far', cell(-2, 0), { monsterSpawns: [spawn('ghost')] });
     const autumn: Land = { season: 'autumn', keeper: '' };

@@ -74,14 +74,25 @@ describe('neighbors', () => {
   const others = (name: string): Sector[] => sectors.filter((sector) => sector.name !== name);
 
   it.each([
-    ['EdariaSquare', ['AutumnWood', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']],
+    ['EdariaSquare', ['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']],
     ['NorthMeadow', ['EdariaSquare', 'NorthWood']],
     ['NorthWood', ['NorthMeadow']],
     ['WestMeadow', ['EdariaSquare', 'Graveyard']],
-    ['Graveyard', ['WestMeadow']],
+    ['Graveyard', ['AutumnWood', 'WestMeadow']],
     ['SouthMeadow', ['EdariaSquare']],
-    ['AutumnWood', ['EdariaSquare']],
+    ['BlossomMeadow', ['BeeFields', 'BlossomWood', 'EdariaSquare', 'Hive']],
+    ['BeeFields', ['BlossomMeadow', 'BlossomWood', 'Hive', 'Orchards', 'ThawRivers']],
+    ['Hive', ['BeeFields', 'BlossomMeadow', 'Orchards', 'ThawRivers']],
+    ['BlossomWood', ['BeeFields', 'BlossomMeadow', 'Orchards']],
+    ['Orchards', ['BeeFields', 'BlossomWood', 'Hive', 'OvergrownRuin', 'ThawRivers', 'TrollVillage']],
+    ['ThawRivers', ['BeeFields', 'Hive', 'Orchards', 'OvergrownRuin', 'TrollVillage']],
+    ['TrollVillage', ['Jungle', 'Orchards', 'OvergrownRuin', 'ThawRivers', 'VersHeart']],
+    ['OvergrownRuin', ['Jungle', 'Orchards', 'ThawRivers', 'TrollVillage', 'VersHeart']],
+    ['Jungle', ['OvergrownRuin', 'TrollVillage', 'VersHeart']],
+    ['VersHeart', ['Jungle', 'OvergrownRuin', 'TrollVillage']],
+    ['AutumnWood', ['Graveyard']],
     ['EdariaShop', []],
+    ['PomariasPress', []],
   ] as const)('of %s are %j', (name, expected) => {
     const found = neighbors(fixture(name), others(name)).map((sector) => sector.name);
     expect(found.sort()).toEqual([...expected].sort());
@@ -91,7 +102,7 @@ describe('neighbors', () => {
     const meadow = fixture('NorthMeadow');
     const names = (document: Sector): string[] => neighbors(document, others('NorthMeadow')).map((sector) => sector.name);
     expect(names({ ...meadow, origin: { x: 40.96, z: 0 } })).toEqual(['EdariaSquare']);
-    expect(names({ ...meadow, origin: { x: 200, z: 0 } })).toEqual([]);
+    expect(names({ ...meadow, origin: { x: 400, z: 0 } })).toEqual([]);
     // Deep enough to reach into EdariaSquare, which it then overlaps instead of bordering.
     expect(names({ ...meadow, size: { width: 30.72, depth: 40 } })).toEqual(['NorthWood']);
   });
@@ -179,6 +190,19 @@ describe('issues', () => {
     document.placements.push({ id: 'odd-1', modelId: 'odd', x: 1, z: 1, yaw: 0, elevation: 0 });
     const records = documentIssues(document, others, registry).records.filter((issue) => issue.record === 'placement');
     expect(records.map((issue) => issue.id).sort()).toEqual([house.id, 'odd-1'].sort());
+  });
+
+  it('reports a ground past the floor materials one carries, its own and a neighbor its marks reach', () => {
+    const document = square();
+    const added = ['forest-floor', 'stone-arena', 'wood-warm', 'petal-meadow', 'meltwater', 'jungle-floor', 'honeycomb-wax', 'wet-bank'];
+    // Along the north edge, inside NorthMeadow's raster.
+    added.forEach((materialId, at) =>
+      document.ground.marks.push({ id: `extra-${at}`, materialId, opacity: 1, shape: { kind: 'stroke', radius: 0.5, points: [{ x: 8 + at * 3, z: 0.6 }] } }),
+    );
+    expect(issueMessages(documentIssues(document, others, registry))).toEqual([
+      expect.stringMatching(/^sector "EdariaSquare": its ground takes 1\d floor materials \(.*meltwater.*\), past the 8 one ground carries$/),
+      expect.stringMatching(/^sector "EdariaSquare": the ground of NorthMeadow takes \d+ floor materials/),
+    ]);
   });
 
   it('reports why the world would not load, and still the collision issues of the document', () => {

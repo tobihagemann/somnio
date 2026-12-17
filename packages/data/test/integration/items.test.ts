@@ -172,7 +172,7 @@ describe('item repository', () => {
     ['a value that is no whole number', sql`UPDATE items SET affixes = '[{"affixId": "damage", "value": 1.5}]'`],
     ['an item worn in a slot its base does not fit', sql`UPDATE items SET equipped_slot = 'offHand'`],
     ['a bracelet worn round the neck', sql`UPDATE items SET base_id = 'bracelet', equipped_slot = 'neck'`],
-    ['a set piece at a tier no set is made at', sql`UPDATE items SET base_id = 'cap', equipped_slot = 'head', rarity = 'epic', line = 'healer'`],
+    ['a set piece at a tier no set is made at', sql`UPDATE items SET base_id = 'cap', tier = 2, equipped_slot = 'head', rarity = 'epic', line = 'healer'`],
     ['a set piece of a base no set is made of', sql`UPDATE items SET tier = 3, rarity = 'epic', line = 'healer'`],
   ])('throws on %s it does not know', async (_label, corrupt) => {
     const character = await newCharacter({ coins: 0, equipped: { mainHand: commonInstance('cudgel') }, bag: [] });

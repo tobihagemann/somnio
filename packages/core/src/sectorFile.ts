@@ -26,7 +26,7 @@ import { rectContains } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
 import { heading } from './heading.ts';
 import { isBaseItemId, itemLabelKey, slotsFor } from './items.ts';
-import { MONSTER_KIND_IDS } from './monsterKinds.ts';
+import { MONSTER_KIND_IDS, isSummonedKindId } from './monsterKinds.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS, dialogLineFits, dialogLineInBudget, listenerRolesFor } from './npcDialog.ts';
 import type { DialogCondition, DialogStep, ListenerRole } from './npcDialog.ts';
 import { PEOPLES } from './people.ts';
@@ -39,7 +39,7 @@ import type { MonsterSpawn, PeopleGreeting, Sector, SectorNPC, SectorSpawn } fro
  * as plain JSON with recursively sorted keys, a 2-space indent, and a trailing newline. Defaults
  * are left out (`yaw` and `elevation` at 0, a mark's `opacity` at 1, a spawn's `eliteChance` at 0,
  * empty record arrays and marks, an NPC's empty `dialog`, `greetings`, and `outfit`, an unset `spawn`, `service`,
- * `greeting`, step `when`, or a monster spawn's `route` or `hours`), so an unedited open-and-save is
+ * `greeting`, step `when`, or a monster spawn's `route`, `hours`, or `respawnSeconds`), so an unedited open-and-save is
  * byte-stable.
  *
  * The sector name is never part of the JSON: it is the filename, supplied by the reader.
@@ -199,6 +199,9 @@ function encodeNPC({ dialog, ...npc }: SectorNPC): Record<string, unknown> {
   return dialog.length === 0 ? npc : { ...npc, dialog };
 }
 
+/** The kinds a spawn may keep: every kind but those only a boss brings into its fight (`SUMMONED_KINDS`). */
+export const SPAWNED_KIND_IDS = MONSTER_KIND_IDS.filter((id) => !isSummonedKindId(id));
+
 function decodeMonsterSpawn(container: Record<string, unknown>, path: string): MonsterSpawn {
   const maxAlive = requireInt32(container, 'maxAlive', path);
   if (maxAlive < 1 || maxAlive > SOMNIO_CONSTANTS.maxSpawnAlive) {
@@ -208,7 +211,7 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
   const depth = requirePositiveMeters(container, 'depth', path);
   return {
     id: requireId(container, 'id', path),
-    kind: requireStringEnum(container, 'kind', path, MONSTER_KIND_IDS),
+    kind: requireStringEnum(container, 'kind', path, SPAWNED_KIND_IDS),
     x: requireMeters(container, 'x', path),
     z: requireMeters(container, 'z', path),
     width,
@@ -217,7 +220,16 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
     eliteChance: isAbsent(container, 'eliteChance') ? 0 : requireUnitInterval(container, 'eliteChance', path),
     ...(isAbsent(container, 'route') ? {} : { route: decodeRoute(container, path, { x: 0, z: 0, width, depth }) }),
     ...(isAbsent(container, 'hours') ? {} : { hours: requireStringEnum(container, 'hours', path, SPAWN_HOURS) }),
+    ...(isAbsent(container, 'respawnSeconds') ? {} : { respawnSeconds: decodeRespawnSeconds(container, path) }),
   };
+}
+
+function decodeRespawnSeconds(container: Record<string, unknown>, path: string): number {
+  const seconds = requireInt32(container, 'respawnSeconds', path);
+  if (seconds < 1 || seconds > SOMNIO_CONSTANTS.maxSpawnRespawnSeconds) {
+    throw new WireDecodingError(`${path}.respawnSeconds`, `expected 1 to ${SOMNIO_CONSTANTS.maxSpawnRespawnSeconds}, got ${seconds}`);
+  }
+  return seconds;
 }
 
 /** A spawn's route: two points or more, each inside the area, relative to its corner. */

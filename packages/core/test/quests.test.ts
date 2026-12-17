@@ -14,6 +14,7 @@ import {
   markerFor,
   mayAccept,
   mayShare,
+  neededQuests,
   objectiveGoal,
   objectiveLines,
   unofferedBounties,
@@ -36,7 +37,12 @@ import {
 import type { QuestId, QuestLog, QuestObjective, QuestOrBountyId } from '../src/quests.ts';
 import { bountyIdOf } from '../src/bounties.ts';
 import type { Bounty } from '../src/bounties.ts';
-import { fixtureCarrierId, npcEntityId } from '../src/sector.ts';
+import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
+import { rectContains } from '../src/geometry.ts';
+import { bundledModelRegistry } from '../src/modelRegistry.ts';
+import { fixtureCarrierId, npcEntityId, sectorPointInSpace, sectorRect } from '../src/sector.ts';
+import { OUTDOOR_SPACE_ID } from '../src/world.ts';
+import { PEOPLES } from '../src/people.ts';
 import { NOBODY } from './support/questReader.ts';
 import { ranks } from './support/ranks.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
@@ -84,6 +90,103 @@ describe('the quest table', () => {
 
   it("keeps Libus's errand at the five objectives the stored errands were migrated to", () => {
     expect(quest('newcomer-errand').objectives.length).toBe(5);
+  });
+
+  /** Spring lies past the east gate, so each of its lands lies east of Edaria's square. */
+  it("sends the Healers' and the Mystics' trials into spring's lands alone, each place one a dreamer can stand at inside its land", () => {
+    const spring = ['BlossomMeadow', 'Hive', 'BeeFields', 'BlossomWood', 'ThawRivers', 'Orchards', 'TrollVillage', 'OvergrownRuin', 'VersHeart', 'Jungle'];
+    const outdoor = loadSectorFixtures().filter((sector) => sector.kind === 'outdoor');
+    const square = outdoor.find((sector) => sector.name === 'EdariaSquare')!;
+    const byName = new Map(outdoor.map((sector) => [sector.name, sector]));
+    for (const name of spring) expect(byName.get(name)!.origin!.x, name).toBeGreaterThanOrEqual(square.origin!.x + square.size.width);
+
+    expect(quest('healer-trial').objectives).toEqual([{ kind: 'reach', sector: 'BeeFields', labelKey: 'Walk to the Bee Fields and come back.' }]);
+    const places = quest('mystic-trial').objectives;
+    expect(places.map((objective) => (objective.kind === 'reach' ? objective.sector : undefined))).toEqual(['BlossomMeadow', 'BeeFields', 'BlossomWood']);
+    const space = { id: OUTDOOR_SPACE_ID, sectors: outdoor };
+    const collision = buildSpaceCollision(space, bundledModelRegistry());
+    for (const objective of places) {
+      if (objective.kind !== 'reach' || objective.place === undefined) throw new Error('the Mystic trial is no longer a round of places');
+      const land = byName.get(objective.sector)!;
+      const center = sectorPointInSpace(land, objective.place);
+      expect(
+        [spring.includes(land.name), objective.place.radius, rectContains(sectorRect(land), center), canStand(collision, center, npcBodies(space))],
+        land.name,
+      ).toEqual([true, 3, true, true]);
+    }
+  });
+
+  it("counts toward the Fighters' trial a nightmare of any kind driven off anywhere", () => {
+    expect(quest('fighter-trial').objectives).toEqual([{ kind: 'driveOff', count: 1, labelKey: 'Drive off a nightmare.' }]);
+  });
+
+  it("sends a dreamer who finished Libus's errand east of the gate to Verna, a hand-off that pays coins alone", () => {
+    expect(quest('east-of-the-gate')).toEqual({
+      labelKey: 'East of the Gate',
+      giver: 'npc:EdariaLibrary/libus',
+      turnIn: 'npc:BlossomMeadow/verna',
+      needs: { quest: 'newcomer-errand' },
+      objectives: [{ kind: 'visit', carrier: 'npc:BlossomMeadow/verna', labelKey: 'Find Verna in the Blossom Meadow.' }],
+      reward: { coins: 10 },
+    });
+  });
+
+  it("threads Libus's errand through spring to Ver, each quest given where the one before is turned in, or needing it", () => {
+    const thread: QuestId[] = [
+      'newcomer-errand',
+      'east-of-the-gate',
+      'the-first-green',
+      'a-word-to-the-orchards',
+      'the-swollen-comb',
+      'the-queen-in-the-comb',
+      'what-the-thaw-carries',
+      'the-strangled-town',
+      'into-the-bloom',
+      'soothing-ver',
+    ];
+    for (const [index, questId] of thread.entries()) {
+      if (index === 0) continue;
+      const before = thread[index - 1]!;
+      expect(quest(questId).giver === quest(before).turnIn || neededQuests(quest(questId).needs ?? {}).includes(before), questId).toBe(true);
+    }
+  });
+
+  /**
+   * A dreamer of the people, holding the role or none, takes on every quest they may, turns each in,
+   * and goes on until nothing more opens. A gate opens by study, not by quests, so none is taken.
+   */
+  function playedThrough(people: (typeof PEOPLES)[number], role: Lucidity['role']): QuestId[] {
+    const done: QuestId[] = [];
+    for (;;) {
+      const open = QUEST_IDS.filter((questId) => gatedTeaching(questId) === undefined && mayAccept(questId, { active: [], done }, { ...NOBODY, role, people }));
+      if (open.length === 0) return done;
+      done.push(...open);
+    }
+  }
+
+  it("plays through to Ver for a dreamer of every people, the Vigils' own quest for a Vigil alone, and leaves no quest unreachable", () => {
+    for (const people of PEOPLES) {
+      const played = playedThrough(people, undefined);
+      expect([played.includes('soothing-ver'), played.includes('half-remembered')], people).toEqual([true, people === 'vigils']);
+    }
+    const reached = new Set(PEOPLES.flatMap((people) => [undefined, ...ROLES].flatMap((role) => playedThrough(people, role))));
+    expect(QUEST_IDS.filter((questId) => gatedTeaching(questId) === undefined && !reached.has(questId))).toEqual([]);
+  });
+
+  it('offers Half-Remembered to a Vigil alone once A Word to the Orchards is turned in, needed by no other quest, each place one a dreamer can stand at inside its land', () => {
+    const sent: QuestLog = { active: [], done: ['a-word-to-the-orchards'] };
+    expect(PEOPLES.filter((people) => mayAccept('half-remembered', sent, { ...NOBODY, people }))).toEqual(['vigils']);
+    expect(mayAccept('half-remembered', NO_QUESTS, { ...NOBODY, people: 'vigils' })).toBe(false);
+    expect(QUEST_IDS.filter((questId) => neededQuests(quest(questId).needs ?? {}).includes('half-remembered'))).toEqual([]);
+    const outdoor = loadSectorFixtures().filter((sector) => sector.kind === 'outdoor');
+    const space = { id: OUTDOOR_SPACE_ID, sectors: outdoor };
+    const collision = buildSpaceCollision(space, bundledModelRegistry());
+    for (const objective of quest('half-remembered').objectives) {
+      if (objective.kind !== 'reach' || objective.place === undefined) throw new Error('Half-Remembered is no longer a round of places');
+      const land = outdoor.find((sector) => sector.name === objective.sector)!;
+      const center = sectorPointInSpace(land, objective.place);
+      expect([rectContains(sectorRect(land), center), canStand(collision, center, npcBodies(space))], land.name).toEqual([true, true]);
+    }
   });
 
   it('forbids striking under the Healer trial alone', () => {
@@ -325,6 +428,8 @@ describe('the marker over a carrier', () => {
   const pugnax = { id: quest('fighter-trial').giver };
   const memor = { id: quest('restless-graves').giver };
   const wordPassed = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'word-for-memor-fighter'] });
+  /** Verna's own quests turned in, so she offers nothing more. */
+  const vernasDone = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'the-first-green', 'a-word-to-the-orchards', 'hares-on-the-road'] });
 
   it('offers what the carrier gives a dreamer who may take it on', () => {
     expect(markerFor(pugnax, NO_QUESTS, NOBODY, [])).toBe('offer');
@@ -345,16 +450,35 @@ describe('the marker over a carrier', () => {
     expect(markerFor({ id: quest('healer-trial').turnIn }, holding(['fighter-trial', [0]]), NOBODY, [])).toBeUndefined();
   });
 
-  it("hands a master's word on to Memor, where it is turned in", () => {
+  it("hands a master's word on to Verna, where it is turned in", () => {
     const fighter = lucidity('fighter', { strike: 1 });
-    const chainDone = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'restless-graves', 'cracked-skulls', 'into-the-crypt'] });
-    expect(markerFor(memor, chainDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBe('inProgress');
-    expect(markerFor(memor, chainDone(NO_QUESTS), fighter, [])).toBeUndefined();
-    expect(markerFor(memor, chainDone(holding(['word-for-memor-fighter', [1]])), fighter, [])).toBe('turnIn');
+    const verna = { id: quest('word-for-memor-fighter').turnIn };
+    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBe('inProgress');
+    expect(markerFor(verna, vernasDone(NO_QUESTS), fighter, [])).toBeUndefined();
+    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [1]])), fighter, [])).toBe('turnIn');
+    expect(
+      markerFor(memor, { ...holding(['word-for-memor-fighter', [1]]), done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] }, fighter, []),
+    ).toBeUndefined();
     expect(markerFor(pugnax, NO_QUESTS, fighter, [])).toBe('offer');
     expect(markerFor(pugnax, holding(['word-for-memor-fighter', [0]]), fighter, [])).toBeUndefined();
     expect(markerFor(pugnax, wordPassed(NO_QUESTS), fighter, [])).toBeUndefined();
     expect(markerFor({ id: quest('healer-trial').giver }, NO_QUESTS, fighter, [])).toBeUndefined();
+  });
+
+  it("hands Libus's word on to Verna, where it is turned in", () => {
+    const libus = { id: quest('newcomer-errand').giver };
+    const verna = { id: quest('east-of-the-gate').turnIn };
+    const errandDone: QuestLog = vernasDone({ active: [], done: ['newcomer-errand'] });
+    expect(markerFor(libus, holding(['newcomer-errand', [1, 1, 1, 1, 0]]), NOBODY, [])).toBe('inProgress');
+    expect(markerFor(libus, errandDone, NOBODY, [])).toBe('offer');
+    expect(markerFor(verna, vernasDone(NO_QUESTS), NOBODY, [])).toBeUndefined();
+    const sent: QuestLog = vernasDone({ active: [{ questId: 'east-of-the-gate', progress: [0] }], done: ['newcomer-errand'] });
+    expect([markerFor(libus, sent, NOBODY, []), markerFor(verna, sent, NOBODY, [])]).toEqual([undefined, 'inProgress']);
+    // A visit is counted as the space counts one, at whichever carrier was asked.
+    const met = advancedQuests(sent, (objective, progress) => (objective.kind === 'visit' && objective.carrier === verna.id ? 1 : progress));
+    expect(met.active).toEqual([{ questId: 'east-of-the-gate', progress: [1] }]);
+    expect([markerFor(verna, met, NOBODY, []), turnInFor('east-of-the-gate', met, NOBODY)]).toEqual(['turnIn', { questId: 'east-of-the-gate', progress: [1] }]);
+    expect(markerFor(libus, vernasDone({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] }), NOBODY, [])).toBeUndefined();
   });
 
   it('shows nothing over a carrier that gives and takes nothing', () => {

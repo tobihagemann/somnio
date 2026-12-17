@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ABILITIES, bundledModelRegistry, distance, headingFromVector, isLegalMove, rasterizeWalkable, reaches, resolveDoor, sectorView } from '@somnio/core';
+import {
+  ABILITIES,
+  OUTDOOR_SPACE_ID,
+  bundledModelRegistry,
+  distance,
+  headingFromVector,
+  isLegalMove,
+  neighborSectors,
+  rasterizeWalkable,
+  reaches,
+  resolveDoor,
+  sectorView,
+} from '@somnio/core';
 import type { EffectId, Point } from '@somnio/core';
 import type { SectorView, SomnioMessage } from '@somnio/protocol';
 import {
@@ -481,8 +493,10 @@ describe('re-planning', () => {
 
 describe('a path through the committed square', () => {
   const registry = bundledModelRegistry();
-  const outdoor = loadSectorFixtures().filter((sector) => sector.kind === 'outdoor');
-  const square = outdoor.find((sector) => sector.name === 'EdariaSquare')!;
+  const outdoor = { id: OUTDOOR_SPACE_ID, sectors: loadSectorFixtures().filter((sector) => sector.kind === 'outdoor') };
+  const square = outdoor.sectors.find((sector) => sector.name === 'EdariaSquare')!;
+  /** What the server sends a player standing in the square: the square and the sectors touching it. */
+  const sent = [square, ...neighborSectors(outdoor, square.name)];
   const libraryDoor = resolveDoor(
     square,
     square.doors.find((door) => door.id === 'to-edarialibrary')!,
@@ -494,7 +508,7 @@ describe('a path through the committed square', () => {
     { name: 'round the townhall', from: { x: 31.5, z: 2 }, to: { x: 38, z: 9.5 } },
   ])('is walked $name with only moves the server accepts', ({ from, to }) => {
     const world = new ClientWorld('outdoors', registry);
-    for (const sector of outdoor) world.addSector(sectorView(sector));
+    for (const sector of sent) world.addSector(sectorView(sector));
     const rig = makeRig({ world, entities: [self({ position: from })] });
     rig.running = true;
     rig.predictor.walkTo(to);

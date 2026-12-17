@@ -25,7 +25,7 @@ export function isTier(value: number): value is Tier {
 }
 
 /** The tiers a role's set pieces are made at. */
-export const SET_TIERS = [3] as const satisfies readonly Tier[];
+export const SET_TIERS = [1, 3] as const satisfies readonly Tier[];
 export type SetTier = (typeof SET_TIERS)[number];
 
 export function isSetTier(tier: Tier): tier is SetTier {
@@ -137,7 +137,11 @@ export const BASE_ITEMS = {
   'skull-staff': { labelKey: 'Skull Staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
   cap: {
     tierLabelKeys: { 1: 'Courier Straw Hat', 2: "Forester's Feather Band", 3: 'Tarred Reed Brim', 4: "Trapper's Hide Band", 5: 'Oiled Storm Brim' },
-    lineLabelKeys: { fighter: { 3: 'Grave Iron Kettle Helm' }, healer: { 3: 'Linen Wimple' }, mystic: { 3: 'Marsh Witch Hat' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Watch Browguard', 3: 'Grave Iron Kettle Helm' },
+      healer: { 1: 'Willow Garland', 3: 'Linen Wimple' },
+      mystic: { 1: 'Reading Glasses', 3: 'Marsh Witch Hat' },
+    },
     slot: 'head',
     tier: 1,
     value: 25,
@@ -145,7 +149,11 @@ export const BASE_ITEMS = {
   },
   shoulders: {
     tierLabelKeys: { 1: 'Courier Shoulders', 2: 'Leaf Shoulder', 3: 'Ferry Guards', 4: 'Pelt Guards', 5: "Navigator's Epaulets" },
-    lineLabelKeys: { fighter: { 3: 'Crypt Pauldrons' }, healer: { 3: 'Vigil Shoulders' }, mystic: { 3: 'Marsh Shoulders' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Watch Battlements', 3: 'Crypt Pauldrons' },
+      healer: { 1: 'Petal Shoulders', 3: 'Chapel Shoulders' },
+      mystic: { 1: 'Bud Shoulders', 3: 'Marsh Shoulders' },
+    },
     slot: 'shoulders',
     tier: 1,
     value: 40,
@@ -153,7 +161,11 @@ export const BASE_ITEMS = {
   },
   tunic: {
     tierLabelKeys: { 1: 'Courier Tunic', 2: 'Trail Cape', 3: "Ferryman's Raincoat", 4: "Trapper's Baldric", 5: 'Shore Coat' },
-    lineLabelKeys: { fighter: { 3: 'Burial Hauberk' }, healer: { 3: 'Vigil Stole' }, mystic: { 3: 'Marsh Veil' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Watch Jerkin', 3: 'Burial Hauberk' },
+      healer: { 1: "Herbalist's Blouse", 3: 'Chapel Stole' },
+      mystic: { 1: "Seer's Half Mantle", 3: 'Marsh Veil' },
+    },
     slot: 'chest',
     tier: 1,
     value: 50,
@@ -161,7 +173,11 @@ export const BASE_ITEMS = {
   },
   gloves: {
     tierLabelKeys: { 1: 'Dispatch Gloves', 2: 'Bark-Grip Gloves', 3: 'Reedwork Gloves', 4: 'Hide Mitts', 5: "Sailmaker's Gloves" },
-    lineLabelKeys: { fighter: { 3: 'Crypt Gauntlets' }, healer: { 3: 'Votive Gloves' }, mystic: { 3: 'Candle Gloves' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Watch Gauntlets', 3: 'Crypt Gauntlets' },
+      healer: { 1: 'Gathering Gloves', 3: 'Votive Gloves' },
+      mystic: { 1: 'Scribe Gloves', 3: 'Candle Gloves' },
+    },
     slot: 'hands',
     tier: 1,
     value: 25,
@@ -169,7 +185,11 @@ export const BASE_ITEMS = {
   },
   trousers: {
     tierLabelKeys: { 1: 'Field Pants', 2: 'Brush Pants', 3: 'Wader Pants', 4: 'Trail Leathers', 5: 'Storm Pants' },
-    lineLabelKeys: { fighter: { 3: 'Crypt Chausses' }, healer: { 3: 'Vigil Pants' }, mystic: { 3: 'Marsh Pants' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Patrol Pants', 3: 'Crypt Chausses' },
+      healer: { 1: 'Garden Pants', 3: 'Chapel Pants' },
+      mystic: { 1: "Reader's Pants", 3: 'Marsh Pants' },
+    },
     slot: 'legs',
     tier: 1,
     value: 40,
@@ -177,7 +197,11 @@ export const BASE_ITEMS = {
   },
   boots: {
     tierLabelKeys: { 1: 'Trail Boots', 2: 'Leaf Gaiters', 3: 'Fen Boots', 4: 'Climbing Boots', 5: 'Deck Boots' },
-    lineLabelKeys: { fighter: { 3: 'Crypt Sabatons' }, healer: { 3: 'Chapel Boots' }, mystic: { 3: 'Marsh Boots' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Patrol Boots', 3: 'Crypt Sabatons' },
+      healer: { 1: 'Garden Boots', 3: 'Chapel Boots' },
+      mystic: { 1: "Reader's Slippers", 3: 'Marsh Boots' },
+    },
     slot: 'feet',
     tier: 1,
     value: 25,
@@ -185,7 +209,11 @@ export const BASE_ITEMS = {
   },
   amulet: {
     tierLabelKeys: { 1: 'Wheat-Ear Pendant', 2: 'Beech Leaf', 3: 'Lantern Cage', 4: 'Bear Claw', 5: 'Compass Rose' },
-    lineLabelKeys: { fighter: { 3: 'Portcullis' }, healer: { 3: 'Votive Candle' }, mystic: { 3: 'Marsh Eye' } },
+    lineLabelKeys: {
+      fighter: { 1: 'Tower Pendant', 3: 'Portcullis' },
+      healer: { 1: 'Daisy', 3: 'Votive Candle' },
+      mystic: { 1: 'Bud Pendant', 3: 'Marsh Eye' },
+    },
     slot: 'neck',
     tier: 1,
     value: 70,
@@ -193,7 +221,7 @@ export const BASE_ITEMS = {
   },
   bracelet: {
     tierLabelKeys: { 1: 'Dispatch Wristband', 2: 'Maple Twig', 3: 'Reed Knot', 4: 'Antler Tine', 5: 'Sounding Weight' },
-    lineLabelKeys: { fighter: { 3: 'Crypt Grille' }, healer: { 3: 'Wax Taper' }, mystic: { 3: 'Reed Eye' } },
+    lineLabelKeys: { fighter: { 1: 'Gate Rivet', 3: 'Crypt Grille' }, healer: { 1: 'Chamomile', 3: 'Wax Taper' }, mystic: { 1: 'Fern Spiral', 3: 'Reed Eye' } },
     slot: 'bracelet',
     tier: 1,
     value: 50,

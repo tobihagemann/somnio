@@ -33,6 +33,8 @@ const MAX_TILT = 1;
 export const FLAT_TILT = 1.5;
 /** How fast a touched tuft leans to its target and a released one comes back, per second. */
 const PRESS_RATE = 14;
+/** How long a tuft a contact starts touching takes to lean all but 5% of the way to its target. */
+export const PRESS_SETTLE_SECONDS = Math.log(20) / PRESS_RATE;
 const RELEASE_RATE = 2.2;
 /** How fast a drop landing on grass presses it, per second: at once, as an impact does. */
 export const IMPACT_PRESS_RATE = 80;
@@ -49,9 +51,12 @@ export class GrassSpring {
   private recovering = new Map<GrassBatch, Set<number>>();
   /** Batches no longer drawn, which no contact moves. Their tufts stay in their buckets until `remove`. */
   private readonly retired = new Set<GrassBatch>();
+  /** The greatest half-width of any tuft added, how far past a contact's radius it can reach a root. */
+  private widest = 0;
 
   add(batch: GrassBatch): void {
     for (let index = 0; index < batch.halfWidths.length; index += 1) {
+      this.widest = Math.max(this.widest, batch.halfWidths[index]!);
       const key = bucketKey(batch.roots[index * 2]!, batch.roots[index * 2 + 1]!);
       let bucket = this.buckets.get(key);
       if (bucket === undefined) {
@@ -99,46 +104,58 @@ export class GrassSpring {
   step(contacts: readonly GrassContact[], dt: number): Set<GrassBatch> {
     const release = 1 - Math.exp(-RELEASE_RATE * dt);
     const visit = new Map([...this.recovering].map(([batch, indices]) => [batch, new Set(indices)]));
-    for (const contact of contacts) {
-      const reach = contact.radius + 0.5;
+    // Each contact is listed in every bucket a tuft it could reach is rooted in, so a tuft weighs only the
+    // contacts near it rather than every contact in the scene, which grows with the bodies held squared.
+    const near = new Map<string, number[]>();
+    contacts.forEach((contact, contactIndex) => {
+      const visits = contact.radius + VISIT_MARGIN;
+      const reach = contact.radius + Math.max(VISIT_MARGIN, this.widest);
       const end = contact.end ?? contact;
-      for (
-        let bx = Math.floor((Math.min(contact.x, end.x) - reach) / BUCKET_METERS);
-        bx <= Math.floor((Math.max(contact.x, end.x) + reach) / BUCKET_METERS);
-        bx += 1
-      ) {
-        for (
-          let bz = Math.floor((Math.min(contact.z, end.z) - reach) / BUCKET_METERS);
-          bz <= Math.floor((Math.max(contact.z, end.z) + reach) / BUCKET_METERS);
-          bz += 1
-        ) {
-          for (const [batch, index] of this.buckets.get(`${bx},${bz}`) ?? []) if (!this.retired.has(batch)) tuftsOf(visit, batch).add(index);
+      const [west, east] = [Math.min(contact.x, end.x), Math.max(contact.x, end.x)];
+      const [north, south] = [Math.min(contact.z, end.z), Math.max(contact.z, end.z)];
+      for (let bx = Math.floor((west - reach) / BUCKET_METERS); bx <= Math.floor((east + reach) / BUCKET_METERS); bx += 1) {
+        const visitsColumn = bx >= Math.floor((west - visits) / BUCKET_METERS) && bx <= Math.floor((east + visits) / BUCKET_METERS);
+        for (let bz = Math.floor((north - reach) / BUCKET_METERS); bz <= Math.floor((south + reach) / BUCKET_METERS); bz += 1) {
+          const key = `${bx},${bz}`;
+          let listed = near.get(key);
+          if (listed === undefined) {
+            listed = [];
+            near.set(key, listed);
+          }
+          listed.push(contactIndex);
+          if (!visitsColumn || bz < Math.floor((north - visits) / BUCKET_METERS) || bz > Math.floor((south + visits) / BUCKET_METERS)) continue;
+          for (const [batch, index] of this.buckets.get(key) ?? []) if (!this.retired.has(batch)) tuftsOf(visit, batch).add(index);
         }
       }
-    }
+    });
     const changed = new Set<GrassBatch>();
     const recovering = new Map<GrassBatch, Set<number>>();
     for (const [batch, indices] of visit) {
       const tilts = batch.tilts;
       for (const index of indices) {
-        const target = targetTilt(batch, index, contacts);
+        const target = targetTilt(batch, index, contacts, near.get(bucketKey(batch.roots[index * 2]!, batch.roots[index * 2 + 1]!)) ?? NONE_NEAR);
         const x = tilts[index * 2]!;
         const z = tilts[index * 2 + 1]!;
         const rate = Math.hypot(target.x, target.z) > Math.hypot(x, z) ? 1 - Math.exp(-target.pressRate * dt) : release;
         tilts[index * 2] = x + (target.x - x) * rate;
         tilts[index * 2 + 1] = z + (target.z - z) * rate;
-        changed.add(batch);
         if (Math.hypot(tilts[index * 2]!, tilts[index * 2 + 1]!) > SETTLED || target.x !== 0 || target.z !== 0) tuftsOf(recovering, batch).add(index);
         else {
           tilts[index * 2] = 0;
           tilts[index * 2 + 1] = 0;
         }
+        // Only a tuft whose tilt moved sends its batch to the GPU again.
+        if (tilts[index * 2] !== x || tilts[index * 2 + 1] !== z) changed.add(batch);
       }
     }
     this.recovering = recovering;
     return changed;
   }
 }
+
+/** How far past a contact's radius the tufts it visits are rooted, besides those still coming back. */
+const VISIT_MARGIN = 0.5;
+const NONE_NEAR: readonly number[] = [];
 
 function tuftsOf(tufts: Map<GrassBatch, Set<number>>, batch: GrassBatch): Set<number> {
   let indices = tufts.get(batch);
@@ -152,15 +169,18 @@ function tuftsOf(tufts: Map<GrassBatch, Set<number>>, batch: GrassBatch): Set<nu
 /**
  * Where a tuft is pushed: away from the nearest point of every contact over it, deeper in pushing
  * further, at most the greatest `lean` among them, and how fast: the fastest `pressRate` among them.
+ * Only the contacts at `near`, in ascending order, can reach it, so the sum adds them in the order
+ * of `contacts`.
  */
-function targetTilt(batch: GrassBatch, index: number, contacts: readonly GrassContact[]): { x: number; z: number; pressRate: number } {
+function targetTilt(batch: GrassBatch, index: number, contacts: readonly GrassContact[], near: readonly number[]): { x: number; z: number; pressRate: number } {
   const rootX = batch.roots[index * 2]!;
   const rootZ = batch.roots[index * 2 + 1]!;
   let x = 0;
   let z = 0;
   let most = 0;
   let pressRate = PRESS_RATE;
-  for (const contact of contacts) {
+  for (const contactIndex of near) {
+    const contact = contacts[contactIndex]!;
     const nearest = nearestOn(contact, rootX, rootZ);
     const dx = rootX - nearest.x;
     const dz = rootZ - nearest.z;

@@ -16,8 +16,8 @@ import type { ModelRegistry, Point, Rect, Transform } from '@somnio/core';
 import type { SectorView } from '@somnio/protocol';
 import { sampleGroundField } from './groundField';
 import type { GroundField } from './groundField';
-import { GROUND_MATERIAL_IDS } from './groundMaterials';
-import type { GroundMaterialId } from './groundMaterials';
+import { GROUND_MATERIAL_IDS, GROUND_USES } from './groundMaterials';
+import type { GroundGrowth } from './groundMaterials';
 
 /**
  * What grows on a sector's ground and never blocks: grass tufts, flower clusters, and pebbles,
@@ -79,12 +79,15 @@ export function scatterSector(inputs: ScatterInputs): Scatter {
   const { sector, field } = inputs;
   const rect = sectorRect(sector);
   const seed = hashString(sector.name);
-  const channel = (id: GroundMaterialId): number => GROUND_MATERIAL_IDS.indexOf(id);
-  const grass = channel('grass-meadow');
-  const forest = channel('forest-floor');
-  const litter = channel('leaf-litter');
-  const dirt = channel('dirt-path');
-  const hard = (['cobble-town', 'stone-arena', 'wood-warm'] as const).map(channel);
+  // The weights' indices of the floors of a growth, as `sampleGroundField` answers them.
+  const growing = (growth: GroundGrowth): number[] => GROUND_MATERIAL_IDS.flatMap((id, index) => (GROUND_USES[id].growth === growth ? [index] : []));
+  const sum = (weights: readonly number[], ids: readonly number[]): number => ids.reduce((total, id) => total + weights[id]!, 0);
+  const grass = growing('grass');
+  const forest = growing('forest');
+  const litter = growing('litter');
+  const path = growing('path');
+  const paved = growing('paved');
+  const sodden = growing('sodden');
   // The footprint is centered on the transform, so half its diagonal reaches every corner at any yaw.
   const obstaclesNear = bucketIndex(blockingObstacles(inputs), rect, (obstacle) => Math.hypot(obstacle.rect.width, obstacle.rect.depth) / 2);
   const doors = [sector, ...inputs.neighbors].flatMap((each) =>
@@ -121,22 +124,21 @@ export function scatterSector(inputs: ScatterInputs): Scatter {
       const roll = (n: number): number => hash2(i, j, seed + n * 7919);
       const point = { x: rect.x + (i + roll(0)) * CELL_METERS, z: rect.z + (j + roll(1)) * CELL_METERS };
       const weights = sampleGroundField(field, point.x, point.z);
-      const paved = weights[dirt]! + hard.reduce((sum, index) => sum + weights[index]!, 0);
-      // Nothing grows on a road or a plaza, only toward its feathered edge.
-      if (Math.max(weights[dirt]!, ...hard.map((index) => weights[index]!)) > 0.5 || !clear(point)) continue;
-      const open = Math.max(0, 1 - paved) ** 3;
+      // Nothing grows on a path or a paved floor, only toward its feathered edge, and nothing on a sodden floor, nor on its fringe.
+      if (Math.max(...[...path, ...paved].map((id) => weights[id]!)) > 0.5 || sum(weights, sodden) > 0.12 || !clear(point)) continue;
+      const open = Math.max(0, 1 - (sum(weights, path) + sum(weights, paved))) ** 3;
       const clump = 0.35 + 1.3 * fbm(point.x * 0.35, point.z * 0.35, seed + 1);
       const yaw = roll(3) * 360;
       // Leaf litter grows no grass: the tufts are green, and its floor carries the autumn color.
-      if (roll(2) < SCATTER_DENSITY * 0.5 * (weights[grass]! + 0.75 * weights[forest]!) * open * clump) {
+      if (roll(2) < SCATTER_DENSITY * 0.5 * (sum(weights, grass) + 0.75 * sum(weights, forest)) * open * clump) {
         scatter.tufts.push({ modelId: GRASS_MODEL_IDS[Math.floor(roll(4) * GRASS_MODEL_IDS.length)]!, ...point, yaw });
       }
-      const onPathEdge = weights[dirt]! > 0.12;
-      const underTrees = weights[forest]! + weights[litter]! > 0.6;
+      const onPathEdge = sum(weights, path) > 0.12;
+      const underTrees = sum(weights, forest) + sum(weights, litter) > 0.6;
       if ((onPathEdge && roll(5) < SCATTER_DENSITY * 0.22) || (underTrees && roll(5) < SCATTER_DENSITY * 0.03)) {
         scatter.pebbles.push({ modelId: PEBBLE_MODEL_ID, ...point, yaw });
       }
-      if (weights[grass]! > 0.75 && open > 0.8 && roll(6) < SCATTER_DENSITY * 0.035 * clump) {
+      if (sum(weights, grass) > 0.75 && open > 0.8 && roll(6) < SCATTER_DENSITY * 0.035 * clump) {
         const color = FLOWER_COLORS[Math.floor(roll(7) * FLOWER_COLORS.length)]!;
         const heads = 3 + Math.floor(roll(8) * 3);
         for (let head = 0; head < heads; head += 1) {

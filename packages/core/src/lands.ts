@@ -28,7 +28,20 @@ export interface Land {
 }
 
 /** The lands built for the year, by sector name. A sector outside it is no land of a season yet. */
-export const LAND_TABLE = {} as const satisfies Record<string, Land>;
+export const LAND_TABLE = {
+  BlossomMeadow: { season: 'spring', keeper: 'npc:BlossomMeadow/verna' },
+  BeeFields: { season: 'spring', keeper: 'npc:BeeFields/mellita' },
+  BlossomWood: { season: 'spring', keeper: 'npc:BlossomWood/lupinus' },
+  Hive: { season: 'spring', keeper: 'npc:Hive/lentus' },
+  HiveCombs: { season: 'spring', keeper: 'npc:Hive/lentus' },
+  QueensCell: { season: 'spring', keeper: 'npc:Hive/lentus' },
+  Orchards: { season: 'spring', keeper: 'npc:Orchards/pomaria' },
+  ThawRivers: { season: 'spring', keeper: 'npc:ThawRivers/rivus' },
+  TrollVillage: { season: 'spring', keeper: 'npc:TrollVillage/lucilla' },
+  OvergrownRuin: { season: 'spring', keeper: 'npc:OvergrownRuin/vetus' },
+  Jungle: { season: 'spring', keeper: 'npc:Jungle/semita' },
+  VersHeart: { season: 'spring', keeper: 'npc:VersHeart/custos' },
+} as const satisfies Record<string, Land>;
 
 /** The grid cells a season or a turn holds, each one outdoor land. */
 export interface SeasonCells {
@@ -36,7 +49,23 @@ export interface SeasonCells {
   cells: readonly Point[];
 }
 
-export const SEASON_CELLS: readonly SeasonCells[] = [];
+export const SEASON_CELLS: readonly SeasonCells[] = [
+  {
+    season: 'spring',
+    cells: [
+      { x: 1, z: 0 },
+      { x: 2, z: -1 },
+      { x: 2, z: 0 },
+      { x: 2, z: 1 },
+      { x: 3, z: -1 },
+      { x: 3, z: 0 },
+      { x: 4, z: -1 },
+      { x: 4, z: 0 },
+      { x: 5, z: -1 },
+      { x: 5, z: 0 },
+    ],
+  },
+];
 
 /** The side of a cell of the grid the outdoor lands lie on, with Edaria's square at cell (0, 0). */
 export const LAND_CELL_METERS = 40.96;

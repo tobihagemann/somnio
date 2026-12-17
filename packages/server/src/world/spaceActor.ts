@@ -13,6 +13,7 @@ import type {
   EquipSlot,
   Gait,
   ItemPiece,
+  LeaveMessage,
   Locale,
   LootContentsMessage,
   LucidityMessage,
@@ -36,6 +37,7 @@ import {
   EDGE_TOLERANCE,
   ELITE_TRAIT_IDS,
   EMOTE_POSES,
+  FIRST_CAST,
   FOLLOW_COOLDOWN_SECONDS,
   GLOBAL_COOLDOWN_SECONDS,
   MAX_SHARED_DROPS,
@@ -56,6 +58,7 @@ import {
   ability,
   abilityAllowed,
   advancedQuests,
+  byDreamers,
   abilityChannelSeconds,
   abilityCooldownSeconds,
   abilityRank,
@@ -111,6 +114,7 @@ import {
   isClear,
   isLegalMove,
   isQuestId,
+  isSummonedKindId,
   isTeachingId,
   localizedDialogLine,
   masterRole,
@@ -122,6 +126,7 @@ import {
   mendReaches,
   monsterKind,
   nightmareHealth,
+  spawnRespawnSeconds,
   moveItem,
   moveRefusal,
   neighborSectors,
@@ -149,6 +154,7 @@ import {
   reachedAt,
   reachedFrom,
   reaches,
+  rectCenter,
   rectContains,
   resolveDoor,
   rollDrops,
@@ -215,11 +221,16 @@ import type {
   AbilityDeed,
   AbilityId,
   Body,
+  BossBeat,
+  BossBuds,
+  BossCall,
+  BossMove,
   BossMoves,
   Bounty,
   BountyLand,
   Character,
   DialogStep,
+  DueBossMoves,
   EffectId,
   EliteTraitId,
   EngageAction,
@@ -244,6 +255,7 @@ import type {
   QuestTerms,
   Rect,
   Rope,
+  RotationBossMoves,
   SeatEntry,
   Sector,
   SectorNPC,
@@ -442,14 +454,16 @@ interface MonsterRuntime {
   healthMax: number;
   condition: Condition;
   strikeReadyAt: number;
-  /** The spawn keeping it alive, a slot of which its fall, or its leaving walled off, frees; none for a minion a boss called up. */
+  /** The spawn keeping it alive, a slot of which its fall, or its leaving walled off, frees; none for a summon a boss brought into its fight. */
   timer: MonsterSpawnTimer | undefined;
   /** The boss that called it up, whose fight it lasts no longer than. */
   summoner: MonsterRuntime | undefined;
+  /** Set on a summon that flies to feed its boss: the call it came at. */
+  call: SummonCall | undefined;
   /** Set on a boss: its moves and how they stand. */
   boss: Boss | undefined;
   /**
-   * Its spawn's area in the space, its summoner's for a minion: where it spawns, wanders, and goes
+   * Its spawn's area in the space, its summoner's for a summon: where it spawns, wanders, and goes
    * back to. A confined nightmare (`confined`) chases only dreamers standing inside, and never leaves it.
    */
   area: Rect;
@@ -489,7 +503,7 @@ interface MonsterRuntime {
   threat: Map<string, number>;
   /**
    * Every dreamer who fought it in this fight, by their entity id: each its table has held, each who
-   * helped one it fought, and for a boss each who fought one of its minions. It keeps them whatever
+   * helped one it fought, and for a boss each who fought one of its summons. It keeps them whatever
    * drops them from the table. A fight's beginning starts it afresh from the table, and giving up
    * forgets them all.
    */
@@ -517,8 +531,9 @@ type MonsterPhase =
   | { at: 'return'; evading: boolean };
 
 /**
- * A boss's moves, and how they stand: the move under way, when it may next cast each move and call
- * up minions, and when it gives its fight up.
+ * A boss's moves, and how they stand: the telegraphs under way, when a boss on the `due` schedule may
+ * next cast each move and call its summons up, how a rotation boss's fight stands, and when it gives
+ * its fight up.
  */
 interface Boss {
   moves: BossMoves;
@@ -527,19 +542,61 @@ interface Boss {
    * while it has someone to chase, and none outside a fight, so it gives up once per fight.
    */
   givesUpAt: number | undefined;
-  /** The move telegraphed, by its telegraph's id: laid where the boss stood and the way it faced as it began, striking at `endsAt`. */
-  cast: BossCast | undefined;
-  /** When it may next cast each of its moves, in their order; armed afresh with `callReadyAt` as each fight begins. */
+  /** Every telegraph under way, each laid where the boss stood, or where a bud landed, as it was cast. */
+  casts: BossCast[];
+  /** When a boss on the `due` schedule may next cast each of its moves, in their order; armed afresh with `callReadyAt` as each fight begins. */
   readyAt: number[];
   callReadyAt: number;
+  /** How a rotation boss's fight stands, armed afresh as each fight begins. */
+  rotation: RotationFight | undefined;
 }
 
-/** A boss's move under way: its telegraph's id and kind, the move's place among the boss's moves, where it was cast, and when it strikes. */
+/**
+ * A boss's telegraph under way: its id and kind, where it was cast, when it strikes, and its whole
+ * warning. A move strikes for `harmShare` of its kind's harm. `caughtAtCast` says whether a dreamer
+ * stood in its area as it was cast. `from` says what laid it: a `due` boss's move, by its place among
+ * the moves, a rotation boss's beat, or a bud of a flight.
+ */
 interface BossCast extends TelegraphCast {
   id: string;
   kind: TelegraphKind;
-  move: number;
   endsAt: number;
+  totalSeconds: number;
+  harmShare: number;
+  caughtAtCast: boolean;
+  from: { act: 'due'; index: number; move: BossMove } | { act: 'beat' } | { act: 'bud'; flight: BudFlight };
+}
+
+/** The buds one fling laid, by the boss's `buds`: how many it laid, and how many of them opened. */
+interface BudFlight {
+  moves: BossBuds;
+  buds: number;
+  opened: number;
+}
+
+/**
+ * A rotation boss's fight: the dreamers in its chamber as it began, when the next cycle starts, the
+ * beats due and not yet done, the phases entered, the moves cast once already, until when a call or
+ * a fling holds it, a call's release still to come, and whether its first call is still to come.
+ */
+interface RotationFight {
+  dreamers: number;
+  nextCycleAt: number;
+  pending: { at: number; beat: BossBeat }[];
+  phases: number;
+  cast: Set<TelegraphKind>;
+  stillUntil: number;
+  release: { at: number; count: number; call: BossCall } | undefined;
+  firstCall: boolean;
+}
+
+/** One call's summons, by the boss's `call`: how many came, how many fed the boss or were driven off, and who drove them off. */
+interface SummonCall {
+  moves: BossCall;
+  summons: number;
+  fed: number;
+  ended: number;
+  breakers: Set<string>;
 }
 
 /**
@@ -738,6 +795,14 @@ const PLACEMENT_ATTEMPTS = 64;
 const FIRST_FILL_SECONDS = 60;
 /** The nearest a minion is called up to its boss, center to center. */
 const MINION_NEAREST_METERS = 1;
+
+/** The `gorged` stacks a rotation boss's call lays, one more for each summon that feeds it. */
+const GORGED_STACKS: readonly EffectId[] = ['gorged-1', 'gorged-2', 'gorged-3', 'gorged-4'];
+
+/** The turns off its bearing a bud may land at, nearest first, where nothing on the bearing is. */
+const BUD_TURNS = [0, 10, -10, 20, -20, 30, -30, 45, -45, 60, -60];
+/** How much shorter each try of a bud's landing falls, from as far as it was thrown to its nearest reach. */
+const BUD_STEP_METERS = 0.25;
 /**
  * How far out from a home with a body on it a returning nightmare looks for another (`rehome`), in
  * rings `REHOME_RING_METERS` apart of `REHOME_RING_POINTS` points each.
@@ -960,7 +1025,17 @@ function rooted(monster: MonsterRuntime): boolean {
   return monster.effects.some((held) => effect(held.effectId).movement === 'rooted');
 }
 
-/** Whether the nightmare keeps to its area: a boss and its minions chase only inside their chamber, and never leave it. */
+/** Whether the nightmare holds where it rests and never chases: a rotation boss. */
+function stationary(monster: MonsterRuntime): boolean {
+  return holdsWhereItRests(monster.boss?.moves);
+}
+
+/** Whether a boss of these moves holds where it rests: one on a rotation. */
+function holdsWhereItRests(moves: BossMoves | undefined): boolean {
+  return moves?.schedule === 'rotation';
+}
+
+/** Whether the nightmare keeps to its area: a boss and its summons chase only inside their chamber, and never leave it. */
 function confined(monster: MonsterRuntime): boolean {
   return monster.boss !== undefined || monster.summoner !== undefined;
 }
@@ -1041,7 +1116,7 @@ function addThreat(monster: MonsterRuntime, dreamer: PlayerSlot, amount: number)
   joinFight(monster, id);
 }
 
-/** Counts the dreamer among those who fought the nightmare, and a minion's fighters among those who fought its boss. */
+/** Counts the dreamer among those who fought the nightmare, and a summon's fighters among those who fought its boss. */
 function joinFight(monster: MonsterRuntime, dreamerId: string): void {
   monster.fought.add(dreamerId);
   monster.summoner?.fought.add(dreamerId);
@@ -1143,7 +1218,7 @@ export class SpaceActor {
       this.interest.set(sector.name, new Set([sector.name, ...neighborSectors(this.space, sector.name).map((neighbor) => neighbor.name)]));
       this.outdoorDoorIds.set(sector.name, outdoorDoorIds(sector, world.spaces.get(OUTDOOR_SPACE_ID)?.sectors ?? []));
       for (const definition of sector.monsterSpawns) {
-        const firstFill = Math.min(monsterKind(definition.kind).respawnSeconds, FIRST_FILL_SECONDS);
+        const firstFill = Math.min(spawnRespawnSeconds(definition), FIRST_FILL_SECONDS);
         this.spawnTimers.push({ sector, definition, alive: 0, spawnAt: this.now() + firstFill * 1000 });
       }
       for (const npc of sector.npcs) {
@@ -1266,7 +1341,10 @@ export class SpaceActor {
     if (slot.effects.length > 0) messages.push({ tag: 'effects', payload: this.effectsMessage(slot) });
     if (sensesFallen(slot)) messages.push(this.sensedMessage(slot));
     for (const other of this.entities()) {
-      if (interest.has(other.sector)) messages.push({ tag: 'entity', payload: other.entity });
+      if (!interest.has(other.sector)) continue;
+      messages.push({ tag: 'entity', payload: other.entity });
+      const effects = this.effectsReplay(other.entity.id);
+      if (effects !== undefined) messages.push(effects);
     }
     for (const other of this.players.values()) {
       if (other.raise !== undefined && interest.has(other.sector)) messages.push(this.raisingMessage(other, 'holding', other.raise.holders));
@@ -1275,7 +1353,8 @@ export class SpaceActor {
       if (interest.has(held.sector) || interest.has(holder.sector)) messages.push(heldMessage(held));
     }
     for (const monster of this.monsters.values()) {
-      if (monster.boss?.cast !== undefined && interest.has(monster.sector)) messages.push(this.telegraphMessage(monster, monster.boss.cast));
+      if (!interest.has(monster.sector)) continue;
+      for (const cast of monster.boss?.casts ?? []) messages.push(this.telegraphMessage(monster, cast));
     }
     for (const loot of this.loot.values()) {
       if (this.seesLoot(slot, loot)) messages.push(lootMessage(loot));
@@ -1285,6 +1364,8 @@ export class SpaceActor {
 
     this.players.set(character.id, slot);
     this.broadcast({ tag: 'entity', payload: this.playerEntity(slot) }, slot.sector, character.id);
+    const held = this.effectsReplay(character.id);
+    if (held !== undefined) this.broadcast(held, slot.sector, character.id);
     if (isFallen(slot)) this.fallenChanged(slot);
   }
 
@@ -1571,6 +1652,8 @@ export class SpaceActor {
     for (const other of this.entities(slot.character.id)) {
       if (current.has(other.sector) && !previous.has(other.sector)) {
         slot.outbox.sendEncoded({ tag: 'entity', payload: other.entity }, this.logger);
+        const effects = this.effectsReplay(other.entity.id);
+        if (effects !== undefined) slot.outbox.sendEncoded(effects, this.logger);
       } else if (previous.has(other.sector) && !current.has(other.sector)) {
         slot.outbox.sendEncoded({ tag: 'leave', payload: { entityId: other.entity.id, leftGame: false } }, this.logger);
       }
@@ -1584,9 +1667,8 @@ export class SpaceActor {
       if (ends.some((name) => current.has(name)) && !ends.some((name) => previous.has(name))) slot.outbox.sendEncoded(heldMessage(held), this.logger);
     }
     for (const monster of this.monsters.values()) {
-      const cast = monster.boss?.cast;
-      if (cast !== undefined && current.has(monster.sector) && !previous.has(monster.sector))
-        slot.outbox.sendEncoded(this.telegraphMessage(monster, cast), this.logger);
+      if (!current.has(monster.sector) || previous.has(monster.sector)) continue;
+      for (const cast of monster.boss?.casts ?? []) slot.outbox.sendEncoded(this.telegraphMessage(monster, cast), this.logger);
     }
     for (const loot of this.loot.values()) {
       if (loot.ownerId !== undefined) continue;
@@ -1599,17 +1681,20 @@ export class SpaceActor {
 
   /**
    * Tells every player whose view of the entity changed with its sector, including players standing
-   * still. One who now sees either end of a hold the entity is an end of, and saw neither before, is
-   * told of the hold after the entity.
+   * still. One who comes to see it is told the effects it holds after the entity, and one who now
+   * sees either end of a hold the entity is an end of, and saw neither before, of the hold.
    */
   private entityChangedSector(entity: EntityMessage, from: string, to: string): void {
     const hold = this.holdWith(entity.id);
+    const effects = this.effectsReplay(entity.id);
     for (const [id, viewer] of this.players) {
       if (id === entity.id) continue;
       const before = this.sees(viewer, from);
       const after = this.sees(viewer, to);
-      if (after && !before) viewer.outbox.sendEncoded({ tag: 'entity', payload: entity }, this.logger);
-      else if (before && !after) viewer.outbox.sendEncoded({ tag: 'leave', payload: { entityId: entity.id, leftGame: false } }, this.logger);
+      if (after && !before) {
+        viewer.outbox.sendEncoded({ tag: 'entity', payload: entity }, this.logger);
+        if (effects !== undefined) viewer.outbox.sendEncoded(effects, this.logger);
+      } else if (before && !after) viewer.outbox.sendEncoded({ tag: 'leave', payload: { entityId: entity.id, leftGame: false } }, this.logger);
       if (hold !== undefined && after && !before && !this.sees(viewer, hold.otherEnd.sector)) viewer.outbox.sendEncoded(heldMessage(hold.held), this.logger);
     }
   }
@@ -2543,7 +2628,7 @@ export class SpaceActor {
     }
   }
 
-  /** The effects the holder holds now, as the holder and each dreamer whose target it is are shown them. */
+  /** The effects the holder holds now, as everyone who sees it is shown them. */
   private effectsMessage(holder: PlayerSlot | MonsterRuntime): EffectsMessage {
     const now = this.now();
     return {
@@ -2552,14 +2637,20 @@ export class SpaceActor {
     };
   }
 
-  /** Tells the holder, and each dreamer whose target it is, every effect it holds now. */
+  /** Tells the holder and everyone who sees its sector every effect it holds now. */
   private sendEffects(holder: PlayerSlot | MonsterRuntime): void {
     const holderId = idOf(holder);
     const frame = encodeOrWarn({ tag: 'effects', payload: this.effectsMessage(holder) }, this.logger);
     if (frame === undefined) return;
     for (const [id, viewer] of this.players) {
-      if (id === holderId || viewer.target === holderId) viewer.outbox.send(frame);
+      if (id === holderId || this.sees(viewer, holder.sector)) viewer.outbox.send(frame);
     }
+  }
+
+  /** The `effects` frame a dreamer coming into view of the entity is sent after its `entity`, or none for one that holds none or is no dreamer or nightmare. */
+  private effectsReplay(entityId: string): SomnioMessage | undefined {
+    const holder = this.players.get(entityId) ?? this.monsters.get(entityId);
+    return holder === undefined || holder.effects.length === 0 ? undefined : { tag: 'effects', payload: this.effectsMessage(holder) };
   }
 
   /**
@@ -2647,7 +2738,7 @@ export class SpaceActor {
       // timer due and retries next step rather than dropping a monster onto geometry.
       if (!this.spawnMonster(timer)) continue;
       timer.alive += 1;
-      timer.spawnAt = now + monsterKind(timer.definition.kind).respawnSeconds * 1000;
+      timer.spawnAt = now + spawnRespawnSeconds(timer.definition) * 1000;
     }
   }
 
@@ -2662,23 +2753,28 @@ export class SpaceActor {
       if (monster.timer?.definition.hours !== 'night' || monster.lyingUntil !== undefined) continue;
       if (monster.phase.at === 'fight' || (monster.phase.at === 'follow' && this.leadsToFight(monster))) continue;
       this.freeSpawnSlot(monster);
-      this.removeMonster(monster, true);
+      this.removeMonster(monster, { crumbled: true });
     }
   }
 
   /**
    * A nightmare of the spawn's kind: a boss of a boss's kind, else an elite by the spawn's chance. A
-   * roamer stands on the first free point of its route, any other at a free point of its area.
+   * roamer stands on the first free point of its route. A rotation boss, which holds where it rests,
+   * rests at its chamber's center while that is free. Any other, and a rotation boss whose center is
+   * taken, stands at a free point of its area.
    */
   private spawnMonster(timer: MonsterSpawnTimer): boolean {
     const kind = monsterKind(timer.definition.kind);
     const { sector, definition } = timer;
     const area = spawnArea(sector, definition);
     const points = spawnRoute(sector, definition);
+    const moves = bossMoves(definition.kind);
     let position: Point | undefined;
     let route: MonsterRuntime['route'];
     if (points === undefined) {
-      position = this.randomFreePoint(area, kind.radius, this.random);
+      const center = rectCenter(area);
+      const atCenter = holdsWhereItRests(moves) && isClear(this.collision, center, kind.radius) && !this.overlapsEntity(center, kind.radius);
+      position = atCenter ? center : this.randomFreePoint(area, kind.radius, this.random);
     } else {
       const start = points.findIndex((point) => isClear(this.collision, point, kind.radius) && !this.overlapsEntity(point, kind.radius));
       if (start === -1) return false;
@@ -2686,7 +2782,6 @@ export class SpaceActor {
       route = { points, next: (start + 1) % points.length };
     }
     if (position === undefined) return false;
-    const moves = bossMoves(definition.kind);
     const elite = moves === undefined && randomUnit(this.eliteRandom) < definition.eliteChance;
     const monster = this.addMonster(definition.kind, position, area, {
       timer,
@@ -2711,9 +2806,7 @@ export class SpaceActor {
     const now = this.now();
     const kind = monsterKind(kindId);
     const boss: Boss | undefined =
-      origin.moves === undefined
-        ? undefined
-        : { moves: origin.moves, givesUpAt: undefined, cast: undefined, readyAt: origin.moves.moves.map(() => 0), callReadyAt: 0 };
+      origin.moves === undefined ? undefined : { moves: origin.moves, givesUpAt: undefined, casts: [], readyAt: [], callReadyAt: 0, rotation: undefined };
     const health = nightmareHealth(kind, nightmareRankOf({ boss, trait: origin.trait }));
     const monster: MonsterRuntime = {
       id,
@@ -2730,6 +2823,7 @@ export class SpaceActor {
       strikeReadyAt: 0,
       timer: origin.timer,
       summoner: origin.summoner,
+      call: undefined,
       boss,
       lyingUntil: undefined,
       area,
@@ -2926,7 +3020,7 @@ export class SpaceActor {
    * of it (`alertNeighbors`). Everyone who sees its sector is told it noticed (`notice`), unless a
    * boss called it up or it was already told of as it set off after its pack. One that is not
    * confined gives up once its table is empty or it stands farther from that anchor than its kind's
-   * leash. A boss gives up as `runBoss` says, and a minion
+   * leash. A boss gives up as `runBoss` says, and a summon
    * never does on its own: with no one to chase it holds where it stands. A bound one stays where it
    * stands, turning toward whom it chases.
    *
@@ -2942,15 +3036,22 @@ export class SpaceActor {
    * strikes the foremost who struck it from within its reach since its last turn, so a step in, a
    * blow, and a step out between two turns is still answered. A blow it cannot answer this turn it
    * forgets. A confined one at rest strikes the same way across its chamber's edge, without entering
-   * a fight. No other strikes. It heals only on a return. A boss also casts its moves and calls up
-   * minions (`runBoss`), holds still while a move is under way, and says its line as a fight begins.
+   * a fight. No other strikes. It heals only on a return, but for a rotation boss, which its own fight
+   * heals too (`healBoss`). A boss also casts its moves and calls up its summons (`runBoss`), holds
+   * still while a move is under way, and says its line as a fight begins, and a rotation boss turns
+   * toward whom it chases rather than chasing them. A summon that flies to feed its boss does nothing
+   * else (`flyToFeed`).
    */
   private runMonster(monster: MonsterRuntime, elapsedSeconds: number): void {
     const now = this.now();
     const answerDue = monster.answerDue;
     monster.answerDue = new Set();
     if (monster.lyingUntil !== undefined) {
-      if (now >= monster.lyingUntil) this.removeMonster(monster, false);
+      if (now >= monster.lyingUntil) this.removeMonster(monster);
+      return;
+    }
+    if (monster.call !== undefined) {
+      this.flyToFeed(monster, monster.call, elapsedSeconds);
       return;
     }
     if (monster.phase.at === 'return' && monster.phase.evading) {
@@ -2966,16 +3067,12 @@ export class SpaceActor {
         const toldOnSettingOff = monster.phase.at === 'follow' && monster.phase.alerted;
         monster.phase = { at: 'fight', from: monster.position };
         monster.fought = new Set(monster.threat.keys());
-        if (monster.boss !== undefined) {
-          monster.boss.readyAt = monster.boss.moves.moves.map((move) => now + move.firstSeconds * 1000);
-          monster.boss.callReadyAt = now;
-          this.bossSays(monster, monster.boss.moves.lines.begin);
-        }
+        if (monster.boss !== undefined) this.beginBossFight(monster, monster.boss);
         this.alertNeighbors(monster);
         if (monster.summoner === undefined && !toldOnSettingOff) this.tellNotice(monster);
       }
     }
-    // A boss holding still for its move neither moves, turns, nor strikes.
+    // A boss holding still neither moves, turns, nor strikes.
     if (monster.boss !== undefined && this.runBoss(monster, monster.boss, chased)) return;
     if (
       monster.phase.at === 'fight' &&
@@ -2988,7 +3085,7 @@ export class SpaceActor {
     switch (phase.at) {
       case 'fight':
         if (chased === undefined) break;
-        if (rooted(monster))
+        if (rooted(monster) || stationary(monster))
           monster.facing = headingFromVector(chased.character.position.x - monster.position.x, chased.character.position.z - monster.position.z);
         else this.stepToward(monster, chased.character.position, elapsedSeconds, reachDistance(monster.kind.radius), false);
         break;
@@ -3064,7 +3161,7 @@ export class SpaceActor {
     } else if (!atHome()) {
       if (!inside() && now - monster.homeNearedAt >= STUCK_RETURN_SECONDS * 1000) {
         this.freeSpawnSlot(monster);
-        this.removeMonster(monster, false);
+        this.removeMonster(monster);
         return;
       }
       if (!inside() && now - monster.homeBestAt >= HOME_PROGRESS_SECONDS * 1000) {
@@ -3185,63 +3282,225 @@ export class SpaceActor {
     return [...this.players.values()].some((viewer) => this.sees(viewer, sector));
   }
 
+  /** The standing dreamers inside the area, a boss's chamber: whom a rotation boss's health is taken for and its buds are flung toward. */
+  private standingIn(area: Rect): PlayerSlot[] {
+    return [...this.players.values()].filter((slot) => !isFallen(slot) && rectContains(area, slot.character.position, EDGE_TOLERANCE));
+  }
+
   /**
-   * A boss's own moves this step, which reports whether it holds still for a move. Outside a fight it
-   * has none. From the step it has no one to chase, casting or not, it counts `giveUpSeconds`. A move
-   * under way strikes once its time is up, whoever it then finds in its area, and the boss is free
-   * again from the next step. With no one to chase, the boss holds where it stands, and once the
-   * count has run out it gives its fight up: the minions it called up crumble, and it walks home
-   * evading (`giveUp`). A dreamer it chases again before then finds its minions and its timers as
-   * they were. Otherwise it calls up minions when they are due, and casts the first of its moves in
-   * their order that is due while a dreamer stands where it would strike, facing the dreamer it
-   * chases, and says the move's line.
+   * A boss's fight begins. One on the `due` schedule arms its moves and its call from now. A rotation
+   * boss takes its health for the dreamers standing in its chamber now, less the harm it took before
+   * its fight began, such as a Dream-Bolt from beyond its notice, and arms its first cycle. Either
+   * says its `lines.begin`.
+   */
+  private beginBossFight(monster: MonsterRuntime, boss: Boss): void {
+    const now = this.now();
+    const { moves } = boss;
+    if (moves.schedule === 'due') {
+      boss.readyAt = moves.moves.map((move) => now + move.firstSeconds * 1000);
+      boss.callReadyAt = now;
+    } else {
+      const dreamers = this.standingIn(monster.area).length;
+      const taken = monster.healthMax - monster.health;
+      monster.healthMax = byDreamers(moves.healthByDreamers, dreamers);
+      monster.health = Math.max(1, monster.healthMax - taken);
+      this.setCondition(monster);
+      boss.rotation = {
+        dreamers,
+        nextCycleAt: now + moves.firstCycleSeconds * 1000,
+        pending: [],
+        phases: 0,
+        cast: new Set(),
+        stillUntil: 0,
+        release: undefined,
+        firstCall: true,
+      };
+    }
+    this.bossSays(monster, moves.lines.begin);
+  }
+
+  /**
+   * A boss's own moves this step, which reports whether it holds still. Outside a fight it has none.
+   * From the step it has no one to chase, casting or not, it counts `giveUpSeconds`. Each telegraph
+   * whose time is up strikes or fills (`endCasts`), and a step one that harms strikes is the boss's
+   * deed for the step. It holds still and strikes no one while a move that harms is under way, and
+   * while a rotation boss's call or fling winds up. With no one to chase, the boss holds where it
+   * stands, and once the count has run out and no telegraph of its is under way it gives its fight
+   * up (`endBossFight`) and walks home evading (`giveUp`). A dreamer it chases again before then finds
+   * its summons and its timers as they were. Otherwise it acts by its schedule (`runDueBoss`,
+   * `runRotation`).
    */
   private runBoss(monster: MonsterRuntime, boss: Boss, chased: PlayerSlot | undefined): boolean {
     if (monster.phase.at !== 'fight') return false;
     const now = this.now();
     if (chased === undefined) boss.givesUpAt ??= now + boss.moves.giveUpSeconds * 1000;
     else boss.givesUpAt = undefined;
-    if (boss.cast !== undefined) {
-      if (now < boss.cast.endsAt) return true;
-      const cast = boss.cast;
-      boss.cast = undefined;
-      boss.readyAt[cast.move] = now + boss.moves.moves[cast.move]!.everySeconds * 1000;
-      const { damage, balanceDamage } = TELEGRAPHS[cast.kind];
-      for (const slot of this.caughtBy(cast)) {
-        this.harmDreamer(slot, damage, balanceDamage, monster);
-        this.endPose(slot);
-      }
-      // The strike is the step's deed: the dreamer it chose to chase may have fallen to it.
-      return true;
-    }
+    // The strike is the step's deed: the dreamer it chose to chase may have fallen to it.
+    if (this.endCasts(monster, boss)) return true;
+    if (monster.lyingUntil !== undefined) return true;
+    if (boss.moves.schedule === 'rotation') this.settleRotation(monster, boss.moves, boss.rotation!);
+    if (this.holdsStill(boss)) return true;
     if (chased === undefined) {
-      if (boss.givesUpAt !== undefined && now >= boss.givesUpAt) {
-        this.dismissMinions(monster);
+      if (boss.casts.length === 0 && boss.givesUpAt !== undefined && now >= boss.givesUpAt) {
+        this.endBossFight(monster, boss);
         boss.givesUpAt = undefined;
         this.giveUp(monster);
       }
       return false;
     }
+    return boss.moves.schedule === 'due' ? this.runDueBoss(monster, boss, boss.moves, chased) : this.runRotation(monster, boss, boss.moves, chased);
+  }
+
+  /** Whether the boss holds still and strikes no one: a move of its that harms is under way, or a call or a fling of its winds up. */
+  private holdsStill(boss: Boss): boolean {
+    const harming = boss.casts.some((cast) => TELEGRAPHS[cast.kind].damage > 0);
+    return harming || (boss.rotation !== undefined && this.now() < boss.rotation.stillUntil);
+  }
+
+  /**
+   * A boss on the `due` schedule calls up minions when they are due, and casts the first of its
+   * moves in their order that is due while a dreamer stands where it would strike, facing the dreamer
+   * it chases, and says the move's line. It reports whether it began a move.
+   */
+  private runDueBoss(monster: MonsterRuntime, boss: Boss, moves: DueBossMoves, chased: PlayerSlot): boolean {
+    const now = this.now();
     if (now >= boss.callReadyAt) {
-      boss.callReadyAt = now + boss.moves.minions.callEverySeconds * 1000;
-      this.callMinions(monster, boss.moves.minions);
+      boss.callReadyAt = now + moves.minions.callEverySeconds * 1000;
+      this.callMinions(monster, moves.minions);
     }
     const laid = { x: monster.position.x, z: monster.position.z, heading: facingToward(monster.position, chased.character.position, monster.facing) };
-    const due = boss.moves.moves.findIndex((move, index) => now >= boss.readyAt[index]! && this.caughtBy({ ...laid, kind: move.telegraph }).length > 0);
+    const due = moves.moves.findIndex((move, index) => now >= boss.readyAt[index]! && this.caughtBy({ ...laid, kind: move.telegraph }).length > 0);
     if (due === -1) return false;
-    const move = boss.moves.moves[due]!;
+    const move = moves.moves[due]!;
     monster.facing = laid.heading;
-    boss.cast = {
-      id: `telegraph-${this.nextTelegraphNumber}`,
-      kind: move.telegraph,
-      move: due,
+    this.layCast(monster, boss, {
       ...laid,
-      endsAt: now + TELEGRAPHS[move.telegraph].seconds * 1000,
-    };
-    this.nextTelegraphNumber += 1;
-    this.broadcast(this.telegraphMessage(monster, boss.cast), monster.sector);
+      kind: move.telegraph,
+      totalSeconds: TELEGRAPHS[move.telegraph].seconds,
+      harmShare: 1,
+      from: { act: 'due', index: due, move },
+    });
     this.bossSays(monster, move.line);
     return true;
+  }
+
+  /**
+   * What a rotation boss's fight brings whatever it is doing: each phase its health has fallen into,
+   * which it says and shows (`rouse`), and the summons of a call whose release has come.
+   */
+  private settleRotation(monster: MonsterRuntime, moves: RotationBossMoves, fight: RotationFight): void {
+    for (
+      let phase = moves.phases[fight.phases];
+      phase !== undefined && monster.health <= phase.belowShare * monster.healthMax;
+      phase = moves.phases[fight.phases]
+    ) {
+      fight.phases += 1;
+      this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'rouse' } }, monster.sector);
+      if (phase.line !== undefined) this.bossSays(monster, phase.line);
+    }
+    if (fight.release !== undefined && this.now() >= fight.release.at) {
+      this.releaseCall(monster, fight.release.call, fight, fight.release.count);
+      fight.release = undefined;
+    }
+  }
+
+  /**
+   * A rotation boss with a dreamer to chase: each cycle that has started puts its beats among those
+   * due, and the earliest beat due is done, one a step, since a move cast holds back the rest.
+   * It reports whether it holds still for what it did.
+   */
+  private runRotation(monster: MonsterRuntime, boss: Boss, moves: RotationBossMoves, chased: PlayerSlot): boolean {
+    const now = this.now();
+    const fight = boss.rotation!;
+    while (now >= fight.nextCycleAt) {
+      for (const beat of moves.beats) {
+        if (typeof beat.at === 'number') fight.pending.push({ at: fight.nextCycleAt + beat.at * 1000, beat });
+      }
+      fight.nextCycleAt += moves.cycleSeconds * 1000;
+    }
+    fight.pending.sort((one, other) => one.at - other.at);
+    if (fight.pending.length === 0 || now < fight.pending[0]!.at) return false;
+    const { beat } = fight.pending.shift()!;
+    switch (beat.act) {
+      case 'call':
+        this.startCall(monster, moves.call!, fight);
+        break;
+      case 'fling':
+        this.fling(monster, boss, moves, moves.buds!, fight);
+        break;
+      case 'cast':
+        this.castBeat(monster, boss, fight, beat.telegraph, chased);
+        break;
+    }
+    this.bossSays(monster, beat.line);
+    return this.holdsStill(boss);
+  }
+
+  /**
+   * A rotation boss casts a move on its beat, laid where it stands along the heading toward the
+   * dreamer it chases, whoever stands in it. Its first cast of the move in a fight warns
+   * `FIRST_CAST.extraSeconds` longer and strikes for `FIRST_CAST.harmShare` of its harm.
+   */
+  private castBeat(monster: MonsterRuntime, boss: Boss, fight: RotationFight, kind: TelegraphKind, chased: PlayerSlot): void {
+    const first = !fight.cast.has(kind);
+    fight.cast.add(kind);
+    const laid = { x: monster.position.x, z: monster.position.z, heading: facingToward(monster.position, chased.character.position, monster.facing) };
+    monster.facing = laid.heading;
+    this.layCast(monster, boss, {
+      ...laid,
+      kind,
+      totalSeconds: TELEGRAPHS[kind].seconds + (first ? FIRST_CAST.extraSeconds : 0),
+      harmShare: first ? FIRST_CAST.harmShare : 1,
+      from: { act: 'beat' },
+    });
+  }
+
+  /**
+   * Lays one of the boss's telegraphs, ending `totalSeconds` from now, notes whether a dreamer stands
+   * in it when it harms, and tells everyone who sees its sector.
+   */
+  private layCast(monster: MonsterRuntime, boss: Boss, laid: Omit<BossCast, 'id' | 'endsAt' | 'caughtAtCast'>): void {
+    const cast: BossCast = {
+      ...laid,
+      id: `telegraph-${this.nextTelegraphNumber}`,
+      endsAt: this.now() + laid.totalSeconds * 1000,
+      caughtAtCast: TELEGRAPHS[laid.kind].damage > 0 && this.caughtBy(laid).length > 0,
+    };
+    this.nextTelegraphNumber += 1;
+    boss.casts.push(cast);
+    this.broadcast(this.telegraphMessage(monster, cast), monster.sector);
+  }
+
+  /**
+   * Ends each of the boss's telegraphs whose time is up, in the order they end, and reports whether
+   * one that harms struck. A bud fills (`fillBud`). A move strikes every dreamer in its area for its
+   * share of its harm, ending each one's pose. A `due` boss's move then falls due again
+   * `everySeconds` later. A rotation boss's move that had a dreamer in its area as it was cast and
+   * catches no one leaves the boss `spent`. Once the boss is driven off nothing more ends.
+   */
+  private endCasts(monster: MonsterRuntime, boss: Boss): boolean {
+    const now = this.now();
+    const ending = boss.casts.filter((cast) => now >= cast.endsAt).sort((one, other) => one.endsAt - other.endsAt);
+    if (ending.length === 0) return false;
+    boss.casts = boss.casts.filter((cast) => !ending.includes(cast));
+    let struck = false;
+    for (const cast of ending) {
+      if (monster.lyingUntil !== undefined) break;
+      if (cast.from.act === 'bud') {
+        this.fillBud(monster, cast, cast.from.flight);
+        continue;
+      }
+      struck = true;
+      const { damage, balanceDamage } = TELEGRAPHS[cast.kind];
+      const caught = this.caughtBy(cast);
+      for (const slot of caught) {
+        this.harmDreamer(slot, damage * cast.harmShare, wholeAmount(balanceDamage * cast.harmShare), monster);
+        this.endPose(slot);
+      }
+      if (cast.from.act === 'due') boss.readyAt[cast.from.index] = now + cast.from.move.everySeconds * 1000;
+      else if (cast.caughtAtCast && caught.length === 0) this.layWorldEffect(monster, 'spent', monster.id);
+    }
+    return struck;
   }
 
   /** The dreamers a move cast at `cast` strikes: each standing in its area whom nightmares do not leave alone. */
@@ -3251,7 +3510,7 @@ export class SpaceActor {
     return [...this.players.values()].filter((slot) => !leftAlone(slot, now) && telegraphCovers(area, cast, slot.character.position));
   }
 
-  /** The boss's move as it stands, with the seconds left before it strikes. */
+  /** The boss's telegraph as it stands, with the seconds left before it strikes and its whole warning. */
   private telegraphMessage(monster: MonsterRuntime, cast: BossCast): SomnioMessage {
     return {
       tag: 'telegraph',
@@ -3262,71 +3521,346 @@ export class SpaceActor {
         x: cast.x,
         z: cast.z,
         heading: cast.heading,
-        seconds: secondsLeft(cast.endsAt, this.now()),
+        seconds: Math.min(cast.totalSeconds, secondsLeft(cast.endsAt, this.now())),
+        totalSeconds: cast.totalSeconds,
       },
     };
   }
 
   /**
    * Says one of a boss's lines from where it stands, as an NPC says one, to every dreamer in reach,
-   * each in their own language, and with the boss's name in that language too.
+   * each in their own language, and with the boss's name in that language too. A dreamer in its
+   * chamber hears it whole, however far across the chamber they stand from it.
    */
   private bossSays(monster: MonsterRuntime, text: string): void {
-    this.speak({ voice: { entityId: monster.id, name: { key: monster.kind.name }, kind: 'say', line: { text } }, rolls: [] }, monster.position);
+    const utterance: Utterance = { voice: { entityId: monster.id, name: { key: monster.kind.name }, kind: 'say', line: { text } }, rolls: [] };
+    for (const listener of this.players.values()) {
+      const inChamber = rectContains(monster.area, listener.character.position, EDGE_TOLERANCE);
+      this.sayTo(listener, utterance, monster.position, inChamber ? 0 : distance(listener.character.position, monster.position));
+    }
   }
 
   /**
    * Calls up minions round the boss, as many as `perCall` while fewer than `maxAlive` of its own
-   * stand, each at a free point of its area near it, sharing that area and counted against no
-   * spawn. Everyone who sees one arrive is shown that the boss called it, and it waits a strike's
-   * time before its first.
+   * stand, each at a free point of its area near it, clear of the others called. A call that brings
+   * any begins with its moment (`call`), and its minions come in the same step.
    */
-  private callMinions(boss: MonsterRuntime, minions: BossMoves['minions']): void {
+  private callMinions(boss: MonsterRuntime, minions: DueBossMoves['minions']): void {
     const kind = monsterKind(minions.kind);
-    const standing = [...this.monsters.values()].filter((other) => other.summoner === boss && other.lyingUntil === undefined).length;
-    for (let called = 0; called < Math.min(minions.perCall, minions.maxAlive - standing); called += 1) {
-      const position = this.freePointNear(boss, minions.withinMeters, kind.radius);
-      if (position === undefined) return;
-      const minion = this.addMonster(minions.kind, position, boss.area, {
-        timer: undefined,
-        summoner: boss,
-        trait: undefined,
-        moves: undefined,
-        route: undefined,
-      });
-      minion.strikeReadyAt = this.now() + kind.strikeSeconds * 1000;
-      this.broadcast({ tag: 'entity', payload: { ...this.monsterEntity(minion), summonedBy: boss.id } }, minion.sector);
+    const room = Math.min(minions.perCall, minions.maxAlive - this.summonsOf(boss, minions.kind));
+    const points: Point[] = [];
+    for (let called = 0; called < room; called += 1) {
+      const position = this.freePointNear(boss.position, boss.area, minions.withinMeters, kind.radius, MINION_NEAREST_METERS, points);
+      if (position === undefined) break;
+      points.push(position);
     }
+    if (points.length === 0) return;
+    this.broadcast({ tag: 'bossMoment', payload: { bossId: boss.id, moment: 'call' } }, boss.sector);
+    for (const position of points) this.summon(boss, minions.kind, position);
   }
 
-  /** A point of the nightmare's area between `MINION_NEAREST_METERS` and `within` from it where a body of `radius` stands clear, up to the retry cap. */
-  private freePointNear(monster: MonsterRuntime, within: number, radius: number): Point | undefined {
+  /** How many of the boss's own of the kind stand. */
+  private summonsOf(boss: MonsterRuntime, kindId: MonsterKindId): number {
+    return [...this.monsters.values()].filter((other) => other.summoner === boss && other.kindId === kindId && other.lyingUntil === undefined).length;
+  }
+
+  /**
+   * A nightmare of the kind the boss brings into its fight at `position`, sharing its area and
+   * counted against no spawn. Everyone who sees it arrive is shown that the boss called it, and it
+   * waits a strike's time before its first.
+   */
+  private summon(boss: MonsterRuntime, kindId: MonsterKindId, position: Point): MonsterRuntime {
+    const minion = this.addMonster(kindId, position, boss.area, { timer: undefined, summoner: boss, trait: undefined, moves: undefined, route: undefined });
+    minion.strikeReadyAt = this.now() + minion.kind.strikeSeconds * 1000;
+    this.broadcast({ tag: 'entity', payload: { ...this.monsterEntity(minion), summonedBy: boss.id } }, minion.sector);
+    return minion;
+  }
+
+  /**
+   * A point of `area` between `nearest` and `within` from `center` where a body of `radius` stands
+   * clear, of every body and of one of the same radius at each of `taken`, up to the retry cap.
+   */
+  private freePointNear(center: Point, area: Rect, within: number, radius: number, nearest: number, taken: readonly Point[] = []): Point | undefined {
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt += 1) {
       const radians = randomUnit(this.random) * 2 * Math.PI;
-      const away = MINION_NEAREST_METERS + randomUnit(this.random) * (within - MINION_NEAREST_METERS);
-      const candidate = { x: monster.position.x + Math.sin(radians) * away, z: monster.position.z + Math.cos(radians) * away };
-      if (rectContains(monster.area, candidate) && isClear(this.collision, candidate, radius) && !this.overlapsEntity(candidate, radius)) return candidate;
+      const away = nearest + randomUnit(this.random) * (within - nearest);
+      const candidate = { x: center.x + Math.sin(radians) * away, z: center.z + Math.cos(radians) * away };
+      if (
+        rectContains(area, candidate) &&
+        isClear(this.collision, candidate, radius) &&
+        !this.overlapsEntity(candidate, radius) &&
+        taken.every((point) => distance(candidate, point) >= 2 * radius)
+      )
+        return candidate;
     }
     return undefined;
   }
 
   /**
-   * The minions the boss called up crumble with its fight. Each standing one is gone at once, paying
-   * no one and never fallen, and its viewers are sent its `leave` marked `crumbled`. One a dreamer
-   * drove off lies as it was.
+   * A rotation boss begins a call: it holds still for the call's `releaseSeconds`, everyone who sees
+   * it is shown the call begin, and its summons come at the release, as many as `perCall` gives for
+   * the dreamers its fight began with, and one more for each phase entered by the call's start.
+   */
+  private startCall(monster: MonsterRuntime, call: BossCall, fight: RotationFight): void {
+    const at = this.now() + call.releaseSeconds * 1000;
+    fight.stillUntil = Math.max(fight.stillUntil, at);
+    fight.release = { at, count: byDreamers(call.perCall, fight.dreamers) + fight.phases, call };
+    this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'call' } }, monster.sector);
+  }
+
+  /**
+   * A call's summons leave their points, each set to fly to the boss and feed it. The points are
+   * laid round the chamber's center, wherever the boss stands, and one outside every sector of the
+   * space is left out. A point may lie in a wall, since a summon flies through every body. The first
+   * of a fight's first call leaves the point farthest from the boss, any other first a point at
+   * random. In a fight begun by one dreamer each further summon leaves the free point nearest the
+   * one before, so one dreamer can take them all, and otherwise a free point at random.
+   */
+  private releaseCall(monster: MonsterRuntime, call: BossCall, fight: RotationFight, count: number): void {
+    const center = rectCenter(monster.area);
+    const free = call.points.map((offset) => ({ x: center.x + offset.x, z: center.z + offset.z })).filter((point) => sectorAt(this.space, point) !== undefined);
+    const chosen: Point[] = [];
+    while (chosen.length < count && free.length > 0) {
+      const previous = chosen.at(-1);
+      let index: number;
+      if (previous === undefined && fight.firstCall)
+        index = free.reduce((best, point, at) => (distance(point, monster.position) > distance(free[best]!, monster.position) ? at : best), 0);
+      else if (previous !== undefined && fight.dreamers === 1)
+        index = free.reduce((best, point, at) => (distance(point, previous) < distance(free[best]!, previous) ? at : best), 0);
+      else index = Math.floor(randomUnit(this.random) * free.length);
+      chosen.push(free.splice(index, 1)[0]!);
+    }
+    fight.firstCall = false;
+    const record: SummonCall = { moves: call, summons: chosen.length, fed: 0, ended: 0, breakers: new Set() };
+    for (const point of chosen) this.summon(monster, call.kind, point).call = record;
+  }
+
+  /**
+   * A summon's step toward the boss that called it, straight at it through every body at its kind's
+   * chase speed, never turned by threat and striking no one. A bound one holds. Within the call's
+   * `feedWithinMeters` of the boss it feeds it (`feed`).
+   */
+  private flyToFeed(monster: MonsterRuntime, call: SummonCall, elapsedSeconds: number): void {
+    const boss = monster.summoner!;
+    const feedWithin = call.moves.feedWithinMeters;
+    if (!rooted(monster)) {
+      const away = distance(monster.position, boss.position);
+      const stride = Math.min(monster.kind.chaseMetersPerSecond * elapsedSeconds, Math.max(0, away - feedWithin));
+      monster.facing = headingFromVector(boss.position.x - monster.position.x, boss.position.z - monster.position.z);
+      monster.gait = 'run';
+      if (stride > 0) {
+        const previous = monster.sector;
+        monster.position = {
+          x: monster.position.x + ((boss.position.x - monster.position.x) * stride) / away,
+          z: monster.position.z + ((boss.position.z - monster.position.z) * stride) / away,
+        };
+        monster.sector = sectorAt(this.space, monster.position)!.name;
+        if (monster.sector !== previous) this.entityChangedSector(this.monsterEntity(monster), previous, monster.sector);
+      }
+    }
+    if (distance(monster.position, boss.position) <= feedWithin + EDGE_TOLERANCE) this.feed(monster, boss, call);
+  }
+
+  /**
+   * A summon reaches its boss and feeds it: the boss gains the call's `healShare` of its health and
+   * the next `gorged` stack, and the summon leaves the space, its viewers shown whom it fed.
+   */
+  private feed(monster: MonsterRuntime, boss: MonsterRuntime, call: SummonCall): void {
+    call.fed += 1;
+    call.ended += 1;
+    this.healBoss(boss, call.moves.healShare * boss.healthMax);
+    this.setGorged(boss, Math.min(GORGED_STACKS.length, this.gorgedOf(boss) + 1));
+    this.removeMonster(monster, { fedId: boss.id });
+  }
+
+  /**
+   * A summon that flew to feed its boss is driven off by `breaker`. `royal-jelly` goes on each
+   * standing dreamer within the call's `jellyMeters` of the breaker, the breaker too while standing,
+   * and the boss loses its top `gorged` stack. A call whose every summon was driven off costs the
+   * boss its `hungerShare` at once, credited to those who drove them off (`harmWithoutBlow`), and puts
+   * `hungry` on it.
+   */
+  private breakSummon(monster: MonsterRuntime, call: SummonCall, breaker: PlayerSlot): void {
+    const boss = monster.summoner!;
+    call.ended += 1;
+    call.breakers.add(breaker.character.id);
+    for (const slot of this.players.values()) {
+      if (!isFallen(slot) && distance(slot.character.position, breaker.character.position) <= call.moves.jellyMeters)
+        this.layWorldEffect(slot, 'royal-jelly', boss.id);
+    }
+    this.setGorged(boss, Math.max(0, this.gorgedOf(boss) - 1));
+    if (call.ended < call.summons || call.fed > 0 || boss.lyingUntil !== undefined) return;
+    this.layWorldEffect(boss, 'hungry', boss.id);
+    const breakers = [...call.breakers].flatMap((id) => this.players.get(id) ?? []);
+    this.harmWithoutBlow(boss, call.moves.hungerShare * boss.healthMax, breakers);
+  }
+
+  /** The `gorged` stacks the boss holds. */
+  private gorgedOf(boss: MonsterRuntime): number {
+    return GORGED_STACKS.findIndex((effectId) => boss.effects.some((held) => held.effectId === effectId)) + 1;
+  }
+
+  /** Gives the boss `stacks` of the `gorged` stacks, each an effect held until taken off, and none at none. */
+  private setGorged(boss: MonsterRuntime, stacks: number): void {
+    if (stacks === this.gorgedOf(boss)) return;
+    boss.effects = boss.effects.filter((held) => !GORGED_STACKS.includes(held.effectId));
+    if (stacks === 0) this.sendEffects(boss);
+    else this.layWorldEffect(boss, GORGED_STACKS[stacks - 1]!, boss.id);
+  }
+
+  /**
+   * A rotation boss flings its buds and holds still for the fling's `releaseSeconds`. Each lands
+   * toward a dreamer standing in its chamber, a tender first and a Fighter last, a further bud toward
+   * one already aimed at `besideDegrees` beside it, either side in turn, and fills the bud's seconds
+   * from now, each further bud `staggerSeconds` later. Each beat after the flight is set after its
+   * last bud fills.
+   */
+  private fling(monster: MonsterRuntime, boss: Boss, moves: RotationBossMoves, buds: BossBuds, fight: RotationFight): void {
+    const now = this.now();
+    fight.stillUntil = Math.max(fight.stillUntil, now + buds.releaseSeconds * 1000);
+    const dreamers = this.standingIn(monster.area).sort(
+      (one, other) => Number(one.character.lucidity.role === 'fighter') - Number(other.character.lucidity.role === 'fighter'),
+    );
+    const flight: BudFlight = { moves: buds, buds: 0, opened: 0 };
+    const count = byDreamers(buds.perFling, fight.dreamers) + fight.phases;
+    for (let index = 0; index < count && dreamers.length > 0; index += 1) {
+      const toward = dreamers[index % dreamers.length]!.character.position;
+      const round = Math.floor(index / dreamers.length);
+      const beside = round === 0 ? 0 : (round % 2 === 1 ? 1 : -1) * Math.ceil(round / 2) * buds.besideDegrees;
+      const bearing = facingToward(monster.position, toward, monster.facing) + beside;
+      const point = this.budPoint(monster, buds, bearing);
+      if (point === undefined) continue;
+      const totalSeconds = TELEGRAPHS.bud.seconds + flight.buds * buds.staggerSeconds;
+      flight.buds += 1;
+      this.layCast(monster, boss, { ...point, heading: bearing, kind: 'bud', totalSeconds, harmShare: 0, from: { act: 'bud', flight } });
+    }
+    const lastFillAt = now + (TELEGRAPHS.bud.seconds + Math.max(0, flight.buds - 1) * buds.staggerSeconds) * 1000;
+    for (const beat of moves.beats) {
+      if (typeof beat.at !== 'number') fight.pending.push({ at: lastFillAt + beat.at.afterFlight * 1000, beat });
+    }
+  }
+
+  /**
+   * Where a bud flung along `bearing` lands: inside the boss's chamber where a dreamer can stand,
+   * between the buds' nearest and farthest reach, as far as it was thrown at random or the nearest
+   * point short of that, turned off the bearing by up to 60° where nothing on it is.
+   */
+  private budPoint(monster: MonsterRuntime, buds: BossBuds, bearing: number): Point | undefined {
+    const thrown = buds.nearestMeters + randomUnit(this.random) * (buds.farthestMeters - buds.nearestMeters);
+    for (const turn of BUD_TURNS) {
+      for (let away = thrown; away >= buds.nearestMeters - EDGE_TOLERANCE; away -= BUD_STEP_METERS) {
+        const radians = headingRadians(bearing + turn);
+        const point = { x: monster.position.x + Math.sin(radians) * away, z: monster.position.z + Math.cos(radians) * away };
+        if (rectContains(monster.area, point) && isClear(this.collision, point, SOMNIO_CONSTANTS.playerRadius)) return point;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * A bud fills. With a dreamer standing inside it opens: it soothes the boss by `sootheShare` of
+   * its health, credited to those inside (`harmWithoutBlow`), and gives each of them `health` and
+   * `balance` from the world, raising no threat. Every bud of its flight opened puts `spent` on the
+   * boss for `fullBloomSeconds`. With no one inside it bursts: the boss gains `burstShare` of its
+   * health back, and a `burstKind` rises at its point, or the nearest free point within the bud, while
+   * fewer than `maxStanding` stand. Everyone who sees the boss is shown how it ended.
+   */
+  private fillBud(monster: MonsterRuntime, cast: BossCast, flight: BudFlight): void {
+    const buds = flight.moves;
+    const tenders = [...this.players.values()].filter((slot) => !isFallen(slot) && telegraphCovers(TELEGRAPHS.bud.area, cast, slot.character.position));
+    this.broadcast({ tag: 'budOutcome', payload: { id: cast.id, outcome: tenders.length > 0 ? 'opened' : 'burst' } }, monster.sector);
+    if (tenders.length === 0) {
+      this.healBoss(monster, buds.burstShare * monster.healthMax);
+      if (this.summonsOf(monster, buds.burstKind) >= buds.maxStanding) return;
+      const radius = monsterKind(buds.burstKind).radius;
+      const clear = isClear(this.collision, cast, radius) && !this.overlapsEntity(cast, radius);
+      const point = clear ? { x: cast.x, z: cast.z } : this.freePointNear(cast, monster.area, TELEGRAPHS.bud.area.radius, radius, 0);
+      if (point !== undefined) this.summon(monster, buds.burstKind, point);
+      this.updateOvergrown(monster, buds);
+      return;
+    }
+    flight.opened += 1;
+    for (const slot of tenders) {
+      this.heal(undefined, slot, buds.health);
+      const energy = slot.character.energy;
+      this.setEnergy(slot, { ...energy, balanceCurrent: Math.min(energy.balanceMax, energy.balanceCurrent + buds.balance) });
+    }
+    this.harmWithoutBlow(monster, buds.sootheShare * monster.healthMax, tenders);
+    if (monster.lyingUntil !== undefined || flight.opened < flight.buds) return;
+    this.layWorldEffect(monster, 'spent', monster.id, buds.fullBloomSeconds);
+    this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'fullBloom' } }, monster.sector);
+  }
+
+  /** Puts `overgrown` on the boss while its buds' `overgrownAt` or more of their `burstKind` stand, and takes it off otherwise. */
+  private updateOvergrown(monster: MonsterRuntime, buds: BossBuds): void {
+    const overgrown = this.summonsOf(monster, buds.burstKind) >= buds.overgrownAt;
+    const holds = monster.effects.some((held) => held.effectId === 'overgrown');
+    if (overgrown && !holds) this.layWorldEffect(monster, 'overgrown', monster.id);
+    else if (!overgrown && holds) this.endEffects(monster, (held) => held.effectId === 'overgrown');
+  }
+
+  /**
+   * Harm that reaches a boss with no blow, a share of its health that no effect changes: what a call
+   * all driven off costs it, or a bud's soothing. It raises the threat of each of `credited` by an
+   * even part of what landed, which counts them among those who fought it, so they share it if it is
+   * driven off, and at none it is driven off.
+   */
+  private harmWithoutBlow(monster: MonsterRuntime, amount: number, credited: readonly PlayerSlot[]): void {
+    const landed = Math.min(monster.health, wholeAmount(amount));
+    for (const slot of credited) addThreat(monster, slot, landed / credited.length);
+    monster.health -= landed;
+    this.setCondition(monster);
+    if (monster.health === 0) this.driveOff(monster);
+  }
+
+  /** Health that reaches a boss from its own fight, up to its maximum: a summon feeding it, or a bud bursting. */
+  private healBoss(monster: MonsterRuntime, amount: number): void {
+    monster.health = Math.min(monster.healthMax, monster.health + wholeAmount(amount));
+    this.setCondition(monster);
+  }
+
+  /**
+   * Puts an effect from the world on its holder, from no dreamer's ability, at rank 1 and for its own
+   * seconds unless `seconds` says otherwise, or until taken off for one with none: a state a boss's
+   * fight lays. `sourceId` is the boss whose fight laid it, so a heal over time it gives raises no
+   * one's threat.
+   */
+  private layWorldEffect(holder: PlayerSlot | MonsterRuntime, effectId: EffectId, sourceId: string, seconds = effectSeconds(effectId, 1)): void {
+    const now = this.now();
+    const held = heldEffect(effectId, now + seconds * 1000, sourceId, 1, now);
+    holder.effects = [...holder.effects.filter((other) => other.effectId !== effectId), held];
+    this.sendEffects(holder);
+  }
+
+  /**
+   * A boss's fight ends, as it gives up or is driven off: its telegraphs end unstruck, every summon
+   * of its own still standing crumbles (`dismissMinions`), and it loses every state its fight laid
+   * that holds until taken off.
+   */
+  private endBossFight(monster: MonsterRuntime, boss: Boss): void {
+    boss.casts = [];
+    boss.rotation = undefined;
+    this.dismissMinions(monster);
+    this.endEffects(monster, (held) => !Number.isFinite(held.endsAt));
+  }
+
+  /**
+   * The summons the boss brought into its fight crumble with it. Each standing one is gone at once,
+   * paying no one and never fallen, and its viewers are sent its `leave` marked `crumbled`. One a
+   * dreamer drove off lies as it was.
    */
   private dismissMinions(boss: MonsterRuntime): void {
     for (const minion of this.monsters.values()) {
       if (minion.summoner !== boss || minion.lyingUntil !== undefined) continue;
-      this.removeMonster(minion, true);
+      this.removeMonster(minion, { crumbled: true });
     }
   }
 
-  /** Takes the nightmare out of the space, and out of the step's moves, and tells everyone who sees it that it left, crumbling or not. */
-  private removeMonster(monster: MonsterRuntime, crumbled: boolean): void {
+  /** Takes the nightmare out of the space, and out of the step's moves, and tells everyone who sees it that it left, how it left with it. */
+  private removeMonster(monster: MonsterRuntime, ending: Pick<LeaveMessage, 'crumbled' | 'fedId'> = {}): void {
     this.monsters.delete(monster.id);
     this.moved.delete(monster.id);
-    this.broadcast({ tag: 'leave', payload: { entityId: monster.id, leftGame: false, ...(crumbled ? { crumbled } : {}) } }, monster.sector);
+    this.broadcast({ tag: 'leave', payload: { entityId: monster.id, leftGame: false, ...ending } }, monster.sector);
   }
 
   /**
@@ -3637,29 +4171,37 @@ export class SpaceActor {
     addThreat(monster, source, landed);
     monster.health = Math.max(0, monster.health - landed);
     this.setCondition(monster);
-    if (monster.health === 0) this.driveOff(monster);
+    if (monster.health === 0) this.driveOff(monster, source);
   }
 
   /**
-   * The one place a nightmare is driven off. It lies where it fell for its rank's `lieSeconds`. It is
-   * set at rest, so whoever follows it goes back (`leadsToFight`). Its spawn, if it has one, has a
-   * slot to refill after the kind's respawn time, counted from the fall. A boss's move under way ends
-   * unstruck, its minions crumble, and it says its `lines.drivenOff`. It is shared by every dreamer
-   * in the space who fought it in this fight, standing or fallen, and every standing dreamer within
-   * the share radius. They split its bounty, and each earns the practice and its count toward their
-   * quests in full, but a fallen one counts nothing toward a quest held without falling. Each of them rolls for drops of their own, by the
-   * nightmare's tier and rank, and finds its kind's trophy while a quest of theirs collects it. All
-   * their drops scatter fanned round where it stood.
+   * The one place a nightmare is driven off, by `by` where a dreamer's harm did it. It lies where it
+   * fell for its rank's `lieSeconds`. It is set at rest, so whoever follows it goes back
+   * (`leadsToFight`). Its spawn, if it has one, has a slot to refill after its respawn time,
+   * counted from the fall. A boss's fight ends (`endBossFight`), and it says its `lines.drivenOff`. A
+   * nightmare of `SUMMONED_KINDS` pays, drops, and counts for nothing: one that flew to feed its boss
+   * is broken (`breakSummon`), and one of a boss's buds' `burstKind` may end its boss's `overgrown`.
+   * Any other, a Skeleton a boss called up included, is shared by every dreamer in the space who
+   * fought it in this fight, standing or fallen, and every standing dreamer within the share radius.
+   * They split its bounty, and each earns the practice and its count toward their quests in full, but
+   * a fallen one counts nothing toward a quest held without falling. Each of them rolls for drops of
+   * their own, by the nightmare's tier and rank, and finds its kind's trophy while a quest of theirs
+   * collects it. All their drops scatter fanned round where it stood.
    */
-  private driveOff(monster: MonsterRuntime): void {
+  private driveOff(monster: MonsterRuntime, by?: PlayerSlot): void {
     const now = this.now();
     monster.lyingUntil = now + COMBAT.lieSeconds[nightmareRankOf(monster) ?? 'nightmare'] * 1000;
     monster.phase = { at: 'rest' };
     this.freeSpawnSlot(monster);
     if (monster.boss !== undefined) {
-      monster.boss.cast = undefined;
-      this.dismissMinions(monster);
+      this.endBossFight(monster, monster.boss);
       this.bossSays(monster, monster.boss.moves.lines.drivenOff);
+    }
+    if (isSummonedKindId(monster.kindId)) {
+      const buds = monster.summoner?.boss?.moves.schedule === 'rotation' ? monster.summoner.boss.moves.buds : undefined;
+      if (monster.call !== undefined && by !== undefined) this.breakSummon(monster, monster.call, by);
+      if (buds !== undefined && monster.summoner!.lyingUntil === undefined) this.updateOvergrown(monster.summoner!, buds);
+      return;
     }
     const sharers = [...this.players.values()].filter(
       (slot) => monster.fought.has(slot.character.id) || (!isFallen(slot) && distance(slot.character.position, monster.position) <= COMBAT.shareRadius),
@@ -3680,11 +4222,11 @@ export class SpaceActor {
     this.scatter(monster.position, drops);
   }
 
-  /** Frees a slot of the nightmare's spawn, if it has one, to refill after the kind's respawn time from now. */
-  private freeSpawnSlot({ timer, kind }: MonsterRuntime): void {
+  /** Frees a slot of the nightmare's spawn, if it has one, to refill after the spawn's respawn time from now. */
+  private freeSpawnSlot({ timer }: MonsterRuntime): void {
     if (timer === undefined) return;
     timer.alive -= 1;
-    timer.spawnAt = this.now() + kind.respawnSeconds * 1000;
+    timer.spawnAt = this.now() + spawnRespawnSeconds(timer.definition) * 1000;
   }
 
   /**
@@ -3753,19 +4295,20 @@ export class SpaceActor {
   }
 
   /**
-   * The one way health reaches a standing dreamer from a Healer: as much of `amount`, made whole, as
-   * they miss. Only the raise stands a fallen dreamer up, so a fallen one is given none. The threat
-   * it raises against the Healer is shared among the nightmares not driven off that hold threat
-   * against the dreamer, and the Healer earns practice by it: half for mending themselves, and quest
-   * progress only for mending another. It counts the Healer among those who fought each nightmare
-   * the dreamer fought. A Healer no longer in the space raises nothing and earns nothing.
+   * The one way health reaches a standing dreamer, from a Healer or, with no `healerId`, from the
+   * world: as much of `amount`, made whole, as they miss. Only the raise stands a fallen dreamer up,
+   * so a fallen one is given none. The threat it raises against the Healer is shared among the
+   * nightmares not driven off that hold threat against the dreamer, and the Healer earns practice by
+   * it: half for mending themselves, and quest progress only for mending another. It counts the
+   * Healer among those who fought each nightmare the dreamer fought. Health from the world, or from
+   * a source that is no dreamer in the space, raises nothing and earns nothing.
    */
-  private heal(healerId: string, target: PlayerSlot, amount: number): void {
+  private heal(healerId: string | undefined, target: PlayerSlot, amount: number): void {
     const energy = target.character.energy;
     const given = isFallen(target) ? 0 : Math.min(wholeAmount(amount), energy.healthMax - energy.healthCurrent);
     if (given <= 0) return;
     this.setEnergy(target, { ...energy, healthCurrent: energy.healthCurrent + given });
-    const healer = this.players.get(healerId);
+    const healer = healerId === undefined ? undefined : this.players.get(healerId);
     if (healer === undefined) return;
     this.joinFightsOf(healer, target);
     const fighting = [...this.monsters.values()].filter((monster) => monster.lyingUntil === undefined && monster.threat.has(target.character.id));

@@ -5,8 +5,9 @@ import { isTier } from './items.ts';
 import type { Tier } from './items.ts';
 import { keeperOf } from './lands.ts';
 import { monsterKind } from './monsterKinds.ts';
-import type { BossKindId, MonsterKindId } from './monsterKinds.ts';
+import type { BossKindId, MonsterKindId, SummonedKindId } from './monsterKinds.ts';
 import type { QuestCarrier, QuestObjective, QuestReward, QuestTerms } from './quests.ts';
+import { spawnRespawnSeconds } from './sector.ts';
 import type { Sector } from './sector.ts';
 
 /**
@@ -44,9 +45,10 @@ const ITEM_CHANCE = 0.25;
 
 /**
  * The kinds a bounty names: every kind but a boss, which its one spawn keeps a single one of, long
- * between returns, for every dreamer to share. A boss's chamber is no land.
+ * between returns, for every dreamer to share, and none that only a boss brings into its fight, which
+ * counts for nothing. A boss's chamber is no land.
  */
-export type BountyKindId = Exclude<MonsterKindId, BossKindId>;
+export type BountyKindId = Exclude<MonsterKindId, BossKindId | SummonedKindId>;
 
 /**
  * The lines a bounty says what it asks in, by kind and objective: core catalog keys taking the
@@ -55,11 +57,63 @@ export type BountyKindId = Exclude<MonsterKindId, BossKindId>;
  */
 export const BOUNTY_KINDS: Record<BountyKindId, Record<BountyObjective, string>> = {
   ghost: { driveOff: 'Drive off %@ Ghosts there.', collect: 'Gather %@ Ghostly Wisps from Ghosts.' },
+  'petal-wisp': { driveOff: 'Drive off %@ Petal Wisps there.', collect: 'Gather %@ Wisp Petals from Petal Wisps.' },
+  'meadow-hare': { driveOff: 'Drive off %@ Meadow Hares there.', collect: "Gather %@ Hare's Feet from Meadow Hares." },
+  'field-bee': { driveOff: 'Drive off %@ Field Bees there.', collect: 'Gather %@ Bee Stings from Field Bees.' },
+  'bloom-mantis': { driveOff: 'Drive off %@ Bloom Mantises there.', collect: 'Gather %@ Mantis Hooks from Bloom Mantises.' },
+  'nettle-sprite': { driveOff: 'Drive off %@ Nettle Sprites there.', collect: 'Gather %@ Nettle Barbs from Nettle Sprites.' },
+  'blossom-stag': { driveOff: 'Drive off %@ Blossom Stags there.', collect: 'Gather %@ Blossom Antler Tips from Blossom Stags.' },
+  werewolf: { driveOff: 'Drive off %@ Werewolves there.', collect: 'Gather %@ Werewolf Tufts from Werewolves.' },
+  'hive-guard': { driveOff: 'Drive off %@ Hive Guards there.', collect: 'Gather %@ Guard Mandibles from Hive Guards.' },
+  'wax-golem': { driveOff: 'Drive off %@ Wax Golems there.', collect: 'Gather %@ Wax Cores from Wax Golems.' },
+  'comb-drone': { driveOff: 'Drive off %@ Comb Drones there.', collect: 'Gather %@ Wax Plates from Comb Drones.' },
+  'orchard-crow': { driveOff: 'Drive off %@ Orchard Crows there.', collect: 'Gather %@ Crow Feathers from Orchard Crows.' },
+  'melt-newt': { driveOff: 'Drive off %@ Melt Newts there.', collect: 'Gather %@ Newt Crests from Melt Newts.' },
+  'mud-toad': { driveOff: 'Drive off %@ Mud Toads there.', collect: 'Gather %@ Wart Stones from Mud Toads.' },
+  'bud-shaman': { driveOff: 'Drive off %@ Bud Shamans there.', collect: "Gather %@ Shaman's Buds from Bud Shamans." },
+  'lantern-moth': { driveOff: 'Drive off %@ Lantern Moths there.', collect: 'Gather %@ Eyespot Scales from Lantern Moths.' },
+  'troll-raider': { driveOff: 'Drive off %@ Troll Raiders there.', collect: 'Gather %@ Troll Tusks from Troll Raiders.' },
+  'thorn-warden': { driveOff: 'Drive off %@ Thorn Wardens there.', collect: "Gather %@ Warden's Thorns from Thorn Wardens." },
+  'moss-troll': { driveOff: 'Drive off %@ Moss Trolls there.', collect: 'Gather %@ Moss Caps from Moss Trolls.' },
+  'plume-warden': { driveOff: 'Drive off %@ Plume Wardens there.', collect: 'Gather %@ Plumes from Plume Wardens.' },
+  'bloom-thrall': { driveOff: 'Drive off %@ Bloom Thralls there.', collect: "Gather %@ Thrall's Briars from Bloom Thralls." },
+  'strangler-vine': { driveOff: 'Drive off %@ Strangler Vines there.', collect: 'Gather %@ Vine Nectaries from Strangler Vines.' },
   wolf: { driveOff: 'Drive off %@ Wolves there.', collect: "Gather %@ Wolf's Fangs from Wolves." },
   boar: { driveOff: 'Drive off %@ Boars there.', collect: "Gather %@ Boar's Tusks from Boars." },
   bogey: { driveOff: 'Drive off %@ Bogeys there.', collect: "Gather %@ Bogey's Knots from Bogeys." },
   'skeleton-minion': { driveOff: 'Drive off %@ Skeletons there.', collect: 'Gather %@ Old Bones from Skeletons.' },
   'skeleton-warrior': { driveOff: 'Drive off %@ Skeleton Warriors there.', collect: 'Gather %@ Cracked Skulls from Skeleton Warriors.' },
+};
+
+/** `BOUNTY_KINDS` in the singular, for a bounty that asks for one: core catalog keys taking no count. */
+export const BOUNTY_KINDS_FOR_ONE: Record<BountyKindId, Record<BountyObjective, string>> = {
+  ghost: { driveOff: 'Drive off a Ghost there.', collect: 'Gather a Ghostly Wisp from Ghosts.' },
+  'petal-wisp': { driveOff: 'Drive off a Petal Wisp there.', collect: 'Gather a Wisp Petal from Petal Wisps.' },
+  'meadow-hare': { driveOff: 'Drive off a Meadow Hare there.', collect: "Gather a Hare's Foot from Meadow Hares." },
+  'field-bee': { driveOff: 'Drive off a Field Bee there.', collect: 'Gather a Bee Sting from Field Bees.' },
+  'bloom-mantis': { driveOff: 'Drive off a Bloom Mantis there.', collect: 'Gather a Mantis Hook from Bloom Mantises.' },
+  'nettle-sprite': { driveOff: 'Drive off a Nettle Sprite there.', collect: 'Gather a Nettle Barb from Nettle Sprites.' },
+  'blossom-stag': { driveOff: 'Drive off a Blossom Stag there.', collect: 'Gather a Blossom Antler Tip from Blossom Stags.' },
+  werewolf: { driveOff: 'Drive off a Werewolf there.', collect: 'Gather a Werewolf Tuft from Werewolves.' },
+  'hive-guard': { driveOff: 'Drive off a Hive Guard there.', collect: 'Gather a Guard Mandible from Hive Guards.' },
+  'wax-golem': { driveOff: 'Drive off a Wax Golem there.', collect: 'Gather a Wax Core from Wax Golems.' },
+  'comb-drone': { driveOff: 'Drive off a Comb Drone there.', collect: 'Gather a Wax Plate from Comb Drones.' },
+  'orchard-crow': { driveOff: 'Drive off an Orchard Crow there.', collect: 'Gather a Crow Feather from Orchard Crows.' },
+  'melt-newt': { driveOff: 'Drive off a Melt Newt there.', collect: 'Gather a Newt Crest from Melt Newts.' },
+  'mud-toad': { driveOff: 'Drive off a Mud Toad there.', collect: 'Gather a Wart Stone from Mud Toads.' },
+  'bud-shaman': { driveOff: 'Drive off a Bud Shaman there.', collect: "Gather a Shaman's Bud from Bud Shamans." },
+  'lantern-moth': { driveOff: 'Drive off a Lantern Moth there.', collect: 'Gather an Eyespot Scale from Lantern Moths.' },
+  'troll-raider': { driveOff: 'Drive off a Troll Raider there.', collect: 'Gather a Troll Tusk from Troll Raiders.' },
+  'thorn-warden': { driveOff: 'Drive off a Thorn Warden there.', collect: "Gather a Warden's Thorn from Thorn Wardens." },
+  'moss-troll': { driveOff: 'Drive off a Moss Troll there.', collect: 'Gather a Moss Cap from Moss Trolls.' },
+  'plume-warden': { driveOff: 'Drive off a Plume Warden there.', collect: 'Gather a Plume from Plume Wardens.' },
+  'bloom-thrall': { driveOff: 'Drive off a Bloom Thrall there.', collect: "Gather a Thrall's Briar from Bloom Thralls." },
+  'strangler-vine': { driveOff: 'Drive off a Strangler Vine there.', collect: 'Gather a Vine Nectary from Strangler Vines.' },
+  wolf: { driveOff: 'Drive off a Wolf there.', collect: "Gather a Wolf's Fang from Wolves." },
+  boar: { driveOff: 'Drive off a Boar there.', collect: "Gather a Boar's Tusk from Boars." },
+  bogey: { driveOff: 'Drive off a Bogey there.', collect: "Gather a Bogey's Knot from Bogeys." },
+  'skeleton-minion': { driveOff: 'Drive off a Skeleton there.', collect: 'Gather an Old Bone from Skeletons.' },
+  'skeleton-warrior': { driveOff: 'Drive off a Skeleton Warrior there.', collect: 'Gather a Cracked Skull from Skeleton Warriors.' },
 };
 
 export function isBountyKindId(value: string): value is BountyKindId {
@@ -117,22 +171,33 @@ export function bountyDay(id: BountyId): number {
 /**
  * A land bounties are set in: a sector holding monster spawns, at every hour, of a kind a bounty
  * names, with how many of each it keeps alive, in kind order. A night pack is left out, since a
- * dreamer could not drive it off by day.
+ * dreamer could not drive it off by day. A rare's spawn, one that comes back more slowly than its
+ * kind (`isRareSpawn`), counts only for a kind no other spawn of the land keeps, which is then
+ * `rare`, so a bounty never waits on a rare coming back more than once.
  */
 export interface BountyLand {
   name: string;
-  kinds: { kind: BountyKindId; alive: number }[];
+  kinds: { kind: BountyKindId; alive: number; rare?: true }[];
+}
+
+/** Whether a spawn refills more slowly than its kind does, as a land's rare does. */
+function isRareSpawn(spawn: Sector['monsterSpawns'][number]): boolean {
+  return spawnRespawnSeconds(spawn) > monsterKind(spawn.kind).respawnSeconds;
 }
 
 /** The lands of the sectors, in name order. */
 export function bountyLands(sectors: readonly Pick<Sector, 'name' | 'monsterSpawns'>[]): BountyLand[] {
   return sectors
     .flatMap((sector) => {
-      const alive = new Map<BountyKindId, number>();
+      const ordinary = new Map<BountyKindId, number>();
+      const rare = new Map<BountyKindId, number>();
       for (const spawn of sector.monsterSpawns) {
-        if (isBountyKindId(spawn.kind) && spawn.hours === undefined) alive.set(spawn.kind, (alive.get(spawn.kind) ?? 0) + spawn.maxAlive);
+        if (!isBountyKindId(spawn.kind) || spawn.hours !== undefined) continue;
+        const counts = isRareSpawn(spawn) ? rare : ordinary;
+        counts.set(spawn.kind, (counts.get(spawn.kind) ?? 0) + spawn.maxAlive);
       }
-      const kinds = [...alive].map(([kind, count]) => ({ kind, alive: count })).sort((a, b) => (a.kind < b.kind ? -1 : 1));
+      const rareOnly = [...rare].filter(([kind]) => !ordinary.has(kind)).map(([kind, count]) => ({ kind, alive: count, rare: true as const }));
+      const kinds = [...[...ordinary].map(([kind, count]) => ({ kind, alive: count })), ...rareOnly].sort((a, b) => (a.kind < b.kind ? -1 : 1));
       return kinds.length === 0 ? [] : [{ name: sector.name, kinds }];
     })
     .sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -144,17 +209,18 @@ export function bountyLands(sectors: readonly Pick<Sector, 'name' | 'monsterSpaw
  * its land, and a trophy wherever its kind left it. So a `collect` of a kind another offered bounty
  * of the day rolled too becomes a `driveOff`, and no nightmare advances two that a dreamer can take.
  * The board picks its three from the day alone, whatever they ask, so which are offered is settled
- * before any `collect` becomes a `driveOff`. Each asks twice as many as the land keeps alive of the
- * kind, at most `MOST_ASKED`. It pays the kind's bounty in coins for each it asks, and by
+ * before any `collect` becomes a `driveOff`. Each asks as many as the land keeps alive of the kind,
+ * at most `MOST_ASKED`, and one of a `rare` kind, so one sweep of the land finishes it with no wait
+ * for a nightmare to come back. It pays the kind's bounty in coins for each it asks, and by
  * `ITEM_CHANCE` an item at the highest tier among the land's kinds.
  */
 export function dayBounties(day: number, lands: readonly BountyLand[]): Bounty[] {
   const rolled = lands.map((land): Bounty => {
     const roll = seededSequence(hashString(`${day}:${land.name}`));
-    const { kind, alive } = land.kinds[Math.floor(roll() * land.kinds.length)]!;
+    const { kind, alive, rare } = land.kinds[Math.floor(roll() * land.kinds.length)]!;
     const objective = BOUNTY_OBJECTIVES[Math.floor(roll() * BOUNTY_OBJECTIVES.length)]!;
     const paysItem = roll() < ITEM_CHANCE;
-    const count = Math.min(2 * alive, MOST_ASKED);
+    const count = rare ? 1 : Math.min(alive, MOST_ASKED);
     const gear = Math.max(...land.kinds.map((candidate) => monsterKind(candidate.kind).tier)) as Tier;
     return { day, land: land.name, monsterKind: kind, objective, count, reward: { coins: count * monsterKind(kind).bounty, ...(paysItem ? { gear } : {}) } };
   });
@@ -165,12 +231,12 @@ export function dayBounties(day: number, lands: readonly BountyLand[]): Bounty[]
 }
 
 /**
- * What a bounty asks and pays as a quest: one objective, counted as a quest's are, and coins and,
- * when it pays one, an uncommon item.
+ * What a bounty asks and pays as a quest: one objective, counted as a quest's are and read in the
+ * singular when it asks for one, and coins and, when it pays one, an uncommon item.
  */
 export function bountyQuest(bounty: Bounty): QuestTerms {
   const { land, monsterKind: kind, objective, count, reward } = bounty;
-  const labelKey = BOUNTY_KINDS[kind][objective];
+  const labelKey = (count === 1 ? BOUNTY_KINDS_FOR_ONE : BOUNTY_KINDS)[kind][objective];
   const asked: QuestObjective =
     objective === 'driveOff' ? { kind: 'driveOff', count, monsterKind: kind, sector: land, labelKey } : { kind: 'collect', count, monsterKind: kind, labelKey };
   const paid: QuestReward = reward.gear === undefined ? { coins: reward.coins } : { coins: reward.coins, gear: reward.gear, gearRarity: 'uncommon' };

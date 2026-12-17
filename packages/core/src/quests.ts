@@ -19,7 +19,7 @@ import type { BaseItemId, NeutralRarity, Tier } from './items.ts';
 import { FIRST_TEACHING, TEACHING_IDS, TRIAL_QUESTS, TRIAL_REWARDS, teaching, teachingStanding } from './lucidity.ts';
 import type { HeldRank, TeachingId } from './lucidity.ts';
 import { isMonsterKindId } from './monsterKinds.ts';
-import type { MonsterKindId } from './monsterKinds.ts';
+import type { MonsterKindId, SummonedKindId } from './monsterKinds.ts';
 import type { People } from './people.ts';
 import { sectorPointInSpace } from './sector.ts';
 
@@ -478,9 +478,35 @@ export function collectsTrophy(log: QuestLog, monsterKind: MonsterKindId): boole
   );
 }
 
-/** The catalog key of the trophy each nightmare kind leaves for a dreamer who collects it. It never enters the bag. */
-export const TROPHIES: Record<MonsterKindId, string> = {
+/**
+ * The catalog key of the trophy each nightmare kind leaves for a dreamer who collects it, for every
+ * kind but those only a boss brings into its fight. It never enters the bag.
+ */
+export const TROPHIES: Record<Exclude<MonsterKindId, SummonedKindId>, string> = {
   ghost: 'Ghostly Wisp',
+  'petal-wisp': 'Wisp Petal',
+  'meadow-hare': "Hare's Foot",
+  'field-bee': 'Bee Sting',
+  'bloom-mantis': 'Mantis Hook',
+  'nettle-sprite': 'Nettle Barb',
+  'blossom-stag': 'Blossom Antler Tip',
+  werewolf: 'Werewolf Tuft',
+  'hive-guard': 'Guard Mandible',
+  'wax-golem': 'Wax Core',
+  'comb-drone': 'Wax Plate',
+  'hive-queen': "Queen's Crown",
+  'orchard-crow': 'Crow Feather',
+  'melt-newt': 'Newt Crest',
+  'mud-toad': 'Wart Stone',
+  'bud-shaman': "Shaman's Bud",
+  'lantern-moth': 'Eyespot Scale',
+  'troll-raider': 'Troll Tusk',
+  'thorn-warden': "Warden's Thorn",
+  'moss-troll': 'Moss Cap',
+  'plume-warden': 'Plume',
+  'bloom-thrall': "Thrall's Briar",
+  'strangler-vine': 'Vine Nectary',
+  ver: 'Heartbloom',
   wolf: "Wolf's Fang",
   boar: "Boar's Tusk",
   bogey: "Bogey's Knot",
@@ -489,7 +515,8 @@ export const TROPHIES: Record<MonsterKindId, string> = {
   necromancer: "Necromancer's Sigil",
 };
 
-/** The catalog key of the kind's trophy; `undefined` for a kind this build does not know. */
+/** The catalog key of the kind's trophy; `undefined` for a kind this build does not know, or one that leaves no trophy (`SUMMONED_KINDS`). */
 export function trophyLabelKey(monsterKind: string): string | undefined {
-  return isMonsterKindId(monsterKind) ? TROPHIES[monsterKind] : undefined;
+  const trophies: Partial<Record<MonsterKindId, string>> = TROPHIES;
+  return isMonsterKindId(monsterKind) ? trophies[monsterKind] : undefined;
 }

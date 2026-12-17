@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABILITIES, SOMNIO_CONSTANTS, distance, headingFromCardinal, monsterKind } from '@somnio/core';
+import { ABILITIES, OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, distance, headingFromCardinal, monsterKind } from '@somnio/core';
 import type { Character, Point } from '@somnio/core';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
 import {
@@ -21,8 +21,8 @@ import {
   strikeAndLeave,
   wearing,
 } from './support/combat.ts';
-import { collectMessages, entityMoves } from './support/frames.ts';
-import { attachPlayer, makeMonsterSpawn } from './support/sectorFactory.ts';
+import { collectMessages, entityMoves, recordingOutbox } from './support/frames.ts';
+import { attachPlayer, makeClockedSpace, makeMonsterSpawn, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
 
 /** A Fighter who has learned Brace, which braces them for 4 s at rank 1, and Lunge. */
 const BRACER: Partial<Character> = { lucidity: lucidity('fighter', { strike: 2, guard: 1, brace: 1, lunge: 1 }) };
@@ -45,7 +45,7 @@ describe('using an ability', () => {
     const seen = await collectMessages(bob.outbox);
     expect(payloads(seen, 'ability')).toEqual([{ entityId: alice.entityId, abilityId: 'brace' }]);
     expect(payloads(seen, 'cooldowns')).toEqual([{ globalSeconds: 0, cooldowns: [] }]);
-    expect(payloads(seen, 'effects')).toEqual([]);
+    expect(payloads(seen, 'effects')).toEqual([{ entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 4 }] }]);
   });
 
   it('is refused within its own cooldown, spending nothing, and taken once it is over', async () => {
@@ -117,7 +117,7 @@ describe('slot 1 beside the abilities', () => {
 });
 
 describe('effects shown to others', () => {
-  it('reach a dreamer at once on targeting the holder and on every change after, and no other viewer', async () => {
+  it('reach every dreamer who sees the holder on every change, and a dreamer at once on targeting the holder', async () => {
     const { clock, space } = arena({}, { ghost: false });
     const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: BRACER });
     const bob = attachPlayer(space, { x: 8, z: 5 }, 'bob');
@@ -129,13 +129,32 @@ describe('effects shown to others', () => {
     clock.ms += 3000;
     space.step(0);
     expect(payloads(await collectMessages(bob.outbox), 'effects')).toEqual([
+      { entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 4 }] },
       { entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 3 }] },
       { entityId: alice.entityId, effects: [] },
     ]);
-    expect(payloads(await collectMessages(carol.outbox), 'effects')).toEqual([]);
+    expect(payloads(await collectMessages(carol.outbox), 'effects')).toEqual([
+      { entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 4 }] },
+      { entityId: alice.entityId, effects: [] },
+    ]);
   });
 
-  it('stop once the dreamer targets something else, whose own reach them at once', async () => {
+  it('reach a dreamer coming into view of the holder after its entity, as they join and as they step into a sector that sees it', async () => {
+    const { space } = makeClockedSpace(makeWorld(makeSectorLine()), OUTDOOR_SPACE_ID);
+    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: BRACER });
+    space.handleUseAbility('brace', alice.entityId);
+    const braced = { tag: 'effects', payload: { entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 4 }] } };
+    const joiner = await collectMessages(attachPlayer(space, { x: 30, z: 5 }, 'joiner').outbox);
+    const entity = joiner.findIndex((message) => message.tag === 'entity' && message.payload.id === alice.entityId);
+    expect(joiner.slice(entity + 1, entity + 2)).toEqual([braced]);
+    const walker = recordingOutbox();
+    const walkerId = attachPlayer(space, { x: 41, z: 5 }, 'walker', { outbox: walker.outbox }).entityId;
+    expect(payloads(walker.sent, 'effects')).toEqual([]);
+    space.handleMove({ x: 39.5, z: 5, facing: 270, gait: 'walk', placementRevision: 0 }, walkerId);
+    expect(payloads(walker.sent, 'effects')).toEqual([braced.payload]);
+  });
+
+  it("reach a dreamer at once for each target they choose, the holder's going on while they see it", async () => {
     const { clock, space } = arena();
     const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: BRACER });
     const bob = attachPlayer(space, { x: 8, z: 5 }, 'bob');
@@ -146,7 +165,9 @@ describe('effects shown to others', () => {
     space.step(0);
     expect(payloads(await collectMessages(bob.outbox), 'effects')).toEqual([
       { entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 4 }] },
+      { entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 4 }] },
       { entityId: GHOST, effects: [] },
+      { entityId: alice.entityId, effects: [] },
     ]);
   });
 });
@@ -392,7 +413,7 @@ describe('an ability at its third rank', () => {
   });
 });
 
-describe("the Fighters' Set", () => {
+describe("the Crypt Warden, the Fighters' set at tier 3", () => {
   it.each([
     // A landed cudgel swing's 11 at Cleave's first rank, 6.6, taken whole as 7 of the Ghost's 60.
     ['no set', undefined, 0.88],

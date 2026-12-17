@@ -256,6 +256,16 @@ describe('field commit', () => {
     expect(h.panel.root.textContent).not.toContain('Radius');
   });
 
+  /** The sector file refuses a spawn of a kind only a boss brings into its fight, so the picker never offers one. */
+  it("offers a monster spawn every kind a spawn may keep, a boss's included, and no summon", () => {
+    const h = harness();
+    h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
+    const kinds = [...h.picker('Kind').options].map((option) => option.value);
+    expect(kinds).toContain('hive-queen');
+    expect(kinds).not.toContain('nurse-bee');
+    expect(kinds).not.toContain('thornling');
+  });
+
   /** The sector file refuses a chance outside 0 to 1, so the field never puts one in the document. */
   it("holds a monster spawn's elite chance to 0 to 1, in hundredths", () => {
     const h = harness();
@@ -269,7 +279,7 @@ describe('field commit', () => {
   });
 });
 
-describe("a monster spawn's route and hours", () => {
+describe("a monster spawn's route, hours, and respawn time", () => {
   it('writes a route typed as points from the area corner, removes it when emptied, and refuses one the sector file refuses', () => {
     const h = harness();
     h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
@@ -287,6 +297,19 @@ describe("a monster spawn's route and hours", () => {
     }
     h.type('Route', '');
     expect('route' in h.document.sector.monsterSpawns[0]!).toBe(false);
+  });
+
+  it('writes a respawn time of its own in whole seconds, removes it when emptied, and refuses one the sector file refuses', () => {
+    const h = harness();
+    h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
+    h.type('Respawn seconds', '749.6');
+    expect(h.document.sector.monsterSpawns[0]!.respawnSeconds).toBe(750);
+    for (const refused of ['0', '3601', 'soon']) {
+      h.type('Respawn seconds', refused);
+      expect(h.input('Respawn seconds').value).toBe('750');
+    }
+    h.type('Respawn seconds', '');
+    expect('respawnSeconds' in h.document.sector.monsterSpawns[0]!).toBe(false);
   });
 
   it('keeps a spawn to the night when ticked, and removes the key again when not', () => {
@@ -423,6 +446,24 @@ describe("an NPC's lines", () => {
     h.type('Greeting', '   ', 'blur');
     expect('greeting' in libus(h)).toBe(false);
     expect(textarea(h, 'Greeting').value).toBe('');
+  });
+
+  it("writes a people's greeting as one undo step, in the peoples' order, and removes the key once none is left", () => {
+    const h = harness();
+    h.select([{ kind: 'npc', id: 'libus' }]);
+    const depth = h.document.undoDepth;
+    h.type('Greeting for Lumina', 'Warm days, $name.');
+    h.type('Greeting for Vigils', 'One of us, $name.');
+    expect(libus(h).greetings).toEqual([
+      { people: 'vigils', text: 'One of us, $name.' },
+      { people: 'lumina', text: 'Warm days, $name.' },
+    ]);
+    expect(h.document.undoDepth).toBe(depth + 2);
+    h.type('Greeting for Vigils', '   ', 'blur');
+    expect(libus(h).greetings).toEqual([{ people: 'lumina', text: 'Warm days, $name.' }]);
+    h.type('Greeting for Lumina', '', 'blur');
+    expect('greetings' in libus(h)).toBe(false);
+    expect(textarea(h, 'Greeting for Lumina').value).toBe('');
   });
 
   it("writes a step's text and whom it is for, each as one undo step", () => {

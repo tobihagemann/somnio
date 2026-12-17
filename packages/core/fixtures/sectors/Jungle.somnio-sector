@@ -1,0 +1,2143 @@
+{
+  "blockers": [
+    {
+      "depth": 40.96,
+      "id": "bloom-wall",
+      "width": 12.8,
+      "x": 28.16,
+      "z": 0
+    },
+    {
+      "depth": 7.18,
+      "id": "south-band",
+      "width": 28.16,
+      "x": 0,
+      "z": 33.78
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "jungle-floor",
+    "marks": [
+      {
+        "id": "gen-road-east",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.776,
+              "z": 20.48
+            },
+            {
+              "x": 0.871,
+              "z": 20.48
+            },
+            {
+              "x": 1.743,
+              "z": 20.48
+            },
+            {
+              "x": 2.614,
+              "z": 20.48
+            },
+            {
+              "x": 3.486,
+              "z": 20.48
+            },
+            {
+              "x": 4.357,
+              "z": 20.48
+            },
+            {
+              "x": 5.229,
+              "z": 20.48
+            },
+            {
+              "x": 6.1,
+              "z": 20.48
+            },
+            {
+              "x": 6.883,
+              "z": 21.033
+            },
+            {
+              "x": 7.667,
+              "z": 21.587
+            },
+            {
+              "x": 8.45,
+              "z": 22.14
+            },
+            {
+              "x": 9.233,
+              "z": 22.693
+            },
+            {
+              "x": 10.017,
+              "z": 23.247
+            },
+            {
+              "x": 10.8,
+              "z": 23.8
+            },
+            {
+              "x": 11.62,
+              "z": 23.37
+            },
+            {
+              "x": 12.44,
+              "z": 22.94
+            },
+            {
+              "x": 13.26,
+              "z": 22.51
+            },
+            {
+              "x": 14.08,
+              "z": 22.08
+            },
+            {
+              "x": 14.9,
+              "z": 21.65
+            },
+            {
+              "x": 15.72,
+              "z": 21.22
+            },
+            {
+              "x": 16.54,
+              "z": 20.79
+            },
+            {
+              "x": 17.36,
+              "z": 20.36
+            },
+            {
+              "x": 17.18,
+              "z": 19.402
+            },
+            {
+              "x": 17,
+              "z": 18.443
+            },
+            {
+              "x": 16.82,
+              "z": 17.485
+            },
+            {
+              "x": 16.64,
+              "z": 16.527
+            },
+            {
+              "x": 16.46,
+              "z": 15.568
+            },
+            {
+              "x": 16.28,
+              "z": 14.61
+            },
+            {
+              "x": 16.926,
+              "z": 13.851
+            },
+            {
+              "x": 17.571,
+              "z": 13.093
+            },
+            {
+              "x": 18.217,
+              "z": 12.334
+            },
+            {
+              "x": 18.863,
+              "z": 11.576
+            },
+            {
+              "x": 19.509,
+              "z": 10.817
+            },
+            {
+              "x": 20.154,
+              "z": 10.059
+            },
+            {
+              "x": 20.8,
+              "z": 9.3
+            },
+            {
+              "x": 20.107,
+              "z": 8.667
+            },
+            {
+              "x": 19.413,
+              "z": 8.033
+            },
+            {
+              "x": 18.72,
+              "z": 7.4
+            },
+            {
+              "x": 18.027,
+              "z": 6.767
+            },
+            {
+              "x": 17.333,
+              "z": 6.133
+            },
+            {
+              "x": 16.64,
+              "z": 5.5
+            },
+            {
+              "x": 16.64,
+              "z": 4.583
+            },
+            {
+              "x": 16.64,
+              "z": 3.667
+            },
+            {
+              "x": 16.64,
+              "z": 2.75
+            },
+            {
+              "x": 16.64,
+              "z": 1.833
+            },
+            {
+              "x": 16.64,
+              "z": 0.917
+            },
+            {
+              "x": 16.64,
+              "z": 0.776
+            },
+            {
+              "x": 16.42,
+              "z": 0.776
+            }
+          ],
+          "radius": 1.6
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 4.5,
+      "eliteChance": 0.15,
+      "id": "plume-wardens-east",
+      "kind": "plume-warden",
+      "maxAlive": 2,
+      "width": 3.6,
+      "x": 24,
+      "z": 13
+    },
+    {
+      "depth": 3.5,
+      "eliteChance": 0.15,
+      "id": "plume-wardens-north",
+      "kind": "plume-warden",
+      "maxAlive": 2,
+      "width": 3.6,
+      "x": 24.2,
+      "z": 5.1
+    },
+    {
+      "depth": 4,
+      "eliteChance": 0.15,
+      "id": "plume-wardens-south",
+      "kind": "plume-warden",
+      "maxAlive": 2,
+      "width": 3.8,
+      "x": 16.6,
+      "z": 28.2
+    },
+    {
+      "depth": 1.2,
+      "eliteChance": 0.15,
+      "id": "strangler-vine-south-bend",
+      "kind": "strangler-vine",
+      "maxAlive": 1,
+      "width": 1.2,
+      "x": 11.3,
+      "z": 25.9
+    },
+    {
+      "depth": 1.2,
+      "eliteChance": 0.15,
+      "id": "strangler-vine-east-bend",
+      "kind": "strangler-vine",
+      "maxAlive": 1,
+      "width": 1.2,
+      "x": 19.4,
+      "z": 20.4
+    },
+    {
+      "depth": 1,
+      "eliteChance": 0.15,
+      "id": "strangler-vine-north-bend",
+      "kind": "strangler-vine",
+      "maxAlive": 1,
+      "width": 1,
+      "x": 19,
+      "z": 3.6
+    },
+    {
+      "depth": 9.5,
+      "eliteChance": 0.15,
+      "id": "plume-wardens-glade",
+      "kind": "plume-warden",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 0.7,
+          "z": 9.1
+        },
+        {
+          "x": 0.7,
+          "z": 0.4
+        }
+      ],
+      "width": 1.2,
+      "x": 14.1,
+      "z": 10.4
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "This is spring at its end, run wild. Ver's Heart lies north of here."
+        },
+        {
+          "text": "We wake, $name. That is all we do. Here the bloom would swallow even that.",
+          "when": {
+            "people": "vigils"
+          }
+        },
+        {
+          "text": "Plume Wardens patrol my path. With their plumes I can mark a safe way through. Bring me four.",
+          "when": {
+            "quest": "into-the-bloom",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four plumes, $name. The wardens walk in pairs.",
+          "when": {
+            "quest": "into-the-bloom",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The way is marked. Custos keeps watch at the Heart. Go gently.",
+          "when": {
+            "quest": "into-the-bloom",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Strangler Vines wait at the bends and drag down whoever passes. Clear three.",
+          "when": {
+            "quest": "strangled-paths",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three vines, $name. Look at the bends of the path.",
+          "when": {
+            "quest": "strangled-paths",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 20,
+      "greeting": "Keep to my path, $name. Everything else here grows teeth.",
+      "greetings": [
+        {
+          "people": "vigils",
+          "text": "Still awake, $name? Good. Out here, sleep is what gets you."
+        }
+      ],
+      "id": "semita",
+      "name": "Semita",
+      "outfit": [
+        {
+          "baseId": "shoulders",
+          "slot": "shoulders",
+          "tier": 2
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 2
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 2
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 2
+        },
+        {
+          "slot": "head",
+          "wearId": "semita-brim"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "semita-machete"
+        }
+      ],
+      "x": 4.6,
+      "z": 18.1
+    }
+  ],
+  "origin": {
+    "x": 204.8,
+    "z": 0
+  },
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "jungle-root-c",
+      "x": 11.4,
+      "yaw": 9,
+      "z": 16.36
+    },
+    {
+      "id": "p1",
+      "modelId": "jungle-root-b",
+      "x": 6.81,
+      "yaw": 172,
+      "z": 26.67
+    },
+    {
+      "id": "p2",
+      "modelId": "jungle-root-a",
+      "x": 21.37,
+      "yaw": 78,
+      "z": 14.68
+    },
+    {
+      "id": "p3",
+      "modelId": "rim-spire-b",
+      "x": 34.9898,
+      "yaw": -29,
+      "z": 28.7793
+    },
+    {
+      "id": "p4",
+      "modelId": "rim-rose-c",
+      "x": 36.4849,
+      "yaw": -18,
+      "z": 12.8854
+    },
+    {
+      "id": "p5",
+      "modelId": "rim-spire-a",
+      "x": 32.5007,
+      "yaw": -44,
+      "z": 7.1975
+    },
+    {
+      "id": "p6",
+      "modelId": "rim-rose-a",
+      "x": 39.0792,
+      "yaw": 7,
+      "z": 23.6441
+    },
+    {
+      "id": "p7",
+      "modelId": "rim-rose-a",
+      "x": 28.8148,
+      "yaw": -11,
+      "z": 25.4802
+    },
+    {
+      "id": "p8",
+      "modelId": "rim-rose-a",
+      "x": 36.5168,
+      "yaw": 20,
+      "z": 38.9619
+    },
+    {
+      "id": "p9",
+      "modelId": "rim-spire-b",
+      "x": 31.5841,
+      "yaw": -8,
+      "z": 19.3739
+    },
+    {
+      "id": "p10",
+      "modelId": "rim-spire-c",
+      "x": 37.0178,
+      "yaw": 2,
+      "z": 6.9862
+    },
+    {
+      "id": "p11",
+      "modelId": "rim-rose-b",
+      "x": 30.8675,
+      "z": 35.547
+    },
+    {
+      "id": "p12",
+      "modelId": "rim-spire-b",
+      "x": 28.6161,
+      "yaw": 32,
+      "z": 1.8823
+    },
+    {
+      "id": "p13",
+      "modelId": "rim-rose-c",
+      "x": 33.3191,
+      "yaw": -9,
+      "z": 16.1733
+    },
+    {
+      "id": "p14",
+      "modelId": "rim-spire-b",
+      "x": 35.09,
+      "yaw": 31,
+      "z": 4.0033
+    },
+    {
+      "id": "p15",
+      "modelId": "rim-rose-a",
+      "x": 34.035,
+      "yaw": -22,
+      "z": 11.0265
+    },
+    {
+      "id": "p16",
+      "modelId": "rim-rose-c",
+      "x": 28.4808,
+      "yaw": 24,
+      "z": 6.4825
+    },
+    {
+      "id": "p17",
+      "modelId": "rim-spire-b",
+      "x": 39.051,
+      "yaw": -3,
+      "z": 2.4044
+    },
+    {
+      "id": "p18",
+      "modelId": "rim-rose-c",
+      "x": 38.1192,
+      "yaw": 33,
+      "z": 26.3809
+    },
+    {
+      "id": "p19",
+      "modelId": "rim-rose-a",
+      "x": 34.3983,
+      "yaw": -27,
+      "z": 23.7878
+    },
+    {
+      "id": "p20",
+      "modelId": "rim-spire-a",
+      "x": 29.4645,
+      "yaw": 35,
+      "z": 11.3772
+    },
+    {
+      "id": "p21",
+      "modelId": "rim-rose-c",
+      "x": 36.0495,
+      "yaw": 23,
+      "z": 31.71
+    },
+    {
+      "id": "p22",
+      "modelId": "rim-spire-c",
+      "x": 34.5361,
+      "yaw": 1,
+      "z": 35.9262
+    },
+    {
+      "id": "p23",
+      "modelId": "rim-spire-c",
+      "x": 39.115,
+      "yaw": 20,
+      "z": 30.0671
+    },
+    {
+      "id": "p24",
+      "modelId": "rim-rose-a",
+      "x": 28.4989,
+      "yaw": -18,
+      "z": 30.9081
+    },
+    {
+      "id": "p25",
+      "modelId": "rim-rose-a",
+      "x": 31.3809,
+      "yaw": 7,
+      "z": 39.6831
+    },
+    {
+      "id": "p26",
+      "modelId": "rim-spire-a",
+      "x": 29.7686,
+      "yaw": 44,
+      "z": 21.7334
+    },
+    {
+      "id": "p27",
+      "modelId": "rim-rose-c",
+      "x": 38.9185,
+      "yaw": 37,
+      "z": 37.1815
+    },
+    {
+      "id": "p28",
+      "modelId": "rim-spire-b",
+      "x": 29.6433,
+      "yaw": -37,
+      "z": 15.686
+    },
+    {
+      "id": "p29",
+      "modelId": "rim-rose-b",
+      "x": 28.2208,
+      "yaw": 20,
+      "z": 38.0346
+    },
+    {
+      "id": "p30",
+      "modelId": "rim-spire-c",
+      "x": 31.5136,
+      "yaw": 7,
+      "z": 26.8416
+    },
+    {
+      "id": "p31",
+      "modelId": "rim-rose-b",
+      "x": 39.0648,
+      "yaw": -39,
+      "z": 15.4092
+    },
+    {
+      "id": "p32",
+      "modelId": "rim-rose-b",
+      "x": 39.2192,
+      "yaw": 14,
+      "z": 20.4486
+    },
+    {
+      "id": "p33",
+      "modelId": "rim-rose-a",
+      "x": 38.8426,
+      "yaw": 42,
+      "z": 10.7658
+    },
+    {
+      "id": "p34",
+      "modelId": "rim-rose-a",
+      "x": 33.676,
+      "yaw": -33,
+      "z": 21.2427
+    },
+    {
+      "id": "p35",
+      "modelId": "rim-rose-c",
+      "x": 31.0777,
+      "yaw": 43,
+      "z": 4.0102
+    },
+    {
+      "id": "p36",
+      "modelId": "rim-spire-a",
+      "x": 32.6403,
+      "yaw": -9,
+      "z": 31.8352
+    },
+    {
+      "id": "p37",
+      "modelId": "rim-rose-a",
+      "x": 36.5836,
+      "yaw": -50,
+      "z": 16.7594
+    },
+    {
+      "id": "p38",
+      "modelId": "rim-rose-a",
+      "x": 36.2928,
+      "yaw": 12,
+      "z": 21.9645
+    },
+    {
+      "id": "p39",
+      "modelId": "rim-rose-a",
+      "x": 38.4991,
+      "yaw": 14,
+      "z": 33.2433
+    },
+    {
+      "id": "p40",
+      "modelId": "rim-rose-b",
+      "x": 28.0756,
+      "yaw": 12,
+      "z": 28.1425
+    },
+    {
+      "id": "p41",
+      "modelId": "rim-rose-a",
+      "x": 28.822,
+      "yaw": 42,
+      "z": 18.8806
+    },
+    {
+      "id": "p42",
+      "modelId": "rim-rose-a",
+      "x": 39.0672,
+      "yaw": -1,
+      "z": 5.2358
+    },
+    {
+      "id": "p43",
+      "modelId": "rim-rose-a",
+      "x": 32.2791,
+      "yaw": -30,
+      "z": 12.9469
+    },
+    {
+      "id": "p44",
+      "modelId": "jungle-spray-a",
+      "x": 36.4648,
+      "yaw": -36,
+      "z": 18.6636
+    },
+    {
+      "id": "p45",
+      "modelId": "jungle-spray-a",
+      "x": 32.9732,
+      "yaw": -17,
+      "z": 28.8303
+    },
+    {
+      "id": "p46",
+      "modelId": "jungle-root-a",
+      "x": 30.4612,
+      "yaw": 43,
+      "z": 29.1966
+    },
+    {
+      "id": "p47",
+      "modelId": "jungle-spray-b",
+      "x": 33.8376,
+      "yaw": -15,
+      "z": 19.0926
+    },
+    {
+      "id": "p48",
+      "modelId": "jungle-spray-a",
+      "x": 28.2773,
+      "yaw": 17,
+      "z": 23.3289
+    },
+    {
+      "id": "p49",
+      "modelId": "jungle-root-a",
+      "x": 29.1423,
+      "yaw": -30,
+      "z": 33.5049
+    },
+    {
+      "id": "p50",
+      "modelId": "jungle-spray-b",
+      "x": 31.9186,
+      "yaw": 41,
+      "z": 10.0674
+    },
+    {
+      "id": "p51",
+      "modelId": "jungle-spray-b",
+      "x": 39.5781,
+      "yaw": 19,
+      "z": 18.1204
+    },
+    {
+      "id": "p52",
+      "modelId": "jungle-spray-a",
+      "x": 34.2067,
+      "yaw": -7,
+      "z": 13.1828
+    },
+    {
+      "id": "p53",
+      "modelId": "jungle-spray-b",
+      "x": 36.2293,
+      "z": 2.5092
+    },
+    {
+      "id": "p54",
+      "modelId": "jungle-root-a",
+      "x": 32.9782,
+      "yaw": 6,
+      "z": 1.9058
+    },
+    {
+      "id": "p55",
+      "modelId": "jungle-spray-b",
+      "x": 31.3992,
+      "yaw": -43,
+      "z": 24.3474
+    },
+    {
+      "id": "p56",
+      "modelId": "jungle-root-b",
+      "x": 32.587,
+      "yaw": -39,
+      "z": 37.5438
+    },
+    {
+      "id": "p57",
+      "modelId": "jungle-spray-b",
+      "x": 30.1495,
+      "yaw": -45,
+      "z": 9.119
+    },
+    {
+      "id": "p58",
+      "modelId": "jungle-spray-a",
+      "x": 38.7367,
+      "yaw": 17,
+      "z": 40.3052
+    },
+    {
+      "id": "p59",
+      "modelId": "jungle-spray-a",
+      "x": 34.817,
+      "yaw": 47,
+      "z": 5.8046
+    },
+    {
+      "id": "p60",
+      "modelId": "jungle-spray-a",
+      "x": 37.4079,
+      "yaw": 47,
+      "z": 8.9817
+    },
+    {
+      "id": "p61",
+      "modelId": "jungle-spray-b",
+      "x": 35.2932,
+      "yaw": 31,
+      "z": 26.4303
+    },
+    {
+      "id": "p62",
+      "modelId": "jungle-spray-a",
+      "x": 39.5926,
+      "yaw": -48,
+      "z": 39.1946
+    },
+    {
+      "id": "p63",
+      "modelId": "jungle-spray-a",
+      "x": 33.5866,
+      "yaw": -27,
+      "z": 30.1676
+    },
+    {
+      "id": "p64",
+      "modelId": "jungle-spray-a",
+      "x": 33.679,
+      "yaw": -39,
+      "z": 34.0183
+    },
+    {
+      "id": "p65",
+      "modelId": "jungle-spray-b",
+      "x": 30.7011,
+      "yaw": -11,
+      "z": 17.5077
+    },
+    {
+      "id": "p66",
+      "modelId": "jungle-spray-a",
+      "x": 39.8784,
+      "yaw": 5,
+      "z": 12.3996
+    },
+    {
+      "id": "p67",
+      "modelId": "jungle-spray-a",
+      "x": 37.7799,
+      "yaw": -46,
+      "z": 35.231
+    },
+    {
+      "id": "p68",
+      "modelId": "jungle-spray-a",
+      "x": 33.3436,
+      "yaw": -47,
+      "z": 27.33
+    },
+    {
+      "id": "p69",
+      "modelId": "jungle-spray-b",
+      "x": 39.3452,
+      "yaw": -26,
+      "z": 7.6329
+    },
+    {
+      "id": "p70",
+      "modelId": "jungle-spray-a",
+      "x": 28.0798,
+      "yaw": 28,
+      "z": 13.0524
+    },
+    {
+      "id": "p71",
+      "modelId": "jungle-spray-b",
+      "x": 36.4011,
+      "yaw": -23,
+      "z": 36.6093
+    },
+    {
+      "id": "p72",
+      "modelId": "jungle-spray-a",
+      "x": 32.5955,
+      "z": 33.9569
+    },
+    {
+      "id": "p73",
+      "modelId": "jungle-spray-a",
+      "x": 37.4801,
+      "yaw": 31,
+      "z": 3.3398
+    },
+    {
+      "id": "p74",
+      "modelId": "rim-spire-b",
+      "x": 2.4741,
+      "yaw": 11,
+      "z": 37.3519
+    },
+    {
+      "id": "p75",
+      "modelId": "rim-rose-c",
+      "x": 7.1943,
+      "yaw": -35,
+      "z": 34.2682
+    },
+    {
+      "id": "p76",
+      "modelId": "rim-rose-c",
+      "x": 19.0173,
+      "yaw": 39,
+      "z": 37.6295
+    },
+    {
+      "id": "p77",
+      "modelId": "rim-spire-c",
+      "x": 14.2368,
+      "yaw": 30,
+      "z": 34.5955
+    },
+    {
+      "id": "p78",
+      "modelId": "rim-spire-b",
+      "x": 24.6534,
+      "yaw": 32,
+      "z": 37.8447
+    },
+    {
+      "id": "p79",
+      "modelId": "rim-spire-c",
+      "x": 7.3131,
+      "yaw": 10,
+      "z": 37.5873
+    },
+    {
+      "id": "p80",
+      "modelId": "rim-rose-a",
+      "x": 9.949,
+      "yaw": -9,
+      "z": 35.8247
+    },
+    {
+      "id": "p81",
+      "modelId": "rim-rose-a",
+      "x": 14.8516,
+      "yaw": 1,
+      "z": 38.1318
+    },
+    {
+      "id": "p82",
+      "modelId": "rim-spire-b",
+      "x": 25.6584,
+      "yaw": -35,
+      "z": 34.7187
+    },
+    {
+      "id": "p83",
+      "modelId": "rim-rose-a",
+      "x": 12.0839,
+      "yaw": -21,
+      "z": 39.2703
+    },
+    {
+      "id": "p84",
+      "modelId": "rim-rose-b",
+      "x": 20.8557,
+      "yaw": -32,
+      "z": 34.6923
+    },
+    {
+      "id": "p85",
+      "modelId": "rim-spire-c",
+      "x": 1.5228,
+      "yaw": -1,
+      "z": 34.4898
+    },
+    {
+      "id": "p86",
+      "modelId": "rim-spire-c",
+      "x": 5.0296,
+      "yaw": -9,
+      "z": 39.3581
+    },
+    {
+      "id": "p87",
+      "modelId": "rim-rose-b",
+      "x": 17.6717,
+      "yaw": -32,
+      "z": 34.8306
+    },
+    {
+      "id": "p88",
+      "modelId": "rim-spire-b",
+      "x": 21.8646,
+      "yaw": 28,
+      "z": 38.6758
+    },
+    {
+      "id": "p89",
+      "modelId": "rim-rose-a",
+      "x": 4.4562,
+      "yaw": -50,
+      "z": 35.1135
+    },
+    {
+      "id": "p90",
+      "modelId": "jungle-spray-a",
+      "x": 11.6086,
+      "yaw": 45,
+      "z": 34.5151
+    },
+    {
+      "id": "p91",
+      "modelId": "jungle-spray-b",
+      "x": 4.6804,
+      "yaw": -12,
+      "z": 37.1874
+    },
+    {
+      "id": "p92",
+      "modelId": "jungle-spray-a",
+      "x": 17.3811,
+      "yaw": 32,
+      "z": 39.2841
+    },
+    {
+      "id": "p93",
+      "modelId": "jungle-spray-b",
+      "x": 25.1819,
+      "yaw": -14,
+      "z": 39.9773
+    },
+    {
+      "id": "p94",
+      "modelId": "jungle-spray-a",
+      "x": 23.5357,
+      "yaw": 15,
+      "z": 36.2914
+    },
+    {
+      "id": "p95",
+      "modelId": "jungle-spray-a",
+      "x": 16.2657,
+      "yaw": 39,
+      "z": 36.9918
+    },
+    {
+      "id": "p96",
+      "modelId": "jungle-spray-a",
+      "x": 9.3533,
+      "yaw": -26,
+      "z": 38.8037
+    },
+    {
+      "id": "p97",
+      "modelId": "jungle-spray-a",
+      "x": 22.8872,
+      "yaw": 22,
+      "z": 34.9238
+    },
+    {
+      "id": "p98",
+      "modelId": "jungle-spray-a",
+      "x": 7.1694,
+      "yaw": 24,
+      "z": 40.0482
+    },
+    {
+      "id": "p99",
+      "modelId": "jungle-spray-a",
+      "x": 2.1545,
+      "yaw": -1,
+      "z": 39.8739
+    },
+    {
+      "id": "p100",
+      "modelId": "jungle-spray-a",
+      "x": 27.4596,
+      "yaw": 37,
+      "z": 40.0527
+    },
+    {
+      "id": "p101",
+      "modelId": "jungle-spray-b",
+      "x": 26.624,
+      "yaw": -49,
+      "z": 36.5192
+    },
+    {
+      "id": "p102",
+      "modelId": "jungle-spray-a",
+      "x": 14.5116,
+      "yaw": 1,
+      "z": 40.2196
+    },
+    {
+      "id": "p103",
+      "modelId": "jungle-spray-a",
+      "x": 9.5428,
+      "yaw": 21,
+      "z": 37.5587
+    },
+    {
+      "id": "p104",
+      "modelId": "jungle-spray-a",
+      "x": 0.8239,
+      "yaw": -22,
+      "z": 38.5652
+    },
+    {
+      "id": "p105",
+      "modelId": "jungle-spray-a",
+      "x": 12.4694,
+      "yaw": -47,
+      "z": 35.7512
+    },
+    {
+      "id": "p106",
+      "modelId": "jungle-spray-a",
+      "x": 15.9115,
+      "yaw": 14,
+      "z": 39.8652
+    },
+    {
+      "id": "p107",
+      "modelId": "jungle-spray-a",
+      "x": 11.6399,
+      "yaw": 27,
+      "z": 37.1148
+    },
+    {
+      "id": "p108",
+      "modelId": "jungle-spray-a",
+      "x": 9.1747,
+      "yaw": 48,
+      "z": 39.8706
+    },
+    {
+      "id": "p109",
+      "modelId": "jungle-spray-a",
+      "x": 15.7709,
+      "yaw": -46,
+      "z": 35.6342
+    },
+    {
+      "id": "p110",
+      "modelId": "liana-tree-c",
+      "x": 4.1089,
+      "yaw": 20,
+      "z": 29.2828
+    },
+    {
+      "id": "p111",
+      "modelId": "liana-tree-c",
+      "x": 3.3096,
+      "yaw": 22,
+      "z": 10.1505
+    },
+    {
+      "id": "p112",
+      "modelId": "liana-tree-a",
+      "x": 8.808,
+      "z": 13.3524
+    },
+    {
+      "id": "p113",
+      "modelId": "liana-tree-c",
+      "x": 11.5917,
+      "yaw": -9,
+      "z": 30.8447
+    },
+    {
+      "id": "p114",
+      "modelId": "liana-tree-b",
+      "x": 21.6021,
+      "yaw": 3,
+      "z": 1.9567
+    },
+    {
+      "id": "p115",
+      "modelId": "liana-tree-a",
+      "x": 24.3438,
+      "yaw": 27,
+      "z": 25.9435
+    },
+    {
+      "id": "p116",
+      "modelId": "liana-tree-a",
+      "x": 23.4873,
+      "yaw": -33,
+      "z": 21.7323
+    },
+    {
+      "id": "p117",
+      "modelId": "liana-tree-c",
+      "x": 18.1558,
+      "yaw": -19,
+      "z": 31.3874
+    },
+    {
+      "id": "p118",
+      "modelId": "liana-tree-c",
+      "x": 7.508,
+      "yaw": 35,
+      "z": 6.8446
+    },
+    {
+      "id": "p119",
+      "modelId": "liana-tree-c",
+      "x": 15.3942,
+      "yaw": 19,
+      "z": 25.2224
+    },
+    {
+      "id": "p120",
+      "modelId": "liana-tree-b",
+      "x": 25.8548,
+      "yaw": -35,
+      "z": 11.4697
+    },
+    {
+      "id": "p121",
+      "modelId": "liana-tree-c",
+      "x": 25.9509,
+      "yaw": -18,
+      "z": 16.2604
+    },
+    {
+      "id": "p122",
+      "modelId": "liana-tree-b",
+      "x": 11.9936,
+      "yaw": -39,
+      "z": 4.0951
+    },
+    {
+      "id": "p123",
+      "modelId": "liana-tree-a",
+      "x": 2.4515,
+      "yaw": -14,
+      "z": 17.1496
+    },
+    {
+      "id": "p124",
+      "modelId": "liana-tree-a",
+      "x": 24.0668,
+      "yaw": -11,
+      "z": 6.2951
+    },
+    {
+      "id": "p125",
+      "modelId": "liana-tree-a",
+      "x": 3.8365,
+      "yaw": 46,
+      "z": 3.7499
+    },
+    {
+      "id": "p126",
+      "modelId": "liana-tree-c",
+      "x": 22.7068,
+      "yaw": 41,
+      "z": 30.0996
+    },
+    {
+      "id": "p127",
+      "modelId": "liana-tree-c",
+      "x": 10.8542,
+      "yaw": 7,
+      "z": 26.723
+    },
+    {
+      "id": "p128",
+      "modelId": "liana-tree-a",
+      "x": 10.0234,
+      "yaw": 8,
+      "z": 19.3061
+    },
+    {
+      "id": "p129",
+      "modelId": "jungle-cup-a",
+      "x": 19.4457,
+      "yaw": -25,
+      "z": 26.1421
+    },
+    {
+      "id": "p130",
+      "modelId": "jungle-cup-c",
+      "x": 25.297,
+      "yaw": -45,
+      "z": 32.169
+    },
+    {
+      "id": "p131",
+      "modelId": "jungle-cup-b",
+      "x": 23.2379,
+      "yaw": 32,
+      "z": 9.8681
+    },
+    {
+      "id": "p132",
+      "modelId": "jungle-cup-a",
+      "x": 14.6988,
+      "yaw": -48,
+      "z": 7.6041
+    },
+    {
+      "id": "p133",
+      "modelId": "jungle-cup-a",
+      "x": 13.3542,
+      "yaw": -8,
+      "z": 18.8437
+    },
+    {
+      "id": "p134",
+      "modelId": "jungle-cup-b",
+      "x": 12.0902,
+      "yaw": -16,
+      "z": 10.5774
+    },
+    {
+      "id": "p135",
+      "modelId": "jungle-cup-a",
+      "x": 21.0215,
+      "yaw": -10,
+      "z": 5.1406
+    },
+    {
+      "id": "p136",
+      "modelId": "jungle-cup-c",
+      "x": 18.0134,
+      "yaw": -39,
+      "z": 28.122
+    },
+    {
+      "id": "p137",
+      "modelId": "jungle-cup-a",
+      "x": 21.6559,
+      "yaw": -21,
+      "z": 26.1642
+    },
+    {
+      "id": "p138",
+      "modelId": "jungle-cup-c",
+      "x": 2.4641,
+      "yaw": -16,
+      "z": 22.8864
+    },
+    {
+      "id": "p139",
+      "modelId": "jungle-cup-a",
+      "x": 6.7134,
+      "yaw": 8,
+      "z": 2.1732
+    },
+    {
+      "id": "p140",
+      "modelId": "jungle-cup-a",
+      "x": 22.966,
+      "yaw": -18,
+      "z": 18.6038
+    },
+    {
+      "id": "p141",
+      "modelId": "jungle-cup-a",
+      "x": 6.0376,
+      "yaw": -45,
+      "z": 16.7201
+    },
+    {
+      "id": "p142",
+      "modelId": "jungle-cup-a",
+      "x": 13.7983,
+      "yaw": -46,
+      "z": 13.3243
+    },
+    {
+      "id": "p143",
+      "modelId": "jungle-cup-a",
+      "x": 18.756,
+      "yaw": -35,
+      "z": 1.3326
+    },
+    {
+      "id": "p144",
+      "modelId": "jungle-cup-a",
+      "x": 15.3978,
+      "yaw": -45,
+      "z": 30.3338
+    },
+    {
+      "id": "p145",
+      "modelId": "jungle-cup-b",
+      "x": 1.3835,
+      "yaw": -25,
+      "z": 7.1239
+    },
+    {
+      "id": "p146",
+      "modelId": "jungle-cup-b",
+      "x": 1.3269,
+      "yaw": 13,
+      "z": 31.8646
+    },
+    {
+      "id": "p147",
+      "modelId": "jungle-cup-a",
+      "x": 19.139,
+      "yaw": -34,
+      "z": 22.9777
+    },
+    {
+      "id": "p148",
+      "modelId": "jungle-fan-c",
+      "x": 2.676,
+      "yaw": 24,
+      "z": 13.5621
+    },
+    {
+      "id": "p149",
+      "modelId": "jungle-fan-a",
+      "x": 26.0079,
+      "yaw": -27,
+      "z": 2.9456
+    },
+    {
+      "id": "p150",
+      "modelId": "jungle-fan-a",
+      "x": 1.973,
+      "yaw": 44,
+      "z": 25.701
+    },
+    {
+      "id": "p151",
+      "modelId": "jungle-fan-a",
+      "x": 7.7774,
+      "yaw": -27,
+      "z": 30.7833
+    },
+    {
+      "id": "p152",
+      "modelId": "jungle-fan-a",
+      "x": 5.7464,
+      "yaw": -45,
+      "z": 12.2974
+    },
+    {
+      "id": "p153",
+      "modelId": "jungle-fan-a",
+      "x": 12.3681,
+      "yaw": -6,
+      "z": 6.9354
+    },
+    {
+      "id": "p154",
+      "modelId": "jungle-fan-b",
+      "x": 15.5541,
+      "yaw": -43,
+      "z": 10.313
+    },
+    {
+      "id": "p155",
+      "modelId": "jungle-fan-a",
+      "x": 9.4624,
+      "yaw": 6,
+      "z": 1.8271
+    },
+    {
+      "id": "p156",
+      "modelId": "jungle-fan-b",
+      "x": 8.349,
+      "yaw": -46,
+      "z": 10.2066
+    },
+    {
+      "id": "p157",
+      "modelId": "jungle-spray-b",
+      "x": 19.499,
+      "yaw": 50,
+      "z": 17.57
+    },
+    {
+      "id": "p158",
+      "modelId": "jungle-spray-a",
+      "x": 27.4173,
+      "yaw": -18,
+      "z": 22.6364
+    },
+    {
+      "id": "p159",
+      "modelId": "jungle-spray-a",
+      "x": 4.4358,
+      "yaw": -49,
+      "z": 7.8828
+    },
+    {
+      "id": "p160",
+      "modelId": "jungle-spray-b",
+      "x": 18.4448,
+      "yaw": -19,
+      "z": 15.9994
+    },
+    {
+      "id": "p161",
+      "modelId": "jungle-spray-a",
+      "x": 11.6308,
+      "yaw": 3,
+      "z": 21.6831
+    },
+    {
+      "id": "p162",
+      "modelId": "jungle-spray-b",
+      "x": 15.5557,
+      "yaw": -45,
+      "z": 32.5857
+    },
+    {
+      "id": "p163",
+      "modelId": "jungle-spray-a",
+      "x": 11.7992,
+      "yaw": -33,
+      "z": 8.7322
+    },
+    {
+      "id": "p164",
+      "modelId": "jungle-spray-b",
+      "x": 1.3328,
+      "yaw": 13,
+      "z": 28.4457
+    },
+    {
+      "id": "p165",
+      "modelId": "jungle-spray-b",
+      "x": 26.4327,
+      "yaw": -27,
+      "z": 19.52
+    },
+    {
+      "id": "p166",
+      "modelId": "jungle-spray-a",
+      "x": 11.8092,
+      "yaw": 7,
+      "z": 1.8896
+    },
+    {
+      "id": "p167",
+      "modelId": "jungle-spray-a",
+      "x": 1.1564,
+      "yaw": 12,
+      "z": 3.2962
+    },
+    {
+      "id": "p168",
+      "modelId": "jungle-spray-a",
+      "x": 6.1615,
+      "yaw": -40,
+      "z": 32.1111
+    },
+    {
+      "id": "p169",
+      "modelId": "jungle-spray-a",
+      "x": 8.2116,
+      "yaw": 14,
+      "z": 15.6597
+    },
+    {
+      "id": "p170",
+      "modelId": "jungle-spray-a",
+      "x": 3.5564,
+      "yaw": -4,
+      "z": 24.7354
+    },
+    {
+      "id": "p171",
+      "modelId": "jungle-spray-b",
+      "x": 20.535,
+      "yaw": 49,
+      "z": 19.2555
+    },
+    {
+      "id": "p172",
+      "modelId": "jungle-spray-a",
+      "x": 23.7192,
+      "yaw": -37,
+      "z": 1.3122
+    },
+    {
+      "id": "p173",
+      "modelId": "jungle-spray-a",
+      "x": 18.2242,
+      "yaw": 18,
+      "z": 21.6538
+    },
+    {
+      "id": "p174",
+      "modelId": "jungle-spray-a",
+      "x": 23.0542,
+      "yaw": 32,
+      "z": 27.688
+    },
+    {
+      "id": "p175",
+      "modelId": "jungle-spray-a",
+      "x": 23.3005,
+      "yaw": 30,
+      "z": 32.6542
+    },
+    {
+      "id": "p176",
+      "modelId": "jungle-spray-a",
+      "x": 6.3342,
+      "yaw": -28,
+      "z": 15.0403
+    },
+    {
+      "id": "p177",
+      "modelId": "jungle-spray-a",
+      "x": 20.9109,
+      "yaw": 44,
+      "z": 21.9287
+    },
+    {
+      "id": "p178",
+      "modelId": "jungle-spray-b",
+      "x": 5.2121,
+      "yaw": -44,
+      "z": 24.5407
+    },
+    {
+      "id": "p179",
+      "modelId": "jungle-spray-a",
+      "x": 26.2505,
+      "yaw": 41,
+      "z": 4.7883
+    },
+    {
+      "id": "p180",
+      "modelId": "jungle-spray-a",
+      "x": 3.2116,
+      "yaw": 20,
+      "z": 33.4806
+    },
+    {
+      "id": "p181",
+      "modelId": "jungle-spray-b",
+      "x": 8.6533,
+      "yaw": 16,
+      "z": 4.0782
+    },
+    {
+      "id": "p182",
+      "modelId": "jungle-spray-a",
+      "x": 3.3344,
+      "yaw": 18,
+      "z": 32.1291
+    },
+    {
+      "id": "p183",
+      "modelId": "jungle-spray-a",
+      "x": 11.07,
+      "yaw": -37,
+      "z": 12.3982
+    },
+    {
+      "id": "p184",
+      "modelId": "jungle-spray-b",
+      "x": 27.8202,
+      "yaw": 32,
+      "z": 4.2509
+    },
+    {
+      "id": "p185",
+      "modelId": "jungle-spray-a",
+      "x": 18.6856,
+      "yaw": -19,
+      "z": 4.5564
+    },
+    {
+      "id": "p186",
+      "modelId": "jungle-spray-a",
+      "x": 21.792,
+      "yaw": 2,
+      "z": 24.4087
+    },
+    {
+      "id": "p187",
+      "modelId": "jungle-spray-a",
+      "x": 19.6835,
+      "yaw": -31,
+      "z": 12.7761
+    },
+    {
+      "id": "p188",
+      "modelId": "jungle-spray-a",
+      "x": 9.8008,
+      "yaw": -31,
+      "z": 8.8025
+    },
+    {
+      "id": "p189",
+      "modelId": "jungle-spray-a",
+      "x": 25.9466,
+      "yaw": 28,
+      "z": 21.8538
+    },
+    {
+      "id": "p190",
+      "modelId": "jungle-spray-a",
+      "x": 14.319,
+      "yaw": 45,
+      "z": 0.8286
+    },
+    {
+      "id": "p191",
+      "modelId": "jungle-spray-a",
+      "x": 13.058,
+      "yaw": -33,
+      "z": 1.9786
+    },
+    {
+      "id": "p192",
+      "modelId": "jungle-spray-a",
+      "x": 20.2104,
+      "yaw": -32,
+      "z": 20.8826
+    },
+    {
+      "id": "p193",
+      "modelId": "jungle-spray-b",
+      "x": 7.4267,
+      "yaw": -8,
+      "z": 28.6613
+    },
+    {
+      "id": "p194",
+      "modelId": "jungle-spray-a",
+      "x": 27.802,
+      "yaw": -44,
+      "z": 9.4815
+    },
+    {
+      "id": "p195",
+      "modelId": "jungle-spray-b",
+      "x": 9.1433,
+      "yaw": 13,
+      "z": 32.4797
+    },
+    {
+      "id": "p196",
+      "modelId": "jungle-spray-a",
+      "x": 5.5368,
+      "yaw": -21,
+      "z": 22.9284
+    },
+    {
+      "id": "p197",
+      "modelId": "jungle-spray-a",
+      "x": 22.8803,
+      "yaw": -37,
+      "z": 12.5784
+    },
+    {
+      "id": "p198",
+      "modelId": "jungle-spray-b",
+      "x": 4.544,
+      "yaw": 25,
+      "z": 6.2309
+    },
+    {
+      "id": "p199",
+      "modelId": "jungle-spray-a",
+      "x": 21.4496,
+      "yaw": 39,
+      "z": 11.993
+    },
+    {
+      "id": "p200",
+      "modelId": "jungle-spray-a",
+      "x": 12.7473,
+      "yaw": 49,
+      "z": 28.3601
+    },
+    {
+      "id": "p201",
+      "modelId": "jungle-spray-b",
+      "x": 5.2813,
+      "yaw": -9,
+      "z": 18.5991
+    },
+    {
+      "id": "p202",
+      "modelId": "jungle-spray-a",
+      "x": 1.0292,
+      "yaw": -43,
+      "z": 18.7848
+    },
+    {
+      "id": "p203",
+      "modelId": "jungle-spray-a",
+      "x": 13.7931,
+      "yaw": 44,
+      "z": 27.8386
+    },
+    {
+      "id": "p204",
+      "modelId": "jungle-spray-a",
+      "x": 19.9691,
+      "yaw": 42,
+      "z": 28.6199
+    },
+    {
+      "id": "p205",
+      "modelId": "jungle-spray-a",
+      "x": 5.0179,
+      "yaw": 25,
+      "z": 14.5214
+    },
+    {
+      "id": "p206",
+      "modelId": "jungle-spray-a",
+      "x": 25.8654,
+      "yaw": -31,
+      "z": 22.9634
+    },
+    {
+      "id": "p207",
+      "modelId": "jungle-spray-b",
+      "x": 10.3395,
+      "yaw": -6,
+      "z": 6.0805
+    },
+    {
+      "id": "p208",
+      "modelId": "jungle-spray-a",
+      "x": 0.8766,
+      "yaw": -47,
+      "z": 1.0356
+    },
+    {
+      "id": "p209",
+      "modelId": "jungle-spray-a",
+      "x": 9.3417,
+      "yaw": 22,
+      "z": 24.8093
+    },
+    {
+      "id": "p210",
+      "modelId": "jungle-spray-a",
+      "x": 6.336,
+      "yaw": -14,
+      "z": 9.9542
+    },
+    {
+      "id": "p211",
+      "modelId": "jungle-spray-a",
+      "x": 25.6346,
+      "yaw": -32,
+      "z": 28.1813
+    },
+    {
+      "id": "p212",
+      "modelId": "jungle-spray-a",
+      "x": 11.1913,
+      "yaw": 1,
+      "z": 0.9742
+    },
+    {
+      "id": "p213",
+      "modelId": "jungle-spray-b",
+      "x": 26.416,
+      "yaw": -31,
+      "z": 30.0884
+    },
+    {
+      "id": "p214",
+      "modelId": "jungle-spray-a",
+      "x": 18.1209,
+      "yaw": -13,
+      "z": 24.9708
+    },
+    {
+      "id": "p215",
+      "modelId": "jungle-spray-a",
+      "x": 24.1645,
+      "yaw": -32,
+      "z": 3.3306
+    },
+    {
+      "id": "p216",
+      "modelId": "jungle-spray-a",
+      "x": 25.9178,
+      "yaw": -46,
+      "z": 9.1771
+    },
+    {
+      "id": "p217",
+      "modelId": "jungle-spray-a",
+      "x": 9.2734,
+      "yaw": 46,
+      "z": 34.0686
+    },
+    {
+      "id": "p218",
+      "modelId": "jungle-spray-a",
+      "x": 14.5132,
+      "yaw": 4,
+      "z": 3.2233
+    },
+    {
+      "id": "p219",
+      "modelId": "jungle-spray-a",
+      "x": 4.2763,
+      "yaw": -14,
+      "z": 25.6189
+    },
+    {
+      "id": "p220",
+      "modelId": "jungle-spray-a",
+      "x": 5.7011,
+      "yaw": 50,
+      "z": 8.8368
+    },
+    {
+      "id": "p221",
+      "modelId": "jungle-spray-a",
+      "x": 22.3653,
+      "yaw": -10,
+      "z": 7.6511
+    },
+    {
+      "id": "p222",
+      "modelId": "jungle-spray-a",
+      "x": 1.7888,
+      "yaw": -19,
+      "z": 1.8046
+    },
+    {
+      "id": "p223",
+      "modelId": "jungle-spray-a",
+      "x": 7.3972,
+      "yaw": 42,
+      "z": 23.0947
+    },
+    {
+      "id": "p224",
+      "modelId": "jungle-spray-a",
+      "x": 20.2546,
+      "yaw": -30,
+      "z": 24.1636
+    },
+    {
+      "id": "p225",
+      "modelId": "jungle-spray-a",
+      "x": 13.4113,
+      "yaw": -26,
+      "z": 15.0202
+    },
+    {
+      "id": "p226",
+      "modelId": "jungle-spray-b",
+      "x": 14.4332,
+      "yaw": -40,
+      "z": 5.6073
+    },
+    {
+      "id": "p227",
+      "modelId": "jungle-spray-a",
+      "x": 17.5545,
+      "yaw": -7,
+      "z": 9.9724
+    },
+    {
+      "id": "p228",
+      "modelId": "jungle-spray-a",
+      "x": 15.3232,
+      "yaw": -38,
+      "z": 12.5913
+    },
+    {
+      "id": "p229",
+      "modelId": "jungle-spray-a",
+      "x": 12.2908,
+      "yaw": -28,
+      "z": 12.7487
+    },
+    {
+      "id": "p230",
+      "modelId": "jungle-spray-a",
+      "x": 16.5776,
+      "yaw": 43,
+      "z": 7.451
+    },
+    {
+      "id": "p231",
+      "modelId": "jungle-spray-a",
+      "x": 23.2189,
+      "yaw": 29,
+      "z": 3.9184
+    },
+    {
+      "id": "p232",
+      "modelId": "jungle-spray-a",
+      "x": 3.4329,
+      "yaw": 13,
+      "z": 26.9355
+    },
+    {
+      "id": "p233",
+      "modelId": "jungle-spray-a",
+      "x": 14.3327,
+      "yaw": -27,
+      "z": 15.8213
+    },
+    {
+      "id": "p234",
+      "modelId": "jungle-spray-a",
+      "x": 2.8912,
+      "yaw": 40,
+      "z": 5.8585
+    },
+    {
+      "id": "p235",
+      "modelId": "jungle-spray-a",
+      "x": 7.6499,
+      "yaw": -21,
+      "z": 17.8021
+    },
+    {
+      "id": "p236",
+      "modelId": "jungle-spray-a",
+      "x": 26.1262,
+      "yaw": 36,
+      "z": 6.9718
+    },
+    {
+      "id": "p237",
+      "modelId": "jungle-spray-a",
+      "x": 7.4407,
+      "yaw": 35,
+      "z": 19.521
+    },
+    {
+      "id": "p238",
+      "modelId": "jungle-spray-a",
+      "x": 24.4328,
+      "yaw": -25,
+      "z": 13.4866
+    },
+    {
+      "id": "p239",
+      "modelId": "jungle-spray-a",
+      "x": 1.1944,
+      "yaw": -42,
+      "z": 30.0337
+    },
+    {
+      "id": "p240",
+      "modelId": "jungle-spray-a",
+      "x": 4.8754,
+      "yaw": 21,
+      "z": 31.9558
+    },
+    {
+      "id": "p241",
+      "modelId": "jungle-spray-a",
+      "x": 4.3192,
+      "yaw": 21,
+      "z": 15.7622
+    },
+    {
+      "id": "p242",
+      "modelId": "jungle-spray-a",
+      "x": 26.1045,
+      "yaw": 45,
+      "z": 13.8306
+    },
+    {
+      "id": "p243",
+      "modelId": "jungle-spray-a",
+      "x": 0.9307,
+      "yaw": 4,
+      "z": 8.7511
+    },
+    {
+      "id": "p244",
+      "modelId": "jungle-spray-a",
+      "x": 19.7075,
+      "yaw": 9,
+      "z": 6.3553
+    },
+    {
+      "id": "p245",
+      "modelId": "jungle-spray-a",
+      "x": 26.8537,
+      "yaw": 28,
+      "z": 33.2621
+    },
+    {
+      "id": "p246",
+      "modelId": "jungle-spray-a",
+      "x": 21.2323,
+      "yaw": -3,
+      "z": 17.022
+    },
+    {
+      "id": "p247",
+      "modelId": "jungle-spray-a",
+      "x": 5.6139,
+      "yaw": 34,
+      "z": 0.931
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  }
+}

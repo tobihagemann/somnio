@@ -1,19 +1,31 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ABILITIES, boltFlightSeconds, bundledSoundRegistry, effectSeconds, hashString, headingFromVector, headingRadians } from '@somnio/core';
+import {
+  ABILITIES,
+  FIRST_CAST,
+  boltFlightSeconds,
+  bundledSoundRegistry,
+  effectSeconds,
+  hashString,
+  headingFromVector,
+  headingRadians,
+  TELEGRAPHS,
+  telegraphCovers,
+} from '@somnio/core';
 import type { CueId } from '@somnio/core';
-import type { Heading, ModelRegistry, People, Point, TelegraphArea } from '@somnio/core';
+import type { Heading, ModelRegistry, People, Point } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
 import type { Condition, GroundMark, TelegraphMessage } from '@somnio/protocol';
 import { t } from '@/i18n';
 import { WorldScene } from '@/scene/worldScene';
-import type { ModelAssets } from '@/scene/modelAssets';
 import { rasterizeGround } from '@/scene/groundField';
 import type { GroundRasterizer } from '@/scene/groundRasterizer';
 import {
   COMBAT_EFFECTS_NAME,
   CRUMBLE_SECONDS,
+  CombatEffects,
   EFFECT_POOL_SIZES,
+  GROUND_RING_LIFT,
   LUNGE_CONTACT_GRACE_SECONDS,
   LUNGE_DEADLINE_SECONDS,
   LUNGE_MIN_LANDS_IN_SECONDS,
@@ -23,7 +35,8 @@ import {
   SUMMON_COLOR,
   TELEGRAPH_COLOR,
 } from '@/scene/combatEffects';
-import type { CombatSound, MissWord } from '@/scene/combatEffects';
+import type { CombatEffectsHost, CombatSound, EffectBody, MissWord } from '@/scene/combatEffects';
+import type { Sighting } from '@/audio/flightVoices';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
@@ -40,7 +53,7 @@ import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { programVariants, recordingCompiler, sceneLightCount } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
-import type * as MonsterKinds from '../../core/src/monsterKinds.ts';
+import { stubModelAssets } from './helpers/modelAssets';
 
 const CLIP_SECONDS = 1;
 const SLICE = 'Melee_1H_Attack_Slice_Horizontal';
@@ -72,23 +85,8 @@ const BLADE_LANDS = CLIP_SECONDS * STRIKE_AT[SLICE]!;
 /** How far into the jump chop its blade strikes. */
 const CHOP_STRIKES = CHOP.duration * STRIKE_AT[CHOP.name]!;
 
-/** The area a test lays the wail out as, a ring or a line in place of its circle, or its own while none is set. */
-const wailArea = vi.hoisted(() => ({ current: undefined as TelegraphArea | undefined }));
-vi.mock('../../core/src/monsterKinds.ts', async (importOriginal) => {
-  const original = await importOriginal<typeof MonsterKinds>();
-  return {
-    ...original,
-    TELEGRAPHS: {
-      get wail() {
-        return wailArea.current === undefined ? original.TELEGRAPHS.wail : { ...original.TELEGRAPHS.wail, area: wailArea.current };
-      },
-    },
-  };
-});
-
 afterEach(() => {
   vi.restoreAllMocks();
-  wailArea.current = undefined;
 });
 
 /** A skinned body one unit tall, bound to one bone, as the pack's models are skinned. */
@@ -129,6 +127,8 @@ function combatScene(
     registry?: ModelRegistry;
     clips?: THREE.AnimationClip[];
     rasterizer?: GroundRasterizer;
+    /** Bones named so a look anchored to them finds them, on every body. */
+    bones?: readonly string[];
   } = {},
 ): {
   scene: WorldScene;
@@ -136,27 +136,23 @@ function combatScene(
   hide: (ms: number) => void;
 } {
   const models: THREE.Object3D[] = [];
-  const assets: ModelAssets = {
-    prewarm: async () => {},
+  const assets = stubModelAssets({
     character: () => {
       const model = skinnedBody();
       // Bodies hold what a hand holds only where the scene is given hand models.
       if (options.hand !== undefined) model.add(handSlot('handslotr', -0.25), handSlot('handslotl', 0.25));
+      for (const name of options.bones ?? []) model.add(Object.assign(new THREE.Bone(), { name }));
       models.push(model);
       return model;
     },
     hand: (baseId) => options.hand?.(baseId),
     ground: () => options.ground?.(),
     trophy: () => options.trophy?.(),
-    object: () => undefined,
-    wear: () => Promise.resolve(undefined),
-    retryWear: () => {},
     clipsFor: (root) => {
       const clips = options.clips ?? CLIPS;
       return options.clipless?.includes(models.indexOf(root)) === true ? clips.slice(0, 1) : clips;
     },
-    prototypeMeshes: () => undefined,
-  };
+  });
   let wallMs = 0;
   const scene = new WorldScene(assets, options.registry ?? TEST_REGISTRY, 1, options.reducedMotion ?? false, () => wallMs, options.rasterizer);
   const tick = scene.tick.bind(scene);
@@ -298,6 +294,16 @@ const uniformOf = (mesh: THREE.Mesh, name: string): number => ringUniforms(mesh)
 /** The circles telegraphed on the ground. */
 function circles(scene: WorldScene): THREE.Mesh[] {
   return effects(scene).children.filter((child): child is THREE.Mesh => ringUniforms(child as THREE.Mesh)?.['uFill'] !== undefined);
+}
+
+/** The areas still filling, their strike's flash not begun. */
+function filling(scene: WorldScene): THREE.Mesh[] {
+  return visible(circles(scene)).filter((circle) => uniformOf(circle, 'uFlash') === 0);
+}
+
+/** The areas flashing as they strike. */
+function flashing(scene: WorldScene): THREE.Mesh[] {
+  return visible(circles(scene)).filter((circle) => uniformOf(circle, 'uFlash') > 0);
 }
 
 /** The rings that show in `color`. */
@@ -2519,6 +2525,16 @@ describe('Ward', () => {
     expect(visible(shells(scene))).toEqual([]);
   });
 
+  it('takes the shell away with the body it was round as that body leaves', () => {
+    const { scene } = warding();
+    scene.showAbility('self', 'ward', 'peer');
+    run(scene, 0.5);
+    expect(visible(shells(scene))).toHaveLength(1);
+
+    scene.removeEntity('peer');
+    expect(visible(shells(scene))).toEqual([]);
+  });
+
   it('takes a landed blow in the body’s place: the shell flashes and loses facets, and the body neither flinches nor staggers', () => {
     const { scene, models } = warding();
     scene.showAbility('self', 'ward', 'peer');
@@ -3447,7 +3463,7 @@ describe('a look the server times', () => {
 });
 
 describe('a telegraph', () => {
-  const WAIL = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5 } as const;
+  const WAIL = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 } as const;
 
   /** A Necromancer drawn a little off the circle's center, as one still gliding to where it stands, and the player beside it, a frame drawn. */
   function wailing(options: { reducedMotion?: boolean } = {}) {
@@ -3458,13 +3474,11 @@ describe('a telegraph', () => {
     return combat;
   }
 
-  const fill = (scene: WorldScene): number[] => visible(circles(scene)).map((circle) => uniformOf(circle, 'uFill'));
+  const fill = (scene: WorldScene): number[] => filling(scene).map((circle) => uniformOf(circle, 'uFill'));
 
-  it("fills its circle where it was telegraphed over its seconds, plays the caster's cast, and flares as it strikes", () => {
-    const { scene, models } = wailing();
-    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+  it('fills its circle where it was telegraphed over its seconds, and flares as it strikes', () => {
+    const { scene } = wailing();
     scene.showTelegraph(WAIL);
-    expect((play.mock.contexts as THREE.AnimationAction[]).some((action) => action.getRoot() === models[1] && action.getClip() === LONG_CAST)).toBe(true);
     scene.tick(0.01);
     const [circle] = visible(circles(scene));
     expect([circle!.position.x, circle!.position.z, circle!.scale.x]).toEqual([10, 10, 4]);
@@ -3476,8 +3490,27 @@ describe('a telegraph', () => {
     expect(fill(scene)[0]).toBeGreaterThan(0.95);
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toEqual([]);
     run(scene, 0.1);
-    expect(visible(circles(scene))).toEqual([]);
+    expect(filling(scene)).toEqual([]);
+    expect(flashing(scene)).toEqual([circle]);
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toHaveLength(1);
+    run(scene, 0.4);
+    expect(visible(circles(scene))).toEqual([]);
+  });
+
+  it("starts the caster's cast so its push falls as the area strikes: held back while the warning outlasts its wind-up, part-way for one told of part-way", () => {
+    const push = LONG_CAST.duration * STRIKE_AT[LONG_CAST.name]!;
+    const cast = (play: PlaySpy, model: THREE.Object3D) =>
+      (play.mock.contexts as THREE.AnimationAction[]).find((action) => action.getRoot() === model && action.getClip() === LONG_CAST);
+    const begun = wailing();
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    begun.scene.showTelegraph(WAIL);
+    expect(cast(play, begun.models[1]!)).toBeUndefined();
+    run(begun.scene, WAIL.seconds - 0.05);
+    expect(cast(play, begun.models[1]!)!.time).toBeCloseTo(push - 0.05, 1);
+
+    const late = wailing();
+    late.scene.showTelegraph({ ...WAIL, seconds: 1 });
+    expect(cast(play, late.models[1]!)!.time).toBeCloseTo(push - 1, 5);
   });
 
   it('fills by the wall clock at five frames a second, though each frame reaches the effects as a tenth of a second, and strikes on time', () => {
@@ -3490,7 +3523,7 @@ describe('a telegraph', () => {
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toEqual([]);
     // The first frame past its 2.5 s.
     scene.tick(0.2);
-    expect(visible(circles(scene))).toEqual([]);
+    expect(filling(scene)).toEqual([]);
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toHaveLength(1);
   });
 
@@ -3501,7 +3534,7 @@ describe('a telegraph', () => {
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toEqual([]);
     // 0.3 s past its 2.5 s.
     scene.tick(0.4);
-    expect(visible(circles(scene))).toEqual([]);
+    expect(filling(scene)).toEqual([]);
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toHaveLength(1);
   });
 
@@ -3526,30 +3559,31 @@ describe('a telegraph', () => {
     return { x: point.x, z: point.z };
   };
 
-  it.each(TOLD)('draws a ring told of %s round where it was cast, its middle within the inner radius left clear', (_label, tell) => {
-    wailArea.current = { shape: 'ring', innerRadius: 2, radius: 4 };
+  it.each(TOLD)("draws Ver's Bloom told of %s as a ring round where it was cast, its middle within the inner radius left clear", (_label, tell) => {
     const { scene } = wailing();
-    tell(scene, WAIL);
+    tell(scene, { ...WAIL, kind: 'bloom', seconds: 3.5, totalSeconds: 3.5 });
     scene.tick(0.01);
     const [ring] = visible(circles(scene));
-    expect([ring!.position.x, ring!.position.z, ring!.scale.x, ring!.scale.y]).toEqual([10, 10, 4, 4]);
-    expect([uniformOf(ring!, 'uInner'), uniformOf(ring!, 'uLine')]).toEqual([2, 0]);
+    expect([ring!.position.x, ring!.position.z, ring!.scale.x, ring!.scale.y]).toEqual([10, 10, 8, 8]);
+    expect([uniformOf(ring!, 'uInner'), uniformOf(ring!, 'uLine')]).toEqual([2.5, 0]);
   });
 
-  it.each(TOLD)('draws a line told of %s from where it was cast along the heading sent, as wide as its kind', (_label, tell) => {
-    wailArea.current = { shape: 'line', length: 6, halfWidth: 1.5 };
-    const { scene } = wailing();
-    tell(scene, { ...WAIL, heading: 30 });
-    scene.tick(0.01);
-    const [line] = visible(circles(scene));
-    const [start, end, left, right] = [onGround(line!, -1, 0), onGround(line!, 1, 0), onGround(line!, 0, -1), onGround(line!, 0, 1)];
-    expect(start.x).toBeCloseTo(10, 5);
-    expect(start.z).toBeCloseTo(10, 5);
-    expect(end.x).toBeCloseTo(10 + 6 * Math.sin(Math.PI / 6), 5);
-    expect(end.z).toBeCloseTo(10 + 6 * Math.cos(Math.PI / 6), 5);
-    expect(Math.hypot(left.x - right.x, left.z - right.z)).toBeCloseTo(3, 5);
-    expect(uniformOf(line!, 'uLine')).toBe(1);
-  });
+  it.each(TOLD)(
+    "draws the Queen's Sting told of %s as a line from where it was cast along the heading sent, as long and as wide as its kind",
+    (_label, tell) => {
+      const { scene } = wailing();
+      tell(scene, { ...WAIL, kind: 'sting', heading: 30, seconds: 2, totalSeconds: 2 });
+      scene.tick(0.01);
+      const [line] = visible(circles(scene));
+      const [start, end, left, right] = [onGround(line!, -1, 0), onGround(line!, 1, 0), onGround(line!, 0, -1), onGround(line!, 0, 1)];
+      expect(start.x).toBeCloseTo(10, 5);
+      expect(start.z).toBeCloseTo(10, 5);
+      expect(end.x).toBeCloseTo(10 + 7 * Math.sin(Math.PI / 6), 5);
+      expect(end.z).toBeCloseTo(10 + 7 * Math.cos(Math.PI / 6), 5);
+      expect(Math.hypot(left.x - right.x, left.z - right.z)).toBeCloseTo(1.8, 5);
+      expect(uniformOf(line!, 'uLine')).toBe(1);
+    },
+  );
 
   it('shows one first told of part-way, to a dreamer coming into view, as full as it is', () => {
     const { scene } = wailing();
@@ -3618,19 +3652,27 @@ describe('a telegraph', () => {
 describe('a minion called up', () => {
   function calling(options: { reducedMotion?: boolean } = {}) {
     const combat = combatScene(options);
-    place(combat.scene, 'monster:1', { x: 10, z: 10 });
-    place(combat.scene, 'monster:2', { x: 12, z: 10 });
+    place(combat.scene, 'monster:1', { x: 10, z: 10 }, { characterModelId: 'necromancer' });
+    place(combat.scene, 'monster:2', { x: 12, z: 10 }, { characterModelId: 'skeleton-minion' });
     combat.scene.tick(0.01);
     return combat;
   }
 
-  it("plays its boss's call and arrives in a ring of grave light swelling from its feet, motes rising round it", () => {
+  it("plays its boss's call from the call's moment, before the minions come", () => {
     const { scene, models } = calling();
     const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
-    scene.showSummoned('monster:2', 'monster:1');
+    scene.showBossMoment('monster:1', 'call');
     expect((play.mock.contexts as THREE.AnimationAction[]).map((action) => [models.indexOf(action.getRoot()), action.getClip().name])).toEqual([
       [0, 'Ranged_Magic_Summon'],
     ]);
+    play.mockClear();
+    scene.showSummoned('monster:2');
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('arrives in a ring of grave light swelling from its feet, motes rising round it', () => {
+    const { scene } = calling();
+    scene.showSummoned('monster:2');
     scene.tick(0.01);
     const [ring] = ringsIn(scene, SUMMON_COLOR);
     expect([ring!.position.x, ring!.position.z]).toEqual([12, 10]);
@@ -3644,7 +3686,7 @@ describe('a minion called up', () => {
 
   it('fades its ring where it stands under reduced motion, with no mote rising', () => {
     const { scene } = calling({ reducedMotion: true });
-    scene.showSummoned('monster:2', 'monster:1');
+    scene.showSummoned('monster:2');
     scene.tick(0.01);
     const [ring] = ringsIn(scene, SUMMON_COLOR);
     const first = uniformOf(ring!, 'uRadius');
@@ -3724,9 +3766,495 @@ describe('a minion crumbling', () => {
   });
 });
 
+/** The clips of spring's bosses, the Nurse Bee, and Ver's bud, as long as the pack's, with a fall but no swing. */
+const BOSS_CLIPS = (
+  [
+    ['Idle', 8],
+    ['Call', 3],
+    ['Rouse', 2],
+    ['Wake', 2.5],
+    ['Feed', 1],
+    ['HitReact', 0.75],
+    ['Death', 3],
+    ['Sting', 2.5],
+    ['WingGust', 5],
+    ['Choke', 5],
+    ['Bloom', 4.5],
+    ['Fling', 2.75],
+    ['SpentEnter', 0.5],
+    ['SpentHold', 5],
+    ['SpentRecover', 0.5],
+    ['Burst', 32 / 24],
+  ] as const
+).map(([name, seconds]) => new THREE.AnimationClip(name, seconds, []));
+
+/** The bones the boss looks anchor to: Gorged's glow on the Queen's abdomen and Overgrown's sprigs on Ver. */
+const BOSS_BONES = ['Abdomen2', 'CollarL', 'CollarR', 'ForearmL', 'ForearmR', 'HandL', 'HandR', 'Chest', 'Head'];
+
+describe("spring's bosses", () => {
+  /** The player, a boss of `kind` before them, and the nurse a Queen calls, a frame drawn, with every play recorded. */
+  function bossFight(kind: 'hive-queen' | 'ver', options: { reducedMotion?: boolean; clips?: THREE.AnimationClip[] } = {}) {
+    const combat = combatScene({ clips: BOSS_CLIPS, bones: BOSS_BONES, ...options });
+    place(combat.scene, 'self', { x: 14, z: 10 });
+    place(combat.scene, 'monster:1', { x: 10, z: 10 }, { characterModelId: kind });
+    combat.scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    const played = (model: THREE.Object3D): string[] =>
+      (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === model).map((action) => action.getClip().name);
+    const actionOf = (model: THREE.Object3D, clip: string): THREE.AnimationAction | undefined =>
+      (play.mock.contexts as THREE.AnimationAction[]).findLast((action) => action.getRoot() === model && action.getClip().name === clip);
+    return { ...combat, boss: combat.models[1]!, play, played, actionOf, ear: listening(combat.scene) };
+  }
+
+  const BUD = { id: 'telegraph-1', casterId: 'monster:1', kind: 'bud', x: 16, z: 10, heading: 90, seconds: 11, totalSeconds: 11 } as const;
+  /** Fling's release, where the bud leaves Ver's hand. */
+  const RELEASE = 2.75 * STRIKE_AT['Fling']!;
+
+  describe("Ver's buds", () => {
+    it('flings the first bud of a flight, throws it from her hand at the release to its point, and grows it through Idle so the clip ends as the bud fills', () => {
+      const { scene, models, boss, played, actionOf } = bossFight('ver');
+      scene.showTelegraph(BUD);
+      expect(played(boss)).toEqual(['Fling']);
+      run(scene, RELEASE + 0.05);
+      const bud = models.at(-1)!;
+      expect(bud).not.toBe(boss);
+      const holder = bud.parent!;
+      expect(holder.visible).toBe(true);
+      expect(holder.position.y).toBeGreaterThan(1);
+      run(scene, 0.8);
+      expect([holder.position.x, holder.position.y, holder.position.z]).toEqual([16, 0, 10]);
+      run(scene, 3);
+      const idle = actionOf(bud, 'Idle')!;
+      // 11 s from the fling it fills, so its 8 s Idle is about 2.6 s in.
+      expect(idle.time).toBeCloseTo(8 - (11 - (RELEASE + 3.86)), 1);
+      // A later bud of the flight is flung by the first's fling alone.
+      scene.showTelegraph({ ...BUD, id: 'telegraph-2', x: 15, z: 12, seconds: 14.5 - (RELEASE + 3.86), totalSeconds: 14.5 });
+      expect(played(boss).filter((clip) => clip === 'Fling')).toHaveLength(1);
+    });
+
+    it('fills its circle round like a clock from its landing, pink, and green while a dreamer stands in it', () => {
+      const { scene } = bossFight('ver');
+      scene.showTelegraph(BUD);
+      run(scene, RELEASE + 0.5);
+      expect(filling(scene)).toEqual([]);
+      run(scene, 0.5);
+      const [circle] = filling(scene);
+      expect(uniformOf(circle!, 'uSweep')).toBe(1);
+      expect((ringUniforms(circle!)!['uColor']!.value as THREE.Color).getHex()).toBe(0xf788b2);
+      place(scene, 'peer', { x: 16.5, z: 10 });
+      scene.tick(0.01);
+      expect((ringUniforms(circle!)!['uColor']!.value as THREE.Color).getHex()).toBe(0x66ff9a);
+    });
+
+    it.each([
+      ['opened', 'Bloom', 0, 4],
+      ['burst', 'Burst', 11 / 24, 32 / 24 - 11 / 24],
+    ] as const)('plays its model on as it %s, from %s at %s s, its area ending with no flare, and takes it away %s s on', (outcome, clip, from, lasts) => {
+      const { scene, models, actionOf } = bossFight('ver');
+      scene.showTelegraph({ ...BUD, seconds: 4, totalSeconds: 11 });
+      run(scene, 1);
+      const bud = models.at(-1)!;
+      scene.showBudOutcome(BUD.id, outcome);
+      expect(actionOf(bud, clip)!.time).toBeCloseTo(from, 5);
+      scene.tick(0.01);
+      expect(visible(circles(scene))).toEqual([]);
+      expect(ringsIn(scene, TELEGRAPH_COLOR)).toEqual([]);
+      run(scene, lasts - 0.1);
+      expect(bud.parent!.visible).toBe(true);
+      run(scene, 0.2);
+      expect(bud.parent!.visible).toBe(false);
+    });
+
+    it('takes a bud away with no outcome once Ver is driven off', () => {
+      const { scene, models } = bossFight('ver');
+      scene.showTelegraph({ ...BUD, seconds: 4, totalSeconds: 11 });
+      run(scene, 0.5);
+      scene.updateCondition('monster:1', 'fallen');
+      scene.tick(0.01);
+      expect(models.at(-1)!.parent!.visible).toBe(false);
+    });
+
+    it("sounds the fling at its release, the first bud's swell once over the last eight seconds before it fills, and each bud's outcome at its point", () => {
+      const { scene } = bossFight('ver');
+      const played = boundSounds(scene);
+      scene.showTelegraph(BUD);
+      scene.showTelegraph({ ...BUD, id: 'telegraph-2', x: 15, z: 12, seconds: 14.5, totalSeconds: 14.5 });
+      const fling = played.filter(([cue]) => cue.startsWith('boss-ver-bud'));
+      expect(fling.map(([cue, request]) => [cue, request.landsIn])).toEqual([
+        ['boss-ver-bud-cast', 0],
+        ['boss-ver-bud', RELEASE],
+      ]);
+      run(scene, 2.9);
+      expect(played.filter(([cue]) => cue === 'boss-ver-bud-swell')).toEqual([]);
+      run(scene, 0.2);
+      const swells = played.filter(([cue]) => cue === 'boss-ver-bud-swell');
+      expect(swells).toHaveLength(1);
+      expect(swells[0]![1]).toMatchObject({ fromStart: true, subject: 'telegraph-1' });
+      run(scene, 7);
+      expect(played.filter(([cue]) => cue === 'boss-ver-bud-swell')).toHaveLength(1);
+      scene.showBudOutcome('telegraph-1', 'opened');
+      scene.showBudOutcome('telegraph-2', 'burst');
+      expect(played.slice(-2).map(([cue, request]) => [cue, request.subject])).toEqual([
+        ['boss-ver-bud-opened', 'telegraph-1'],
+        ['boss-ver-bud-burst', 'telegraph-2'],
+      ]);
+      expect(scene.groundPositionOf('telegraph-2')).toEqual({ x: 15, z: 12 });
+    });
+  });
+
+  describe('a slump', () => {
+    it('slumps a frame after the effect is laid, holds, and recovers to end with it, sounding as it slumps', () => {
+      const { scene, boss, played } = bossFight('hive-queen');
+      const sounds = boundSounds(scene);
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+      expect(played(boss)).toEqual([]);
+      run(scene, 0.06);
+      expect(played(boss)).toEqual(['SpentEnter']);
+      expect(sounds.map(([cue]) => cue)).toEqual(['boss-hive-queen-spent']);
+      run(scene, 0.5);
+      expect(played(boss)).toEqual(['SpentEnter', 'SpentHold']);
+      run(scene, 3.9);
+      expect(played(boss)).toEqual(['SpentEnter', 'SpentHold']);
+      run(scene, 0.1);
+      expect(played(boss)).toEqual(['SpentEnter', 'SpentHold', 'SpentRecover']);
+    });
+
+    it('slumps and sounds once for an effect list sent again with another effect added', () => {
+      const { scene, boss, played } = bossFight('hive-queen');
+      const sounds = boundSounds(scene);
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+      run(scene, 0.1);
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 4.9 }, { effectId: 'gorged-1' }]);
+      run(scene, 0.6);
+      expect(played(boss)).toEqual(['SpentEnter', 'SpentHold']);
+      expect(sounds.map(([cue]) => cue)).toEqual(['boss-hive-queen-spent']);
+    });
+
+    it('holds a slump told of under way at once, with no sound', () => {
+      const { scene, boss, played } = bossFight('hive-queen');
+      const sounds = boundSounds(scene);
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 3 }]);
+      scene.tick(0.01);
+      expect(played(boss)).toEqual(['SpentHold']);
+      expect(sounds).toEqual([]);
+    });
+
+    it("plays no flinch for a blow on the slump, and recovers into the next move's cast, which starts part-way so its release still falls on the strike", () => {
+      const { scene, boss, played, actionOf } = bossFight('hive-queen');
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+      run(scene, 1);
+      scene.showBlow('self', 'monster:1', true);
+      run(scene, 0.5);
+      expect(played(boss)).toEqual(['SpentEnter', 'SpentHold']);
+      scene.showTelegraph({ id: 'telegraph-2', casterId: 'monster:1', kind: 'wing-gust', x: 10, z: 10, heading: 0, seconds: 4, totalSeconds: 4 });
+      scene.tick(0.01);
+      expect(played(boss)).toEqual(['SpentEnter', 'SpentHold', 'SpentRecover']);
+      run(scene, 0.5);
+      expect(played(boss).at(-1)).toBe('WingGust');
+      expect(actionOf(boss, 'WingGust')!.time).toBeCloseTo(0.5, 1);
+    });
+
+    it('sounds Full Bloom in place of the slump it brings', () => {
+      const { scene } = bossFight('ver');
+      const sounds = boundSounds(scene);
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 6 }]);
+      scene.showBossMoment('monster:1', 'fullBloom');
+      run(scene, 0.2);
+      expect(sounds.map(([cue]) => cue)).toEqual(['boss-ver-full-bloom']);
+    });
+
+    it("stills the Queen's wings from a little into the slump until it recovers", () => {
+      const { scene, ear } = bossFight('hive-queen');
+      scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+      run(scene, 0.2);
+      expect(ear.standing.map(({ entityId }) => entityId)).toEqual(['monster:1']);
+      run(scene, 0.3);
+      expect(ear.standing).toEqual([]);
+      run(scene, 4.1);
+      expect(ear.standing.map(({ entityId }) => entityId)).toEqual(['monster:1']);
+    });
+  });
+
+  describe("the Queen's moments", () => {
+    it('plays her call from the call, the cast sounding until it lands at the release, where her nurses come with no grave light', () => {
+      const { scene, boss, played } = bossFight('hive-queen');
+      const sounds = boundSounds(scene);
+      place(scene, 'monster:2', { x: 14, z: 5 }, { characterModelId: 'nurse-bee' });
+      scene.showBossMoment('monster:1', 'call');
+      expect(played(boss)).toEqual(['Call']);
+      expect(sounds.map(([cue, request]) => [cue, request.landsIn])).toEqual([
+        ['boss-hive-queen-call-cast', 0],
+        ['boss-hive-queen-call', 2],
+      ]);
+      scene.showSummoned('monster:2');
+      scene.tick(0.01);
+      expect(ringsIn(scene, SUMMON_COLOR)).toEqual([]);
+    });
+
+    it('rouses her at a phase and as her fight begins, crying out each time', () => {
+      const { scene, boss, played } = bossFight('hive-queen', { clips: BOSS_CLIPS.filter((clip) => clip.name !== 'Wake') });
+      const sounds = boundSounds(scene);
+      scene.showNotice('monster:1');
+      run(scene, 2.5);
+      scene.showBossMoment('monster:1', 'rouse');
+      expect(played(boss).filter((clip) => clip !== 'Idle')).toEqual(['Rouse', 'Rouse']);
+      expect(sounds.map(([cue]) => cue)).toEqual(['creature-hive-queen-aggro', 'creature-hive-queen-aggro']);
+    });
+
+    it('feeds her: both play their feed together, which sounds as their mandibles meet, and the nurse stays whole through it, then fades and is gone', () => {
+      const { scene, models, played } = bossFight('hive-queen');
+      place(scene, 'monster:2', { x: 10.8, z: 10 }, { characterModelId: 'nurse-bee' });
+      const nurse = models.at(-1)!;
+      scene.tick(0.01);
+      const sounds = boundSounds(scene);
+      scene.feedEntity('monster:2', 'monster:1');
+      expect(played(models[1]!)).toEqual(['Feed']);
+      expect(played(nurse).at(-1)).toBe('Feed');
+      expect(sounds.map(([cue, request]) => [cue, request.subject, request.landsIn])).toEqual([['boss-hive-queen-feed', 'monster:1', 11 / 24]]);
+      const opacity = (): number => ((nurse.children[0] as THREE.Mesh).material as THREE.Material).opacity;
+      run(scene, 0.6);
+      expect(opacity()).toBe(1);
+      run(scene, 0.2);
+      expect(opacity()).toBeLessThan(1);
+      run(scene, 0.3);
+      expect(scene.scene.getObjectById(nurse.id)).toBeUndefined();
+    });
+
+    it('plays no feed on her while a cast holds her, so the Sting goes on', () => {
+      const { scene, boss, played } = bossFight('hive-queen');
+      place(scene, 'monster:2', { x: 10.8, z: 10 }, { characterModelId: 'nurse-bee' });
+      scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'sting', x: 10, z: 10, heading: 90, seconds: 2, totalSeconds: 2 });
+      run(scene, 0.5);
+      expect(played(boss)).toEqual(['Sting']);
+      scene.feedEntity('monster:2', 'monster:1');
+      expect(played(boss)).toEqual(['Sting']);
+    });
+  });
+
+  it('soothes Ver in place of a fall', () => {
+    const { scene, boss, played } = bossFight('ver', {
+      clips: [...BOSS_CLIPS.filter((clip) => clip.name !== 'Death'), new THREE.AnimationClip('Soothed', 4, [])],
+    });
+    scene.updateCondition('monster:1', 'fallen');
+    run(scene, 0.1);
+    expect(played(boss)).toEqual(['Soothed']);
+  });
+
+  describe('a fight state on the body', () => {
+    /** The sheen drawn over the bodies, the flash hulls' color, leaving out the glows drawn with a texture. */
+    const tintOf = (scene: WorldScene): number[] =>
+      visible(hulls(scene, THREE.FrontSide))
+        .filter((mesh) => (mesh.material as THREE.MeshBasicMaterial).map === null)
+        .map((mesh) => (mesh.material as THREE.MeshBasicMaterial).color.getHex());
+    const glows = (scene: WorldScene, color: number) =>
+      visible(effects(scene).children).filter(
+        (child): child is THREE.Mesh => (child as THREE.Mesh).isMesh && ((child as THREE.Mesh).material as THREE.MeshBasicMaterial).color?.getHex() === color,
+      );
+
+    it('draws Royal Jelly on a dreamer as a golden sheen with six motes rising, sounding its boon as it is laid, and none for one told of under way', () => {
+      const { scene } = bossFight('hive-queen');
+      place(scene, 'peer', { x: 12, z: 12 });
+      scene.tick(0.01);
+      const sounds = boundSounds(scene);
+      scene.showEffects('peer', [{ effectId: 'royal-jelly', seconds: 8 }]);
+      run(scene, 0.3);
+      expect(tintOf(scene)).toEqual([0xffac20]);
+      const motes = visible(effects(scene).children).find((child) => child.children.length === 6)!;
+      expect(visible(motes.children)).toHaveLength(6);
+      expect(sounds.map(([cue, request]) => [cue, request.subject])).toEqual([['boss-hive-queen-jelly', 'peer']]);
+      scene.showEffects('self', [{ effectId: 'royal-jelly', seconds: 4 }]);
+      expect(sounds).toHaveLength(1);
+      run(scene, 8);
+      expect(tintOf(scene)).toEqual([]);
+    });
+
+    it('sounds Royal Jelly’s boon once for an effect list sent again with another effect added', () => {
+      const { scene } = bossFight('hive-queen');
+      place(scene, 'peer', { x: 12, z: 12 });
+      scene.tick(0.01);
+      const sounds = boundSounds(scene);
+      scene.showEffects('peer', [{ effectId: 'royal-jelly', seconds: 8 }]);
+      run(scene, 0.2);
+      scene.showEffects('peer', [
+        { effectId: 'royal-jelly', seconds: 7.8 },
+        { effectId: 'renewing', seconds: 10 },
+      ]);
+      run(scene, 0.2);
+      expect(sounds.map(([cue, request]) => [cue, request.subject])).toEqual([['boss-hive-queen-jelly', 'peer']]);
+    });
+
+    it('gives Royal Jelly’s motes back for another dreamer once a dreamer holding them leaves, and all of them for a new space', () => {
+      const { scene } = bossFight('hive-queen');
+      const dreamers = Array.from({ length: EFFECT_POOL_SIZES.jellyMotes + 1 }, (_, index) => `peer-${index}`);
+      /** Where each set of motes showing rises, by the z of the dreamer it rises round. */
+      const motesAt = () =>
+        visible(effects(scene).children)
+          .filter((child) => child.children.length === 6)
+          .map((motes) => motes.position.z)
+          .toSorted((a, b) => a - b);
+      const jelly = (ids: readonly string[], from: number) => {
+        ids.forEach((id, index) => place(scene, id, { x: 12, z: from + index }));
+        scene.tick(0.01);
+        for (const id of ids) scene.showEffects(id, [{ effectId: 'royal-jelly', seconds: 8 }]);
+        run(scene, 0.3);
+      };
+      jelly(dreamers, 0);
+      expect(motesAt()).toEqual([0, 1, 2, 3]);
+      scene.removeEntity('peer-0');
+      run(scene, 0.1);
+      expect(motesAt()).toEqual([1, 2, 3, 4]);
+
+      scene.enterSpace(new ClientWorld('outdoors', TEST_REGISTRY));
+      expect(motesAt()).toEqual([]);
+      jelly(dreamers, 10);
+      expect(motesAt()).toEqual([10, 11, 12, 13]);
+    });
+
+    it('shows no motes under reduced motion', () => {
+      const { scene } = bossFight('hive-queen', { reducedMotion: true });
+      scene.showEffects('self', [{ effectId: 'royal-jelly', seconds: 8 }]);
+      run(scene, 0.3);
+      expect(tintOf(scene)).toEqual([0xffac20]);
+      expect(visible(effects(scene).children).filter((child) => child.children.length === 6)).toEqual([]);
+    });
+
+    it("glows on the Queen's abdomen, wider and brighter with each Gorged stack, until the last is taken off", () => {
+      const { scene, boss } = bossFight('hive-queen');
+      scene.showEffects('monster:1', [{ effectId: 'gorged-1' }]);
+      run(scene, 0.5);
+      const [glow] = glows(scene, 0xff790e);
+      const abdomen = boss.getObjectByName('Abdomen2')!.getWorldPosition(new THREE.Vector3());
+      expect(glow!.position.distanceTo(abdomen)).toBeCloseTo(0, 5);
+      const one = [glow!.scale.x, (glow!.material as THREE.MeshBasicMaterial).opacity];
+      scene.showEffects('monster:1', [{ effectId: 'gorged-3' }]);
+      scene.tick(0.01);
+      expect(glow!.scale.x).toBeGreaterThan(one[0]!);
+      expect((glow!.material as THREE.MeshBasicMaterial).opacity).toBeGreaterThan(one[1]!);
+      expect(tintOf(scene)).toEqual([0xff6d08]);
+      scene.showEffects('monster:1', []);
+      scene.tick(0.01);
+      expect(glows(scene, 0xff790e)).toEqual([]);
+      expect(tintOf(scene)).toEqual([]);
+    });
+
+    it('grows ten sprigs from Ver while she is Overgrown, standing out from her bones', () => {
+      const { scene } = bossFight('ver');
+      scene.showEffects('monster:1', [{ effectId: 'overgrown' }]);
+      run(scene, 0.5);
+      const set = visible(effects(scene).children).find((child) => child.children.length === 10)!;
+      expect(visible(set.children)).toHaveLength(10);
+      expect(tintOf(scene)).toEqual([0x063e27]);
+    });
+
+    it('flickers pale once as Hunger is laid, and no more while it holds', () => {
+      const { scene } = bossFight('hive-queen');
+      scene.showEffects('monster:1', [{ effectId: 'hungry', seconds: 2.2 }]);
+      scene.tick(0.01);
+      expect(tintOf(scene)).toEqual([0xe7e1c4]);
+      run(scene, 0.4);
+      expect(tintOf(scene)).toEqual([]);
+    });
+
+    it('lets a hit flash white over the sheen, and the sheen back once it ends', () => {
+      const { scene } = bossFight('ver');
+      scene.showEffects('monster:1', [{ effectId: 'overgrown' }]);
+      run(scene, 0.5);
+      // The player carries no swing here, so the blow lands at once.
+      scene.showBlow('self', 'monster:1', true);
+      scene.tick(0.02);
+      expect(tintOf(scene)).toEqual([0xffffff]);
+      run(scene, 0.3);
+      expect(tintOf(scene)).toEqual([0x063e27]);
+    });
+  });
+});
+
+describe('the Werewolf', () => {
+  it('drops onto all fours into its gallop and rears up as it stops, and walks upright with a plain blend', () => {
+    const clips = (
+      [
+        ['Idle', 5],
+        ['Walking_A', 0.58],
+        ['Running_A', 0.5],
+        ['DropToRun', 0.42],
+        ['RearToStrike', 0.38],
+      ] as const
+    ).map(([name, seconds]) => new THREE.AnimationClip(name, seconds, []));
+    const { scene, models } = combatScene({ clips });
+    place(scene, 'monster:3', { x: 10, z: 10 }, { characterModelId: 'werewolf' });
+    scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    const played = (): string[] =>
+      (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === models[0]).map((action) => action.getClip().name);
+    let x = 10;
+    const travel = (seconds: number): void => {
+      for (let elapsed = 0; elapsed < seconds; elapsed += 0.02) {
+        x += 0.05;
+        scene.updatePosition('monster:3', { x, z: 10 }, 90, 90);
+        scene.tick(0.02);
+      }
+    };
+    scene.updateGait('monster:3', 'run');
+    travel(0.1);
+    expect(played()).toEqual(['DropToRun']);
+    travel(0.5);
+    expect(played()).toEqual(['DropToRun', 'Running_A']);
+    run(scene, 0.8);
+    expect(played()).toEqual(['DropToRun', 'Running_A', 'RearToStrike', 'Idle']);
+    scene.updateGait('monster:3', 'walk');
+    travel(0.3);
+    expect(played().at(-1)).toBe('Walking_A');
+    expect(played().filter((clip) => clip === 'DropToRun')).toHaveLength(1);
+  });
+
+  it('lands its swing at its own paw, frame 4 of its 32-frame slice, not the slice’s shared share', () => {
+    const { scene } = combatScene();
+    place(scene, 'self', { x: 10, z: 10 });
+    place(scene, 'monster:3', { x: 10.6, z: 10 }, { characterModelId: 'werewolf' });
+    scene.tick(0.01);
+    const ear = listening(scene);
+    scene.showBlow('monster:3', 'self', true);
+    expect(heardOf(ear, 'swing').map(({ event }) => event.landsIn)).toEqual([(CLIP_SECONDS * 4) / 32]);
+  });
+});
+
+describe('the reduced-motion setter', () => {
+  it('stills the rim of an area and ends a shake under way as motion is reduced, and beats the rim again as it is allowed', () => {
+    const { scene } = combatScene();
+    place(scene, 'self', { x: 10, z: 10 });
+    place(scene, 'monster:1', { x: 10.6, z: 10 });
+    scene.tick(0.01);
+    const effectsOf = (
+      scene as unknown as { effects: { setReducedMotion(reduced: boolean): void; shakeOffset(camera: THREE.Camera, out: THREE.Vector3): void } }
+    ).effects;
+    scene.showBlow('monster:1', 'self', true);
+    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 });
+    run(scene, 0.3);
+    effectsOf.setReducedMotion(true);
+    const offset = new THREE.Vector3(1, 1, 1);
+    effectsOf.shakeOffset(scene.camera, offset);
+    expect(offset.length()).toBe(0);
+    run(scene, 0.1);
+    expect(uniformOf(visible(circles(scene))[0]!, 'uBeat')).toBe(0);
+    effectsOf.setReducedMotion(false);
+    const beats = new Set<number>();
+    for (let tick = 0; tick < 10; tick += 1) {
+      scene.tick(0.02);
+      beats.add(uniformOf(visible(circles(scene))[0]!, 'uBeat'));
+    }
+    expect(beats.size).toBeGreaterThan(1);
+  });
+});
+
 describe('the pools and the programs', () => {
-  /** Every ability and a hit, on the same bodies, once through. */
+  let buds = 0;
+
+  /** Every ability and a hit, on the same bodies, once through, and every boss look. */
   function everything(scene: WorldScene): void {
+    buds += 1;
+    scene.showEffects('peer', [{ effectId: 'royal-jelly', seconds: 8 }]);
+    scene.showEffects('monster:1', [{ effectId: 'gorged-2' }, { effectId: 'overgrown' }, { effectId: 'hungry', seconds: 2.2 }]);
+    scene.showTelegraph({ id: `bud-${buds}`, casterId: 'monster:1', kind: 'bud', x: 12, z: 12, heading: 90, seconds: 1, totalSeconds: 11 });
     scene.showBlow('self', 'monster:1', true);
     scene.showBlow('monster:1', 'self', true);
     scene.showAbility('self', 'cleave', undefined);
@@ -3752,9 +4280,11 @@ describe('the pools and the programs', () => {
     scene.showAbility('self', 'veil', undefined);
     run(scene, 0.4, 0.05);
     scene.showBlow('monster:1', 'peer', true);
-    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10.8, heading: 0, seconds: 0.5 });
-    scene.showSummoned('monster:1', 'monster:1');
+    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10.8, heading: 0, seconds: 0.5, totalSeconds: 2.5 });
+    scene.showSummoned('monster:1');
     run(scene, 0.6, 0.05);
+    scene.showBudOutcome(`bud-${buds}`, 'opened');
+    run(scene, 0.1, 0.05);
   }
 
   function fight(): WorldScene {
@@ -3783,6 +4313,10 @@ describe('the pools and the programs', () => {
     expect(tethers(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.tethers);
     expect(domes(scene)).toHaveLength(EFFECT_POOL_SIZES.domes);
     expect(circles(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.telegraphs);
+    const groupsOf = (size: number) => effects(scene).children.filter((child) => child.type === 'Group' && child.children.length === size);
+    expect(groupsOf(1).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.buds);
+    expect(groupsOf(6).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.jellyMotes);
+    expect(groupsOf(10).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.sprigs);
 
     for (let round = 0; round < 20; round += 1) everything(scene);
     expect(effects(scene).children).toHaveLength(drawn.length);
@@ -3813,7 +4347,7 @@ describe('the pools and the programs', () => {
     scene.showAbility('monster:2', 'brace', undefined);
     run(scene, 0.5, 0.05);
     expect(variants()).toEqual(firstVariants);
-    expect(firstVariants.size).toBeLessThanOrEqual(16);
+    expect(firstVariants.size).toBeLessThanOrEqual(20);
   });
 
   /** A program compiled on its first draw stalls the frame it draws in, which in a browser can take half a second. */
@@ -3976,10 +4510,10 @@ function fakeVoice(status: VoiceHandle['status']): FakeVoice {
 /**
  * Hears the scene's sounds as the engine answers them: a voice scheduled while `audible`,
  * as after the first press with the tab shown, and skipped otherwise. `spacesLeft` counts the
- * spaces the scene left.
+ * spaces the scene left, and `standing` holds the nightmares the last tick drew standing.
  */
 function listening(scene: WorldScene) {
-  const ear = { audible: true, spacesLeft: 0, heard: [] as { event: CombatSound; voice: FakeVoice }[] };
+  const ear = { audible: true, spacesLeft: 0, heard: [] as { event: CombatSound; voice: FakeVoice }[], standing: [] as readonly Sighting[] };
   scene.setSoundSink({
     footsteps: bundledSoundRegistry().footsteps,
     sound: (event) => {
@@ -3987,6 +4521,7 @@ function listening(scene: WorldScene) {
       ear.heard.push({ event, voice });
       return voice;
     },
+    standing: (sightings) => (ear.standing = sightings),
     audible: () => ear.audible,
     silenceSpace: () => (ear.spacesLeft += 1),
   });
@@ -4009,6 +4544,7 @@ function boundSounds(scene: WorldScene): [CueId, SoundRequest][] {
     },
     audible: () => true,
     silenceSpace: () => {},
+    flights: undefined,
   };
   scene.setSoundSink(new GameSounds(engine, bundledSoundRegistry(), (entityId) => scene.soundSubject(entityId)));
   return played;
@@ -4024,6 +4560,15 @@ describe('the sounds of combat', () => {
     combat.scene.tick(0.01);
     return { ...combat, ear: listening(combat.scene) };
   }
+
+  it('tells the sink each tick of the nightmares it draws standing, by kind, and of none once fallen', () => {
+    const { scene, ear } = fighting();
+    scene.tick(0.01);
+    expect(ear.standing).toEqual([{ entityId: 'monster:1', monsterKind: 'wolf' }]);
+    scene.updateCondition('monster:1', 'fallen');
+    scene.tick(0.01);
+    expect(ear.standing).toEqual([]);
+  });
 
   it('swings with the blade and answers each blow as it lands: a Ward takes the first of two in flight and breaks under the second, which spent it', () => {
     const { scene, ear } = fighting();
@@ -4169,8 +4714,8 @@ describe('the sounds of combat', () => {
     scene.showBlow('self', 'monster:1', true);
     scene.updateCondition('monster:1', 'fallen');
     expect(heardOf(ear, 'fall').map(({ event }) => event)).toEqual([
-      { kind: 'fall', entityId: 'peer', landsIn: 0.66 * CLIP_SECONDS },
-      { kind: 'fall', entityId: 'monster:1', landsIn: BLADE_LANDS, fromStart: true },
+      { kind: 'fall', entityId: 'peer', landsIn: 0.66 * CLIP_SECONDS, fallSeconds: CLIP_SECONDS },
+      { kind: 'fall', entityId: 'monster:1', landsIn: BLADE_LANDS, fromStart: true, fallSeconds: CLIP_SECONDS },
     ]);
     run(scene, 0.5);
     expect(heardOf(ear, 'landing').map(({ event }) => [event.answer, event.fells])).toEqual([['hit', true]]);
@@ -4242,9 +4787,9 @@ describe('the sounds of combat', () => {
     scene.showAbility('peer', 'ward', 'self');
     scene.showAbility('self', 'deep-mend', 'peer', { phase: 'done' });
     scene.showMend('peer');
-    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, heading: 0, seconds: 2.5 });
+    scene.showTelegraph({ id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 });
     scene.showNotice('monster:1');
-    scene.showSummoned('monster:3', 'monster:2');
+    scene.showSummoned('monster:3');
     scene.crumbleEntity('monster:4');
     scene.updateCondition('self', 'fallen');
     scene.showRaising('self', { progress: 0, seconds: 6 });
@@ -4255,7 +4800,7 @@ describe('the sounds of combat', () => {
   });
 
   describe("the Necromancer's wail", () => {
-    const WAIL = { id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, heading: 0, seconds: 2.5 } as const;
+    const WAIL = { id: 'telegraph-1', casterId: 'monster:2', kind: 'wail', x: 16, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 } as const;
 
     function wailing(options: { reducedMotion?: boolean } = {}) {
       const combat = fighting(options);
@@ -4289,6 +4834,15 @@ describe('the sounds of combat', () => {
       },
     );
 
+    it('holds back the cast of a first cast, warned its extra second longer, so it still lands at the strike', () => {
+      const { scene, ear } = wailing();
+      const seconds = WAIL.seconds + FIRST_CAST.extraSeconds;
+      scene.showTelegraph({ ...WAIL, seconds, totalSeconds: seconds });
+      const [cast] = heardOf(ear, 'telegraph');
+      expect(cast!.event).toEqual({ kind: 'telegraph', entityId: 'monster:2', telegraph: 'wail', landsIn: FIRST_CAST.extraSeconds, fromStart: true });
+      expect(cast!.voice.cuts).toEqual([seconds]);
+    });
+
     it('sounds no wail for a strike that fell due across a short hide, nor for a circle told of before the first press, and sounds it otherwise', () => {
       const strikesHeard = (way: 'shown' | 'hidden' | 'unpressed'): number => {
         const { scene, ear, hide } = wailing();
@@ -4301,7 +4855,7 @@ describe('the sounds of combat', () => {
         if (way === 'hidden') scene.silenceSoundInFlight();
         hide(100);
         scene.tick(0.01);
-        expect(visible(circles(scene))).toEqual([]);
+        expect(filling(scene)).toEqual([]);
         return heardOf(ear, 'strike').length;
       };
       expect(strikesHeard('shown')).toBe(1);
@@ -4319,7 +4873,7 @@ describe('the sounds of combat', () => {
       expect(visible(circles(scene))).toHaveLength(1);
       scene.showTelegraph({ ...WAIL, seconds: 1.4 });
       run(scene, 1.45);
-      expect(visible(circles(scene))).toEqual([]);
+      expect(filling(scene)).toEqual([]);
       expect(heardOf(ear, 'strike').map(({ event }) => event)).toEqual([{ kind: 'strike', entityId: 'monster:2', telegraph: 'wail', landsIn: 0 }]);
     });
 
@@ -4346,15 +4900,16 @@ describe('the sounds of combat', () => {
     expect(ear.spacesLeft).toBe(1);
   });
 
-  it("sounds a mend, a nightmare's notice, and a minion crumbling from their start, one call for minions called together and another for one called later, and a Dream-Bolt from release through flight to impact", () => {
+  it("sounds a mend, a nightmare's notice, a boss's call as its summon clip releases and no other for its minions, a minion crumbling from its start, and a Dream-Bolt from release through flight to impact", () => {
     const { scene, ear } = fighting();
     place(scene, 'monster:2', { x: 16, z: 10 }, { characterModelId: 'necromancer' });
     place(scene, 'monster:3', { x: 16, z: 12 }, { characterModelId: 'skeleton-minion' });
     place(scene, 'monster:4', { x: 16, z: 13 }, { characterModelId: 'skeleton-minion' });
     scene.showMend('peer');
     scene.showNotice('monster:1');
-    scene.showSummoned('monster:3', 'monster:2');
-    scene.showSummoned('monster:4', 'monster:2');
+    scene.showBossMoment('monster:2', 'call');
+    scene.showSummoned('monster:3');
+    scene.showSummoned('monster:4');
     scene.crumbleEntity('monster:3');
     expect(ear.heard.map(({ event }) => event)).toEqual([
       { kind: 'mend', entityId: 'peer', landsIn: 0, fromStart: true },
@@ -4362,9 +4917,6 @@ describe('the sounds of combat', () => {
       { kind: 'call', entityId: 'monster:2', landsIn: 0.72 * CLIP_SECONDS },
       { kind: 'crumble', entityId: 'monster:3', landsIn: 0, fromStart: true },
     ]);
-    run(scene, 0.25);
-    scene.showSummoned('monster:4', 'monster:2');
-    expect(heardOf(ear, 'call')).toHaveLength(2);
 
     scene.showAbility('self', 'dream-bolt', 'monster:1');
     run(scene, 2);
@@ -4404,6 +4956,21 @@ describe('the sounds of combat', () => {
       casts(ear)[1]!.voice.status = 'ended';
       run(scene, 2);
       expect(casts(ear)).toHaveLength(2);
+      expect(heardOf(ear, 'raised')).toEqual([]);
+    });
+
+    it.each([
+      ['its fallen body is gone from view', (scene: WorldScene) => scene.removeEntity('peer')],
+      ['it is left behind through a door', (scene: WorldScene) => scene.enterSpace(new ClientWorld('outdoors', TEST_REGISTRY))],
+    ])('stops its cast and plays no rise once %s', (_label, end) => {
+      const { scene, ear } = raising();
+      scene.showRaising('peer', { progress: 0, seconds: 6 });
+      run(scene, 0.5);
+      expect(casts(ear).map(({ voice }) => voice.stops)).toEqual([0]);
+      end(scene);
+      expect(casts(ear).map(({ voice }) => voice.stops)).toEqual([1]);
+      run(scene, 2);
+      expect(casts(ear)).toHaveLength(1);
       expect(heardOf(ear, 'raised')).toEqual([]);
     });
 
@@ -4581,5 +5148,189 @@ describe('footsteps', () => {
 
     expect(new Set(heard.map(({ event }) => event.entityId))).toEqual(new Set(['near']));
     expect(heard).toHaveLength(4);
+  });
+});
+
+describe('marks on ground the caster does not stand level with', () => {
+  /** Ground rising 5 cm a meter eastward, as off a dais, with a caster standing on it at x 10. */
+  const groundHeight = (point: Point) => 0.05 * point.x;
+
+  function raised(ground: (point: Point) => number = groundHeight): { effects: CombatEffects; tick: (seconds: number) => void } {
+    let nowMs = 0;
+    const node = new THREE.Object3D();
+    node.position.set(10, ground({ x: 10, z: 10 }), 10);
+    const caster: EffectBody = {
+      kind: 'monster',
+      condition: 'hale',
+      node,
+      jolt: new THREE.Object3D(),
+      modelHolder: new THREE.Object3D(),
+      radius: 0.5,
+      facing: 90,
+      headHeight: 1,
+    };
+    const host: CombatEffectsHost = {
+      body: (entityId) => (entityId === 'monster:1' ? caster : undefined),
+      bodies: () => [['monster:1', caster]],
+      playerId: () => undefined,
+      playOneShot: () => undefined,
+      lungeStrikeIn: () => undefined,
+      paceLunge: () => {},
+      endOneShot: () => {},
+      budModel: () => ({ model: new THREE.Object3D(), clips: [] }),
+      missWordText: () => '',
+      overlayScale: () => 1,
+      now: () => nowMs,
+      groundHeight: ground,
+    };
+    const effects = new CombatEffects(host, new THREE.Quaternion(), false);
+    const tick = (seconds: number) => {
+      for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.01) {
+        nowMs += 10;
+        effects.tick(0.01);
+      }
+    };
+    return { effects, tick };
+  }
+
+  const areas = (effects: CombatEffects) =>
+    effects.root.children.filter((child): child is THREE.Mesh => child.visible && ringUniforms(child as THREE.Mesh)?.['uFill'] !== undefined);
+
+  it('lays a telegraph’s area and its strike’s ring on the ground at its point', () => {
+    const { effects, tick } = raised();
+    effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 13, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 });
+    tick(0.1);
+    expect(areas(effects).map((area) => area.position.y)).toEqual([groundHeight({ x: 13, z: 10 }) + GROUND_RING_LIFT]);
+    tick(2.45);
+    const flare = effects.root.children.filter(
+      (child) =>
+        child.visible &&
+        (ringUniforms(child as THREE.Mesh)?.['uColor']?.value as THREE.Color | undefined)?.getHex() === TELEGRAPH_COLOR &&
+        ringUniforms(child as THREE.Mesh)?.['uMax'] !== undefined,
+    );
+    expect(flare.map((ring) => ring.position.y)).toEqual([groundHeight({ x: 13, z: 10 }) + GROUND_RING_LIFT]);
+  });
+
+  it('lays a line over the step its caster stands on and over the floor past it, each part on the ground under it', () => {
+    // A dais 23 cm high reaching to x 11.5, the caster on it at x 10, the floor beyond.
+    const stepped = (point: Point) => (point.x < 11.5 ? 0.228 : 0);
+    const { effects, tick } = raised(stepped);
+    effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'sting', x: 10, z: 10, heading: 90, seconds: 2, totalSeconds: 2 });
+    tick(0.1);
+    const [area] = areas(effects);
+    area!.updateMatrixWorld(true);
+    /** Where the drawn lane lies over the ground point at `x` along its middle. */
+    const liesAt = (x: number): number | undefined =>
+      new THREE.Raycaster(new THREE.Vector3(x, 5, 10.3), new THREE.Vector3(0, -1, 0)).intersectObject(area!)[0]?.point.y;
+    const length = TELEGRAPHS.sting.area.length;
+    for (let x = 10.05; x < 10 + length; x += 0.1) {
+      // A part of the lane a little short of the dais's edge or past it lies on the ground under it.
+      if (Math.abs(x - 11.5) < 0.25) continue;
+      expect(liesAt(x), `at x ${x}`).toBeCloseTo(stepped({ x, z: 10 }) + GROUND_RING_LIFT, 9);
+    }
+  });
+
+  /** How far from a step's edge the grid cell crossing it may reach: a cell 25 cm across each way at most, corner to corner. */
+  const CELL_REACH = 0.36;
+
+  /**
+   * Checks every point of a lattice `step` meters apart inside the drawn telegraph's area, past
+   * `nearEdge`, by a ray straight down onto the drawn mesh: the area lies `GROUND_RING_LIFT` over the
+   * ground there.
+   */
+  function expectOnGround(area: THREE.Mesh, frame: TelegraphMessage, ground: (point: Point) => number, nearEdge: (point: Point) => boolean, step = 0.1): void {
+    area.updateMatrixWorld(true);
+    let checked = 0;
+    for (let x = frame.x - 8.95; x < frame.x + 9; x += step) {
+      for (let z = frame.z - 8.95; z < frame.z + 9; z += step) {
+        const point = { x, z };
+        if (!telegraphCovers(TELEGRAPHS[frame.kind].area, frame, point) || nearEdge(point)) continue;
+        const drawn = new THREE.Raycaster(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0)).intersectObject(area)[0]?.point.y;
+        expect(drawn, `at ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeCloseTo(ground(point) + GROUND_RING_LIFT, 9);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  }
+
+  it('lays a line cast south-southwest over a step on the ground under each part of it', () => {
+    // A dais 23 cm high reaching south to z 11.5, the caster on it, the floor beyond.
+    const stepped = (point: Point) => (point.z < 11.5 ? 0.228 : 0);
+    const { effects, tick } = raised(stepped);
+    const frame: TelegraphMessage = { id: 'telegraph-1', casterId: 'monster:1', kind: 'sting', x: 10, z: 10, heading: 330, seconds: 2, totalSeconds: 2 };
+    effects.telegraph(frame);
+    tick(0.1);
+    expectOnGround(areas(effects)[0]!, frame, stepped, (point) => Math.abs(point.z - 11.5) < CELL_REACH);
+  });
+
+  it('lays a line passing alongside a dais on the dais on one side and on the floor on the other', () => {
+    // A dais 23 cm high reaching south to z 10.2, under the lane's north side only.
+    const stepped = (point: Point) => (point.z < 10.2 ? 0.228 : 0);
+    const { effects, tick } = raised(stepped);
+    const frame: TelegraphMessage = { id: 'telegraph-1', casterId: 'monster:1', kind: 'sting', x: 10, z: 10, heading: 90, seconds: 2, totalSeconds: 2 };
+    effects.telegraph(frame);
+    tick(0.1);
+    expectOnGround(areas(effects)[0]!, frame, stepped, (point) => Math.abs(point.z - 10.2) < CELL_REACH);
+  });
+
+  it.each(['wing-gust', 'bloom'] as const)('lays a %s cast from a dais on the dais and on the floor round it', (kind) => {
+    // A round dais 23 cm high and 1.5 m across each way from the caster, as the Queen's.
+    const dais = (point: Point) => (Math.hypot(point.x - 10, point.z - 10) < 1.5 ? 0.228 : 0);
+    const { effects, tick } = raised(dais);
+    const frame: TelegraphMessage = { id: 'telegraph-1', casterId: 'monster:1', kind, x: 10, z: 10, heading: 0, seconds: 4, totalSeconds: 4 };
+    effects.telegraph(frame);
+    tick(0.1);
+    expectOnGround(areas(effects)[0]!, frame, dais, (point) => Math.abs(Math.hypot(point.x - 10, point.z - 10) - 1.5) < CELL_REACH, 0.3);
+  });
+
+  it('samples the ground under a small area as often as its size asks, far less often than under Bloom', () => {
+    /** The ground heights the tick laying `kind`'s area asks for. */
+    const asked = (kind: 'wail' | 'bloom'): number => {
+      let calls = 0;
+      const { effects, tick } = raised((point) => {
+        calls += 1;
+        return groundHeight(point);
+      });
+      effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind, x: 10, z: 10, heading: 0, seconds: 4, totalSeconds: 4 });
+      calls = 0;
+      tick(0.01);
+      return calls;
+    };
+    // Cells 25 cm across at most: Wail's 8 m in 32, Bloom's 16 m in 64, a vertex at each corner.
+    expect(asked('wail')).toBeLessThanOrEqual(33 ** 2 + 2);
+    expect(asked('bloom')).toBeGreaterThanOrEqual(65 ** 2);
+  });
+
+  it.each([
+    ['a line', 'sting', 10],
+    ['a larger ring', 'bloom', 14],
+  ] as const)('lays a circle flat on flat ground with a mesh %s over a step was laid on before', (_label, kind, z) => {
+    const stepped = (point: Point) => (point.z < 11.5 ? 0.228 : 0);
+    const { effects, tick } = raised(stepped);
+    const seconds = TELEGRAPHS[kind].seconds;
+    const before = Array.from({ length: EFFECT_POOL_SIZES.telegraphs }, (_, index) => `telegraph-${index}`);
+    // Cast from the dais or from the floor south of it, each reaching over the step.
+    for (const id of before) effects.telegraph({ id, casterId: 'monster:1', kind, x: 10, z, heading: 0, seconds, totalSeconds: seconds });
+    tick(0.1);
+    const laid = areas(effects);
+    expect(laid).toHaveLength(before.length);
+    tick(seconds + 0.5);
+    expect(areas(effects)).toEqual([]);
+    // Well south of the dais, the gust's whole circle lies on the floor.
+    const frame: TelegraphMessage = { id: 'telegraph-gust', casterId: 'monster:1', kind: 'wing-gust', x: 10, z: 20, heading: 0, seconds: 4, totalSeconds: 4 };
+    effects.telegraph(frame);
+    tick(0.1);
+    const [gust] = areas(effects);
+    expect(laid).toContain(gust);
+    expectOnGround(gust!, frame, stepped, () => false, 0.3);
+  });
+
+  it('throws a bud from the caster down to the ground at its point, and lays its area there', () => {
+    const { effects, tick } = raised();
+    effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'bud', x: 16, z: 10, heading: 90, seconds: 11, totalSeconds: 11 });
+    tick(3);
+    const holder = effects.root.children.find((child) => child.visible && child instanceof THREE.Group)!;
+    expect(holder.position.toArray()).toEqual([16, groundHeight({ x: 16, z: 10 }), 10]);
+    expect(areas(effects).map((area) => area.position.y)).toEqual([groundHeight({ x: 16, z: 10 }) + GROUND_RING_LIFT]);
   });
 });

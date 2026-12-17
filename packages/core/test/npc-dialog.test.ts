@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import { catalogViolations, readCatalog } from '../src/i18n/catalog.ts';
 import { NO_LUCIDITY } from '../src/lucidity.ts';
-import { BOSS_MOVES } from '../src/monsterKinds.ts';
+import { BOSS_MOVES, bossLines } from '../src/monsterKinds.ts';
 import type { Lucidity } from '../src/lucidity.ts';
 import { dialogLine, dialogLineFits, dialogLineInBudget, dialogStepFits, listenerRolesFor, localizedDialogLine, npcReadSeconds } from '../src/npcDialog.ts';
 import type { DialogCondition } from '../src/npcDialog.ts';
+import { PEOPLES } from '../src/people.ts';
+import type { People } from '../src/people.ts';
 import { NO_QUESTS } from '../src/quests.ts';
 import { npcEntityId } from '../src/sector.ts';
 import type { QuestId, QuestLog } from '../src/quests.ts';
@@ -92,7 +94,7 @@ describe('the committed scripts', () => {
   const healer: Lucidity = { ...NO_LUCIDITY, role: 'healer' };
   const mystic: Lucidity = { ...NO_LUCIDITY, role: 'mystic' };
 
-  const handOff = 'Memor keeps the Graveyard beyond the West Meadow. He has asked for one of mine.';
+  const handOff = 'Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.';
   const pugnax = {
     offer: 'Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.',
     held: 'Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.',
@@ -101,8 +103,8 @@ describe('the committed scripts', () => {
     lore: 'In the north the dream frays. Go and see for yourself, but do not go alone.',
   };
   const sana = {
-    offer: 'Whoever would heal first walks into the North Wood and comes back without striking a blow.',
-    held: 'Into the North Wood, $name, and back again. Strike nothing, however it tempts you.',
+    offer: 'Whoever would heal first walks to the Bee Fields and comes back without striking a blow.',
+    held: "Past the Blossom Meadow's wisps to the Bee Fields, $name, and back. Strike nothing.",
     own: 'Mend them before they fall. Drawing Back costs you far more.',
     other: 'You learn elsewhere. Still, when someone falls, call for a Healer.',
     lore: 'Only a Healer draws back the fallen. Leave no one lying.',
@@ -110,9 +112,9 @@ describe('the committed scripts', () => {
   const tacita = {
     offer: 'Whoever would learn from me first finds three places the dream keeps to itself.',
     take: 'Take my trial, and I will tell you where they lie.',
-    west: 'Where the sun sets, the West Meadow keeps a ring of open grass, far out and south of the road.',
-    east: 'Where it rises, the Autumn Wood hides a glade just past the gate, north of the road.',
-    north: 'Toward the north, the North Meadow lies open west of the road.',
+    meadow: 'Where the sun rises, the Blossom Meadow keeps fallen petals by its hedge, far south of the road.',
+    fields: 'Beyond it, the Bee Fields keep a corner of tall clover far to the south-east, where nothing hums.',
+    wood: 'South of the fields, the Blossom Wood hides old stumps where its trees close in, far to the east.',
     stand: 'Stand in all three, then come back to me.',
     own: 'Listen at night, $name. The dream says more to those who keep still.',
     other: 'You learn elsewhere now. The dream still speaks to anyone who keeps still.',
@@ -124,12 +126,12 @@ describe('the committed scripts', () => {
     masters: 'Then meet the masters. Pugnax and Sana keep their halls on the square.',
     tower: "The Mystics' tower stands there as well, where Tacita keeps her watch.",
     done: 'You know your way about now, $name. The masters will teach you the rest.',
+    gate: 'The east gate opens on spring, $name. Verna keeps the meadow there. Tell her I sent you.',
     running: 'And running is forbidden in here!',
   };
   const memor = {
     keeper: 'I am Memor. I keep the names of all who lie here, so the dream does not forget them.',
     thin: 'This is a thin place. The dream wears through here, and what was buried climbs back out.',
-    word: 'Your master sent word ahead. I am glad you came.',
     see: 'See what stirs among the graves.',
     graves: 'The graves south of the church are restless. Drive back what climbs out.',
     skulls: 'The warriors among them carry skulls cracked by something older than this church.',
@@ -190,7 +192,7 @@ describe('the committed scripts', () => {
       {
         pugnax: [pugnax.lore],
         sana: [sana.lore],
-        tacita: [tacita.west, tacita.east, tacita.north, tacita.stand, tacita.close],
+        tacita: [tacita.meadow, tacita.fields, tacita.wood, tacita.stand, tacita.close],
         libus: [libus.offer, libus.running],
         memor: [memor.keeper, memor.thin, memor.see],
       },
@@ -244,7 +246,7 @@ describe('the committed scripts', () => {
       },
     ],
     [
-      'a Fighter carrying word to Memor',
+      'a Fighter carrying word to Verna',
       fighter,
       log(['word-for-memor-fighter'], ['fighter-trial']),
       {
@@ -252,11 +254,11 @@ describe('the committed scripts', () => {
         sana: [sana.other, sana.lore],
         tacita: [tacita.other, tacita.close],
         libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.word, memor.see],
+        memor: [memor.keeper, memor.thin, memor.see],
       },
     ],
     [
-      'a Healer carrying word to Memor',
+      'a Healer carrying word to Verna',
       healer,
       log(['word-for-memor-healer'], ['healer-trial']),
       {
@@ -264,11 +266,11 @@ describe('the committed scripts', () => {
         sana: [sana.own, sana.lore],
         tacita: [tacita.other, tacita.close],
         libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.word, memor.see],
+        memor: [memor.keeper, memor.thin, memor.see],
       },
     ],
     [
-      'a Mystic carrying word to Memor',
+      'a Mystic carrying word to Verna',
       mystic,
       log(['word-for-memor-mystic'], ['mystic-trial']),
       {
@@ -276,7 +278,7 @@ describe('the committed scripts', () => {
         sana: [sana.other, sana.lore],
         tacita: [tacita.own, tacita.close],
         libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.word, memor.see],
+        memor: [memor.keeper, memor.thin, memor.see],
       },
     ],
     [
@@ -295,6 +297,18 @@ describe('the committed scripts', () => {
       'no role, the errand done',
       NO_LUCIDITY,
       log([], ['newcomer-errand']),
+      {
+        pugnax: [pugnax.offer, pugnax.lore],
+        sana: [sana.offer, sana.lore],
+        tacita: [tacita.offer, tacita.take, tacita.close],
+        libus: [libus.done, libus.gate, libus.running],
+        memor: [memor.keeper, memor.thin, memor.see],
+      },
+    ],
+    [
+      'no role, sent east of the gate',
+      NO_LUCIDITY,
+      log(['east-of-the-gate'], ['newcomer-errand']),
       {
         pugnax: [pugnax.offer, pugnax.lore],
         sana: [sana.offer, sana.lore],
@@ -339,6 +353,63 @@ describe('the committed scripts', () => {
       expect(Object.fromEntries(Object.entries(SCRIPTED).map(([npc, entityId]) => [npc, heard(entityId, lucidity, quests)]))).toEqual(expected);
     },
   );
+});
+
+describe("Edaria's townsfolk", () => {
+  const square = loadSectorFixtures().find((sector) => sector.name === 'EdariaSquare')!;
+  const listeners: [Lucidity, QuestLog][] = [
+    [NO_LUCIDITY, NO_QUESTS],
+    [
+      { ...NO_LUCIDITY, role: 'healer' },
+      { active: [], done: ['healer-trial', 'newcomer-errand'] },
+    ],
+  ];
+
+  it('greets anyone, and says every step of theirs to anyone who asks', () => {
+    expect(square.npcs.map((npc) => npc.id)).toEqual(['oriens', 'unda', 'nuntius', 'lapis']);
+    for (const npc of square.npcs) {
+      expect(npc.greeting, npc.id).toBeDefined();
+      expect(npc.dialog.length, npc.id).toBeGreaterThan(0);
+      for (const [lucidity, quests] of listeners) {
+        expect(npc.dialog.filter((step) => dialogStepFits(step.when, { lucidity, quests, people: undefined }, npc.service)).length, npc.id).toBe(
+          npc.dialog.length,
+        );
+      }
+    }
+  });
+});
+
+describe("spring's keepers", () => {
+  const npcs = new Map(loadSectorFixtures().flatMap((sector) => sector.npcs.map((npc) => [npcEntityId(sector.name, npc.id), npc] as const)));
+  /** Each keeper by the entity id it goes by, with their own people: most of them Vigils, spring's own folk. */
+  const KEEPERS: [string, People][] = [
+    [npcEntityId('BlossomMeadow', 'verna'), 'vigils'],
+    [npcEntityId('BeeFields', 'mellita'), 'vigils'],
+    [npcEntityId('BlossomWood', 'lupinus'), 'vigils'],
+    [npcEntityId('Hive', 'lentus'), 'sopors'],
+    [npcEntityId('Orchards', 'pomaria'), 'vigils'],
+    [npcEntityId('ThawRivers', 'rivus'), 'vigils'],
+    [npcEntityId('TrollVillage', 'lucilla'), 'lumina'],
+    [npcEntityId('OvergrownRuin', 'vetus'), 'umbrae'],
+    [npcEntityId('Jungle', 'semita'), 'vigils'],
+    [npcEntityId('VersHeart', 'custos'), 'vigils'],
+  ];
+  const ownLines = (entityId: string, people: People): string[] =>
+    npcs
+      .get(entityId)!
+      .dialog.filter(
+        (step) =>
+          step.when !== undefined && 'people' in step.when && dialogStepFits(step.when, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people }, undefined),
+      )
+      .map((step) => step.text);
+
+  it.each(KEEPERS)('%s greets anyone, and a dreamer of their own people, %s, with a greeting and a line no other people hears', (entityId, own) => {
+    const keeper = npcs.get(entityId)!;
+    expect(keeper.greeting).toBeDefined();
+    expect(keeper.greetings?.map((greeting) => greeting.people)).toEqual([own]);
+    expect(ownLines(entityId, own)).not.toEqual([]);
+    for (const people of PEOPLES.filter((other) => other !== own)) expect(ownLines(entityId, people), people).toEqual([]);
+  });
 });
 
 describe('dialog lines', () => {
@@ -407,7 +478,7 @@ describe('the dialog catalog', () => {
   });
 
   it('translates every line a boss says, each naming no one', () => {
-    const lines = Object.values(BOSS_MOVES).flatMap(({ lines: { begin, drivenOff }, moves }) => [begin, ...moves.map((move) => move.line), drivenOff]);
+    const lines = Object.values(BOSS_MOVES).flatMap((moves) => bossLines(moves));
     expect(lines.filter((line) => !Object.hasOwn(dialogJSON, line))).toEqual([]);
     expect(lines.filter((line) => names(line) > 0)).toEqual([]);
   });

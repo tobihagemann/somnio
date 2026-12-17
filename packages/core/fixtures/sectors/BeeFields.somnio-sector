@@ -1,0 +1,4138 @@
+{
+  "ground": {
+    "backgroundMaterialId": "petal-meadow",
+    "marks": [
+      {
+        "id": "gen-road-east",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.776,
+              "z": 20.563
+            },
+            {
+              "x": 0.776,
+              "z": 20.6
+            },
+            {
+              "x": 0.923,
+              "z": 20.583
+            },
+            {
+              "x": 1.847,
+              "z": 20.567
+            },
+            {
+              "x": 2.77,
+              "z": 20.55
+            },
+            {
+              "x": 3.693,
+              "z": 20.533
+            },
+            {
+              "x": 4.617,
+              "z": 20.517
+            },
+            {
+              "x": 5.54,
+              "z": 20.5
+            },
+            {
+              "x": 6.463,
+              "z": 20.483
+            },
+            {
+              "x": 7.387,
+              "z": 20.467
+            },
+            {
+              "x": 8.31,
+              "z": 20.45
+            },
+            {
+              "x": 9.233,
+              "z": 20.433
+            },
+            {
+              "x": 10.157,
+              "z": 20.417
+            },
+            {
+              "x": 11.08,
+              "z": 20.4
+            },
+            {
+              "x": 12.005,
+              "z": 20.379
+            },
+            {
+              "x": 12.93,
+              "z": 20.358
+            },
+            {
+              "x": 13.855,
+              "z": 20.338
+            },
+            {
+              "x": 14.78,
+              "z": 20.317
+            },
+            {
+              "x": 15.705,
+              "z": 20.296
+            },
+            {
+              "x": 16.63,
+              "z": 20.275
+            },
+            {
+              "x": 17.555,
+              "z": 20.254
+            },
+            {
+              "x": 18.48,
+              "z": 20.233
+            },
+            {
+              "x": 19.405,
+              "z": 20.213
+            },
+            {
+              "x": 20.33,
+              "z": 20.192
+            },
+            {
+              "x": 21.255,
+              "z": 20.171
+            },
+            {
+              "x": 22.18,
+              "z": 20.15
+            },
+            {
+              "x": 23.166,
+              "z": 20.2
+            },
+            {
+              "x": 24.151,
+              "z": 20.25
+            },
+            {
+              "x": 25.137,
+              "z": 20.3
+            },
+            {
+              "x": 26.123,
+              "z": 20.35
+            },
+            {
+              "x": 27.109,
+              "z": 20.4
+            },
+            {
+              "x": 28.094,
+              "z": 20.45
+            },
+            {
+              "x": 29.08,
+              "z": 20.5
+            },
+            {
+              "x": 30.066,
+              "z": 20.55
+            },
+            {
+              "x": 31.051,
+              "z": 20.6
+            },
+            {
+              "x": 32.037,
+              "z": 20.65
+            },
+            {
+              "x": 33.023,
+              "z": 20.7
+            },
+            {
+              "x": 34.009,
+              "z": 20.75
+            },
+            {
+              "x": 34.994,
+              "z": 20.8
+            },
+            {
+              "x": 35.98,
+              "z": 20.85
+            },
+            {
+              "x": 36.976,
+              "z": 20.82
+            },
+            {
+              "x": 37.972,
+              "z": 20.79
+            },
+            {
+              "x": 38.968,
+              "z": 20.76
+            },
+            {
+              "x": 39.964,
+              "z": 20.73
+            },
+            {
+              "x": 40.184,
+              "z": 20.7
+            },
+            {
+              "x": 40.184,
+              "z": 20.686
+            }
+          ],
+          "radius": 1.6
+        }
+      },
+      {
+        "id": "gen-trail-blossom-wood",
+        "materialId": "dirt-path",
+        "opacity": 0.85,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 18.98,
+              "z": 40
+            },
+            {
+              "x": 18.88,
+              "z": 40.833
+            }
+          ],
+          "radius": 0.6
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 6.5,
+      "id": "bees-west",
+      "kind": "field-bee",
+      "maxAlive": 4,
+      "width": 7,
+      "x": 5,
+      "z": 5
+    },
+    {
+      "depth": 6,
+      "id": "bees-middle",
+      "kind": "field-bee",
+      "maxAlive": 4,
+      "width": 8.5,
+      "x": 13.5,
+      "z": 11.5
+    },
+    {
+      "depth": 6.5,
+      "id": "bees-southeast",
+      "kind": "field-bee",
+      "maxAlive": 4,
+      "width": 9,
+      "x": 24,
+      "z": 24.5
+    },
+    {
+      "depth": 3.9,
+      "id": "bees-foragers",
+      "kind": "field-bee",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 0.5,
+          "z": 3.6
+        },
+        {
+          "x": 10.7,
+          "z": 3.4
+        },
+        {
+          "x": 10.5,
+          "z": 0.6
+        },
+        {
+          "x": 1,
+          "z": 0.8
+        }
+      ],
+      "width": 11.5,
+      "x": 22.5,
+      "z": 7
+    },
+    {
+      "depth": 5,
+      "id": "mantises-west",
+      "kind": "bloom-mantis",
+      "maxAlive": 2,
+      "width": 5.5,
+      "x": 3.5,
+      "z": 23.5
+    },
+    {
+      "depth": 5,
+      "id": "mantises-south",
+      "kind": "bloom-mantis",
+      "maxAlive": 2,
+      "width": 5.5,
+      "x": 11,
+      "z": 27.5
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "These were my hives once. Now the swarm answers to something in the north."
+        },
+        {
+          "text": "The old songs say we woke to a hum like this. I never thought I'd come to hate it.",
+          "when": {
+            "people": "vigils"
+          }
+        },
+        {
+          "text": "Pomaria sent you for the bees? Take as many as you like.",
+          "when": {
+            "quest": "the-swollen-comb",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Worse are the mantises in the tall clover. They take my bees, and anyone near.",
+          "when": {
+            "quest": "the-mantis-in-the-clover",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three mantises, $name. Look where the clover stands tallest.",
+          "when": {
+            "quest": "the-mantis-in-the-clover",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 345,
+      "greeting": "Slow now, $name. The bees are restless, and so am I.",
+      "greetings": [
+        {
+          "people": "vigils",
+          "text": "You hear it too, $name. The hum we woke to."
+        }
+      ],
+      "id": "mellita",
+      "name": "Mellita",
+      "outfit": [
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 1
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        },
+        {
+          "slot": "head",
+          "wearId": "mellita-veil"
+        }
+      ],
+      "x": 28.5,
+      "z": 17.6
+    }
+  ],
+  "origin": {
+    "x": 81.92,
+    "z": 0
+  },
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "hive-stand-b",
+      "x": 5,
+      "yaw": 19,
+      "z": 10
+    },
+    {
+      "id": "p1",
+      "modelId": "hive-stand-a",
+      "x": 7.5,
+      "yaw": -9,
+      "z": 9.7
+    },
+    {
+      "id": "p2",
+      "modelId": "hive-stand-c",
+      "x": 7,
+      "yaw": 69,
+      "z": 12.25
+    },
+    {
+      "id": "p3",
+      "modelId": "hive-stand-c",
+      "x": 16.1,
+      "yaw": 38,
+      "z": 14.61
+    },
+    {
+      "id": "p4",
+      "modelId": "hive-stand-b",
+      "x": 18.6,
+      "yaw": 8,
+      "z": 13.07
+    },
+    {
+      "id": "p5",
+      "modelId": "hive-stand-a",
+      "x": 21,
+      "yaw": -29,
+      "z": 13.3
+    },
+    {
+      "id": "p6",
+      "modelId": "hive-stand-b",
+      "x": 27.8,
+      "yaw": 164,
+      "z": 24.85
+    },
+    {
+      "id": "p7",
+      "modelId": "hive-stand-a",
+      "x": 25.58,
+      "yaw": 134,
+      "z": 26.35
+    },
+    {
+      "id": "p8",
+      "modelId": "hive-stand-c",
+      "x": 29.33,
+      "yaw": 215,
+      "z": 26.94
+    },
+    {
+      "id": "p9",
+      "modelId": "hive-stand-c",
+      "x": 34.44,
+      "yaw": 265,
+      "z": 12.2
+    },
+    {
+      "id": "p10",
+      "modelId": "hive-stand-b",
+      "x": 35,
+      "yaw": 194,
+      "z": 9.36
+    },
+    {
+      "id": "p11",
+      "modelId": "clover-a",
+      "x": 2.45052,
+      "yaw": 141,
+      "z": 2.81637
+    },
+    {
+      "id": "p12",
+      "modelId": "clover-a",
+      "x": 0.82973,
+      "yaw": 7,
+      "z": 9.54031
+    },
+    {
+      "id": "p13",
+      "modelId": "tall-clover-b",
+      "x": 3.95743,
+      "yaw": 160,
+      "z": 7.72339
+    },
+    {
+      "id": "p14",
+      "modelId": "clover-b",
+      "x": 10.95733,
+      "yaw": 8,
+      "z": 9.90515
+    },
+    {
+      "id": "p15",
+      "modelId": "tall-clover-a",
+      "x": 3.07924,
+      "yaw": 318,
+      "z": 5.45158
+    },
+    {
+      "id": "p16",
+      "modelId": "tall-clover-a",
+      "x": 3.93322,
+      "yaw": 211,
+      "z": 4.83436
+    },
+    {
+      "id": "p17",
+      "modelId": "tall-clover-c",
+      "x": 3.28097,
+      "yaw": 13,
+      "z": 3.69429
+    },
+    {
+      "id": "p18",
+      "modelId": "tall-clover-b",
+      "x": 2.45267,
+      "yaw": 21,
+      "z": 7.78797
+    },
+    {
+      "id": "p19",
+      "modelId": "clover-c",
+      "x": 1.07539,
+      "yaw": 157,
+      "z": 4.60699
+    },
+    {
+      "id": "p20",
+      "modelId": "tall-clover-a",
+      "x": 2.29459,
+      "yaw": 285,
+      "z": 4.52689
+    },
+    {
+      "id": "p21",
+      "modelId": "clover-b",
+      "x": 5.62446,
+      "yaw": 235,
+      "z": 3.46624
+    },
+    {
+      "id": "p22",
+      "modelId": "clover-c",
+      "x": 5.49553,
+      "yaw": 48,
+      "z": 7.45255
+    },
+    {
+      "id": "p23",
+      "modelId": "tall-clover-a",
+      "x": 1.87327,
+      "yaw": 106,
+      "z": 7.19204
+    },
+    {
+      "id": "p24",
+      "modelId": "tall-clover-a",
+      "x": 4.2129,
+      "yaw": 19,
+      "z": 6.66363
+    },
+    {
+      "id": "p25",
+      "modelId": "tall-clover-c",
+      "x": 3.14478,
+      "yaw": 281,
+      "z": 4.57414
+    },
+    {
+      "id": "p26",
+      "modelId": "clover-a",
+      "x": 6.29611,
+      "yaw": 334,
+      "z": 7.15082
+    },
+    {
+      "id": "p27",
+      "modelId": "tall-clover-b",
+      "x": 4.28744,
+      "yaw": 178,
+      "z": 5.76561
+    },
+    {
+      "id": "p28",
+      "modelId": "clover-c",
+      "x": 5.45267,
+      "yaw": 220,
+      "z": 5.56177
+    },
+    {
+      "id": "p29",
+      "modelId": "clover-c",
+      "x": 1.46931,
+      "yaw": 177,
+      "z": 10.27788
+    },
+    {
+      "id": "p30",
+      "modelId": "clover-a",
+      "x": 3.83466,
+      "yaw": 144,
+      "z": 2.98226
+    },
+    {
+      "id": "p31",
+      "modelId": "tall-clover-a",
+      "x": 1.09976,
+      "yaw": 266,
+      "z": 6.00654
+    },
+    {
+      "id": "p32",
+      "modelId": "tall-clover-a",
+      "x": 2.40991,
+      "yaw": 119,
+      "z": 6.20239
+    },
+    {
+      "id": "p33",
+      "modelId": "tall-clover-b",
+      "x": 3.24594,
+      "yaw": 70,
+      "z": 6.60181
+    },
+    {
+      "id": "p34",
+      "modelId": "clover-b",
+      "x": 6.92165,
+      "yaw": 288,
+      "z": 4.73871
+    },
+    {
+      "id": "p35",
+      "modelId": "clover-a",
+      "x": 3.31912,
+      "yaw": 127,
+      "z": 2.14361
+    },
+    {
+      "id": "p36",
+      "modelId": "clover-a",
+      "x": 8.42612,
+      "yaw": 305,
+      "z": 4.7402
+    },
+    {
+      "id": "p37",
+      "modelId": "clover-b",
+      "x": 6.60538,
+      "yaw": 53,
+      "z": 5.84565
+    },
+    {
+      "id": "p38",
+      "modelId": "clover-b",
+      "x": 5.21033,
+      "yaw": 118,
+      "z": 2.74035
+    },
+    {
+      "id": "p39",
+      "modelId": "clover-c",
+      "x": 1.05333,
+      "yaw": 106,
+      "z": 1.49029
+    },
+    {
+      "id": "p40",
+      "modelId": "clover-a",
+      "x": 6.09475,
+      "yaw": 37,
+      "z": 1.4765
+    },
+    {
+      "id": "p41",
+      "modelId": "clover-c",
+      "x": 7.73658,
+      "yaw": 357,
+      "z": 7.39655
+    },
+    {
+      "id": "p42",
+      "modelId": "clover-c",
+      "x": 3.73543,
+      "yaw": 193,
+      "z": 1.0146
+    },
+    {
+      "id": "p43",
+      "modelId": "clover-b",
+      "x": 12.2565,
+      "yaw": 52,
+      "z": 7.84236
+    },
+    {
+      "id": "p44",
+      "modelId": "clover-b",
+      "x": 13.83502,
+      "yaw": 49,
+      "z": 5.84103
+    },
+    {
+      "id": "p45",
+      "modelId": "clover-b",
+      "x": 10.78586,
+      "yaw": 40,
+      "z": 7.01648
+    },
+    {
+      "id": "p46",
+      "modelId": "clover-c",
+      "x": 11.9848,
+      "yaw": 178,
+      "z": 3.44798
+    },
+    {
+      "id": "p47",
+      "modelId": "clover-b",
+      "x": 13.84248,
+      "yaw": 91,
+      "z": 4.36895
+    },
+    {
+      "id": "p48",
+      "modelId": "clover-b",
+      "x": 12.81523,
+      "yaw": 194,
+      "z": 5.98377
+    },
+    {
+      "id": "p49",
+      "modelId": "clover-b",
+      "x": 13.307,
+      "yaw": 174,
+      "z": 7.05175
+    },
+    {
+      "id": "p50",
+      "modelId": "tall-clover-c",
+      "x": 10.05874,
+      "yaw": 147,
+      "z": 4.68509
+    },
+    {
+      "id": "p51",
+      "modelId": "clover-b",
+      "x": 6.50828,
+      "yaw": 253,
+      "z": 3.86349
+    },
+    {
+      "id": "p52",
+      "modelId": "clover-c",
+      "x": 7.74964,
+      "yaw": 341,
+      "z": 3.78427
+    },
+    {
+      "id": "p53",
+      "modelId": "clover-c",
+      "x": 13.63149,
+      "yaw": 295,
+      "z": 2.55058
+    },
+    {
+      "id": "p54",
+      "modelId": "clover-a",
+      "x": 8.51173,
+      "yaw": 358,
+      "z": 2.67561
+    },
+    {
+      "id": "p55",
+      "modelId": "tall-clover-c",
+      "x": 10.96307,
+      "yaw": 294,
+      "z": 5.12533
+    },
+    {
+      "id": "p56",
+      "modelId": "clover-a",
+      "x": 11.92295,
+      "yaw": 142,
+      "z": 5.8793
+    },
+    {
+      "id": "p57",
+      "modelId": "clover-a",
+      "x": 14.38187,
+      "yaw": 196,
+      "z": 3.58647
+    },
+    {
+      "id": "p58",
+      "modelId": "clover-a",
+      "x": 12.3965,
+      "yaw": 179,
+      "z": 9.6514
+    },
+    {
+      "id": "p59",
+      "modelId": "tall-clover-a",
+      "x": 9.74613,
+      "yaw": 200,
+      "z": 3.50461
+    },
+    {
+      "id": "p60",
+      "modelId": "clover-a",
+      "x": 12.48225,
+      "yaw": 11,
+      "z": 1.54427
+    },
+    {
+      "id": "p61",
+      "modelId": "clover-a",
+      "x": 15.45249,
+      "yaw": 112,
+      "z": 4.67463
+    },
+    {
+      "id": "p62",
+      "modelId": "tall-clover-a",
+      "x": 9.90468,
+      "yaw": 302,
+      "z": 6.67085
+    },
+    {
+      "id": "p63",
+      "modelId": "tall-clover-b",
+      "x": 10.65297,
+      "yaw": 186,
+      "z": 3.68937
+    },
+    {
+      "id": "p64",
+      "modelId": "clover-c",
+      "x": 10.14576,
+      "yaw": 345,
+      "z": 1.434
+    },
+    {
+      "id": "p65",
+      "modelId": "clover-b",
+      "x": 17.16635,
+      "yaw": 312,
+      "z": 8.5241
+    },
+    {
+      "id": "p66",
+      "modelId": "tall-clover-b",
+      "x": 8.82939,
+      "yaw": 252,
+      "z": 5.52644
+    },
+    {
+      "id": "p67",
+      "modelId": "clover-a",
+      "x": 12.68554,
+      "yaw": 69,
+      "z": 4.61765
+    },
+    {
+      "id": "p68",
+      "modelId": "tall-clover-c",
+      "x": 8.74211,
+      "yaw": 97,
+      "z": 6.48439
+    },
+    {
+      "id": "p69",
+      "modelId": "clover-a",
+      "x": 9.24098,
+      "yaw": 210,
+      "z": 7.23634
+    },
+    {
+      "id": "p70",
+      "modelId": "clover-c",
+      "x": 11.58671,
+      "yaw": 217,
+      "z": 2.29533
+    },
+    {
+      "id": "p71",
+      "modelId": "clover-a",
+      "x": 11.84168,
+      "yaw": 280,
+      "z": 6.89804
+    },
+    {
+      "id": "p72",
+      "modelId": "clover-c",
+      "x": 10.62702,
+      "yaw": 358,
+      "z": 2.52669
+    },
+    {
+      "id": "p73",
+      "modelId": "clover-b",
+      "x": 6.49481,
+      "yaw": 192,
+      "z": 2.92786
+    },
+    {
+      "id": "p74",
+      "modelId": "clover-b",
+      "x": 7.94846,
+      "yaw": 344,
+      "z": 1.75307
+    },
+    {
+      "id": "p75",
+      "modelId": "clover-b",
+      "x": 13.71315,
+      "yaw": 335,
+      "z": 8.10011
+    },
+    {
+      "id": "p76",
+      "modelId": "clover-c",
+      "x": 5.37073,
+      "yaw": 84,
+      "z": 4.56335
+    },
+    {
+      "id": "p77",
+      "modelId": "clover-b",
+      "x": 15.96559,
+      "yaw": 358,
+      "z": 4.00237
+    },
+    {
+      "id": "p78",
+      "modelId": "clover-b",
+      "x": 21.86134,
+      "yaw": 117,
+      "z": 6.66625
+    },
+    {
+      "id": "p79",
+      "modelId": "clover-b",
+      "x": 24.52271,
+      "yaw": 41,
+      "z": 6.85011
+    },
+    {
+      "id": "p80",
+      "modelId": "clover-b",
+      "x": 19.30759,
+      "yaw": 32,
+      "z": 2.0343
+    },
+    {
+      "id": "p81",
+      "modelId": "tall-clover-a",
+      "x": 18.47864,
+      "yaw": 237,
+      "z": 3.83267
+    },
+    {
+      "id": "p82",
+      "modelId": "clover-a",
+      "x": 24.03287,
+      "yaw": 306,
+      "z": 4.27363
+    },
+    {
+      "id": "p83",
+      "modelId": "clover-a",
+      "x": 16.81965,
+      "yaw": 282,
+      "z": 3.51081
+    },
+    {
+      "id": "p84",
+      "modelId": "tall-clover-b",
+      "x": 20.98336,
+      "yaw": 179,
+      "z": 2.83263
+    },
+    {
+      "id": "p85",
+      "modelId": "clover-c",
+      "x": 19.03245,
+      "yaw": 12,
+      "z": 9.33404
+    },
+    {
+      "id": "p86",
+      "modelId": "clover-c",
+      "x": 23.06095,
+      "yaw": 64,
+      "z": 1.63998
+    },
+    {
+      "id": "p87",
+      "modelId": "tall-clover-b",
+      "x": 22.83084,
+      "yaw": 243,
+      "z": 4.60918
+    },
+    {
+      "id": "p88",
+      "modelId": "clover-b",
+      "x": 21.11473,
+      "yaw": 158,
+      "z": 0.77658
+    },
+    {
+      "id": "p89",
+      "modelId": "clover-b",
+      "x": 17.8215,
+      "yaw": 200,
+      "z": 1.16607
+    },
+    {
+      "id": "p90",
+      "modelId": "tall-clover-c",
+      "x": 20.79895,
+      "yaw": 298,
+      "z": 4.643
+    },
+    {
+      "id": "p91",
+      "modelId": "clover-c",
+      "x": 18.20648,
+      "yaw": 117,
+      "z": 2.96515
+    },
+    {
+      "id": "p92",
+      "modelId": "clover-a",
+      "x": 17.05093,
+      "yaw": 8,
+      "z": 1.69178
+    },
+    {
+      "id": "p93",
+      "modelId": "clover-c",
+      "x": 17.06806,
+      "yaw": 356,
+      "z": 6.54122
+    },
+    {
+      "id": "p94",
+      "modelId": "clover-b",
+      "x": 18.96173,
+      "yaw": 85,
+      "z": 6.59765
+    },
+    {
+      "id": "p95",
+      "modelId": "tall-clover-c",
+      "x": 19.50065,
+      "yaw": 98,
+      "z": 4.65272
+    },
+    {
+      "id": "p96",
+      "modelId": "tall-clover-c",
+      "x": 22.25407,
+      "yaw": 79,
+      "z": 3.07565
+    },
+    {
+      "id": "p97",
+      "modelId": "clover-a",
+      "x": 19.22171,
+      "yaw": 306,
+      "z": 5.7282
+    },
+    {
+      "id": "p98",
+      "modelId": "clover-a",
+      "x": 23.79228,
+      "yaw": 242,
+      "z": 3.08829
+    },
+    {
+      "id": "p99",
+      "modelId": "tall-clover-b",
+      "x": 20.01989,
+      "yaw": 173,
+      "z": 3.82588
+    },
+    {
+      "id": "p100",
+      "modelId": "clover-b",
+      "x": 15.57429,
+      "yaw": 135,
+      "z": 6.00239
+    },
+    {
+      "id": "p101",
+      "modelId": "clover-c",
+      "x": 24.76867,
+      "yaw": 268,
+      "z": 3.47897
+    },
+    {
+      "id": "p102",
+      "modelId": "clover-b",
+      "x": 19.58168,
+      "yaw": 178,
+      "z": 7.19083
+    },
+    {
+      "id": "p103",
+      "modelId": "clover-b",
+      "x": 22.34234,
+      "yaw": 91,
+      "z": 8.09721
+    },
+    {
+      "id": "p104",
+      "modelId": "tall-clover-c",
+      "x": 21.97436,
+      "yaw": 131,
+      "z": 5.01062
+    },
+    {
+      "id": "p105",
+      "modelId": "clover-c",
+      "x": 23.81372,
+      "yaw": 66,
+      "z": 0.96151
+    },
+    {
+      "id": "p106",
+      "modelId": "clover-b",
+      "x": 27.36794,
+      "yaw": 61,
+      "z": 7.28813
+    },
+    {
+      "id": "p107",
+      "modelId": "clover-a",
+      "x": 21.65641,
+      "yaw": 39,
+      "z": 9.82169
+    },
+    {
+      "id": "p108",
+      "modelId": "clover-b",
+      "x": 22.25879,
+      "yaw": 326,
+      "z": 1.27972
+    },
+    {
+      "id": "p109",
+      "modelId": "clover-c",
+      "x": 17.58359,
+      "yaw": 262,
+      "z": 5.66062
+    },
+    {
+      "id": "p110",
+      "modelId": "clover-c",
+      "x": 23.03495,
+      "yaw": 94,
+      "z": 6.59226
+    },
+    {
+      "id": "p111",
+      "modelId": "tall-clover-c",
+      "x": 19.72002,
+      "yaw": 302,
+      "z": 2.77599
+    },
+    {
+      "id": "p112",
+      "modelId": "clover-a",
+      "x": 23.60148,
+      "yaw": 257,
+      "z": 5.59047
+    },
+    {
+      "id": "p113",
+      "modelId": "clover-c",
+      "x": 24.62207,
+      "yaw": 138,
+      "z": 1.59596
+    },
+    {
+      "id": "p114",
+      "modelId": "tall-clover-c",
+      "x": 21.68783,
+      "yaw": 180,
+      "z": 3.79934
+    },
+    {
+      "id": "p115",
+      "modelId": "clover-a",
+      "x": 26.14728,
+      "yaw": 191,
+      "z": 4.96998
+    },
+    {
+      "id": "p116",
+      "modelId": "tall-clover-c",
+      "x": 20.80807,
+      "yaw": 72,
+      "z": 6.05562
+    },
+    {
+      "id": "p117",
+      "modelId": "clover-b",
+      "x": 25.29909,
+      "yaw": 345,
+      "z": 4.40596
+    },
+    {
+      "id": "p118",
+      "modelId": "clover-b",
+      "x": 24.61132,
+      "yaw": 96,
+      "z": 2.44416
+    },
+    {
+      "id": "p119",
+      "modelId": "tall-clover-c",
+      "x": 21.46531,
+      "yaw": 134,
+      "z": 1.75853
+    },
+    {
+      "id": "p120",
+      "modelId": "clover-a",
+      "x": 26.8334,
+      "yaw": 323,
+      "z": 2.60426
+    },
+    {
+      "id": "p121",
+      "modelId": "clover-a",
+      "x": 18.29359,
+      "yaw": 243,
+      "z": 7.76836
+    },
+    {
+      "id": "p122",
+      "modelId": "clover-a",
+      "x": 33.36333,
+      "yaw": 91,
+      "z": 7.86647
+    },
+    {
+      "id": "p123",
+      "modelId": "clover-c",
+      "x": 35.15807,
+      "yaw": 304,
+      "z": 5.64014
+    },
+    {
+      "id": "p124",
+      "modelId": "clover-c",
+      "x": 32.13719,
+      "yaw": 178,
+      "z": 1.58921
+    },
+    {
+      "id": "p125",
+      "modelId": "clover-a",
+      "x": 32.97846,
+      "yaw": 209,
+      "z": 8.99927
+    },
+    {
+      "id": "p126",
+      "modelId": "clover-b",
+      "x": 30.4449,
+      "yaw": 271,
+      "z": 4.75926
+    },
+    {
+      "id": "p127",
+      "modelId": "clover-c",
+      "x": 33.57882,
+      "yaw": 29,
+      "z": 1.95022
+    },
+    {
+      "id": "p128",
+      "modelId": "tall-clover-c",
+      "x": 31.69925,
+      "yaw": 290,
+      "z": 7.3538
+    },
+    {
+      "id": "p129",
+      "modelId": "clover-b",
+      "x": 37.27049,
+      "yaw": 105,
+      "z": 2.41521
+    },
+    {
+      "id": "p130",
+      "modelId": "clover-a",
+      "x": 29.05981,
+      "yaw": 185,
+      "z": 6.53554
+    },
+    {
+      "id": "p131",
+      "modelId": "clover-b",
+      "x": 27.60247,
+      "yaw": 60,
+      "z": 5.87304
+    },
+    {
+      "id": "p132",
+      "modelId": "tall-clover-a",
+      "x": 32.49681,
+      "yaw": 338,
+      "z": 7.72573
+    },
+    {
+      "id": "p133",
+      "modelId": "clover-c",
+      "x": 35.05694,
+      "yaw": 182,
+      "z": 2.40184
+    },
+    {
+      "id": "p134",
+      "modelId": "tall-clover-a",
+      "x": 33.02214,
+      "yaw": 235,
+      "z": 5.97211
+    },
+    {
+      "id": "p135",
+      "modelId": "clover-c",
+      "x": 36.94189,
+      "yaw": 116,
+      "z": 6.48502
+    },
+    {
+      "id": "p136",
+      "modelId": "tall-clover-b",
+      "x": 31.47008,
+      "yaw": 127,
+      "z": 6.12213
+    },
+    {
+      "id": "p137",
+      "modelId": "tall-clover-c",
+      "x": 32.50127,
+      "yaw": 330,
+      "z": 5.01416
+    },
+    {
+      "id": "p138",
+      "modelId": "clover-a",
+      "x": 35.36967,
+      "yaw": 30,
+      "z": 6.533
+    },
+    {
+      "id": "p139",
+      "modelId": "clover-c",
+      "x": 35.48928,
+      "yaw": 268,
+      "z": 4.56307
+    },
+    {
+      "id": "p140",
+      "modelId": "tall-clover-c",
+      "x": 33.48046,
+      "yaw": 97,
+      "z": 5.14553
+    },
+    {
+      "id": "p141",
+      "modelId": "clover-c",
+      "x": 26.91089,
+      "yaw": 140,
+      "z": 8.64924
+    },
+    {
+      "id": "p142",
+      "modelId": "clover-a",
+      "x": 32.15983,
+      "yaw": 230,
+      "z": 9.82064
+    },
+    {
+      "id": "p143",
+      "modelId": "tall-clover-c",
+      "x": 31.66981,
+      "yaw": 304,
+      "z": 5.18766
+    },
+    {
+      "id": "p144",
+      "modelId": "clover-a",
+      "x": 29.4641,
+      "yaw": 330,
+      "z": 3.78838
+    },
+    {
+      "id": "p145",
+      "modelId": "clover-b",
+      "x": 31.53917,
+      "yaw": 239,
+      "z": 10.5958
+    },
+    {
+      "id": "p146",
+      "modelId": "tall-clover-a",
+      "x": 30.36675,
+      "yaw": 144,
+      "z": 6.43219
+    },
+    {
+      "id": "p147",
+      "modelId": "clover-b",
+      "x": 28.63264,
+      "yaw": 281,
+      "z": 3.77794
+    },
+    {
+      "id": "p148",
+      "modelId": "clover-a",
+      "x": 36.09317,
+      "yaw": 70,
+      "z": 5.5364
+    },
+    {
+      "id": "p149",
+      "modelId": "clover-c",
+      "x": 26.90806,
+      "yaw": 328,
+      "z": 5.35078
+    },
+    {
+      "id": "p150",
+      "modelId": "clover-b",
+      "x": 29.73733,
+      "yaw": 108,
+      "z": 10.13852
+    },
+    {
+      "id": "p151",
+      "modelId": "clover-b",
+      "x": 27.58319,
+      "yaw": 26,
+      "z": 3.17872
+    },
+    {
+      "id": "p152",
+      "modelId": "clover-c",
+      "x": 26.55046,
+      "yaw": 13,
+      "z": 10.98828
+    },
+    {
+      "id": "p153",
+      "modelId": "clover-a",
+      "x": 30.7812,
+      "yaw": 43,
+      "z": 9.38293
+    },
+    {
+      "id": "p154",
+      "modelId": "tall-clover-a",
+      "x": 30.74573,
+      "yaw": 314,
+      "z": 5.57088
+    },
+    {
+      "id": "p155",
+      "modelId": "tall-clover-c",
+      "x": 32.04538,
+      "yaw": 265,
+      "z": 8.46801
+    },
+    {
+      "id": "p156",
+      "modelId": "clover-b",
+      "x": 34.11214,
+      "yaw": 211,
+      "z": 6.72117
+    },
+    {
+      "id": "p157",
+      "modelId": "clover-b",
+      "x": 32.45691,
+      "yaw": 9,
+      "z": 3.48838
+    },
+    {
+      "id": "p158",
+      "modelId": "clover-b",
+      "x": 29.72551,
+      "yaw": 81,
+      "z": 5.22381
+    },
+    {
+      "id": "p159",
+      "modelId": "tall-clover-b",
+      "x": 32.42069,
+      "yaw": 205,
+      "z": 6.79519
+    },
+    {
+      "id": "p160",
+      "modelId": "clover-c",
+      "x": 27.79721,
+      "yaw": 125,
+      "z": 4.03995
+    },
+    {
+      "id": "p161",
+      "modelId": "clover-b",
+      "x": 30.62984,
+      "yaw": 101,
+      "z": 8.0656
+    },
+    {
+      "id": "p162",
+      "modelId": "clover-a",
+      "x": 31.36076,
+      "yaw": 181,
+      "z": 12.78458
+    },
+    {
+      "id": "p163",
+      "modelId": "clover-a",
+      "x": 34.74377,
+      "yaw": 345,
+      "z": 3.64929
+    },
+    {
+      "id": "p164",
+      "modelId": "clover-b",
+      "x": 35.57334,
+      "yaw": 217,
+      "z": 1.08039
+    },
+    {
+      "id": "p165",
+      "modelId": "clover-b",
+      "x": 36.50306,
+      "yaw": 27,
+      "z": 8.22344
+    },
+    {
+      "id": "p166",
+      "modelId": "clover-a",
+      "x": 28.03439,
+      "yaw": 274,
+      "z": 8.60985
+    },
+    {
+      "id": "p167",
+      "modelId": "clover-b",
+      "x": 28.25763,
+      "yaw": 14,
+      "z": 5.32166
+    },
+    {
+      "id": "p168",
+      "modelId": "clover-b",
+      "x": 34.00719,
+      "yaw": 119,
+      "z": 2.71349
+    },
+    {
+      "id": "p169",
+      "modelId": "clover-b",
+      "x": 36.93835,
+      "yaw": 297,
+      "z": 5.10803
+    },
+    {
+      "id": "p170",
+      "modelId": "clover-b",
+      "x": 29.63587,
+      "yaw": 18,
+      "z": 7.64567
+    },
+    {
+      "id": "p171",
+      "modelId": "clover-c",
+      "x": 15.13845,
+      "yaw": 340,
+      "z": 7.41953
+    },
+    {
+      "id": "p172",
+      "modelId": "tall-clover-c",
+      "x": 13.67456,
+      "yaw": 234,
+      "z": 12.88902
+    },
+    {
+      "id": "p173",
+      "modelId": "tall-clover-b",
+      "x": 13.73985,
+      "yaw": 29,
+      "z": 14.14922
+    },
+    {
+      "id": "p174",
+      "modelId": "clover-b",
+      "x": 9.69213,
+      "yaw": 269,
+      "z": 10.80221
+    },
+    {
+      "id": "p175",
+      "modelId": "tall-clover-a",
+      "x": 11.97418,
+      "yaw": 56,
+      "z": 12.22148
+    },
+    {
+      "id": "p176",
+      "modelId": "clover-b",
+      "x": 11.03428,
+      "yaw": 9,
+      "z": 13.30539
+    },
+    {
+      "id": "p177",
+      "modelId": "clover-b",
+      "x": 9.53363,
+      "yaw": 79,
+      "z": 14.51179
+    },
+    {
+      "id": "p178",
+      "modelId": "clover-a",
+      "x": 16.10009,
+      "yaw": 309,
+      "z": 11.28599
+    },
+    {
+      "id": "p179",
+      "modelId": "tall-clover-a",
+      "x": 13.24337,
+      "yaw": 5,
+      "z": 9.66652
+    },
+    {
+      "id": "p180",
+      "modelId": "clover-a",
+      "x": 13.83878,
+      "yaw": 290,
+      "z": 15.17822
+    },
+    {
+      "id": "p181",
+      "modelId": "clover-a",
+      "x": 19.69452,
+      "yaw": 10,
+      "z": 11.15044
+    },
+    {
+      "id": "p182",
+      "modelId": "clover-c",
+      "x": 14.60983,
+      "yaw": 36,
+      "z": 9.03306
+    },
+    {
+      "id": "p183",
+      "modelId": "tall-clover-c",
+      "x": 15.03403,
+      "yaw": 25,
+      "z": 12.20769
+    },
+    {
+      "id": "p184",
+      "modelId": "clover-c",
+      "x": 13.02987,
+      "yaw": 88,
+      "z": 16.1122
+    },
+    {
+      "id": "p185",
+      "modelId": "clover-c",
+      "x": 10.19528,
+      "yaw": 256,
+      "z": 12.56664
+    },
+    {
+      "id": "p186",
+      "modelId": "tall-clover-c",
+      "x": 12.84052,
+      "yaw": 127,
+      "z": 12.77957
+    },
+    {
+      "id": "p187",
+      "modelId": "clover-b",
+      "x": 8.4485,
+      "yaw": 101,
+      "z": 13.61562
+    },
+    {
+      "id": "p188",
+      "modelId": "clover-a",
+      "x": 11.21619,
+      "yaw": 128,
+      "z": 15.8351
+    },
+    {
+      "id": "p189",
+      "modelId": "clover-a",
+      "x": 17.07413,
+      "yaw": 146,
+      "z": 10.13638
+    },
+    {
+      "id": "p190",
+      "modelId": "clover-b",
+      "x": 12.20346,
+      "yaw": 32,
+      "z": 14.6452
+    },
+    {
+      "id": "p191",
+      "modelId": "tall-clover-a",
+      "x": 14.34645,
+      "yaw": 173,
+      "z": 10.54456
+    },
+    {
+      "id": "p192",
+      "modelId": "clover-b",
+      "x": 16.00134,
+      "yaw": 284,
+      "z": 9.85086
+    },
+    {
+      "id": "p193",
+      "modelId": "clover-c",
+      "x": 8.80096,
+      "yaw": 217,
+      "z": 11.53914
+    },
+    {
+      "id": "p194",
+      "modelId": "clover-c",
+      "x": 11.13649,
+      "yaw": 126,
+      "z": 10.86257
+    },
+    {
+      "id": "p195",
+      "modelId": "clover-a",
+      "x": 15.75858,
+      "yaw": 211,
+      "z": 12.74604
+    },
+    {
+      "id": "p196",
+      "modelId": "clover-a",
+      "x": 11.14488,
+      "yaw": 22,
+      "z": 9.07962
+    },
+    {
+      "id": "p197",
+      "modelId": "clover-a",
+      "x": 16.72086,
+      "yaw": 196,
+      "z": 12.81551
+    },
+    {
+      "id": "p198",
+      "modelId": "tall-clover-a",
+      "x": 12.5764,
+      "yaw": 209,
+      "z": 13.63334
+    },
+    {
+      "id": "p199",
+      "modelId": "clover-b",
+      "x": 9.77823,
+      "yaw": 222,
+      "z": 9.46783
+    },
+    {
+      "id": "p200",
+      "modelId": "clover-b",
+      "x": 17.31418,
+      "yaw": 156,
+      "z": 10.95698
+    },
+    {
+      "id": "p201",
+      "modelId": "clover-a",
+      "x": 27.06347,
+      "yaw": 61,
+      "z": 13.10183
+    },
+    {
+      "id": "p202",
+      "modelId": "clover-a",
+      "x": 26.46922,
+      "yaw": 344,
+      "z": 12.45995
+    },
+    {
+      "id": "p203",
+      "modelId": "clover-c",
+      "x": 25.97185,
+      "yaw": 174,
+      "z": 8.40895
+    },
+    {
+      "id": "p204",
+      "modelId": "tall-clover-c",
+      "x": 23.44438,
+      "yaw": 303,
+      "z": 10.82629
+    },
+    {
+      "id": "p205",
+      "modelId": "clover-b",
+      "x": 24.95354,
+      "yaw": 251,
+      "z": 13.81082
+    },
+    {
+      "id": "p206",
+      "modelId": "clover-a",
+      "x": 23.25255,
+      "yaw": 237,
+      "z": 9.22463
+    },
+    {
+      "id": "p207",
+      "modelId": "tall-clover-c",
+      "x": 25.71605,
+      "yaw": 334,
+      "z": 10.36712
+    },
+    {
+      "id": "p208",
+      "modelId": "clover-a",
+      "x": 20.97055,
+      "yaw": 314,
+      "z": 8.78849
+    },
+    {
+      "id": "p209",
+      "modelId": "clover-c",
+      "x": 27.86482,
+      "yaw": 220,
+      "z": 11.20028
+    },
+    {
+      "id": "p210",
+      "modelId": "clover-a",
+      "x": 29.19485,
+      "yaw": 283,
+      "z": 12.70548
+    },
+    {
+      "id": "p211",
+      "modelId": "tall-clover-c",
+      "x": 24.19663,
+      "yaw": 78,
+      "z": 12.8228
+    },
+    {
+      "id": "p212",
+      "modelId": "clover-b",
+      "x": 28.26665,
+      "yaw": 204,
+      "z": 10.40011
+    },
+    {
+      "id": "p213",
+      "modelId": "clover-a",
+      "x": 27.375,
+      "z": 9.71883
+    },
+    {
+      "id": "p214",
+      "modelId": "clover-a",
+      "x": 24.32644,
+      "yaw": 359,
+      "z": 8.19379
+    },
+    {
+      "id": "p215",
+      "modelId": "tall-clover-c",
+      "x": 25.63961,
+      "yaw": 6,
+      "z": 12.12781
+    },
+    {
+      "id": "p216",
+      "modelId": "tall-clover-b",
+      "x": 25.3037,
+      "yaw": 294,
+      "z": 9.21407
+    },
+    {
+      "id": "p217",
+      "modelId": "clover-c",
+      "x": 22.85009,
+      "yaw": 109,
+      "z": 13.02237
+    },
+    {
+      "id": "p218",
+      "modelId": "clover-a",
+      "x": 26.33599,
+      "yaw": 12,
+      "z": 14.21972
+    },
+    {
+      "id": "p219",
+      "modelId": "clover-b",
+      "x": 28.07063,
+      "yaw": 89,
+      "z": 13.01669
+    },
+    {
+      "id": "p220",
+      "modelId": "tall-clover-b",
+      "x": 23.18255,
+      "yaw": 180,
+      "z": 11.74031
+    },
+    {
+      "id": "p221",
+      "modelId": "clover-a",
+      "x": 24.09537,
+      "yaw": 232,
+      "z": 9.0512
+    },
+    {
+      "id": "p222",
+      "modelId": "clover-c",
+      "x": 30.25781,
+      "yaw": 200,
+      "z": 11.81895
+    },
+    {
+      "id": "p223",
+      "modelId": "clover-c",
+      "x": 26.34386,
+      "yaw": 235,
+      "z": 9.36284
+    },
+    {
+      "id": "p224",
+      "modelId": "clover-a",
+      "x": 20.61042,
+      "yaw": 202,
+      "z": 11.33872
+    },
+    {
+      "id": "p225",
+      "modelId": "clover-a",
+      "x": 24.2417,
+      "yaw": 34,
+      "z": 16.53541
+    },
+    {
+      "id": "p226",
+      "modelId": "clover-a",
+      "x": 24.30405,
+      "yaw": 329,
+      "z": 14.92429
+    },
+    {
+      "id": "p227",
+      "modelId": "clover-c",
+      "x": 25.48956,
+      "yaw": 321,
+      "z": 14.49712
+    },
+    {
+      "id": "p228",
+      "modelId": "clover-c",
+      "x": 23.56855,
+      "yaw": 288,
+      "z": 13.49438
+    },
+    {
+      "id": "p229",
+      "modelId": "clover-c",
+      "x": 27.88637,
+      "yaw": 118,
+      "z": 15.20726
+    },
+    {
+      "id": "p230",
+      "modelId": "clover-a",
+      "x": 30.73935,
+      "yaw": 186,
+      "z": 10.29855
+    },
+    {
+      "id": "p231",
+      "modelId": "clover-a",
+      "x": 21.76617,
+      "yaw": 299,
+      "z": 10.97768
+    },
+    {
+      "id": "p232",
+      "modelId": "clover-b",
+      "x": 19.72091,
+      "yaw": 239,
+      "z": 9.83254
+    },
+    {
+      "id": "p233",
+      "modelId": "clover-c",
+      "x": 39.2233,
+      "yaw": 139,
+      "z": 16.04503
+    },
+    {
+      "id": "p234",
+      "modelId": "clover-b",
+      "x": 33.30082,
+      "yaw": 61,
+      "z": 14.81468
+    },
+    {
+      "id": "p235",
+      "modelId": "clover-a",
+      "x": 38.36808,
+      "yaw": 315,
+      "z": 16.59548
+    },
+    {
+      "id": "p236",
+      "modelId": "clover-a",
+      "x": 40.05784,
+      "yaw": 93,
+      "z": 14.15321
+    },
+    {
+      "id": "p237",
+      "modelId": "clover-c",
+      "x": 37.54597,
+      "yaw": 268,
+      "z": 17.2756
+    },
+    {
+      "id": "p238",
+      "modelId": "tall-clover-c",
+      "x": 38.34174,
+      "yaw": 264,
+      "z": 15.08368
+    },
+    {
+      "id": "p239",
+      "modelId": "tall-clover-b",
+      "x": 35.56049,
+      "yaw": 126,
+      "z": 13.87327
+    },
+    {
+      "id": "p240",
+      "modelId": "clover-c",
+      "x": 33.57019,
+      "yaw": 140,
+      "z": 17.16995
+    },
+    {
+      "id": "p241",
+      "modelId": "tall-clover-a",
+      "x": 37.10567,
+      "yaw": 207,
+      "z": 12.98867
+    },
+    {
+      "id": "p242",
+      "modelId": "tall-clover-a",
+      "x": 37.42021,
+      "yaw": 310,
+      "z": 15.43968
+    },
+    {
+      "id": "p243",
+      "modelId": "clover-c",
+      "x": 38.43135,
+      "yaw": 28,
+      "z": 18.207
+    },
+    {
+      "id": "p244",
+      "modelId": "clover-b",
+      "x": 39.24478,
+      "yaw": 94,
+      "z": 16.96622
+    },
+    {
+      "id": "p245",
+      "modelId": "tall-clover-a",
+      "x": 37.04109,
+      "yaw": 31,
+      "z": 14.26927
+    },
+    {
+      "id": "p246",
+      "modelId": "clover-c",
+      "x": 34.79329,
+      "yaw": 36,
+      "z": 16.74009
+    },
+    {
+      "id": "p247",
+      "modelId": "tall-clover-b",
+      "x": 34.8096,
+      "yaw": 118,
+      "z": 14.65095
+    },
+    {
+      "id": "p248",
+      "modelId": "tall-clover-a",
+      "x": 35.71964,
+      "yaw": 61,
+      "z": 16.21652
+    },
+    {
+      "id": "p249",
+      "modelId": "clover-c",
+      "x": 38.3129,
+      "yaw": 309,
+      "z": 12.76134
+    },
+    {
+      "id": "p250",
+      "modelId": "tall-clover-c",
+      "x": 37.93196,
+      "yaw": 14,
+      "z": 13.72644
+    },
+    {
+      "id": "p251",
+      "modelId": "clover-b",
+      "x": 33.98248,
+      "yaw": 254,
+      "z": 16.08418
+    },
+    {
+      "id": "p252",
+      "modelId": "tall-clover-c",
+      "x": 36.30349,
+      "yaw": 152,
+      "z": 14.75324
+    },
+    {
+      "id": "p253",
+      "modelId": "clover-a",
+      "x": 31.26953,
+      "yaw": 136,
+      "z": 15.46185
+    },
+    {
+      "id": "p254",
+      "modelId": "clover-a",
+      "x": 36.8496,
+      "yaw": 235,
+      "z": 10.48217
+    },
+    {
+      "id": "p255",
+      "modelId": "clover-a",
+      "x": 38.7957,
+      "yaw": 74,
+      "z": 10.2861
+    },
+    {
+      "id": "p256",
+      "modelId": "clover-a",
+      "x": 31.82698,
+      "yaw": 225,
+      "z": 11.90585
+    },
+    {
+      "id": "p257",
+      "modelId": "tall-clover-a",
+      "x": 37.46416,
+      "yaw": 204,
+      "z": 16.41388
+    },
+    {
+      "id": "p258",
+      "modelId": "clover-a",
+      "x": 40.17181,
+      "yaw": 314,
+      "z": 17.77272
+    },
+    {
+      "id": "p259",
+      "modelId": "clover-b",
+      "x": 39.72374,
+      "yaw": 305,
+      "z": 12.38396
+    },
+    {
+      "id": "p260",
+      "modelId": "tall-clover-c",
+      "x": 36.57734,
+      "yaw": 344,
+      "z": 15.91574
+    },
+    {
+      "id": "p261",
+      "modelId": "clover-b",
+      "x": 35.18151,
+      "yaw": 57,
+      "z": 18.30905
+    },
+    {
+      "id": "p262",
+      "modelId": "clover-b",
+      "x": 33.12864,
+      "yaw": 145,
+      "z": 16.21941
+    },
+    {
+      "id": "p263",
+      "modelId": "clover-b",
+      "x": 39.50667,
+      "yaw": 206,
+      "z": 11.50867
+    },
+    {
+      "id": "p264",
+      "modelId": "clover-a",
+      "x": 30.37296,
+      "yaw": 333,
+      "z": 16.27487
+    },
+    {
+      "id": "p265",
+      "modelId": "clover-a",
+      "x": 32.15745,
+      "yaw": 150,
+      "z": 16.39693
+    },
+    {
+      "id": "p266",
+      "modelId": "clover-a",
+      "x": 39.3407,
+      "yaw": 290,
+      "z": 13.31471
+    },
+    {
+      "id": "p267",
+      "modelId": "clover-c",
+      "x": 40.24345,
+      "yaw": 232,
+      "z": 16.8131
+    },
+    {
+      "id": "p268",
+      "modelId": "clover-a",
+      "x": 31.54138,
+      "yaw": 278,
+      "z": 13.67475
+    },
+    {
+      "id": "p269",
+      "modelId": "clover-c",
+      "x": 30.22119,
+      "yaw": 141,
+      "z": 13.08101
+    },
+    {
+      "id": "p270",
+      "modelId": "clover-a",
+      "x": 35.99395,
+      "yaw": 338,
+      "z": 17.30699
+    },
+    {
+      "id": "p271",
+      "modelId": "clover-a",
+      "x": 7.9743,
+      "yaw": 253,
+      "z": 26.45269
+    },
+    {
+      "id": "p272",
+      "modelId": "clover-b",
+      "x": 6.08408,
+      "yaw": 264,
+      "z": 27.90587
+    },
+    {
+      "id": "p273",
+      "modelId": "tall-clover-c",
+      "x": 2.38337,
+      "yaw": 288,
+      "z": 27.14027
+    },
+    {
+      "id": "p274",
+      "modelId": "clover-c",
+      "x": 7.23496,
+      "yaw": 319,
+      "z": 24.49297
+    },
+    {
+      "id": "p275",
+      "modelId": "clover-a",
+      "x": 2.02173,
+      "yaw": 252,
+      "z": 29.03022
+    },
+    {
+      "id": "p276",
+      "modelId": "clover-c",
+      "x": 4.90527,
+      "yaw": 159,
+      "z": 29.18175
+    },
+    {
+      "id": "p277",
+      "modelId": "tall-clover-a",
+      "x": 3.68087,
+      "yaw": 184,
+      "z": 25.26577
+    },
+    {
+      "id": "p278",
+      "modelId": "clover-a",
+      "x": 3.12375,
+      "yaw": 118,
+      "z": 23.3308
+    },
+    {
+      "id": "p279",
+      "modelId": "tall-clover-a",
+      "x": 3.12932,
+      "yaw": 248,
+      "z": 27.62126
+    },
+    {
+      "id": "p280",
+      "modelId": "tall-clover-c",
+      "x": 4.93831,
+      "yaw": 306,
+      "z": 26.32668
+    },
+    {
+      "id": "p281",
+      "modelId": "clover-b",
+      "x": 8.61967,
+      "yaw": 295,
+      "z": 27.24496
+    },
+    {
+      "id": "p282",
+      "modelId": "clover-b",
+      "x": 4.38317,
+      "yaw": 232,
+      "z": 23.473
+    },
+    {
+      "id": "p283",
+      "modelId": "clover-c",
+      "x": 6.86659,
+      "yaw": 342,
+      "z": 26.0056
+    },
+    {
+      "id": "p284",
+      "modelId": "tall-clover-b",
+      "x": 1.93224,
+      "yaw": 116,
+      "z": 25.35815
+    },
+    {
+      "id": "p285",
+      "modelId": "clover-a",
+      "x": 5.80951,
+      "yaw": 317,
+      "z": 23.64555
+    },
+    {
+      "id": "p286",
+      "modelId": "tall-clover-a",
+      "x": 5.88004,
+      "yaw": 225,
+      "z": 26.7116
+    },
+    {
+      "id": "p287",
+      "modelId": "clover-b",
+      "x": 7.41529,
+      "yaw": 46,
+      "z": 28.41203
+    },
+    {
+      "id": "p288",
+      "modelId": "tall-clover-c",
+      "x": 4.56787,
+      "yaw": 290,
+      "z": 24.40166
+    },
+    {
+      "id": "p289",
+      "modelId": "clover-c",
+      "x": 1.2589,
+      "yaw": 115,
+      "z": 26.23203
+    },
+    {
+      "id": "p290",
+      "modelId": "clover-c",
+      "x": 7.76341,
+      "yaw": 282,
+      "z": 27.47811
+    },
+    {
+      "id": "p291",
+      "modelId": "clover-b",
+      "x": 1.40392,
+      "yaw": 190,
+      "z": 23.00113
+    },
+    {
+      "id": "p292",
+      "modelId": "clover-c",
+      "x": 12.42663,
+      "yaw": 312,
+      "z": 27.7496
+    },
+    {
+      "id": "p293",
+      "modelId": "clover-b",
+      "x": 8.92659,
+      "yaw": 234,
+      "z": 28.78761
+    },
+    {
+      "id": "p294",
+      "modelId": "clover-a",
+      "x": 4.26386,
+      "yaw": 73,
+      "z": 30.74399
+    },
+    {
+      "id": "p295",
+      "modelId": "tall-clover-a",
+      "x": 2.81285,
+      "yaw": 9,
+      "z": 25.85684
+    },
+    {
+      "id": "p296",
+      "modelId": "tall-clover-c",
+      "x": 4.28482,
+      "yaw": 163,
+      "z": 27.31801
+    },
+    {
+      "id": "p297",
+      "modelId": "clover-b",
+      "x": 0.91789,
+      "yaw": 273,
+      "z": 25.31611
+    },
+    {
+      "id": "p298",
+      "modelId": "clover-b",
+      "x": 1.74551,
+      "yaw": 147,
+      "z": 27.87101
+    },
+    {
+      "id": "p299",
+      "modelId": "clover-a",
+      "x": 4.29972,
+      "yaw": 81,
+      "z": 28.60534
+    },
+    {
+      "id": "p300",
+      "modelId": "clover-c",
+      "x": 7.02419,
+      "yaw": 238,
+      "z": 29.22362
+    },
+    {
+      "id": "p301",
+      "modelId": "clover-a",
+      "x": 7.63245,
+      "yaw": 248,
+      "z": 23.20461
+    },
+    {
+      "id": "p302",
+      "modelId": "clover-b",
+      "x": 6.01053,
+      "yaw": 26,
+      "z": 24.85023
+    },
+    {
+      "id": "p303",
+      "modelId": "clover-c",
+      "x": 8.27876,
+      "yaw": 288,
+      "z": 30.26697
+    },
+    {
+      "id": "p304",
+      "modelId": "clover-c",
+      "x": 1.84041,
+      "yaw": 197,
+      "z": 23.94901
+    },
+    {
+      "id": "p305",
+      "modelId": "tall-clover-b",
+      "x": 5.50833,
+      "yaw": 346,
+      "z": 25.63237
+    },
+    {
+      "id": "p306",
+      "modelId": "clover-a",
+      "x": 8.33912,
+      "yaw": 301,
+      "z": 25.06912
+    },
+    {
+      "id": "p307",
+      "modelId": "clover-b",
+      "x": 2.18405,
+      "yaw": 138,
+      "z": 29.99613
+    },
+    {
+      "id": "p308",
+      "modelId": "tall-clover-b",
+      "x": 12.7798,
+      "yaw": 27,
+      "z": 29.67623
+    },
+    {
+      "id": "p309",
+      "modelId": "tall-clover-b",
+      "x": 15.18259,
+      "yaw": 43,
+      "z": 29.81562
+    },
+    {
+      "id": "p310",
+      "modelId": "clover-c",
+      "x": 11.62928,
+      "yaw": 349,
+      "z": 31.42951
+    },
+    {
+      "id": "p311",
+      "modelId": "tall-clover-c",
+      "x": 14.45368,
+      "yaw": 154,
+      "z": 29.03832
+    },
+    {
+      "id": "p312",
+      "modelId": "clover-b",
+      "x": 17.17315,
+      "yaw": 164,
+      "z": 30.67371
+    },
+    {
+      "id": "p313",
+      "modelId": "clover-b",
+      "x": 18.11123,
+      "yaw": 14,
+      "z": 30.80906
+    },
+    {
+      "id": "p314",
+      "modelId": "clover-b",
+      "x": 10.78997,
+      "yaw": 298,
+      "z": 26.66506
+    },
+    {
+      "id": "p315",
+      "modelId": "clover-b",
+      "x": 9.80035,
+      "yaw": 214,
+      "z": 29.5711
+    },
+    {
+      "id": "p316",
+      "modelId": "clover-a",
+      "x": 10.50337,
+      "yaw": 344,
+      "z": 30.07212
+    },
+    {
+      "id": "p317",
+      "modelId": "tall-clover-b",
+      "x": 13.92509,
+      "yaw": 216,
+      "z": 27.52941
+    },
+    {
+      "id": "p318",
+      "modelId": "clover-c",
+      "x": 10.14986,
+      "yaw": 303,
+      "z": 32.73515
+    },
+    {
+      "id": "p319",
+      "modelId": "clover-a",
+      "x": 17.70676,
+      "yaw": 152,
+      "z": 29.59267
+    },
+    {
+      "id": "p320",
+      "modelId": "clover-c",
+      "x": 9.63754,
+      "yaw": 359,
+      "z": 30.47544
+    },
+    {
+      "id": "p321",
+      "modelId": "tall-clover-b",
+      "x": 13.04766,
+      "yaw": 134,
+      "z": 30.68227
+    },
+    {
+      "id": "p322",
+      "modelId": "clover-a",
+      "x": 19.74295,
+      "yaw": 356,
+      "z": 28.63241
+    },
+    {
+      "id": "p323",
+      "modelId": "clover-c",
+      "x": 15.90224,
+      "yaw": 66,
+      "z": 32.0267
+    },
+    {
+      "id": "p324",
+      "modelId": "clover-c",
+      "x": 14.52438,
+      "yaw": 300,
+      "z": 32.49914
+    },
+    {
+      "id": "p325",
+      "modelId": "tall-clover-c",
+      "x": 16.1998,
+      "yaw": 348,
+      "z": 29.60157
+    },
+    {
+      "id": "p326",
+      "modelId": "clover-c",
+      "x": 10.39121,
+      "yaw": 337,
+      "z": 30.93415
+    },
+    {
+      "id": "p327",
+      "modelId": "clover-b",
+      "x": 19.89067,
+      "yaw": 351,
+      "z": 31.01451
+    },
+    {
+      "id": "p328",
+      "modelId": "clover-c",
+      "x": 7.3711,
+      "yaw": 95,
+      "z": 32.09055
+    },
+    {
+      "id": "p329",
+      "modelId": "tall-clover-a",
+      "x": 15.56353,
+      "yaw": 336,
+      "z": 28.92688
+    },
+    {
+      "id": "p330",
+      "modelId": "clover-a",
+      "x": 18.70581,
+      "yaw": 144,
+      "z": 32.34534
+    },
+    {
+      "id": "p331",
+      "modelId": "tall-clover-a",
+      "x": 15.14067,
+      "yaw": 149,
+      "z": 31.5771
+    },
+    {
+      "id": "p332",
+      "modelId": "tall-clover-c",
+      "x": 13.49929,
+      "yaw": 283,
+      "z": 31.51519
+    },
+    {
+      "id": "p333",
+      "modelId": "tall-clover-b",
+      "x": 14.53274,
+      "yaw": 92,
+      "z": 30.83869
+    },
+    {
+      "id": "p334",
+      "modelId": "clover-c",
+      "x": 19.02041,
+      "yaw": 65,
+      "z": 26.59165
+    },
+    {
+      "id": "p335",
+      "modelId": "tall-clover-a",
+      "x": 13.57117,
+      "yaw": 87,
+      "z": 28.97544
+    },
+    {
+      "id": "p336",
+      "modelId": "clover-b",
+      "x": 11.92373,
+      "yaw": 105,
+      "z": 28.49279
+    },
+    {
+      "id": "p337",
+      "modelId": "clover-c",
+      "x": 11.54972,
+      "yaw": 19,
+      "z": 29.61494
+    },
+    {
+      "id": "p338",
+      "modelId": "clover-c",
+      "x": 15.6981,
+      "yaw": 12,
+      "z": 32.85462
+    },
+    {
+      "id": "p339",
+      "modelId": "clover-a",
+      "x": 13.34883,
+      "yaw": 256,
+      "z": 33.49859
+    },
+    {
+      "id": "p340",
+      "modelId": "clover-c",
+      "x": 12.22568,
+      "yaw": 6,
+      "z": 25.66303
+    },
+    {
+      "id": "p341",
+      "modelId": "clover-c",
+      "x": 15.46048,
+      "yaw": 7,
+      "z": 26.93213
+    },
+    {
+      "id": "p342",
+      "modelId": "clover-c",
+      "x": 17.53951,
+      "yaw": 315,
+      "z": 27.07453
+    },
+    {
+      "id": "p343",
+      "modelId": "tall-clover-c",
+      "x": 15.56824,
+      "yaw": 121,
+      "z": 30.67383
+    },
+    {
+      "id": "p344",
+      "modelId": "tall-clover-a",
+      "x": 14.75791,
+      "yaw": 278,
+      "z": 28.12847
+    },
+    {
+      "id": "p345",
+      "modelId": "clover-c",
+      "x": 16.782,
+      "yaw": 333,
+      "z": 28.46956
+    },
+    {
+      "id": "p346",
+      "modelId": "clover-a",
+      "x": 15.59158,
+      "yaw": 257,
+      "z": 33.86778
+    },
+    {
+      "id": "p347",
+      "modelId": "clover-c",
+      "x": 16.39601,
+      "yaw": 159,
+      "z": 33.58637
+    },
+    {
+      "id": "p348",
+      "modelId": "clover-b",
+      "x": 18.01629,
+      "yaw": 275,
+      "z": 28.62251
+    },
+    {
+      "id": "p349",
+      "modelId": "clover-b",
+      "x": 12.44915,
+      "yaw": 90,
+      "z": 32.15839
+    },
+    {
+      "id": "p350",
+      "modelId": "clover-c",
+      "x": 9.46563,
+      "yaw": 24,
+      "z": 32.18669
+    },
+    {
+      "id": "p351",
+      "modelId": "clover-a",
+      "x": 11.27834,
+      "yaw": 95,
+      "z": 30.49089
+    },
+    {
+      "id": "p352",
+      "modelId": "clover-a",
+      "x": 13.512,
+      "yaw": 185,
+      "z": 36.10317
+    },
+    {
+      "id": "p353",
+      "modelId": "clover-c",
+      "x": 18.67586,
+      "yaw": 144,
+      "z": 30.06406
+    },
+    {
+      "id": "p354",
+      "modelId": "tall-clover-a",
+      "x": 13.88441,
+      "yaw": 255,
+      "z": 30.10505
+    },
+    {
+      "id": "p355",
+      "modelId": "tall-clover-a",
+      "x": 19.10807,
+      "yaw": 262,
+      "z": 24.82843
+    },
+    {
+      "id": "p356",
+      "modelId": "clover-a",
+      "x": 22.58382,
+      "yaw": 64,
+      "z": 25.43853
+    },
+    {
+      "id": "p357",
+      "modelId": "tall-clover-c",
+      "x": 21.05034,
+      "yaw": 334,
+      "z": 25.72865
+    },
+    {
+      "id": "p358",
+      "modelId": "tall-clover-a",
+      "x": 18.11699,
+      "yaw": 174,
+      "z": 26.24898
+    },
+    {
+      "id": "p359",
+      "modelId": "clover-a",
+      "x": 16.62622,
+      "yaw": 184,
+      "z": 23.05161
+    },
+    {
+      "id": "p360",
+      "modelId": "clover-b",
+      "x": 24.6125,
+      "yaw": 25,
+      "z": 24.52608
+    },
+    {
+      "id": "p361",
+      "modelId": "tall-clover-c",
+      "x": 17.83799,
+      "yaw": 49,
+      "z": 23.75247
+    },
+    {
+      "id": "p362",
+      "modelId": "clover-b",
+      "x": 16.83882,
+      "yaw": 194,
+      "z": 26.20076
+    },
+    {
+      "id": "p363",
+      "modelId": "clover-b",
+      "x": 22.67477,
+      "yaw": 87,
+      "z": 23.41591
+    },
+    {
+      "id": "p364",
+      "modelId": "tall-clover-b",
+      "x": 20.20406,
+      "yaw": 304,
+      "z": 25.29469
+    },
+    {
+      "id": "p365",
+      "modelId": "clover-a",
+      "x": 21.59941,
+      "yaw": 315,
+      "z": 27.53133
+    },
+    {
+      "id": "p366",
+      "modelId": "clover-a",
+      "x": 18.72106,
+      "yaw": 56,
+      "z": 28.14059
+    },
+    {
+      "id": "p367",
+      "modelId": "clover-b",
+      "x": 21.26949,
+      "yaw": 331,
+      "z": 23.53609
+    },
+    {
+      "id": "p368",
+      "modelId": "clover-b",
+      "x": 15.5961,
+      "yaw": 177,
+      "z": 25.47423
+    },
+    {
+      "id": "p369",
+      "modelId": "clover-b",
+      "x": 23.29306,
+      "yaw": 85,
+      "z": 27.73621
+    },
+    {
+      "id": "p370",
+      "modelId": "tall-clover-c",
+      "x": 19.17239,
+      "yaw": 275,
+      "z": 27.43313
+    },
+    {
+      "id": "p371",
+      "modelId": "clover-b",
+      "x": 21.75512,
+      "yaw": 40,
+      "z": 30.06431
+    },
+    {
+      "id": "p372",
+      "modelId": "clover-c",
+      "x": 14.56883,
+      "yaw": 5,
+      "z": 25.18662
+    },
+    {
+      "id": "p373",
+      "modelId": "clover-c",
+      "x": 21.95333,
+      "yaw": 339,
+      "z": 24.23395
+    },
+    {
+      "id": "p374",
+      "modelId": "clover-b",
+      "x": 21.78103,
+      "yaw": 11,
+      "z": 22.55215
+    },
+    {
+      "id": "p375",
+      "modelId": "tall-clover-b",
+      "x": 20.52543,
+      "yaw": 250,
+      "z": 23.92685
+    },
+    {
+      "id": "p376",
+      "modelId": "tall-clover-b",
+      "x": 17.37009,
+      "yaw": 74,
+      "z": 25.34684
+    },
+    {
+      "id": "p377",
+      "modelId": "tall-clover-c",
+      "x": 18.72989,
+      "yaw": 319,
+      "z": 25.58848
+    },
+    {
+      "id": "p378",
+      "modelId": "clover-a",
+      "x": 21.72995,
+      "yaw": 57,
+      "z": 26.50736
+    },
+    {
+      "id": "p379",
+      "modelId": "clover-b",
+      "x": 20.51122,
+      "yaw": 259,
+      "z": 26.53543
+    },
+    {
+      "id": "p380",
+      "modelId": "clover-b",
+      "x": 12.37761,
+      "yaw": 322,
+      "z": 26.53436
+    },
+    {
+      "id": "p381",
+      "modelId": "clover-b",
+      "x": 11.20527,
+      "yaw": 211,
+      "z": 24.45965
+    },
+    {
+      "id": "p382",
+      "modelId": "tall-clover-b",
+      "x": 18.16868,
+      "yaw": 255,
+      "z": 24.59728
+    },
+    {
+      "id": "p383",
+      "modelId": "clover-b",
+      "x": 23.68087,
+      "yaw": 316,
+      "z": 25.67315
+    },
+    {
+      "id": "p384",
+      "modelId": "clover-a",
+      "x": 23.09321,
+      "yaw": 211,
+      "z": 26.73715
+    },
+    {
+      "id": "p385",
+      "modelId": "clover-c",
+      "x": 14.99972,
+      "yaw": 121,
+      "z": 23.6996
+    },
+    {
+      "id": "p386",
+      "modelId": "clover-c",
+      "x": 27.35883,
+      "yaw": 263,
+      "z": 27.94092
+    },
+    {
+      "id": "p387",
+      "modelId": "clover-a",
+      "x": 36.03137,
+      "yaw": 46,
+      "z": 30.09537
+    },
+    {
+      "id": "p388",
+      "modelId": "tall-clover-c",
+      "x": 32.56442,
+      "yaw": 2,
+      "z": 29.07781
+    },
+    {
+      "id": "p389",
+      "modelId": "tall-clover-b",
+      "x": 30.67106,
+      "yaw": 5,
+      "z": 30.39341
+    },
+    {
+      "id": "p390",
+      "modelId": "clover-c",
+      "x": 32.14887,
+      "yaw": 7,
+      "z": 32.41508
+    },
+    {
+      "id": "p391",
+      "modelId": "tall-clover-c",
+      "x": 28.77437,
+      "yaw": 346,
+      "z": 29.45545
+    },
+    {
+      "id": "p392",
+      "modelId": "clover-b",
+      "x": 28.86154,
+      "yaw": 296,
+      "z": 30.66202
+    },
+    {
+      "id": "p393",
+      "modelId": "clover-b",
+      "x": 31.61311,
+      "yaw": 353,
+      "z": 25.79509
+    },
+    {
+      "id": "p394",
+      "modelId": "clover-a",
+      "x": 32.52241,
+      "yaw": 258,
+      "z": 31.51478
+    },
+    {
+      "id": "p395",
+      "modelId": "clover-b",
+      "x": 33.14202,
+      "yaw": 60,
+      "z": 30.26134
+    },
+    {
+      "id": "p396",
+      "modelId": "clover-b",
+      "x": 32.56631,
+      "yaw": 308,
+      "z": 27.07356
+    },
+    {
+      "id": "p397",
+      "modelId": "clover-b",
+      "x": 33.53834,
+      "yaw": 61,
+      "z": 27.73654
+    },
+    {
+      "id": "p398",
+      "modelId": "clover-c",
+      "x": 30.17155,
+      "yaw": 13,
+      "z": 33.03234
+    },
+    {
+      "id": "p399",
+      "modelId": "clover-a",
+      "x": 34.72723,
+      "yaw": 328,
+      "z": 26.38932
+    },
+    {
+      "id": "p400",
+      "modelId": "tall-clover-b",
+      "x": 31.09665,
+      "yaw": 138,
+      "z": 31.17268
+    },
+    {
+      "id": "p401",
+      "modelId": "clover-b",
+      "x": 27.83425,
+      "yaw": 106,
+      "z": 29.15257
+    },
+    {
+      "id": "p402",
+      "modelId": "clover-a",
+      "x": 32.01912,
+      "yaw": 347,
+      "z": 33.77974
+    },
+    {
+      "id": "p403",
+      "modelId": "tall-clover-b",
+      "x": 29.7534,
+      "yaw": 262,
+      "z": 29.55242
+    },
+    {
+      "id": "p404",
+      "modelId": "clover-c",
+      "x": 25.72259,
+      "yaw": 270,
+      "z": 28.78132
+    },
+    {
+      "id": "p405",
+      "modelId": "clover-b",
+      "x": 37.17531,
+      "yaw": 190,
+      "z": 29.10606
+    },
+    {
+      "id": "p406",
+      "modelId": "tall-clover-b",
+      "x": 31.40838,
+      "yaw": 80,
+      "z": 27.38449
+    },
+    {
+      "id": "p407",
+      "modelId": "clover-a",
+      "x": 27.23096,
+      "yaw": 338,
+      "z": 31.36152
+    },
+    {
+      "id": "p408",
+      "modelId": "clover-b",
+      "x": 35.55274,
+      "yaw": 212,
+      "z": 27.33419
+    },
+    {
+      "id": "p409",
+      "modelId": "clover-a",
+      "x": 33.15322,
+      "yaw": 157,
+      "z": 26.1578
+    },
+    {
+      "id": "p410",
+      "modelId": "tall-clover-b",
+      "x": 32.25325,
+      "yaw": 213,
+      "z": 30.3464
+    },
+    {
+      "id": "p411",
+      "modelId": "clover-a",
+      "x": 35.2723,
+      "yaw": 155,
+      "z": 31.09848
+    },
+    {
+      "id": "p412",
+      "modelId": "clover-a",
+      "x": 27.66617,
+      "yaw": 52,
+      "z": 30.131
+    },
+    {
+      "id": "p413",
+      "modelId": "clover-c",
+      "x": 33.38288,
+      "yaw": 256,
+      "z": 32.62527
+    },
+    {
+      "id": "p414",
+      "modelId": "tall-clover-a",
+      "x": 32.13085,
+      "yaw": 210,
+      "z": 28.00944
+    },
+    {
+      "id": "p415",
+      "modelId": "clover-a",
+      "x": 29.28996,
+      "yaw": 18,
+      "z": 33.87256
+    },
+    {
+      "id": "p416",
+      "modelId": "clover-c",
+      "x": 37.68145,
+      "yaw": 215,
+      "z": 26.32568
+    },
+    {
+      "id": "p417",
+      "modelId": "clover-b",
+      "x": 25.24974,
+      "yaw": 309,
+      "z": 30.5177
+    },
+    {
+      "id": "p418",
+      "modelId": "clover-a",
+      "x": 26.61857,
+      "yaw": 206,
+      "z": 29.23474
+    },
+    {
+      "id": "p419",
+      "modelId": "clover-c",
+      "x": 36.18592,
+      "yaw": 234,
+      "z": 28.80452
+    },
+    {
+      "id": "p420",
+      "modelId": "tall-clover-a",
+      "x": 31.32469,
+      "yaw": 126,
+      "z": 29.67995
+    },
+    {
+      "id": "p421",
+      "modelId": "clover-b",
+      "x": 36.88961,
+      "yaw": 45,
+      "z": 29.8996
+    },
+    {
+      "id": "p422",
+      "modelId": "clover-b",
+      "x": 33.89341,
+      "yaw": 41,
+      "z": 29.90173
+    },
+    {
+      "id": "p423",
+      "modelId": "clover-c",
+      "x": 33.89768,
+      "yaw": 87,
+      "z": 31.76929
+    },
+    {
+      "id": "p424",
+      "modelId": "clover-c",
+      "x": 29.39485,
+      "yaw": 213,
+      "z": 31.92752
+    },
+    {
+      "id": "p425",
+      "modelId": "clover-c",
+      "x": 34.73383,
+      "yaw": 8,
+      "z": 29.49765
+    },
+    {
+      "id": "p426",
+      "modelId": "clover-b",
+      "x": 26.36784,
+      "yaw": 175,
+      "z": 30.33012
+    },
+    {
+      "id": "p427",
+      "modelId": "clover-b",
+      "x": 24.67405,
+      "yaw": 163,
+      "z": 33.28676
+    },
+    {
+      "id": "p428",
+      "modelId": "tall-clover-c",
+      "x": 23.61567,
+      "yaw": 74,
+      "z": 34.90992
+    },
+    {
+      "id": "p429",
+      "modelId": "clover-a",
+      "x": 19.31875,
+      "yaw": 161,
+      "z": 38.7696
+    },
+    {
+      "id": "p430",
+      "modelId": "clover-c",
+      "x": 28.11442,
+      "yaw": 286,
+      "z": 36.47953
+    },
+    {
+      "id": "p431",
+      "modelId": "tall-clover-a",
+      "x": 25.27586,
+      "yaw": 25,
+      "z": 36.52564
+    },
+    {
+      "id": "p432",
+      "modelId": "clover-b",
+      "x": 26.42859,
+      "yaw": 354,
+      "z": 34.29956
+    },
+    {
+      "id": "p433",
+      "modelId": "tall-clover-c",
+      "x": 22.41695,
+      "yaw": 350,
+      "z": 36.04548
+    },
+    {
+      "id": "p434",
+      "modelId": "tall-clover-c",
+      "x": 25.60425,
+      "yaw": 121,
+      "z": 34.99014
+    },
+    {
+      "id": "p435",
+      "modelId": "clover-a",
+      "x": 28.45396,
+      "yaw": 28,
+      "z": 35.2295
+    },
+    {
+      "id": "p436",
+      "modelId": "clover-a",
+      "x": 23.20752,
+      "yaw": 24,
+      "z": 38.95353
+    },
+    {
+      "id": "p437",
+      "modelId": "tall-clover-a",
+      "x": 27.46542,
+      "yaw": 190,
+      "z": 35.88901
+    },
+    {
+      "id": "p438",
+      "modelId": "clover-c",
+      "x": 21.90421,
+      "yaw": 20,
+      "z": 37.16865
+    },
+    {
+      "id": "p439",
+      "modelId": "tall-clover-c",
+      "x": 25.33725,
+      "yaw": 229,
+      "z": 33.98073
+    },
+    {
+      "id": "p440",
+      "modelId": "clover-a",
+      "x": 23.33252,
+      "yaw": 197,
+      "z": 37.66873
+    },
+    {
+      "id": "p441",
+      "modelId": "clover-a",
+      "x": 24.38918,
+      "yaw": 327,
+      "z": 38.35964
+    },
+    {
+      "id": "p442",
+      "modelId": "clover-c",
+      "x": 22.59841,
+      "yaw": 271,
+      "z": 33.48311
+    },
+    {
+      "id": "p443",
+      "modelId": "clover-b",
+      "x": 21.93571,
+      "yaw": 6,
+      "z": 38.65073
+    },
+    {
+      "id": "p444",
+      "modelId": "clover-a",
+      "x": 29.19776,
+      "yaw": 216,
+      "z": 39.21492
+    },
+    {
+      "id": "p445",
+      "modelId": "tall-clover-b",
+      "x": 24.2429,
+      "yaw": 286,
+      "z": 36.46392
+    },
+    {
+      "id": "p446",
+      "modelId": "clover-b",
+      "x": 28.07161,
+      "yaw": 1,
+      "z": 34.46491
+    },
+    {
+      "id": "p447",
+      "modelId": "tall-clover-b",
+      "x": 26.3256,
+      "yaw": 148,
+      "z": 36.2894
+    },
+    {
+      "id": "p448",
+      "modelId": "clover-c",
+      "x": 22.06209,
+      "yaw": 262,
+      "z": 39.55403
+    },
+    {
+      "id": "p449",
+      "modelId": "clover-a",
+      "x": 24.85823,
+      "yaw": 336,
+      "z": 39.78774
+    },
+    {
+      "id": "p450",
+      "modelId": "clover-c",
+      "x": 19.04535,
+      "yaw": 342,
+      "z": 34.08786
+    },
+    {
+      "id": "p451",
+      "modelId": "clover-a",
+      "x": 21.58248,
+      "yaw": 72,
+      "z": 32.98685
+    },
+    {
+      "id": "p452",
+      "modelId": "clover-c",
+      "x": 28.31765,
+      "yaw": 183,
+      "z": 38.40424
+    },
+    {
+      "id": "p453",
+      "modelId": "clover-a",
+      "x": 27.68389,
+      "yaw": 120,
+      "z": 40.20069
+    },
+    {
+      "id": "p454",
+      "modelId": "clover-a",
+      "x": 21.81918,
+      "yaw": 117,
+      "z": 35.41348
+    },
+    {
+      "id": "p455",
+      "modelId": "tall-clover-b",
+      "x": 23.30448,
+      "yaw": 105,
+      "z": 36.38012
+    },
+    {
+      "id": "p456",
+      "modelId": "clover-b",
+      "x": 20.40255,
+      "yaw": 60,
+      "z": 38.51567
+    },
+    {
+      "id": "p457",
+      "modelId": "tall-clover-c",
+      "x": 24.28266,
+      "yaw": 323,
+      "z": 34.01908
+    },
+    {
+      "id": "p458",
+      "modelId": "clover-c",
+      "x": 26.46202,
+      "yaw": 210,
+      "z": 38.55453
+    },
+    {
+      "id": "p459",
+      "modelId": "clover-b",
+      "x": 32.32367,
+      "yaw": 197,
+      "z": 36.16823
+    },
+    {
+      "id": "p460",
+      "modelId": "tall-clover-b",
+      "x": 26.20342,
+      "yaw": 125,
+      "z": 37.24251
+    },
+    {
+      "id": "p461",
+      "modelId": "tall-clover-a",
+      "x": 25.30841,
+      "yaw": 62,
+      "z": 37.87374
+    },
+    {
+      "id": "p462",
+      "modelId": "clover-b",
+      "x": 29.92395,
+      "yaw": 56,
+      "z": 37.5489
+    },
+    {
+      "id": "p463",
+      "modelId": "clover-a",
+      "x": 23.53475,
+      "yaw": 112,
+      "z": 33.31034
+    },
+    {
+      "id": "p464",
+      "modelId": "clover-b",
+      "x": 20.27805,
+      "yaw": 111,
+      "z": 33.22885
+    },
+    {
+      "id": "p465",
+      "modelId": "clover-c",
+      "x": 18.12129,
+      "yaw": 16,
+      "z": 34.03113
+    },
+    {
+      "id": "p466",
+      "modelId": "clover-a",
+      "x": 19.04797,
+      "yaw": 111,
+      "z": 36.47564
+    },
+    {
+      "id": "p467",
+      "modelId": "clover-b",
+      "x": 22.8182,
+      "yaw": 132,
+      "z": 34.40185
+    },
+    {
+      "id": "p468",
+      "modelId": "clover-c",
+      "x": 25.97499,
+      "yaw": 36,
+      "z": 40.068
+    },
+    {
+      "id": "p469",
+      "modelId": "clover-c",
+      "x": 27.27221,
+      "yaw": 301,
+      "z": 37.11154
+    },
+    {
+      "id": "p470",
+      "modelId": "clover-a",
+      "x": 39.82862,
+      "yaw": 322,
+      "z": 39.72657
+    },
+    {
+      "id": "p471",
+      "modelId": "clover-c",
+      "x": 35.51104,
+      "yaw": 276,
+      "z": 38.77389
+    },
+    {
+      "id": "p472",
+      "modelId": "tall-clover-a",
+      "x": 37.99644,
+      "yaw": 140,
+      "z": 35.54848
+    },
+    {
+      "id": "p473",
+      "modelId": "tall-clover-b",
+      "x": 38.60363,
+      "yaw": 160,
+      "z": 37.25802
+    },
+    {
+      "id": "p474",
+      "modelId": "tall-clover-b",
+      "x": 37.90718,
+      "yaw": 172,
+      "z": 37.94369
+    },
+    {
+      "id": "p475",
+      "modelId": "clover-c",
+      "x": 35.27764,
+      "yaw": 109,
+      "z": 35.49921
+    },
+    {
+      "id": "p476",
+      "modelId": "tall-clover-b",
+      "x": 36.77373,
+      "yaw": 168,
+      "z": 36.85476
+    },
+    {
+      "id": "p477",
+      "modelId": "tall-clover-c",
+      "x": 37.8833,
+      "yaw": 86,
+      "z": 34.6184
+    },
+    {
+      "id": "p478",
+      "modelId": "tall-clover-c",
+      "x": 38.14714,
+      "yaw": 353,
+      "z": 39.19695
+    },
+    {
+      "id": "p479",
+      "modelId": "tall-clover-a",
+      "x": 38.69274,
+      "yaw": 104,
+      "z": 38.39845
+    },
+    {
+      "id": "p480",
+      "modelId": "clover-a",
+      "x": 36.90713,
+      "yaw": 269,
+      "z": 34.90418
+    },
+    {
+      "id": "p481",
+      "modelId": "clover-b",
+      "x": 34.54737,
+      "yaw": 334,
+      "z": 39.26591
+    },
+    {
+      "id": "p482",
+      "modelId": "clover-c",
+      "x": 40.02815,
+      "yaw": 155,
+      "z": 38.02023
+    },
+    {
+      "id": "p483",
+      "modelId": "clover-c",
+      "x": 35.29317,
+      "yaw": 113,
+      "z": 37.55653
+    },
+    {
+      "id": "p484",
+      "modelId": "clover-a",
+      "x": 33.79877,
+      "yaw": 99,
+      "z": 35.33427
+    },
+    {
+      "id": "p485",
+      "modelId": "tall-clover-c",
+      "x": 38.76854,
+      "yaw": 220,
+      "z": 35.9303
+    },
+    {
+      "id": "p486",
+      "modelId": "clover-c",
+      "x": 31.67518,
+      "yaw": 5,
+      "z": 39.06602
+    },
+    {
+      "id": "p487",
+      "modelId": "clover-b",
+      "x": 32.63822,
+      "yaw": 100,
+      "z": 39.11285
+    },
+    {
+      "id": "p488",
+      "modelId": "tall-clover-a",
+      "x": 36.6877,
+      "yaw": 160,
+      "z": 38.3306
+    },
+    {
+      "id": "p489",
+      "modelId": "tall-clover-b",
+      "x": 39.54777,
+      "yaw": 106,
+      "z": 36.38994
+    },
+    {
+      "id": "p490",
+      "modelId": "clover-c",
+      "x": 36.94474,
+      "yaw": 340,
+      "z": 39.41303
+    },
+    {
+      "id": "p491",
+      "modelId": "clover-b",
+      "x": 34.3333,
+      "yaw": 18,
+      "z": 36.73315
+    },
+    {
+      "id": "p492",
+      "modelId": "clover-a",
+      "x": 38.39904,
+      "yaw": 208,
+      "z": 33.66126
+    },
+    {
+      "id": "p493",
+      "modelId": "clover-c",
+      "x": 34.25666,
+      "yaw": 329,
+      "z": 38.3104
+    },
+    {
+      "id": "p494",
+      "modelId": "clover-a",
+      "x": 38.92548,
+      "yaw": 130,
+      "z": 34.72726
+    },
+    {
+      "id": "p495",
+      "modelId": "clover-b",
+      "x": 37.53842,
+      "yaw": 214,
+      "z": 33.67704
+    },
+    {
+      "id": "p496",
+      "modelId": "clover-c",
+      "x": 35.32667,
+      "yaw": 40,
+      "z": 34.47776
+    },
+    {
+      "id": "p497",
+      "modelId": "clover-b",
+      "x": 40.09009,
+      "yaw": 14,
+      "z": 34.82724
+    },
+    {
+      "id": "p498",
+      "modelId": "clover-c",
+      "x": 36.14713,
+      "yaw": 250,
+      "z": 33.84616
+    },
+    {
+      "id": "p499",
+      "modelId": "tall-clover-b",
+      "x": 36.80219,
+      "yaw": 262,
+      "z": 35.83067
+    },
+    {
+      "id": "p500",
+      "modelId": "clover-b",
+      "x": 34.46108,
+      "yaw": 185,
+      "z": 34.1144
+    },
+    {
+      "id": "p501",
+      "modelId": "tall-clover-c",
+      "x": 37.85915,
+      "yaw": 128,
+      "z": 36.74053
+    },
+    {
+      "id": "p502",
+      "modelId": "clover-b",
+      "x": 10.4097,
+      "yaw": 195,
+      "z": 35.7551
+    },
+    {
+      "id": "p503",
+      "modelId": "clover-c",
+      "x": 2.28076,
+      "yaw": 320,
+      "z": 36.54417
+    },
+    {
+      "id": "p504",
+      "modelId": "tall-clover-a",
+      "x": 7.48344,
+      "yaw": 239,
+      "z": 36.35044
+    },
+    {
+      "id": "p505",
+      "modelId": "clover-a",
+      "x": 5.26882,
+      "yaw": 282,
+      "z": 34.68192
+    },
+    {
+      "id": "p506",
+      "modelId": "tall-clover-a",
+      "x": 7.43844,
+      "yaw": 41,
+      "z": 37.78713
+    },
+    {
+      "id": "p507",
+      "modelId": "tall-clover-a",
+      "x": 6.28655,
+      "yaw": 16,
+      "z": 38.05334
+    },
+    {
+      "id": "p508",
+      "modelId": "clover-a",
+      "x": 3.27673,
+      "yaw": 88,
+      "z": 37.28212
+    },
+    {
+      "id": "p509",
+      "modelId": "clover-a",
+      "x": 9.52057,
+      "yaw": 184,
+      "z": 37.66355
+    },
+    {
+      "id": "p510",
+      "modelId": "tall-clover-b",
+      "x": 5.77288,
+      "yaw": 244,
+      "z": 39.01239
+    },
+    {
+      "id": "p511",
+      "modelId": "tall-clover-a",
+      "x": 4.83212,
+      "yaw": 240,
+      "z": 37.01794
+    },
+    {
+      "id": "p512",
+      "modelId": "clover-b",
+      "x": 8.43018,
+      "yaw": 159,
+      "z": 35.718
+    },
+    {
+      "id": "p513",
+      "modelId": "clover-b",
+      "x": 8.19401,
+      "yaw": 106,
+      "z": 39.47704
+    },
+    {
+      "id": "p514",
+      "modelId": "tall-clover-b",
+      "x": 6.21492,
+      "yaw": 158,
+      "z": 36.48567
+    },
+    {
+      "id": "p515",
+      "modelId": "clover-c",
+      "x": 6.11504,
+      "yaw": 25,
+      "z": 34.07191
+    },
+    {
+      "id": "p516",
+      "modelId": "clover-b",
+      "x": 3.83729,
+      "yaw": 156,
+      "z": 39.05796
+    },
+    {
+      "id": "p517",
+      "modelId": "tall-clover-b",
+      "x": 6.78963,
+      "yaw": 286,
+      "z": 37.20945
+    },
+    {
+      "id": "p518",
+      "modelId": "clover-b",
+      "x": 6.58379,
+      "yaw": 16,
+      "z": 39.34477
+    },
+    {
+      "id": "p519",
+      "modelId": "clover-a",
+      "x": 6.80866,
+      "yaw": 169,
+      "z": 33.2309
+    },
+    {
+      "id": "p520",
+      "modelId": "clover-a",
+      "x": 3.61799,
+      "yaw": 179,
+      "z": 35.60696
+    },
+    {
+      "id": "p521",
+      "modelId": "clover-b",
+      "x": 11.22091,
+      "yaw": 193,
+      "z": 36.82613
+    },
+    {
+      "id": "p522",
+      "modelId": "clover-b",
+      "x": 8.67295,
+      "yaw": 17,
+      "z": 37.99609
+    },
+    {
+      "id": "p523",
+      "modelId": "clover-c",
+      "x": 7.5033,
+      "yaw": 23,
+      "z": 35.15853
+    },
+    {
+      "id": "p524",
+      "modelId": "clover-c",
+      "x": 0.8773,
+      "yaw": 302,
+      "z": 34.66202
+    },
+    {
+      "id": "p525",
+      "modelId": "tall-clover-c",
+      "x": 5.05078,
+      "yaw": 177,
+      "z": 36.05849
+    },
+    {
+      "id": "p526",
+      "modelId": "clover-b",
+      "x": 2.82189,
+      "yaw": 161,
+      "z": 38.18205
+    },
+    {
+      "id": "p527",
+      "modelId": "tall-clover-c",
+      "x": 8.51288,
+      "yaw": 294,
+      "z": 36.77578
+    },
+    {
+      "id": "p528",
+      "modelId": "clover-c",
+      "x": 4.60389,
+      "yaw": 172,
+      "z": 33.94709
+    },
+    {
+      "id": "p529",
+      "modelId": "clover-c",
+      "x": 8.90997,
+      "yaw": 346,
+      "z": 32.87954
+    },
+    {
+      "id": "p530",
+      "modelId": "clover-a",
+      "x": 9.00296,
+      "yaw": 356,
+      "z": 38.88096
+    },
+    {
+      "id": "p531",
+      "modelId": "clover-c",
+      "x": 1.86201,
+      "yaw": 60,
+      "z": 38.51438
+    },
+    {
+      "id": "p532",
+      "modelId": "clover-b",
+      "x": 10.48457,
+      "yaw": 109,
+      "z": 37.7931
+    },
+    {
+      "id": "p533",
+      "modelId": "clover-a",
+      "x": 7.59637,
+      "yaw": 353,
+      "z": 33.68333
+    },
+    {
+      "id": "p534",
+      "modelId": "clover-b",
+      "x": 10.06589,
+      "yaw": 22,
+      "z": 36.64864
+    },
+    {
+      "id": "p535",
+      "modelId": "clover-b",
+      "x": 6.78133,
+      "yaw": 89,
+      "z": 34.70788
+    },
+    {
+      "id": "p536",
+      "modelId": "clover-a",
+      "x": 2.43479,
+      "yaw": 44,
+      "z": 39.37587
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  }
+}

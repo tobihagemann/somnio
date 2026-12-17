@@ -63,9 +63,36 @@ describe('the grass spring', () => {
     expect(seconds).toBeLessThan(1.4);
   });
 
+  it('leans a tuft by exactly the contacts that reach it, however many others the scene holds', () => {
+    // Rooted at a bucket's edge, with a contact on each side of the edge.
+    const near = [
+      { x: 4.97, z: 5.01, radius: 0.06 },
+      { x: 5, z: 5.06, end: { x: 5.3, z: 5.1 }, radius: 0.05 },
+    ];
+    const far = Array.from({ length: 200 }, (_, index) => ({ x: 20 + (index % 20), z: 20 + Math.floor(index / 20), radius: 0.06 }));
+    const alone = tuft(5.02, 5);
+    const crowded = tuft(5.02, 5);
+    run(alone.spring, near, 0.3);
+    run(crowded.spring, [...far.slice(0, 100), near[0]!, ...far.slice(100), near[1]!], 0.3);
+    expect(tilt(alone.batch)).toBeGreaterThan(0.3);
+    expect(Array.from(crowded.batch.tilts)).toEqual(Array.from(alone.batch.tilts));
+  });
+
+  it('keeps a wide tuft leaning under a contact that reaches it from beyond the buckets a contact visits', () => {
+    const spring = new GrassSpring();
+    const batch = { roots: new Float32Array([4.95, 5]), halfWidths: new Float32Array([0.9]), tilts: new Float32Array(2) };
+    spring.add(batch);
+    run(spring, [{ x: 4.9, z: 5, radius: 0.06 }], 0.3);
+    // 0.65 m off its root, within its 0.96 m reach, while its bucket lies past those the contact visits.
+    run(spring, [{ x: 5.6, z: 5, radius: 0.06 }], 3);
+    expect(tilt(batch)).toBeGreaterThan(0.4);
+  });
+
   it('reports a batch changed only while one of its tufts moves', () => {
     const { spring, batch } = tuft();
     expect(spring.step([], FRAME).size).toBe(0);
+    // Its bucket is visited, while the tuft lies out of the contact's reach and stays at rest.
+    expect(spring.step([{ x: 5.4, z: 5, radius: 0.06 }], FRAME).size).toBe(0);
     expect(spring.step([{ x: 4.98, z: 5, radius: 0.06 }], FRAME).has(batch)).toBe(true);
   });
 

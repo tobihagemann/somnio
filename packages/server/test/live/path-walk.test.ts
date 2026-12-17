@@ -113,7 +113,8 @@ describe('a client walking found paths over a live socket', () => {
     {
       name: 'round the townhall',
       space: OUTDOOR_SPACE_ID,
-      npcs: 0,
+      // Edaria's four townsfolk, and Verna in Blossom Meadow past the east gate.
+      npcs: 5,
       route: [
         { x: 31.5, z: 2 },
         { x: 38, z: 9.5 },
@@ -126,7 +127,7 @@ describe('a client walking found paths over a live socket', () => {
       route: [
         { x: 2.7, z: 4.4 },
         { x: 6.5, z: 6 },
-        { x: 2, z: 2 },
+        { x: 3.45, z: 2.4 },
       ],
     },
   ])(

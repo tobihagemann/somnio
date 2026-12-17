@@ -116,6 +116,58 @@ describe('scatter', () => {
     expect(litter.pebbles).toEqual(forest.pebbles);
   });
 
+  it("grows the petals' meadow as the meadow and the jungle's floor as the forest's", () => {
+    const meadowFlat = (backgroundMaterialId: GroundMaterialId): SectorView =>
+      outdoorSector('Flat', { x: 0, z: 0 }, { size: { width: 20, depth: 20 }, ground: { backgroundMaterialId, marks: [] } });
+    expect(grow(meadowFlat('petal-meadow'), [])).toEqual(grow(meadowFlat('grass-meadow'), []));
+    expect(grow(wood('jungle-floor'), [])).toEqual(grow(wood(), []));
+  });
+
+  it('grows nothing on wax, water, or a wet bank, nor where they reach past an eighth of the ground', () => {
+    for (const background of ['honeycomb-wax', 'meltwater', 'wet-bank'] as const) {
+      expect(grow(wood(background), [])).toEqual({ tufts: [], pebbles: [], flowers: [] });
+    }
+    const river = (materialId: GroundMaterialId): SectorView =>
+      outdoorSector(
+        'River',
+        { x: 0, z: 0 },
+        {
+          size: { width: 20, depth: 20 },
+          ground: {
+            backgroundMaterialId: 'grass-meadow',
+            marks: [
+              {
+                id: 'water',
+                materialId,
+                opacity: 1,
+                shape: {
+                  kind: 'stroke',
+                  radius: 2,
+                  points: [
+                    { x: 0, z: 10 },
+                    { x: 20, z: 10 },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      );
+    const sector = river('meltwater');
+    const field = rasterizeGround({ sector, neighbors: [] });
+    const sodden = (['honeycomb-wax', 'meltwater', 'wet-bank'] as const).map((id) => GROUND_MATERIAL_IDS.indexOf(id));
+    const scatter = scatterSector({ sector, neighbors: [], field, registry });
+    const items = [...scatter.tufts, ...scatter.pebbles, ...scatter.flowers];
+    expect(items.length).toBeGreaterThan(100);
+    for (const item of items) {
+      const weights = sampleGroundField(field, item.x, item.z);
+      expect(sodden.reduce((sum, index) => sum + weights[index]!, 0)).toBeLessThanOrEqual(0.12);
+    }
+    // A road where the water was lets grass grow on its feathered edge, nearer the line than the water's fringe allows.
+    const nearest = (grown: Scatter): number => Math.min(...grown.tufts.map((tuft) => Math.abs(tuft.z - 10)));
+    expect(nearest(scatter)).toBeGreaterThan(nearest(grow(river('dirt-path'), [])));
+  });
+
   it('changes only near the border when a neighbor leaves', () => {
     const key = (scatter: Scatter): Set<string> => new Set([...scatter.tufts, ...scatter.pebbles, ...scatter.flowers].map((item) => `${item.x},${item.z}`));
     const withWood = key(grow(meadow(), [wood()]));

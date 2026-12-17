@@ -67,6 +67,10 @@ export function closestOnSegment(point: Point, segment: Segment): Point {
   return { x: a.x + dx * along, z: a.z + dz * along };
 }
 
+export function rectCenter(rect: Rect): Point {
+  return { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
+}
+
 /** Edges are inclusive; `slack` widens the rect on every side. */
 export function rectContains(rect: Rect, point: Point, slack = 0): boolean {
   return point.x >= rect.x - slack && point.x <= rect.x + rect.width + slack && point.z >= rect.z - slack && point.z <= rect.z + rect.depth + slack;

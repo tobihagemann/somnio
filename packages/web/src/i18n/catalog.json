@@ -707,6 +707,94 @@
     "en": "Autumn Wood",
     "de": "Herbstwald"
   },
+  "Bee Fields": {
+    "en": "Bee Fields",
+    "de": "Bienenfelder"
+  },
+  "Blossom Meadow": {
+    "en": "Blossom Meadow",
+    "de": "Blütenwiese"
+  },
+  "Blossom Wood": {
+    "en": "Blossom Wood",
+    "de": "Blütenwald"
+  },
+  "Hive": {
+    "en": "Hive",
+    "de": "Bienenstock"
+  },
+  "Hive Combs": {
+    "en": "Hive Combs",
+    "de": "Wabengänge"
+  },
+  "Queen's Cell": {
+    "en": "Queen's Cell",
+    "de": "Königinnenzelle"
+  },
+  "Orchards": {
+    "en": "Orchards",
+    "de": "Obstgärten"
+  },
+  "Comb Drying Shed": {
+    "en": "Comb Drying Shed",
+    "de": "Wabendarre"
+  },
+  "Honey Loft": {
+    "en": "Honey Loft",
+    "de": "Honigboden"
+  },
+  "Pomaria's Press": {
+    "en": "Pomaria's Press",
+    "de": "Pomarias Presse"
+  },
+  "Thaw Rivers": {
+    "en": "Thaw Rivers",
+    "de": "Tauflüsse"
+  },
+  "Troll Village": {
+    "en": "Troll Village",
+    "de": "Trolldorf"
+  },
+  "Two Bridges": {
+    "en": "Two Bridges",
+    "de": "Zwei Brücken"
+  },
+  "Horn Watch": {
+    "en": "Horn Watch",
+    "de": "Hornwacht"
+  },
+  "Net Menders": {
+    "en": "Net Menders",
+    "de": "Netzflicker"
+  },
+  "Rush Weavers": {
+    "en": "Rush Weavers",
+    "de": "Binsenflechter"
+  },
+  "Bridgewrights": {
+    "en": "Bridgewrights",
+    "de": "Brückenbauer"
+  },
+  "Smoke Kitchen": {
+    "en": "Smoke Kitchen",
+    "de": "Räucherküche"
+  },
+  "Reed Cradle": {
+    "en": "Reed Cradle",
+    "de": "Schilfwiege"
+  },
+  "Overgrown Ruin": {
+    "en": "Overgrown Ruin",
+    "de": "Überwucherte Ruine"
+  },
+  "Jungle": {
+    "en": "Jungle",
+    "de": "Dschungel"
+  },
+  "Ver's Heart": {
+    "en": "Ver's Heart",
+    "de": "Vers Herz"
+  },
   "Bad credentials.": {
     "en": "Bad credentials.",
     "de": "Falsche Zugangsdaten."
@@ -2290,5 +2378,45 @@
   "wounded": {
     "en": "wounded",
     "de": "verwundet"
+  },
+  "Spent": {
+    "en": "Spent",
+    "de": "Erschöpft"
+  },
+  "Hungry": {
+    "en": "Hungry",
+    "de": "Hungrig"
+  },
+  "Gorged": {
+    "en": "Gorged",
+    "de": "Vollgefressen"
+  },
+  "Overgrown": {
+    "en": "Overgrown",
+    "de": "Überwuchert"
+  },
+  "Royal Jelly": {
+    "en": "Royal Jelly",
+    "de": "Gelée royale"
+  },
+  "Takes more harm.": {
+    "en": "Takes more harm.",
+    "de": "Nimmt mehr Schaden."
+  },
+  "Lost health to hunger.": {
+    "en": "Lost health to hunger.",
+    "de": "Hat durch Hunger Gesundheit verloren."
+  },
+  "Strikes harder for each feeding.": {
+    "en": "Strikes harder for each feeding.",
+    "de": "Schlägt mit jeder Fütterung härter zu."
+  },
+  "Strikes harder while its Thornlings stand.": {
+    "en": "Strikes harder while its Thornlings stand.",
+    "de": "Schlägt härter zu, solange ihre Dornlinge stehen."
+  },
+  "Deals more harm and mends a little every second.": {
+    "en": "Deals more harm and mends a little every second.",
+    "de": "Richtet mehr Schaden an und heilt jede Sekunde ein wenig."
   }
 }

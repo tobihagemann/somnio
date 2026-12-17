@@ -204,6 +204,18 @@ describe('handleUseDoor', () => {
       expect(hall.snapshotForPlayer(w.entityId)!.character.energy.balanceCurrent).toBe(85);
     });
 
+    it('shows the effect it carries to a dreamer already standing where it arrives', () => {
+      const w = braced(town());
+      const watcher = recordingOutbox();
+      attachPlayer(w.dependencies.worldRouter.space('Hall')!, { x: 3, z: 5 }, 'watcher', { spaceId: 'Hall', outbox: watcher.outbox });
+      w.useDoor('Town', 'inside');
+      const shown = watcher.sent.filter(
+        (message) => (message.tag === 'entity' && message.payload.id === w.entityId) || (message.tag === 'effects' && message.payload.entityId === w.entityId),
+      );
+      expect(shown.map((message) => message.tag)).toEqual(['entity', 'effects']);
+      expect(shown[1]).toEqual({ tag: 'effects', payload: { entityId: w.entityId, ...RUNNING.effects } });
+    });
+
     it('carries them back with the player when the target cannot attach', async () => {
       const oversized = { id: 'oversized', modelId: 'a'.repeat(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength + 1), x: 1, z: 1, yaw: 0, elevation: 0 };
       const hall = town()[1]!;

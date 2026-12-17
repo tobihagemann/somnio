@@ -35,6 +35,14 @@ const EFFECT_NAMES: Record<EffectId, () => string> = {
   veiled: () => t('Veiled'),
   stony: () => t('Stony'),
   shielded: () => t('Shielded'),
+  spent: () => t('Spent'),
+  hungry: () => t('Hungry'),
+  'gorged-1': () => t('Gorged'),
+  'gorged-2': () => t('Gorged'),
+  'gorged-3': () => t('Gorged'),
+  'gorged-4': () => t('Gorged'),
+  overgrown: () => t('Overgrown'),
+  'royal-jelly': () => t('Royal Jelly'),
 };
 
 /** What an effect does to whoever holds it, in its tip. */
@@ -49,6 +57,14 @@ const EFFECT_LINES: Record<EffectId, () => string> = {
   veiled: () => t('Nightmares leave this dreamer alone.'),
   stony: () => t('Takes less harm.'),
   shielded: () => t('A shield takes the harm and grows back once broken.'),
+  spent: () => t('Takes more harm.'),
+  hungry: () => t('Lost health to hunger.'),
+  'gorged-1': () => t('Strikes harder for each feeding.'),
+  'gorged-2': () => t('Strikes harder for each feeding.'),
+  'gorged-3': () => t('Strikes harder for each feeding.'),
+  'gorged-4': () => t('Strikes harder for each feeding.'),
+  overgrown: () => t('Strikes harder while its Thornlings stand.'),
+  'royal-jelly': () => t('Deals more harm and mends a little every second.'),
 };
 
 /**

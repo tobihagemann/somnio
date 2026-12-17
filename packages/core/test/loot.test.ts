@@ -22,7 +22,7 @@ import {
   usableBy,
   withinPickupReach,
 } from '../src/loot.ts';
-import { BOSS_MOVES, MONSTER_KINDS } from '../src/monsterKinds.ts';
+import { BOSS_MOVES, MONSTER_KINDS, MONSTER_KIND_IDS, bossMoves } from '../src/monsterKinds.ts';
 import { PATHFINDING } from '../src/pathfinding.ts';
 import { QUESTS } from '../src/quests.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
@@ -193,9 +193,14 @@ describe('set pieces in the data', () => {
 });
 
 describe('PICKUP_REACH', () => {
-  /** A path stops where a walker clears a body's disk, which lies up to half a cell's diagonal off the cell it ends on. */
-  it('reaches a drop under the widest nightmare from where a path stops beside it', () => {
-    const widest = Math.max(...Object.values(MONSTER_KINDS).map((kind) => kind.radius));
+  /**
+   * A path stops where a walker clears a body's disk, which lies up to half a cell's diagonal off the
+   * cell it ends on. A boss that holds where it rests is left out: it never steps over a drop, its
+   * own drops fall as it lies, and its summons drop nothing.
+   */
+  it('reaches a drop under the widest nightmare that walks from where a path stops beside it', () => {
+    const walkers = MONSTER_KIND_IDS.filter((id) => bossMoves(id)?.schedule !== 'rotation');
+    const widest = Math.max(...walkers.map((id) => MONSTER_KINDS[id].radius));
     const pathStop = widest + SOMNIO_CONSTANTS.playerRadius + PATHFINDING.bodyMargin + (PATHFINDING.cell * Math.SQRT2) / 2;
     expect(PICKUP_REACH).toBeGreaterThan(pathStop);
   });

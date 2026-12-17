@@ -2,8 +2,10 @@
 // Holds the asset pack's `Web/Audio/` to what `packages/core/data/SoundRegistry.json` binds, and
 // prints one line per fault, naming its clip and binding, exiting 1 on any.
 //
-// Every clip a cue, the title, or a place names must be in `audio.json` under the kind its binding
-// plays it as: `sfx` for a cue, `music` for the title, and `ambience` or `music` for a place's slot.
+// Every clip a cue, the title, a place, or a flight names must be in `audio.json` under the kind its
+// binding plays it as: `sfx` for a cue, `music` for the title, `ambience` or `music` for a place's slot,
+// and `ambience` for a flier's loops, which are decoded and looped as a bed is. A flier's travel loop
+// plays in step with its hover loop, so the two must loop equally long, end less start.
 // Each needs an `opus` and an `mp3` rendition whose files are in the directory. The client picks one
 // rendition by `canPlayType`, so a missing one is silence on some browsers only. Music streams
 // through a media element, which can loop only its whole file, so a track either plays once, with no
@@ -42,6 +44,10 @@ for (const [placeId, place] of Object.entries(registry.places ?? {})) {
   for (const kind of ['ambience', 'music']) {
     for (const time of ['day', 'night']) bind(place[kind]?.[time], kind, `places.${placeId}.${kind}.${time}`)
   }
+}
+for (const [kind, flight] of Object.entries(registry.flights ?? {})) {
+  bind(flight.hover, 'ambience', `flights.${kind}.hover`)
+  if (flight.travel !== undefined) bind(flight.travel, 'ambience', `flights.${kind}.travel`)
 }
 
 function isFile(path) {
@@ -89,6 +95,20 @@ for (const [clipId, kinds] of bindings) {
       const problem = loopFault(kind, entry.loop, rendition.frames)
       if (problem !== undefined) fault(`${codec} rendition ${problem}`)
     }
+  }
+}
+
+for (const [kind, flight] of Object.entries(registry.flights ?? {})) {
+  if (flight.travel === undefined) continue
+  // A missing loop, or one whose points are not whole frames, is already a fault of its own.
+  const loopFrames = (clipId) => {
+    const loop = Object.hasOwn(clips, clipId) ? clips[clipId].loop : undefined
+    return Number.isInteger(loop?.start) && Number.isInteger(loop?.end) ? loop.end - loop.start : undefined
+  }
+  const hover = loopFrames(flight.hover)
+  const travel = loopFrames(flight.travel)
+  if (hover !== undefined && travel !== undefined && hover !== travel) {
+    faults.push(`clip '${flight.travel}' (flights.${kind}.travel) loops ${travel} frames, not as long as its hover loop '${flight.hover}' (${hover})`)
   }
 }
 

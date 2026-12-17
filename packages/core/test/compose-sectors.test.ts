@@ -136,8 +136,20 @@ describe('composing the lands', () => {
       .filter((sector) => sector.kind === 'outdoor')
       .flatMap((sector) => sector.monsterSpawns.map((spawn) => spawnArea(sector, spawn)));
     const dressed = composed.filter((sector) => LANDS.some((land) => land.sector === sector.name));
-    // Ground a typical crown could stand on, well clear of every corridor and clearing.
-    const open = (point: Point): boolean => margin(keepOuts, point) >= 3 && clearings.every((clearing) => distance(point, clearing) - clearing.radius >= 3);
+    // What was placed by hand, as the circle round each footprint: ground it covers is dressed already.
+    const scenery = dressed.flatMap((sector) =>
+      sector.placements
+        .filter((placement) => !placement.id.startsWith('gen-'))
+        .map((placement) => {
+          const footprint = objectModel(registry, placement.modelId)!.footprint;
+          return { point: sectorPointInSpace(sector, placement), radius: Math.hypot(footprint.width, footprint.depth) / 2 };
+        }),
+    );
+    // Ground a typical crown could stand on, well clear of every corridor and clearing and of the scenery placed by hand.
+    const open = (point: Point): boolean =>
+      margin(keepOuts, point) >= 3 &&
+      clearings.every((clearing) => distance(point, clearing) - clearing.radius >= 3) &&
+      scenery.every((placed) => distance(point, placed.point) >= placed.radius);
     const over = { placements: 0, cells: 0 };
     const beside = { placements: 0, cells: 0 };
     const tally = (point: Point): typeof over | undefined => (!open(point) ? undefined : spawnAreas.some((area) => rectContains(area, point)) ? over : beside);
@@ -216,14 +228,14 @@ describe('composing the lands', () => {
   });
 
   it('routes every door path round what blocks, from its doorway to the edge of the nearest road', () => {
-    expectPathsWalkable(composedWorld(), 'gen-path-', 1, 8, ROADS);
+    expectPathsWalkable(composedWorld(), 'gen-path-', 1, 17, ROADS);
   });
 
   it('routes a door path round an NPC standing on its way', () => {
     const sectors = loadSectorFixtures();
     const square = sectors.find((sector) => sector.name === 'EdariaSquare')!;
     square.npcs.push({ id: 'loiterer', name: 'Loiterer', characterModelId: 'fighter-master', x: 15.2, z: 8.8, facing: 0, dialog: [] });
-    expectPathsWalkable(compose(sectors), 'gen-path-', 1, 8, ROADS);
+    expectPathsWalkable(compose(sectors), 'gen-path-', 1, 17, ROADS);
   });
 
   it('routes each unused compound opening from the street into its yard', () => {

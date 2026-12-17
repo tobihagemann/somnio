@@ -3,9 +3,10 @@ import { onTestFinished, vi } from 'vitest';
 /**
  * A Web Audio context for happy-dom, which has none. It records every node it makes, each source's
  * start and stop, and each parameter's automation, which it evaluates at `currentTime` the way the
- * browser does for set values and linear ramps. It never renders, so a parameter's `value` reads what
- * was last assigned to it, as Chrome's does on an idle node, and `automated` reads the automation's
- * level at `currentTime`. The test moves `currentTime` and drives `state` through `setState`, which
+ * browser does for set values, linear ramps, and targets approached by their time constant. It never
+ * renders, so a parameter's `value` reads what was last assigned to it, as Chrome's does on an idle
+ * node, and `automated` reads the automation's level at `currentTime`. A source's `end` fires its
+ * `onended`, as the browser does once a source stops. The test moves `currentTime` and drives `state` through `setState`, which
  * fires `statechange`, as `suspend` and `resume` do as their promise settles. A decode answers a
  * buffer named after the bytes it was given, which `serveAudioPack` makes the file's name, lasting
  * `durations[file]` (1 s unless set), and records the file in `decoded`. A file in `heldDecodes`
@@ -91,11 +92,7 @@ export interface FakeAudioBuffer {
   duration: number;
 }
 
-interface Automation {
-  kind: 'set' | 'ramp';
-  value: number;
-  time: number;
-}
+type Automation = { kind: 'set' | 'ramp'; value: number; time: number } | { kind: 'target'; value: number; time: number; constant: number };
 
 export class FakeAudioParam {
   readonly events: Automation[] = [];
@@ -130,24 +127,32 @@ export class FakeAudioParam {
     return this.insert({ kind: 'ramp', value, time });
   }
 
+  setTargetAtTime(value: number, time: number, constant: number): this {
+    return this.insert({ kind: 'target', value, time, constant });
+  }
+
   cancelScheduledValues(time: number): this {
     this.events.splice(0, this.events.length, ...this.events.filter((event) => event.time < time));
     return this;
   }
 
   valueAt(time: number): number {
+    // `value` holds at `since`, from where a target in force approaches its value.
     let value = this.initial;
     let since = 0;
+    let target: { value: number; constant: number } | undefined;
+    const level = (at: number) => (target === undefined ? value : target.value + (value - target.value) * Math.exp(-(at - since) / target.constant));
     for (const event of this.events) {
       if (event.time <= time) {
-        value = event.value;
+        value = event.kind === 'target' ? level(event.time) : event.value;
         since = event.time;
+        target = event.kind === 'target' ? event : undefined;
         continue;
       }
       if (event.kind === 'ramp') return value + ((event.value - value) * (time - since)) / (event.time - since);
       break;
     }
-    return value;
+    return level(time);
   }
 
   private insert(event: Automation): this {
@@ -211,6 +216,10 @@ export class FakeBufferSource extends FakeNode {
 
   stop(when = 0): void {
     this.stopTime = when;
+  }
+
+  end(): void {
+    this.onended?.();
   }
 }
 

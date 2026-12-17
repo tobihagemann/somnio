@@ -43,9 +43,13 @@
     "en": "A Newcomer's Errand",
     "de": "Ein Botengang für Neulinge"
   },
-  "A Word for Memor": {
-    "en": "A Word for Memor",
-    "de": "Ein Wort an Memor"
+  "A Word for Verna": {
+    "en": "A Word for Verna",
+    "de": "Ein Wort an Verna"
+  },
+  "A Word to the Orchards": {
+    "en": "A Word to the Orchards",
+    "de": "Nachricht für die Obstgärten"
   },
   "Antler Tine": {
     "en": "Antler Tine",
@@ -63,6 +67,10 @@
     "en": "Bear Claw",
     "de": "Bärenkralle"
   },
+  "Bee Sting": {
+    "en": "Bee Sting",
+    "de": "Bienenstachel"
+  },
   "Beech Leaf": {
     "en": "Beech Leaf",
     "de": "Buchenblatt"
@@ -74,6 +82,22 @@
   "Bind also Weakens its nightmare.": {
     "en": "Bind also Weakens its nightmare.",
     "de": "Fesseln schwächt seinen Albtraum zusätzlich."
+  },
+  "Bloom Mantis": {
+    "en": "Bloom Mantis",
+    "de": "Blütenmantis"
+  },
+  "Bloom Thrall": {
+    "en": "Bloom Thrall",
+    "de": "Blütenknecht"
+  },
+  "Blossom Antler Tip": {
+    "en": "Blossom Antler Tip",
+    "de": "Blütengeweihspitze"
+  },
+  "Blossom Stag": {
+    "en": "Blossom Stag",
+    "de": "Blütenhirsch"
   },
   "Boar": {
     "en": "Boar",
@@ -115,6 +139,18 @@
     "en": "Buckler",
     "de": "Faustschild"
   },
+  "Bud Pendant": {
+    "en": "Bud Pendant",
+    "de": "Knospenanhänger"
+  },
+  "Bud Shaman": {
+    "en": "Bud Shaman",
+    "de": "Knospenschamane"
+  },
+  "Bud Shoulders": {
+    "en": "Bud Shoulders",
+    "de": "Knospenschulterstücke"
+  },
   "Burial Hauberk": {
     "en": "Burial Hauberk",
     "de": "Grabkettenhemd"
@@ -131,9 +167,25 @@
     "en": "Challenge",
     "de": "Herausfordern"
   },
+  "Chamomile": {
+    "en": "Chamomile",
+    "de": "Kamille"
+  },
   "Chapel Boots": {
     "en": "Chapel Boots",
     "de": "Kapellenstiefel"
+  },
+  "Chapel Pants": {
+    "en": "Chapel Pants",
+    "de": "Kapellenhose"
+  },
+  "Chapel Shoulders": {
+    "en": "Chapel Shoulders",
+    "de": "Kapellenschulterstücke"
+  },
+  "Chapel Stole": {
+    "en": "Chapel Stole",
+    "de": "Kapellenstola"
   },
   "Cleave": {
     "en": "Cleave",
@@ -146,6 +198,14 @@
   "Climbing Boots": {
     "en": "Climbing Boots",
     "de": "Kletterstiefel"
+  },
+  "Comb by Comb": {
+    "en": "Comb by Comb",
+    "de": "Wabe um Wabe"
+  },
+  "Comb Drone": {
+    "en": "Comb Drone",
+    "de": "Wabendrohne"
   },
   "Compass Rose": {
     "en": "Compass Rose",
@@ -170,6 +230,14 @@
   "Cracked Skulls": {
     "en": "Cracked Skulls",
     "de": "Gesprungene Schädel"
+  },
+  "Crow Feather": {
+    "en": "Crow Feather",
+    "de": "Krähenfeder"
+  },
+  "Crows in the Rows": {
+    "en": "Crows in the Rows",
+    "de": "Krähen in den Reihen"
   },
   "Crypt Chausses": {
     "en": "Crypt Chausses",
@@ -198,6 +266,10 @@
   "Dagger": {
     "en": "Dagger",
     "de": "Dolch"
+  },
+  "Daisy": {
+    "en": "Daisy",
+    "de": "Gänseblümchen"
   },
   "Deck Boots": {
     "en": "Deck Boots",
@@ -235,6 +307,18 @@
     "en": "Dream-Bolt harms a fifth more.",
     "de": "Traumgeschoss richtet ein Fünftel mehr Schaden an."
   },
+  "Drive off %@ Bloom Mantises there.": {
+    "en": "Drive off %@ Bloom Mantises there.",
+    "de": "Vertreibe dort %@ Blütenmantiden."
+  },
+  "Drive off %@ Bloom Thralls there.": {
+    "en": "Drive off %@ Bloom Thralls there.",
+    "de": "Vertreibe dort %@ Blütenknechte."
+  },
+  "Drive off %@ Blossom Stags there.": {
+    "en": "Drive off %@ Blossom Stags there.",
+    "de": "Vertreibe dort %@ Blütenhirsche."
+  },
   "Drive off %@ Boars there.": {
     "en": "Drive off %@ Boars there.",
     "de": "Vertreibe dort %@ Keiler."
@@ -243,9 +327,61 @@
     "en": "Drive off %@ Bogeys there.",
     "de": "Vertreibe dort %@ Waldschrate."
   },
+  "Drive off %@ Bud Shamans there.": {
+    "en": "Drive off %@ Bud Shamans there.",
+    "de": "Vertreibe dort %@ Knospenschamanen."
+  },
+  "Drive off %@ Comb Drones there.": {
+    "en": "Drive off %@ Comb Drones there.",
+    "de": "Vertreibe dort %@ Wabendrohnen."
+  },
+  "Drive off %@ Field Bees there.": {
+    "en": "Drive off %@ Field Bees there.",
+    "de": "Vertreibe dort %@ Feldbienen."
+  },
   "Drive off %@ Ghosts there.": {
     "en": "Drive off %@ Ghosts there.",
     "de": "Vertreibe dort %@ Gespenster."
+  },
+  "Drive off %@ Hive Guards there.": {
+    "en": "Drive off %@ Hive Guards there.",
+    "de": "Vertreibe dort %@ Wächterbienen."
+  },
+  "Drive off %@ Lantern Moths there.": {
+    "en": "Drive off %@ Lantern Moths there.",
+    "de": "Vertreibe dort %@ Laternenmotten."
+  },
+  "Drive off %@ Meadow Hares there.": {
+    "en": "Drive off %@ Meadow Hares there.",
+    "de": "Vertreibe dort %@ Wiesenhasen."
+  },
+  "Drive off %@ Melt Newts there.": {
+    "en": "Drive off %@ Melt Newts there.",
+    "de": "Vertreibe dort %@ Schmelzmolche."
+  },
+  "Drive off %@ Moss Trolls there.": {
+    "en": "Drive off %@ Moss Trolls there.",
+    "de": "Vertreibe dort %@ Moostrolle."
+  },
+  "Drive off %@ Mud Toads there.": {
+    "en": "Drive off %@ Mud Toads there.",
+    "de": "Vertreibe dort %@ Schlammkröten."
+  },
+  "Drive off %@ Nettle Sprites there.": {
+    "en": "Drive off %@ Nettle Sprites there.",
+    "de": "Vertreibe dort %@ Nesselwichte."
+  },
+  "Drive off %@ Orchard Crows there.": {
+    "en": "Drive off %@ Orchard Crows there.",
+    "de": "Vertreibe dort %@ Obstgartenkrähen."
+  },
+  "Drive off %@ Petal Wisps there.": {
+    "en": "Drive off %@ Petal Wisps there.",
+    "de": "Vertreibe dort %@ Blütenirrlichter."
+  },
+  "Drive off %@ Plume Wardens there.": {
+    "en": "Drive off %@ Plume Wardens there.",
+    "de": "Vertreibe dort %@ Federwächter."
   },
   "Drive off %@ Skeleton Warriors there.": {
     "en": "Drive off %@ Skeleton Warriors there.",
@@ -255,29 +391,229 @@
     "en": "Drive off %@ Skeletons there.",
     "de": "Vertreibe dort %@ Skelette."
   },
+  "Drive off %@ Strangler Vines there.": {
+    "en": "Drive off %@ Strangler Vines there.",
+    "de": "Vertreibe dort %@ Würgranken."
+  },
+  "Drive off %@ Thorn Wardens there.": {
+    "en": "Drive off %@ Thorn Wardens there.",
+    "de": "Vertreibe dort %@ Dornenwächter."
+  },
+  "Drive off %@ Troll Raiders there.": {
+    "en": "Drive off %@ Troll Raiders there.",
+    "de": "Vertreibe dort %@ Trollplünderer."
+  },
+  "Drive off %@ Wax Golems there.": {
+    "en": "Drive off %@ Wax Golems there.",
+    "de": "Vertreibe dort %@ Wachsgolems."
+  },
+  "Drive off %@ Werewolves there.": {
+    "en": "Drive off %@ Werewolves there.",
+    "de": "Vertreibe dort %@ Werwölfe."
+  },
   "Drive off %@ Wolves there.": {
     "en": "Drive off %@ Wolves there.",
     "de": "Vertreibe dort %@ Wölfe."
+  },
+  "Drive off 2 Bud Shamans in the Overgrown Ruin.": {
+    "en": "Drive off 2 Bud Shamans in the Overgrown Ruin.",
+    "de": "Vertreibe 2 Knospenschamanen in der Überwucherten Ruine."
+  },
+  "Drive off 2 Werewolves in the Blossom Wood.": {
+    "en": "Drive off 2 Werewolves in the Blossom Wood.",
+    "de": "Vertreibe 2 Werwölfe im Blütenwald."
+  },
+  "Drive off 3 Bloom Mantises in the Bee Fields.": {
+    "en": "Drive off 3 Bloom Mantises in the Bee Fields.",
+    "de": "Vertreibe 3 Blütenmantiden auf den Bienenfeldern."
+  },
+  "Drive off 3 Mud Toads at the Thaw Rivers.": {
+    "en": "Drive off 3 Mud Toads at the Thaw Rivers.",
+    "de": "Vertreibe 3 Schlammkröten an den Tauflüssen."
   },
   "Drive off 3 nightmares.": {
     "en": "Drive off 3 nightmares.",
     "de": "Vertreibe 3 Albträume."
   },
+  "Drive off 3 Strangler Vines in the Jungle.": {
+    "en": "Drive off 3 Strangler Vines in the Jungle.",
+    "de": "Vertreibe 3 Würgranken im Dschungel."
+  },
+  "Drive off 4 Lantern Moths in the Overgrown Ruin.": {
+    "en": "Drive off 4 Lantern Moths in the Overgrown Ruin.",
+    "de": "Vertreibe 4 Laternenmotten in der Überwucherten Ruine."
+  },
+  "Drive off 4 Moss Trolls in Troll Village.": {
+    "en": "Drive off 4 Moss Trolls in Troll Village.",
+    "de": "Vertreibe 4 Moostrolle im Trolldorf."
+  },
   "Drive off 4 Skeletons in the Graveyard.": {
     "en": "Drive off 4 Skeletons in the Graveyard.",
     "de": "Vertreibe 4 Skelette auf dem Friedhof."
+  },
+  "Drive off 4 Thorn Wardens in the Overgrown Ruin.": {
+    "en": "Drive off 4 Thorn Wardens in the Overgrown Ruin.",
+    "de": "Vertreibe 4 Dornenwächter in der Überwucherten Ruine."
+  },
+  "Drive off 5 Melt Newts at the Thaw Rivers.": {
+    "en": "Drive off 5 Melt Newts at the Thaw Rivers.",
+    "de": "Vertreibe 5 Schmelzmolche an den Tauflüssen."
+  },
+  "Drive off 5 Petal Wisps in the Blossom Meadow.": {
+    "en": "Drive off 5 Petal Wisps in the Blossom Meadow.",
+    "de": "Vertreibe 5 Blütenirrlichter auf der Blütenwiese."
+  },
+  "Drive off 6 Field Bees in the Bee Fields.": {
+    "en": "Drive off 6 Field Bees in the Bee Fields.",
+    "de": "Vertreibe 6 Feldbienen auf den Bienenfeldern."
+  },
+  "Drive off 6 Orchard Crows in the Orchards.": {
+    "en": "Drive off 6 Orchard Crows in the Orchards.",
+    "de": "Vertreibe 6 Obstgartenkrähen in den Obstgärten."
+  },
+  "Drive off 8 Comb Drones in the Hive Combs.": {
+    "en": "Drive off 8 Comb Drones in the Hive Combs.",
+    "de": "Vertreibe 8 Wabendrohnen in den Wabengängen."
+  },
+  "Drive off a Bloom Mantis there.": {
+    "en": "Drive off a Bloom Mantis there.",
+    "de": "Vertreibe dort eine Blütenmantis."
+  },
+  "Drive off a Bloom Thrall there.": {
+    "en": "Drive off a Bloom Thrall there.",
+    "de": "Vertreibe dort einen Blütenknecht."
+  },
+  "Drive off a Blossom Stag there.": {
+    "en": "Drive off a Blossom Stag there.",
+    "de": "Vertreibe dort einen Blütenhirsch."
+  },
+  "Drive off a Boar there.": {
+    "en": "Drive off a Boar there.",
+    "de": "Vertreibe dort einen Keiler."
+  },
+  "Drive off a Bogey there.": {
+    "en": "Drive off a Bogey there.",
+    "de": "Vertreibe dort einen Waldschrat."
+  },
+  "Drive off a Bud Shaman there.": {
+    "en": "Drive off a Bud Shaman there.",
+    "de": "Vertreibe dort einen Knospenschamanen."
+  },
+  "Drive off a Comb Drone there.": {
+    "en": "Drive off a Comb Drone there.",
+    "de": "Vertreibe dort eine Wabendrohne."
+  },
+  "Drive off a Field Bee there.": {
+    "en": "Drive off a Field Bee there.",
+    "de": "Vertreibe dort eine Feldbiene."
+  },
+  "Drive off a Ghost there.": {
+    "en": "Drive off a Ghost there.",
+    "de": "Vertreibe dort ein Gespenst."
+  },
+  "Drive off a Hive Guard there.": {
+    "en": "Drive off a Hive Guard there.",
+    "de": "Vertreibe dort eine Wächterbiene."
+  },
+  "Drive off a Lantern Moth there.": {
+    "en": "Drive off a Lantern Moth there.",
+    "de": "Vertreibe dort eine Laternenmotte."
+  },
+  "Drive off a Meadow Hare there.": {
+    "en": "Drive off a Meadow Hare there.",
+    "de": "Vertreibe dort einen Wiesenhasen."
+  },
+  "Drive off a Melt Newt there.": {
+    "en": "Drive off a Melt Newt there.",
+    "de": "Vertreibe dort einen Schmelzmolch."
+  },
+  "Drive off a Moss Troll there.": {
+    "en": "Drive off a Moss Troll there.",
+    "de": "Vertreibe dort einen Moostroll."
+  },
+  "Drive off a Mud Toad there.": {
+    "en": "Drive off a Mud Toad there.",
+    "de": "Vertreibe dort eine Schlammkröte."
+  },
+  "Drive off a Nettle Sprite there.": {
+    "en": "Drive off a Nettle Sprite there.",
+    "de": "Vertreibe dort einen Nesselwicht."
+  },
+  "Drive off a Petal Wisp there.": {
+    "en": "Drive off a Petal Wisp there.",
+    "de": "Vertreibe dort ein Blütenirrlicht."
+  },
+  "Drive off a Plume Warden there.": {
+    "en": "Drive off a Plume Warden there.",
+    "de": "Vertreibe dort einen Federwächter."
+  },
+  "Drive off a Skeleton Warrior there.": {
+    "en": "Drive off a Skeleton Warrior there.",
+    "de": "Vertreibe dort einen Skelettkrieger."
+  },
+  "Drive off a Skeleton there.": {
+    "en": "Drive off a Skeleton there.",
+    "de": "Vertreibe dort ein Skelett."
+  },
+  "Drive off a Strangler Vine there.": {
+    "en": "Drive off a Strangler Vine there.",
+    "de": "Vertreibe dort eine Würgranke."
+  },
+  "Drive off a Thorn Warden there.": {
+    "en": "Drive off a Thorn Warden there.",
+    "de": "Vertreibe dort einen Dornenwächter."
+  },
+  "Drive off a Troll Raider there.": {
+    "en": "Drive off a Troll Raider there.",
+    "de": "Vertreibe dort einen Trollplünderer."
+  },
+  "Drive off a Wax Golem there.": {
+    "en": "Drive off a Wax Golem there.",
+    "de": "Vertreibe dort einen Wachsgolem."
+  },
+  "Drive off a Werewolf there.": {
+    "en": "Drive off a Werewolf there.",
+    "de": "Vertreibe dort einen Werwolf."
+  },
+  "Drive off a Wolf there.": {
+    "en": "Drive off a Wolf there.",
+    "de": "Vertreibe dort einen Wolf."
   },
   "Drive off a nightmare.": {
     "en": "Drive off a nightmare.",
     "de": "Vertreibe einen Albtraum."
   },
+  "Drive off an Orchard Crow there.": {
+    "en": "Drive off an Orchard Crow there.",
+    "de": "Vertreibe dort eine Obstgartenkrähe."
+  },
+  "Drive off the Blossom Stag in the Blossom Wood.": {
+    "en": "Drive off the Blossom Stag in the Blossom Wood.",
+    "de": "Vertreibe den Blütenhirsch im Blütenwald."
+  },
+  "Drive off the Hive Queen in the Queen's Cell.": {
+    "en": "Drive off the Hive Queen in the Queen's Cell.",
+    "de": "Vertreibe die Bienenkönigin in der Königinnenzelle."
+  },
   "Drive off the Necromancer in the burial chamber.": {
     "en": "Drive off the Necromancer in the burial chamber.",
     "de": "Vertreibe den Nekromanten in der Grabkammer."
   },
+  "East of the Gate": {
+    "en": "East of the Gate",
+    "de": "Östlich des Tores"
+  },
+  "Eyespot Scale": {
+    "en": "Eyespot Scale",
+    "de": "Augenfleckschuppe"
+  },
   "Fen Boots": {
     "en": "Fen Boots",
     "de": "Moorstiefel"
+  },
+  "Fern Spiral": {
+    "en": "Fern Spiral",
+    "de": "Farnspirale"
   },
   "Ferry Guards": {
     "en": "Ferry Guards",
@@ -287,6 +623,10 @@
     "en": "Ferryman's Raincoat",
     "de": "Fährmannsregenmantel"
   },
+  "Field Bee": {
+    "en": "Field Bee",
+    "de": "Feldbiene"
+  },
   "Field Pants": {
     "en": "Field Pants",
     "de": "Feldhose"
@@ -295,13 +635,13 @@
     "en": "Fighter",
     "de": "Kämpfer"
   },
-  "Fighters' Set (%1$@/6)": {
-    "en": "Fighters' Set (%1$@/6)",
-    "de": "Set der Kämpfer (%1$@/6)"
+  "Find Pomaria in the Orchards.": {
+    "en": "Find Pomaria in the Orchards.",
+    "de": "Finde Pomaria in den Obstgärten."
   },
-  "Find Memor in the Graveyard.": {
-    "en": "Find Memor in the Graveyard.",
-    "de": "Finde Memor auf dem Friedhof."
+  "Find Verna in the Blossom Meadow.": {
+    "en": "Find Verna in the Blossom Meadow.",
+    "de": "Finde Verna auf der Blütenwiese."
   },
   "Find the Mystics' tower on the square.": {
     "en": "Find the Mystics' tower on the square.",
@@ -319,6 +659,26 @@
     "en": "Forester's Feather Band",
     "de": "Försterfederband"
   },
+  "Garden Boots": {
+    "en": "Garden Boots",
+    "de": "Gartenstiefel"
+  },
+  "Garden Pants": {
+    "en": "Garden Pants",
+    "de": "Gartenhose"
+  },
+  "Gate Rivet": {
+    "en": "Gate Rivet",
+    "de": "Torniete"
+  },
+  "Gather %@ Bee Stings from Field Bees.": {
+    "en": "Gather %@ Bee Stings from Field Bees.",
+    "de": "Sammle %@ Bienenstacheln von Feldbienen."
+  },
+  "Gather %@ Blossom Antler Tips from Blossom Stags.": {
+    "en": "Gather %@ Blossom Antler Tips from Blossom Stags.",
+    "de": "Sammle %@ Blütengeweihspitzen von Blütenhirschen."
+  },
   "Gather %@ Boar's Tusks from Boars.": {
     "en": "Gather %@ Boar's Tusks from Boars.",
     "de": "Sammle %@ Keilerhauer von Keilern."
@@ -331,21 +691,225 @@
     "en": "Gather %@ Cracked Skulls from Skeleton Warriors.",
     "de": "Sammle %@ gesprungene Schädel von Skelettkriegern."
   },
+  "Gather %@ Crow Feathers from Orchard Crows.": {
+    "en": "Gather %@ Crow Feathers from Orchard Crows.",
+    "de": "Sammle %@ Krähenfedern von Obstgartenkrähen."
+  },
+  "Gather %@ Eyespot Scales from Lantern Moths.": {
+    "en": "Gather %@ Eyespot Scales from Lantern Moths.",
+    "de": "Sammle %@ Augenfleckschuppen von Laternenmotten."
+  },
   "Gather %@ Ghostly Wisps from Ghosts.": {
     "en": "Gather %@ Ghostly Wisps from Ghosts.",
     "de": "Sammle %@ Geisterhauche von Gespenstern."
+  },
+  "Gather %@ Guard Mandibles from Hive Guards.": {
+    "en": "Gather %@ Guard Mandibles from Hive Guards.",
+    "de": "Sammle %@ Wächterkiefer von Wächterbienen."
+  },
+  "Gather %@ Hare's Feet from Meadow Hares.": {
+    "en": "Gather %@ Hare's Feet from Meadow Hares.",
+    "de": "Sammle %@ Hasenpfoten von Wiesenhasen."
+  },
+  "Gather %@ Mantis Hooks from Bloom Mantises.": {
+    "en": "Gather %@ Mantis Hooks from Bloom Mantises.",
+    "de": "Sammle %@ Mantishaken von Blütenmantiden."
+  },
+  "Gather %@ Moss Caps from Moss Trolls.": {
+    "en": "Gather %@ Moss Caps from Moss Trolls.",
+    "de": "Sammle %@ Mooskappen von Moostrollen."
+  },
+  "Gather %@ Nettle Barbs from Nettle Sprites.": {
+    "en": "Gather %@ Nettle Barbs from Nettle Sprites.",
+    "de": "Sammle %@ Nesseldornen von Nesselwichten."
+  },
+  "Gather %@ Newt Crests from Melt Newts.": {
+    "en": "Gather %@ Newt Crests from Melt Newts.",
+    "de": "Sammle %@ Molchkämme von Schmelzmolchen."
   },
   "Gather %@ Old Bones from Skeletons.": {
     "en": "Gather %@ Old Bones from Skeletons.",
     "de": "Sammle %@ alte Knochen von Skeletten."
   },
+  "Gather %@ Plumes from Plume Wardens.": {
+    "en": "Gather %@ Plumes from Plume Wardens.",
+    "de": "Sammle %@ Federbüsche von Federwächtern."
+  },
+  "Gather %@ Shaman's Buds from Bud Shamans.": {
+    "en": "Gather %@ Shaman's Buds from Bud Shamans.",
+    "de": "Sammle %@ Schamanenknospen von Knospenschamanen."
+  },
+  "Gather %@ Thrall's Briars from Bloom Thralls.": {
+    "en": "Gather %@ Thrall's Briars from Bloom Thralls.",
+    "de": "Sammle %@ Knechtsdornen von Blütenknechten."
+  },
+  "Gather %@ Troll Tusks from Troll Raiders.": {
+    "en": "Gather %@ Troll Tusks from Troll Raiders.",
+    "de": "Sammle %@ Trollhauer von Trollplünderern."
+  },
+  "Gather %@ Vine Nectaries from Strangler Vines.": {
+    "en": "Gather %@ Vine Nectaries from Strangler Vines.",
+    "de": "Sammle %@ Nektarkelche von Würgranken."
+  },
+  "Gather %@ Warden's Thorns from Thorn Wardens.": {
+    "en": "Gather %@ Warden's Thorns from Thorn Wardens.",
+    "de": "Sammle %@ Wächterdornen von Dornenwächtern."
+  },
+  "Gather %@ Wart Stones from Mud Toads.": {
+    "en": "Gather %@ Wart Stones from Mud Toads.",
+    "de": "Sammle %@ Warzensteine von Schlammkröten."
+  },
+  "Gather %@ Wax Cores from Wax Golems.": {
+    "en": "Gather %@ Wax Cores from Wax Golems.",
+    "de": "Sammle %@ Wachskerne von Wachsgolems."
+  },
+  "Gather %@ Wax Plates from Comb Drones.": {
+    "en": "Gather %@ Wax Plates from Comb Drones.",
+    "de": "Sammle %@ Wachsplättchen von Wabendrohnen."
+  },
+  "Gather %@ Werewolf Tufts from Werewolves.": {
+    "en": "Gather %@ Werewolf Tufts from Werewolves.",
+    "de": "Sammle %@ Werwolfbüschel von Werwölfen."
+  },
+  "Gather %@ Wisp Petals from Petal Wisps.": {
+    "en": "Gather %@ Wisp Petals from Petal Wisps.",
+    "de": "Sammle %@ Irrlichtblätter von Blütenirrlichtern."
+  },
   "Gather %@ Wolf's Fangs from Wolves.": {
     "en": "Gather %@ Wolf's Fangs from Wolves.",
     "de": "Sammle %@ Wolfszähne von Wölfen."
   },
+  "Gather 2 Wax Cores from Wax Golems.": {
+    "en": "Gather 2 Wax Cores from Wax Golems.",
+    "de": "Sammle 2 Wachskerne von Wachsgolems."
+  },
   "Gather 3 Cracked Skulls from Skeleton Warriors.": {
     "en": "Gather 3 Cracked Skulls from Skeleton Warriors.",
     "de": "Sammle 3 gesprungene Schädel von Skelettkriegern."
+  },
+  "Gather 3 Hare's Feet from Meadow Hares.": {
+    "en": "Gather 3 Hare's Feet from Meadow Hares.",
+    "de": "Sammle 3 Hasenpfoten von Wiesenhasen."
+  },
+  "Gather 3 Troll Tusks from Troll Raiders.": {
+    "en": "Gather 3 Troll Tusks from Troll Raiders.",
+    "de": "Sammle 3 Trollhauer von Trollplünderern."
+  },
+  "Gather 4 Plumes from Plume Wardens.": {
+    "en": "Gather 4 Plumes from Plume Wardens.",
+    "de": "Sammle 4 Federbüsche von Federwächtern."
+  },
+  "Gather a Bee Sting from Field Bees.": {
+    "en": "Gather a Bee Sting from Field Bees.",
+    "de": "Sammle einen Bienenstachel von Feldbienen."
+  },
+  "Gather a Blossom Antler Tip from Blossom Stags.": {
+    "en": "Gather a Blossom Antler Tip from Blossom Stags.",
+    "de": "Sammle eine Blütengeweihspitze von Blütenhirschen."
+  },
+  "Gather a Boar's Tusk from Boars.": {
+    "en": "Gather a Boar's Tusk from Boars.",
+    "de": "Sammle einen Keilerhauer von Keilern."
+  },
+  "Gather a Bogey's Knot from Bogeys.": {
+    "en": "Gather a Bogey's Knot from Bogeys.",
+    "de": "Sammle einen Schratknoten von Waldschraten."
+  },
+  "Gather a Cracked Skull from Skeleton Warriors.": {
+    "en": "Gather a Cracked Skull from Skeleton Warriors.",
+    "de": "Sammle einen gesprungenen Schädel von Skelettkriegern."
+  },
+  "Gather a Crow Feather from Orchard Crows.": {
+    "en": "Gather a Crow Feather from Orchard Crows.",
+    "de": "Sammle eine Krähenfeder von Obstgartenkrähen."
+  },
+  "Gather a Ghostly Wisp from Ghosts.": {
+    "en": "Gather a Ghostly Wisp from Ghosts.",
+    "de": "Sammle einen Geisterhauch von Gespenstern."
+  },
+  "Gather a Guard Mandible from Hive Guards.": {
+    "en": "Gather a Guard Mandible from Hive Guards.",
+    "de": "Sammle einen Wächterkiefer von Wächterbienen."
+  },
+  "Gather a Hare's Foot from Meadow Hares.": {
+    "en": "Gather a Hare's Foot from Meadow Hares.",
+    "de": "Sammle eine Hasenpfote von Wiesenhasen."
+  },
+  "Gather a Mantis Hook from Bloom Mantises.": {
+    "en": "Gather a Mantis Hook from Bloom Mantises.",
+    "de": "Sammle einen Mantishaken von Blütenmantiden."
+  },
+  "Gather a Moss Cap from Moss Trolls.": {
+    "en": "Gather a Moss Cap from Moss Trolls.",
+    "de": "Sammle eine Mooskappe von Moostrollen."
+  },
+  "Gather a Nettle Barb from Nettle Sprites.": {
+    "en": "Gather a Nettle Barb from Nettle Sprites.",
+    "de": "Sammle einen Nesseldorn von Nesselwichten."
+  },
+  "Gather a Newt Crest from Melt Newts.": {
+    "en": "Gather a Newt Crest from Melt Newts.",
+    "de": "Sammle einen Molchkamm von Schmelzmolchen."
+  },
+  "Gather a Plume from Plume Wardens.": {
+    "en": "Gather a Plume from Plume Wardens.",
+    "de": "Sammle einen Federbusch von Federwächtern."
+  },
+  "Gather a Shaman's Bud from Bud Shamans.": {
+    "en": "Gather a Shaman's Bud from Bud Shamans.",
+    "de": "Sammle eine Schamanenknospe von Knospenschamanen."
+  },
+  "Gather a Thrall's Briar from Bloom Thralls.": {
+    "en": "Gather a Thrall's Briar from Bloom Thralls.",
+    "de": "Sammle einen Knechtsdorn von Blütenknechten."
+  },
+  "Gather a Troll Tusk from Troll Raiders.": {
+    "en": "Gather a Troll Tusk from Troll Raiders.",
+    "de": "Sammle einen Trollhauer von Trollplünderern."
+  },
+  "Gather a Vine Nectary from Strangler Vines.": {
+    "en": "Gather a Vine Nectary from Strangler Vines.",
+    "de": "Sammle einen Nektarkelch von Würgranken."
+  },
+  "Gather a Warden's Thorn from Thorn Wardens.": {
+    "en": "Gather a Warden's Thorn from Thorn Wardens.",
+    "de": "Sammle einen Wächterdorn von Dornenwächtern."
+  },
+  "Gather a Wart Stone from Mud Toads.": {
+    "en": "Gather a Wart Stone from Mud Toads.",
+    "de": "Sammle einen Warzenstein von Schlammkröten."
+  },
+  "Gather a Wax Core from Wax Golems.": {
+    "en": "Gather a Wax Core from Wax Golems.",
+    "de": "Sammle einen Wachskern von Wachsgolems."
+  },
+  "Gather a Wax Plate from Comb Drones.": {
+    "en": "Gather a Wax Plate from Comb Drones.",
+    "de": "Sammle ein Wachsplättchen von Wabendrohnen."
+  },
+  "Gather a Werewolf Tuft from Werewolves.": {
+    "en": "Gather a Werewolf Tuft from Werewolves.",
+    "de": "Sammle ein Werwolfbüschel von Werwölfen."
+  },
+  "Gather a Wisp Petal from Petal Wisps.": {
+    "en": "Gather a Wisp Petal from Petal Wisps.",
+    "de": "Sammle ein Irrlichtblatt von Blütenirrlichtern."
+  },
+  "Gather a Wolf's Fang from Wolves.": {
+    "en": "Gather a Wolf's Fang from Wolves.",
+    "de": "Sammle einen Wolfszahn von Wölfen."
+  },
+  "Gather an Eyespot Scale from Lantern Moths.": {
+    "en": "Gather an Eyespot Scale from Lantern Moths.",
+    "de": "Sammle eine Augenfleckschuppe von Laternenmotten."
+  },
+  "Gather an Old Bone from Skeletons.": {
+    "en": "Gather an Old Bone from Skeletons.",
+    "de": "Sammle einen alten Knochen von Skeletten."
+  },
+  "Gathering Gloves": {
+    "en": "Gathering Gloves",
+    "de": "Sammelhandschuhe"
   },
   "Ghost": {
     "en": "Ghost",
@@ -363,17 +927,45 @@
     "en": "Guard",
     "de": "Deckung"
   },
+  "Guard Mandible": {
+    "en": "Guard Mandible",
+    "de": "Wächterkiefer"
+  },
+  "Half-Remembered": {
+    "en": "Half-Remembered",
+    "de": "Halb erinnert"
+  },
+  "Hare's Foot": {
+    "en": "Hare's Foot",
+    "de": "Hasenpfote"
+  },
+  "Hares on the Road": {
+    "en": "Hares on the Road",
+    "de": "Hasen auf der Straße"
+  },
   "Healer": {
     "en": "Healer",
     "de": "Heiler"
   },
-  "Healers' Set (%1$@/6)": {
-    "en": "Healers' Set (%1$@/6)",
-    "de": "Set der Heiler (%1$@/6)"
+  "Herbalist's Blouse": {
+    "en": "Herbalist's Blouse",
+    "de": "Kräuterbluse"
   },
   "Hide Mitts": {
     "en": "Hide Mitts",
     "de": "Fellfäustlinge"
+  },
+  "Hive Guard": {
+    "en": "Hive Guard",
+    "de": "Wächterbiene"
+  },
+  "Hive Queen": {
+    "en": "Hive Queen",
+    "de": "Bienenkönigin"
+  },
+  "Into the Bloom": {
+    "en": "Into the Bloom",
+    "de": "Hinein in die Blüte"
   },
   "Into the Crypt": {
     "en": "Into the Crypt",
@@ -386,6 +978,10 @@
   "Lantern Cage": {
     "en": "Lantern Cage",
     "de": "Laternenkäfig"
+  },
+  "Lantern Moth": {
+    "en": "Lantern Moth",
+    "de": "Laternenmotte"
   },
   "Leaf Gaiters": {
     "en": "Leaf Gaiters",
@@ -415,6 +1011,10 @@
     "en": "Mace",
     "de": "Streitkolben"
   },
+  "Mantis Hook": {
+    "en": "Mantis Hook",
+    "de": "Mantishaken"
+  },
   "Maple Twig": {
     "en": "Maple Twig",
     "de": "Ahornzweig"
@@ -443,9 +1043,17 @@
     "en": "Marsh Witch Hat",
     "de": "Sumpfhexenhut"
   },
+  "Meadow Hare": {
+    "en": "Meadow Hare",
+    "de": "Wiesenhase"
+  },
   "Meet Pugnax and Sana in their halls.": {
     "en": "Meet Pugnax and Sana in their halls.",
     "de": "Triff Pugnax und Sana in ihren Hallen."
+  },
+  "Melt Newt": {
+    "en": "Melt Newt",
+    "de": "Schmelzmolch"
   },
   "Mend 60 health on other dreamers.": {
     "en": "Mend 60 health on other dreamers.",
@@ -459,13 +1067,25 @@
     "en": "Moonstone",
     "de": "Mondstein"
   },
+  "Moss Cap": {
+    "en": "Moss Cap",
+    "de": "Mooskappe"
+  },
+  "Moss Troll": {
+    "en": "Moss Troll",
+    "de": "Moostroll"
+  },
+  "Moths at the Lamps": {
+    "en": "Moths at the Lamps",
+    "de": "Motten an den Laternen"
+  },
+  "Mud Toad": {
+    "en": "Mud Toad",
+    "de": "Schlammkröte"
+  },
   "Mystic": {
     "en": "Mystic",
     "de": "Mystiker"
-  },
-  "Mystics' Set (%1$@/6)": {
-    "en": "Mystics' Set (%1$@/6)",
-    "de": "Set der Mystiker (%1$@/6)"
   },
   "Navigator's Epaulets": {
     "en": "Navigator's Epaulets",
@@ -479,6 +1099,22 @@
     "en": "Necromancer's Sigil",
     "de": "Siegel des Nekromanten"
   },
+  "Nettle Barb": {
+    "en": "Nettle Barb",
+    "de": "Nesseldorn"
+  },
+  "Nettle Sprite": {
+    "en": "Nettle Sprite",
+    "de": "Nesselwicht"
+  },
+  "Newt Crest": {
+    "en": "Newt Crest",
+    "de": "Molchkamm"
+  },
+  "Nurse Bee": {
+    "en": "Nurse Bee",
+    "de": "Ammenbiene"
+  },
   "Oiled Storm Brim": {
     "en": "Oiled Storm Brim",
     "de": "Geölte Sturmkrempe"
@@ -487,13 +1123,45 @@
     "en": "Old Bone",
     "de": "Alter Knochen"
   },
+  "Orchard Crow": {
+    "en": "Orchard Crow",
+    "de": "Obstgartenkrähe"
+  },
+  "Patrol Boots": {
+    "en": "Patrol Boots",
+    "de": "Patrouillenstiefel"
+  },
+  "Patrol Pants": {
+    "en": "Patrol Pants",
+    "de": "Patrouillenhose"
+  },
   "Pelt Guards": {
     "en": "Pelt Guards",
     "de": "Pelzschutz"
   },
+  "Petal Shoulders": {
+    "en": "Petal Shoulders",
+    "de": "Blütenschulterstücke"
+  },
+  "Petal Wisp": {
+    "en": "Petal Wisp",
+    "de": "Blütenirrlicht"
+  },
+  "Plume": {
+    "en": "Plume",
+    "de": "Federbusch"
+  },
+  "Plume Warden": {
+    "en": "Plume Warden",
+    "de": "Federwächter"
+  },
   "Portcullis": {
     "en": "Portcullis",
     "de": "Fallgitter"
+  },
+  "Queen's Crown": {
+    "en": "Queen's Crown",
+    "de": "Krone der Königin"
   },
   "Radiance": {
     "en": "Radiance",
@@ -510,6 +1178,18 @@
   "Read the bounty board on the square.": {
     "en": "Read the bounty board on the square.",
     "de": "Lies die Kopfgeldtafel auf dem Platz."
+  },
+  "Reader's Pants": {
+    "en": "Reader's Pants",
+    "de": "Leserhose"
+  },
+  "Reader's Slippers": {
+    "en": "Reader's Slippers",
+    "de": "Leserpantoffeln"
+  },
+  "Reading Glasses": {
+    "en": "Reading Glasses",
+    "de": "Lesebrille"
   },
   "Reed Eye": {
     "en": "Reed Eye",
@@ -547,9 +1227,37 @@
     "en": "Sailmaker's Gloves",
     "de": "Segelmacherhandschuhe"
   },
+  "Heartbloom": {
+    "en": "Heartbloom",
+    "de": "Herzblüte"
+  },
+  "Scribe Gloves": {
+    "en": "Scribe Gloves",
+    "de": "Schreiberhandschuhe"
+  },
+  "Seer's Half Mantle": {
+    "en": "Seer's Half Mantle",
+    "de": "Halbmantel des Sehers"
+  },
   "Sense the Fallen": {
     "en": "Sense the Fallen",
     "de": "Kampfunfähige spüren"
+  },
+  "Shaman's Bud": {
+    "en": "Shaman's Bud",
+    "de": "Schamanenknospe"
+  },
+  "Shielded Bloom Mantis": {
+    "en": "Shielded Bloom Mantis",
+    "de": "Schildbewehrte Blütenmantis"
+  },
+  "Shielded Bloom Thrall": {
+    "en": "Shielded Bloom Thrall",
+    "de": "Schildbewehrter Blütenknecht"
+  },
+  "Shielded Blossom Stag": {
+    "en": "Shielded Blossom Stag",
+    "de": "Schildbewehrter Blütenhirsch"
   },
   "Shielded Boar": {
     "en": "Shielded Boar",
@@ -559,9 +1267,61 @@
     "en": "Shielded Bogey",
     "de": "Schildbewehrter Waldschrat"
   },
+  "Shielded Bud Shaman": {
+    "en": "Shielded Bud Shaman",
+    "de": "Schildbewehrter Knospenschamane"
+  },
+  "Shielded Comb Drone": {
+    "en": "Shielded Comb Drone",
+    "de": "Schildbewehrte Wabendrohne"
+  },
+  "Shielded Field Bee": {
+    "en": "Shielded Field Bee",
+    "de": "Schildbewehrte Feldbiene"
+  },
   "Shielded Ghost": {
     "en": "Shielded Ghost",
     "de": "Schildbewehrtes Gespenst"
+  },
+  "Shielded Hive Guard": {
+    "en": "Shielded Hive Guard",
+    "de": "Schildbewehrte Wächterbiene"
+  },
+  "Shielded Lantern Moth": {
+    "en": "Shielded Lantern Moth",
+    "de": "Schildbewehrte Laternenmotte"
+  },
+  "Shielded Meadow Hare": {
+    "en": "Shielded Meadow Hare",
+    "de": "Schildbewehrter Wiesenhase"
+  },
+  "Shielded Melt Newt": {
+    "en": "Shielded Melt Newt",
+    "de": "Schildbewehrter Schmelzmolch"
+  },
+  "Shielded Moss Troll": {
+    "en": "Shielded Moss Troll",
+    "de": "Schildbewehrter Moostroll"
+  },
+  "Shielded Mud Toad": {
+    "en": "Shielded Mud Toad",
+    "de": "Schildbewehrte Schlammkröte"
+  },
+  "Shielded Nettle Sprite": {
+    "en": "Shielded Nettle Sprite",
+    "de": "Schildbewehrter Nesselwicht"
+  },
+  "Shielded Orchard Crow": {
+    "en": "Shielded Orchard Crow",
+    "de": "Schildbewehrte Obstgartenkrähe"
+  },
+  "Shielded Petal Wisp": {
+    "en": "Shielded Petal Wisp",
+    "de": "Schildbewehrtes Blütenirrlicht"
+  },
+  "Shielded Plume Warden": {
+    "en": "Shielded Plume Warden",
+    "de": "Schildbewehrter Federwächter"
   },
   "Shielded Skeleton": {
     "en": "Shielded Skeleton",
@@ -570,6 +1330,26 @@
   "Shielded Skeleton Warrior": {
     "en": "Shielded Skeleton Warrior",
     "de": "Schildbewehrter Skelettkrieger"
+  },
+  "Shielded Strangler Vine": {
+    "en": "Shielded Strangler Vine",
+    "de": "Schildbewehrte Würgranke"
+  },
+  "Shielded Thorn Warden": {
+    "en": "Shielded Thorn Warden",
+    "de": "Schildbewehrter Dornenwächter"
+  },
+  "Shielded Troll Raider": {
+    "en": "Shielded Troll Raider",
+    "de": "Schildbewehrter Trollplünderer"
+  },
+  "Shielded Wax Golem": {
+    "en": "Shielded Wax Golem",
+    "de": "Schildbewehrter Wachsgolem"
+  },
+  "Shielded Werewolf": {
+    "en": "Shielded Werewolf",
+    "de": "Schildbewehrter Werwolf"
   },
   "Shielded Wolf": {
     "en": "Shielded Wolf",
@@ -599,6 +1379,14 @@
     "en": "Skull Staff",
     "de": "Schädelstab"
   },
+  "Soothe Ver in her Heart.": {
+    "en": "Soothe Ver in her Heart.",
+    "de": "Besänftige Ver in ihrem Herzen."
+  },
+  "Soothing Ver": {
+    "en": "Soothing Ver",
+    "de": "Ver besänftigen"
+  },
   "Sopors": {
     "en": "Sopors",
     "de": "Sopors"
@@ -611,6 +1399,30 @@
     "en": "Spirit Deepening",
     "de": "Willensstärke"
   },
+  "Stand at the dry well in the Blossom Meadow.": {
+    "en": "Stand at the dry well in the Blossom Meadow.",
+    "de": "Stell dich an den trockenen Brunnen auf der Blütenwiese."
+  },
+  "Stand by the ferry bell at the Thaw Rivers.": {
+    "en": "Stand by the ferry bell at the Thaw Rivers.",
+    "de": "Stell dich neben die Fährglocke an den Tauflüssen."
+  },
+  "Stand in the lone doorframe in the Overgrown Ruin.": {
+    "en": "Stand in the lone doorframe in the Overgrown Ruin.",
+    "de": "Stell dich in den einsamen Türrahmen in der Überwucherten Ruine."
+  },
+  "Stony Bloom Mantis": {
+    "en": "Stony Bloom Mantis",
+    "de": "Steinerne Blütenmantis"
+  },
+  "Stony Bloom Thrall": {
+    "en": "Stony Bloom Thrall",
+    "de": "Steinerner Blütenknecht"
+  },
+  "Stony Blossom Stag": {
+    "en": "Stony Blossom Stag",
+    "de": "Steinerner Blütenhirsch"
+  },
   "Stony Boar": {
     "en": "Stony Boar",
     "de": "Steinerner Keiler"
@@ -619,9 +1431,61 @@
     "en": "Stony Bogey",
     "de": "Steinerner Waldschrat"
   },
+  "Stony Bud Shaman": {
+    "en": "Stony Bud Shaman",
+    "de": "Steinerner Knospenschamane"
+  },
+  "Stony Comb Drone": {
+    "en": "Stony Comb Drone",
+    "de": "Steinerne Wabendrohne"
+  },
+  "Stony Field Bee": {
+    "en": "Stony Field Bee",
+    "de": "Steinerne Feldbiene"
+  },
   "Stony Ghost": {
     "en": "Stony Ghost",
     "de": "Steinernes Gespenst"
+  },
+  "Stony Hive Guard": {
+    "en": "Stony Hive Guard",
+    "de": "Steinerne Wächterbiene"
+  },
+  "Stony Lantern Moth": {
+    "en": "Stony Lantern Moth",
+    "de": "Steinerne Laternenmotte"
+  },
+  "Stony Meadow Hare": {
+    "en": "Stony Meadow Hare",
+    "de": "Steinerner Wiesenhase"
+  },
+  "Stony Melt Newt": {
+    "en": "Stony Melt Newt",
+    "de": "Steinerner Schmelzmolch"
+  },
+  "Stony Moss Troll": {
+    "en": "Stony Moss Troll",
+    "de": "Steinerner Moostroll"
+  },
+  "Stony Mud Toad": {
+    "en": "Stony Mud Toad",
+    "de": "Steinerne Schlammkröte"
+  },
+  "Stony Nettle Sprite": {
+    "en": "Stony Nettle Sprite",
+    "de": "Steinerner Nesselwicht"
+  },
+  "Stony Orchard Crow": {
+    "en": "Stony Orchard Crow",
+    "de": "Steinerne Obstgartenkrähe"
+  },
+  "Stony Petal Wisp": {
+    "en": "Stony Petal Wisp",
+    "de": "Steinernes Blütenirrlicht"
+  },
+  "Stony Plume Warden": {
+    "en": "Stony Plume Warden",
+    "de": "Steinerner Federwächter"
   },
   "Stony Skeleton": {
     "en": "Stony Skeleton",
@@ -631,6 +1495,26 @@
     "en": "Stony Skeleton Warrior",
     "de": "Steinerner Skelettkrieger"
   },
+  "Stony Strangler Vine": {
+    "en": "Stony Strangler Vine",
+    "de": "Steinerne Würgranke"
+  },
+  "Stony Thorn Warden": {
+    "en": "Stony Thorn Warden",
+    "de": "Steinerner Dornenwächter"
+  },
+  "Stony Troll Raider": {
+    "en": "Stony Troll Raider",
+    "de": "Steinerner Trollplünderer"
+  },
+  "Stony Wax Golem": {
+    "en": "Stony Wax Golem",
+    "de": "Steinerner Wachsgolem"
+  },
+  "Stony Werewolf": {
+    "en": "Stony Werewolf",
+    "de": "Steinerner Werwolf"
+  },
   "Stony Wolf": {
     "en": "Stony Wolf",
     "de": "Steinerner Wolf"
@@ -638,6 +1522,14 @@
   "Storm Pants": {
     "en": "Storm Pants",
     "de": "Sturmhose"
+  },
+  "Strangled Paths": {
+    "en": "Strangled Paths",
+    "de": "Erwürgte Pfade"
+  },
+  "Strangler Vine": {
+    "en": "Strangler Vine",
+    "de": "Würgranke"
   },
   "Strike": {
     "en": "Strike",
@@ -647,21 +1539,85 @@
     "en": "Tarred Reed Brim",
     "de": "Geteerte Schilfkrempe"
   },
+  "The Crypt Warden (%1$@/6)": {
+    "en": "The Crypt Warden (%1$@/6)",
+    "de": "Der Gruftwächter (%1$@/6)"
+  },
+  "The Dawn Watch (%1$@/6)": {
+    "en": "The Dawn Watch (%1$@/6)",
+    "de": "Die Morgenwache (%1$@/6)"
+  },
   "The Fighters' Trial": {
     "en": "The Fighters' Trial",
     "de": "Die Prüfung der Kämpfer"
+  },
+  "The First Garden (%1$@/6)": {
+    "en": "The First Garden (%1$@/6)",
+    "de": "Der Erste Garten (%1$@/6)"
+  },
+  "The First Green": {
+    "en": "The First Green",
+    "de": "Das erste Grün"
+  },
+  "The Green Oracle (%1$@/6)": {
+    "en": "The Green Oracle (%1$@/6)",
+    "de": "Das Grüne Orakel (%1$@/6)"
   },
   "The Healers' Trial": {
     "en": "The Healers' Trial",
     "de": "Die Prüfung der Heiler"
   },
+  "The Mantis in the Clover": {
+    "en": "The Mantis in the Clover",
+    "de": "Die Mantis im Klee"
+  },
+  "The Marsh Witch (%1$@/6)": {
+    "en": "The Marsh Witch (%1$@/6)",
+    "de": "Die Sumpfhexe (%1$@/6)"
+  },
   "The Mystics' Trial": {
     "en": "The Mystics' Trial",
     "de": "Die Prüfung der Mystiker"
   },
+  "The Queen in the Comb": {
+    "en": "The Queen in the Comb",
+    "de": "Die Königin in der Wabe"
+  },
+  "The Stag in Bloom": {
+    "en": "The Stag in Bloom",
+    "de": "Der Hirsch in Blüte"
+  },
+  "The Strangled Town": {
+    "en": "The Strangled Town",
+    "de": "Die erwürgte Stadt"
+  },
+  "The Swollen Comb": {
+    "en": "The Swollen Comb",
+    "de": "Die schwellende Wabe"
+  },
+  "The Votive Flame (%1$@/6)": {
+    "en": "The Votive Flame (%1$@/6)",
+    "de": "Die Votivflamme (%1$@/6)"
+  },
+  "Thorn Warden": {
+    "en": "Thorn Warden",
+    "de": "Dornenwächter"
+  },
+  "Thornling": {
+    "en": "Thornling",
+    "de": "Dornling"
+  },
+  "Thrall's Briar": {
+    "en": "Thrall's Briar",
+    "de": "Knechtsdorn"
+  },
   "Three Without a Fall": {
     "en": "Three Without a Fall",
     "de": "Drei ohne Sturz"
+  },
+  "Toads at the Ford": {
+    "en": "Toads at the Ford",
+    "de": "Kröten an der Furt"
   },
   "Touch": {
     "en": "Touch",
@@ -670,6 +1626,10 @@
   "Toughening": {
     "en": "Toughening",
     "de": "Abhärtung"
+  },
+  "Tower Pendant": {
+    "en": "Tower Pendant",
+    "de": "Turmanhänger"
   },
   "Trail Boots": {
     "en": "Trail Boots",
@@ -691,6 +1651,18 @@
     "en": "Trapper's Hide Band",
     "de": "Fallenstellerfellband"
   },
+  "Troll Raider": {
+    "en": "Troll Raider",
+    "de": "Trollplünderer"
+  },
+  "Troll Tusk": {
+    "en": "Troll Tusk",
+    "de": "Trollhauer"
+  },
+  "Tusks for the Bridge": {
+    "en": "Tusks for the Bridge",
+    "de": "Hauer für die Brücke"
+  },
   "Umbrae": {
     "en": "Umbrae",
     "de": "Umbrae"
@@ -699,21 +1671,17 @@
     "en": "Veil",
     "de": "Schleier"
   },
-  "Vigil Pants": {
-    "en": "Vigil Pants",
-    "de": "Nachtwachenhose"
-  },
-  "Vigil Shoulders": {
-    "en": "Vigil Shoulders",
-    "de": "Nachtwachenschulterstücke"
-  },
-  "Vigil Stole": {
-    "en": "Vigil Stole",
-    "de": "Nachtwachenstola"
+  "Ver": {
+    "en": "Ver",
+    "de": "Ver"
   },
   "Vigils": {
     "en": "Vigils",
     "de": "Vigils"
+  },
+  "Vine Nectary": {
+    "en": "Vine Nectary",
+    "de": "Nektarkelch"
   },
   "Visit Mercus in his shop.": {
     "en": "Visit Mercus in his shop.",
@@ -731,9 +1699,9 @@
     "en": "Wader Pants",
     "de": "Wathose"
   },
-  "Walk to the North Wood and come back.": {
-    "en": "Walk to the North Wood and come back.",
-    "de": "Geh bis in den Nordwald und kehre zurück."
+  "Walk to the Bee Fields and come back.": {
+    "en": "Walk to the Bee Fields and come back.",
+    "de": "Geh bis zu den Bienenfeldern und kehre zurück."
   },
   "Wand": {
     "en": "Wand",
@@ -751,6 +1719,42 @@
     "en": "Ward holds a quarter more.",
     "de": "Schutzzauber fängt ein Viertel mehr ab."
   },
+  "Warden's Thorn": {
+    "en": "Warden's Thorn",
+    "de": "Wächterdorn"
+  },
+  "Wart Stone": {
+    "en": "Wart Stone",
+    "de": "Warzenstein"
+  },
+  "Watch Battlements": {
+    "en": "Watch Battlements",
+    "de": "Wachenzinnen"
+  },
+  "Watch Browguard": {
+    "en": "Watch Browguard",
+    "de": "Wachenstirnschutz"
+  },
+  "Watch Gauntlets": {
+    "en": "Watch Gauntlets",
+    "de": "Wachenpanzerhandschuhe"
+  },
+  "Watch Jerkin": {
+    "en": "Watch Jerkin",
+    "de": "Wachenwams"
+  },
+  "Wax Core": {
+    "en": "Wax Core",
+    "de": "Wachskern"
+  },
+  "Wax Golem": {
+    "en": "Wax Golem",
+    "de": "Wachsgolem"
+  },
+  "Wax Plate": {
+    "en": "Wax Plate",
+    "de": "Wachsplättchen"
+  },
   "Wax Taper": {
     "en": "Wax Taper",
     "de": "Wachsstock"
@@ -759,9 +1763,37 @@
     "en": "Weaken",
     "de": "Schwächen"
   },
+  "Werewolf": {
+    "en": "Werewolf",
+    "de": "Werwolf"
+  },
+  "Werewolf Tuft": {
+    "en": "Werewolf Tuft",
+    "de": "Werwolfbüschel"
+  },
+  "What the Thaw Carries": {
+    "en": "What the Thaw Carries",
+    "de": "Was die Schmelze bringt"
+  },
+  "What Walks at Night": {
+    "en": "What Walks at Night",
+    "de": "Was nachts umgeht"
+  },
   "Wheat-Ear Pendant": {
     "en": "Wheat-Ear Pendant",
     "de": "Ährenanhänger"
+  },
+  "Willow Garland": {
+    "en": "Willow Garland",
+    "de": "Weidenkranz"
+  },
+  "Wisp Petal": {
+    "en": "Wisp Petal",
+    "de": "Irrlichtblatt"
+  },
+  "Woken Too Early": {
+    "en": "Woken Too Early",
+    "de": "Zu früh geweckt"
   },
   "Wolf": {
     "en": "Wolf",
@@ -771,6 +1803,22 @@
     "en": "Wolf's Fang",
     "de": "Wolfszahn"
   },
+  "at Ver": {
+    "en": "at Ver",
+    "de": "auf Ver"
+  },
+  "at the Bloom Mantis": {
+    "en": "at the Bloom Mantis",
+    "de": "auf die Blütenmantis"
+  },
+  "at the Bloom Thrall": {
+    "en": "at the Bloom Thrall",
+    "de": "auf den Blütenknecht"
+  },
+  "at the Blossom Stag": {
+    "en": "at the Blossom Stag",
+    "de": "auf den Blütenhirsch"
+  },
   "at the Boar": {
     "en": "at the Boar",
     "de": "auf den Keiler"
@@ -779,13 +1827,85 @@
     "en": "at the Bogey",
     "de": "auf den Waldschrat"
   },
+  "at the Bud Shaman": {
+    "en": "at the Bud Shaman",
+    "de": "auf den Knospenschamanen"
+  },
+  "at the Comb Drone": {
+    "en": "at the Comb Drone",
+    "de": "auf die Wabendrohne"
+  },
+  "at the Field Bee": {
+    "en": "at the Field Bee",
+    "de": "auf die Feldbiene"
+  },
   "at the Ghost": {
     "en": "at the Ghost",
     "de": "auf das Gespenst"
   },
+  "at the Hive Guard": {
+    "en": "at the Hive Guard",
+    "de": "auf die Wächterbiene"
+  },
+  "at the Hive Queen": {
+    "en": "at the Hive Queen",
+    "de": "auf die Bienenkönigin"
+  },
+  "at the Lantern Moth": {
+    "en": "at the Lantern Moth",
+    "de": "auf die Laternenmotte"
+  },
+  "at the Meadow Hare": {
+    "en": "at the Meadow Hare",
+    "de": "auf den Wiesenhasen"
+  },
+  "at the Melt Newt": {
+    "en": "at the Melt Newt",
+    "de": "auf den Schmelzmolch"
+  },
+  "at the Moss Troll": {
+    "en": "at the Moss Troll",
+    "de": "auf den Moostroll"
+  },
+  "at the Mud Toad": {
+    "en": "at the Mud Toad",
+    "de": "auf die Schlammkröte"
+  },
   "at the Necromancer": {
     "en": "at the Necromancer",
     "de": "auf den Nekromanten"
+  },
+  "at the Nettle Sprite": {
+    "en": "at the Nettle Sprite",
+    "de": "auf den Nesselwicht"
+  },
+  "at the Nurse Bee": {
+    "en": "at the Nurse Bee",
+    "de": "auf die Ammenbiene"
+  },
+  "at the Orchard Crow": {
+    "en": "at the Orchard Crow",
+    "de": "auf die Obstgartenkrähe"
+  },
+  "at the Petal Wisp": {
+    "en": "at the Petal Wisp",
+    "de": "auf das Blütenirrlicht"
+  },
+  "at the Plume Warden": {
+    "en": "at the Plume Warden",
+    "de": "auf den Federwächter"
+  },
+  "at the Shielded Bloom Mantis": {
+    "en": "at the Shielded Bloom Mantis",
+    "de": "auf die Schildbewehrte Blütenmantis"
+  },
+  "at the Shielded Bloom Thrall": {
+    "en": "at the Shielded Bloom Thrall",
+    "de": "auf den Schildbewehrten Blütenknecht"
+  },
+  "at the Shielded Blossom Stag": {
+    "en": "at the Shielded Blossom Stag",
+    "de": "auf den Schildbewehrten Blütenhirsch"
   },
   "at the Shielded Boar": {
     "en": "at the Shielded Boar",
@@ -795,9 +1915,61 @@
     "en": "at the Shielded Bogey",
     "de": "auf den Schildbewehrten Waldschrat"
   },
+  "at the Shielded Bud Shaman": {
+    "en": "at the Shielded Bud Shaman",
+    "de": "auf den Schildbewehrten Knospenschamanen"
+  },
+  "at the Shielded Comb Drone": {
+    "en": "at the Shielded Comb Drone",
+    "de": "auf die Schildbewehrte Wabendrohne"
+  },
+  "at the Shielded Field Bee": {
+    "en": "at the Shielded Field Bee",
+    "de": "auf die Schildbewehrte Feldbiene"
+  },
   "at the Shielded Ghost": {
     "en": "at the Shielded Ghost",
     "de": "auf das Schildbewehrte Gespenst"
+  },
+  "at the Shielded Hive Guard": {
+    "en": "at the Shielded Hive Guard",
+    "de": "auf die Schildbewehrte Wächterbiene"
+  },
+  "at the Shielded Lantern Moth": {
+    "en": "at the Shielded Lantern Moth",
+    "de": "auf die Schildbewehrte Laternenmotte"
+  },
+  "at the Shielded Meadow Hare": {
+    "en": "at the Shielded Meadow Hare",
+    "de": "auf den Schildbewehrten Wiesenhasen"
+  },
+  "at the Shielded Melt Newt": {
+    "en": "at the Shielded Melt Newt",
+    "de": "auf den Schildbewehrten Schmelzmolch"
+  },
+  "at the Shielded Moss Troll": {
+    "en": "at the Shielded Moss Troll",
+    "de": "auf den Schildbewehrten Moostroll"
+  },
+  "at the Shielded Mud Toad": {
+    "en": "at the Shielded Mud Toad",
+    "de": "auf die Schildbewehrte Schlammkröte"
+  },
+  "at the Shielded Nettle Sprite": {
+    "en": "at the Shielded Nettle Sprite",
+    "de": "auf den Schildbewehrten Nesselwicht"
+  },
+  "at the Shielded Orchard Crow": {
+    "en": "at the Shielded Orchard Crow",
+    "de": "auf die Schildbewehrte Obstgartenkrähe"
+  },
+  "at the Shielded Petal Wisp": {
+    "en": "at the Shielded Petal Wisp",
+    "de": "auf das Schildbewehrte Blütenirrlicht"
+  },
+  "at the Shielded Plume Warden": {
+    "en": "at the Shielded Plume Warden",
+    "de": "auf den Schildbewehrten Federwächter"
   },
   "at the Shielded Skeleton": {
     "en": "at the Shielded Skeleton",
@@ -806,6 +1978,26 @@
   "at the Shielded Skeleton Warrior": {
     "en": "at the Shielded Skeleton Warrior",
     "de": "auf den Schildbewehrten Skelettkrieger"
+  },
+  "at the Shielded Strangler Vine": {
+    "en": "at the Shielded Strangler Vine",
+    "de": "auf die Schildbewehrte Würgranke"
+  },
+  "at the Shielded Thorn Warden": {
+    "en": "at the Shielded Thorn Warden",
+    "de": "auf den Schildbewehrten Dornenwächter"
+  },
+  "at the Shielded Troll Raider": {
+    "en": "at the Shielded Troll Raider",
+    "de": "auf den Schildbewehrten Trollplünderer"
+  },
+  "at the Shielded Wax Golem": {
+    "en": "at the Shielded Wax Golem",
+    "de": "auf den Schildbewehrten Wachsgolem"
+  },
+  "at the Shielded Werewolf": {
+    "en": "at the Shielded Werewolf",
+    "de": "auf den Schildbewehrten Werwolf"
   },
   "at the Shielded Wolf": {
     "en": "at the Shielded Wolf",
@@ -819,6 +2011,18 @@
     "en": "at the Skeleton Warrior",
     "de": "auf den Skelettkrieger"
   },
+  "at the Stony Bloom Mantis": {
+    "en": "at the Stony Bloom Mantis",
+    "de": "auf die Steinerne Blütenmantis"
+  },
+  "at the Stony Bloom Thrall": {
+    "en": "at the Stony Bloom Thrall",
+    "de": "auf den Steinernen Blütenknecht"
+  },
+  "at the Stony Blossom Stag": {
+    "en": "at the Stony Blossom Stag",
+    "de": "auf den Steinernen Blütenhirsch"
+  },
   "at the Stony Boar": {
     "en": "at the Stony Boar",
     "de": "auf den Steinernen Keiler"
@@ -827,9 +2031,61 @@
     "en": "at the Stony Bogey",
     "de": "auf den Steinernen Waldschrat"
   },
+  "at the Stony Bud Shaman": {
+    "en": "at the Stony Bud Shaman",
+    "de": "auf den Steinernen Knospenschamanen"
+  },
+  "at the Stony Comb Drone": {
+    "en": "at the Stony Comb Drone",
+    "de": "auf die Steinerne Wabendrohne"
+  },
+  "at the Stony Field Bee": {
+    "en": "at the Stony Field Bee",
+    "de": "auf die Steinerne Feldbiene"
+  },
   "at the Stony Ghost": {
     "en": "at the Stony Ghost",
     "de": "auf das Steinerne Gespenst"
+  },
+  "at the Stony Hive Guard": {
+    "en": "at the Stony Hive Guard",
+    "de": "auf die Steinerne Wächterbiene"
+  },
+  "at the Stony Lantern Moth": {
+    "en": "at the Stony Lantern Moth",
+    "de": "auf die Steinerne Laternenmotte"
+  },
+  "at the Stony Meadow Hare": {
+    "en": "at the Stony Meadow Hare",
+    "de": "auf den Steinernen Wiesenhasen"
+  },
+  "at the Stony Melt Newt": {
+    "en": "at the Stony Melt Newt",
+    "de": "auf den Steinernen Schmelzmolch"
+  },
+  "at the Stony Moss Troll": {
+    "en": "at the Stony Moss Troll",
+    "de": "auf den Steinernen Moostroll"
+  },
+  "at the Stony Mud Toad": {
+    "en": "at the Stony Mud Toad",
+    "de": "auf die Steinerne Schlammkröte"
+  },
+  "at the Stony Nettle Sprite": {
+    "en": "at the Stony Nettle Sprite",
+    "de": "auf den Steinernen Nesselwicht"
+  },
+  "at the Stony Orchard Crow": {
+    "en": "at the Stony Orchard Crow",
+    "de": "auf die Steinerne Obstgartenkrähe"
+  },
+  "at the Stony Petal Wisp": {
+    "en": "at the Stony Petal Wisp",
+    "de": "auf das Steinerne Blütenirrlicht"
+  },
+  "at the Stony Plume Warden": {
+    "en": "at the Stony Plume Warden",
+    "de": "auf den Steinernen Federwächter"
   },
   "at the Stony Skeleton": {
     "en": "at the Stony Skeleton",
@@ -839,13 +2095,69 @@
     "en": "at the Stony Skeleton Warrior",
     "de": "auf den Steinernen Skelettkrieger"
   },
+  "at the Stony Strangler Vine": {
+    "en": "at the Stony Strangler Vine",
+    "de": "auf die Steinerne Würgranke"
+  },
+  "at the Stony Thorn Warden": {
+    "en": "at the Stony Thorn Warden",
+    "de": "auf den Steinernen Dornenwächter"
+  },
+  "at the Stony Troll Raider": {
+    "en": "at the Stony Troll Raider",
+    "de": "auf den Steinernen Trollplünderer"
+  },
+  "at the Stony Wax Golem": {
+    "en": "at the Stony Wax Golem",
+    "de": "auf den Steinernen Wachsgolem"
+  },
+  "at the Stony Werewolf": {
+    "en": "at the Stony Werewolf",
+    "de": "auf den Steinernen Werwolf"
+  },
   "at the Stony Wolf": {
     "en": "at the Stony Wolf",
     "de": "auf den Steinernen Wolf"
   },
+  "at the Strangler Vine": {
+    "en": "at the Strangler Vine",
+    "de": "auf die Würgranke"
+  },
+  "at the Thorn Warden": {
+    "en": "at the Thorn Warden",
+    "de": "auf den Dornenwächter"
+  },
+  "at the Thornling": {
+    "en": "at the Thornling",
+    "de": "auf den Dornling"
+  },
+  "at the Troll Raider": {
+    "en": "at the Troll Raider",
+    "de": "auf den Trollplünderer"
+  },
+  "at the Wax Golem": {
+    "en": "at the Wax Golem",
+    "de": "auf den Wachsgolem"
+  },
+  "at the Werewolf": {
+    "en": "at the Werewolf",
+    "de": "auf den Werwolf"
+  },
   "at the Wolf": {
     "en": "at the Wolf",
     "de": "auf den Wolf"
+  },
+  "the Bloom Mantis": {
+    "en": "the Bloom Mantis",
+    "de": "der Blütenmantis"
+  },
+  "the Bloom Thrall": {
+    "en": "the Bloom Thrall",
+    "de": "dem Blütenknecht"
+  },
+  "the Blossom Stag": {
+    "en": "the Blossom Stag",
+    "de": "dem Blütenhirsch"
   },
   "the Boar": {
     "en": "the Boar",
@@ -855,13 +2167,85 @@
     "en": "the Bogey",
     "de": "dem Waldschrat"
   },
+  "the Bud Shaman": {
+    "en": "the Bud Shaman",
+    "de": "dem Knospenschamanen"
+  },
+  "the Comb Drone": {
+    "en": "the Comb Drone",
+    "de": "der Wabendrohne"
+  },
+  "the Field Bee": {
+    "en": "the Field Bee",
+    "de": "der Feldbiene"
+  },
   "the Ghost": {
     "en": "the Ghost",
     "de": "dem Gespenst"
   },
+  "the Hive Guard": {
+    "en": "the Hive Guard",
+    "de": "der Wächterbiene"
+  },
+  "the Hive Queen": {
+    "en": "the Hive Queen",
+    "de": "der Bienenkönigin"
+  },
+  "the Lantern Moth": {
+    "en": "the Lantern Moth",
+    "de": "der Laternenmotte"
+  },
+  "the Meadow Hare": {
+    "en": "the Meadow Hare",
+    "de": "dem Wiesenhasen"
+  },
+  "the Melt Newt": {
+    "en": "the Melt Newt",
+    "de": "dem Schmelzmolch"
+  },
+  "the Moss Troll": {
+    "en": "the Moss Troll",
+    "de": "dem Moostroll"
+  },
+  "the Mud Toad": {
+    "en": "the Mud Toad",
+    "de": "der Schlammkröte"
+  },
   "the Necromancer": {
     "en": "the Necromancer",
     "de": "dem Nekromanten"
+  },
+  "the Nettle Sprite": {
+    "en": "the Nettle Sprite",
+    "de": "dem Nesselwicht"
+  },
+  "the Nurse Bee": {
+    "en": "the Nurse Bee",
+    "de": "der Ammenbiene"
+  },
+  "the Orchard Crow": {
+    "en": "the Orchard Crow",
+    "de": "der Obstgartenkrähe"
+  },
+  "the Petal Wisp": {
+    "en": "the Petal Wisp",
+    "de": "dem Blütenirrlicht"
+  },
+  "the Plume Warden": {
+    "en": "the Plume Warden",
+    "de": "dem Federwächter"
+  },
+  "the Shielded Bloom Mantis": {
+    "en": "the Shielded Bloom Mantis",
+    "de": "der Schildbewehrten Blütenmantis"
+  },
+  "the Shielded Bloom Thrall": {
+    "en": "the Shielded Bloom Thrall",
+    "de": "dem Schildbewehrten Blütenknecht"
+  },
+  "the Shielded Blossom Stag": {
+    "en": "the Shielded Blossom Stag",
+    "de": "dem Schildbewehrten Blütenhirsch"
   },
   "the Shielded Boar": {
     "en": "the Shielded Boar",
@@ -871,9 +2255,61 @@
     "en": "the Shielded Bogey",
     "de": "dem Schildbewehrten Waldschrat"
   },
+  "the Shielded Bud Shaman": {
+    "en": "the Shielded Bud Shaman",
+    "de": "dem Schildbewehrten Knospenschamanen"
+  },
+  "the Shielded Comb Drone": {
+    "en": "the Shielded Comb Drone",
+    "de": "der Schildbewehrten Wabendrohne"
+  },
+  "the Shielded Field Bee": {
+    "en": "the Shielded Field Bee",
+    "de": "der Schildbewehrten Feldbiene"
+  },
   "the Shielded Ghost": {
     "en": "the Shielded Ghost",
     "de": "dem Schildbewehrten Gespenst"
+  },
+  "the Shielded Hive Guard": {
+    "en": "the Shielded Hive Guard",
+    "de": "der Schildbewehrten Wächterbiene"
+  },
+  "the Shielded Lantern Moth": {
+    "en": "the Shielded Lantern Moth",
+    "de": "der Schildbewehrten Laternenmotte"
+  },
+  "the Shielded Meadow Hare": {
+    "en": "the Shielded Meadow Hare",
+    "de": "dem Schildbewehrten Wiesenhasen"
+  },
+  "the Shielded Melt Newt": {
+    "en": "the Shielded Melt Newt",
+    "de": "dem Schildbewehrten Schmelzmolch"
+  },
+  "the Shielded Moss Troll": {
+    "en": "the Shielded Moss Troll",
+    "de": "dem Schildbewehrten Moostroll"
+  },
+  "the Shielded Mud Toad": {
+    "en": "the Shielded Mud Toad",
+    "de": "der Schildbewehrten Schlammkröte"
+  },
+  "the Shielded Nettle Sprite": {
+    "en": "the Shielded Nettle Sprite",
+    "de": "dem Schildbewehrten Nesselwicht"
+  },
+  "the Shielded Orchard Crow": {
+    "en": "the Shielded Orchard Crow",
+    "de": "der Schildbewehrten Obstgartenkrähe"
+  },
+  "the Shielded Petal Wisp": {
+    "en": "the Shielded Petal Wisp",
+    "de": "dem Schildbewehrten Blütenirrlicht"
+  },
+  "the Shielded Plume Warden": {
+    "en": "the Shielded Plume Warden",
+    "de": "dem Schildbewehrten Federwächter"
   },
   "the Shielded Skeleton": {
     "en": "the Shielded Skeleton",
@@ -882,6 +2318,26 @@
   "the Shielded Skeleton Warrior": {
     "en": "the Shielded Skeleton Warrior",
     "de": "dem Schildbewehrten Skelettkrieger"
+  },
+  "the Shielded Strangler Vine": {
+    "en": "the Shielded Strangler Vine",
+    "de": "der Schildbewehrten Würgranke"
+  },
+  "the Shielded Thorn Warden": {
+    "en": "the Shielded Thorn Warden",
+    "de": "dem Schildbewehrten Dornenwächter"
+  },
+  "the Shielded Troll Raider": {
+    "en": "the Shielded Troll Raider",
+    "de": "dem Schildbewehrten Trollplünderer"
+  },
+  "the Shielded Wax Golem": {
+    "en": "the Shielded Wax Golem",
+    "de": "dem Schildbewehrten Wachsgolem"
+  },
+  "the Shielded Werewolf": {
+    "en": "the Shielded Werewolf",
+    "de": "dem Schildbewehrten Werwolf"
   },
   "the Shielded Wolf": {
     "en": "the Shielded Wolf",
@@ -895,6 +2351,18 @@
     "en": "the Skeleton Warrior",
     "de": "dem Skelettkrieger"
   },
+  "the Stony Bloom Mantis": {
+    "en": "the Stony Bloom Mantis",
+    "de": "der Steinernen Blütenmantis"
+  },
+  "the Stony Bloom Thrall": {
+    "en": "the Stony Bloom Thrall",
+    "de": "dem Steinernen Blütenknecht"
+  },
+  "the Stony Blossom Stag": {
+    "en": "the Stony Blossom Stag",
+    "de": "dem Steinernen Blütenhirsch"
+  },
   "the Stony Boar": {
     "en": "the Stony Boar",
     "de": "dem Steinernen Keiler"
@@ -903,9 +2371,61 @@
     "en": "the Stony Bogey",
     "de": "dem Steinernen Waldschrat"
   },
+  "the Stony Bud Shaman": {
+    "en": "the Stony Bud Shaman",
+    "de": "dem Steinernen Knospenschamanen"
+  },
+  "the Stony Comb Drone": {
+    "en": "the Stony Comb Drone",
+    "de": "der Steinernen Wabendrohne"
+  },
+  "the Stony Field Bee": {
+    "en": "the Stony Field Bee",
+    "de": "der Steinernen Feldbiene"
+  },
   "the Stony Ghost": {
     "en": "the Stony Ghost",
     "de": "dem Steinernen Gespenst"
+  },
+  "the Stony Hive Guard": {
+    "en": "the Stony Hive Guard",
+    "de": "der Steinernen Wächterbiene"
+  },
+  "the Stony Lantern Moth": {
+    "en": "the Stony Lantern Moth",
+    "de": "der Steinernen Laternenmotte"
+  },
+  "the Stony Meadow Hare": {
+    "en": "the Stony Meadow Hare",
+    "de": "dem Steinernen Wiesenhasen"
+  },
+  "the Stony Melt Newt": {
+    "en": "the Stony Melt Newt",
+    "de": "dem Steinernen Schmelzmolch"
+  },
+  "the Stony Moss Troll": {
+    "en": "the Stony Moss Troll",
+    "de": "dem Steinernen Moostroll"
+  },
+  "the Stony Mud Toad": {
+    "en": "the Stony Mud Toad",
+    "de": "der Steinernen Schlammkröte"
+  },
+  "the Stony Nettle Sprite": {
+    "en": "the Stony Nettle Sprite",
+    "de": "dem Steinernen Nesselwicht"
+  },
+  "the Stony Orchard Crow": {
+    "en": "the Stony Orchard Crow",
+    "de": "der Steinernen Obstgartenkrähe"
+  },
+  "the Stony Petal Wisp": {
+    "en": "the Stony Petal Wisp",
+    "de": "dem Steinernen Blütenirrlicht"
+  },
+  "the Stony Plume Warden": {
+    "en": "the Stony Plume Warden",
+    "de": "dem Steinernen Federwächter"
   },
   "the Stony Skeleton": {
     "en": "the Stony Skeleton",
@@ -915,9 +2435,53 @@
     "en": "the Stony Skeleton Warrior",
     "de": "dem Steinernen Skelettkrieger"
   },
+  "the Stony Strangler Vine": {
+    "en": "the Stony Strangler Vine",
+    "de": "der Steinernen Würgranke"
+  },
+  "the Stony Thorn Warden": {
+    "en": "the Stony Thorn Warden",
+    "de": "dem Steinernen Dornenwächter"
+  },
+  "the Stony Troll Raider": {
+    "en": "the Stony Troll Raider",
+    "de": "dem Steinernen Trollplünderer"
+  },
+  "the Stony Wax Golem": {
+    "en": "the Stony Wax Golem",
+    "de": "dem Steinernen Wachsgolem"
+  },
+  "the Stony Werewolf": {
+    "en": "the Stony Werewolf",
+    "de": "dem Steinernen Werwolf"
+  },
   "the Stony Wolf": {
     "en": "the Stony Wolf",
     "de": "dem Steinernen Wolf"
+  },
+  "the Strangler Vine": {
+    "en": "the Strangler Vine",
+    "de": "der Würgranke"
+  },
+  "the Thorn Warden": {
+    "en": "the Thorn Warden",
+    "de": "dem Dornenwächter"
+  },
+  "the Thornling": {
+    "en": "the Thornling",
+    "de": "dem Dornling"
+  },
+  "the Troll Raider": {
+    "en": "the Troll Raider",
+    "de": "dem Trollplünderer"
+  },
+  "the Wax Golem": {
+    "en": "the Wax Golem",
+    "de": "dem Wachsgolem"
+  },
+  "the Werewolf": {
+    "en": "the Werewolf",
+    "de": "dem Werwolf"
   },
   "the Wolf": {
     "en": "the Wolf",

@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import type { Point } from '@somnio/core';
 import type { Posture } from '@somnio/protocol';
 import { WorldScene } from '@/scene/worldScene';
-import type { ModelAssets } from '@/scene/modelAssets';
 import { EXPRESSION_MARK_DREAMERS, EXPRESSION_MARK_NAMES } from '@/scene/expressionMarks';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
 import { entityStateOf } from './helpers/entityState';
+import { stubModelAssets } from './helpers/modelAssets';
 import { recordingCompiler, sceneLightCount } from './helpers/programVariants';
 import { clientEntity } from './helpers/worldFixture';
 
@@ -64,18 +64,7 @@ function body(): THREE.Object3D {
   return model;
 }
 
-const ASSETS: ModelAssets = {
-  prewarm: async () => {},
-  character: () => body(),
-  hand: () => undefined,
-  ground: () => undefined,
-  trophy: () => undefined,
-  object: () => undefined,
-  wear: () => Promise.resolve(undefined),
-  retryWear: () => {},
-  clipsFor: () => CLIPS,
-  prototypeMeshes: () => undefined,
-};
+const ASSETS = stubModelAssets({ character: () => body(), clipsFor: () => CLIPS });
 
 /**
  * A scene whose wall clock runs on with each tick, as a drawing tab's does, and `hide` moves it on

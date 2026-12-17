@@ -75,6 +75,8 @@ import type {
   TakeSeatMessage,
   TargetMessage,
   TelegraphMessage,
+  BudOutcomeMessage,
+  BossMomentMessage,
   TurnMessage,
   UnequipMessage,
   UseAbilityMessage,
@@ -168,6 +170,8 @@ export type SomnioMessage =
   | { tag: 'mend'; payload: MendMessage }
   | { tag: 'sensed'; payload: SensedMessage }
   | { tag: 'telegraph'; payload: TelegraphMessage }
+  | { tag: 'budOutcome'; payload: BudOutcomeMessage }
+  | { tag: 'bossMoment'; payload: BossMomentMessage }
   | { tag: 'notice'; payload: NoticeMessage }
   | { tag: 'adminSay'; payload: AdminSayMessage }
   | { tag: 'sessionToken'; payload: SessionTokenMessage }

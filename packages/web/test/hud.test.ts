@@ -188,9 +188,13 @@ vi.mock('../../core/src/lands.ts', async (importOriginal) => ({
 
 /** The carriers the quests in these tests are turned in at, by name. */
 const NAMES = (carrierId: string): string =>
-  ({ 'npc:EdariaLibrary/libus': 'Libus', 'npc:EdariaFighterHall/pugnax': 'Pugnax', 'npc:EdariaHealerHall/sana': 'Sana', 'npc:Graveyard/memor': 'Memor' })[
-    carrierId
-  ] ?? carrierId;
+  ({
+    'npc:EdariaLibrary/libus': 'Libus',
+    'npc:EdariaFighterHall/pugnax': 'Pugnax',
+    'npc:EdariaHealerHall/sana': 'Sana',
+    'npc:Graveyard/memor': 'Memor',
+    'npc:BlossomMeadow/verna': 'Verna',
+  })[carrierId] ?? carrierId;
 
 /** The news of a quest held whose first line came as far as `progress` says. */
 const moved = (held: ActiveQuest): QuestNews => ({ kind: 'progress', held, line: objectiveLines(heldQuest(held), held.progress)[0]! });
@@ -789,12 +793,12 @@ describe("a mouse's HUD", () => {
     expect(entries()).toEqual([
       ["The Mystics' Trial", 'Find the hidden places Tacita speaks of. 2 of 3'],
       ['Three Without a Fall', 'Drive off 3 nightmares. 3 of 3', 'Falling starts the count over.', 'Return to Pugnax.'],
-      ['A Word for Memor', 'Find Memor in the Graveyard. 1 of 1', 'Turn it in to Memor.'],
+      ['A Word for Verna', 'Find Verna in the Blossom Meadow. 1 of 1', 'Turn it in to Verna.'],
     ]);
     // A line met is struck through; a run met in part, two of the three hidden places, is not.
     expect([...$('.hud-list--quests').querySelectorAll('.service-text--met')].map((line) => line.textContent)).toEqual([
       'Drive off 3 nightmares. 3 of 3',
-      'Find Memor in the Graveyard. 1 of 1',
+      'Find Verna in the Blossom Meadow. 1 of 1',
     ]);
     expect($('.hud-window--quests .overlay-title').textContent).toBe('Quest log3/10');
     button('Give up Three Without a Fall').click();
@@ -1580,15 +1584,15 @@ describe('the Character window', () => {
 
     // A piece of the role's set adds its Warding line at once. Its set's first step takes hold at two pieces, Ward's share included in Ward strength.
     hud.renderCharacter(carrying({ worn: setOf(1, 'mystic') }), { role: 'mystic', ranks: [] }, undefined);
-    expect(says().slice(-2)).toEqual([['Warding', 'Ward strength | 130% | +30% Ward Strength'], ["Mystics' Set (1/6)"]]);
+    expect(says().slice(-2)).toEqual([['Warding', 'Ward strength | 130% | +30% Ward Strength'], ['The Marsh Witch (1/6)']]);
     hud.renderCharacter(carrying({ worn: setOf(2, 'mystic') }), { role: 'mystic', ranks: [] }, undefined);
     expect(says().slice(-2)).toEqual([
       ['Warding', 'Ward strength | 200% | +60% Ward Strength'],
-      ["Mystics' Set (2/6)", '(2) Ward holds a quarter more. | '],
+      ['The Marsh Witch (2/6)', '(2) Ward holds a quarter more. | '],
     ]);
     // A piece in every armor and jewelry slot still counts to the set's six.
     hud.renderCharacter(carrying({ worn: setOf(9, 'mystic') }), { role: 'mystic', ranks: [] }, undefined);
-    expect(says().at(-1)?.[0]).toBe("Mystics' Set (6/6)");
+    expect(says().at(-1)?.[0]).toBe('The Marsh Witch (6/6)');
     // Another role's pieces count toward nothing.
     hud.renderCharacter(carrying({ worn: setOf(2, 'healer') }), { role: 'mystic', ranks: [] }, undefined);
     expect(says().at(-1)).toEqual(['Warding', 'Ward strength | 100%']);
@@ -1960,7 +1964,7 @@ describe('the Character window', () => {
     /** The set's title and each of its steps in a tip or a card, each with whether it is lit. */
     const setSays = (part: Element | null): [string | null, boolean][] =>
       [...(part?.querySelectorAll('.hud-tip__line') ?? [])]
-        .filter((line) => /Set \(|^\(\d\)/.test(line.textContent ?? ''))
+        .filter((line) => /\(\d\/6\)$|^\(\d\)/.test(line.textContent ?? ''))
         .map((line) => [line.textContent, !line.classList.contains('hud-tip__line--off')]);
     const tip = (root: HTMLElement) => root.querySelector('[role="tooltip"]');
     const card = (root: HTMLElement) => root.querySelector('.hud-item-card');
@@ -1971,7 +1975,7 @@ describe('the Character window', () => {
       button('Character').click();
       hover(itemIn(bagPlace(hud.root, 0)));
       const unlit: [string, boolean][] = [
-        ["Healers' Set (0/6)", true],
+        ['The Votive Flame (0/6)', true],
         ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
@@ -1989,7 +1993,7 @@ describe('the Character window', () => {
       expect([restriction(tip(hud.root)), setSays(tip(hud.root))]).toEqual([
         ['Healers only', false],
         [
-          ["Healers' Set (3/6)", true],
+          ['The Votive Flame (3/6)', true],
           ['(2) Renewal lasts 4 s longer.', true],
           ["(4) Deep Mend's channel is a third shorter.", false],
           ['(6) Radiance heals a third more.', false],
@@ -2005,7 +2009,7 @@ describe('the Character window', () => {
       hud.renderCharacter(carrying({ worn: setOf(9, 'healer'), bag: [wimple] }), HEALER_READER, undefined);
       itemIn(bagPlace(hud.root, 0)).click();
       expect(setSays(card(hud.root))).toEqual([
-        ["Healers' Set (6/6)", true],
+        ['The Votive Flame (6/6)', true],
         ['(2) Renewal lasts 4 s longer.', true],
         ["(4) Deep Mend's channel is a third shorter.", true],
         ['(6) Radiance heals a third more.', true],

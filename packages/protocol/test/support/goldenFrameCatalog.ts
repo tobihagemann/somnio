@@ -595,6 +595,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'lootGone-taken', message: { tag: 'lootGone', payload: { lootId: LOOT_ID, taken: true } } },
   { name: 'leave', message: { tag: 'leave', payload: { entityId: PLAYER_ID, leftGame: true } } },
   { name: 'leave-crumbled', message: { tag: 'leave', payload: { entityId: 'monster:8', leftGame: false, crumbled: true } } },
+  { name: 'leave-fed', message: { tag: 'leave', payload: { entityId: 'monster:9', leftGame: false, fedId: 'monster:3' } } },
   {
     name: 'leave-through-door',
     message: { tag: 'leave', payload: { entityId: OTHER_PLAYER_ID, leftGame: false, door: { sector: 'EdariaSquare', doorId: 'to-edarialibrary' } } },
@@ -837,8 +838,13 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'sensed-none', message: { tag: 'sensed', payload: { bearings: [] } } },
   {
     name: 'telegraph',
-    message: { tag: 'telegraph', payload: { id: 'telegraph-4', casterId: 'monster:3', kind: 'wail', x: 9, z: 4.5, heading: 135, seconds: 1.25 } },
+    message: {
+      tag: 'telegraph',
+      payload: { id: 'telegraph-4', casterId: 'monster:3', kind: 'wail', x: 9, z: 4.5, heading: 135, seconds: 1.25, totalSeconds: 2.5 },
+    },
   },
+  { name: 'budOutcome', message: { tag: 'budOutcome', payload: { id: 'telegraph-5', outcome: 'opened' } } },
+  { name: 'bossMoment', message: { tag: 'bossMoment', payload: { bossId: 'monster:3', moment: 'call' } } },
   { name: 'notice', message: { tag: 'notice', payload: { monsterId: 'monster:3' } } },
   { name: 'adminSay', message: { tag: 'adminSay', payload: { text: 'Server restart in 5 minutes' } } },
   {

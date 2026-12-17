@@ -151,6 +151,216 @@
         }
       },
       {
+        "id": "gen-road-autumn-wood",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.68,
+              "z": 20.4
+            },
+            {
+              "x": 37.635,
+              "z": 19.455
+            },
+            {
+              "x": 37.589,
+              "z": 18.509
+            },
+            {
+              "x": 37.544,
+              "z": 17.564
+            },
+            {
+              "x": 37.498,
+              "z": 16.618
+            },
+            {
+              "x": 37.453,
+              "z": 15.673
+            },
+            {
+              "x": 37.407,
+              "z": 14.727
+            },
+            {
+              "x": 37.362,
+              "z": 13.782
+            },
+            {
+              "x": 37.316,
+              "z": 12.836
+            },
+            {
+              "x": 37.271,
+              "z": 11.891
+            },
+            {
+              "x": 37.225,
+              "z": 10.945
+            },
+            {
+              "x": 37.18,
+              "z": 10
+            },
+            {
+              "x": 36.93,
+              "z": 9.083
+            },
+            {
+              "x": 36.68,
+              "z": 8.167
+            },
+            {
+              "x": 36.43,
+              "z": 7.25
+            },
+            {
+              "x": 36.18,
+              "z": 6.333
+            },
+            {
+              "x": 35.93,
+              "z": 5.417
+            },
+            {
+              "x": 35.68,
+              "z": 4.5
+            },
+            {
+              "x": 34.72,
+              "z": 4.48
+            },
+            {
+              "x": 33.76,
+              "z": 4.46
+            },
+            {
+              "x": 32.8,
+              "z": 4.44
+            },
+            {
+              "x": 31.84,
+              "z": 4.42
+            },
+            {
+              "x": 30.88,
+              "z": 4.4
+            },
+            {
+              "x": 29.92,
+              "z": 4.38
+            },
+            {
+              "x": 28.96,
+              "z": 4.36
+            },
+            {
+              "x": 28,
+              "z": 4.34
+            },
+            {
+              "x": 27.04,
+              "z": 4.32
+            },
+            {
+              "x": 26.08,
+              "z": 4.3
+            },
+            {
+              "x": 25.12,
+              "z": 4.28
+            },
+            {
+              "x": 24.16,
+              "z": 4.26
+            },
+            {
+              "x": 23.2,
+              "z": 4.24
+            },
+            {
+              "x": 22.24,
+              "z": 4.22
+            },
+            {
+              "x": 21.28,
+              "z": 4.2
+            },
+            {
+              "x": 20.32,
+              "z": 4.18
+            },
+            {
+              "x": 19.36,
+              "z": 4.16
+            },
+            {
+              "x": 18.4,
+              "z": 4.14
+            },
+            {
+              "x": 17.44,
+              "z": 4.12
+            },
+            {
+              "x": 16.48,
+              "z": 4.1
+            },
+            {
+              "x": 15.52,
+              "z": 4.08
+            },
+            {
+              "x": 14.56,
+              "z": 4.06
+            },
+            {
+              "x": 13.6,
+              "z": 4.04
+            },
+            {
+              "x": 12.64,
+              "z": 4.02
+            },
+            {
+              "x": 11.68,
+              "z": 4
+            },
+            {
+              "x": 11.068,
+              "z": 3.333
+            },
+            {
+              "x": 10.457,
+              "z": 2.667
+            },
+            {
+              "x": 9.845,
+              "z": 2
+            },
+            {
+              "x": 9.233,
+              "z": 1.333
+            },
+            {
+              "x": 8.622,
+              "z": 0.776
+            },
+            {
+              "x": 8.01,
+              "z": 0.776
+            },
+            {
+              "x": 7.945,
+              "z": 0.776
+            }
+          ],
+          "radius": 1.6
+        }
+      },
+      {
         "id": "gen-worn-1",
         "materialId": "dirt-path",
         "opacity": 0.5,
@@ -212,27 +422,6 @@
         },
         {
           "text": "This is a thin place. The dream wears through here, and what was buried climbs back out."
-        },
-        {
-          "text": "Your master sent word ahead. I am glad you came.",
-          "when": {
-            "quest": "word-for-memor-fighter",
-            "state": "held"
-          }
-        },
-        {
-          "text": "Your master sent word ahead. I am glad you came.",
-          "when": {
-            "quest": "word-for-memor-healer",
-            "state": "held"
-          }
-        },
-        {
-          "text": "Your master sent word ahead. I am glad you came.",
-          "when": {
-            "quest": "word-for-memor-mystic",
-            "state": "held"
-          }
         },
         {
           "text": "See what stirs among the graves.",
@@ -1322,625 +1511,485 @@
     {
       "id": "gen-pine-tree-1",
       "modelId": "pine-tree",
-      "x": 28.966,
-      "yaw": 222,
-      "z": 1.447
-    },
-    {
-      "id": "gen-bush-4-a-2",
-      "modelId": "bush-4-a",
-      "x": 25.863,
-      "yaw": 270,
-      "z": 1.301
-    },
-    {
-      "id": "gen-tree-bare-1-a-2",
-      "modelId": "tree-bare-1-a",
-      "x": 38.497,
-      "yaw": 268,
-      "z": 1.405
+      "x": 28.786,
+      "yaw": 284,
+      "z": 0.367
     },
     {
       "id": "gen-tree-2-c-1",
       "modelId": "tree-2-c",
-      "x": 40.551,
-      "yaw": 250,
-      "z": 0.391
+      "x": 36.8,
+      "yaw": 16,
+      "z": 26.264
     },
     {
       "id": "gen-tree-2-c-2",
       "modelId": "tree-2-c",
-      "x": 38.276,
+      "x": 37.036,
       "yaw": 297,
-      "z": 3.409
-    },
-    {
-      "id": "gen-tree-bare-1-b-6",
-      "modelId": "tree-bare-1-b",
-      "x": 16.359,
-      "yaw": 12,
-      "z": 6.311
-    },
-    {
-      "id": "gen-tree-bare-1-a-3",
-      "modelId": "tree-bare-1-a",
-      "x": 18.589,
-      "yaw": 99,
-      "z": 34.422
-    },
-    {
-      "id": "gen-bush-2-d-3",
-      "modelId": "bush-2-d",
-      "x": 22.452,
-      "yaw": 339,
-      "z": 34.806
-    },
-    {
-      "id": "gen-tree-bare-1-a-4",
-      "modelId": "tree-bare-1-a",
-      "x": 20.076,
-      "yaw": 237,
-      "z": 3.655
-    },
-    {
-      "id": "gen-bush-4-a-3",
-      "modelId": "bush-4-a",
-      "x": 19.808,
-      "yaw": 120,
-      "z": 0.736
+      "z": 30.459
     },
     {
       "id": "gen-tree-2-c-3",
       "modelId": "tree-2-c",
-      "x": 6.083,
-      "yaw": 255,
-      "z": 17.269
+      "x": 35.501,
+      "yaw": 285,
+      "z": 29.425
     },
     {
-      "id": "gen-tree-bare-1-b-7",
+      "id": "gen-bush-4-a-2",
+      "modelId": "bush-4-a",
+      "x": 38.795,
+      "yaw": 150,
+      "z": 25.408
+    },
+    {
+      "id": "gen-bush-4-a-3",
+      "modelId": "bush-4-a",
+      "x": 39.918,
+      "yaw": 312,
+      "z": 28.943
+    },
+    {
+      "id": "gen-tree-bare-1-b-6",
       "modelId": "tree-bare-1-b",
-      "x": 4.448,
-      "yaw": 4,
-      "z": 19.262
+      "x": 37.537,
+      "yaw": 301,
+      "z": 28.544
     },
     {
       "id": "gen-pine-tree-2",
       "modelId": "pine-tree",
-      "x": 4.567,
-      "yaw": 77,
-      "z": 15.789
+      "x": 38.462,
+      "yaw": 22,
+      "z": 31.425
     },
     {
-      "id": "gen-bush-4-a-4",
-      "modelId": "bush-4-a",
-      "x": 7.27,
-      "yaw": 105,
-      "z": 15.829
+      "id": "gen-bush-2-d-3",
+      "modelId": "bush-2-d",
+      "x": 37.272,
+      "yaw": 140,
+      "z": 31.961
     },
     {
-      "id": "gen-bush-4-a-5",
-      "modelId": "bush-4-a",
-      "x": 7.93,
-      "yaw": 340,
-      "z": 17.631
-    },
-    {
-      "id": "gen-tree-bare-1-a-5",
-      "modelId": "tree-bare-1-a",
-      "x": 6.937,
-      "yaw": 139,
-      "z": 1.677
+      "id": "gen-tree-bare-1-b-7",
+      "modelId": "tree-bare-1-b",
+      "x": 3.722,
+      "yaw": 141,
+      "z": 25.224
     },
     {
       "id": "gen-tree-bare-1-b-8",
       "modelId": "tree-bare-1-b",
-      "x": 7.583,
-      "yaw": 292,
-      "z": 2.895
-    },
-    {
-      "id": "gen-bush-4-a-6",
-      "modelId": "bush-4-a",
-      "x": 9.118,
-      "yaw": 309,
-      "z": 2.955
-    },
-    {
-      "id": "gen-tree-bare-1-b-9",
-      "modelId": "tree-bare-1-b",
-      "x": 37.807,
-      "yaw": 178,
-      "z": 33.544
-    },
-    {
-      "id": "gen-tree-bare-1-b-10",
-      "modelId": "tree-bare-1-b",
-      "x": 40.151,
-      "yaw": 173,
-      "z": 36.946
+      "x": 2.285,
+      "yaw": 245,
+      "z": 26.117
     },
     {
       "id": "gen-tree-2-c-4",
       "modelId": "tree-2-c",
-      "x": 39.598,
-      "yaw": 162,
-      "z": 35.577
+      "x": 3.33,
+      "yaw": 255,
+      "z": 26.905
     },
     {
       "id": "gen-bush-2-d-4",
       "modelId": "bush-2-d",
-      "x": 38.407,
-      "yaw": 197,
-      "z": 37.763
+      "x": 1.369,
+      "yaw": 4,
+      "z": 29.76
     },
     {
-      "id": "gen-tree-bare-1-a-6",
-      "modelId": "tree-bare-1-a",
-      "x": 4.977,
-      "yaw": 202,
-      "z": 12.033
-    },
-    {
-      "id": "gen-tree-bare-1-a-7",
-      "modelId": "tree-bare-1-a",
-      "x": 1.434,
-      "yaw": 170,
-      "z": 10.881
-    },
-    {
-      "id": "gen-bush-2-d-5",
-      "modelId": "bush-2-d",
-      "x": 3.799,
-      "yaw": 102,
-      "z": 10.748
+      "id": "gen-bush-4-a-4",
+      "modelId": "bush-4-a",
+      "x": 5.178,
+      "yaw": 289,
+      "z": 26.246
     },
     {
       "id": "gen-pine-tree-3",
       "modelId": "pine-tree",
-      "x": 33.657,
-      "yaw": 89,
-      "z": 39.547
+      "x": 2.97,
+      "yaw": 244,
+      "z": 23.248
     },
     {
-      "id": "gen-tree-bare-1-a-8",
+      "id": "gen-tree-bare-1-a-2",
       "modelId": "tree-bare-1-a",
-      "x": 35.396,
-      "yaw": 358,
-      "z": 37.983
+      "x": 1.087,
+      "yaw": 213,
+      "z": 25.096
     },
     {
       "id": "gen-tree-2-c-5",
       "modelId": "tree-2-c",
-      "x": 35.029,
-      "yaw": 60,
-      "z": 39.632
+      "x": 1.588,
+      "yaw": 107,
+      "z": 22.36
     },
     {
-      "id": "gen-bush-4-a-7",
-      "modelId": "bush-4-a",
-      "x": 31.275,
-      "yaw": 298,
-      "z": 37.071
-    },
-    {
-      "id": "gen-tree-bare-1-a-9",
+      "id": "gen-tree-bare-1-a-3",
       "modelId": "tree-bare-1-a",
-      "x": 9.551,
-      "yaw": 278,
-      "z": 37.121
+      "x": 31.849,
+      "yaw": 110,
+      "z": 39.14
     },
     {
-      "id": "gen-pine-tree-4",
-      "modelId": "pine-tree",
-      "x": 9.098,
-      "yaw": 143,
-      "z": 38.874
-    },
-    {
-      "id": "gen-bush-2-d-6",
-      "modelId": "bush-2-d",
-      "x": 7.449,
-      "yaw": 105,
-      "z": 36.958
-    },
-    {
-      "id": "gen-bush-2-d-7",
-      "modelId": "bush-2-d",
-      "x": 10.959,
-      "yaw": 151,
-      "z": 38.261
-    },
-    {
-      "id": "gen-pine-tree-5",
-      "modelId": "pine-tree",
-      "x": 3.481,
-      "yaw": 258,
-      "z": 37.902
-    },
-    {
-      "id": "gen-tree-bare-1-a-10",
+      "id": "gen-tree-bare-1-a-4",
       "modelId": "tree-bare-1-a",
-      "x": 7.219,
-      "yaw": 87,
-      "z": 38.533
-    },
-    {
-      "id": "gen-bush-2-d-8",
-      "modelId": "bush-2-d",
-      "x": 4.423,
-      "yaw": 276,
-      "z": 39.838
-    },
-    {
-      "id": "gen-tree-bare-1-a-11",
-      "modelId": "tree-bare-1-a",
-      "x": 4.93,
-      "yaw": 186,
-      "z": 7.802
-    },
-    {
-      "id": "gen-tree-bare-1-a-12",
-      "modelId": "tree-bare-1-a",
-      "x": 2.786,
-      "yaw": 3,
-      "z": 6.769
-    },
-    {
-      "id": "gen-tree-bare-1-b-11",
-      "modelId": "tree-bare-1-b",
-      "x": 3.642,
-      "yaw": 286,
-      "z": 9.379
-    },
-    {
-      "id": "gen-bush-2-d-9",
-      "modelId": "bush-2-d",
-      "x": 6.463,
-      "yaw": 200,
-      "z": 6.248
-    },
-    {
-      "id": "gen-bush-2-d-10",
-      "modelId": "bush-2-d",
-      "x": 6.305,
-      "yaw": 266,
-      "z": 8.622
+      "x": 34.302,
+      "yaw": 50,
+      "z": 36.626
     },
     {
       "id": "gen-tree-2-c-6",
       "modelId": "tree-2-c",
-      "x": 31.252,
-      "yaw": 282,
-      "z": 38.558
+      "x": 33.07,
+      "yaw": 254,
+      "z": 35.395
+    },
+    {
+      "id": "gen-bush-2-d-5",
+      "modelId": "bush-2-d",
+      "x": 35.056,
+      "yaw": 214,
+      "z": 39.146
+    },
+    {
+      "id": "gen-pine-tree-4",
+      "modelId": "pine-tree",
+      "x": 6.933,
+      "yaw": 91,
+      "z": 18.759
+    },
+    {
+      "id": "gen-pine-tree-5",
+      "modelId": "pine-tree",
+      "x": 40.606,
+      "yaw": 19,
+      "z": 6.172
+    },
+    {
+      "id": "gen-tree-bare-1-b-9",
+      "modelId": "tree-bare-1-b",
+      "x": 23.685,
+      "yaw": 18,
+      "z": 32.516
     },
     {
       "id": "gen-tree-2-c-7",
       "modelId": "tree-2-c",
-      "x": 31.837,
-      "yaw": 271,
-      "z": 40.479
+      "x": 24.644,
+      "yaw": 161,
+      "z": 33.858
     },
     {
       "id": "gen-tree-2-c-8",
       "modelId": "tree-2-c",
-      "x": 8.735,
-      "yaw": 339,
-      "z": 0.397
-    },
-    {
-      "id": "gen-tree-2-c-9",
-      "modelId": "tree-2-c",
-      "x": 30.346,
-      "yaw": 285,
-      "z": 4.936
-    },
-    {
-      "id": "gen-tree-bare-1-a-13",
-      "modelId": "tree-bare-1-a",
-      "x": 28.751,
-      "yaw": 357,
-      "z": 3.95
-    },
-    {
-      "id": "gen-bush-2-d-11",
-      "modelId": "bush-2-d",
-      "x": 31.272,
-      "yaw": 167,
-      "z": 7.768
-    },
-    {
-      "id": "gen-tree-bare-1-b-12",
-      "modelId": "tree-bare-1-b",
-      "x": 25.225,
-      "yaw": 14,
-      "z": 3.95
-    },
-    {
-      "id": "gen-bush-4-a-8",
-      "modelId": "bush-4-a",
-      "x": 23.817,
-      "yaw": 274,
-      "z": 5.465
-    },
-    {
-      "id": "gen-tree-2-c-10",
-      "modelId": "tree-2-c",
-      "x": 30.387,
-      "yaw": 69,
-      "z": 2.221
-    },
-    {
-      "id": "gen-tree-2-c-11",
-      "modelId": "tree-2-c",
-      "x": 2.459,
-      "yaw": 294,
-      "z": 22.414
-    },
-    {
-      "id": "gen-tree-bare-1-a-14",
-      "modelId": "tree-bare-1-a",
-      "x": 0.641,
-      "yaw": 272,
-      "z": 23.257
-    },
-    {
-      "id": "gen-tree-2-c-12",
-      "modelId": "tree-2-c",
-      "x": 2.276,
-      "yaw": 257,
-      "z": 24.677
-    },
-    {
-      "id": "gen-tree-bare-1-b-13",
-      "modelId": "tree-bare-1-b",
-      "x": 33.674,
-      "yaw": 331,
-      "z": 1.971
-    },
-    {
-      "id": "gen-bush-2-d-12",
-      "modelId": "bush-2-d",
-      "x": 37.001,
-      "yaw": 346,
-      "z": 2.378
-    },
-    {
-      "id": "gen-tree-2-c-13",
-      "modelId": "tree-2-c",
-      "x": 3.078,
-      "yaw": 328,
-      "z": 14.713
-    },
-    {
-      "id": "gen-tree-bare-1-b-14",
-      "modelId": "tree-bare-1-b",
-      "x": 1.934,
-      "yaw": 342,
-      "z": 18.875
-    },
-    {
-      "id": "gen-tree-bare-1-a-15",
-      "modelId": "tree-bare-1-a",
-      "x": 0.77,
-      "yaw": 254,
-      "z": 16.803
-    },
-    {
-      "id": "gen-tree-2-c-14",
-      "modelId": "tree-2-c",
-      "x": 13.317,
-      "yaw": 103,
-      "z": 34.899
-    },
-    {
-      "id": "gen-tree-bare-1-b-15",
-      "modelId": "tree-bare-1-b",
-      "x": 15.104,
-      "yaw": 214,
-      "z": 33.125
-    },
-    {
-      "id": "gen-bush-4-a-9",
-      "modelId": "bush-4-a",
-      "x": 17.257,
-      "yaw": 234,
-      "z": 33.919
-    },
-    {
-      "id": "gen-bush-4-a-10",
-      "modelId": "bush-4-a",
-      "x": 16.653,
-      "yaw": 1,
-      "z": 35.952
-    },
-    {
-      "id": "gen-tree-bare-1-a-16",
-      "modelId": "tree-bare-1-a",
-      "x": 17.954,
-      "yaw": 115,
-      "z": 35.613
-    },
-    {
-      "id": "gen-tree-bare-1-a-17",
-      "modelId": "tree-bare-1-a",
-      "x": 16.526,
+      "x": 22.856,
       "yaw": 240,
-      "z": 37.515
+      "z": 34.644
     },
     {
-      "id": "gen-bush-2-d-13",
-      "modelId": "bush-2-d",
-      "x": 15.287,
-      "yaw": 277,
-      "z": 38.85
+      "id": "gen-bush-4-a-5",
+      "modelId": "bush-4-a",
+      "x": 25.526,
+      "yaw": 293,
+      "z": 36.051
+    },
+    {
+      "id": "gen-bush-4-a-6",
+      "modelId": "bush-4-a",
+      "x": 20.698,
+      "yaw": 221,
+      "z": 34.868
+    },
+    {
+      "id": "gen-tree-bare-1-b-10",
+      "modelId": "tree-bare-1-b",
+      "x": 9.171,
+      "yaw": 304,
+      "z": 37.943
     },
     {
       "id": "gen-pine-tree-6",
       "modelId": "pine-tree",
-      "x": 34.733,
-      "yaw": 110,
-      "z": 32.908
-    },
-    {
-      "id": "gen-tree-bare-1-a-18",
-      "modelId": "tree-bare-1-a",
-      "x": 36.222,
-      "yaw": 179,
-      "z": 30.661
-    },
-    {
-      "id": "gen-bush-2-d-14",
-      "modelId": "bush-2-d",
-      "x": 34.407,
-      "yaw": 181,
-      "z": 34.678
-    },
-    {
-      "id": "gen-tree-bare-1-a-19",
-      "modelId": "tree-bare-1-a",
-      "x": 33.545,
-      "yaw": 197,
-      "z": 8.532
+      "x": 10.81,
+      "yaw": 296,
+      "z": 37.416
     },
     {
       "id": "gen-pine-tree-7",
       "modelId": "pine-tree",
-      "x": 30.026,
-      "yaw": 270,
-      "z": 7.36
+      "x": 1.873,
+      "yaw": 353,
+      "z": 4.039
     },
     {
-      "id": "gen-tree-bare-1-a-20",
-      "modelId": "tree-bare-1-a",
-      "x": 9.663,
-      "yaw": 307,
-      "z": 32.395
+      "id": "gen-bush-4-a-7",
+      "modelId": "bush-4-a",
+      "x": 3.207,
+      "yaw": 228,
+      "z": 6.03
+    },
+    {
+      "id": "gen-tree-bare-1-b-11",
+      "modelId": "tree-bare-1-b",
+      "x": 40.95,
+      "yaw": 212,
+      "z": 27.789
     },
     {
       "id": "gen-pine-tree-8",
       "modelId": "pine-tree",
-      "x": 11.292,
-      "yaw": 192,
-      "z": 35.571
+      "x": 38.778,
+      "yaw": 308,
+      "z": 29.924
     },
     {
-      "id": "gen-tree-2-c-15",
+      "id": "gen-tree-2-c-9",
       "modelId": "tree-2-c",
-      "x": 9.621,
-      "yaw": 278,
-      "z": 35.494
+      "x": 40.818,
+      "yaw": 274,
+      "z": 30.465
     },
     {
-      "id": "gen-bush-4-a-11",
+      "id": "gen-tree-2-c-10",
+      "modelId": "tree-2-c",
+      "x": 17.041,
+      "yaw": 318,
+      "z": 37.075
+    },
+    {
+      "id": "gen-bush-2-d-6",
+      "modelId": "bush-2-d",
+      "x": 19.463,
+      "yaw": 213,
+      "z": 35.061
+    },
+    {
+      "id": "gen-tree-2-c-11",
+      "modelId": "tree-2-c",
+      "x": 14.216,
+      "yaw": 294,
+      "z": 36.64
+    },
+    {
+      "id": "gen-tree-bare-1-a-5",
+      "modelId": "tree-bare-1-a",
+      "x": 12.397,
+      "yaw": 272,
+      "z": 37.483
+    },
+    {
+      "id": "gen-tree-2-c-12",
+      "modelId": "tree-2-c",
+      "x": 14.033,
+      "yaw": 257,
+      "z": 38.903
+    },
+    {
+      "id": "gen-bush-4-a-8",
       "modelId": "bush-4-a",
-      "x": 9.674,
-      "yaw": 46,
-      "z": 30.61
-    },
-    {
-      "id": "gen-bush-4-a-12",
-      "modelId": "bush-4-a",
-      "x": 12.182,
-      "yaw": 265,
-      "z": 31.918
-    },
-    {
-      "id": "gen-tree-bare-1-b-16",
-      "modelId": "tree-bare-1-b",
-      "x": 6.957,
-      "yaw": 51,
-      "z": 18.947
+      "x": 10.992,
+      "yaw": 23,
+      "z": 39.738
     },
     {
       "id": "gen-pine-tree-9",
       "modelId": "pine-tree",
-      "x": 5.65,
-      "yaw": 111,
-      "z": 18.588
+      "x": 6.174,
+      "yaw": 1,
+      "z": 6.33
     },
     {
-      "id": "gen-tree-bare-1-a-21",
-      "modelId": "tree-bare-1-a",
-      "x": 35.502,
-      "yaw": 147,
-      "z": 16.077
-    },
-    {
-      "id": "gen-bush-2-d-15",
-      "modelId": "bush-2-d",
-      "x": 35.827,
-      "yaw": 195,
-      "z": 13.5
-    },
-    {
-      "id": "gen-tree-2-c-16",
-      "modelId": "tree-2-c",
-      "x": 20.14,
-      "yaw": 17,
-      "z": 32.127
-    },
-    {
-      "id": "gen-tree-bare-1-b-17",
+      "id": "gen-tree-bare-1-b-12",
       "modelId": "tree-bare-1-b",
-      "x": 39.991,
-      "yaw": 338,
-      "z": 2.469
+      "x": 34.32,
+      "yaw": 147,
+      "z": 28.165
     },
     {
-      "id": "gen-tree-bare-1-a-22",
+      "id": "gen-tree-bare-1-a-6",
       "modelId": "tree-bare-1-a",
-      "x": 40.19,
-      "yaw": 95,
-      "z": 4.434
+      "x": 33.587,
+      "yaw": 343,
+      "z": 29.604
     },
     {
-      "id": "gen-rock-1-a-1",
-      "modelId": "rock-1-a",
-      "x": 22.485,
-      "yaw": 207,
-      "z": 37.772
+      "id": "gen-pine-tree-10",
+      "modelId": "pine-tree",
+      "x": 33.671,
+      "yaw": 341,
+      "z": 25.401
     },
     {
-      "id": "gen-rock-1-a-2",
-      "modelId": "rock-1-a",
-      "x": 6.874,
-      "yaw": 137,
-      "z": 14.629
+      "id": "gen-tree-bare-1-a-7",
+      "modelId": "tree-bare-1-a",
+      "x": 6.085,
+      "yaw": 343,
+      "z": 21.896
     },
     {
-      "id": "gen-bush-4-a-13",
+      "id": "gen-tree-bare-1-b-13",
+      "modelId": "tree-bare-1-b",
+      "x": 5.173,
+      "yaw": 301,
+      "z": 20.458
+    },
+    {
+      "id": "gen-pine-tree-11",
+      "modelId": "pine-tree",
+      "x": 37.931,
+      "yaw": 176,
+      "z": 27.263
+    },
+    {
+      "id": "gen-tree-bare-1-b-14",
+      "modelId": "tree-bare-1-b",
+      "x": 4.507,
+      "yaw": 78,
+      "z": 18.645
+    },
+    {
+      "id": "gen-tree-bare-1-b-15",
+      "modelId": "tree-bare-1-b",
+      "x": 3.62,
+      "yaw": 295,
+      "z": 16.823
+    },
+    {
+      "id": "gen-bush-2-d-7",
+      "modelId": "bush-2-d",
+      "x": 5.449,
+      "yaw": 128,
+      "z": 17.105
+    },
+    {
+      "id": "gen-bush-4-a-9",
       "modelId": "bush-4-a",
-      "x": 0.962,
-      "yaw": 49,
-      "z": 6.594
+      "x": 1.265,
+      "yaw": 60,
+      "z": 15.539
+    },
+    {
+      "id": "gen-tree-bare-1-b-16",
+      "modelId": "tree-bare-1-b",
+      "x": 4.527,
+      "yaw": 93,
+      "z": 34.565
+    },
+    {
+      "id": "gen-tree-bare-1-a-8",
+      "modelId": "tree-bare-1-a",
+      "x": 4.609,
+      "yaw": 115,
+      "z": 38.343
+    },
+    {
+      "id": "gen-bush-4-a-10",
+      "modelId": "bush-4-a",
+      "x": 5.693,
+      "yaw": 31,
+      "z": 36.227
+    },
+    {
+      "id": "gen-bush-2-d-8",
+      "modelId": "bush-2-d",
+      "x": 2.614,
+      "yaw": 90,
+      "z": 38.797
+    },
+    {
+      "id": "gen-tree-bare-1-a-9",
+      "modelId": "tree-bare-1-a",
+      "x": 21.446,
+      "yaw": 37,
+      "z": 39.722
+    },
+    {
+      "id": "gen-tree-bare-1-a-10",
+      "modelId": "tree-bare-1-a",
+      "x": 19.338,
+      "yaw": 195,
+      "z": 39.848
+    },
+    {
+      "id": "gen-tree-bare-1-a-11",
+      "modelId": "tree-bare-1-a",
+      "x": 17.503,
+      "yaw": 148,
+      "z": 40.516
+    },
+    {
+      "id": "gen-bush-2-d-9",
+      "modelId": "bush-2-d",
+      "x": 18.516,
+      "yaw": 338,
+      "z": 38.762
+    },
+    {
+      "id": "gen-tree-bare-1-a-12",
+      "modelId": "tree-bare-1-a",
+      "x": 1.775,
+      "yaw": 47,
+      "z": 31.44
+    },
+    {
+      "id": "gen-pine-tree-12",
+      "modelId": "pine-tree",
+      "x": 2.584,
+      "yaw": 8,
+      "z": 34.217
+    },
+    {
+      "id": "gen-pine-tree-13",
+      "modelId": "pine-tree",
+      "x": 3.525,
+      "yaw": 60,
+      "z": 32.484
+    },
+    {
+      "id": "gen-bush-2-d-10",
+      "modelId": "bush-2-d",
+      "x": 0.786,
+      "yaw": 137,
+      "z": 34.902
+    },
+    {
+      "id": "gen-bush-2-d-11",
+      "modelId": "bush-2-d",
+      "x": 3.985,
+      "yaw": 91,
+      "z": 30.93
+    },
+    {
+      "id": "gen-pine-tree-14",
+      "modelId": "pine-tree",
+      "x": 6.23,
+      "yaw": 64,
+      "z": 33.558
+    },
+    {
+      "id": "gen-bush-2-d-12",
+      "modelId": "bush-2-d",
+      "x": 39.224,
+      "yaw": 354,
+      "z": 38.722
     },
     {
       "id": "gen-rock-1-d-1",
       "modelId": "rock-1-d",
-      "x": 7.073,
-      "yaw": 64,
-      "z": 28.246
+      "x": 2.52,
+      "yaw": 120,
+      "z": 15.683
     },
     {
-      "id": "gen-bush-4-a-14",
+      "id": "gen-bush-4-a-11",
       "modelId": "bush-4-a",
-      "x": 38.722,
-      "yaw": 139,
-      "z": 8.936
-    },
-    {
-      "id": "gen-rock-1-d-2",
-      "modelId": "rock-1-d",
-      "x": 4.05,
-      "yaw": 163,
-      "z": 30.686
-    },
-    {
-      "id": "gen-bush-2-d-16",
-      "modelId": "bush-2-d",
-      "x": 0.507,
-      "yaw": 309,
-      "z": 3.971
+      "x": 13.087,
+      "yaw": 84,
+      "z": 35.169
     },
     {
       "id": "gen-rock-3-a-1",
@@ -1957,137 +2006,116 @@
       "z": 26.701
     },
     {
-      "id": "gen-bush-2-d-17",
-      "modelId": "bush-2-d",
-      "x": 1.892,
-      "yaw": 296,
-      "z": 39.39
+      "id": "gen-rock-1-d-2",
+      "modelId": "rock-1-d",
+      "x": 4.448,
+      "yaw": 186,
+      "z": 10.956
     },
     {
-      "id": "gen-rock-3-a-3",
-      "modelId": "rock-3-a",
-      "x": 5.879,
-      "yaw": 65,
-      "z": 23.739
+      "id": "gen-bush-4-a-12",
+      "modelId": "bush-4-a",
+      "x": 9.576,
+      "yaw": 134,
+      "z": 36.356
     },
     {
-      "id": "gen-rock-1-a-3",
-      "modelId": "rock-1-a",
-      "x": 5.641,
-      "yaw": 137,
-      "z": 1.002
+      "id": "gen-bush-4-a-13",
+      "modelId": "bush-4-a",
+      "x": 9.284,
+      "yaw": 180,
+      "z": 9.098
     },
     {
-      "id": "gen-bush-4-a-15",
+      "id": "gen-bush-4-a-14",
       "modelId": "bush-4-a",
       "x": 23.289,
       "yaw": 344,
       "z": 38.64
     },
     {
-      "id": "gen-bush-2-d-18",
+      "id": "gen-rock-1-d-3",
+      "modelId": "rock-1-d",
+      "x": 2.403,
+      "yaw": 296,
+      "z": 13.895
+    },
+    {
+      "id": "gen-bush-2-d-13",
       "modelId": "bush-2-d",
       "x": 3.576,
       "yaw": 27,
       "z": 7.924
     },
     {
-      "id": "gen-bush-2-d-19",
+      "id": "gen-bush-2-d-14",
       "modelId": "bush-2-d",
       "x": 12.09,
       "yaw": 284,
       "z": 33.222
     },
     {
-      "id": "gen-bush-2-d-20",
-      "modelId": "bush-2-d",
-      "x": 32.542,
-      "yaw": 257,
-      "z": 7.152
-    },
-    {
-      "id": "gen-rock-3-a-4",
+      "id": "gen-rock-3-a-3",
       "modelId": "rock-3-a",
       "x": 28.455,
       "yaw": 111,
       "z": 40.227
     },
     {
-      "id": "gen-bush-4-a-16",
-      "modelId": "bush-4-a",
-      "x": 25.011,
-      "yaw": 94,
-      "z": 32.978
-    },
-    {
-      "id": "gen-rock-1-a-4",
-      "modelId": "rock-1-a",
-      "x": 35.563,
-      "yaw": 48,
-      "z": 36.403
-    },
-    {
-      "id": "gen-rock-3-a-5",
+      "id": "gen-rock-3-a-4",
       "modelId": "rock-3-a",
-      "x": 15.442,
-      "yaw": 335,
-      "z": 36.276
+      "x": 7.355,
+      "yaw": 290,
+      "z": 27.601
     },
     {
-      "id": "gen-bush-2-d-21",
+      "id": "gen-bush-2-d-15",
       "modelId": "bush-2-d",
-      "x": 34.989,
-      "yaw": 224,
-      "z": 1.19
+      "x": 6.652,
+      "yaw": 67,
+      "z": 20.073
     },
     {
-      "id": "gen-bush-2-d-22",
+      "id": "gen-bush-2-d-16",
+      "modelId": "bush-2-d",
+      "x": 6.371,
+      "yaw": 320,
+      "z": 8.915
+    },
+    {
+      "id": "gen-bush-4-a-15",
+      "modelId": "bush-4-a",
+      "x": 35.804,
+      "yaw": 244,
+      "z": 30.926
+    },
+    {
+      "id": "gen-bush-2-d-17",
+      "modelId": "bush-2-d",
+      "x": 36.628,
+      "yaw": 217,
+      "z": 33.462
+    },
+    {
+      "id": "gen-bush-2-d-18",
       "modelId": "bush-2-d",
       "x": 0.803,
       "yaw": 326,
       "z": 38.552
     },
     {
-      "id": "gen-rock-1-a-5",
+      "id": "gen-rock-1-a-1",
       "modelId": "rock-1-a",
       "x": 20.219,
       "yaw": 300,
       "z": 37.456
     },
     {
-      "id": "gen-bush-4-a-17",
+      "id": "gen-bush-4-a-16",
       "modelId": "bush-4-a",
       "x": 2.359,
       "yaw": 161,
       "z": 28.843
-    },
-    {
-      "id": "gen-bush-2-d-23",
-      "modelId": "bush-2-d",
-      "x": 38.316,
-      "yaw": 270,
-      "z": 30.382
-    },
-    {
-      "id": "gen-rock-1-a-6",
-      "modelId": "rock-1-a",
-      "x": 20.15,
-      "yaw": 22,
-      "z": 1.94
-    },
-    {
-      "id": "gen-bush-2-d-24",
-      "modelId": "bush-2-d",
-      "x": 5.879,
-      "yaw": 251,
-      "z": 14.274
-    },
-    {
-      "id": "gen-rock-3-a-6",
-      "modelId": "rock-3-a",
-      "x": 23.107,
-      "yaw": 346,
-      "z": 39.531
     }
   ],
   "size": {

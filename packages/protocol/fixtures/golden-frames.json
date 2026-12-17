@@ -133,11 +133,25 @@
     },
     "tag": "blow"
   },
+  "bossMoment": {
+    "payload": {
+      "bossId": "monster:3",
+      "moment": "call"
+    },
+    "tag": "bossMoment"
+  },
   "bountiesRanOut": {
     "payload": {
       "count": 2
     },
     "tag": "bountiesRanOut"
+  },
+  "budOutcome": {
+    "payload": {
+      "id": "telegraph-5",
+      "outcome": "opened"
+    },
+    "tag": "budOutcome"
   },
   "buy": {
     "payload": {
@@ -711,7 +725,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 34
+      "protocolVersion": 35
     },
     "tag": "hello"
   },
@@ -1024,6 +1038,14 @@
     "payload": {
       "crumbled": true,
       "entityId": "monster:8",
+      "leftGame": false
+    },
+    "tag": "leave"
+  },
+  "leave-fed": {
+    "payload": {
+      "entityId": "monster:9",
+      "fedId": "monster:3",
       "leftGame": false
     },
     "tag": "leave"
@@ -2025,6 +2047,7 @@
       "id": "telegraph-4",
       "kind": "wail",
       "seconds": 1.25,
+      "totalSeconds": 2.5,
       "x": 9,
       "z": 4.5
     },

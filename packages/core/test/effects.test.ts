@@ -25,6 +25,14 @@ describe('effects', () => {
       veiled: { seconds: 5, unseen: true },
       stony: { damageTaken: 0.6 },
       shielded: { absorb: 15 },
+      spent: { seconds: 5, damageTaken: 1.5 },
+      hungry: { seconds: 2.2 },
+      'gorged-1': { damageDealt: 1.15 },
+      'gorged-2': { damageDealt: 1.3 },
+      'gorged-3': { damageDealt: 1.45 },
+      'gorged-4': { damageDealt: 1.6 },
+      overgrown: { damageDealt: 1.3 },
+      'royal-jelly': { seconds: 8, damageDealt: 1.25, healthPerSecond: 2 },
     });
   });
 

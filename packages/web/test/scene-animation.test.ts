@@ -84,6 +84,11 @@ describe('clip preference chains', () => {
     expect(resolveClipName('running', clips)).toBe('Fast_Flying');
   });
 
+  it('flies the Nurse Bee on its one flight at either gait, as the registry expects of it', () => {
+    const clips = modelForCharacter(bundledModelRegistry(), 'nurse-bee')?.expectedClips ?? [];
+    expect([resolveClipName('walking', clips), resolveClipName('running', clips)]).toEqual(['Fly', 'Fly']);
+  });
+
   /** By name, since the stance falls back to `Idle` on a model without it. */
   it("finds the combat stance's clip on every people's body, as the registry expects of it", () => {
     const registry = bundledModelRegistry();

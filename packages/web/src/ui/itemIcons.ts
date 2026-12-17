@@ -89,44 +89,44 @@ export const WARDROBE_ICONS: Record<WardrobeBaseId, Record<Tier, string>> = {
 /** A set piece's icon, its line's design, by base and role at each tier its designs exist at (`SET_TIERS`). */
 export const WARDROBE_LINE_ICONS: Record<WardrobeBaseId, Record<Role, Record<SetTier, string>>> = {
   cap: {
-    fighter: { 3: '/assets/UI/Items/cap-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/cap-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/cap-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/cap-fighter-t1.png', 3: '/assets/UI/Items/cap-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/cap-healer-t1.png', 3: '/assets/UI/Items/cap-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/cap-mystic-t1.png', 3: '/assets/UI/Items/cap-mystic-t3.png' },
   },
   shoulders: {
-    fighter: { 3: '/assets/UI/Items/shoulders-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/shoulders-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/shoulders-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/shoulders-fighter-t1.png', 3: '/assets/UI/Items/shoulders-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/shoulders-healer-t1.png', 3: '/assets/UI/Items/shoulders-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/shoulders-mystic-t1.png', 3: '/assets/UI/Items/shoulders-mystic-t3.png' },
   },
   tunic: {
-    fighter: { 3: '/assets/UI/Items/tunic-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/tunic-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/tunic-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/tunic-fighter-t1.png', 3: '/assets/UI/Items/tunic-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/tunic-healer-t1.png', 3: '/assets/UI/Items/tunic-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/tunic-mystic-t1.png', 3: '/assets/UI/Items/tunic-mystic-t3.png' },
   },
   gloves: {
-    fighter: { 3: '/assets/UI/Items/gloves-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/gloves-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/gloves-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/gloves-fighter-t1.png', 3: '/assets/UI/Items/gloves-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/gloves-healer-t1.png', 3: '/assets/UI/Items/gloves-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/gloves-mystic-t1.png', 3: '/assets/UI/Items/gloves-mystic-t3.png' },
   },
   trousers: {
-    fighter: { 3: '/assets/UI/Items/trousers-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/trousers-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/trousers-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/trousers-fighter-t1.png', 3: '/assets/UI/Items/trousers-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/trousers-healer-t1.png', 3: '/assets/UI/Items/trousers-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/trousers-mystic-t1.png', 3: '/assets/UI/Items/trousers-mystic-t3.png' },
   },
   boots: {
-    fighter: { 3: '/assets/UI/Items/boots-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/boots-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/boots-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/boots-fighter-t1.png', 3: '/assets/UI/Items/boots-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/boots-healer-t1.png', 3: '/assets/UI/Items/boots-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/boots-mystic-t1.png', 3: '/assets/UI/Items/boots-mystic-t3.png' },
   },
   amulet: {
-    fighter: { 3: '/assets/UI/Items/amulet-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/amulet-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/amulet-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/amulet-fighter-t1.png', 3: '/assets/UI/Items/amulet-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/amulet-healer-t1.png', 3: '/assets/UI/Items/amulet-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/amulet-mystic-t1.png', 3: '/assets/UI/Items/amulet-mystic-t3.png' },
   },
   bracelet: {
-    fighter: { 3: '/assets/UI/Items/bracelet-fighter-t3.png' },
-    healer: { 3: '/assets/UI/Items/bracelet-healer-t3.png' },
-    mystic: { 3: '/assets/UI/Items/bracelet-mystic-t3.png' },
+    fighter: { 1: '/assets/UI/Items/bracelet-fighter-t1.png', 3: '/assets/UI/Items/bracelet-fighter-t3.png' },
+    healer: { 1: '/assets/UI/Items/bracelet-healer-t1.png', 3: '/assets/UI/Items/bracelet-healer-t3.png' },
+    mystic: { 1: '/assets/UI/Items/bracelet-mystic-t1.png', 3: '/assets/UI/Items/bracelet-mystic-t3.png' },
   },
 };
 

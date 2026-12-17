@@ -70,9 +70,9 @@ const SET_SIZE = 6;
 
 /** The catalog key of the title of each role's set at each tier, its one placeholder the pieces worn. */
 export const SET_TITLE_KEYS: Record<Role, Record<SetTier, string>> = {
-  fighter: { 3: "Fighters' Set (%1$@/6)" },
-  healer: { 3: "Healers' Set (%1$@/6)" },
-  mystic: { 3: "Mystics' Set (%1$@/6)" },
+  fighter: { 1: 'The Dawn Watch (%1$@/6)', 3: 'The Crypt Warden (%1$@/6)' },
+  healer: { 1: 'The First Garden (%1$@/6)', 3: 'The Votive Flame (%1$@/6)' },
+  mystic: { 1: 'The Green Oracle (%1$@/6)', 3: 'The Marsh Witch (%1$@/6)' },
 };
 
 /** How many worn pieces are of the line's set at the tier, up to one in each armor and jewelry slot. */

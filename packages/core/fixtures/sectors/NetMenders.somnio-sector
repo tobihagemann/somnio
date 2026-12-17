@@ -1,0 +1,249 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-netmenders",
+        "sector": "TrollVillage"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "stone-arena"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "stone-room-wall-low",
+      "x": 0.64,
+      "z": 5.336
+    },
+    {
+      "id": "p1",
+      "modelId": "stone-room-wall-low",
+      "x": 1.92,
+      "z": 5.336
+    },
+    {
+      "id": "p2",
+      "modelId": "stone-room-wall-low",
+      "x": 3.2,
+      "z": 5.336
+    },
+    {
+      "id": "p3",
+      "modelId": "stone-room-wall-low",
+      "x": 4.48,
+      "z": 5.336
+    },
+    {
+      "id": "p4",
+      "modelId": "stone-room-wall-low",
+      "x": 5.76,
+      "z": 5.336
+    },
+    {
+      "id": "p5",
+      "modelId": "stone-room-wall-low",
+      "x": 6.616,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p6",
+      "modelId": "stone-room-wall-low",
+      "x": 6.616,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p7",
+      "modelId": "stone-room-wall",
+      "x": 0.64,
+      "z": -0.216
+    },
+    {
+      "id": "p8",
+      "modelId": "stone-room-wall",
+      "x": 1.92,
+      "z": -0.216
+    },
+    {
+      "id": "p9",
+      "modelId": "stone-room-window-wall",
+      "x": 3.2,
+      "z": -0.216
+    },
+    {
+      "id": "p10",
+      "modelId": "stone-room-window-wall",
+      "x": 4.48,
+      "z": -0.216
+    },
+    {
+      "id": "p11",
+      "modelId": "stone-room-wall",
+      "x": 5.76,
+      "z": -0.216
+    },
+    {
+      "id": "p12",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p13",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p14",
+      "modelId": "stone-room-window-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p15",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p16",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": -0.324
+    },
+    {
+      "id": "p17",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": 5.444
+    },
+    {
+      "id": "p18",
+      "modelId": "stone-room-pillar",
+      "x": 6.724,
+      "z": -0.324
+    },
+    {
+      "id": "p19",
+      "modelId": "stone-room-pillar-low",
+      "x": 6.724,
+      "z": 5.444
+    },
+    {
+      "id": "p20",
+      "modelId": "stone-room-pillar-low",
+      "x": 6.724,
+      "z": 1.28
+    },
+    {
+      "id": "p21",
+      "modelId": "stone-room-pillar-low",
+      "x": 6.724,
+      "z": 3.84
+    },
+    {
+      "id": "exit",
+      "modelId": "stone-room-threshold",
+      "x": 6.616,
+      "yaw": 90,
+      "z": 2.56
+    },
+    {
+      "id": "p23",
+      "modelId": "rush-loom",
+      "x": 1.46,
+      "z": 0.49
+    },
+    {
+      "id": "p24",
+      "modelId": "stool",
+      "x": 1.46,
+      "yaw": 180,
+      "z": 1.125
+    },
+    {
+      "id": "p25",
+      "modelId": "standing-torch",
+      "x": 0.32,
+      "z": 0.68
+    },
+    {
+      "id": "p26",
+      "modelId": "fish-barrel",
+      "x": 0.38,
+      "yaw": 90,
+      "z": 1.32
+    },
+    {
+      "id": "p27",
+      "modelId": "fish-barrel",
+      "x": 0.38,
+      "yaw": 90,
+      "z": 1.96
+    },
+    {
+      "id": "p28",
+      "modelId": "round-table",
+      "x": 1.98,
+      "z": 3.86
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p29",
+      "modelId": "lantern",
+      "x": 1.88,
+      "z": 3.86
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p30",
+      "modelId": "mug",
+      "x": 2.2,
+      "z": 3.94
+    },
+    {
+      "id": "p31",
+      "modelId": "stool",
+      "x": 1.3,
+      "yaw": 90,
+      "z": 3.86
+    },
+    {
+      "id": "p32",
+      "modelId": "stool",
+      "x": 2.66,
+      "yaw": 270,
+      "z": 3.86
+    },
+    {
+      "id": "p33",
+      "modelId": "bed",
+      "x": 5.65,
+      "yaw": 180,
+      "z": 0.85
+    },
+    {
+      "id": "p34",
+      "modelId": "chest",
+      "x": 4.515,
+      "z": 0.42
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 6.4
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-hornwatch",
+        "sector": "TrollVillage"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "stone-arena"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "stone-room-wall-low",
+      "x": 0.64,
+      "z": 5.336
+    },
+    {
+      "id": "p1",
+      "modelId": "stone-room-wall-low",
+      "x": 1.92,
+      "z": 5.336
+    },
+    {
+      "id": "p2",
+      "modelId": "stone-room-wall-low",
+      "x": 3.2,
+      "z": 5.336
+    },
+    {
+      "id": "p3",
+      "modelId": "stone-room-wall-low",
+      "x": 4.48,
+      "z": 5.336
+    },
+    {
+      "id": "p4",
+      "modelId": "stone-room-wall-low",
+      "x": 5.336,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p5",
+      "modelId": "stone-room-wall-low",
+      "x": 5.336,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p6",
+      "modelId": "stone-room-wall-low",
+      "x": 5.336,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p7",
+      "modelId": "stone-room-wall-low",
+      "x": 5.336,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p8",
+      "modelId": "stone-room-wall",
+      "x": 0.64,
+      "z": -0.216
+    },
+    {
+      "id": "p9",
+      "modelId": "stone-room-window-wall",
+      "x": 1.92,
+      "z": -0.216
+    },
+    {
+      "id": "p10",
+      "modelId": "stone-room-window-wall",
+      "x": 3.2,
+      "z": -0.216
+    },
+    {
+      "id": "p11",
+      "modelId": "stone-room-wall",
+      "x": 4.48,
+      "z": -0.216
+    },
+    {
+      "id": "p12",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p13",
+      "modelId": "stone-room-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "p14",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": -0.324
+    },
+    {
+      "id": "p15",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": 5.444
+    },
+    {
+      "id": "p16",
+      "modelId": "stone-room-pillar",
+      "x": 5.444,
+      "z": -0.324
+    },
+    {
+      "id": "p17",
+      "modelId": "stone-room-pillar-low",
+      "x": 5.444,
+      "z": 5.444
+    },
+    {
+      "id": "p18",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": 3.84
+    },
+    {
+      "id": "p19",
+      "modelId": "stone-room-pillar",
+      "x": -0.324,
+      "z": 1.28
+    },
+    {
+      "id": "exit",
+      "modelId": "stone-room-threshold",
+      "x": -0.216,
+      "yaw": 270,
+      "z": 2.56
+    },
+    {
+      "id": "p21",
+      "modelId": "desk",
+      "x": 1.92,
+      "z": 0.535
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p22",
+      "modelId": "open-book",
+      "x": 1.815,
+      "z": 0.625
+    },
+    {
+      "elevation": 0.43206,
+      "id": "p23",
+      "modelId": "candle",
+      "x": 2.185,
+      "z": 0.42
+    },
+    {
+      "id": "p24",
+      "modelId": "stool",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 1.23
+    },
+    {
+      "elevation": 0.34,
+      "id": "p25",
+      "modelId": "pattern-banner",
+      "x": 0.068,
+      "yaw": 90,
+      "z": 4.42
+    },
+    {
+      "id": "p26",
+      "modelId": "bed",
+      "x": 4.37,
+      "yaw": 180,
+      "z": 4.19
+    },
+    {
+      "id": "p27",
+      "modelId": "chest",
+      "x": 4.7,
+      "yaw": 270,
+      "z": 2.21
+    },
+    {
+      "id": "p28",
+      "modelId": "standing-torch",
+      "x": 4.8,
+      "z": 3.16
+    },
+    {
+      "id": "p29",
+      "modelId": "bark-stack-a",
+      "x": 1.73,
+      "z": 4.42
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 5.12
+  }
+}

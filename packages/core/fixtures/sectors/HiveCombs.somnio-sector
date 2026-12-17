@@ -1,0 +1,1352 @@
+{
+  "brightness": 60,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "royal",
+      "placement": "royal",
+      "target": {
+        "door": "exit",
+        "sector": "QueensCell"
+      }
+    },
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "mound",
+        "sector": "Hive"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "honeycomb-wax"
+  },
+  "kind": "interior",
+  "monsterSpawns": [
+    {
+      "depth": 3.9,
+      "id": "drones-northwest",
+      "kind": "comb-drone",
+      "maxAlive": 3,
+      "width": 2.75,
+      "x": 4.95,
+      "z": 0.6
+    },
+    {
+      "depth": 3.9,
+      "id": "drones-northeast",
+      "kind": "comb-drone",
+      "maxAlive": 3,
+      "width": 2.75,
+      "x": 7.7,
+      "z": 0.6
+    },
+    {
+      "depth": 3.9,
+      "id": "drones-southwest",
+      "kind": "comb-drone",
+      "maxAlive": 3,
+      "width": 2.75,
+      "x": 4.95,
+      "z": 5.74
+    },
+    {
+      "depth": 3.9,
+      "id": "drones-southeast",
+      "kind": "comb-drone",
+      "maxAlive": 3,
+      "width": 2.75,
+      "x": 7.7,
+      "z": 5.74
+    }
+  ],
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "wax-wall",
+      "x": 0.64,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.307,
+      "id": "p1",
+      "modelId": "wax-eave-b",
+      "x": 0.64,
+      "z": -0.18565
+    },
+    {
+      "elevation": 0.16,
+      "id": "p2",
+      "modelId": "brood-niche-a",
+      "x": 0.64,
+      "z": 0.068
+    },
+    {
+      "id": "p3",
+      "modelId": "wax-wall-low",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p4",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "z": 0.64
+    },
+    {
+      "id": "p5",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 1.92
+    },
+    {
+      "id": "p6",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "z": 3.2
+    },
+    {
+      "id": "p7",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 4.48
+    },
+    {
+      "id": "p8",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "z": 5.76
+    },
+    {
+      "id": "p9",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 7.04
+    },
+    {
+      "id": "p10",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "z": 8.32
+    },
+    {
+      "id": "p11",
+      "modelId": "comb-floor-b",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 9.6
+    },
+    {
+      "id": "p12",
+      "modelId": "wax-wall",
+      "x": 1.92,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p13",
+      "modelId": "wax-eave-a",
+      "x": 1.92,
+      "z": -0.216
+    },
+    {
+      "elevation": 0.16,
+      "id": "p14",
+      "modelId": "brood-niche-b",
+      "x": 1.92,
+      "z": 0.068
+    },
+    {
+      "id": "p15",
+      "modelId": "wax-wall-low",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p16",
+      "modelId": "comb-floor-b",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 0.64
+    },
+    {
+      "id": "p17",
+      "modelId": "comb-floor-a",
+      "x": 1.92,
+      "z": 1.92
+    },
+    {
+      "id": "p18",
+      "modelId": "comb-floor-a",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 3.2
+    },
+    {
+      "id": "p19",
+      "modelId": "comb-floor-a",
+      "x": 1.92,
+      "z": 4.48
+    },
+    {
+      "id": "p20",
+      "modelId": "comb-floor-a",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 5.76
+    },
+    {
+      "id": "p21",
+      "modelId": "comb-floor-a",
+      "x": 1.92,
+      "z": 7.04
+    },
+    {
+      "id": "p22",
+      "modelId": "comb-floor-a",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 8.32
+    },
+    {
+      "id": "p23",
+      "modelId": "comb-floor-b",
+      "x": 1.92,
+      "z": 9.6
+    },
+    {
+      "id": "p24",
+      "modelId": "wax-wall",
+      "x": 3.2,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p25",
+      "modelId": "wax-eave-a",
+      "x": 3.2,
+      "z": -0.216
+    },
+    {
+      "id": "p26",
+      "modelId": "wax-wall-low",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p27",
+      "modelId": "comb-floor-b",
+      "x": 3.2,
+      "z": 0.64
+    },
+    {
+      "id": "p28",
+      "modelId": "comb-floor-a",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 1.92
+    },
+    {
+      "id": "p29",
+      "modelId": "comb-floor-a",
+      "x": 3.2,
+      "z": 3.2
+    },
+    {
+      "id": "p30",
+      "modelId": "comb-floor-a",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 4.48
+    },
+    {
+      "id": "p31",
+      "modelId": "comb-floor-a",
+      "x": 3.2,
+      "z": 5.76
+    },
+    {
+      "id": "p32",
+      "modelId": "comb-floor-a",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 7.04
+    },
+    {
+      "id": "p33",
+      "modelId": "comb-floor-a",
+      "x": 3.2,
+      "z": 8.32
+    },
+    {
+      "id": "p34",
+      "modelId": "comb-floor-b",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 9.6
+    },
+    {
+      "id": "p35",
+      "modelId": "wax-wall",
+      "x": 4.48,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.307,
+      "id": "p36",
+      "modelId": "wax-eave-b",
+      "x": 4.48,
+      "z": -0.18565
+    },
+    {
+      "elevation": 0.16,
+      "id": "p37",
+      "modelId": "brood-niche-b",
+      "x": 4.48,
+      "z": 0.068
+    },
+    {
+      "id": "p38",
+      "modelId": "wax-wall-low",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p39",
+      "modelId": "comb-floor-b",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 0.64
+    },
+    {
+      "id": "p40",
+      "modelId": "comb-floor-a",
+      "x": 4.48,
+      "z": 1.92
+    },
+    {
+      "id": "p41",
+      "modelId": "comb-floor-a",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 3.2
+    },
+    {
+      "id": "p42",
+      "modelId": "comb-floor-a",
+      "x": 4.48,
+      "z": 4.48
+    },
+    {
+      "id": "p43",
+      "modelId": "comb-floor-a",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 5.76
+    },
+    {
+      "id": "p44",
+      "modelId": "comb-floor-a",
+      "x": 4.48,
+      "z": 7.04
+    },
+    {
+      "id": "p45",
+      "modelId": "comb-floor-a",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 8.32
+    },
+    {
+      "id": "p46",
+      "modelId": "comb-floor-b",
+      "x": 4.48,
+      "z": 9.6
+    },
+    {
+      "id": "p47",
+      "modelId": "wax-wall",
+      "x": 5.76,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p48",
+      "modelId": "wax-eave-a",
+      "x": 5.76,
+      "z": -0.216
+    },
+    {
+      "id": "p49",
+      "modelId": "wax-wall-low",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p50",
+      "modelId": "comb-floor-b",
+      "x": 5.76,
+      "z": 0.64
+    },
+    {
+      "id": "p51",
+      "modelId": "comb-floor-a",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 1.92
+    },
+    {
+      "id": "p52",
+      "modelId": "comb-floor-a",
+      "x": 5.76,
+      "z": 3.2
+    },
+    {
+      "id": "p53",
+      "modelId": "comb-floor-a",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 4.48
+    },
+    {
+      "id": "p54",
+      "modelId": "comb-floor-a",
+      "x": 5.76,
+      "z": 5.76
+    },
+    {
+      "id": "p55",
+      "modelId": "comb-floor-a",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 7.04
+    },
+    {
+      "id": "p56",
+      "modelId": "comb-floor-a",
+      "x": 5.76,
+      "z": 8.32
+    },
+    {
+      "id": "p57",
+      "modelId": "comb-floor-b",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 9.6
+    },
+    {
+      "id": "p58",
+      "modelId": "wax-wall",
+      "x": 7.04,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p59",
+      "modelId": "wax-eave-a",
+      "x": 7.04,
+      "z": -0.216
+    },
+    {
+      "elevation": 0.16,
+      "id": "p60",
+      "modelId": "brood-niche-b",
+      "x": 7.04,
+      "z": 0.068
+    },
+    {
+      "id": "p61",
+      "modelId": "wax-wall-low",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p62",
+      "modelId": "comb-floor-b",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 0.64
+    },
+    {
+      "id": "p63",
+      "modelId": "comb-floor-a",
+      "x": 7.04,
+      "z": 1.92
+    },
+    {
+      "id": "p64",
+      "modelId": "comb-floor-a",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 3.2
+    },
+    {
+      "id": "p65",
+      "modelId": "comb-floor-a",
+      "x": 7.04,
+      "z": 4.48
+    },
+    {
+      "id": "p66",
+      "modelId": "comb-floor-a",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 5.76
+    },
+    {
+      "id": "p67",
+      "modelId": "comb-floor-a",
+      "x": 7.04,
+      "z": 7.04
+    },
+    {
+      "id": "p68",
+      "modelId": "comb-floor-a",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 8.32
+    },
+    {
+      "id": "p69",
+      "modelId": "comb-floor-b",
+      "x": 7.04,
+      "z": 9.6
+    },
+    {
+      "id": "p70",
+      "modelId": "wax-wall",
+      "x": 8.32,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.307,
+      "id": "p71",
+      "modelId": "wax-eave-b",
+      "x": 8.32,
+      "z": -0.18565
+    },
+    {
+      "elevation": 0.16,
+      "id": "p72",
+      "modelId": "brood-niche-a",
+      "x": 8.32,
+      "z": 0.068
+    },
+    {
+      "id": "p73",
+      "modelId": "wax-wall-low",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p74",
+      "modelId": "comb-floor-b",
+      "x": 8.32,
+      "z": 0.64
+    },
+    {
+      "id": "p75",
+      "modelId": "comb-floor-a",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 1.92
+    },
+    {
+      "id": "p76",
+      "modelId": "comb-floor-a",
+      "x": 8.32,
+      "z": 3.2
+    },
+    {
+      "id": "p77",
+      "modelId": "comb-floor-a",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 4.48
+    },
+    {
+      "id": "p78",
+      "modelId": "comb-floor-a",
+      "x": 8.32,
+      "z": 5.76
+    },
+    {
+      "id": "p79",
+      "modelId": "comb-floor-a",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 7.04
+    },
+    {
+      "id": "p80",
+      "modelId": "comb-floor-a",
+      "x": 8.32,
+      "z": 8.32
+    },
+    {
+      "id": "p81",
+      "modelId": "comb-floor-b",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 9.6
+    },
+    {
+      "id": "p82",
+      "modelId": "wax-wall",
+      "x": 9.6,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p83",
+      "modelId": "wax-eave-a",
+      "x": 9.6,
+      "z": -0.216
+    },
+    {
+      "id": "p84",
+      "modelId": "wax-wall-low",
+      "x": 9.6,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p85",
+      "modelId": "comb-floor-b",
+      "x": 9.6,
+      "yaw": 180,
+      "z": 0.64
+    },
+    {
+      "id": "p86",
+      "modelId": "comb-floor-a",
+      "x": 9.6,
+      "z": 1.92
+    },
+    {
+      "id": "p87",
+      "modelId": "comb-floor-a",
+      "x": 9.6,
+      "yaw": 180,
+      "z": 3.2
+    },
+    {
+      "id": "p88",
+      "modelId": "comb-floor-a",
+      "x": 9.6,
+      "z": 4.48
+    },
+    {
+      "id": "p89",
+      "modelId": "comb-floor-a",
+      "x": 9.6,
+      "yaw": 180,
+      "z": 5.76
+    },
+    {
+      "id": "p90",
+      "modelId": "comb-floor-a",
+      "x": 9.6,
+      "z": 7.04
+    },
+    {
+      "id": "p91",
+      "modelId": "comb-floor-a",
+      "x": 9.6,
+      "yaw": 180,
+      "z": 8.32
+    },
+    {
+      "id": "p92",
+      "modelId": "comb-floor-b",
+      "x": 9.6,
+      "z": 9.6
+    },
+    {
+      "id": "p93",
+      "modelId": "wax-wall",
+      "x": 10.88,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p94",
+      "modelId": "wax-eave-a",
+      "x": 10.88,
+      "z": -0.216
+    },
+    {
+      "elevation": 0.16,
+      "id": "p95",
+      "modelId": "brood-niche-a",
+      "x": 10.88,
+      "z": 0.068
+    },
+    {
+      "id": "p96",
+      "modelId": "wax-wall-low",
+      "x": 10.88,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p97",
+      "modelId": "comb-floor-b",
+      "x": 10.88,
+      "z": 0.64
+    },
+    {
+      "id": "p98",
+      "modelId": "comb-floor-a",
+      "x": 10.88,
+      "yaw": 180,
+      "z": 1.92
+    },
+    {
+      "id": "p99",
+      "modelId": "comb-floor-a",
+      "x": 10.88,
+      "z": 3.2
+    },
+    {
+      "id": "p100",
+      "modelId": "comb-floor-a",
+      "x": 10.88,
+      "yaw": 180,
+      "z": 4.48
+    },
+    {
+      "id": "p101",
+      "modelId": "comb-floor-a",
+      "x": 10.88,
+      "z": 5.76
+    },
+    {
+      "id": "p102",
+      "modelId": "comb-floor-a",
+      "x": 10.88,
+      "yaw": 180,
+      "z": 7.04
+    },
+    {
+      "id": "p103",
+      "modelId": "comb-floor-a",
+      "x": 10.88,
+      "z": 8.32
+    },
+    {
+      "id": "p104",
+      "modelId": "comb-floor-b",
+      "x": 10.88,
+      "yaw": 180,
+      "z": 9.6
+    },
+    {
+      "id": "p105",
+      "modelId": "wax-wall",
+      "x": 12.16,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.307,
+      "id": "p106",
+      "modelId": "wax-eave-b",
+      "x": 12.16,
+      "z": -0.18565
+    },
+    {
+      "id": "p107",
+      "modelId": "wax-wall-low",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p108",
+      "modelId": "comb-floor-b",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 0.64
+    },
+    {
+      "id": "p109",
+      "modelId": "comb-floor-a",
+      "x": 12.16,
+      "z": 1.92
+    },
+    {
+      "id": "p110",
+      "modelId": "comb-floor-a",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 3.2
+    },
+    {
+      "id": "p111",
+      "modelId": "comb-floor-a",
+      "x": 12.16,
+      "z": 4.48
+    },
+    {
+      "id": "p112",
+      "modelId": "comb-floor-a",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 5.76
+    },
+    {
+      "id": "p113",
+      "modelId": "comb-floor-a",
+      "x": 12.16,
+      "z": 7.04
+    },
+    {
+      "id": "p114",
+      "modelId": "comb-floor-a",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 8.32
+    },
+    {
+      "id": "p115",
+      "modelId": "comb-floor-b",
+      "x": 12.16,
+      "z": 9.6
+    },
+    {
+      "id": "p116",
+      "modelId": "wax-wall",
+      "x": 13.44,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p117",
+      "modelId": "wax-eave-a",
+      "x": 13.44,
+      "z": -0.216
+    },
+    {
+      "elevation": 0.16,
+      "id": "p118",
+      "modelId": "brood-niche-a",
+      "x": 13.44,
+      "z": 0.068
+    },
+    {
+      "id": "p119",
+      "modelId": "wax-wall-low",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p120",
+      "modelId": "comb-floor-b",
+      "x": 13.44,
+      "z": 0.64
+    },
+    {
+      "id": "p121",
+      "modelId": "comb-floor-a",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 1.92
+    },
+    {
+      "id": "p122",
+      "modelId": "comb-floor-a",
+      "x": 13.44,
+      "z": 3.2
+    },
+    {
+      "id": "p123",
+      "modelId": "comb-floor-a",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 4.48
+    },
+    {
+      "id": "p124",
+      "modelId": "comb-floor-a",
+      "x": 13.44,
+      "z": 5.76
+    },
+    {
+      "id": "p125",
+      "modelId": "comb-floor-a",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 7.04
+    },
+    {
+      "id": "p126",
+      "modelId": "comb-floor-a",
+      "x": 13.44,
+      "z": 8.32
+    },
+    {
+      "id": "p127",
+      "modelId": "comb-floor-b",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 9.6
+    },
+    {
+      "id": "p128",
+      "modelId": "wax-wall",
+      "x": 14.72,
+      "z": -0.216
+    },
+    {
+      "elevation": 1.48,
+      "id": "p129",
+      "modelId": "wax-eave-a",
+      "x": 14.72,
+      "z": -0.216
+    },
+    {
+      "elevation": 0.16,
+      "id": "p130",
+      "modelId": "brood-niche-b",
+      "x": 14.72,
+      "z": 0.068
+    },
+    {
+      "id": "p131",
+      "modelId": "wax-wall-low",
+      "x": 14.72,
+      "yaw": 180,
+      "z": 10.456
+    },
+    {
+      "id": "p132",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "yaw": 180,
+      "z": 0.64
+    },
+    {
+      "id": "p133",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "z": 1.92
+    },
+    {
+      "id": "p134",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "yaw": 180,
+      "z": 3.2
+    },
+    {
+      "id": "p135",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "z": 4.48
+    },
+    {
+      "id": "p136",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "yaw": 180,
+      "z": 5.76
+    },
+    {
+      "id": "p137",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "z": 7.04
+    },
+    {
+      "id": "p138",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "yaw": 180,
+      "z": 8.32
+    },
+    {
+      "id": "p139",
+      "modelId": "comb-floor-b",
+      "x": 14.72,
+      "z": 9.6
+    },
+    {
+      "id": "p140",
+      "modelId": "wax-wall-low",
+      "x": 15.576,
+      "yaw": 270,
+      "z": 0.64
+    },
+    {
+      "id": "p141",
+      "modelId": "wax-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "elevation": 1.48,
+      "id": "p142",
+      "modelId": "wax-eave-a",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "p143",
+      "modelId": "wax-wall-low",
+      "x": 15.576,
+      "yaw": 270,
+      "z": 1.92
+    },
+    {
+      "id": "p144",
+      "modelId": "wax-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "elevation": 1.307,
+      "id": "p145",
+      "modelId": "wax-eave-b",
+      "x": -0.18565,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "elevation": 0.16,
+      "id": "p146",
+      "modelId": "brood-niche-b",
+      "x": 0.068,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "p147",
+      "modelId": "wax-wall-low",
+      "x": 15.576,
+      "yaw": 270,
+      "z": 3.2
+    },
+    {
+      "id": "p148",
+      "modelId": "wax-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "elevation": 1.48,
+      "id": "p149",
+      "modelId": "wax-eave-a",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "p150",
+      "modelId": "wax-wall-low",
+      "x": 15.576,
+      "yaw": 270,
+      "z": 7.04
+    },
+    {
+      "id": "p151",
+      "modelId": "wax-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "elevation": 1.48,
+      "id": "p152",
+      "modelId": "wax-eave-a",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "p153",
+      "modelId": "wax-wall-low",
+      "x": 15.576,
+      "yaw": 270,
+      "z": 8.32
+    },
+    {
+      "id": "p154",
+      "modelId": "wax-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 8.32
+    },
+    {
+      "elevation": 1.48,
+      "id": "p155",
+      "modelId": "wax-eave-a",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 8.32
+    },
+    {
+      "elevation": 0.16,
+      "id": "p156",
+      "modelId": "brood-niche-a",
+      "x": 0.068,
+      "yaw": 90,
+      "z": 8.32
+    },
+    {
+      "id": "p157",
+      "modelId": "wax-wall-low",
+      "x": 15.576,
+      "yaw": 270,
+      "z": 9.6
+    },
+    {
+      "id": "p158",
+      "modelId": "wax-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 9.6
+    },
+    {
+      "elevation": 1.307,
+      "id": "p159",
+      "modelId": "wax-eave-b",
+      "x": -0.18565,
+      "yaw": 90,
+      "z": 9.6
+    },
+    {
+      "id": "p160",
+      "modelId": "wax-pier",
+      "x": -0.324,
+      "z": -0.324
+    },
+    {
+      "id": "p161",
+      "modelId": "wax-pier",
+      "x": -0.324,
+      "z": 10.564
+    },
+    {
+      "id": "p162",
+      "modelId": "wax-pier",
+      "x": -0.324,
+      "z": 3.84
+    },
+    {
+      "id": "p163",
+      "modelId": "wax-pier",
+      "x": -0.324,
+      "z": 6.4
+    },
+    {
+      "id": "p164",
+      "modelId": "wax-pier",
+      "x": 15.684,
+      "z": -0.324
+    },
+    {
+      "id": "p165",
+      "modelId": "wax-pier-low",
+      "x": 15.684,
+      "z": 10.564
+    },
+    {
+      "id": "p166",
+      "modelId": "wax-pier-low",
+      "x": 15.684,
+      "z": 3.84
+    },
+    {
+      "id": "p167",
+      "modelId": "wax-pier-low",
+      "x": 15.684,
+      "z": 6.4
+    },
+    {
+      "id": "exit",
+      "modelId": "comb-threshold-a",
+      "x": 15.576,
+      "yaw": 90,
+      "z": 5.12
+    },
+    {
+      "id": "royal",
+      "modelId": "comb-threshold-b",
+      "x": -0.216,
+      "yaw": 270,
+      "z": 5.12
+    },
+    {
+      "elevation": 0.135,
+      "id": "p170",
+      "modelId": "queens-gate",
+      "x": -0.376,
+      "yaw": 90,
+      "z": 5.12
+    },
+    {
+      "elevation": 0.018,
+      "id": "p171",
+      "modelId": "wax-lamp",
+      "x": 0.5,
+      "z": 0.52
+    },
+    {
+      "elevation": 0.018,
+      "id": "p172",
+      "modelId": "wax-lamp",
+      "x": 14.76,
+      "z": 0.54
+    },
+    {
+      "elevation": 0.018,
+      "id": "p173",
+      "modelId": "wax-lamp",
+      "x": 0.54,
+      "z": 9.63
+    },
+    {
+      "elevation": 0.018,
+      "id": "p174",
+      "modelId": "wax-lamp",
+      "x": 14.84,
+      "z": 9.62
+    },
+    {
+      "elevation": 0.018,
+      "id": "p175",
+      "modelId": "wax-lamp",
+      "x": 14.89,
+      "z": 3.7
+    },
+    {
+      "elevation": 0.018,
+      "id": "p176",
+      "modelId": "wax-lamp",
+      "x": 14.89,
+      "z": 6.54
+    },
+    {
+      "elevation": 0.018,
+      "id": "p177",
+      "modelId": "brood-screen-a",
+      "x": 3.44,
+      "z": 2.24
+    },
+    {
+      "elevation": 0.018,
+      "id": "p178",
+      "modelId": "wax-lamp",
+      "x": 4.92,
+      "z": 2.24
+    },
+    {
+      "elevation": 0.018,
+      "id": "p179",
+      "modelId": "brood-screen-a",
+      "x": 3.44,
+      "yaw": 180,
+      "z": 8
+    },
+    {
+      "elevation": 0.018,
+      "id": "p180",
+      "modelId": "wax-lamp",
+      "x": 4.92,
+      "z": 8
+    },
+    {
+      "elevation": 0.018,
+      "id": "p181",
+      "modelId": "brood-screen-b",
+      "x": 7.53,
+      "z": 2.86
+    },
+    {
+      "elevation": 0.018,
+      "id": "p182",
+      "modelId": "wax-lamp",
+      "x": 6.05,
+      "z": 2.86
+    },
+    {
+      "elevation": 0.018,
+      "id": "p183",
+      "modelId": "brood-screen-b",
+      "x": 7.53,
+      "yaw": 180,
+      "z": 7.38
+    },
+    {
+      "elevation": 0.018,
+      "id": "p184",
+      "modelId": "wax-lamp",
+      "x": 6.05,
+      "z": 7.38
+    },
+    {
+      "elevation": 0.018,
+      "id": "p185",
+      "modelId": "brood-screen-a",
+      "x": 11.67,
+      "z": 2.24
+    },
+    {
+      "elevation": 0.018,
+      "id": "p186",
+      "modelId": "wax-lamp",
+      "x": 13.15,
+      "z": 2.24
+    },
+    {
+      "elevation": 0.018,
+      "id": "p187",
+      "modelId": "brood-screen-a",
+      "x": 11.67,
+      "yaw": 180,
+      "z": 8
+    },
+    {
+      "elevation": 0.018,
+      "id": "p188",
+      "modelId": "wax-lamp",
+      "x": 13.15,
+      "z": 8
+    },
+    {
+      "elevation": 0.018,
+      "id": "p189",
+      "modelId": "wax-lamp",
+      "x": 0.51,
+      "z": 3.65
+    },
+    {
+      "elevation": 0.018,
+      "id": "p190",
+      "modelId": "wax-lamp",
+      "x": 0.51,
+      "z": 6.65
+    }
+  ],
+  "size": {
+    "depth": 10.24,
+    "width": 15.36
+  }
+}

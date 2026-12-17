@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GROUND_GUTTER_TEXELS, groundRaster, sectorRect } from '@somnio/core';
+import { GROUND_GUTTER_TEXELS, OUTDOOR_SPACE_ID, groundRaster, neighborSectors, sectorRect, sectorView } from '@somnio/core';
 import { markPointBounds } from '@somnio/protocol';
 import type { GroundMark, SectorView } from '@somnio/protocol';
-import { rasterizeGround, sampleGroundField } from '@/scene/groundField';
+import { groundFieldMaterials, rasterizeGround, sampleGroundField } from '@/scene/groundField';
 import type { GroundField } from '@/scene/groundField';
-import { GROUND_MATERIAL_IDS, MAX_GROUND_MATERIALS, groundFragmentChunks, groundMaterialChannel } from '@/scene/groundMaterials';
+import {
+  GROUND_MATERIAL_IDS,
+  GROUND_RECIPES,
+  MAX_GROUND_MATERIALS,
+  groundFragmentChunks,
+  groundPalette,
+  isGroundMaterialId,
+  wobbleReachTexels,
+} from '@/scene/groundMaterials';
 import type { GroundMaterialId } from '@/scene/groundMaterials';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -15,11 +23,11 @@ import { interiorSector, outdoorSector } from '../../core/test/support/worldFixt
  * seam between them cannot show.
  */
 
-const channel = (id: GroundMaterialId): number => GROUND_MATERIAL_IDS.indexOf(id);
-const GRASS = channel('grass-meadow');
-const FOREST = channel('forest-floor');
-const DIRT = channel('dirt-path');
-const COBBLE = channel('cobble-town');
+const index = (id: GroundMaterialId): number => GROUND_MATERIAL_IDS.indexOf(id);
+const GRASS = index('grass-meadow');
+const FOREST = index('forest-floor');
+const DIRT = index('dirt-path');
+const COBBLE = index('cobble-town');
 
 function land(
   name: string,
@@ -35,13 +43,14 @@ function field(sector: SectorView, neighbors: SectorView[] = []): GroundField {
   return rasterizeGround({ sector, neighbors });
 }
 
-/** The eight weights of the texel at a global grid index, or `undefined` outside the field. */
-function texel(of: GroundField, column: number, row: number): number[] | undefined {
+/** The bytes of the texel at a global grid index by the material each weighs, those it carries none of left out, or `undefined` outside the field. */
+function texel(of: GroundField, column: number, row: number): Partial<Record<GroundMaterialId, number>> | undefined {
   const i = column - of.raster.column;
   const j = row - of.raster.row;
   if (i < 0 || j < 0 || i >= of.raster.columns || j >= of.raster.rows) return undefined;
-  const index = (j * of.raster.columns + i) * 4;
-  return [...of.weights[0].subarray(index, index + 4), ...of.weights[1].subarray(index, index + 4)];
+  const at = (j * of.raster.columns + i) * 4;
+  const bytes = [...of.weights[0].subarray(at, at + 4), ...of.weights[1].subarray(at, at + 4)];
+  return Object.fromEntries(of.materials.flatMap((material, channel) => (bytes[channel] === 0 ? [] : [[material, bytes[channel]]])));
 }
 
 /** Every texel two fields both rasterize, and whether each pair is equal. */
@@ -108,6 +117,40 @@ describe('a mark', () => {
     const west = land('West', { x: 0, z: 0 }, size, 'grass-meadow', [road]);
     const east = land('East', { x: 20, z: 0 }, size, 'grass-meadow');
     expect(sampleGroundField(field(east, [west]), 20.15, 10)[DIRT]).toBeCloseTo(1, 2);
+  });
+});
+
+/** The shader works the lookup's wobble out only where a texel's borders mark says it could read other weights. */
+describe('the borders', () => {
+  const plaza = field(land('Town', { x: 0, z: 0 }, { width: 12, depth: 12 }, 'grass-meadow', [mark('plaza', 'cobble-town', square(3, 3, 6))]));
+  const { columns, rows, texel: meters, column, row } = plaza.raster;
+  /** Whether two texels, by their place in the raster, hold the same weights in every channel. */
+  const same = (i: number, j: number, otherI: number, otherJ: number): boolean =>
+    plaza.weights.every((bytes) =>
+      [0, 1, 2, 3].every((channel) => bytes[(j * columns + i) * 4 + channel] === bytes[(otherJ * columns + otherI) * 4 + channel]),
+    );
+  const borderAt = (x: number, z: number): number => plaza.borders[Math.floor(z / meters - row) * columns + Math.floor(x / meters - column)]!;
+
+  it('leave unmarked only texels whose weights hold as far as a wobbled lookup reads', () => {
+    const reach = wobbleReachTexels(meters);
+    const misread: string[] = [];
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < columns; i += 1) {
+        if (plaza.borders[j * columns + i] !== 0) continue;
+        for (let dj = -reach; dj <= reach; dj += 1) {
+          for (let di = -reach; di <= reach; di += 1) {
+            if (!same(i, j, Math.min(Math.max(i + di, 0), columns - 1), Math.min(Math.max(j + dj, 0), rows - 1))) misread.push(`${i}, ${j}`);
+          }
+        }
+      }
+    }
+    expect(misread).toEqual([]);
+  });
+
+  it("mark the plaza's edge, and leave its middle and the grass away from it unmarked", () => {
+    expect(borderAt(3, 6)).toBe(255);
+    expect(borderAt(6, 6)).toBe(0);
+    expect(borderAt(0.5, 0.5)).toBe(0);
   });
 });
 
@@ -197,8 +240,55 @@ describe('the border between two outdoor sectors', () => {
     const theirs = field(east, [painted]);
     const gutter = Array.from({ length: Math.round(20 / theirs.raster.texel) - theirs.raster.column }, (_, index) => theirs.raster.column + index);
     const rows = Array.from({ length: Math.round(18 / theirs.raster.texel) }, (_, index) => Math.round(1 / theirs.raster.texel) + index);
-    expect(Math.max(...rows.flatMap((row) => gutter.map((column) => texel(theirs, column, row)![DIRT]!)))).toBeGreaterThan(0);
+    expect(Math.max(...rows.flatMap((row) => gutter.map((column) => texel(theirs, column, row)!['dirt-path'] ?? 0)))).toBeGreaterThan(0);
     expect(sharedTexels(field(painted, [east]), theirs).differing).toBe(0);
+  });
+});
+
+describe("a field's channels", () => {
+  it('carry only the materials that can paint it, in the one order', () => {
+    expect(field(land('Meadow', { x: 0, z: 0 }, { width: 20, depth: 20 }, 'grass-meadow')).materials).toEqual(['grass-meadow']);
+    const banked = land('River', { x: 0, z: 0 }, { width: 20, depth: 20 }, 'petal-meadow', [
+      mark('bank', 'wet-bank', square(2, 2, 6)),
+      mark('water', 'meltwater', square(3, 3, 4)),
+    ]);
+    expect(field(banked).materials).toEqual(['petal-meadow', 'meltwater', 'wet-bank']);
+  });
+
+  /** West carries the petals' meadow in its third channel and East in its second, and their shared texels still weigh it alike. */
+  it('agree with a neighbor carrying the same materials in other channels, material by material', () => {
+    const west = land('West', { x: 0, z: 0 }, { width: 20, depth: 20 }, 'grass-meadow', [
+      mark('wood', 'forest-floor', square(2, 2, 4)),
+      mark('comb', 'honeycomb-wax', square(2, 12, 4)),
+    ]);
+    const east = land('East', { x: 20, z: 0 }, { width: 20, depth: 20 }, 'petal-meadow');
+    const fromWest = field(west, [east]);
+    const fromEast = field(east, [west]);
+    expect(fromWest.materials.indexOf('petal-meadow')).not.toBe(fromEast.materials.indexOf('petal-meadow'));
+    const shared = sharedTexels(fromWest, fromEast);
+    expect(shared.count).toBeGreaterThan(0);
+    expect(shared.differing).toBe(0);
+  });
+
+  it('hold the backgrounds and the first marks past eight materials, and leave the last marks unpainted', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const others = GROUND_MATERIAL_IDS.filter((id) => id !== 'grass-meadow' && id !== 'forest-floor');
+    const crowded = land(
+      'Crowded',
+      { x: 0, z: 0 },
+      { width: 40, depth: 20 },
+      'grass-meadow',
+      others.map((id, at) => mark(id, id, square(1 + at * 3.6, 8, 3))),
+    );
+    const beside = land('Beside', { x: 40, z: 0 }, { width: 20, depth: 20 }, 'forest-floor');
+    expect(groundFieldMaterials({ sector: crowded, neighbors: [beside] })).toHaveLength(GROUND_MATERIAL_IDS.length);
+    const painted = field(crowded, [beside]);
+    expect(painted.materials).toHaveLength(MAX_GROUND_MATERIALS);
+    expect(painted.materials).toEqual(expect.arrayContaining(['grass-meadow', 'forest-floor', ...others.slice(0, MAX_GROUND_MATERIALS - 2)]));
+    const last = others.at(-1)!;
+    expect(sampleGroundField(painted, 2.5 + (others.length - 1) * 3.6, 9.5)[index(last)]).toBe(0);
+    expect(sampleGroundField(painted, 2.5, 9.5)[index(others[0]!)]).toBeCloseTo(1, 2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Crowded'));
   });
 });
 
@@ -245,8 +335,12 @@ describe('layouts', () => {
   });
 
   it('agrees for a coarse raster', () => {
-    const big = { width: 160, depth: 160 };
-    agree([land('A', { x: 0, z: 0 }, big, 'grass-meadow'), land('B', { x: 160, z: 40 }, big, 'forest-floor')]);
+    // Only the strip along the edge they share is compared. So each sector is just long enough to take the coarser
+    // 0.16 m texel, and only deep enough to keep the shared span's two ends apart under the 16 m stagger.
+    const long = { width: 96, depth: 32 };
+    const sectors = [land('A', { x: 0, z: 0 }, long, 'grass-meadow'), land('B', { x: 96, z: 16 }, long, 'forest-floor')];
+    expect(sectors.map((sector) => groundRaster(sector).texel)).toEqual([0.16, 0.16]);
+    agree(sectors);
   });
 
   it('takes the next power-of-two texel past 81.92 m, with a gutter that covers the lookup wobble and a texel', () => {
@@ -264,33 +358,69 @@ describe('an interior', () => {
     const beside = land('Beside', { x: 10, z: 0 }, { width: 20, depth: 20 }, 'grass-meadow');
     const handed = field(room, [beside]);
     expect(sampleGroundField(handed, 9.9, 5)).toEqual(sampleGroundField(field(room), 9.9, 5));
-    expect(sampleGroundField(handed, 9.9, 5)[channel('wood-warm')]).toBe(1);
+    expect(sampleGroundField(handed, 9.9, 5)[index('wood-warm')]).toBe(1);
   });
 });
 
 describe('the committed world', () => {
-  it('pins the floor-material ids, within the channels a field carries', () => {
-    expect(GROUND_MATERIAL_IDS).toEqual(['grass-meadow', 'forest-floor', 'dirt-path', 'cobble-town', 'stone-arena', 'wood-warm', 'leaf-litter']);
-    expect(GROUND_MATERIAL_IDS.length).toBeLessThanOrEqual(MAX_GROUND_MATERIALS);
-    expect(groundMaterialChannel('forest-floor')).toBe(1);
-    expect(groundMaterialChannel('lava')).toBeUndefined();
+  it('pins the floor-material ids', () => {
+    expect(GROUND_MATERIAL_IDS).toEqual([
+      'grass-meadow',
+      'forest-floor',
+      'dirt-path',
+      'cobble-town',
+      'stone-arena',
+      'wood-warm',
+      'leaf-litter',
+      'petal-meadow',
+      'meltwater',
+      'jungle-floor',
+      'honeycomb-wax',
+      'wet-bank',
+    ]);
+    expect(isGroundMaterialId('forest-floor')).toBe(true);
+    expect(isGroundMaterialId('lava')).toBe(false);
   });
 
   it('names only materials the recipes draw', () => {
     const missing = loadSectorFixtures().flatMap((sector) =>
       [sector.ground.backgroundMaterialId, ...sector.ground.marks.map((each) => each.materialId)]
-        .filter((id) => groundMaterialChannel(id) === undefined)
+        .filter((id) => !isGroundMaterialId(id))
         .map((id) => `${sector.name}: ${id}`),
     );
     expect(missing).toEqual([]);
   });
+
+  it('paints every ground with at most the materials one carries', () => {
+    const sectors = loadSectorFixtures();
+    const outdoor = sectors.filter((sector) => sector.kind === 'outdoor');
+    const crowded = sectors.flatMap((sector) => {
+      const neighbors = sector.kind === 'outdoor' ? neighborSectors({ id: OUTDOOR_SPACE_ID, sectors: outdoor }, sector.name) : [];
+      const materials = groundFieldMaterials({ sector: sectorView(sector), neighbors: neighbors.map(sectorView) });
+      return materials.length > MAX_GROUND_MATERIALS ? [`${sector.name}: ${materials.join(', ')}`] : [];
+    });
+    expect(crowded).toEqual([]);
+  });
 });
 
 describe('the ground shader', () => {
-  it('declares every color function its materials are drawn by', () => {
-    const { declarations, color } = groundFragmentChunks();
-    const called = [...color.matchAll(/groundColor \+= \S+ \* (\w+)\(/g)].map((match) => match[1]);
-    expect(called).toHaveLength(GROUND_MATERIAL_IDS.length);
-    expect(called.filter((name) => !new RegExp(`\\bvec3 ${name}\\(`).test(declarations))).toEqual([]);
+  it('draws every material by a color function of its own, which it declares', () => {
+    const drawnBy = GROUND_MATERIAL_IDS.map((id) => {
+      const { declarations, color } = groundFragmentChunks([id]);
+      const name = /groundColor \+= \S+ \* (\w+)\(/.exec(color)?.[1];
+      return name !== undefined && new RegExp(`\\bvec3 ${name}\\(`).test(declarations) ? name : `${id}: undeclared`;
+    });
+    expect(new Set(drawnBy).size).toBe(GROUND_MATERIAL_IDS.length);
+    expect(drawnBy.filter((name) => name.endsWith('undeclared'))).toEqual([]);
+  });
+
+  it("draws each channel by its own material's recipe in that material's palette, and nothing else", () => {
+    const { color } = groundFragmentChunks(['dirt-path', 'meltwater']);
+    const terms = [...color.matchAll(/groundColor \+= (\S+) \* (\w+)\(p, ([^)]*), lo, mid\)/g)].map((match) => [match[1], match[2], match[3]]);
+    expect(terms).toEqual([
+      ['groundWeights0.r', 'groundDirt', 'uGroundPalette[0], uGroundPalette[1], uGroundPalette[2]'],
+      ['groundWeights0.g', 'groundWater', 'uGroundPalette[4], uGroundPalette[5], uGroundPalette[6], uGroundPalette[7]'],
+    ]);
+    expect(groundPalette(['dirt-path', 'meltwater']).slice(4, 8)).toEqual(GROUND_RECIPES.meltwater.palette);
   });
 });

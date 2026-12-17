@@ -169,6 +169,8 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
       showRaising: (...raising) => shown.push(['showRaising', ...raising]),
       showMend: (...mend) => shown.push(['showMend', ...mend]),
       showNotice: (...notice) => shown.push(['showNotice', ...notice]),
+      showBudOutcome: (...outcome) => shown.push(['showBudOutcome', ...outcome]),
+      showBossMoment: (...moment) => shown.push(['showBossMoment', ...moment]),
       showSensed: (...sensed) => shown.push(['showSensed', ...sensed]),
       showQuestMarkers: (markers) => questMarkers.push(markers),
       showLoot: (...loot) => shown.push(['showLoot', ...loot]),
@@ -2688,12 +2690,18 @@ describe('the service panel', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(entityFrame());
-    rig.controller.dispatch({ tag: 'quests', payload: { active: [{ questId: 'newcomer-errand', progress: [1, 1, 1, 1, 1] }], done: [], bounties: [] } });
-    rig.controller.dispatch(entityFrame({ id: LIBUS, kind: 'npc', name: 'Libus', x: 10.3, z: 10.6 }));
-    rig.session.pressEntity(LIBUS);
-    expect(rig.session.servicePanel?.id).toBe(LIBUS);
+    // Verna, her own quests turned in, takes in the word Libus sends east, her last quest for the player.
+    const verna = 'npc:BlossomMeadow/verna';
+    const vernas = ['the-first-green', 'a-word-to-the-orchards', 'hares-on-the-road'];
+    rig.controller.dispatch({
+      tag: 'quests',
+      payload: { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand', ...vernas], bounties: [] },
+    });
+    rig.controller.dispatch(entityFrame({ id: verna, kind: 'npc', name: 'Verna', x: 10.3, z: 10.6 }));
+    rig.session.pressEntity(verna);
+    expect(rig.session.servicePanel?.id).toBe(verna);
 
-    rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: ['newcomer-errand'], bounties: [] } });
+    rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: ['newcomer-errand', ...vernas, 'east-of-the-gate'], bounties: [] } });
     expect(rig.session.servicePanel).toBeUndefined();
   });
 
@@ -2701,7 +2709,7 @@ describe('the service panel', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(entityFrame());
-    rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: ['newcomer-errand'], bounties: [] } });
+    rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: ['newcomer-errand', 'east-of-the-gate'], bounties: [] } });
     rig.controller.dispatch(entityFrame({ id: LIBUS, kind: 'npc', name: 'Libus', x: 10.3, z: 10.6 }));
     rig.session.pressEntity(LIBUS);
     expect(rig.sent).toContainEqual({ tag: 'interact', payload: { carrierId: LIBUS } });
@@ -5117,29 +5125,48 @@ describe('effects', () => {
     return rig;
   }
 
-  it("keeps the player's and the target's, each ending on the session's clock or lasting while its holder does, and drops the target's with it", () => {
+  it("keeps every body's in view, each ending on the session's clock or lasting while its holder does, and drops a body's as it leaves view", () => {
     const rig = holding();
     rig.now = 1000;
     rig.controller.dispatch({ tag: 'effects', payload: { entityId: 'self', effects: [{ effectId: 'braced', seconds: 4 }, { effectId: 'unknown' }] } });
     rig.controller.dispatch({ tag: 'effects', payload: { entityId: GHOST, effects: [{ effectId: 'challenged', seconds: 6 }] } });
     expect(rig.session.effectsOf('self')).toEqual([{ effectId: 'braced', endsAtMs: 5000 }]);
-    // Only a target's effects are kept.
-    expect(rig.session.effectsOf(GHOST)).toEqual([]);
-    // The scene draws the ones kept, with the seconds the frame gave.
-    expect(rig.shown).toEqual([['showEffects', 'self', [{ effectId: 'braced', seconds: 4 }]]]);
+    // A boss's fight states are drawn on its body for every viewer, so a body nobody targets keeps its own.
+    expect(rig.session.effectsOf(GHOST)).toEqual([{ effectId: 'challenged', endsAtMs: 7000 }]);
+    // The scene draws each, with the seconds the frame gave.
+    expect(rig.shown).toEqual([
+      ['showEffects', 'self', [{ effectId: 'braced', seconds: 4 }]],
+      ['showEffects', GHOST, [{ effectId: 'challenged', seconds: 6 }]],
+    ]);
 
     rig.session.select(GHOST);
-    rig.controller.dispatch({ tag: 'effects', payload: { entityId: GHOST, effects: [{ effectId: 'challenged' }] } });
-    expect(rig.session.effectsOf(GHOST)).toEqual([{ effectId: 'challenged' }]);
     rig.session.select('bren');
+    expect(rig.session.effectsOf(GHOST)).toEqual([{ effectId: 'challenged', endsAtMs: 7000 }]);
+    rig.controller.dispatch({ tag: 'leave', payload: { entityId: GHOST, leftGame: false } });
     expect(rig.session.effectsOf(GHOST)).toEqual([]);
-    // The player's own outlast a target of their own.
-    rig.session.pressOwnFrame();
-    rig.session.select(undefined);
-    expect(rig.session.effectsOf('self')).toEqual([{ effectId: 'braced', endsAtMs: 5000 }]);
 
     rig.controller.dispatch(enterSpaceFrame());
     expect(rig.session.effectsOf('self')).toEqual([]);
+  });
+});
+
+describe("a boss fight's moments", () => {
+  it("shows a bud's outcome, which ends its area among the telegraphs under way, and a boss's moment", () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ver', x: 14, z: 10 }));
+    const bud = { id: 'telegraph-1', casterId: 'monster:1', kind: 'bud', x: 18, z: 10, heading: 90, seconds: 11, totalSeconds: 11 } as const;
+    rig.controller.dispatch({ tag: 'telegraph', payload: bud });
+    expect(rig.session.telegraphsUnderWay().map(({ id }) => id)).toEqual(['telegraph-1']);
+    rig.controller.dispatch({ tag: 'budOutcome', payload: { id: 'telegraph-1', outcome: 'burst' } });
+    rig.controller.dispatch({ tag: 'bossMoment', payload: { bossId: 'monster:1', moment: 'fullBloom' } });
+    expect(rig.session.telegraphsUnderWay()).toEqual([]);
+    expect(rig.shown).toEqual([
+      ['showBudOutcome', 'telegraph-1', 'burst'],
+      ['showBossMoment', 'monster:1', 'fullBloom'],
+    ]);
   });
 });
 

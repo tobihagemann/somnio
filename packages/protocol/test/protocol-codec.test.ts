@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOSS_MOMENTS,
+  BUD_OUTCOMES,
   CHARACTER_RESULTS,
   CONDITIONS,
   EMOTES,
@@ -148,7 +150,7 @@ describe('runtime validation the erased types cannot do', () => {
   const character = { id: 'c', name: 'Saibot', people: 'vigils' };
   const say = { entityId: 'a', name: 'Alice', kind: 'say', text: 'hallo', clarity: 1, x: 0, z: 0 };
   const raising = { targetId: 'b', healerIds: ['a'], state: 'holding', progress: 0, seconds: 6 };
-  const telegraph = { id: 'telegraph-1', casterId: 'monster:3', kind: 'wail', x: 4, z: 6, heading: 30, seconds: 2.5 };
+  const telegraph = { id: 'telegraph-1', casterId: 'monster:3', kind: 'wail', x: 4, z: 6, heading: 30, seconds: 2.5, totalSeconds: 3.5 };
   const bounty = { day: 3, land: 'Graveyard', monsterKind: 'ghost', objective: 'collect', count: 4, reward: { coins: 48, gear: 1 } };
   const room = { name: 'Cellar', kind: 'interior', brightness: 50, size: { width: 10, depth: 10 }, ground: { backgroundMaterialId: 'wood-warm', marks: [] } };
 
@@ -476,6 +478,8 @@ describe('runtime validation the erased types cannot do', () => {
     ['a buy-back without its shopkeeper', 'buyBack', { itemId: 'cap-1' }, /carrierId: expected a string, got nothing/],
     ['an over-cap leaving entity id', 'leave', { entityId: overCapEntityId, leftGame: true }, /entityId: exceeds 320 UTF-8 bytes/],
     ['a crumble that is no bool', 'leave', { entityId: 'monster:8', leftGame: false, crumbled: 1 }, /crumbled: expected a bool/],
+    ['a summon both crumbled and fed', 'leave', { entityId: 'monster:8', leftGame: false, crumbled: true, fedId: 'monster:3' }, /fedId: expected no fedId/],
+    ['a feeding that names no entity', 'leave', { entityId: 'monster:8', leftGame: false, fedId: 7 }, /fedId: expected a string/],
     ['a leave through a door that is no object', 'leave', { entityId: 'a', leftGame: false, door: 'gate' }, /door: expected an object/],
     [
       'a leave through a door without its id',
@@ -494,6 +498,17 @@ describe('runtime validation the erased types cannot do', () => {
     ['a telegraph without its caster', 'telegraph', { ...telegraph, casterId: undefined }, /casterId: expected a string, got nothing/],
     ['a telegraph without its heading', 'telegraph', { ...telegraph, heading: undefined }, /heading: expected/],
     ['a telegraph with negative time left', 'telegraph', { ...telegraph, seconds: -1 }, /seconds: expected a non-negative number/],
+    ['a telegraph without its whole warning', 'telegraph', { ...telegraph, totalSeconds: undefined }, /totalSeconds: expected/],
+    [
+      'a telegraph with more time left than its whole warning',
+      'telegraph',
+      { ...telegraph, totalSeconds: 2 },
+      /totalSeconds: expected at least the seconds left/,
+    ],
+    ['an unknown bud outcome', 'budOutcome', { id: 'telegraph-1', outcome: 'wilted' }, /outcome: unknown value "wilted"/],
+    ['a bud outcome without its telegraph', 'budOutcome', { outcome: 'burst' }, /id: expected/],
+    ['an unknown boss moment', 'bossMoment', { bossId: 'monster:3', moment: 'dance' }, /moment: unknown value "dance"/],
+    ['a boss moment naming no boss', 'bossMoment', { moment: 'call' }, /bossId: expected a string, got nothing/],
     ['a telegraph past the meter cap', 'telegraph', { ...telegraph, x: 1e9 }, /x: /],
     ['an outdoor door id outside the id alphabet', 'sector', { sector: room, outdoorDoorIds: ['Exit'] }, /outdoorDoorIds\[0\]: expected an id/],
     [
@@ -1029,6 +1044,15 @@ describe('round trips', () => {
     expect(roundTrip(message)).toEqual(message);
   });
 
+  /** A move is sent as it is cast with all of its whole warning still to run. */
+  it('telegraph round-trips one with its whole warning left', () => {
+    const message: SomnioMessage = {
+      tag: 'telegraph',
+      payload: { id: 'telegraph-1', casterId: 'monster:3', kind: 'sting', x: 4, z: 6, heading: 30, seconds: 3, totalSeconds: 3 },
+    };
+    expect(roundTrip(message)).toEqual(message);
+  });
+
   /** A verb with nothing to say still has to carry an object, and whatever a client puts in it is dropped. */
   it.each(['wake', 'revokeOtherSessions'] as const)('%s decodes to an empty payload', (tag) => {
     expect(decodeSomnioMessage(frame(tag, { extra: 1 }))).toEqual({ tag, payload: {} });
@@ -1259,7 +1283,15 @@ describe('string literal sets', () => {
   });
 
   it('pins TelegraphKind', () => {
-    expect(TELEGRAPH_KINDS).toEqual(['wail']);
+    expect(TELEGRAPH_KINDS).toEqual(['wail', 'sting', 'wing-gust', 'choke', 'bloom', 'bud']);
+  });
+
+  it('pins BossMoment', () => {
+    expect(BOSS_MOMENTS).toEqual(['call', 'rouse', 'fullBloom']);
+  });
+
+  it('pins BudOutcome', () => {
+    expect(BUD_OUTCOMES).toEqual(['opened', 'burst']);
   });
 });
 
@@ -1269,7 +1301,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(34);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(35);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);

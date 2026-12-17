@@ -1,14 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bundledModelRegistry, dialogLine, peopleBody, speechReadSeconds } from '@somnio/core';
+import { bundledModelRegistry, dialogLine, peopleBody, rectContains, sectorRect, speechReadSeconds } from '@somnio/core';
 import { setLocale } from '@/i18n';
 import type { Point } from '@somnio/core';
-import type { Outfit } from '@somnio/protocol';
+import type { Outfit, SectorView } from '@somnio/protocol';
 import type { ClientEntity, RaiseProgress, SpeechBubbleRequest } from '@/client';
 import { SplashDirector } from '@/splash/director';
 import type { SplashSurface } from '@/splash/director';
 import { shotFocus } from '@/splash/reel';
 import type { SplashShot, Viewport } from '@/splash/reel';
+import { WorldScene } from '@/scene/worldScene';
+import type { ViewSweep } from '@/scene/worldScene';
+import { rasterizeGround } from '@/scene/groundField';
 import { splashSectors } from '@/splash/sectors';
+import { heldJobs } from './helpers/heldJobs';
+import { stubModelAssets } from './helpers/modelAssets';
 
 /**
  * The director against a surface that records what it is asked to draw, with small reels of the
@@ -27,10 +32,14 @@ function recordingSurface(): {
   calls: Call[];
   watch: (director: SplashDirector) => void;
   fail: (name: keyof SplashSurface, when: (call: Call) => boolean) => void;
-  /** Whether the scene reports what it draws as settled; it does unless a test says otherwise. */
-  scene: { settled: boolean };
+  /**
+   * Whether the scene reports what it draws as settled, which it does unless a test says otherwise, the
+   * sectors whose grounds it has still to paint, and which sectors a sweep frames, every one unless a
+   * test says otherwise.
+   */
+  scene: { settled: boolean; unpainted: Set<string>; frames: (sector: SectorView, sweep: ViewSweep) => boolean };
 } {
-  const scene = { settled: true };
+  const scene = { settled: true, unpainted: new Set<string>(), frames: (_sector: SectorView, _sweep: ViewSweep): boolean => true };
   const calls: Call[] = [];
   let director: SplashDirector | undefined;
   let failing: { name: keyof SplashSurface; when: (call: Call) => boolean } | undefined;
@@ -54,8 +63,13 @@ function recordingSurface(): {
     'showSpeechBubble',
     'setClock',
     'frameShot',
+    'holdBeside',
   ];
-  const surface = { ...Object.fromEntries(names.map((name) => [name, record(name)])), isSettled: () => scene.settled } as unknown as SplashSurface;
+  const surface = {
+    ...Object.fromEntries(names.map((name) => [name, record(name)])),
+    isSettled: (sectors?: readonly string[]) => scene.settled && ![...scene.unpainted].some((name) => sectors?.includes(name) ?? true),
+    framesSector: (sector: SectorView, sweep: ViewSweep) => scene.frames(sector, sweep),
+  } as unknown as SplashSurface;
   return {
     surface,
     calls,
@@ -192,11 +206,21 @@ describe('the splash director', () => {
     expect(d.calls[0]?.name).toBe('showSplash');
     expect(d.named('addSector').map((call) => (call.args[0] as { name: string }).name)).toEqual([
       'AutumnWood',
+      'BeeFields',
+      'BlossomMeadow',
+      'BlossomWood',
       'EdariaSquare',
       'Graveyard',
+      'Hive',
+      'Jungle',
       'NorthMeadow',
       'NorthWood',
+      'Orchards',
+      'OvergrownRuin',
       'SouthMeadow',
+      'ThawRivers',
+      'TrollVillage',
+      'VersHeart',
       'WestMeadow',
     ]);
     expect(d.named('placeEntity').map((call) => [(call.args[0] as ClientEntity).id, (call.args[0] as ClientEntity).condition])).toEqual([
@@ -366,7 +390,7 @@ describe('the splash director', () => {
     d.director.restart();
     d.director.update(FRAME);
     expect(d.calls[0]?.name).toBe('showSplash');
-    expect(d.named('addSector')).toHaveLength(7);
+    expect(d.named('addSector')).toHaveLength(17);
     expect(d.director.currentShotId).toBe('first');
     expect(d.director.dipOpacity).toBe(0);
   });
@@ -516,5 +540,88 @@ describe('the splash director', () => {
 
     expect(d.calls).toEqual([]);
     expect(d.director.currentShotId).toBeUndefined();
+  });
+});
+
+/** A shot of `seconds` held still on `point` of `space` at noon, with nobody in it. */
+function stillShot(id: string, space: string, point: Point): SplashShot {
+  return { id, space, seconds: 6, hour: 12, camera: { kind: 'area', from: { point, scale: 5 }, to: { point, scale: 5 } }, actors: [], beats: [] };
+}
+
+/** Two shots in the square and the North Wood, one in a room, then one in the West Meadow, whose space runs on round the reel's end into the first two. */
+const ACROSS: SplashShot[] = [
+  stillShot('square', 'outdoors', { x: 20.5, z: 20.5 }),
+  stillShot('wood', 'outdoors', { x: 20.5, z: -46 }),
+  stillShot('indoors', 'EdariaInn', { x: 2.5, z: 2.5 }),
+  stillShot('meadow', 'outdoors', { x: -15, z: 20.5 }),
+];
+
+describe('the sectors a space is staged with', () => {
+  /** A scene that frames the sector a sweep's focus stands in at its start, and none round it. */
+  const standingIn = (sector: SectorView, sweep: ViewSweep): boolean => sweep.legs.some((leg) => rectContains(sectorRect(sector), leg.from));
+  const names = (calls: Call[]): string[] => calls.map((call) => (call.args[0] as SectorView).name);
+
+  it('draws the sectors every shot in the space frames, holds those touching them undrawn, and waits on each shot for its own', () => {
+    const d = directing(ACROSS);
+    d.scene.frames = standingIn;
+    d.scene.unpainted.add('NorthWood');
+    d.director.update(FRAME);
+    expect(names(d.named('addSector'))).toEqual(['EdariaSquare', 'NorthWood']);
+    expect(names(d.named('holdBeside'))).toEqual(['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']);
+
+    // The square is painted, so its shot plays while the North Wood's ground is still to paint.
+    d.step(0.3);
+    expect(d.director.dipOpacity).toBe(0);
+    while (d.director.currentShotId === 'square') d.director.update(FRAME);
+    d.step(1);
+    expect([d.director.currentShotId, d.director.dipOpacity]).toEqual(['wood', 1]);
+    d.scene.unpainted.clear();
+    d.step(0.3);
+    expect(d.director.dipOpacity).toBe(0);
+
+    d.calls.length = 0;
+    while (d.director.currentShotId !== 'meadow') d.director.update(FRAME);
+    expect(names(d.named('addSector'))).toEqual(['EdariaInn', 'EdariaSquare', 'NorthWood', 'WestMeadow']);
+    d.calls.length = 0;
+    while (d.director.currentShotId === 'meadow') d.director.update(FRAME);
+    expect([d.director.currentShotId, d.named('showSplash'), d.named('addSector')]).toEqual(['square', [], []]);
+  });
+
+  it('draws what a wider window frames as it widens, holding the sectors touching it that were held no more', () => {
+    const d = directing(ACROSS);
+    d.scene.frames = (sector, sweep) => sector.name === 'EdariaSquare' || (sweep.aspect > 2 && sector.name === 'BlossomMeadow');
+    d.director.update(FRAME);
+    d.calls.length = 0;
+
+    d.director.setViewport(2560, 1080);
+    expect([d.named('showSplash'), names(d.named('addSector')), names(d.named('holdBeside'))]).toEqual([
+      [],
+      ['BlossomMeadow'],
+      ['BeeFields', 'BlossomWood', 'Hive'],
+    ]);
+  });
+
+  it("shows a first shot of one sector of a real scene once that sector's ground is painted, asking for no other", () => {
+    const held = heldJobs(rasterizeGround);
+    // Every model measured as reaching nowhere, so a sector reaches as far as its ground.
+    const assets = stubModelAssets({ prototypeMeshes: () => [] });
+    const scene = new WorldScene(assets, registry, VIEWPORT.width / VIEWPORT.height, false, undefined, { rasterize: held.run });
+    scene.setViewportSize(VIEWPORT.width, VIEWPORT.height);
+    const director = new SplashDirector(scene, registry, () => 0, { reducedMotion: false, attached: () => false, reel: [ACROSS[0]!] });
+    director.setViewport(VIEWPORT.width, VIEWPORT.height);
+    const frame = (): void => {
+      director.update(FRAME);
+      scene.tick(FRAME);
+    };
+
+    for (let frames = 0; frames < 10; frames += 1) frame();
+    expect(director.dipOpacity).toBe(1);
+    expect(held.jobs.map((job) => [job.inputs.sector.name, job.inputs.neighbors.map((neighbor) => neighbor.name)])).toEqual([
+      ['EdariaSquare', ['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']],
+    ]);
+
+    held.release();
+    for (let frames = 0; frames < 0.3 / FRAME; frames += 1) frame();
+    expect(director.dipOpacity).toBe(0);
   });
 });

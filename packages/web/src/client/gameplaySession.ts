@@ -774,6 +774,7 @@ export class GameplaySession {
       if (!this.controller.entities.has(entityId)) {
         this.channels.delete(entityId);
         this.raises.delete(entityId);
+        this.heldEffects.delete(entityId);
         for (const [id, telegraph] of this.telegraphs) if (telegraph.casterId === entityId) this.telegraphs.delete(id);
         this.forgetHoldsOutOfView();
       }
@@ -2444,7 +2445,7 @@ export class GameplaySession {
     return entityIds.flatMap((id) => this.controller.entities.get(id)?.name ?? []);
   }
 
-  /** The effects the server last sent of an entity: of the player, or of their target, and none of any other. */
+  /** The effects the server last sent of an entity in view, the player included. */
   effectsOf(entityId: string | undefined): readonly ClientEffect[] {
     return (entityId === undefined ? undefined : this.heldEffects.get(entityId)) ?? [];
   }
@@ -2605,7 +2606,6 @@ export class GameplaySession {
     // The walk toward a body is for acting on it as the target, so another target ends it, as it does the walk held back for a leap.
     if (this.approach !== undefined && this.approach.entityId !== entityId) this.endApproach();
     this.takenUpInLeap = undefined;
-    if (this.target !== undefined && this.target !== this.controller.selfId) this.heldEffects.delete(this.target);
     this.targetHealth = undefined;
     this.target = entityId;
     // A target is never lined up behind itself.
@@ -3114,6 +3114,13 @@ export class GameplaySession {
       case 'notice':
         this.controller.renderSurface.showNotice(message.payload.monsterId);
         return;
+      case 'budOutcome':
+        this.telegraphs.delete(message.payload.id);
+        this.controller.renderSurface.showBudOutcome(message.payload.id, message.payload.outcome);
+        return;
+      case 'bossMoment':
+        this.controller.renderSurface.showBossMoment(message.payload.bossId, message.payload.moment);
+        return;
       case 'emoted':
         this.handleEmoted(message.payload);
         return;
@@ -3146,7 +3153,6 @@ export class GameplaySession {
       }
       case 'effects': {
         const { entityId, effects } = message.payload;
-        if (entityId !== this.controller.selfId && entityId !== this.target) return;
         const now = this.now();
         const known = effects.flatMap(({ effectId, seconds }) => (isEffectId(effectId) ? [{ effectId, ...(seconds === undefined ? {} : { seconds }) }] : []));
         this.heldEffects.set(

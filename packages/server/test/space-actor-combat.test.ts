@@ -12,7 +12,7 @@ import {
   reachDistance,
   setPieceItem,
 } from '@somnio/core';
-import type { BossMoves, Character, EliteTraitId, Inventory, ItemInstance, MonsterKindId, Point, Sector, TelegraphArea } from '@somnio/core';
+import type { BossMoves, Character, DueBossMoves, EliteTraitId, Inventory, ItemInstance, MonsterKindId, Point, Sector, TelegraphArea } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { SomnioMessage } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
@@ -64,7 +64,7 @@ import type * as MonsterKinds from '../../core/src/monsterKinds.ts';
 /** The area a test lays the Necromancer's wail out as, a ring or a line in place of its circle, or its own while none is set. */
 const wailArea = vi.hoisted(() => ({ current: undefined as TelegraphArea | undefined }));
 /** The moves a test gives a boss in place of its own, or its own while none are set. */
-const bossMoveList = vi.hoisted(() => ({ current: undefined as BossMoves['moves'] | undefined }));
+const bossMoveList = vi.hoisted(() => ({ current: undefined as DueBossMoves['moves'] | undefined }));
 vi.mock('../../core/src/monsterKinds.ts', async (importOriginal) => {
   const original = await importOriginal<typeof MonsterKinds>();
   return {
@@ -76,7 +76,7 @@ vi.mock('../../core/src/monsterKinds.ts', async (importOriginal) => {
     },
     bossMoves: (id: MonsterKindId): BossMoves | undefined => {
       const own = original.bossMoves(id);
-      return own === undefined || bossMoveList.current === undefined ? own : { ...own, moves: bossMoveList.current };
+      return own?.schedule !== 'due' || bossMoveList.current === undefined ? own : { ...own, moves: bossMoveList.current };
     },
   };
 });
@@ -332,6 +332,18 @@ describe('attacking a nightmare', () => {
       { left: [{ entityId: GHOST, leftGame: false }], next: [] },
       { left: [{ entityId: GHOST, leftGame: false }], next: [{ id: 'monster:2', condition: 'hale' }] },
     ]);
+  });
+
+  it("refills a spawn with a respawn time of its own after that time from the fall, in place of its kind's", () => {
+    const { clock, space } = arena({ monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT), respawnSeconds: 600 }] });
+    const { outbox, sent } = recordingOutbox();
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { outbox, character: SLAYER, inventory: wearing(CUDGEL) });
+    attackGhost(space, alice.entityId);
+    space.step(0);
+    expect(payloads(sent, 'condition')).toContainEqual({ entityId: GHOST, condition: 'fallen' });
+    const after = ends(clock, space, sent);
+    const next = [{ id: 'monster:2', condition: 'hale' }];
+    expect([after(RESPAWN_MS), after(600_000 - 50), after(600_000)].map((end) => end.next)).toEqual([[], [], next]);
   });
 
   it('splits the bounty among the standing dreamers within the share radius, and gives each of them the practice in full', () => {
@@ -978,11 +990,12 @@ describe('an elite', () => {
     expect('rank' in plainGhost || 'trait' in plainGhost).toBe(false);
   });
 
-  it('shows its trait as an effect without end to a dreamer who targets it', async () => {
+  it('shows its trait as an effect without end to a dreamer who comes into view of it, and again to one who targets it', async () => {
     const { space } = arena({}, { elite: 'shielded' });
     const alice = attachPlayer(space, { x: 5, z: 5 });
     space.handleTarget(GHOST, alice.entityId);
-    expect(payloads(await collectMessages(alice.outbox), 'effects')).toEqual([{ entityId: GHOST, effects: [{ effectId: 'shielded' }] }]);
+    const shielded = { entityId: GHOST, effects: [{ effectId: 'shielded' }] };
+    expect(payloads(await collectMessages(alice.outbox), 'effects')).toEqual([shielded, shielded]);
   });
 
   it.each([
@@ -1018,6 +1031,7 @@ describe('an elite', () => {
     steps(159);
     expect(payloads(sent, 'effects')).toEqual([
       { entityId: GHOST, effects: [{ effectId: 'shielded' }] },
+      { entityId: GHOST, effects: [{ effectId: 'shielded' }] },
       { entityId: GHOST, effects: [] },
     ]);
     const watcher = attachPlayer(space, { x: 5, z: 5 }, 'watcher');
@@ -1033,12 +1047,12 @@ describe('an elite', () => {
     space.step(0);
     space.handleEngage(false, alice.entityId);
     steps(159);
-    expect(payloads(sent, 'effects').slice(2)).toEqual([
+    expect(payloads(sent, 'effects').slice(3)).toEqual([
       { entityId: GHOST, effects: [{ effectId: 'shielded' }] },
       { entityId: GHOST, effects: [] },
     ]);
     steps(3);
-    expect(payloads(sent, 'effects').slice(4)).toEqual([{ entityId: GHOST, effects: [{ effectId: 'shielded' }] }]);
+    expect(payloads(sent, 'effects').slice(5)).toEqual([{ entityId: GHOST, effects: [{ effectId: 'shielded' }] }]);
   });
 
   it("heals back up to its own maximum after giving up, more than its kind's", () => {
@@ -1211,7 +1225,9 @@ describe('the Necromancer', () => {
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     untilWail(steps);
-    expect(payloads(watcher.sent, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5 }]);
+    expect(payloads(watcher.sent, 'telegraph')).toEqual([
+      { id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 },
+    ]);
     space.handleMove({ x: 10, z: 5.5, facing: 180, gait: 'run', placementRevision: 0 }, bob.entityId);
     steps(49);
     const before = [energyOf(space, alice.entityId).healthCurrent, energyOf(space, bob.entityId).healthCurrent];
@@ -1328,7 +1344,9 @@ describe('the Necromancer', () => {
     steps(20);
     const joined = comeIntoView(space, carol);
     const messages = await collectMessages(joined ?? carol.outbox);
-    expect(payloads(messages, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 0, seconds: 1.5 }]);
+    expect(payloads(messages, 'telegraph')).toEqual([
+      { id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 0, seconds: 1.5, totalSeconds: 2.5 },
+    ]);
   });
 
   it('calls up two minions at a time round it on its chamber as a fight begins and every 15 s, never more than four standing', () => {
@@ -1738,7 +1756,9 @@ describe('the Necromancer', () => {
       steps(20);
       const joined = comeIntoView(space, carol);
       const messages = await collectMessages(joined ?? carol.outbox);
-      expect(payloads(messages, 'telegraph')).toEqual([{ id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 90, seconds: 1.5 }]);
+      expect(payloads(messages, 'telegraph')).toEqual([
+        { id: 'telegraph-1', casterId: BOSS, kind: 'wail', x: 10, z: 10, heading: 90, seconds: 1.5, totalSeconds: 2.5 },
+      ]);
     },
   );
 });

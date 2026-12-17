@@ -34,6 +34,20 @@ export interface ModelEntry {
 export interface CharacterModelRule {
   id: string;
   model: ModelEntry;
+  /** Where the model's `Idle` carries its one calm gesture, for a model whose loop has one. */
+  idleGesture?: IdleGesture;
+}
+
+/**
+ * The span of an `Idle` loop that holds its one calm gesture, as two frames of the loop at the pack's
+ * 24 fps: the playhead passes `from` before anything of the gesture shows and `to` once it has settled
+ * again. A body whose gesture is not due crossfades from `from` to `to` (`IDLE_SKIP_SECONDS` in the
+ * client), two points where the breathing that runs under the gesture stands alike, so the gesture
+ * comes now and then rather than on every loop.
+ */
+export interface IdleGesture {
+  from: number;
+  to: number;
 }
 
 /** Ground a body can stand on, `height` above the floor. A stair run is one surface per tread. */
@@ -147,7 +161,7 @@ export interface WardrobeRow {
   wear: WornStems;
 }
 
-/** A piece only NPCs wear, an apron, a robe, or a tool, which is no item: the slot it is worn in, and what it draws there. */
+/** A piece only NPCs wear, an apron, a robe, or a tool held in a hand, which is no item: the slot it is worn in, and what it draws there. */
 export interface NPCWearRow {
   id: string;
   slot: EquipSlot;
@@ -192,7 +206,9 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
  * duplicate ids, characters expecting at least one clip, one body of a character model for every
  * people, at a positive scale on every axis, hand and ground models of known items, trophy models of
  * known nightmare kinds, a wardrobe that is absent, empty, or whole, whose every piece resolves and
- * whose tier-1 drops are the ground models, NPC-only pieces of unique ids that resolve for every people, positive sizes, cardinal door facings, walk surfaces of
+ * whose tier-1 drops are the ground models, NPC-only pieces of unique ids that resolve for every people, a tool
+ * held in a hand among them covering nothing and tucking no hair, idle gestures of a model expecting `Idle` between
+ * two whole frames in order, positive sizes, cardinal door facings, walk surfaces of
  * one model that do not overlap, valid seats, and lights of a known kind not below the ground. A
  * model's seats are one or two places, each inside the footprint, not below the ground, open on at
  * least one side, and turning only by quarters from 1 to 3. Two places share one cardinal facing and
@@ -204,12 +220,14 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
   const characterModels = requireArray(root['characterModels'], 'registry.characterModels').map((element, index) => {
     const path = `registry.characterModels[${index}]`;
     const record = requireRecord(element, path);
+    // Characters must expect at least one clip: a rigged model with an empty clip list would
+    // pass the pipeline's clip-presence gate vacuously, which is the failure that gate exists
+    // to catch.
+    const model = parseModelEntry(record['model'], `${path}.model`, true);
     return {
       id: requireNonEmptyString(record['id'], `${path}.id`),
-      // Characters must expect at least one clip: a rigged model with an empty clip list would
-      // pass the pipeline's clip-presence gate vacuously, which is the failure that gate exists
-      // to catch.
-      model: parseModelEntry(record['model'], `${path}.model`, true),
+      model,
+      ...(record['idleGesture'] === undefined ? {} : { idleGesture: parseIdleGesture(record['idleGesture'], `${path}.idleGesture`, model) }),
     };
   });
   requireUniqueIds(
@@ -301,8 +319,9 @@ function fittedStem(wear: Omit<WornStems, 'wrists'>, people: People): string | u
 
 /**
  * What a piece of an outfit draws on a body of `people`: its row, of the wardrobe for an item and of
- * `npcWear` for an NPC-only piece worn in its row's slot, and the stem it is worn as, or `undefined`
- * for a piece the registry does not draw.
+ * `npcWear` for an NPC-only piece worn in its row's slot, and the stem it is worn as, a tool's in a
+ * hand the static model hung on the hand (`heldInHand`), or `undefined` for a piece the registry does
+ * not draw.
  */
 export function wornLook(registry: ModelRegistry, piece: OutfitPiece, people: People): { row: WardrobeRow | NPCWearRow; stem: string } | undefined {
   let row: WardrobeRow | NPCWearRow | undefined;
@@ -319,7 +338,20 @@ export function wornLook(registry: ModelRegistry, piece: OutfitPiece, people: Pe
 
 /** Whether `piece` hangs on a hand as a hand model rather than being worn on the body: an item in a hand slot. */
 export function hangsOnHand(piece: OutfitPiece): piece is ItemPiece & { slot: Hand } {
-  return piece.baseId !== undefined && HANDS.some((hand) => hand === piece.slot);
+  return piece.baseId !== undefined && heldInHand(piece);
+}
+
+/**
+ * Whether `piece` is held in a hand rather than worn on the body: anything in a hand slot, an item
+ * drawn as its hand model and an NPC's tool from `npcWear` drawn as the static model `wornLook` finds,
+ * each hung on the hand's bone.
+ */
+export function heldInHand(piece: OutfitPiece): piece is OutfitPiece & { slot: Hand } {
+  return isHand(piece.slot);
+}
+
+function isHand(slot: EquipSlot): slot is Hand {
+  return HANDS.some((hand) => hand === slot);
 }
 
 /** The stem the trophy of `monsterKind` lies on the ground as, or `undefined` for a kind whose trophy has no model. */
@@ -537,6 +569,9 @@ function parseNPCWear(raw: unknown): NPCWearRow[] {
       ...(record['hairFit'] === undefined ? {} : { hairFit: requireNonEmptyString(record['hairFit'], `${path}.hairFit`) }),
       wear,
     };
+    if (isHand(slot) && (row.covers.length > 0 || row.hairFit !== undefined)) {
+      throw new ModelRegistryError(`${path}: a tool in a hand is held there, so it covers nothing and tucks no hair`);
+    }
     for (const people of PEOPLES) {
       if (npcWearStem(row, people) === undefined) throw new ModelRegistryError(`${path}.wear: no piece for ${people}`);
     }
@@ -665,6 +700,17 @@ function parsePropLight(raw: unknown, path: string): PropLight {
   const y = requireNumber(record['y'], `${path}.y`);
   if (y < 0) throw new ModelRegistryError(`${path}.y: expected a number not below the ground`);
   return { x: requireNumber(record['x'], `${path}.x`), y, z: requireNumber(record['z'], `${path}.z`), kind };
+}
+
+function parseIdleGesture(raw: unknown, path: string, model: ModelEntry): IdleGesture {
+  const record = requireRecord(raw, path);
+  if (!model.expectedClips.includes('Idle')) throw new ModelRegistryError(`${path}: the model expects no Idle to carry a gesture`);
+  const from = requireNumber(record['from'], `${path}.from`);
+  const to = requireNumber(record['to'], `${path}.to`);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from) {
+    throw new ModelRegistryError(`${path}: expected two whole frames, from before to`);
+  }
+  return { from, to };
 }
 
 function parseModelEntry(raw: unknown, path: string, requireClips: boolean): ModelEntry {

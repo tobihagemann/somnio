@@ -359,4 +359,38 @@ describe('the sun snapshots', () => {
     snapshots.want(MORNING, LATER, CENTER, 0.25, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1.5, 0.5]);
   });
+
+  it('lights the first sun alone while both snapshots are wanted from one direction, as at night, and draws no map for the dark one', () => {
+    const { snapshots, scene, renderer } = staged();
+    snapshots.want(UP, UP, CENTER, 0.25, 2, new THREE.Color());
+    settle(snapshots, scene, renderer);
+    expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
+    expect(snapshots.suns.map((sun) => sun.shadow.autoUpdate)).toEqual([true, false]);
+
+    snapshots.want(MORNING, LATER, CENTER, 0.25, 2, new THREE.Color());
+    settle(snapshots, scene, renderer);
+    expect(snapshots.suns.map((sun) => sun.shadow.autoUpdate)).toEqual([true, true]);
+  });
+
+  it('draws a dark sun’s map once as it is made and once after a restored context, since three binds it to the lit materials all the same', () => {
+    const { snapshots, scene, renderer } = staged();
+    const camera = new THREE.PerspectiveCamera();
+    const maps = () => renderer.renders.at(-1)!.shadows.map((shadow) => shadow.map);
+    const both = snapshots.suns.map((sun) => sun.shadow.map);
+    snapshots.want(UP, UP, CENTER, 0, 2, new THREE.Color());
+    settle(snapshots, scene, renderer);
+    expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
+
+    renderer.render(scene, camera);
+    expect(maps()).toEqual(both);
+    renderer.render(scene, camera);
+    expect(maps()).toEqual([both[0]]);
+
+    renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    snapshots.capture(renderer, scene);
+    renderer.render(scene, camera);
+    expect(maps()).toEqual(both);
+    renderer.render(scene, camera);
+    expect(maps()).toEqual([both[0]]);
+  });
 });

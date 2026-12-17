@@ -25,7 +25,7 @@ const AURA_PADDING = 0.14;
 const AURA_HEIGHT = 1.6;
 const AURA_OPACITY = 0.42;
 /** How long the auras take to brighten and dim again, and how far they dim. */
-const AURA_PULSE_SECONDS = 3.2;
+export const AURA_PULSE_SECONDS = 3.2;
 const AURA_PULSE_DEPTH = 0.3;
 
 export class EliteAuras {

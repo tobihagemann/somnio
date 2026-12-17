@@ -525,56 +525,63 @@
       "z": 19.544
     },
     {
+      "id": "gen-tree-3-a-8",
+      "modelId": "tree-3-a",
+      "x": 1.906,
+      "yaw": 281,
+      "z": 3.508
+    },
+    {
       "id": "gen-tree-1-a-8",
       "modelId": "tree-1-a",
-      "x": 0.549,
-      "yaw": 284,
-      "z": 3.02
+      "x": 0.524,
+      "yaw": 330,
+      "z": 5.92
     },
     {
-      "id": "gen-tree-5-a-3",
-      "modelId": "tree-5-a",
-      "x": 0.878,
-      "yaw": 123,
-      "z": 6.135
+      "id": "gen-rock-3-a-1",
+      "modelId": "rock-3-a",
+      "x": 3.872,
+      "yaw": 25,
+      "z": 8.524
     },
     {
-      "id": "gen-bush-3-a-4",
-      "modelId": "bush-3-a",
-      "x": 10.688,
-      "yaw": 6,
-      "z": 29.521
+      "id": "gen-rock-1-a-1",
+      "modelId": "rock-1-a",
+      "x": 22.294,
+      "yaw": 114,
+      "z": 3.846
     },
     {
       "id": "gen-bush-2-b-6",
+      "modelId": "bush-2-b",
+      "x": 9.901,
+      "yaw": 237,
+      "z": 29.143
+    },
+    {
+      "id": "gen-bush-2-b-7",
       "modelId": "bush-2-b",
       "x": 29.978,
       "yaw": 203,
       "z": 29.338
     },
     {
-      "id": "gen-bush-3-a-5",
+      "id": "gen-bush-3-a-4",
       "modelId": "bush-3-a",
       "x": 20.606,
       "yaw": 318,
       "z": 24.343
     },
     {
-      "id": "gen-bush-2-b-7",
-      "modelId": "bush-2-b",
-      "x": 0.395,
-      "yaw": 294,
-      "z": 0.447
-    },
-    {
-      "id": "gen-rock-3-a-1",
+      "id": "gen-rock-3-a-2",
       "modelId": "rock-3-a",
       "x": 29.054,
       "yaw": 6,
       "z": 20.608
     },
     {
-      "id": "gen-rock-1-a-1",
+      "id": "gen-rock-1-a-2",
       "modelId": "rock-1-a",
       "x": 3.237,
       "yaw": 271,
@@ -595,7 +602,7 @@
       "z": 28.277
     },
     {
-      "id": "gen-rock-3-a-2",
+      "id": "gen-rock-3-a-3",
       "modelId": "rock-3-a",
       "x": 28.619,
       "yaw": 305,
@@ -616,7 +623,7 @@
       "z": 5.915
     },
     {
-      "id": "gen-rock-1-a-2",
+      "id": "gen-rock-1-a-3",
       "modelId": "rock-1-a",
       "x": 22.756,
       "yaw": 143,

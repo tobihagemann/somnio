@@ -1,6 +1,6 @@
 import { EMOTE_POSES } from '@somnio/core';
 import type { AbilityId, People, RelativeDirection, WorldEntityKind } from '@somnio/core';
-import type { Emote, Gait, Pose } from '@somnio/protocol';
+import type { Emote, Gait, Pose, TelegraphKind } from '@somnio/protocol';
 
 /** Pose selection and clip preference lists. */
 export type AnimationPose = 'idle' | 'combatIdle' | 'sneaking' | 'walking' | 'running' | 'backpedal' | 'strafeLeft' | 'strafeRight';
@@ -32,8 +32,10 @@ export function movementPose(kind: WorldEntityKind, gait: Gait, direction: Relat
 /**
  * Clip preference per pose, each falling back toward the forward walk clip and finally
  * `Flying_Idle`. The Ghost has no walk clip. It drifts on `Flying_Idle` and runs on
- * `Fast_Flying`, so every pose has to reach `Flying_Idle` or the drift freezes. Sneak and run
- * fall back to the walk clip because a model in the operator-supplied pack may lack them.
+ * `Fast_Flying`, so every pose has to reach `Flying_Idle` or the drift freezes. The Nurse Bee
+ * has one flight, `Fly`, which a nightmare's two movement poses, walking and running, both reach.
+ * Sneak and run fall back to the walk clip because a model in the operator-supplied pack may lack
+ * them.
  *
  * There is deliberately **no** playback-rate scaling anywhere: KayKit's clips are cadence-tuned
  * as authored, and a gap tier collapses to the single available clip rather than being
@@ -42,9 +44,9 @@ export function movementPose(kind: WorldEntityKind, gait: Gait, direction: Relat
 export const CLIP_PREFERENCES: Record<AnimationPose, readonly string[]> = {
   idle: ['Idle', 'Flying_Idle'],
   combatIdle: ['Combat_Idle', 'Idle', 'Flying_Idle'],
-  walking: ['Walking_A', 'Flying_Idle'],
+  walking: ['Walking_A', 'Fly', 'Flying_Idle'],
   sneaking: ['Sneaking', 'Walking_A', 'Flying_Idle'],
-  running: ['Running_A', 'Walking_A', 'Fast_Flying', 'Flying_Idle'],
+  running: ['Running_A', 'Walking_A', 'Fast_Flying', 'Fly', 'Flying_Idle'],
   backpedal: ['Walking_Backwards', 'Walking_A', 'Flying_Idle'],
   strafeLeft: ['Running_Strafe_Left', 'Walking_A', 'Flying_Idle'],
   strafeRight: ['Running_Strafe_Right', 'Walking_A', 'Flying_Idle'],
@@ -65,22 +67,39 @@ export function isGesture(emote: Emote): emote is Gesture {
 /**
  * Clips that play once, over whatever pose is looping: the fall, which then holds its last frame
  * for as long as the entity lies fallen, a blow given or taken, an item thrown to the ground, an
- * ability used, a gesture, a reach for another dreamer to swap places with and a shove of one, and a
- * boss's wail and its call to its minions, after which the entity returns to its looping pose.
+ * ability used, a gesture, a reach for another dreamer to swap places with and a shove of one, a
+ * boss's telegraphed move, its call to its summons, its waking as a fight begins and its rousing at a
+ * phase, its slump while spent in three parts, and a summon feeding it, after which the entity
+ * returns to its looping pose.
  *
  * A table of its own rather than more poses: a pose is what an entity is doing and has to reach a
  * clip on every model, while a one-shot is an event and has no fallback. A model with none of its
  * clips keeps its looping pose.
  */
-export type OneShot = 'fallen' | 'swing' | 'flinch' | 'throw' | 'wail' | 'summon' | 'reach' | 'shove' | Gesture | AbilityId;
+export type OneShot =
+  'fallen' | 'swing' | 'flinch' | 'throw' | TelegraphKind | 'summon' | 'wake' | 'rouse' | SlumpPart | 'feed' | 'reach' | 'shove' | Gesture | AbilityId;
+
+/** A spent boss's slump: down into it, held, and back up. */
+type SlumpPart = 'spentEnter' | 'spentHold' | 'spentRecover';
 
 export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
-  fallen: ['Death_A', 'Death'],
+  fallen: ['Death_A', 'Death', 'Soothed'],
   swing: ['Melee_1H_Attack_Slice_Horizontal', 'Punch'],
   flinch: ['Hit_A', 'HitReact'],
   throw: ['Throw'],
   wail: ['Ranged_Magic_Spellcasting_Long'],
-  summon: ['Ranged_Magic_Summon'],
+  sting: ['Sting'],
+  'wing-gust': ['WingGust'],
+  choke: ['Choke'],
+  bloom: ['Bloom'],
+  bud: ['Fling'],
+  summon: ['Ranged_Magic_Summon', 'Call'],
+  wake: ['Wake', 'Rouse'],
+  rouse: ['Rouse'],
+  spentEnter: ['SpentEnter'],
+  spentHold: ['SpentHold'],
+  spentRecover: ['SpentRecover'],
+  feed: ['Feed'],
   reach: ['Interact'],
   shove: ['Melee_Block'],
   wave: ['Waving'],
@@ -103,6 +122,17 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   'dream-bolt': ['Ranged_Magic_Shoot'],
   veil: ['Ranged_Magic_Raise'],
 };
+
+/**
+ * The clip a body plays once on its way from one movement pose into another, before that pose's
+ * loop, where its model carries it: the Werewolf drops from any upright pose onto all fours into its
+ * gallop, and rears up out of the gallop as it stops, where it strikes from. Every other change is a
+ * plain blend.
+ */
+export function poseLead(from: AnimationPose | undefined, to: AnimationPose): string | undefined {
+  if (to === 'running') return from === 'running' ? undefined : 'DropToRun';
+  return from === 'running' && (to === 'idle' || to === 'combatIdle') ? 'RearToStrike' : undefined;
+}
 
 export function resolveOneShotClipName(oneShot: OneShot, available: readonly string[]): string | undefined {
   return ONE_SHOT_CLIPS[oneShot].find((name) => available.includes(name));
@@ -334,6 +364,37 @@ export const SWAP_DRAW = { reachSeconds: 0.45, strafeClip: 'strafeLeft', strafeS
  */
 export const PUSH_CONTACT_SECONDS = 0.18;
 export const PUSH_SLIDE_SECONDS = 0.22;
+
+/** The frame rate of the pack's clips, at which the registry counts the frames of an `Idle`'s gesture (`IdleGesture`). */
+export const CLIP_FRAMES_PER_SECOND = 24;
+
+/**
+ * How long a body whose calm gesture is not due crossfades over the span of its `Idle` that holds it
+ * (`IdleGesture`). Each span's ends were searched on the published loops for the two points, this long
+ * before anything of the gesture shows and after it has settled, where the pose stands most alike.
+ * Across the crossfade no joint moves more than about one and a half times as fast as the breathing
+ * outside the gesture moves it.
+ */
+export const IDLE_SKIP_SECONDS = 0.5;
+
+/**
+ * The time from one of a body's calm gestures to the next becoming due, drawn evenly between these,
+ * in seconds: two loops at the least, so a gesture never comes on loop after loop. A gesture due plays
+ * as the loop next reaches it, up to a loop later.
+ */
+export const IDLE_GESTURE_EVERY_SECONDS = { min: 10, max: 30 } as const;
+
+/** The share of a loop the golden ratio turns on by, so loops started that far apart in turn never stand two in step. */
+const GOLDEN_SHARE = (Math.sqrt(5) - 1) / 2;
+
+/**
+ * Where in its movement loops the body indexed `index` among those of its model starts them, as a
+ * share of a loop: the golden ratio's steps round it, so however many bodies are indexed from 0, each
+ * starts nearly evenly apart from the rest, and none in step with another.
+ */
+export function loopShare(index: number): number {
+  return (index * GOLDEN_SHARE) % 1;
+}
 
 /** An entity counts as moving for this long after its last position change. */
 export const MOTION_GRACE_WINDOW = 0.15;

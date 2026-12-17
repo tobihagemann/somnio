@@ -1,8 +1,9 @@
 import { sql } from 'kysely';
 import { Migrator } from 'kysely/migration';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newItemId, commonInstance } from '@somnio/core';
+import { buildSpaceCollision, bundledModelRegistry, canStand, newItemId, commonInstance, sectorAt } from '@somnio/core';
 import { common } from '../../../core/test/support/items.ts';
+import { loadSectorFixtures } from '../../../core/test/support/sectorFixture.ts';
 import { LegacyDatabaseError, MigrationError, migrateToLatest } from '../../src/migrate.ts';
 import { down as dreamersDown, up as dreamersUp } from '../../src/migrations/0001_dreamers.ts';
 import { down as itemsDown, up as itemsUp } from '../../src/migrations/0002_items.ts';
@@ -10,6 +11,8 @@ import { down as questsDown, up as questsUp } from '../../src/migrations/0003_qu
 import { down as newcomerErrandDown, up as newcomerErrandUp } from '../../src/migrations/0004_newcomer_errand.ts';
 import { down as dropNPCDialogStatesDown, up as dropNPCDialogStatesUp } from '../../src/migrations/0005_drop_npc_dialog_states.ts';
 import { down as wardrobeSlotsDown, up as wardrobeSlotsUp } from '../../src/migrations/0006_wardrobe_slots.ts';
+import { down as itemLinesDown, up as itemLinesUp } from '../../src/migrations/0007_item_lines.ts';
+import { down as dropWorldClockDown, up as dropWorldClockUp } from '../../src/migrations/0008_drop_world_clock.ts';
 import { PostgresCharacterRepository } from '../../src/repositories/characters.ts';
 import { PostgresItemRepository } from '../../src/repositories/items.ts';
 import { PostgresQuestRepository } from '../../src/repositories/quests.ts';
@@ -373,5 +376,81 @@ describe('upgrading a database from the plain and magic rarities', () => {
       },
       bag: [{ place: 4, item: { id: magicAmulet, baseId: 'amulet', tier: 2, rarity: 'uncommon', affixes: [{ affixId: 'spirit', value: 9 }] } }],
     });
+  });
+});
+
+describe('upgrading a database from before the Autumn Wood moved', () => {
+  let harness: DatabaseHarness;
+  /** On Blossom Meadow's road, which now covers the Autumn Wood's old place. */
+  const inTheWood = { x: 60, z: 20.3 };
+  const saves = [
+    ['Woodsman', 'outdoors', inTheWood],
+    // The east gate's edge, which the old layout gave the Autumn Wood, loaded first, and the square's side of it.
+    ['Gatecrosser', 'outdoors', { x: 40.96, z: 20.48 }],
+    ['Gatekeeper', 'outdoors', { x: 40.958, z: 20.48 }],
+    ['Grazier', 'outdoors', { x: 20, z: -15 }],
+    ['Mourner', 'outdoors', { x: -50, z: 20 }],
+    ['Reader', 'EdariaLibrary', { x: 3, z: 4 }],
+  ] as const;
+
+  beforeAll(async () => {
+    harness = await startDatabase({ migrate: false });
+    const beforeTheMove = new Migrator({
+      db: harness.db,
+      provider: {
+        getMigrations: () =>
+          Promise.resolve({
+            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
+            '0002_items': { up: itemsUp, down: itemsDown },
+            '0003_quests': { up: questsUp, down: questsDown },
+            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
+            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
+            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
+            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
+            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
+          }),
+      },
+    });
+    expect((await beforeTheMove.migrateToLatest()).error).toBeUndefined();
+    const accountId = crypto.randomUUID();
+    await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'wood@example.com')`.execute(harness.db);
+    for (const [name, space, position] of saves) {
+      await sql`INSERT INTO characters (
+        id, account_id, name, people, space, position_x, position_z, facing,
+        health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, coins
+      ) VALUES (
+        ${crypto.randomUUID()}, ${accountId}, ${name}, 'vigils', ${space}, ${position.x}, ${position.z}, 90, 100, 100, 100, 100, 100, 100, NOW(), ${name.toLowerCase()}, 0
+      )`.execute(harness.db);
+    }
+    await migrateToLatest(harness.db);
+  });
+
+  afterAll(async () => {
+    await harness.stop();
+  });
+
+  async function placeOf(name: string) {
+    const rows = await sql<{ space: string; x: number; z: number; facing: number }>`
+      SELECT space, position_x AS x, position_z AS z, facing FROM characters WHERE name = ${name}
+    `.execute(harness.db);
+    return rows.rows[0];
+  }
+
+  it('sends a save in the moved land home to the Library, though its spot is ground a body stands on in the land there now', async () => {
+    const outdoors = { id: 'outdoors', sectors: loadSectorFixtures().filter((sector) => sector.kind === 'outdoor') };
+    expect(sectorAt(outdoors, inTheWood)?.name).toBe('BlossomMeadow');
+    expect(canStand(buildSpaceCollision(outdoors, bundledModelRegistry()), inTheWood, [])).toBe(true);
+    expect(await placeOf('Woodsman')).toEqual({ space: 'EdariaLibrary', x: 0, z: 0, facing: 90 });
+    expect(await placeOf('Gatecrosser')).toEqual({ space: 'EdariaLibrary', x: 0, z: 0, facing: 90 });
+  });
+
+  it.each([
+    ['on the square side of the gate', 'Gatekeeper'],
+    ['in an unmoved land', 'Grazier'],
+    ['in the Graveyard', 'Mourner'],
+    ['in a room', 'Reader'],
+  ])('leaves a save %s where it was', async (_label, name) => {
+    const [, space, position] = saves.find(([each]) => each === name)!;
+    expect(await placeOf(name)).toEqual({ space, ...position, facing: 90 });
   });
 });

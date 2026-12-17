@@ -13,7 +13,8 @@ import {
 import type { GroundRaster, Rect } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, markInfluence, markReach } from '@somnio/protocol';
 import type { GroundMark, GroundPoint, GroundShape, SectorView } from '@somnio/protocol';
-import { GROUND_MATERIAL_IDS, MAX_GROUND_MATERIALS, groundMaterialChannel } from './groundMaterials';
+import { GROUND_MATERIAL_IDS, MAX_GROUND_MATERIALS, isGroundMaterialId, wobbleReachTexels } from './groundMaterials';
+import type { GroundMaterialId } from './groundMaterials';
 
 /**
  * A sector's painted ground as material weights: each texel's share of every floor material,
@@ -25,6 +26,10 @@ import { GROUND_MATERIAL_IDS, MAX_GROUND_MATERIALS, groundMaterialChannel } from
  * paints a point (each background's raw weight, each mark, each noise value) is a function of the
  * point in space coordinates and of the input itself, whichever sector computes it. And every
  * input that can reach a sector's raster is among that sector's inputs.
+ *
+ * A field's channels carry only the floor materials that can paint it, at most
+ * `MAX_GROUND_MATERIALS` of the longer list, so two fields may carry one material in different
+ * channels. The weights agree by material, which is what the shader draws and every reader reads.
  */
 
 /** What a sector's ground is rasterized from: the sector and the sectors touching it. */
@@ -35,8 +40,16 @@ export interface GroundFieldInputs {
 
 export interface GroundField {
   raster: GroundRaster;
-  /** RGBA bytes, row by row from the north-west texel: materials 0-3, then 4-7. */
+  /** The floor materials its channels carry, in channel order and in `GROUND_MATERIAL_IDS` order. */
+  materials: GroundMaterialId[];
+  /** RGBA bytes, row by row from the north-west texel: channels 0-3, then 4-7. */
   weights: [Uint8Array, Uint8Array];
+  /**
+   * A byte a texel, in the same order: 255 where the weights within the shader's wobble of the texel
+   * (`wobbleReachTexels`) differ anywhere, and 0 where they all match it, so a lookup there reads
+   * the same wobbled or not.
+   */
+  borders: Uint8Array;
 }
 
 /** The part of a sector its ground, and its neighbors' grounds, depend on. Placements and doors do not paint. */
@@ -54,7 +67,7 @@ function blendedNeighbors(inputs: GroundFieldInputs): SectorView[] {
 interface Background {
   rect: Rect;
   seed: number;
-  material: number;
+  material: GroundMaterialId;
 }
 
 interface PaintedMark {
@@ -64,7 +77,13 @@ interface PaintedMark {
   /** Its influence in space coordinates. */
   influence: Rect;
   seed: number;
-  material: number;
+  material: GroundMaterialId;
+}
+
+/** What paints a field: the backgrounds, then the marks. */
+interface Paint {
+  backgrounds: readonly Background[];
+  marks: readonly PaintedMark[];
 }
 
 const warned = new Set<string>();
@@ -75,24 +94,28 @@ function warnOnce(message: string): void {
   console.warn(message);
 }
 
-/** Weights for every texel of the sector's raster, a channel per floor material in `GROUND_MATERIAL_IDS` order. */
+/** Weights for every texel of the sector's raster, a channel per floor material the field carries. */
 export function rasterizeGround(inputs: GroundFieldInputs): GroundField {
   const raster = groundRaster(inputs.sector);
   const { texel, column, row, columns, rows } = raster;
   const count = columns * rows;
   const weights = new Float32Array(count * MAX_GROUND_MATERIALS);
   const paint = paintInputs(inputs);
+  const materials = carried(paint, inputs.sector.name);
+  const backgroundChannels = paint.backgrounds.map((background) => materials.indexOf(background.material));
 
   const raw = new Float32Array(paint.backgrounds.length);
   for (let j = 0; j < rows; j += 1) {
     const z = (row + j + 0.5) * texel;
     for (let i = 0; i < columns; i += 1) {
       const x = (column + i + 0.5) * texel;
-      backgroundWeights(paint.backgrounds, paint.own, x, z, raw, weights, (j * columns + i) * MAX_GROUND_MATERIALS);
+      backgroundWeights(paint.backgrounds, backgroundChannels, paint.own, x, z, raw, weights, (j * columns + i) * MAX_GROUND_MATERIALS);
     }
   }
 
   for (const painted of paint.marks) {
+    const painting = materials.indexOf(painted.material);
+    if (painting === -1) continue;
     const from = Math.max(0, Math.floor(painted.influence.x / texel - column));
     const to = Math.min(columns, Math.ceil((painted.influence.x + painted.influence.width) / texel - column));
     const top = Math.max(0, Math.floor(painted.influence.z / texel - row));
@@ -104,8 +127,8 @@ export function rasterizeGround(inputs: GroundFieldInputs): GroundField {
         const alpha = markAlpha(painted, x, z);
         if (alpha <= 0) continue;
         const offset = (j * columns + i) * MAX_GROUND_MATERIALS;
-        for (let channel = 0; channel < MAX_GROUND_MATERIALS; channel += 1) {
-          weights[offset + channel] = weights[offset + channel]! * (1 - alpha) + (channel === painted.material ? alpha : 0);
+        for (let each = 0; each < MAX_GROUND_MATERIALS; each += 1) {
+          weights[offset + each] = weights[offset + each]! * (1 - alpha) + (each === painting ? alpha : 0);
         }
       }
     }
@@ -119,12 +142,90 @@ export function rasterizeGround(inputs: GroundFieldInputs): GroundField {
       high[index * 4 + channel] = Math.round(weights[index * MAX_GROUND_MATERIALS + 4 + channel]! * 255);
     }
   }
-  return { raster, weights: [low, high] };
+  return { raster, materials, weights: [low, high], borders: groundBorders(low, high, columns, rows, wobbleReachTexels(texel)) };
+}
+
+/**
+ * Marks every texel within `reach` texels, along each axis, of a texel whose weights differ from its
+ * east or its south neighbor's, spread over the reach east and west and then north and south. Past
+ * the raster's edge a texel reads as the edge's, as the clamped texture does, so nothing differs there.
+ */
+function groundBorders(low: Uint8Array, high: Uint8Array, columns: number, rows: number, reach: number): Uint8Array {
+  const differs = (a: number, b: number): boolean => {
+    for (let channel = 0; channel < 4; channel += 1) {
+      if (low[a * 4 + channel] !== low[b * 4 + channel] || high[a * 4 + channel] !== high[b * 4 + channel]) return true;
+    }
+    return false;
+  };
+  const steps = new Uint8Array(columns * rows);
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < columns; i += 1) {
+      const index = j * columns + i;
+      steps[index] = (i + 1 < columns && differs(index, index + 1)) || (j + 1 < rows && differs(index, index + columns)) ? 1 : 0;
+    }
+  }
+  const across = spread(steps, reach, rows, columns, columns, 1);
+  const borders = spread(across, reach, columns, rows, 1, columns);
+  for (let index = 0; index < borders.length; index += 1) borders[index] = borders[index]! * 255;
+  return borders;
+}
+
+/** Marks each texel with a mark within `reach` of it along its line: `lines` lines, `lineStride` apart, of `length` texels `stride` apart. */
+function spread(marks: Uint8Array, reach: number, lines: number, length: number, lineStride: number, stride: number): Uint8Array {
+  const spreadMarks = new Uint8Array(marks.length);
+  for (let line = 0; line < lines; line += 1) {
+    const start = line * lineStride;
+    for (let at = 0; at < length; at += 1) {
+      for (let from = Math.max(0, at - reach); from <= Math.min(length - 1, at + reach); from += 1) {
+        if (marks[start + from * stride] === 0) continue;
+        spreadMarks[start + at * stride] = 1;
+        break;
+      }
+    }
+  }
+  return spreadMarks;
+}
+
+/** The floor materials the sector's field carries in its channels, as `rasterizeGround` gives them, read without rasterizing. */
+export function groundFieldChannels(inputs: GroundFieldInputs): GroundMaterialId[] {
+  return carried(paintInputs(inputs), inputs.sector.name);
+}
+
+/**
+ * The materials of the inputs, at most `MAX_GROUND_MATERIALS` of them in `GROUND_MATERIAL_IDS`
+ * order. The backgrounds' are kept first, then the marks' in the order they first paint, so a field
+ * past its channels drops the marks' that come last.
+ */
+function carried(paint: Paint, sectorName: string): GroundMaterialId[] {
+  const used = usedMaterials(paint);
+  if (used.length > MAX_GROUND_MATERIALS) {
+    warnOnce(
+      `the ground of ${sectorName} takes ${used.length} floor materials, past ${MAX_GROUND_MATERIALS}; leaving the marks of ${used.slice(MAX_GROUND_MATERIALS).join(', ')} unpainted`,
+    );
+  }
+  const kept = used.slice(0, MAX_GROUND_MATERIALS);
+  return GROUND_MATERIAL_IDS.filter((id) => kept.includes(id));
+}
+
+/**
+ * Every floor material that can paint the sector's field, however many, in `GROUND_MATERIAL_IDS`
+ * order. More than `MAX_GROUND_MATERIALS` is an authoring error the editor reports, since the field
+ * then leaves unpainted the marks of the materials that first paint last (`carried`).
+ */
+export function groundFieldMaterials(inputs: GroundFieldInputs): GroundMaterialId[] {
+  const used = usedMaterials(paintInputs(inputs));
+  return GROUND_MATERIAL_IDS.filter((id) => used.includes(id));
+}
+
+/** Each material the backgrounds and the marks paint with, once, in the order they first do, the backgrounds' first. */
+function usedMaterials(paint: Paint): GroundMaterialId[] {
+  return [...new Set([...paint.backgrounds, ...paint.marks].map((input) => input.material))];
 }
 
 /**
  * The material weights at one point of a sector's field as rasterized, bilinear between texel
- * centers, as the shader reads them. Clamped to the raster's edge.
+ * centers, as the shader reads them, in `GROUND_MATERIAL_IDS` order whatever channels the field
+ * carries them in. Clamped to the raster's edge.
  */
 export function sampleGroundField(field: GroundField, x: number, z: number): number[] {
   const { texel, column, row, columns, rows } = field.raster;
@@ -137,11 +238,13 @@ export function sampleGroundField(field: GroundField, x: number, z: number): num
   const u = fx - i;
   const v = fz - j;
   const at = (ci: number, cj: number, channel: number): number => field.weights[channel < 4 ? 0 : 1][(cj * columns + ci) * 4 + (channel % 4)]! / 255;
-  return Array.from({ length: MAX_GROUND_MATERIALS }, (_, channel) => {
+  const weights = GROUND_MATERIAL_IDS.map(() => 0);
+  field.materials.forEach((material, channel) => {
     const top = at(i, j, channel) * (1 - u) + at(right, j, channel) * u;
     const bottom = at(i, below, channel) * (1 - u) + at(right, below, channel) * u;
-    return top * (1 - v) + bottom * v;
+    weights[GROUND_MATERIAL_IDS.indexOf(material)] = top * (1 - v) + bottom * v;
   });
+  return weights;
 }
 
 /**
@@ -155,12 +258,9 @@ function paintInputs(inputs: GroundFieldInputs): { backgrounds: Background[]; ow
   const sectors = [inputs.sector, ...blendedNeighbors(inputs)].toSorted((a, b) => compare(a.name, b.name));
   const own = sectors.indexOf(inputs.sector);
   const backgrounds = sectors.map((sector): Background => {
-    let material = groundMaterialChannel(sector.ground.backgroundMaterialId);
-    if (material === undefined) {
-      warnOnce(`floor material "${sector.ground.backgroundMaterialId}" has no recipe; drawing ${GROUND_MATERIAL_IDS[0]} instead`);
-      material = 0;
-    }
-    return { rect: sectorRect(sector), seed: hashString(sector.name), material };
+    const id = sector.ground.backgroundMaterialId;
+    if (!isGroundMaterialId(id)) warnOnce(`floor material "${id}" has no recipe; drawing ${GROUND_MATERIAL_IDS[0]} instead`);
+    return { rect: sectorRect(sector), seed: hashString(sector.name), material: isGroundMaterialId(id) ? id : GROUND_MATERIAL_IDS[0] };
   });
   const marks: PaintedMark[] = [];
   for (const sector of sectors) {
@@ -169,9 +269,9 @@ function paintInputs(inputs: GroundFieldInputs): { backgrounds: Background[]; ow
       const local = markInfluence(mark.shape);
       const influence = { x: origin.x + local.x, z: origin.z + local.z, width: local.width, depth: local.depth };
       if (!rectsOverlap(influence, padded)) continue;
-      const material = groundMaterialChannel(mark.materialId);
-      if (material === undefined) {
-        warnOnce(`floor material "${mark.materialId}" has no recipe; leaving its marks unpainted`);
+      const material = mark.materialId;
+      if (!isGroundMaterialId(material)) {
+        warnOnce(`floor material "${material}" has no recipe; leaving its marks unpainted`);
         continue;
       }
       const points = mark.shape.points.map((point) => ({ x: origin.x + point.x, z: origin.z + point.z }));
@@ -181,9 +281,10 @@ function paintInputs(inputs: GroundFieldInputs): { backgrounds: Background[]; ow
   return { backgrounds, own, marks };
 }
 
-/** Each background's raw weight at the point, normalized into its material's channel; the sector's own background where none reaches. */
+/** Each background's raw weight at the point, normalized into its material's channel (`channels`, by background); the sector's own background where none reaches. */
 function backgroundWeights(
   backgrounds: readonly Background[],
+  channels: readonly number[],
   own: number,
   x: number,
   z: number,
@@ -197,11 +298,11 @@ function backgroundWeights(
     total += raw[index];
   });
   if (total === 0) {
-    weights[offset + backgrounds[own]!.material] = 1;
+    weights[offset + channels[own]!] = 1;
     return;
   }
-  backgrounds.forEach((background, index) => {
-    weights[offset + background.material] = weights[offset + background.material]! + raw[index]! / total;
+  channels.forEach((channel, index) => {
+    weights[offset + channel] = weights[offset + channel]! + raw[index]! / total;
   });
 }
 

@@ -57,6 +57,8 @@ const REGISTRY: SoundRegistry = {
   cues: {},
   equip: {},
   monsters: {},
+  flights: {},
+  falls: {},
   footsteps: { models: [], contacts: {} },
   title: 'music-title',
   places: {

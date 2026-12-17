@@ -1,0 +1,2662 @@
+{
+  "blockers": [
+    {
+      "depth": 6.4,
+      "id": "thaw-channel-north",
+      "width": 40.96,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 5.12,
+      "id": "thaw-river-west",
+      "width": 10.628,
+      "x": 0,
+      "z": 17.92
+    },
+    {
+      "depth": 5.12,
+      "id": "thaw-river-middle-west",
+      "width": 11.404,
+      "x": 12.412,
+      "z": 17.92
+    },
+    {
+      "depth": 5.12,
+      "id": "thaw-river-middle-east",
+      "width": 8.844,
+      "x": 24.824,
+      "z": 17.92
+    },
+    {
+      "depth": 5.12,
+      "id": "thaw-river-east",
+      "width": 5.508,
+      "x": 35.452,
+      "z": 17.92
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "petal-meadow",
+    "marks": [
+      {
+        "id": "gen-road-thaw-rivers",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 12.25,
+              "z": 40.784
+            },
+            {
+              "x": 12.229,
+              "z": 40.784
+            },
+            {
+              "x": 12.208,
+              "z": 39.902
+            },
+            {
+              "x": 12.187,
+              "z": 38.933
+            },
+            {
+              "x": 12.166,
+              "z": 37.964
+            },
+            {
+              "x": 12.144,
+              "z": 36.996
+            },
+            {
+              "x": 12.123,
+              "z": 36.027
+            },
+            {
+              "x": 12.102,
+              "z": 35.058
+            },
+            {
+              "x": 12.081,
+              "z": 34.089
+            },
+            {
+              "x": 12.06,
+              "z": 33.12
+            },
+            {
+              "x": 12.039,
+              "z": 32.151
+            },
+            {
+              "x": 12.018,
+              "z": 31.182
+            },
+            {
+              "x": 11.997,
+              "z": 30.213
+            },
+            {
+              "x": 11.976,
+              "z": 29.244
+            },
+            {
+              "x": 11.954,
+              "z": 28.276
+            },
+            {
+              "x": 11.933,
+              "z": 27.307
+            },
+            {
+              "x": 11.912,
+              "z": 26.338
+            },
+            {
+              "x": 11.891,
+              "z": 25.369
+            },
+            {
+              "x": 11.87,
+              "z": 24.4
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "gen-trail-thaw-south-bank",
+        "materialId": "dirt-path",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 11.92,
+              "z": 26.6
+            },
+            {
+              "x": 12.891,
+              "z": 26.6
+            },
+            {
+              "x": 13.863,
+              "z": 26.6
+            },
+            {
+              "x": 14.834,
+              "z": 26.6
+            },
+            {
+              "x": 15.806,
+              "z": 26.6
+            },
+            {
+              "x": 16.777,
+              "z": 26.6
+            },
+            {
+              "x": 17.749,
+              "z": 26.6
+            },
+            {
+              "x": 18.72,
+              "z": 26.6
+            },
+            {
+              "x": 19.691,
+              "z": 26.6
+            },
+            {
+              "x": 20.663,
+              "z": 26.6
+            },
+            {
+              "x": 21.634,
+              "z": 26.6
+            },
+            {
+              "x": 22.606,
+              "z": 26.6
+            },
+            {
+              "x": 23.577,
+              "z": 26.6
+            },
+            {
+              "x": 24.549,
+              "z": 26.6
+            },
+            {
+              "x": 25.52,
+              "z": 26.6
+            },
+            {
+              "x": 26.491,
+              "z": 26.6
+            },
+            {
+              "x": 27.463,
+              "z": 26.6
+            },
+            {
+              "x": 28.434,
+              "z": 26.6
+            },
+            {
+              "x": 29.406,
+              "z": 26.6
+            },
+            {
+              "x": 30.377,
+              "z": 26.6
+            },
+            {
+              "x": 31.349,
+              "z": 26.6
+            },
+            {
+              "x": 32.32,
+              "z": 26.6
+            },
+            {
+              "x": 32.88,
+              "z": 26.05
+            },
+            {
+              "x": 33.44,
+              "z": 25.5
+            },
+            {
+              "x": 34,
+              "z": 24.95
+            },
+            {
+              "x": 34.56,
+              "z": 24.4
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-trail-thaw-ford",
+        "materialId": "dirt-path",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 24.32,
+              "z": 26.6
+            },
+            {
+              "x": 24.32,
+              "z": 25.867
+            },
+            {
+              "x": 24.32,
+              "z": 25.133
+            },
+            {
+              "x": 24.32,
+              "z": 24.4
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-trail-troll-village",
+        "materialId": "dirt-path",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 32.32,
+              "z": 26.6
+            },
+            {
+              "x": 33.184,
+              "z": 27
+            },
+            {
+              "x": 34.048,
+              "z": 27.4
+            },
+            {
+              "x": 34.912,
+              "z": 27.8
+            },
+            {
+              "x": 35.776,
+              "z": 28.2
+            },
+            {
+              "x": 36.64,
+              "z": 28.6
+            },
+            {
+              "x": 37.504,
+              "z": 29
+            },
+            {
+              "x": 38.368,
+              "z": 29.4
+            },
+            {
+              "x": 39.232,
+              "z": 29.8
+            },
+            {
+              "x": 40.096,
+              "z": 30.2
+            },
+            {
+              "x": 40.96,
+              "z": 30.6
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "channel-south-wet-outer",
+        "materialId": "wet-bank",
+        "opacity": 0.38,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0,
+              "z": 7.9
+            },
+            {
+              "x": 1.6,
+              "z": 8.083
+            },
+            {
+              "x": 3.2,
+              "z": 8.062
+            },
+            {
+              "x": 4.8,
+              "z": 7.651
+            },
+            {
+              "x": 6.4,
+              "z": 7.826
+            },
+            {
+              "x": 8,
+              "z": 7.853
+            },
+            {
+              "x": 9.6,
+              "z": 8.254
+            },
+            {
+              "x": 11.2,
+              "z": 7.788
+            },
+            {
+              "x": 12.8,
+              "z": 7.833
+            },
+            {
+              "x": 14.4,
+              "z": 7.644
+            },
+            {
+              "x": 16,
+              "z": 8.158
+            },
+            {
+              "x": 17.6,
+              "z": 8.002
+            },
+            {
+              "x": 19.2,
+              "z": 7.92
+            },
+            {
+              "x": 20.8,
+              "z": 7.638
+            },
+            {
+              "x": 22.4,
+              "z": 7.856
+            },
+            {
+              "x": 24,
+              "z": 8.112
+            },
+            {
+              "x": 25.6,
+              "z": 8
+            },
+            {
+              "x": 27.2,
+              "z": 7.854
+            },
+            {
+              "x": 28.8,
+              "z": 7.593
+            },
+            {
+              "x": 30.4,
+              "z": 8.04
+            },
+            {
+              "x": 32,
+              "z": 7.986
+            },
+            {
+              "x": 33.6,
+              "z": 8.122
+            },
+            {
+              "x": 35.2,
+              "z": 7.583
+            },
+            {
+              "x": 36.8,
+              "z": 7.865
+            },
+            {
+              "x": 38.4,
+              "z": 7.876
+            },
+            {
+              "x": 40,
+              "z": 8.218
+            },
+            {
+              "x": 41.6,
+              "z": 7.827
+            },
+            {
+              "x": 41.78,
+              "z": 7.9
+            },
+            {
+              "x": 41.78,
+              "z": 5.65
+            },
+            {
+              "x": 0,
+              "z": 5.65
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-north-wet-outer",
+        "materialId": "wet-bank",
+        "opacity": 0.38,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0,
+              "z": 16.299
+            },
+            {
+              "x": 1.6,
+              "z": 16.278
+            },
+            {
+              "x": 3.2,
+              "z": 16.757
+            },
+            {
+              "x": 4.8,
+              "z": 16.406
+            },
+            {
+              "x": 6.4,
+              "z": 16.413
+            },
+            {
+              "x": 8,
+              "z": 16.091
+            },
+            {
+              "x": 9.6,
+              "z": 16.595
+            },
+            {
+              "x": 11.2,
+              "z": 16.535
+            },
+            {
+              "x": 12.8,
+              "z": 16.555
+            },
+            {
+              "x": 14.4,
+              "z": 16.17
+            },
+            {
+              "x": 16,
+              "z": 16.3
+            },
+            {
+              "x": 17.6,
+              "z": 16.548
+            },
+            {
+              "x": 19.2,
+              "z": 16.592
+            },
+            {
+              "x": 20.8,
+              "z": 16.458
+            },
+            {
+              "x": 22.4,
+              "z": 16.113
+            },
+            {
+              "x": 24,
+              "z": 16.45
+            },
+            {
+              "x": 25.6,
+              "z": 16.474
+            },
+            {
+              "x": 27.2,
+              "z": 16.723
+            },
+            {
+              "x": 28.8,
+              "z": 16.18
+            },
+            {
+              "x": 30.4,
+              "z": 16.343
+            },
+            {
+              "x": 32,
+              "z": 16.289
+            },
+            {
+              "x": 33.6,
+              "z": 16.745
+            },
+            {
+              "x": 35.2,
+              "z": 16.434
+            },
+            {
+              "x": 36.8,
+              "z": 16.324
+            },
+            {
+              "x": 38.4,
+              "z": 16.199
+            },
+            {
+              "x": 40,
+              "z": 16.502
+            },
+            {
+              "x": 41.6,
+              "z": 16.662
+            },
+            {
+              "x": 41.78,
+              "z": 16.42
+            },
+            {
+              "x": 41.78,
+              "z": 18.67
+            },
+            {
+              "x": 0,
+              "z": 18.67
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-south-wet-outer",
+        "materialId": "wet-bank",
+        "opacity": 0.38,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0,
+              "z": 24.624
+            },
+            {
+              "x": 1.6,
+              "z": 24.182
+            },
+            {
+              "x": 3.2,
+              "z": 24.619
+            },
+            {
+              "x": 4.8,
+              "z": 24.622
+            },
+            {
+              "x": 6.4,
+              "z": 24.777
+            },
+            {
+              "x": 8,
+              "z": 24.344
+            },
+            {
+              "x": 9.6,
+              "z": 24.376
+            },
+            {
+              "x": 11.2,
+              "z": 24.558
+            },
+            {
+              "x": 12.8,
+              "z": 24.739
+            },
+            {
+              "x": 14.4,
+              "z": 24.666
+            },
+            {
+              "x": 16,
+              "z": 24.282
+            },
+            {
+              "x": 17.6,
+              "z": 24.476
+            },
+            {
+              "x": 19.2,
+              "z": 24.524
+            },
+            {
+              "x": 20.8,
+              "z": 24.886
+            },
+            {
+              "x": 22.4,
+              "z": 24.401
+            },
+            {
+              "x": 24,
+              "z": 24.466
+            },
+            {
+              "x": 25.6,
+              "z": 24.305
+            },
+            {
+              "x": 27.2,
+              "z": 24.825
+            },
+            {
+              "x": 28.8,
+              "z": 24.62
+            },
+            {
+              "x": 30.4,
+              "z": 24.542
+            },
+            {
+              "x": 32,
+              "z": 24.27
+            },
+            {
+              "x": 33.6,
+              "z": 24.534
+            },
+            {
+              "x": 35.2,
+              "z": 24.753
+            },
+            {
+              "x": 36.8,
+              "z": 24.628
+            },
+            {
+              "x": 38.4,
+              "z": 24.462
+            },
+            {
+              "x": 40,
+              "z": 24.252
+            },
+            {
+              "x": 41.6,
+              "z": 24.702
+            },
+            {
+              "x": 41.78,
+              "z": 24.54
+            },
+            {
+              "x": 41.78,
+              "z": 22.29
+            },
+            {
+              "x": 0,
+              "z": 22.29
+            }
+          ]
+        }
+      },
+      {
+        "id": "channel-south-wet",
+        "materialId": "wet-bank",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0,
+              "z": 7.645
+            },
+            {
+              "x": 1.6,
+              "z": 7.419
+            },
+            {
+              "x": 3.2,
+              "z": 7.344
+            },
+            {
+              "x": 4.8,
+              "z": 7.077
+            },
+            {
+              "x": 6.4,
+              "z": 7.362
+            },
+            {
+              "x": 8,
+              "z": 7.562
+            },
+            {
+              "x": 9.6,
+              "z": 7.433
+            },
+            {
+              "x": 11.2,
+              "z": 7.258
+            },
+            {
+              "x": 12.8,
+              "z": 7.072
+            },
+            {
+              "x": 14.4,
+              "z": 7.521
+            },
+            {
+              "x": 16,
+              "z": 7.444
+            },
+            {
+              "x": 17.6,
+              "z": 7.53
+            },
+            {
+              "x": 19.2,
+              "z": 7.011
+            },
+            {
+              "x": 20.8,
+              "z": 7.348
+            },
+            {
+              "x": 22.4,
+              "z": 7.354
+            },
+            {
+              "x": 24,
+              "z": 7.665
+            },
+            {
+              "x": 25.6,
+              "z": 7.223
+            },
+            {
+              "x": 27.2,
+              "z": 7.198
+            },
+            {
+              "x": 28.8,
+              "z": 7.24
+            },
+            {
+              "x": 30.4,
+              "z": 7.544
+            },
+            {
+              "x": 32,
+              "z": 7.532
+            },
+            {
+              "x": 33.6,
+              "z": 7.191
+            },
+            {
+              "x": 35.2,
+              "z": 7.216
+            },
+            {
+              "x": 36.8,
+              "z": 7.255
+            },
+            {
+              "x": 38.4,
+              "z": 7.685
+            },
+            {
+              "x": 40,
+              "z": 7.314
+            },
+            {
+              "x": 41.6,
+              "z": 7.321
+            },
+            {
+              "x": 41.78,
+              "z": 7.35
+            },
+            {
+              "x": 41.78,
+              "z": 5.65
+            },
+            {
+              "x": 0,
+              "z": 5.65
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-north-wet",
+        "materialId": "wet-bank",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0,
+              "z": 16.898
+            },
+            {
+              "x": 1.6,
+              "z": 17.114
+            },
+            {
+              "x": 3.2,
+              "z": 17.14
+            },
+            {
+              "x": 4.8,
+              "z": 16.953
+            },
+            {
+              "x": 6.4,
+              "z": 16.675
+            },
+            {
+              "x": 8,
+              "z": 17.029
+            },
+            {
+              "x": 9.6,
+              "z": 17.052
+            },
+            {
+              "x": 11.2,
+              "z": 17.238
+            },
+            {
+              "x": 12.8,
+              "z": 16.697
+            },
+            {
+              "x": 14.4,
+              "z": 16.908
+            },
+            {
+              "x": 16,
+              "z": 16.874
+            },
+            {
+              "x": 17.6,
+              "z": 17.31
+            },
+            {
+              "x": 19.2,
+              "z": 16.935
+            },
+            {
+              "x": 20.8,
+              "z": 16.863
+            },
+            {
+              "x": 22.4,
+              "z": 16.759
+            },
+            {
+              "x": 24,
+              "z": 17.105
+            },
+            {
+              "x": 25.6,
+              "z": 17.188
+            },
+            {
+              "x": 27.2,
+              "z": 16.923
+            },
+            {
+              "x": 28.8,
+              "z": 16.82
+            },
+            {
+              "x": 30.4,
+              "z": 16.785
+            },
+            {
+              "x": 32,
+              "z": 17.252
+            },
+            {
+              "x": 33.6,
+              "z": 17.019
+            },
+            {
+              "x": 35.2,
+              "z": 17.021
+            },
+            {
+              "x": 36.8,
+              "z": 16.613
+            },
+            {
+              "x": 38.4,
+              "z": 17.088
+            },
+            {
+              "x": 40,
+              "z": 17.052
+            },
+            {
+              "x": 41.6,
+              "z": 17.199
+            },
+            {
+              "x": 41.78,
+              "z": 16.97
+            },
+            {
+              "x": 41.78,
+              "z": 18.67
+            },
+            {
+              "x": 0,
+              "z": 18.67
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-south-wet",
+        "materialId": "wet-bank",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0,
+              "z": 23.726
+            },
+            {
+              "x": 1.6,
+              "z": 23.944
+            },
+            {
+              "x": 3.2,
+              "z": 24.017
+            },
+            {
+              "x": 4.8,
+              "z": 24.316
+            },
+            {
+              "x": 6.4,
+              "z": 23.813
+            },
+            {
+              "x": 8,
+              "z": 23.91
+            },
+            {
+              "x": 9.6,
+              "z": 23.788
+            },
+            {
+              "x": 11.2,
+              "z": 24.306
+            },
+            {
+              "x": 12.8,
+              "z": 24.033
+            },
+            {
+              "x": 14.4,
+              "z": 23.967
+            },
+            {
+              "x": 16,
+              "z": 23.714
+            },
+            {
+              "x": 17.6,
+              "z": 24.041
+            },
+            {
+              "x": 19.2,
+              "z": 24.199
+            },
+            {
+              "x": 20.8,
+              "z": 24.058
+            },
+            {
+              "x": 22.4,
+              "z": 23.87
+            },
+            {
+              "x": 24,
+              "z": 23.737
+            },
+            {
+              "x": 25.6,
+              "z": 24.181
+            },
+            {
+              "x": 27.2,
+              "z": 24.086
+            },
+            {
+              "x": 28.8,
+              "z": 24.139
+            },
+            {
+              "x": 30.4,
+              "z": 23.641
+            },
+            {
+              "x": 32,
+              "z": 24.013
+            },
+            {
+              "x": 33.6,
+              "z": 24.011
+            },
+            {
+              "x": 35.2,
+              "z": 24.299
+            },
+            {
+              "x": 36.8,
+              "z": 23.828
+            },
+            {
+              "x": 38.4,
+              "z": 23.846
+            },
+            {
+              "x": 40,
+              "z": 23.897
+            },
+            {
+              "x": 41.6,
+              "z": 24.208
+            },
+            {
+              "x": 41.78,
+              "z": 23.99
+            },
+            {
+              "x": 41.78,
+              "z": 22.29
+            },
+            {
+              "x": 0,
+              "z": 22.29
+            }
+          ]
+        }
+      },
+      {
+        "id": "channel-south-pocket-1",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 2.258,
+              "z": 8.086
+            }
+          ],
+          "radius": 1.297
+        }
+      },
+      {
+        "id": "channel-south-pocket-2",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 7.833,
+              "z": 7.881
+            }
+          ],
+          "radius": 1.026
+        }
+      },
+      {
+        "id": "channel-south-pocket-3",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14.336,
+              "z": 7.872
+            }
+          ],
+          "radius": 1.074
+        }
+      },
+      {
+        "id": "channel-south-pocket-4",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 19.066,
+              "z": 7.9
+            }
+          ],
+          "radius": 1.085
+        }
+      },
+      {
+        "id": "channel-south-pocket-5",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 25.39,
+              "z": 8.195
+            }
+          ],
+          "radius": 1.354
+        }
+      },
+      {
+        "id": "channel-south-pocket-6",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 30.408,
+              "z": 8.019
+            }
+          ],
+          "radius": 1.208
+        }
+      },
+      {
+        "id": "channel-south-pocket-7",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 35.269,
+              "z": 7.777
+            }
+          ],
+          "radius": 1.11
+        }
+      },
+      {
+        "id": "channel-south-pocket-8",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 39.802,
+              "z": 8.079
+            }
+          ],
+          "radius": 1.098
+        }
+      },
+      {
+        "id": "branch-north-pocket-1",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 4.263,
+              "z": 15.998
+            }
+          ],
+          "radius": 1.364
+        }
+      },
+      {
+        "id": "branch-north-pocket-2",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 9.601,
+              "z": 16.498
+            }
+          ],
+          "radius": 1.038
+        }
+      },
+      {
+        "id": "branch-north-pocket-3",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 15.769,
+              "z": 16.074
+            }
+          ],
+          "radius": 1.288
+        }
+      },
+      {
+        "id": "branch-north-pocket-4",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.06,
+              "z": 16.314
+            }
+          ],
+          "radius": 1.303
+        }
+      },
+      {
+        "id": "branch-north-pocket-5",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 24.521,
+              "z": 16.117
+            }
+          ],
+          "radius": 1.214
+        }
+      },
+      {
+        "id": "branch-north-pocket-6",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 31.4,
+              "z": 16.325
+            }
+          ],
+          "radius": 0.986
+        }
+      },
+      {
+        "id": "branch-north-pocket-7",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 36.141,
+              "z": 16.045
+            }
+          ],
+          "radius": 1.357
+        }
+      },
+      {
+        "id": "branch-south-pocket-1",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 3.325,
+              "z": 24.648
+            }
+          ],
+          "radius": 1.191
+        }
+      },
+      {
+        "id": "branch-south-pocket-2",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 7.513,
+              "z": 24.419
+            }
+          ],
+          "radius": 1.031
+        }
+      },
+      {
+        "id": "branch-south-pocket-3",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14.618,
+              "z": 24.698
+            }
+          ],
+          "radius": 1.29
+        }
+      },
+      {
+        "id": "branch-south-pocket-4",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 19.428,
+              "z": 24.594
+            }
+          ],
+          "radius": 1.051
+        }
+      },
+      {
+        "id": "branch-south-pocket-5",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 25.58,
+              "z": 24.593
+            }
+          ],
+          "radius": 1.232
+        }
+      },
+      {
+        "id": "branch-south-pocket-6",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 32.117,
+              "z": 24.656
+            }
+          ],
+          "radius": 0.988
+        }
+      },
+      {
+        "id": "branch-south-pocket-7",
+        "materialId": "wet-bank",
+        "opacity": 0.69,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 36.552,
+              "z": 24.712
+            }
+          ],
+          "radius": 1.081
+        }
+      },
+      {
+        "id": "channel-water",
+        "materialId": "meltwater",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0.35,
+              "z": -0.825
+            },
+            {
+              "x": 41.78,
+              "z": -0.825
+            },
+            {
+              "x": 41.78,
+              "z": 6.4
+            },
+            {
+              "x": 0.35,
+              "z": 6.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "branch-water",
+        "materialId": "meltwater",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0.35,
+              "z": 17.92
+            },
+            {
+              "x": 41.78,
+              "z": 17.92
+            },
+            {
+              "x": 41.78,
+              "z": 23.04
+            },
+            {
+              "x": 0.35,
+              "z": 23.04
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 5,
+      "eliteChance": 0.05,
+      "id": "newts-west",
+      "kind": "melt-newt",
+      "maxAlive": 3,
+      "width": 5,
+      "x": 4.6,
+      "z": 8
+    },
+    {
+      "depth": 2.5,
+      "eliteChance": 0.05,
+      "id": "toad-west",
+      "kind": "mud-toad",
+      "maxAlive": 1,
+      "width": 2.5,
+      "x": 6.1,
+      "z": 9.5
+    },
+    {
+      "depth": 5,
+      "eliteChance": 0.05,
+      "id": "newts-middle",
+      "kind": "melt-newt",
+      "maxAlive": 3,
+      "width": 5,
+      "x": 15.5,
+      "z": 8
+    },
+    {
+      "depth": 2.5,
+      "eliteChance": 0.05,
+      "id": "toad-middle",
+      "kind": "mud-toad",
+      "maxAlive": 1,
+      "width": 2.5,
+      "x": 17,
+      "z": 9.5
+    },
+    {
+      "depth": 5,
+      "eliteChance": 0.05,
+      "id": "newts-east",
+      "kind": "melt-newt",
+      "maxAlive": 3,
+      "width": 5,
+      "x": 27.5,
+      "z": 8
+    },
+    {
+      "depth": 2.5,
+      "eliteChance": 0.05,
+      "id": "toad-east",
+      "kind": "mud-toad",
+      "maxAlive": 1,
+      "width": 2.5,
+      "x": 29,
+      "z": 9.5
+    },
+    {
+      "depth": 5.56,
+      "eliteChance": 1,
+      "id": "toad-ford",
+      "kind": "mud-toad",
+      "maxAlive": 1,
+      "respawnSeconds": 600,
+      "width": 1,
+      "x": 23.82,
+      "z": 17.7
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "I ferried folk across before the newts came. Now I mostly watch the ice."
+        },
+        {
+          "text": "Our kind came out of the thaw, they say. You can see why I stayed.",
+          "when": {
+            "people": "vigils"
+          }
+        },
+        {
+          "text": "Pomaria sent you? Five newts, $name. They crawl up the banks north of the bridges.",
+          "when": {
+            "quest": "what-the-thaw-carries",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The banks are quieter. Vetus, in the ruin past the Orchards, could use you too.",
+          "when": {
+            "quest": "what-the-thaw-carries",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Toads wake in the slush, and the one at the old ford is the worst. Drive off three?",
+          "when": {
+            "quest": "toads-at-the-ford",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three toads, $name. Any three, but mind the one at the ford.",
+          "when": {
+            "quest": "toads-at-the-ford",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 61,
+      "greeting": "Mind the ice, $name. It goes before it groans.",
+      "greetings": [
+        {
+          "people": "vigils",
+          "text": "Feel that cold, $name? Winter hasn't let go of us yet."
+        }
+      ],
+      "id": "rivus",
+      "name": "Rivus",
+      "outfit": [
+        {
+          "baseId": "cap",
+          "slot": "head",
+          "tier": 3
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 3
+        },
+        {
+          "slot": "legs",
+          "wearId": "rivus-waders"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "rivus-pole"
+        }
+      ],
+      "x": 16.3,
+      "z": 25.05
+    }
+  ],
+  "origin": {
+    "x": 122.88,
+    "z": -40.96
+  },
+  "placements": [
+    {
+      "id": "p0",
+      "modelId": "plank-bridge-a",
+      "x": 11.52,
+      "yaw": 90,
+      "z": 20.48
+    },
+    {
+      "id": "p1",
+      "modelId": "old-ford",
+      "x": 24.32,
+      "yaw": 90,
+      "z": 20.48
+    },
+    {
+      "id": "p2",
+      "modelId": "plank-bridge-b",
+      "x": 34.56,
+      "yaw": 90,
+      "z": 20.48
+    },
+    {
+      "id": "p3",
+      "modelId": "thaw-bank-d",
+      "x": 1.28,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p4",
+      "modelId": "reed-bed-b",
+      "x": 2.034,
+      "yaw": 315,
+      "z": 6.47
+    },
+    {
+      "id": "p5",
+      "modelId": "thaw-bank-b",
+      "x": 1.28,
+      "z": 17.92
+    },
+    {
+      "id": "p6",
+      "modelId": "ice-shelf-c",
+      "x": 1.28,
+      "yaw": -16,
+      "z": 18.54
+    },
+    {
+      "id": "p7",
+      "modelId": "thaw-slush-b",
+      "x": 1.15119,
+      "yaw": 18,
+      "z": 17.38
+    },
+    {
+      "id": "p8",
+      "modelId": "reed-bed-b",
+      "x": 2.034,
+      "yaw": 329,
+      "z": 17.53
+    },
+    {
+      "id": "p9",
+      "modelId": "thaw-bank-a",
+      "x": 1.28,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p10",
+      "modelId": "ice-shelf-b",
+      "x": 1.28,
+      "yaw": 130,
+      "z": 1.80119
+    },
+    {
+      "id": "p11",
+      "modelId": "thaw-bank-c",
+      "x": 3.84,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p12",
+      "modelId": "ice-shelf-c",
+      "x": 3.84,
+      "yaw": 201,
+      "z": 5.22
+    },
+    {
+      "id": "p13",
+      "modelId": "thaw-slush-a",
+      "x": 4.11764,
+      "yaw": 4,
+      "z": 6.94
+    },
+    {
+      "id": "p14",
+      "modelId": "reed-bed-a",
+      "x": 4.594,
+      "yaw": 194,
+      "z": 6.47
+    },
+    {
+      "id": "p15",
+      "modelId": "thaw-bank-d",
+      "x": 3.84,
+      "z": 17.92
+    },
+    {
+      "id": "p16",
+      "modelId": "thaw-bank-b",
+      "x": 3.84,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p17",
+      "modelId": "reed-bed-a",
+      "x": 4.594,
+      "yaw": 128,
+      "z": 23.65
+    },
+    {
+      "id": "p18",
+      "modelId": "ice-shelf-a",
+      "x": 3.84,
+      "yaw": 165,
+      "z": 1.15685
+    },
+    {
+      "id": "p19",
+      "modelId": "thaw-bank-b",
+      "x": 6.4,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p20",
+      "modelId": "ice-shelf-a",
+      "x": 6.4,
+      "yaw": 201,
+      "z": 5.22
+    },
+    {
+      "id": "p21",
+      "modelId": "thaw-slush-a",
+      "x": 6.68269,
+      "yaw": -23,
+      "z": 6.94
+    },
+    {
+      "id": "p22",
+      "modelId": "reed-bed-a",
+      "x": 7.154,
+      "yaw": 311,
+      "z": 6.47
+    },
+    {
+      "id": "p23",
+      "modelId": "thaw-bank-a",
+      "x": 6.4,
+      "z": 17.92
+    },
+    {
+      "id": "p24",
+      "modelId": "reed-bed-a",
+      "x": 7.154,
+      "yaw": 242,
+      "z": 17.53
+    },
+    {
+      "id": "p25",
+      "modelId": "thaw-bank-a",
+      "x": 6.4,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p26",
+      "modelId": "thaw-bank-b",
+      "x": 8.96,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p27",
+      "modelId": "ice-shelf-a",
+      "x": 8.96,
+      "yaw": 164,
+      "z": 5.22
+    },
+    {
+      "id": "p28",
+      "modelId": "thaw-slush-b",
+      "x": 8.88371,
+      "yaw": -23,
+      "z": 6.94
+    },
+    {
+      "id": "p29",
+      "modelId": "reed-bed-b",
+      "x": 9.714,
+      "yaw": 130,
+      "z": 6.47
+    },
+    {
+      "id": "p30",
+      "modelId": "thaw-bank-a",
+      "x": 8.96,
+      "z": 17.92
+    },
+    {
+      "id": "p31",
+      "modelId": "ice-shelf-c",
+      "x": 8.96,
+      "z": 18.54
+    },
+    {
+      "id": "p32",
+      "modelId": "thaw-slush-c",
+      "x": 9.03004,
+      "yaw": 4,
+      "z": 17.38
+    },
+    {
+      "id": "p33",
+      "modelId": "reed-bed-a",
+      "x": 9.34,
+      "yaw": 102,
+      "z": 17.53
+    },
+    {
+      "id": "p34",
+      "modelId": "thaw-bank-a",
+      "x": 8.96,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p35",
+      "modelId": "ice-shelf-b",
+      "x": 8.96,
+      "yaw": 180,
+      "z": 22.4
+    },
+    {
+      "id": "p36",
+      "modelId": "ice-shelf-a",
+      "x": 8.96,
+      "yaw": 10,
+      "z": 3.04435
+    },
+    {
+      "id": "p37",
+      "modelId": "thaw-bank-d",
+      "x": 11.52,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p38",
+      "modelId": "reed-bed-b",
+      "x": 12.274,
+      "yaw": 320,
+      "z": 6.47
+    },
+    {
+      "id": "p39",
+      "modelId": "thaw-bank-d",
+      "x": 14.08,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p40",
+      "modelId": "thaw-slush-b",
+      "x": 14.18027,
+      "yaw": 18,
+      "z": 6.94
+    },
+    {
+      "id": "p41",
+      "modelId": "reed-bed-b",
+      "x": 14.834,
+      "yaw": 319,
+      "z": 6.47
+    },
+    {
+      "id": "p42",
+      "modelId": "thaw-bank-d",
+      "x": 14.08,
+      "z": 17.92
+    },
+    {
+      "id": "p43",
+      "modelId": "ice-shelf-a",
+      "x": 14.08,
+      "z": 18.54
+    },
+    {
+      "id": "p44",
+      "modelId": "thaw-slush-a",
+      "x": 14.18717,
+      "yaw": -23,
+      "z": 17.38
+    },
+    {
+      "id": "p45",
+      "modelId": "reed-bed-b",
+      "x": 14.834,
+      "yaw": 137,
+      "z": 17.53
+    },
+    {
+      "id": "p46",
+      "modelId": "thaw-bank-b",
+      "x": 14.08,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p47",
+      "modelId": "ice-shelf-c",
+      "x": 14.08,
+      "yaw": 10,
+      "z": 1.73273
+    },
+    {
+      "id": "p48",
+      "modelId": "thaw-bank-c",
+      "x": 16.64,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p49",
+      "modelId": "ice-shelf-c",
+      "x": 16.64,
+      "yaw": 180,
+      "z": 5.22
+    },
+    {
+      "id": "p50",
+      "modelId": "thaw-slush-c",
+      "x": 16.5727,
+      "yaw": -23,
+      "z": 6.94
+    },
+    {
+      "id": "p51",
+      "modelId": "thaw-bank-a",
+      "x": 16.64,
+      "z": 17.92
+    },
+    {
+      "id": "p52",
+      "modelId": "ice-shelf-c",
+      "x": 16.64,
+      "z": 18.54
+    },
+    {
+      "id": "p53",
+      "modelId": "reed-bed-b",
+      "x": 17.394,
+      "yaw": 188,
+      "z": 17.53
+    },
+    {
+      "id": "p54",
+      "modelId": "thaw-bank-a",
+      "x": 16.64,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p55",
+      "modelId": "ice-shelf-c",
+      "x": 16.64,
+      "yaw": 165,
+      "z": 3.27775
+    },
+    {
+      "id": "p56",
+      "modelId": "thaw-bank-c",
+      "x": 19.2,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p57",
+      "modelId": "ice-shelf-b",
+      "x": 19.2,
+      "yaw": 180,
+      "z": 5.22
+    },
+    {
+      "id": "p58",
+      "modelId": "thaw-slush-a",
+      "x": 19.17555,
+      "yaw": -23,
+      "z": 6.94
+    },
+    {
+      "id": "p59",
+      "modelId": "reed-bed-a",
+      "x": 19.954,
+      "yaw": 243,
+      "z": 6.47
+    },
+    {
+      "id": "p60",
+      "modelId": "thaw-bank-c",
+      "x": 19.2,
+      "z": 17.92
+    },
+    {
+      "id": "p61",
+      "modelId": "ice-shelf-c",
+      "x": 19.2,
+      "yaw": 21,
+      "z": 18.54
+    },
+    {
+      "id": "p62",
+      "modelId": "thaw-slush-b",
+      "x": 19.29135,
+      "yaw": -23,
+      "z": 17.38
+    },
+    {
+      "id": "p63",
+      "modelId": "reed-bed-b",
+      "x": 19.954,
+      "yaw": 180,
+      "z": 17.53
+    },
+    {
+      "id": "p64",
+      "modelId": "thaw-bank-a",
+      "x": 19.2,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p65",
+      "modelId": "thaw-bank-d",
+      "x": 21.76,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p66",
+      "modelId": "thaw-slush-c",
+      "x": 21.60312,
+      "yaw": 4,
+      "z": 6.94
+    },
+    {
+      "id": "p67",
+      "modelId": "reed-bed-a",
+      "x": 22.514,
+      "yaw": 134,
+      "z": 6.47
+    },
+    {
+      "id": "p68",
+      "modelId": "thaw-bank-a",
+      "x": 21.76,
+      "z": 17.92
+    },
+    {
+      "id": "p69",
+      "modelId": "ice-shelf-b",
+      "x": 21.76,
+      "yaw": -16,
+      "z": 18.54
+    },
+    {
+      "id": "p70",
+      "modelId": "thaw-bank-b",
+      "x": 21.76,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p71",
+      "modelId": "ice-shelf-b",
+      "x": 21.76,
+      "yaw": 130,
+      "z": 2.43551
+    },
+    {
+      "id": "p72",
+      "modelId": "thaw-bank-b",
+      "x": 24.32,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p73",
+      "modelId": "ice-shelf-a",
+      "x": 24.32,
+      "yaw": 201,
+      "z": 5.22
+    },
+    {
+      "id": "p74",
+      "modelId": "thaw-slush-a",
+      "x": 24.08231,
+      "yaw": 4,
+      "z": 6.94
+    },
+    {
+      "id": "p75",
+      "modelId": "reed-bed-a",
+      "x": 25.074,
+      "yaw": 193,
+      "z": 6.47
+    },
+    {
+      "id": "p76",
+      "modelId": "thaw-bank-d",
+      "x": 26.88,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p77",
+      "modelId": "ice-shelf-b",
+      "x": 26.88,
+      "yaw": 180,
+      "z": 5.22
+    },
+    {
+      "id": "p78",
+      "modelId": "thaw-slush-c",
+      "x": 26.59763,
+      "yaw": 18,
+      "z": 6.94
+    },
+    {
+      "id": "p79",
+      "modelId": "thaw-bank-a",
+      "x": 26.88,
+      "z": 17.92
+    },
+    {
+      "id": "p80",
+      "modelId": "thaw-bank-a",
+      "x": 26.88,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p81",
+      "modelId": "ice-shelf-a",
+      "x": 26.88,
+      "yaw": 180,
+      "z": 22.4
+    },
+    {
+      "id": "p82",
+      "modelId": "reed-bed-b",
+      "x": 27.634,
+      "yaw": 148,
+      "z": 23.65
+    },
+    {
+      "id": "p83",
+      "modelId": "ice-shelf-c",
+      "x": 26.88,
+      "yaw": 165,
+      "z": 2.09145
+    },
+    {
+      "id": "p84",
+      "modelId": "thaw-bank-c",
+      "x": 29.44,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p85",
+      "modelId": "thaw-slush-b",
+      "x": 29.58781,
+      "yaw": 18,
+      "z": 6.94
+    },
+    {
+      "id": "p86",
+      "modelId": "reed-bed-b",
+      "x": 30.194,
+      "yaw": 229,
+      "z": 6.47
+    },
+    {
+      "id": "p87",
+      "modelId": "thaw-bank-c",
+      "x": 29.44,
+      "z": 17.92
+    },
+    {
+      "id": "p88",
+      "modelId": "ice-shelf-b",
+      "x": 29.44,
+      "yaw": -16,
+      "z": 18.54
+    },
+    {
+      "id": "p89",
+      "modelId": "thaw-slush-b",
+      "x": 29.21348,
+      "yaw": 4,
+      "z": 17.38
+    },
+    {
+      "id": "p90",
+      "modelId": "reed-bed-b",
+      "x": 30.194,
+      "yaw": 298,
+      "z": 17.53
+    },
+    {
+      "id": "p91",
+      "modelId": "thaw-bank-b",
+      "x": 29.44,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p92",
+      "modelId": "reed-bed-a",
+      "x": 30.194,
+      "yaw": 217,
+      "z": 23.65
+    },
+    {
+      "id": "p93",
+      "modelId": "ice-shelf-c",
+      "x": 29.44,
+      "yaw": 10,
+      "z": 2.62158
+    },
+    {
+      "id": "p94",
+      "modelId": "thaw-bank-c",
+      "x": 32,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p95",
+      "modelId": "ice-shelf-b",
+      "x": 32,
+      "yaw": 180,
+      "z": 5.22
+    },
+    {
+      "id": "p96",
+      "modelId": "thaw-slush-a",
+      "x": 32.00866,
+      "yaw": 4,
+      "z": 6.94
+    },
+    {
+      "id": "p97",
+      "modelId": "reed-bed-b",
+      "x": 32.754,
+      "yaw": 100,
+      "z": 6.47
+    },
+    {
+      "id": "p98",
+      "modelId": "thaw-bank-d",
+      "x": 32,
+      "z": 17.92
+    },
+    {
+      "id": "p99",
+      "modelId": "thaw-slush-b",
+      "x": 32.28295,
+      "yaw": 18,
+      "z": 17.38
+    },
+    {
+      "id": "p100",
+      "modelId": "reed-bed-b",
+      "x": 32.38,
+      "yaw": 239,
+      "z": 17.53
+    },
+    {
+      "id": "p101",
+      "modelId": "thaw-bank-a",
+      "x": 32,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p102",
+      "modelId": "reed-bed-b",
+      "x": 32.38,
+      "yaw": 126,
+      "z": 23.65
+    },
+    {
+      "id": "p103",
+      "modelId": "thaw-bank-c",
+      "x": 34.56,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p104",
+      "modelId": "ice-shelf-a",
+      "x": 34.56,
+      "yaw": 180,
+      "z": 5.22
+    },
+    {
+      "id": "p105",
+      "modelId": "thaw-slush-a",
+      "x": 34.67828,
+      "yaw": 18,
+      "z": 6.94
+    },
+    {
+      "id": "p106",
+      "modelId": "ice-shelf-a",
+      "x": 34.56,
+      "yaw": 10,
+      "z": 1.33585
+    },
+    {
+      "id": "p107",
+      "modelId": "thaw-bank-b",
+      "x": 37.12,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p108",
+      "modelId": "ice-shelf-b",
+      "x": 37.12,
+      "yaw": 164,
+      "z": 5.22
+    },
+    {
+      "id": "p109",
+      "modelId": "thaw-bank-c",
+      "x": 37.12,
+      "z": 17.92
+    },
+    {
+      "id": "p110",
+      "modelId": "thaw-slush-c",
+      "x": 36.97866,
+      "yaw": 4,
+      "z": 17.38
+    },
+    {
+      "id": "p111",
+      "modelId": "reed-bed-b",
+      "x": 37.874,
+      "yaw": 110,
+      "z": 17.53
+    },
+    {
+      "id": "p112",
+      "modelId": "thaw-bank-a",
+      "x": 37.12,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p113",
+      "modelId": "ice-shelf-b",
+      "x": 37.12,
+      "yaw": 164,
+      "z": 22.4
+    },
+    {
+      "id": "p114",
+      "modelId": "thaw-bank-d",
+      "x": 39.68,
+      "yaw": 180,
+      "z": 6.4
+    },
+    {
+      "id": "p115",
+      "modelId": "ice-shelf-a",
+      "x": 39.68,
+      "yaw": 180,
+      "z": 5.22
+    },
+    {
+      "id": "p116",
+      "modelId": "reed-bed-a",
+      "x": 40.18,
+      "yaw": 312,
+      "z": 6.47
+    },
+    {
+      "id": "p117",
+      "modelId": "thaw-bank-a",
+      "x": 39.68,
+      "z": 17.92
+    },
+    {
+      "id": "p118",
+      "modelId": "thaw-slush-c",
+      "x": 39.78324,
+      "yaw": 18,
+      "z": 17.38
+    },
+    {
+      "id": "p119",
+      "modelId": "thaw-bank-a",
+      "x": 39.68,
+      "yaw": 180,
+      "z": 23.04
+    },
+    {
+      "id": "p120",
+      "modelId": "reed-bed-b",
+      "x": 40.18,
+      "yaw": 321,
+      "z": 23.65
+    },
+    {
+      "id": "p121",
+      "modelId": "ice-shelf-b",
+      "x": 39.68,
+      "yaw": 130,
+      "z": 1.65081
+    },
+    {
+      "id": "p122",
+      "modelId": "reed-bed-a",
+      "x": 5.26,
+      "yaw": 328,
+      "z": 29.64
+    },
+    {
+      "id": "p123",
+      "modelId": "reed-bed-b",
+      "x": 5.98,
+      "yaw": 23,
+      "z": 28.99262
+    },
+    {
+      "id": "p124",
+      "modelId": "reed-bed-a",
+      "x": 6.7,
+      "yaw": 140,
+      "z": 29.5158
+    },
+    {
+      "id": "p125",
+      "modelId": "reed-bed-b",
+      "x": 7.42,
+      "yaw": 125,
+      "z": 29.21719
+    },
+    {
+      "id": "p126",
+      "modelId": "reed-bed-a",
+      "x": 8.14,
+      "yaw": 61,
+      "z": 29.23393
+    },
+    {
+      "id": "p127",
+      "modelId": "thaw-slush-a",
+      "x": 6.15,
+      "yaw": 159,
+      "z": 28.63
+    },
+    {
+      "id": "p128",
+      "modelId": "reed-bed-b",
+      "x": 27.76,
+      "yaw": 50,
+      "z": 30.14
+    },
+    {
+      "id": "p129",
+      "modelId": "reed-bed-a",
+      "x": 28.48,
+      "yaw": 66,
+      "z": 29.49262
+    },
+    {
+      "id": "p130",
+      "modelId": "reed-bed-b",
+      "x": 29.2,
+      "yaw": 177,
+      "z": 30.0158
+    },
+    {
+      "id": "p131",
+      "modelId": "reed-bed-a",
+      "x": 29.92,
+      "yaw": 168,
+      "z": 29.71719
+    },
+    {
+      "id": "p132",
+      "modelId": "reed-bed-b",
+      "x": 30.64,
+      "yaw": 246,
+      "z": 29.73393
+    },
+    {
+      "id": "p133",
+      "modelId": "thaw-slush-b",
+      "x": 28.65,
+      "yaw": 159,
+      "z": 29.13
+    },
+    {
+      "id": "p134",
+      "modelId": "reed-bed-a",
+      "x": 18.46,
+      "yaw": 41,
+      "z": 11.14
+    },
+    {
+      "id": "p135",
+      "modelId": "reed-bed-b",
+      "x": 19.18,
+      "yaw": 326,
+      "z": 10.49262
+    },
+    {
+      "id": "p136",
+      "modelId": "reed-bed-a",
+      "x": 19.9,
+      "yaw": 233,
+      "z": 11.0158
+    },
+    {
+      "id": "p137",
+      "modelId": "reed-bed-b",
+      "x": 20.62,
+      "yaw": 172,
+      "z": 10.71719
+    },
+    {
+      "id": "p138",
+      "modelId": "reed-bed-a",
+      "x": 21.34,
+      "yaw": 232,
+      "z": 10.73393
+    },
+    {
+      "id": "p139",
+      "modelId": "thaw-slush-c",
+      "x": 19.35,
+      "yaw": 159,
+      "z": 10.13
+    },
+    {
+      "id": "p140",
+      "modelId": "reed-bed-b",
+      "x": 34.06,
+      "yaw": 43,
+      "z": 35.94
+    },
+    {
+      "id": "p141",
+      "modelId": "reed-bed-a",
+      "x": 34.78,
+      "yaw": 218,
+      "z": 35.29262
+    },
+    {
+      "id": "p142",
+      "modelId": "reed-bed-b",
+      "x": 35.5,
+      "yaw": 47,
+      "z": 35.8158
+    },
+    {
+      "id": "p143",
+      "modelId": "reed-bed-a",
+      "x": 36.22,
+      "yaw": 32,
+      "z": 35.51719
+    },
+    {
+      "id": "p144",
+      "modelId": "reed-bed-b",
+      "x": 36.94,
+      "yaw": 25,
+      "z": 35.53393
+    },
+    {
+      "id": "p145",
+      "modelId": "thaw-slush-a",
+      "x": 34.95,
+      "yaw": 159,
+      "z": 34.93
+    },
+    {
+      "id": "p146",
+      "modelId": "river-ferry",
+      "x": 17.46,
+      "z": 21.46
+    },
+    {
+      "id": "ferry-bell",
+      "modelId": "ferry-bell",
+      "x": 17.85,
+      "z": 24.24
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  }
+}

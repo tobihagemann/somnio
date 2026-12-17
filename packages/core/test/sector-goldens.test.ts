@@ -3,8 +3,9 @@ import { buildSpaceCollision, canStand, isLegalMove, npcBodies } from '../src/co
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { EDGE_TOLERANCE, distance, distanceToRect, rectContains, rectDistance } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
-import { bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
+import { bodyPeople, bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
 import { TELEGRAPHS, monsterKind } from '../src/monsterKinds.ts';
+import { PEOPLES } from '../src/people.ts';
 import { findPath, rasterizeWalkable, walkRasterInputs } from '../src/pathfinding.ts';
 import { quest, reachedAt } from '../src/quests.ts';
 import { sectorPointInSpace, sectorRect, spawnArea } from '../src/sector.ts';
@@ -69,15 +70,60 @@ function contents(sector: Sector): object {
 }
 
 describe('the committed world', () => {
-  it('is seven outdoor lands and nine interiors, each holding what it was authored with', () => {
+  it('is seventeen outdoor lands and twenty-one interiors, each holding what it was authored with', () => {
     expect(Object.fromEntries(sectors.map((sector) => [sector.name, contents(sector)]))).toEqual({
       AutumnWood: {
         kind: 'outdoor',
         size: { width: 40.96, depth: 40.96 },
-        origin: { x: 40.96, z: 0 },
+        origin: { x: -81.92, z: -40.96 },
         backgroundMaterialId: 'leaf-litter',
-        counts: { placements: 205, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 3, marks: 4 },
+        counts: { placements: 230, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 3, marks: 3 },
         doors: {},
+        npcs: {},
+      },
+      BeeFields: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 81.92, z: 0 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 537, blockers: 0, doors: 0, npcs: 1, monsterSpawns: 6, marks: 2 },
+        doors: {},
+        npcs: { mellita: 'dreamer-vigils' },
+      },
+      BlossomMeadow: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 40.96, z: 0 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 164, blockers: 0, doors: 0, npcs: 1, monsterSpawns: 5, marks: 4 },
+        doors: {},
+        npcs: { verna: 'dreamer-vigils' },
+      },
+      BlossomWood: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 81.92, z: 40.96 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 231, blockers: 6, doors: 0, npcs: 1, monsterSpawns: 5, marks: 21 },
+        doors: {},
+        npcs: { lupinus: 'lupinus' },
+      },
+      Bridgewrights: {
+        kind: 'interior',
+        size: { width: 6.4, depth: 5.12 },
+        brightness: 100,
+        backgroundMaterialId: 'stone-arena',
+        counts: { placements: 32, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-bridgewrights' },
+        npcs: {},
+      },
+      CombDrying: {
+        kind: 'interior',
+        size: { width: 6.4, depth: 5.12 },
+        brightness: 100,
+        backgroundMaterialId: 'wood-warm',
+        counts: { placements: 33, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'Orchards/to-combdrying' },
         npcs: {},
       },
       EdariaArena: {
@@ -85,7 +131,7 @@ describe('the committed world', () => {
         size: { width: 10.24, depth: 10.24 },
         brightness: 75,
         backgroundMaterialId: 'stone-arena',
-        counts: { placements: 62, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 1, marks: 0 },
+        counts: { placements: 73, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 1, marks: 0 },
         doors: { exit: 'EdariaSquare/to-edariaarena' },
         npcs: {},
       },
@@ -103,7 +149,7 @@ describe('the committed world', () => {
         size: { width: 7.68, depth: 7.68 },
         brightness: 100,
         backgroundMaterialId: 'wood-warm',
-        counts: { placements: 63, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
+        counts: { placements: 72, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
         doors: { exit: 'EdariaSquare/to-edariahealerhall' },
         npcs: { sana: 'healer-master' },
       },
@@ -112,7 +158,7 @@ describe('the committed world', () => {
         size: { width: 7.68, depth: 7.68 },
         brightness: 100,
         backgroundMaterialId: 'wood-warm',
-        counts: { placements: 66, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
+        counts: { placements: 75, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
         doors: { exit: 'EdariaSquare/to-edariainn' },
         npcs: { quieta: 'merchant' },
       },
@@ -121,7 +167,7 @@ describe('the committed world', () => {
         size: { width: 7.68, depth: 7.68 },
         brightness: 100,
         backgroundMaterialId: 'wood-warm',
-        counts: { placements: 50, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
+        counts: { placements: 60, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
         doors: { exit: 'EdariaSquare/to-edarialibrary' },
         npcs: { libus: 'libus' },
       },
@@ -130,7 +176,7 @@ describe('the committed world', () => {
         size: { width: 5.12, depth: 5.12 },
         brightness: 70,
         backgroundMaterialId: 'stone-arena',
-        counts: { placements: 36, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
+        counts: { placements: 39, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
         doors: { exit: 'EdariaSquare/to-edariamystictower' },
         npcs: { tacita: 'mystic-master' },
       },
@@ -139,7 +185,7 @@ describe('the committed world', () => {
         size: { width: 5.12, depth: 5.12 },
         brightness: 100,
         backgroundMaterialId: 'wood-warm',
-        counts: { placements: 37, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
+        counts: { placements: 41, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 0, marks: 0 },
         doors: { exit: 'EdariaSquare/to-edariashop' },
         npcs: { mercus: 'merchant' },
       },
@@ -148,7 +194,7 @@ describe('the committed world', () => {
         size: { width: 40.96, depth: 40.96 },
         origin: { x: 0, z: 0 },
         backgroundMaterialId: 'grass-meadow',
-        counts: { placements: 122, blockers: 0, doors: 7, npcs: 0, monsterSpawns: 0, marks: 21 },
+        counts: { placements: 122, blockers: 0, doors: 7, npcs: 4, monsterSpawns: 0, marks: 21 },
         doors: {
           'to-edarialibrary': 'EdariaLibrary/exit',
           'to-edariaarena': 'EdariaArena/exit',
@@ -158,23 +204,23 @@ describe('the committed world', () => {
           'to-edariahealerhall': 'EdariaHealerHall/exit',
           'to-edariamystictower': 'EdariaMysticTower/exit',
         },
-        npcs: {},
+        npcs: { oriens: 'dreamer-vigils', unda: 'dreamer-lumina', nuntius: 'dreamer-umbrae', lapis: 'dreamer-sopors' },
       },
       Graveyard: {
         kind: 'outdoor',
         size: { width: 40.96, depth: 40.96 },
         origin: { x: -71.68, z: 0 },
         backgroundMaterialId: 'forest-floor',
-        counts: { placements: 267, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 2, marks: 4 },
+        counts: { placements: 244, blockers: 0, doors: 1, npcs: 1, monsterSpawns: 2, marks: 5 },
         doors: { 'to-graveyardcrypt': 'GraveyardCrypt/exit' },
         npcs: { memor: 'libus' },
       },
       GraveyardBurialChamber: {
         kind: 'interior',
         size: { width: 15.36, depth: 11.52 },
-        brightness: 35,
+        brightness: 45,
         backgroundMaterialId: 'stone-arena',
-        counts: { placements: 67, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 1, marks: 0 },
+        counts: { placements: 83, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 1, marks: 0 },
         doors: { exit: 'GraveyardCrypt/to-graveyardburialchamber' },
         npcs: {},
       },
@@ -183,8 +229,62 @@ describe('the committed world', () => {
         size: { width: 15.36, depth: 10.24 },
         brightness: 40,
         backgroundMaterialId: 'stone-arena',
-        counts: { placements: 67, blockers: 0, doors: 2, npcs: 0, monsterSpawns: 2, marks: 0 },
+        counts: { placements: 99, blockers: 0, doors: 2, npcs: 0, monsterSpawns: 2, marks: 0 },
         doors: { exit: 'Graveyard/to-graveyardcrypt', 'to-graveyardburialchamber': 'GraveyardBurialChamber/exit' },
+        npcs: {},
+      },
+      Hive: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 81.92, z: -40.96 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 260, blockers: 15, doors: 1, npcs: 1, monsterSpawns: 7, marks: 27 },
+        doors: { mound: 'HiveCombs/exit' },
+        npcs: { lentus: 'dreamer-sopors' },
+      },
+      HiveCombs: {
+        kind: 'interior',
+        size: { width: 15.36, depth: 10.24 },
+        brightness: 60,
+        backgroundMaterialId: 'honeycomb-wax',
+        counts: { placements: 191, blockers: 0, doors: 2, npcs: 0, monsterSpawns: 4, marks: 0 },
+        doors: { royal: 'QueensCell/exit', exit: 'Hive/mound' },
+        npcs: {},
+      },
+      HoneyLoft: {
+        kind: 'interior',
+        size: { width: 5.12, depth: 6.4 },
+        brightness: 100,
+        backgroundMaterialId: 'wood-warm',
+        counts: { placements: 34, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'Orchards/to-honeyloft' },
+        npcs: {},
+      },
+      HornWatch: {
+        kind: 'interior',
+        size: { width: 5.12, depth: 5.12 },
+        brightness: 100,
+        backgroundMaterialId: 'stone-arena',
+        counts: { placements: 30, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-hornwatch' },
+        npcs: {},
+      },
+      Jungle: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 204.8, z: 0 },
+        backgroundMaterialId: 'jungle-floor',
+        counts: { placements: 248, blockers: 2, doors: 0, npcs: 1, monsterSpawns: 7, marks: 1 },
+        doors: {},
+        npcs: { semita: 'dreamer-vigils' },
+      },
+      NetMenders: {
+        kind: 'interior',
+        size: { width: 6.4, depth: 5.12 },
+        brightness: 100,
+        backgroundMaterialId: 'stone-arena',
+        counts: { placements: 35, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-netmenders' },
         npcs: {},
       },
       NorthMeadow: {
@@ -205,6 +305,69 @@ describe('the committed world', () => {
         doors: {},
         npcs: {},
       },
+      Orchards: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 122.88, z: 0 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 360, blockers: 0, doors: 3, npcs: 2, monsterSpawns: 2, marks: 5 },
+        doors: { 'to-combdrying': 'CombDrying/exit', 'to-honeyloft': 'HoneyLoft/exit', 'to-pomariaspress': 'PomariasPress/exit' },
+        npcs: { pomaria: 'pomaria', sarcina: 'sarcina' },
+      },
+      OvergrownRuin: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 163.84, z: 0 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 233, blockers: 1, doors: 0, npcs: 1, monsterSpawns: 9, marks: 14 },
+        doors: {},
+        npcs: { vetus: 'dreamer-umbrae' },
+      },
+      PomariasPress: {
+        kind: 'interior',
+        size: { width: 8.96, depth: 6.4 },
+        brightness: 100,
+        backgroundMaterialId: 'wood-warm',
+        counts: { placements: 48, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'Orchards/to-pomariaspress' },
+        npcs: {},
+      },
+      QueensCell: {
+        kind: 'interior',
+        size: { width: 14.08, depth: 11.52 },
+        brightness: 55,
+        backgroundMaterialId: 'honeycomb-wax',
+        counts: { placements: 190, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 1, marks: 0 },
+        doors: { exit: 'HiveCombs/royal' },
+        npcs: {},
+      },
+      ReedCradle: {
+        kind: 'interior',
+        size: { width: 5.12, depth: 6.4 },
+        brightness: 100,
+        backgroundMaterialId: 'wood-warm',
+        counts: { placements: 32, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-reedcradle' },
+        npcs: {},
+      },
+      RushWeavers: {
+        kind: 'interior',
+        size: { width: 6.4, depth: 6.4 },
+        brightness: 100,
+        backgroundMaterialId: 'wood-warm',
+        counts: { placements: 37, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-rushweavers' },
+        npcs: {},
+      },
+      SmokeKitchen: {
+        kind: 'interior',
+        size: { width: 7.68, depth: 5.12 },
+        brightness: 100,
+        backgroundMaterialId: 'stone-arena',
+        counts: { placements: 40, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-smokekitchen' },
+        npcs: {},
+      },
       SouthMeadow: {
         kind: 'outdoor',
         size: { width: 30.72, depth: 30.72 },
@@ -214,12 +377,56 @@ describe('the committed world', () => {
         doors: {},
         npcs: {},
       },
+      ThawRivers: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 122.88, z: -40.96 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 148, blockers: 5, doors: 0, npcs: 1, monsterSpawns: 7, marks: 34 },
+        doors: {},
+        npcs: { rivus: 'dreamer-vigils' },
+      },
+      TrollVillage: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 163.84, z: -40.96 },
+        backgroundMaterialId: 'petal-meadow',
+        counts: { placements: 157, blockers: 4, doors: 7, npcs: 1, monsterSpawns: 8, marks: 43 },
+        doors: {
+          'to-twobridges': 'TwoBridges/exit',
+          'to-hornwatch': 'HornWatch/exit',
+          'to-netmenders': 'NetMenders/exit',
+          'to-rushweavers': 'RushWeavers/exit',
+          'to-bridgewrights': 'Bridgewrights/exit',
+          'to-smokekitchen': 'SmokeKitchen/exit',
+          'to-reedcradle': 'ReedCradle/exit',
+        },
+        npcs: { lucilla: 'dreamer-lumina' },
+      },
+      TwoBridges: {
+        kind: 'interior',
+        size: { width: 10.24, depth: 7.68 },
+        brightness: 100,
+        backgroundMaterialId: 'stone-arena',
+        counts: { placements: 52, blockers: 0, doors: 1, npcs: 0, monsterSpawns: 0, marks: 0 },
+        doors: { exit: 'TrollVillage/to-twobridges' },
+        npcs: {},
+      },
+      VersHeart: {
+        kind: 'outdoor',
+        size: { width: 40.96, depth: 40.96 },
+        origin: { x: 204.8, z: -40.96 },
+        backgroundMaterialId: 'jungle-floor',
+        counts: { placements: 157, blockers: 3, doors: 0, npcs: 1, monsterSpawns: 3, marks: 1 },
+        doors: {},
+        npcs: { custos: 'custos' },
+      },
       WestMeadow: {
         kind: 'outdoor',
         size: { width: 30.72, depth: 30.72 },
         origin: { x: -30.72, z: 5.12 },
         backgroundMaterialId: 'grass-meadow',
-        counts: { placements: 61, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 1, marks: 3 },
+        counts: { placements: 62, blockers: 0, doors: 0, npcs: 0, monsterSpawns: 1, marks: 3 },
         doors: {},
         npcs: {},
       },
@@ -233,6 +440,7 @@ describe('the committed world', () => {
       'EdariaHealerHall/sana': 'healerMaster',
       'EdariaMysticTower/tacita': 'mysticMaster',
       'EdariaShop/mercus': 'shopkeeper',
+      'Orchards/sarcina': 'shopkeeper',
     });
     expect(byName.get('EdariaInn')?.spawn).toBeDefined();
   });
@@ -260,7 +468,11 @@ describe('the committed world', () => {
     expect(byName.get('NorthWood')).toMatchObject({ origin: { x: 5.12, z: -61.44 }, size: { width: 30.72, depth: 30.72 } });
     expect(byName.get('WestMeadow')).toMatchObject({ origin: { x: -30.72, z: 5.12 }, size: { width: 30.72, depth: 30.72 } });
     expect(byName.get('SouthMeadow')).toMatchObject({ origin: { x: 5.12, z: 40.96 }, size: { width: 30.72, depth: 30.72 } });
-    expect(byName.get('AutumnWood')).toMatchObject({ origin: { x: 40.96, z: 0 }, size: { width: 40.96, depth: 40.96 } });
+    expect(byName.get('BlossomMeadow')).toMatchObject({ origin: { x: 40.96, z: 0 }, size: { width: 40.96, depth: 40.96 } });
+    expect(byName.get('AutumnWood')).toMatchObject({ origin: { x: -81.92, z: -40.96 }, size: { width: 40.96, depth: 40.96 } });
+    expect(byName.get('Hive')).toMatchObject({ origin: { x: 81.92, z: -40.96 }, size: { width: 40.96, depth: 40.96 } });
+    expect(byName.get('BeeFields')).toMatchObject({ origin: { x: 81.92, z: 0 }, size: { width: 40.96, depth: 40.96 } });
+    expect(byName.get('BlossomWood')).toMatchObject({ origin: { x: 81.92, z: 40.96 }, size: { width: 40.96, depth: 40.96 } });
     expect(byName.get('Graveyard')).toMatchObject({ origin: { x: -71.68, z: 0 }, size: { width: 40.96, depth: 40.96 } });
   });
 
@@ -396,27 +608,40 @@ describe('the committed world', () => {
   });
 
   /** A dreamer crossing into a land, or standing at one of Tacita's hidden places, stands beyond the notice of every nightmare at rest in its spawn area. */
-  it.each(['NorthWood', 'AutumnWood', 'NorthMeadow', 'SouthMeadow', 'WestMeadow'])(
-    "keeps every nightmare of %s beyond notice of the edges it shares and of Tacita's hidden places there",
-    (name) => {
-      const land = byName.get(name)!;
-      const neighbors = neighborSectors(world.spaces.get(OUTDOOR_SPACE_ID)!, name);
-      const places = quest('mystic-trial').objectives.flatMap((objective) =>
-        objective.kind === 'reach' && objective.sector === name && objective.place !== undefined ? [objective.place] : [],
-      );
-      for (const spawn of land.monsterSpawns) {
-        const area = spawnArea(land, spawn);
-        const notice = monsterKind(spawn.kind).aggroRadius;
-        for (const neighbor of neighbors) expect(rectDistance(area, sectorRect(neighbor)), `${spawn.id} by ${neighbor.name}`).toBeGreaterThan(notice);
-        for (const place of places) {
-          expect(
-            distanceToRect(sectorPointInSpace(land, place), area) - place.radius - EDGE_TOLERANCE,
-            `${spawn.id} by (${place.x}, ${place.z})`,
-          ).toBeGreaterThan(notice);
-        }
+  it.each([
+    'NorthWood',
+    'AutumnWood',
+    'BlossomMeadow',
+    'BeeFields',
+    'Hive',
+    'BlossomWood',
+    'Orchards',
+    'ThawRivers',
+    'TrollVillage',
+    'OvergrownRuin',
+    'Jungle',
+    'VersHeart',
+    'NorthMeadow',
+    'SouthMeadow',
+    'WestMeadow',
+  ])("keeps every nightmare of %s beyond notice of the edges it shares and of Tacita's hidden places there", (name) => {
+    const land = byName.get(name)!;
+    const neighbors = neighborSectors(world.spaces.get(OUTDOOR_SPACE_ID)!, name);
+    const places = quest('mystic-trial').objectives.flatMap((objective) =>
+      objective.kind === 'reach' && objective.sector === name && objective.place !== undefined ? [objective.place] : [],
+    );
+    for (const spawn of land.monsterSpawns) {
+      const area = spawnArea(land, spawn);
+      const notice = monsterKind(spawn.kind).aggroRadius;
+      for (const neighbor of neighbors) expect(rectDistance(area, sectorRect(neighbor)), `${spawn.id} by ${neighbor.name}`).toBeGreaterThan(notice);
+      for (const place of places) {
+        expect(
+          distanceToRect(sectorPointInSpace(land, place), area) - place.radius - EDGE_TOLERANCE,
+          `${spawn.id} by (${place.x}, ${place.z})`,
+        ).toBeGreaterThan(notice);
       }
-    },
-  );
+    }
+  });
 
   it('lets a dreamer walk through the crypt hall from the Graveyard to the burial chamber', () => {
     const registry = bundledModelRegistry();
@@ -453,17 +678,46 @@ describe('the committed world', () => {
     }
   });
 
+  /** Every dreamer the world shows in a people's body is dressed alike with no other, and the townsfolk wear what a dreamer could, of the first two tiers. */
+  it("dresses no two NPCs alike, and Edaria's townsfolk each in another people's body and in wardrobe pieces of the first two tiers alone", () => {
+    const looks = sectors.flatMap((sector) =>
+      sector.npcs.flatMap((npc) =>
+        npc.outfit === undefined ? [] : [npc.outfit.map((piece) => [piece.slot, piece.wearId ?? piece.baseId, piece.tier].join(':')).join(' ')],
+      ),
+    );
+    expect(new Set(looks).size).toBe(looks.length);
+    const townsfolk = byName.get('EdariaSquare')!.npcs;
+    const registry = bundledModelRegistry();
+    expect(townsfolk.map((npc) => bodyPeople(registry, npc.characterModelId)).sort()).toEqual([...PEOPLES].sort());
+    for (const npc of townsfolk) {
+      expect(npc.outfit?.length, npc.id).toBeGreaterThan(0);
+      for (const piece of npc.outfit ?? [])
+        expect([piece.wearId, piece.line, piece.tier !== undefined && piece.tier <= 2], npc.id).toEqual([undefined, undefined, true]);
+    }
+  });
+
   it('builds with every door live, no collision issue, and a clear starter spawn', () => {
     expect(world.issues).toEqual([]);
     expect(byName.get('EdariaLibrary')?.spawn).toBeDefined();
 
     const outdoors = world.spaces.get(OUTDOOR_SPACE_ID)!;
     const neighbors = (name: string): string[] => neighborSectors(outdoors, name).map((sector) => sector.name);
-    expect(neighbors('EdariaSquare')).toEqual(['AutumnWood', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']);
+    expect(neighbors('EdariaSquare')).toEqual(['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']);
     expect(neighbors('NorthMeadow')).toEqual(['EdariaSquare', 'NorthWood']);
     expect(neighbors('NorthWood')).toEqual(['NorthMeadow']);
-    for (const land of ['SouthMeadow', 'AutumnWood']) expect(neighbors(land)).toEqual(['EdariaSquare']);
+    expect(neighbors('SouthMeadow')).toEqual(['EdariaSquare']);
+    expect(neighbors('BlossomMeadow')).toEqual(['BeeFields', 'BlossomWood', 'EdariaSquare', 'Hive']);
+    expect(neighbors('BeeFields')).toEqual(['BlossomMeadow', 'BlossomWood', 'Hive', 'Orchards', 'ThawRivers']);
+    expect(neighbors('Hive')).toEqual(['BeeFields', 'BlossomMeadow', 'Orchards', 'ThawRivers']);
+    expect(neighbors('BlossomWood')).toEqual(['BeeFields', 'BlossomMeadow', 'Orchards']);
+    expect(neighbors('Orchards')).toEqual(['BeeFields', 'BlossomWood', 'Hive', 'OvergrownRuin', 'ThawRivers', 'TrollVillage']);
+    expect(neighbors('ThawRivers')).toEqual(['BeeFields', 'Hive', 'Orchards', 'OvergrownRuin', 'TrollVillage']);
+    expect(neighbors('TrollVillage')).toEqual(['Jungle', 'Orchards', 'OvergrownRuin', 'ThawRivers', 'VersHeart']);
+    expect(neighbors('OvergrownRuin')).toEqual(['Jungle', 'Orchards', 'ThawRivers', 'TrollVillage', 'VersHeart']);
+    expect(neighbors('Jungle')).toEqual(['OvergrownRuin', 'TrollVillage', 'VersHeart']);
+    expect(neighbors('VersHeart')).toEqual(['Jungle', 'OvergrownRuin', 'TrollVillage']);
     expect(neighbors('WestMeadow')).toEqual(['EdariaSquare', 'Graveyard']);
-    expect(neighbors('Graveyard')).toEqual(['WestMeadow']);
+    expect(neighbors('Graveyard')).toEqual(['AutumnWood', 'WestMeadow']);
+    expect(neighbors('AutumnWood')).toEqual(['Graveyard']);
   });
 });
