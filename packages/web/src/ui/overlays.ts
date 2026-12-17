@@ -21,7 +21,7 @@ export interface OverlayCallbacks {
   onRegister: (form: RegistrationForm) => void;
   onShowOverlay: (overlay: OverlayKind | undefined) => void;
   onResume: () => void;
-  /** `dismissPresentedOverlay`: back out to the game menu while attached, else to login. */
+  /** Back out to the game menu. */
   onDismissOverlay: () => void;
   /** Back out of the registration form to login, dropping its inline error. Bound to Esc and Cancel alike. */
   onCancelRegistration: () => void;

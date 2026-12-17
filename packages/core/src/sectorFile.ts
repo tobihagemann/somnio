@@ -26,7 +26,7 @@ import { rectContains } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
 import { heading } from './heading.ts';
 import { isBaseItemId, itemLabelKey, slotsFor } from './items.ts';
-import { MONSTER_KIND_IDS, isSummonedKindId } from './monsterKinds.ts';
+import { MONSTER_KIND_IDS, bossMoves, callPoints, isSummonedKindId } from './monsterKinds.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS, dialogLineFits, dialogLineInBudget, listenerRolesFor } from './npcDialog.ts';
 import type { DialogCondition, DialogStep, ListenerRole } from './npcDialog.ts';
 import { PEOPLES } from './people.ts';
@@ -71,17 +71,20 @@ export function readSectorFile(text: string, name: string): Sector {
   try {
     const root = requireObject(parsed, 'sector');
     const view = decodeSectorView({ ...root, name }, 'sector');
+    const ground = { x: 0, z: 0, ...view.size };
     const npcs = mapRecords(root, 'npcs', 'sector', SOMNIO_CONSTANTS.maxSectorNPCs, decodeNPC);
     npcs.forEach((npc, index) => {
-      if (!rectContains({ x: 0, z: 0, ...view.size }, npc)) {
+      if (!rectContains(ground, npc)) {
         throw new WireDecodingError(`sector.npcs[${index}]`, `stands outside the sector at (${npc.x}, ${npc.z})`);
       }
     });
+    const monsterSpawns = mapRecords(root, 'monsterSpawns', 'sector', SOMNIO_CONSTANTS.maxSectorMonsterSpawns, decodeMonsterSpawn);
+    monsterSpawns.forEach((spawn, index) => requireOnGround(spawn, `sector.monsterSpawns[${index}]`, ground));
     return {
       ...view,
       ...(isAbsent(root, 'spawn') ? {} : { spawn: decodeSpawn(requireNested(root, 'spawn', 'sector'), 'sector.spawn') }),
       npcs,
-      monsterSpawns: mapRecords(root, 'monsterSpawns', 'sector', SOMNIO_CONSTANTS.maxSectorMonsterSpawns, decodeMonsterSpawn),
+      monsterSpawns,
     };
   } catch (error) {
     if (error instanceof WireDecodingError) throw new SectorFileError(error.message);
@@ -241,6 +244,26 @@ function decodeRoute(container: Record<string, unknown>, path: string, area: Rec
   });
   if (route.length < 2) throw new WireDecodingError(`${path}.route`, 'needs two points or more');
   return route;
+}
+
+/**
+ * Refuses a spawn whose area reaches past the sector's rect, or a calling boss's spawn with a call
+ * point off that rect. A summon flies straight from its point to the boss, who keeps to the area, so
+ * with both inside one sector every step of the flight stays on its ground.
+ */
+function requireOnGround(spawn: MonsterSpawn, path: string, ground: Rect): void {
+  const northWest = { x: spawn.x, z: spawn.z };
+  const southEast = { x: spawn.x + spawn.width, z: spawn.z + spawn.depth };
+  if (!rectContains(ground, northWest) || !rectContains(ground, southEast)) {
+    throw new WireDecodingError(path, `its area reaches past the sector at (${spawn.x}, ${spawn.z}), ${spawn.width} by ${spawn.depth}`);
+  }
+  const moves = bossMoves(spawn.kind);
+  if (moves?.schedule !== 'rotation' || moves.call === undefined) return;
+  callPoints(moves.call, spawn).forEach((point, index) => {
+    if (!rectContains(ground, point)) {
+      throw new WireDecodingError(path, `call point ${index} of its ${spawn.kind} lies outside the sector at (${point.x.toFixed(2)}, ${point.z.toFixed(2)})`);
+    }
+  });
 }
 
 function encodeMonsterSpawn({ eliteChance, ...spawn }: MonsterSpawn): Record<string, unknown> {

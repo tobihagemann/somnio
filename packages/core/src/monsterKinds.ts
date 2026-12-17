@@ -1,6 +1,7 @@
 import type { NightmareRank, TelegraphKind } from '@somnio/protocol';
 import type { EffectId } from './effects.ts';
-import type { Point } from './geometry.ts';
+import { rectCenter } from './geometry.ts';
+import type { Point, Rect } from './geometry.ts';
 import { headingRadians } from './heading.ts';
 import type { Heading } from './heading.ts';
 import type { Tier } from './items.ts';
@@ -745,8 +746,8 @@ export type BossBeat = { at: number | { afterFlight: number }; line: string } & 
 /**
  * A rotation boss's summons, who fly from fixed points to feed it. A call brings `perCall` of the
  * kind, by the dreamers in its chamber as the fight began, at `releaseSeconds` into the call, from
- * `points`, offsets from its chamber's center wherever it stands, leaving out any that falls outside
- * every sector of its space. A point may lie in a wall. In a call for one dreamer each further
+ * `points`, offsets from its chamber's center wherever it stands (`callPoints`). The sector reader
+ * refuses a spawn with a point off its sector. A point may lie in a wall. In a call for one dreamer each further
  * summon leaves the free point nearest the one before, and a fight's first call starts from the
  * point farthest from the boss. A summon flies straight at it through every body, never turned by
  * threat, and one that comes within `feedWithinMeters` of it feeds it: it gives the boss
@@ -765,6 +766,12 @@ export interface BossCall {
   healShare: number;
   jellyMeters: number;
   hungerShare: number;
+}
+
+/** Where a call's summons leave from: its `points` laid round the center of the boss's chamber, `area`. */
+export function callPoints(call: BossCall, area: Rect): Point[] {
+  const center = rectCenter(area);
+  return call.points.map((offset) => ({ x: center.x + offset.x, z: center.z + offset.z }));
 }
 
 /**

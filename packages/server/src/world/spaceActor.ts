@@ -73,6 +73,7 @@ import {
   balancePerSecond,
   bodiesBlock,
   bossMoves,
+  callPoints,
   buyBackable,
   buildSpaceCollision,
   canBuy,
@@ -107,7 +108,7 @@ import {
   headingFromCardinal,
   facingToward,
   headingFromVector,
-  headingRadians,
+  pointAhead,
   inventoryMessage,
   isAbilityId,
   isBountyId,
@@ -197,6 +198,7 @@ import {
   turnInGrant,
   turnedInAt,
   unequipItem,
+  visiting,
   wardShare,
   wholeAmount,
   windedAfter,
@@ -3190,8 +3192,7 @@ export class SpaceActor {
     for (let ring = 1; ring * REHOME_RING_METERS <= REHOME_METERS; ring += 1) {
       let best: Point | undefined;
       for (let index = 0; index < REHOME_RING_POINTS; index += 1) {
-        const radians = (index / REHOME_RING_POINTS) * 2 * Math.PI;
-        const point = { x: home.x + Math.sin(radians) * ring * REHOME_RING_METERS, z: home.z + Math.cos(radians) * ring * REHOME_RING_METERS };
+        const point = pointAhead(home, (index / REHOME_RING_POINTS) * 360, ring * REHOME_RING_METERS);
         if (!rectContains(monster.area, point, EDGE_TOLERANCE) || !isClear(this.collision, point, radius) || this.overlapsEntity(point, radius, monster))
           continue;
         if (best === undefined || distance(point, position) < distance(best, position)) best = point;
@@ -3582,9 +3583,9 @@ export class SpaceActor {
    */
   private freePointNear(center: Point, area: Rect, within: number, radius: number, nearest: number, taken: readonly Point[] = []): Point | undefined {
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt += 1) {
-      const radians = randomUnit(this.random) * 2 * Math.PI;
+      const bearing = randomUnit(this.random) * 360;
       const away = nearest + randomUnit(this.random) * (within - nearest);
-      const candidate = { x: center.x + Math.sin(radians) * away, z: center.z + Math.cos(radians) * away };
+      const candidate = pointAhead(center, bearing, away);
       if (
         rectContains(area, candidate) &&
         isClear(this.collision, candidate, radius) &&
@@ -3610,15 +3611,14 @@ export class SpaceActor {
 
   /**
    * A call's summons leave their points, each set to fly to the boss and feed it. The points are
-   * laid round the chamber's center, wherever the boss stands, and one outside every sector of the
-   * space is left out. A point may lie in a wall, since a summon flies through every body. The first
-   * of a fight's first call leaves the point farthest from the boss, any other first a point at
+   * laid round the chamber's center, wherever the boss stands (`callPoints`). None needs checking
+   * for ground, since the sector reader refuses a spawn with a point off its sector. A point may lie
+   * in a wall, since a summon flies through every body. The first of a fight's first call leaves the point farthest from the boss, any other first a point at
    * random. In a fight begun by one dreamer each further summon leaves the free point nearest the
    * one before, so one dreamer can take them all, and otherwise a free point at random.
    */
   private releaseCall(monster: MonsterRuntime, call: BossCall, fight: RotationFight, count: number): void {
-    const center = rectCenter(monster.area);
-    const free = call.points.map((offset) => ({ x: center.x + offset.x, z: center.z + offset.z })).filter((point) => sectorAt(this.space, point) !== undefined);
+    const free = callPoints(call, monster.area);
     const chosen: Point[] = [];
     while (chosen.length < count && free.length > 0) {
       const previous = chosen.at(-1);
@@ -3638,7 +3638,8 @@ export class SpaceActor {
   /**
    * A summon's step toward the boss that called it, straight at it through every body at its kind's
    * chase speed, never turned by threat and striking no one. A bound one holds. Within the call's
-   * `feedWithinMeters` of the boss it feeds it (`feed`).
+   * `feedWithinMeters` of the boss it feeds it (`feed`). Every step has a sector under it, since the
+   * sector reader holds its point and the boss's chamber to one sector.
    */
   private flyToFeed(monster: MonsterRuntime, call: SummonCall, elapsedSeconds: number): void {
     const boss = monster.summoner!;
@@ -3749,8 +3750,7 @@ export class SpaceActor {
     const thrown = buds.nearestMeters + randomUnit(this.random) * (buds.farthestMeters - buds.nearestMeters);
     for (const turn of BUD_TURNS) {
       for (let away = thrown; away >= buds.nearestMeters - EDGE_TOLERANCE; away -= BUD_STEP_METERS) {
-        const radians = headingRadians(bearing + turn);
-        const point = { x: monster.position.x + Math.sin(radians) * away, z: monster.position.z + Math.cos(radians) * away };
+        const point = pointAhead(monster.position, bearing + turn, away);
         if (rectContains(monster.area, point) && isClear(this.collision, point, SOMNIO_CONSTANTS.playerRadius)) return point;
       }
     }
@@ -3981,8 +3981,7 @@ export class SpaceActor {
     if (end === undefined && !straightOnly) {
       for (const side of [monster.steerSide, monster.steerSide === 1 ? -1 : 1] as const) {
         for (const degrees of STEER_DEGREES) {
-          const radians = headingRadians(bearing + side * degrees);
-          const turned = { x: from.x + Math.sin(radians) * stride, z: from.z + Math.cos(radians) * stride };
+          const turned = pointAhead(from, bearing + side * degrees, stride);
           if (!legal(turned)) continue;
           end = turned;
           monster.steerSide = side;
@@ -4707,7 +4706,7 @@ export class SpaceActor {
 
   /** The dreamer stands at the carrier, by its id: a quest visiting it counts the visit. */
   private visit(slot: PlayerSlot, carrierId: string): void {
-    this.advanceQuests(slot, (objective, progress) => (objective.kind === 'visit' && objective.carrier === carrierId ? 1 : progress));
+    this.advanceQuests(slot, visiting(carrierId));
   }
 
   private giveCoins(slot: PlayerSlot, coins: number): void {

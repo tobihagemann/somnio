@@ -1865,9 +1865,10 @@ describe('the service panel', () => {
       expect(p.calls).toEqual(['turnIn:newcomer-errand']);
     });
 
-    it('takes in a quest given elsewhere under the name of the master who gave it', () => {
+    it('takes in a quest given elsewhere under the name of the master who gave it, counting the visit asking there makes', () => {
       const p = mount();
-      p.holding(verna(), { role: 'fighter', ranks: [] }, 'word-for-memor-fighter', [1]);
+      // Its one objective is a visit to Verna, which the turn-in counts first.
+      p.holding(verna(), { role: 'fighter', ranks: [] }, 'word-for-memor-fighter', [0]);
       expect(p.quest('word-for-memor-fighter')).toContain('You did what Pugnax asked.');
       p.press('Turn in');
       expect(p.calls).toEqual(['turnIn:word-for-memor-fighter']);

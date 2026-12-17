@@ -191,22 +191,24 @@ describe('host handlers', () => {
 
   /**
    * `handleEscape` routes each overlay to what sits behind it, not to nothing. Backing About or
-   * Options out to the world skips the menu they were opened from, and backing registration or a
-   * version skew out to nothing leaves a session-less client with no way back to the login form.
+   * Options out to the world skips the menu they were opened from. That holds while a resume at page
+   * load is still pending or between its retries too. Backing registration or a version skew out to
+   * nothing leaves a session-less client with no way back to the login form.
    */
   it.each([
-    { overlay: { kind: 'about' } as const, attached: true, expected: 'gameMenu' },
-    { overlay: { kind: 'options' } as const, attached: true, expected: 'gameMenu' },
-    { overlay: { kind: 'about' } as const, attached: false, expected: 'login' },
-    { overlay: { kind: 'registration' } as const, attached: false, expected: 'login' },
+    { overlay: { kind: 'about' }, state: 'attached', expected: 'gameMenu' },
+    { overlay: { kind: 'options' }, state: 'attached', expected: 'gameMenu' },
+    { overlay: { kind: 'options' }, state: 'awaitingLoginResult', expected: 'gameMenu' },
+    { overlay: { kind: 'about' }, state: 'disconnected', expected: 'gameMenu' },
+    { overlay: { kind: 'registration' }, state: 'disconnected', expected: 'login' },
     {
-      overlay: { kind: 'updateRequired', skew: 'clientOutdated' } as const,
-      attached: false,
+      overlay: { kind: 'updateRequired', skew: 'clientOutdated' },
+      state: 'disconnected',
       expected: 'login',
     },
-  ])('backs $overlay.kind out to $expected (attached: $attached)', ({ overlay, attached, expected }) => {
+  ] as const)('backs $overlay.kind out to $expected ($state)', ({ overlay, state, expected }) => {
     const app = shell();
-    app.controller.connectionState = attached ? 'attached' : 'disconnected';
+    app.controller.connectionState = state;
     app.controller.presentedOverlay = overlay;
 
     pressEscape();

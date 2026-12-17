@@ -1015,13 +1015,14 @@ export class AppShell {
   }
 
   /**
-   * `dismissPresentedOverlay`: back out to whatever sits behind — the game menu while attached, else
-   * the login overlay, which auto-presents whenever the player is not attached. Shared by the
-   * About/Options close buttons and their Esc rows, so closing Options returns to the menu it was
-   * opened from instead of dropping the player into the world.
+   * Backs out to the game menu, the only place About, Options, and Log Out Other Browsers open
+   * from. Shared by their close buttons and their Esc rows, so closing Options returns to the menu
+   * instead of dropping the player into the world. The menu opens only over a session or a resume
+   * under way. Whatever ends either presents a card of its own, the login card or the update notice,
+   * so a resume still pending at page load returns to the menu rather than flashing the login card.
    */
   private dismissOverlay(): void {
-    this.present(this.controller.connectionState === 'attached' ? { kind: 'gameMenu' } : { kind: 'login' });
+    this.present({ kind: 'gameMenu' });
   }
 
   /**

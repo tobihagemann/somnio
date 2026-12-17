@@ -407,11 +407,13 @@ export function turnedInAt(held: ActiveQuest, carrier: QuestCarrier): boolean {
  * The marker a carrier shows a dreamer: `turnIn` while a quest they hold is ready to turn in there,
  * else `offer` while it gives a quest they may take on, of the committed ones or of the day's
  * `bounties` it offers (`bountiesOfferedAt`), else `inProgress` while a quest they hold that is not finished yet is turned in
- * there, else none.
+ * there, else none. Readiness is judged as the turn-in judges it, once asking there has counted
+ * as a visit, so a quest whose only step left is to speak to its turn-in is ready there.
  */
 export function markerFor(carrier: QuestCarrier, log: QuestLog, lucidity: QuestReader, bounties: readonly Bounty[]): QuestMarker | undefined {
   const returnedTo = log.active.filter((held) => turnedInAt(held, carrier));
-  if (returnedTo.some((held) => turnInFor(held.questId, log, lucidity) !== undefined)) return 'turnIn';
+  const asked = returnedTo.length === 0 ? log : advancedQuests(log, visiting(carrier.id));
+  if (returnedTo.some((held) => turnInFor(held.questId, asked, lucidity) !== undefined)) return 'turnIn';
   const offers =
     QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, log, lucidity)) ||
     bountiesOfferedAt(carrier, bounties).some((bounty) => mayTakeBounty(bounty, log));
@@ -456,6 +458,11 @@ export function advancedQuests(log: QuestLog, next: (objective: QuestObjective, 
     return { ...held, progress };
   });
   return moved ? { ...log, active } : log;
+}
+
+/** The progress a request to the carrier, by its id, makes: it meets each objective of visiting it. */
+export function visiting(carrierId: string): (objective: QuestObjective, progress: number) => number {
+  return (objective, progress) => (objective.kind === 'visit' && objective.carrier === carrierId ? 1 : progress);
 }
 
 /** Whether driving off a nightmare of the kind, standing in the sector, counts toward the objective. */

@@ -7,6 +7,7 @@ import {
   TRIAL_QUESTS,
   TRIAL_REWARDS,
   WARES,
+  advancedQuests,
   bagHasRoom,
   buyBackable,
   boardTurnsAt,
@@ -36,6 +37,7 @@ import {
   turnInFor,
   unmetNeed,
   unofferedBounties,
+  visiting,
 } from '@somnio/core';
 import type {
   ActiveQuest,
@@ -463,12 +465,13 @@ export class ServicePanel {
 
   /**
    * A quest held: how far it has come, and the way to turn it in once it is done here, grayed out
-   * while the item it pays has nowhere to go. A quest given elsewhere names who gave it.
+   * while the item it pays has nowhere to go. A quest given elsewhere names who gave it. Done is
+   * judged as the turn-in and the marker judge it, once asking here has counted as a visit.
    */
   private heldQuestRow(carrier: QuestCarrier, name: string, held: HeldQuest, quests: QuestLog, lucidity: LucidityMessage, roomForGear: boolean): HTMLElement {
     const said = quest(held.questId);
     const title = questTitle(said);
-    if (!questCarriedBy(said.turnIn, carrier) || turnInFor(held.questId, quests, lucidity) === undefined) {
+    if (!questCarriedBy(said.turnIn, carrier) || turnInFor(held.questId, advancedQuests(quests, visiting(carrier.id)), lucidity) === undefined) {
       return this.questRow(held.questId, title, questLines(said, held), []);
     }
     const asker = said.giver === said.turnIn ? name : this.callbacks.carrierName(said.giver);

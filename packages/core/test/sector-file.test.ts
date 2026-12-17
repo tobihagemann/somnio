@@ -201,6 +201,7 @@ describe('reader validation', () => {
     ['a spawn of a kind only a boss brings into its fight', '"kind": "ghost"', '"kind": "thornling"', /monsterSpawns\[0\]\.kind: unknown value "thornling"/],
     ['a spawn that keeps nothing alive', '"maxAlive": 3', '"maxAlive": 0', /maxAlive: expected 1 to 16/],
     ['a spawn area without extent', '"width": 2.84', '"width": 0', /expected a positive length/],
+    ['a spawn area reaching past the sector', '"width": 2.84', '"width": 9.84', /monsterSpawns\[0\]: its area reaches past the sector/],
     ['an elite chance above 1', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": 1.5', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
     ['an elite chance below 0', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": -0.1', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
     ['a route of one point', '"maxAlive": 3', '"maxAlive": 3, "route": [{ "x": 1, "z": 1 }]', /monsterSpawns\[0\]\.route: needs two points or more/],
@@ -223,6 +224,11 @@ describe('reader validation', () => {
     const text = edited('EdariaArena', from, to);
     expect(() => readSectorFile(text, 'EdariaArena')).toThrow(SectorFileError);
     expect(() => readSectorFile(text, 'EdariaArena')).toThrow(message);
+  });
+
+  it("rejects a calling boss's spawn with a point its summons leave outside the sector, though its area lies inside", () => {
+    const text = edited('QueensCell', '"width": 10.08,\n      "x": 2,', '"width": 10.08,\n      "x": 3.5,');
+    expect(() => readSectorFile(text, 'QueensCell')).toThrow(/monsterSpawns\[0\]: call point 0 of its hive-queen lies outside the sector at \(14\.94, 0\.60\)/);
   });
 
   it('rejects an NPC service it does not know', () => {

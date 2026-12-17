@@ -28,6 +28,7 @@ import {
   trophyLabelKey,
   turnInFor,
   turnInGrant,
+  visiting,
   withAccepted,
   withAcceptedBounty,
   withBoardDay,
@@ -453,7 +454,7 @@ describe('the marker over a carrier', () => {
   it("hands a master's word on to Verna, where it is turned in", () => {
     const fighter = lucidity('fighter', { strike: 1 });
     const verna = { id: quest('word-for-memor-fighter').turnIn };
-    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBe('inProgress');
+    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBe('turnIn');
     expect(markerFor(verna, vernasDone(NO_QUESTS), fighter, [])).toBeUndefined();
     expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [1]])), fighter, [])).toBe('turnIn');
     expect(
@@ -470,12 +471,14 @@ describe('the marker over a carrier', () => {
     const verna = { id: quest('east-of-the-gate').turnIn };
     const errandDone: QuestLog = vernasDone({ active: [], done: ['newcomer-errand'] });
     expect(markerFor(libus, holding(['newcomer-errand', [1, 1, 1, 1, 0]]), NOBODY, [])).toBe('inProgress');
+    // A visit still owed to Mercus is not one asking at Libus counts.
+    expect(markerFor(libus, holding(['newcomer-errand', [0, 1, 1, 1, 1]]), NOBODY, [])).toBe('inProgress');
     expect(markerFor(libus, errandDone, NOBODY, [])).toBe('offer');
     expect(markerFor(verna, vernasDone(NO_QUESTS), NOBODY, [])).toBeUndefined();
     const sent: QuestLog = vernasDone({ active: [{ questId: 'east-of-the-gate', progress: [0] }], done: ['newcomer-errand'] });
-    expect([markerFor(libus, sent, NOBODY, []), markerFor(verna, sent, NOBODY, [])]).toEqual([undefined, 'inProgress']);
-    // A visit is counted as the space counts one, at whichever carrier was asked.
-    const met = advancedQuests(sent, (objective, progress) => (objective.kind === 'visit' && objective.carrier === verna.id ? 1 : progress));
+    // Speaking to Verna is all that is left, and the turn-in counts it, so she asks for the turn-in already.
+    expect([markerFor(libus, sent, NOBODY, []), markerFor(verna, sent, NOBODY, [])]).toEqual([undefined, 'turnIn']);
+    const met = advancedQuests(sent, visiting(verna.id));
     expect(met.active).toEqual([{ questId: 'east-of-the-gate', progress: [1] }]);
     expect([markerFor(verna, met, NOBODY, []), turnInFor('east-of-the-gate', met, NOBODY)]).toEqual(['turnIn', { questId: 'east-of-the-gate', progress: [1] }]);
     expect(markerFor(libus, vernasDone({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] }), NOBODY, [])).toBeUndefined();

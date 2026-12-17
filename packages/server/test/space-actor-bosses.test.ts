@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_MOVES, OUTDOOR_SPACE_ID, distance, headingFromVector, localizedDialogLine, rectCenter, rectContains, sectorRect, spawnArea } from '@somnio/core';
+import {
+  BOSS_MOVES,
+  OUTDOOR_SPACE_ID,
+  callPoints,
+  distance,
+  headingFromVector,
+  localizedDialogLine,
+  rectCenter,
+  rectContains,
+  sectorRect,
+  spawnArea,
+} from '@somnio/core';
 import type { Character, Point } from '@somnio/core';
 import registryJSON from '@somnio/core/data/ModelRegistry.json' with { type: 'json' };
 import type { EffectsMessage, SomnioMessage, TelegraphMessage } from '@somnio/protocol';
@@ -24,16 +35,15 @@ function hitting(damage: number): AttachPlayerOptions {
 }
 
 /**
- * A boss of the kind standing at `at` (`LAIR_AT` unless given), whose chamber reaches `reach` m each
- * way (8 unless given), on a clock the test advances in 50 ms steps.
- * Once it stands, every roll is `dice.roll`: at 0.9 no strike of a nightmare and no swing of a
- * dreamer lands, and below 0.6 every one does. `begin` steps once, which
- * begins the fight of a boss that notices a dreamer then, and the times `until` runs to are counted
- * from that step. Every frame `watcher` is sent is noted with the time it came.
+ * A boss of the kind standing at `LAIR_AT`, whose chamber reaches 8 m each way, on a clock the test
+ * advances in 50 ms steps. Once it stands, every roll is `dice.roll`: at 0.9 no strike of a
+ * nightmare and no swing of a dreamer lands, and below 0.6 every one does. `begin` steps once,
+ * which begins the fight of a boss that notices a dreamer then, and the times `until` runs to are
+ * counted from that step. Every frame `watcher` is sent is noted with the time it came.
  */
-function lair(kind: 'hive-queen' | 'ver', { at = LAIR_AT, reach = 8 }: { at?: Point; reach?: number } = {}) {
-  const spawn = { ...makeMonsterGround(at, reach), kind };
-  const placing = landsAtCenter(reach);
+function lair(kind: 'hive-queen' | 'ver') {
+  const spawn = { ...makeMonsterGround(LAIR_AT, 8), kind };
+  const placing = landsAtCenter(8);
   const dice = { roll: 0.9 };
   let standing = false;
   const { clock, space } = makeClockedSpace(makeWorld([makeSector('Lair', { monsterSpawns: [spawn] })]), OUTDOOR_SPACE_ID, {
@@ -226,22 +236,6 @@ describe('the Hive Queen', () => {
     world.dice.roll = 0.5;
     world.until(27);
     expect(effectsOf(world.timed, BOSS).map(({ effects }) => effects.map((held) => held.effectId))).toEqual([['gorged-1'], [], ['hungry']]);
-  });
-
-  it('sends no nurse from a niche outside every sector of her space, wherever else it lies', () => {
-    // A chamber 4 m each way round (5, 10), 1 m from the sector's west edge, which four of her niches lie beyond.
-    const at = { x: 5, z: 10 };
-    const world = lair('hive-queen', { at, reach: 4 });
-    for (const x of [3, 4, 5, 6, 7]) attachPlayer(world.space, { x, z: 11 }, `dreamer-${x}`, { character: TOUGH });
-    world.begin();
-    world.until(5);
-    const nurses = entities(world.watcher.sent).filter((entity) => entity.summonedBy === BOSS);
-    // Five dreamers ask for three, which the three niches left give, outside her chamber as they all are.
-    expect(nurses.map(({ x, z }) => [x, z].map((meters) => Math.round(meters * 100) / 100)).sort((a, b) => a[0]! - b[0]!)).toEqual([
-      [2.44, 4.84],
-      [8.84, 4.84],
-      [11.4, 4.84],
-    ]);
   });
 
   it('rouses once at half her health, saying so, and brings one more nurse to each call, from neighboring niches for one dreamer', () => {
@@ -610,8 +604,9 @@ describe('the Necromancer calling', () => {
 describe("the Hive Queen in the Queen's Cell", () => {
   const world = loadWorld(loadSectorCache(DEV_SECTORS_DIRECTORY), registryJSON);
   const cell = world.spaces.get('QueensCell')!.sectors[0]!;
-  const center = rectCenter(spawnArea(cell, cell.monsterSpawns[0]!));
-  const niches = BOSS_MOVES['hive-queen'].call.points.map((offset) => ({ x: center.x + offset.x, z: center.z + offset.z }));
+  const chamber = spawnArea(cell, cell.monsterSpawns[0]!);
+  const center = rectCenter(chamber);
+  const niches = callPoints(BOSS_MOVES['hive-queen'].call, chamber);
 
   /**
    * The cell on a clock the test advances in 50 ms steps, with a Fighter standing at each of
