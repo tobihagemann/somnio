@@ -5280,7 +5280,14 @@ describe('marks on ground the caster does not stand level with', () => {
     const frame: TelegraphMessage = { id: 'telegraph-1', casterId: 'monster:1', kind, x: 10, z: 10, heading: 0, seconds: 4, totalSeconds: 4 };
     effects.telegraph(frame);
     tick(0.1);
-    expectOnGround(areas(effects)[0]!, frame, dais, (point) => Math.abs(Math.hypot(point.x - 10, point.z - 10) - 1.5) < CELL_REACH, 0.3);
+    // Bloom's ring starts 2.5 m out, past the dais, so a coarser lattice still checks every part of it it covers.
+    expectOnGround(
+      areas(effects)[0]!,
+      frame,
+      dais,
+      (point) => Math.abs(Math.hypot(point.x - 10, point.z - 10) - 1.5) < CELL_REACH,
+      kind === 'bloom' ? 0.5 : 0.3,
+    );
   });
 
   it('samples the ground under a small area as often as its size asks, far less often than under Bloom', () => {

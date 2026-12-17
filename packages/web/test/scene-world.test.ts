@@ -3708,13 +3708,15 @@ describe('what a pointer is over, and the target', () => {
      * only reads it, so every test shares it, while each test draws it in a scene of its own.
      */
     const worlds = new Map<string, ClientWorld>();
+    /** A press reads no walk raster, and rastering every committed outdoor sector inline costs seconds, so these worlds raster none. */
+    const noWalkRasters = { rasterize: () => {} };
 
     /** A scene holding one space of the committed world, and the doors the client holds there. */
     function committedSpace(sectors: readonly SectorView[], assets = stubModelAssets()): { scene: WorldScene; entered: ClientWorld } {
       const spaceId = sectors[0]!.kind === 'outdoor' ? OUTDOOR_SPACE_ID : sectors[0]!.name;
       let entered = worlds.get(spaceId);
       if (entered === undefined) {
-        entered = new ClientWorld(spaceId, registry);
+        entered = new ClientWorld(spaceId, registry, noWalkRasters);
         for (const each of sectors) entered.addSector(each, outdoorDoorIds(each, committed));
         worlds.set(spaceId, entered);
       }
