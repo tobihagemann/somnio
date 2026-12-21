@@ -38,7 +38,16 @@ npm ci
 
 Node 24.17.0 or newer (`.nvmrc`). Nothing is compiled: Node runs the TypeScript sources directly, so a source change takes effect on the next start. A running server keeps the old code in memory, so restart it after editing.
 
-Check for a stale instance holding the port before launching (`lsof -nP -iTCP:17662 -sTCP:LISTEN`). A leftover server from an earlier session serves stale code while the new instance fails to bind, which reads as a healthy-but-wrong server.
+Check for a stale instance holding the port before launching. A leftover server from an earlier session serves stale code while the new instance fails to bind, which reads as a healthy-but-wrong server.
+
+```bash
+curl -fsS --max-time 2 http://127.0.0.1:17662/health
+```
+
+- Exit 7 (connection refused): the port is free.
+- Any other result, a 503 (exit 22) or a timeout (exit 28) included: something holds the port.
+  - A server you started: stop it and launch it again (Step 3).
+  - Any other server may be another session's. Run beside it on a free port with a database of its own (see Notes), or ask before stopping it. A sandboxed `lsof` cannot see another command's process, so find its PID with `lsof -nP -iTCP:17662 -sTCP:LISTEN` run with the sandbox disabled.
 
 ## Step 3: Run the server
 
@@ -57,7 +66,7 @@ node packages/server/src/main.ts
 
 `SOMNIO_DEV_DEFAULTS=1` is the explicit opt-in for the development fallbacks (the `dev-admin` token, the committed sector fixtures, the localhost database); without it a missing variable refuses to boot. The server applies pending migrations on boot (including on a fresh empty database), so there is no manual migration step. `SOMNIO_SECTORS_DIR` defaults to the committed map fixtures (`packages/core/fixtures/sectors`); set it to load a different sector directory.
 
-Sectors and the model registry are loaded **once at startup** — after editing any `.somnio-sector` fixture or `packages/core/data/ModelRegistry.json`, restart the server or it keeps serving the old map data and colliders. A sector or registry that does not parse, or a world `buildWorld` refuses, fails startup (AGENTS.md's "Sector format" lists the cases). A door that is not half of a sound pair is logged as a `world issue` and left inert while the server still boots, so read the startup log after a map edit.
+Sectors and the model registry are loaded **once at startup** — after editing any `.somnio-sector` fixture or `packages/core/data/ModelRegistry.json`, restart the server or it keeps serving the old map data and colliders. A sector or registry that does not parse, or a world `buildWorld` refuses, fails startup (`packages/core/docs/sector-format.md` lists the cases). A door that is not half of a sound pair is logged as a `world issue` and left inert while the server still boots, so read the startup log after a map edit.
 
 Logs go to stdout as JSON and to `./logs/gameplay-log.log` and `./logs/admin-log.log` under the working directory (the admin `log`/`weblog` verbs read those files).
 

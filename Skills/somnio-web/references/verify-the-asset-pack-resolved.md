@@ -1,0 +1,3 @@
+**Verify the asset pack resolved.** `agent-browser eval 'window.somnio.placeholderObjectCount()'` — non-zero means models are missing or a registry id has no matching stem. Read it only once Step 4's gate has passed: with no scene it returns `0`, which is indistinguishable from success.
+
+A `0` proves only that the models resolved, not that anything drew. A lit material whose shadow map is missing draws nothing, with no console error. Judge what draws from a screenshot. Include a fresh page whose first view is outdoors, such as the splash's first shots, because a run that starts in a room can miss a fault that only shows outside.

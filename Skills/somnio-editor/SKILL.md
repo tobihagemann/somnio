@@ -94,7 +94,7 @@ way, Esc walks the overlay state machine.
 directory — screenshots can lie, the saved file cannot. An unedited open+save is byte-identical
 to the input (`cmp` against the fixture), so any diff is exactly your edit. Defaults are left
 out of the file (`yaw` and `elevation` at 0, a mark's `opacity` at 1, empty arrays, an NPC's
-Service at None and Greeting blank, a dialog step's For at Everyone, a door's night flag off), so an absent key is not a lost edit. AGENTS.md's "Sector format" has the full shape.
+Service at None and Greeting blank, a dialog step's For at Everyone, a door's night flag off), so an absent key is not a lost edit. `packages/core/docs/sector-format.md` has the full shape.
 
 ## Notes
 

@@ -1,0 +1,1 @@
+**A trial that forbids striking.** Sana's trial (`'healer-trial'`, walk to the Bee Fields and come back) carries `withoutStriking`: while it is held, `engageAction()` reads `undefined` at a nightmare, and slot 1 cannot switch on there and goes off if it was on. Slot 1 then shows Attack grayed out at a nightmare, and its tip says in red "Not while a quest forbids striking".

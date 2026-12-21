@@ -1,0 +1,1 @@
+**German UI.** Open a session with the browser's accepted language set; `--lang` alone is ignored. Pass `--args` on the call that opens the session, as for the phone layout. `agent-browser --session de --args "--accept-lang=de-DE" open 'http://localhost:17669/'`, then confirm `agent-browser --session de eval 'navigator.languages'` reads `["de-DE"]`.

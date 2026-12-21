@@ -1,8 +1,8 @@
 name: CI
 
 # A change to only prose for people and agents runs nothing: no check reads those paths and no
-# image copies them. The package AGENTS files are left out of the list, since Prettier checks
-# everything under `packages/`.
+# image copies them. Prose under `packages/` (its AGENTS files and docs) is left out of the list,
+# since Prettier checks everything there.
 on:
   push:
     branches: [main]

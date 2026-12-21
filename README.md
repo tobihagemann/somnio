@@ -30,7 +30,7 @@ The integration suites start a throwaway Postgres per file through testcontainer
 npm run test:integration
 ```
 
-See [AGENTS.md](AGENTS.md) for the deeper guide — package boundaries, wire protocol, sector format, deployment, lint/format, and code conventions.
+See [AGENTS.md](AGENTS.md) for the deeper guide: package boundaries, build and test, lint and format, and code conventions. It also names where each package's instructions live, from the wire protocol to the sector format, and [Docs/DEPLOYMENT.md](Docs/DEPLOYMENT.md) holds the deployment detail.
 
 ## License
 
