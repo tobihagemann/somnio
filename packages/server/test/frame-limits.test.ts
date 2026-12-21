@@ -32,6 +32,18 @@ describe('the posture budget', () => {
   });
 });
 
+describe('the items budget', () => {
+  it('lets twenty talents spent, resets, paths taken, and items worn through between them, then one each 200 ms', () => {
+    const clock = { ms: 0 };
+    const limiter = new AttemptLimiter({ enabled: true, logger: testLogger(), budgets: FRAME_BUDGETS, now: () => clock.ms });
+    const tags = ['spendTalent', 'resetTalents', 'chooseSpec', 'equip'] as const;
+    const admit = (frame: number): boolean => limiter.admit(FRAME_KINDS[tags[frame % tags.length]!]!, 'alice');
+    expect(Array.from({ length: 21 }, (_, frame) => admit(frame))).toEqual([...Array<boolean>(20).fill(true), false]);
+    clock.ms = 200;
+    expect([admit(0), admit(1)]).toEqual([true, false]);
+  });
+});
+
 describe('the speech budget', () => {
   /** A player who sends as fast as the client lets them: a burst, a line a second, a pause, and a burst again. */
   function sentAsTheClientPaces(): number[] {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, readSectorFile, sectorView, writeSectorFile } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, fullPools, peopleStats, readSectorFile, sectorView, writeSectorFile } from '@somnio/core';
 import type { Sector } from '@somnio/core';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
 import { SpaceActor } from '../src/world/spaceActor.ts';
@@ -16,11 +16,14 @@ function actor(overrides: Partial<Sector> = {}) {
 }
 
 describe('SpaceActor.attach', () => {
-  it("streams enterSpace first and once, carrying the character's people, then the sector, the self entity, inventory, energy, lucidity, quests, and cooldowns", async () => {
+  it("streams enterSpace first and once, carrying the character's people, then the sector, the self entity, inventory, energy, progression, quests, and cooldowns", async () => {
     const { space } = actor();
-    const alice = attachPlayer(space, { x: 2, z: 2 }, 'alice', { worldSeconds: 1234.5, character: { people: 'lumina' } });
+    const alice = attachPlayer(space, { x: 2, z: 2 }, 'alice', {
+      worldSeconds: 1234.5,
+      character: { people: 'lumina', energy: fullPools(peopleStats('lumina')) },
+    });
     const messages = await collectMessages(alice.outbox);
-    expect(messages.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'lucidity', 'quests', 'cooldowns']);
+    expect(messages.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'progression', 'quests', 'cooldowns']);
     expect(messages[0]).toEqual({
       tag: 'enterSpace',
       payload: { spaceId: OUTDOOR_SPACE_ID, selfId: alice.character.id, people: 'lumina', worldSeconds: 1234.5, placementRevision: 0 },
@@ -38,10 +41,11 @@ describe('SpaceActor.attach', () => {
         facing: 0,
         gait: 'jog',
         condition: 'hale',
+        level: 1,
         outfit: [],
       },
     });
-    expect(messages[5]).toEqual({ tag: 'lucidity', payload: { ranks: [] } });
+    expect(messages[5]).toEqual({ tag: 'progression', payload: { level: 1, experience: 0, talents: [], bar: [{}, {}, {}, {}, {}] } });
   });
 
   it('sends the sector as its client view, without the NPCs and spawns the server acts on', async () => {

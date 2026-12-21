@@ -85,6 +85,7 @@ export async function handleDeleteCharacter(
       sendCharacterResult(outbox, 'failure', logger);
       return;
     }
+    dependencies.worldRouter.forgetDeparture(message.characterId);
     sendCharacters(
       outbox,
       characters.filter((character) => character.id !== message.characterId),
@@ -164,7 +165,7 @@ export function sendCharacters(outbox: ConnectionOutbox, characters: readonly Ch
           id: character.id,
           name: character.name,
           people: character.people,
-          ...(character.lucidity.role === undefined ? {} : { role: character.lucidity.role }),
+          ...(character.progression.role === undefined ? {} : { role: character.progression.role }),
         })),
       },
     },

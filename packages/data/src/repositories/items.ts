@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import { isAffixId, isBagPlace, isBaseItemId, isEquipSlot, isRarity, isRole, isTier, itemOf, slotsFor } from '@somnio/core';
+import { isAffixId, isBagPlace, isBaseItemId, isEquipSlot, isLevel, isRarity, isRole, isTier, itemOf, slotsFor } from '@somnio/core';
 import type { BaggedItem, EquipSlot, Inventory, ItemInstance, RolledAffix } from '@somnio/core';
 import type { SomnioDatabase } from '../db.ts';
 import type { Database } from '../schema.ts';
@@ -22,7 +22,7 @@ export class PostgresItemRepository implements ItemRepository {
     const { coins } = await this.db.selectFrom('characters').select('coins').where('id', '=', characterId).executeTakeFirstOrThrow();
     const rows = await this.db
       .selectFrom('items')
-      .select(['id', 'base_id', 'tier', 'rarity', 'line', 'affixes', 'equipped_slot', 'bag_place'])
+      .select(['id', 'base_id', 'tier', 'rarity', 'line', 'affixes', 'required_level', 'equipped_slot', 'bag_place'])
       .where('character_id', '=', characterId)
       .orderBy('id')
       .execute();
@@ -44,6 +44,7 @@ type ItemRecord = {
   rarity: string;
   line: string | null;
   affixes: unknown;
+  required_level: number;
 };
 
 /** An item is stored as `itemOf` makes it, with a line exactly when it is epic. An epic's lines are its design's, so the lines a row of one holds are passed over unread. */
@@ -52,12 +53,14 @@ function decodeItem(row: ItemRecord): ItemInstance {
   if (!isTier(row.tier)) throw new RepositoryDecodingError('tier', String(row.tier));
   if (!isRarity(row.rarity)) throw new RepositoryDecodingError('rarity', row.rarity);
   if (row.line !== null && !isRole(row.line)) throw new RepositoryDecodingError('line', row.line);
+  if (!isLevel(row.required_level)) throw new RepositoryDecodingError('required_level', String(row.required_level));
   const item = itemOf({
     baseId: row.base_id,
     tier: row.tier,
     rarity: row.rarity,
     affixes: row.rarity === 'epic' ? [] : decodeAffixes(row.affixes),
     line: row.line ?? undefined,
+    requiredLevel: row.required_level,
   });
   if (item === undefined) throw new RepositoryDecodingError('line', String(row.line));
   return { id: row.id, ...item };
@@ -88,7 +91,7 @@ function decodeBagPlace(raw: number | null, bag: readonly BaggedItem[]): number 
 export async function insertItems(db: Kysely<Database>, characterId: string, inventory: Inventory): Promise<void> {
   const worn = (Object.entries(inventory.equipped) as [EquipSlot, ItemInstance][]).map(([slot, item]) => ({ item, equipped_slot: slot, bag_place: null }));
   const bagged = inventory.bag.map(({ place, item }) => ({ item, equipped_slot: null, bag_place: place }));
-  const rows = [...worn, ...bagged].map(({ item: { id, baseId, tier, rarity, line, affixes }, equipped_slot, bag_place }) => ({
+  const rows = [...worn, ...bagged].map(({ item: { id, baseId, tier, rarity, line, affixes, requiredLevel }, equipped_slot, bag_place }) => ({
     id,
     character_id: characterId,
     base_id: baseId,
@@ -96,6 +99,7 @@ export async function insertItems(db: Kysely<Database>, characterId: string, inv
     rarity,
     line: line ?? null,
     affixes: JSON.stringify(affixes),
+    required_level: requiredLevel,
     equipped_slot,
     bag_place,
   }));

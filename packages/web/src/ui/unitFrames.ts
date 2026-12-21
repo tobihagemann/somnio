@@ -1,17 +1,22 @@
-import { clamp, conditionMidpoint, nightmareLabelKey, peopleLabelKey, poolShare, roleLabelKey } from '@somnio/core';
-import type { EffectId, People } from '@somnio/core';
-import type { Condition, Energy, Role } from '@somnio/protocol';
+import { clamp, conColorOf, conditionMidpoint, nightmareLabelKey, peopleLabelKey, poolShare } from '@somnio/core';
+import type { ConColor, EffectId, People } from '@somnio/core';
+import type { Condition, Energy, Role, Spec, TelegraphKind, ThreatMessage } from '@somnio/protocol';
 import { raiseShownAt, wholeSecondsLeft } from '@/client';
-import type { ClientChannel, ClientEffect, ClientEntity, ClientRaise } from '@/client';
-import { abilityName, currentLocale, formatNameList, t } from '@/i18n';
+import type { ClientChannel, ClientEffect, ClientEntity, ClientRaise, ShadeState } from '@/client';
+import { abilityName, currentLocale, formatNameList, t, tenths } from '@/i18n';
 import { playerPlaqueBackground } from '@/scene/overlayArt';
 import { element, iconButton, setHidden } from './dom';
-import { EFFECT_GLYPHS, HUD_ICONS, glyph } from './hudIcons';
+import { ABILITY_GLYPHS, EFFECT_GLYPHS, HUD_ICONS, glyph } from './hudIcons';
 import { setTip } from './hudTooltip';
+import type { Tip } from './hudTooltip';
+import { pathName, roleName } from './talentText';
 
 /**
  * The unit frames at the top: the player's own at the top left, a press on which makes them their
- * own target, and the target's at the top center. Each carries a row of the effects on its entity.
+ * own target, with their Shade's under it while one stands, and the target's at the top center, with
+ * the player's threat on its top edge, its target's frame beside it, and a boss's cast under it.
+ * The player's own frame and the target's each carry a row of the effects on their entity. The
+ * player's own channel is a cast bar above the belt.
  */
 
 /** A condition as a word, which the target frame carries in its accessible name. */
@@ -27,6 +32,7 @@ const CONDITION_WORDS: Record<Condition, () => string> = {
 const EFFECT_NAMES: Record<EffectId, () => string> = {
   braced: () => t('Braced'),
   challenged: () => t('Challenged'),
+  rallied: () => t('Rallied'),
   renewing: () => t('Renewing'),
   calmed: () => t('Calmed'),
   warded: () => t('Warded'),
@@ -43,12 +49,20 @@ const EFFECT_NAMES: Record<EffectId, () => string> = {
   'gorged-4': () => t('Gorged'),
   overgrown: () => t('Overgrown'),
   'royal-jelly': () => t('Royal Jelly'),
+  stumbling: () => t('Stumbling'),
+  'shield-walled': () => t('Shield Wall'),
+  flurrying: () => t('Flurry'),
+  'borrowed-time': () => t('Borrowed Time'),
+  overflow: () => t('Overflow'),
+  'creeping-dark': () => t('Creeping Dark'),
+  'cold-grasp': () => t('Cold Grasp'),
 };
 
 /** What an effect does to whoever holds it, in its tip. */
 const EFFECT_LINES: Record<EffectId, () => string> = {
-  braced: () => t('Takes half the harm and cannot run.'),
+  braced: () => t('Takes half the harm and moves slowly.'),
   challenged: () => t('Goes after the dreamer who challenged it.'),
+  rallied: () => t('Swings cost no Balance.'),
   renewing: () => t('Mends a little every second.'),
   calmed: () => t("Stirs the nightmares' anger half as much."),
   warded: () => t('A shield takes the harm of the next blows.'),
@@ -65,6 +79,13 @@ const EFFECT_LINES: Record<EffectId, () => string> = {
   'gorged-4': () => t('Strikes harder for each feeding.'),
   overgrown: () => t('Strikes harder while its Thornlings stand.'),
   'royal-jelly': () => t('Deals more harm and mends a little every second.'),
+  'shield-walled': () => t('Takes less harm.'),
+  flurrying: () => t('Swings come faster.'),
+  'borrowed-time': () => t('No Balance comes back.'),
+  stumbling: () => t('Nightmares hit more often.'),
+  overflow: () => t('A shield takes the harm of the next blows.'),
+  'creeping-dark': () => t('Takes harm a little every second.'),
+  'cold-grasp': () => t('Slowed to a walk.'),
 };
 
 /**
@@ -190,6 +211,101 @@ class TimedBar {
   }
 }
 
+/** What a cast bar shows: what is cast, named, from its start to its end on the session's clock. */
+export interface CastTiming {
+  name: string;
+  /** What a reader hears of it, which stays put while the seconds count down. */
+  label: string;
+  startedAtMs: number;
+  endsAtMs: number;
+}
+
+/** A boss's telegraphed move under way, from when its warning began to its strike, on the session's clock. */
+interface ClientCast {
+  kind: TelegraphKind;
+  startedAtMs: number;
+  endsAtMs: number;
+}
+
+const MOVE_NAMES: Record<TelegraphKind, () => string> = {
+  wail: () => t('Wail'),
+  sting: () => t('Sting'),
+  'wing-gust': () => t('Wing Gust'),
+  choke: () => t('Choke'),
+  bloom: () => t('Bloom'),
+  bud: () => t('Bud'),
+};
+
+/**
+ * A named bar with the seconds left in tenths: a boss's cast under the target frame, filling toward
+ * its strike in the telegraph's red (`filling`), and the player's own channel above the belt, draining
+ * in the Moonstone's light, as World of Warcraft fills a cast and drains a channel. Its fill is a CSS
+ * animation, as a timed bar's is, and its seconds tick on the HUD's clock until it ends.
+ */
+export class CastBar {
+  readonly root: HTMLElement;
+  private fill: HTMLElement;
+  private readonly name: HTMLElement;
+  private readonly left: HTMLElement;
+  private readonly look: 'cast' | 'channel';
+  private timing: CastTiming | undefined;
+  private shown: string | undefined;
+  private shownLeft: string | undefined;
+
+  constructor(look: 'cast' | 'channel') {
+    this.look = look;
+    this.fill = element('span', { className: 'hud-cast__fill' });
+    this.name = element('span', { className: 'hud-cast__name', attributes: { 'aria-hidden': 'true' } });
+    this.left = element('span', { className: 'hud-cast__left', attributes: { 'aria-hidden': 'true' } });
+    this.root = element('span', { className: `hud-cast hud-cast--${look} hidden`, attributes: { role: 'img' }, children: [this.fill, this.name, this.left] });
+  }
+
+  render(timing: CastTiming | undefined, nowMs: number): void {
+    const shown = JSON.stringify(timing ?? null);
+    if (shown === this.shown) {
+      this.tick(nowMs);
+      return;
+    }
+    this.shown = shown;
+    this.timing = timing;
+    this.shownLeft = undefined;
+    if (timing !== undefined) {
+      this.name.textContent = timing.name;
+      this.root.setAttribute('aria-label', timing.label);
+      const fill = element('span', { className: `hud-cast__fill hud-cast__fill--${this.look}` });
+      fill.style.animationDuration = `${Math.round(timing.endsAtMs - timing.startedAtMs)}ms`;
+      fill.style.animationDelay = `${Math.round(timing.startedAtMs - nowMs)}ms`;
+      this.fill.replaceWith(fill);
+      this.fill = fill;
+    }
+    this.tick(nowMs);
+  }
+
+  /** Counts the seconds left down, and hides the bar once they have run, with no frame to say so. */
+  tick(nowMs: number): void {
+    const timing = this.timing;
+    const running = timing !== undefined && nowMs < timing.endsAtMs;
+    setHidden(this.root, !running);
+    if (!running) return;
+    const left = tenths(Math.ceil((timing.endsAtMs - nowMs) / 100) / 10);
+    if (left === this.shownLeft) return;
+    this.shownLeft = left;
+    this.left.textContent = left;
+  }
+}
+
+/** The cast bar of a boss's move: the move's name, filling from its warning's start. */
+function castTiming(cast: ClientCast): CastTiming {
+  const name = MOVE_NAMES[cast.kind]();
+  return { name, label: t('Casting %@', name), startedAtMs: cast.startedAtMs, endsAtMs: cast.endsAtMs };
+}
+
+/** The cast bar of the player's own channel: the ability's name, draining from its start. */
+export function channelTiming(channel: ClientChannel): CastTiming {
+  const name = abilityName(channel.abilityId, t);
+  return { name, label: t('Channeling %@', name), startedAtMs: channel.startedAtMs, endsAtMs: channel.endsAtMs };
+}
+
 /** A thin bar: a dark track with a light rim and a fill as wide as its share. */
 export interface ShareBar {
   root: HTMLElement;
@@ -215,6 +331,27 @@ function portraitSlot(): HTMLElement {
   return element('span', { className: 'hud-portrait', attributes: { 'aria-hidden': 'true' } });
 }
 
+/** The level on a portrait's ring, at its foot on the left, hidden for an entity with none. */
+function levelChip(portrait: HTMLElement): HTMLElement {
+  const chip = element('span', { className: 'hud-level-chip hidden' });
+  portrait.append(chip);
+  return chip;
+}
+
+function showLevel(chip: HTMLElement, level: number | undefined): void {
+  setHidden(chip, level === undefined);
+  chip.textContent = level === undefined ? '' : String(level);
+}
+
+/** What a nightmare's level against the player's says of it, in the tip of the target frame. */
+const CON_LINES: Record<ConColor, () => string> = {
+  gray: () => t('Far weaker than you. Driving it off gives no experience.'),
+  green: () => t('Weaker than you. It gives less experience.'),
+  yellow: () => t('An even match.'),
+  orange: () => t('Stronger than you. It gives more experience.'),
+  red: () => t('Far stronger than you.'),
+};
+
 /** Rings the portrait in the tint of the player's own plaque, which follows their condition. */
 function ringPortrait(frame: HTMLElement, condition: Condition): void {
   frame.style.setProperty('--hud-tint', playerPlaqueBackground(condition));
@@ -225,6 +362,9 @@ export interface OwnFrameState {
   name: string;
   people: People | undefined;
   role: Role | undefined;
+  /** The path in use, named in the role's place once taken. */
+  spec: Spec | undefined;
+  level: number;
   condition: Condition;
   /** Whether the player is their own target. */
   targeted: boolean;
@@ -246,11 +386,15 @@ export class OwnFrame {
   private readonly traits: HTMLElement | undefined;
   /** Health and Spirit, on a finger's frame, which has no globes. */
   private readonly pools: { health: ShareBar; spirit: ShareBar } | undefined;
+  private readonly level: HTMLElement;
+  /** Who the player is, in the frame's tip under "Target yourself". */
+  private who = '';
   private shown: string | undefined;
   private shownPools: string | undefined;
 
   constructor(onPress: () => void, coarse: boolean) {
     this.portrait = portraitSlot();
+    this.level = levelChip(this.portrait);
     this.name = element('span', { className: 'hud-unit__name' });
     this.traits = coarse ? undefined : element('span', { className: 'hud-unit__traits' });
     this.pools = coarse ? { health: shareBar('hud-bar__fill--health'), spirit: shareBar('hud-bar__fill--spirit') } : undefined;
@@ -266,21 +410,28 @@ export class OwnFrame {
       children: [this.portrait, element('span', { className: 'hud-unit__lines', children: lines }), this.timed.root],
     });
     this.root.addEventListener('click', onPress);
-    setTip(this.root, () => ({ title: t('Target yourself') }));
+    setTip(this.root, () => ({ title: t('Target yourself'), lines: [this.who] }));
   }
 
   render(state: OwnFrameState, nowMs: number): void {
     this.effects.render(state.effects, nowMs);
-    this.timed.render(timingOf(state.raise, state.channel, state.heldBy), nowMs);
-    const shown = JSON.stringify([state.name, state.people ?? null, state.role ?? null, state.condition, state.targeted]);
+    // The player's own channel shows on its cast bar above the belt.
+    this.timed.render(timingOf(state.raise, undefined, state.heldBy), nowMs);
+    const shown = JSON.stringify([state.name, state.people ?? null, state.role ?? null, state.spec ?? null, state.level, state.condition, state.targeted]);
     if (shown === this.shown) return;
     this.shown = shown;
     this.name.textContent = state.name;
+    showLevel(this.level, state.level);
+    // A path, once taken, is named in the role's place.
+    let calling: string | undefined;
+    if (state.spec !== undefined) calling = pathName(state.spec);
+    else if (state.role !== undefined) calling = roleName(state.role);
+    this.who = calling === undefined ? t('Level %@', String(state.level)) : t('Level %1$@ %2$@', String(state.level), calling);
     ringPortrait(this.root, state.condition);
     this.root.dataset['condition'] = state.condition;
     this.root.setAttribute('aria-pressed', String(state.targeted));
     if (this.traits !== undefined) {
-      const role = state.role === undefined ? t('No role yet') : t(roleLabelKey(state.role));
+      const role = calling ?? t('No role yet');
       this.traits.textContent = state.people === undefined ? role : `${t(peopleLabelKey(state.people))} · ${role}`;
     }
   }
@@ -296,49 +447,236 @@ export class OwnFrame {
   }
 }
 
-/** What the target frame shows: the entity, its effects, its channel or raise, and the share of its health the server last sent, `undefined` before it has. */
+/** How long the Shade's frame fades out as the Shade falls, in ms, as `hud.css` fades it. */
+export const SHADE_FADE_MS = 800;
+
+/** Below this share of its health the Shade's frame pulses. */
+const SHADE_LOW_SHARE = 0.3;
+
+/**
+ * The player's Shade's frame, under their own while it stands: a portrait in the dream color, its
+ * name, and its Health, which pulses below `SHADE_LOW_SHARE`. As the Shade falls the frame fades
+ * and goes, and as it is sent away it goes at once.
+ */
+export class ShadeFrame {
+  readonly root: HTMLElement;
+  private readonly health: ShareBar;
+  /** When the frame of a Shade that fell is gone, on the HUD's clock. */
+  private goneAtMs: number | undefined;
+  /** Whether the frame of a Shade that fell has faded out, while it still lies fallen before it leaves. */
+  private faded = false;
+  private shown: string | undefined;
+
+  constructor() {
+    this.health = shareBar('hud-bar__fill--health');
+    const portrait = element('span', {
+      className: 'hud-portrait hud-shade__portrait',
+      attributes: { 'aria-hidden': 'true' },
+      children: [glyph(ABILITY_GLYPHS['call-shade'])],
+    });
+    this.root = setTip(
+      element('section', {
+        className: 'fantasy-panel hud-unit hud-shade hidden',
+        attributes: { 'aria-label': t('Your Shade') },
+        children: [
+          portrait,
+          element('span', { className: 'hud-unit__lines', children: [element('span', { className: 'hud-unit__name', text: t('Shade') }), this.health.root] }),
+        ],
+      }),
+      () => ({ title: t('Your Shade'), lines: [t('It fights what you fight. Out of a fight it heals by itself.')] }),
+    );
+  }
+
+  /** The Shade as it stands, or `undefined` once it has left, whose frame still fades out where it fell. */
+  render(state: ShadeState | undefined, nowMs: number): void {
+    if (state === undefined || !state.fallen) this.faded = false;
+    if (state === undefined) {
+      if (this.goneAtMs === undefined) this.hide();
+      return;
+    }
+    if (this.faded) return;
+    if (state.fallen) this.goneAtMs ??= nowMs + SHADE_FADE_MS;
+    else this.goneAtMs = undefined;
+    const shown = JSON.stringify(state);
+    if (shown === this.shown) return;
+    this.shown = shown;
+    setHidden(this.root, false);
+    this.root.classList.toggle('hud-shade--gone', state.fallen);
+    this.root.classList.toggle('hud-shade--low', !state.fallen && state.health < SHADE_LOW_SHARE);
+    showShare(this.health, state.health, healthReading(state.health));
+  }
+
+  /** Takes the frame of a Shade that fell away once it has faded out. */
+  tick(nowMs: number): void {
+    if (this.goneAtMs === undefined || nowMs < this.goneAtMs) return;
+    this.faded = true;
+    this.hide();
+  }
+
+  private hide(): void {
+    this.goneAtMs = undefined;
+    this.shown = undefined;
+    setHidden(this.root, true);
+  }
+}
+
+/**
+ * What the target frame shows: the entity, its effects, its channel or raise, the share of its health
+ * the server last sent, `undefined` before it has, and of a nightmare the player's threat with it,
+ * its move under way, and whom it is after.
+ */
 export interface FramedEntity {
   entity: ClientEntity;
   health: number | undefined;
   effects: readonly ClientEffect[];
   channel: ClientChannel | undefined;
   raise: ClientRaise | undefined;
+  threat?: ThreatMessage | undefined;
+  cast?: ClientCast | undefined;
+  targetOfTarget?: FramedTargetOfTarget | undefined;
+}
+
+/** Whom the target is after, and the share of their health the client knows. */
+export interface FramedTargetOfTarget {
+  entity: ClientEntity;
+  health: number;
+}
+
+/** An entity's name as a frame shows it: a nightmare's kind's, or an elite's for one with a trait, "Shade" for a summon, and a dreamer's or an NPC's own. */
+function frameName(entity: ClientEntity): string {
+  if (entity.kind === 'monster') return t(nightmareLabelKey(entity.name, entity.trait));
+  return entity.kind === 'summon' ? t('Shade') : entity.name;
+}
+
+/** Where the player stands with the nightmare, in the threat box's tip, by the frame's `status`. */
+const THREAT_LINES: readonly (() => string)[] = [
+  () => t('It is after someone else.'),
+  () => t('It is after someone else, and you are close behind.'),
+  () => t('It is after you, but someone is close behind.'),
+  () => t('It is after you.'),
+];
+
+/**
+ * World of Warcraft's threat on the target frame's top edge: the player's threat in percent of the
+ * threat of whom the nightmare is after, past 100 while they lead, in a small box whose line and
+ * plate take the status's color (`data-threat`), dim at 0. Leading it alone reads 100%, and it hides
+ * where the server sends no share otherwise.
+ */
+class ThreatBox {
+  readonly root: HTMLElement;
+  private shown: string | undefined;
+  private tip: Tip = { title: '' };
+
+  constructor() {
+    this.root = setTip(element('span', { className: 'hud-threat hidden', attributes: { role: 'img' } }), () => this.tip);
+  }
+
+  render(threat: ThreatMessage | undefined): void {
+    const shown = JSON.stringify(threat ?? null);
+    if (shown === this.shown) return;
+    this.shown = shown;
+    const share = threat === undefined ? undefined : (threat.share ?? (threat.status === 3 ? 100 : undefined));
+    setHidden(this.root, share === undefined);
+    if (threat === undefined || share === undefined) return;
+    const reading = t('%@%%', String(share));
+    this.root.textContent = reading;
+    this.root.dataset['threat'] = String(threat.status);
+    this.root.setAttribute('aria-label', t('Threat %@', reading));
+    const line = threat.status === 0 && threat.targetId === undefined ? t('It is after no one.') : (THREAT_LINES[threat.status] ?? THREAT_LINES[0]!)();
+    this.tip = { title: t('Threat'), aside: reading, lines: [line] };
+  }
 }
 
 /**
- * The target's frame: its name over a bar of its health, and a ✕ that clears the target. Its
- * condition, and whether the player's facing is locked on it, are in its accessible name; the
- * world shows the lock by the reticle round the target.
+ * A small frame beside the target frame, on its right: whom the target is after, from the player's
+ * threat frame, with its portrait, its name, and its health, its ring in the tint of its condition.
+ */
+class TargetOfTargetFrame {
+  readonly root: HTMLElement;
+  readonly portrait: HTMLElement;
+  private readonly name: HTMLElement;
+  private readonly health: ShareBar;
+  private shown: string | undefined;
+
+  constructor() {
+    this.portrait = portraitSlot();
+    this.name = element('span', { className: 'hud-tot__name' });
+    this.health = shareBar('hud-bar__fill--health');
+    this.root = setTip(
+      element('section', {
+        className: 'fantasy-panel hud-tot hidden',
+        attributes: { 'aria-label': t('Target of target') },
+        children: [this.portrait, element('span', { className: 'hud-tot__lines', children: [this.name, this.health.root] })],
+      }),
+      () => ({ title: this.name.textContent ?? '', lines: [t("Your target's target")] }),
+    );
+  }
+
+  render(framed: FramedTargetOfTarget | undefined): void {
+    const shown =
+      framed === undefined
+        ? undefined
+        : JSON.stringify([framed.entity.id, framed.entity.name, framed.entity.trait ?? null, framed.entity.condition, framed.health]);
+    if (shown === this.shown) return;
+    this.shown = shown;
+    setHidden(this.root, framed === undefined);
+    if (framed === undefined) return;
+    this.name.textContent = frameName(framed.entity);
+    ringPortrait(this.root, framed.entity.condition);
+    showShare(this.health, framed.health, healthReading(framed.health));
+  }
+}
+
+/**
+ * The target's frame: its name over a bar of its health, its level on its portrait, and a ✕ that
+ * clears the target. The level and the name take the color of its level against the player's
+ * (`conColorOf`), which a nightmare's tip says in words. Its condition, and whether the player's facing is
+ * locked on it, are in its accessible name; the world shows the lock by the reticle round the target.
  */
 export class TargetFrame {
   readonly root: HTMLElement;
   readonly portrait: HTMLElement;
   readonly effects = new EffectRow();
   readonly timed = new TimedBar();
+  readonly cast = new CastBar('cast');
+  readonly targetOfTarget = new TargetOfTargetFrame();
+  private readonly threat = new ThreatBox();
   private readonly name: HTMLElement;
+  private readonly caption: HTMLElement;
+  private readonly level: HTMLElement;
   private readonly health: ShareBar;
   /** What it shows, compared by value: an entity is a new object after each of its moves. */
   private shown: string | undefined;
+  private tip: Tip = { title: '' };
 
   constructor(onClear: () => void) {
     this.name = element('span', { className: 'hud-unit__name' });
+    this.caption = element('span', { className: 'hud-unit__caption', text: t('Target') });
     this.health = shareBar('hud-bar__fill--health');
     const clear = setTip(iconButton(t('Clear target'), glyph(HUD_ICONS.close), onClear, { className: 'hud-unit__clear' }));
     this.portrait = portraitSlot();
+    this.level = levelChip(this.portrait);
     const lines = element('span', {
       className: 'hud-unit__lines',
-      children: [element('span', { className: 'hud-unit__caption', text: t('Target') }), this.name, this.health.root, this.effects.root],
+      children: [this.caption, this.name, this.health.root, this.effects.root],
     });
-    this.root = element('section', {
-      className: 'fantasy-panel hud-unit hud-unit--target hidden',
-      attributes: { 'aria-label': t('Target') },
-      children: [this.portrait, lines, clear, this.timed.root],
-    });
+    this.root = setTip(
+      element('section', {
+        className: 'fantasy-panel hud-unit hud-unit--target hidden',
+        attributes: { 'aria-label': t('Target') },
+        children: [this.portrait, lines, clear, this.timed.root, this.cast.root, this.threat.root, this.targetOfTarget.root],
+      }),
+      () => this.tip,
+    );
   }
 
-  render(target: FramedEntity | undefined, gazeLocked: boolean, nowMs: number): void {
+  /** `ownLevel` is the player's, which a nightmare's level is read against. */
+  render(target: FramedEntity | undefined, gazeLocked: boolean, ownLevel: number, nowMs: number): void {
     this.effects.render(target?.effects ?? [], nowMs);
     this.timed.render(timingOf(target?.raise, target?.channel), nowMs);
+    this.cast.render(target?.cast === undefined ? undefined : castTiming(target.cast), nowMs);
+    this.threat.render(target?.threat);
+    this.targetOfTarget.render(target?.targetOfTarget);
     const shown =
       target === undefined
         ? undefined
@@ -347,6 +685,9 @@ export class TargetFrame {
             target.entity.name,
             target.entity.trait ?? null,
             target.entity.kind,
+            target.entity.rank ?? null,
+            target.entity.level ?? null,
+            ownLevel,
             target.entity.condition,
             target.health ?? null,
             gazeLocked,
@@ -356,12 +697,28 @@ export class TargetFrame {
     setHidden(this.root, target === undefined);
     if (target === undefined) return;
     const { entity, health } = target;
-    // A nightmare's name is its kind's catalog key, or an elite's; a dreamer's or an NPC's is their own.
-    this.name.textContent = entity.kind === 'monster' ? t(nightmareLabelKey(entity.name, entity.trait)) : entity.name;
+    const name = frameName(entity);
+    this.name.textContent = name;
+    this.caption.textContent = entity.rank === 'boss' ? t('Target · Boss') : t('Target');
+    showLevel(this.level, entity.level);
+    const con = entity.level === undefined ? undefined : conColorOf(entity.level, ownLevel);
+    if (con === undefined) delete this.root.dataset['con'];
+    else this.root.dataset['con'] = con;
+    // What a level means for a fight is said of a nightmare alone.
+    const nightmare = entity.kind === 'monster';
+    this.tip =
+      con === undefined
+        ? { title: name }
+        : { title: t('Level %1$@ %2$@', String(entity.level), name), lines: nightmare ? [{ text: CON_LINES[con](), con }] : [] };
     const condition = CONDITION_WORDS[entity.condition]();
     this.root.setAttribute('aria-label', gazeLocked ? t('Target, %@, facing locked', condition) : t('Target, %@', condition));
     // Before the server has sent the share itself, the middle of the band.
     const share = health ?? conditionMidpoint(entity.condition);
-    showShare(this.health, share, health === undefined ? t('Health') : `${t('Health')} ${Math.round(clamp(share, 0, 1) * 100)}%`);
+    showShare(this.health, share, health === undefined ? t('Health') : healthReading(share));
   }
+}
+
+/** A frame's Health as it is read out: the word and the share in whole percent. */
+function healthReading(share: number): string {
+  return `${t('Health')} ${t('%@%%', String(Math.round(clamp(share, 0, 1) * 100)))}`;
 }

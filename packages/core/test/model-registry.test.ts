@@ -352,8 +352,8 @@ describe('the committed registry parses', () => {
     expect(SEAT_SIDES).toEqual(['front', 'back', 'left', 'right']);
   });
 
-  it('lights the hearth, the lamps, the candles, and the torches, each by its kind', () => {
-    expect(LIGHT_KINDS).toEqual(['candle', 'hearth', 'lamp', 'torch']);
+  it("lights the hearth, the lamps, the candles, the torches, and the Queen's dais, each by its kind", () => {
+    expect(LIGHT_KINDS).toEqual(['candle', 'hearth', 'lamp', 'torch', 'skylight']);
     const lit = registry.objectModels.flatMap((rule) => (rule.light === undefined ? [] : [[rule.id, rule.light.kind]]));
     expect(Object.fromEntries(lit)).toEqual({
       candle: 'candle',
@@ -369,6 +369,7 @@ describe('the committed registry parses', () => {
       'ruin-lamp-b': 'lamp',
       'ruin-lamp-c': 'lamp',
       'custos-shrine': 'lamp',
+      'queen-dais': 'skylight',
     });
   });
 });
@@ -653,7 +654,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'a light of a kind no client lights',
       (registry: typeof valid) => (registry.objectModels[0]!.light.kind = 'sun'),
-      /light\.kind: expected one of candle, hearth, lamp, torch/,
+      /light\.kind: expected one of candle, hearth, lamp, torch, skylight/,
     ],
     ['a light below the ground', (registry: typeof valid) => (registry.objectModels[0]!.light.y = -0.1), /light\.y: expected a number not below the ground/],
   ])('rejects %s', (_name, mutate, message) => {

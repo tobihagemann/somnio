@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   ABILITIES,
+  PATHS,
   FIRST_CAST,
   boltFlightSeconds,
   bundledSoundRegistry,
+  effect,
   effectSeconds,
   hashString,
   headingFromVector,
@@ -24,26 +26,31 @@ import {
   COMBAT_EFFECTS_NAME,
   CRUMBLE_SECONDS,
   CombatEffects,
+  DREAM_COLOR,
   EFFECT_POOL_SIZES,
   GROUND_RING_LIFT,
+  GROUND_RING_WIDTH,
   LUNGE_CONTACT_GRACE_SECONDS,
+  LEVEL_UP,
   LUNGE_DEADLINE_SECONDS,
   LUNGE_MIN_LANDS_IN_SECONDS,
   LUNGE_SETTLE_SECONDS,
   LUNGE_VIEWER_DELAY_SECONDS,
+  MOONLIGHT,
   STRIKE_AT,
   SUMMON_COLOR,
   TELEGRAPH_COLOR,
 } from '@/scene/combatEffects';
-import type { CombatEffectsHost, CombatSound, EffectBody, MissWord } from '@/scene/combatEffects';
+import type { CombatEffectsHost, CombatSound, EffectBody } from '@/scene/combatEffects';
+import { COMBAT_TEXT, COMBAT_TEXT_COLORS, COMBAT_TEXT_POOL_SIZE, CombatTextMesh } from '@/scene/combatText';
 import type { Sighting } from '@/audio/flightVoices';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
 import { ROPE_NAME } from '@/scene/ropes';
 import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
-import { offsetDirection } from '@/scene/cameraRig';
-import { CHALLENGE_MARK, MISS_WORD, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
+import { ORTHO_RIG, offsetDirection } from '@/scene/cameraRig';
+import { CHALLENGE_MARK, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { DANCE_PHRASES, POSE_CLIPS } from '@/scene/animation';
 import { phraseBag } from '@/scene/dancePhrases';
@@ -61,6 +68,11 @@ const SLICE = 'Melee_1H_Attack_Slice_Horizontal';
 const LONG_CAST = new THREE.AnimationClip('Ranged_Magic_Spellcasting_Long', 2.5, []);
 /** Lunge's jump chop, as long as the pack's, 32 frames at 24 fps, so its strike falls just after a full leap's arrival. */
 const CHOP = new THREE.AnimationClip('Melee_1H_Attack_Jump_Chop', 32 / 24, []);
+/** The two halves of a Twinblade's chop, each as long as the pack's at 24 fps: the main hand's 14 frames and the off hand's 16. */
+const MAIN_HAND_CHOP = new THREE.AnimationClip('Dualwield_Chop_Main', 14 / 24, []);
+const OFF_HAND_CHOP = new THREE.AnimationClip('Dualwield_Chop_Off', 16 / 24, []);
+/** Shared Light's cast, as long as the pack's, 27 frames at 24 fps. */
+const SHARED_LIGHT_CAST = new THREE.AnimationClip('Shared_Light', 27 / 24, []);
 const CLIPS = [
   ...[
     'Idle',
@@ -79,6 +91,9 @@ const CLIPS = [
   ].map((name) => new THREE.AnimationClip(name, CLIP_SECONDS, [])),
   LONG_CAST,
   CHOP,
+  MAIN_HAND_CHOP,
+  OFF_HAND_CHOP,
+  SHARED_LIGHT_CAST,
 ];
 /** When a slot-1 swing lands, from the blow. */
 const BLADE_LANDS = CLIP_SECONDS * STRIKE_AT[SLICE]!;
@@ -240,26 +255,49 @@ function moonlit(scene: WorldScene): THREE.Mesh[] {
   return visible([...rings(scene), ...motes(scene)]).filter((mesh) => (ringUniforms(mesh)!['uColor']!.value as THREE.Color).getHex() === 0xd8e6ff);
 }
 
+/** How many of the Moonstone's lights show at the point: a mend's light rises in one burst of motes from the feet. */
+function lightsAt(scene: WorldScene, x: number, z: number): number {
+  return moonlit(scene).filter((mesh) => motes(scene).includes(mesh) && mesh.position.x === x && mesh.position.z === z).length;
+}
+
+/** Whom the mends heard sounded at, in order. */
+function mendsHeard(ear: Ear): string[] {
+  return heardOf(ear, 'mend').map(({ event }) => event.entityId);
+}
+
 function motes(scene: WorldScene): THREE.Mesh[] {
   return effects(scene).children.filter((child): child is THREE.Mesh => (child as THREE.Mesh).geometry?.getAttribute('aSeed') !== undefined);
 }
 
 function beams(scene: WorldScene): THREE.Mesh[] {
-  return effects(scene).children.filter((child): child is THREE.Mesh => (child as THREE.Mesh).geometry?.getAttribute('aAlong') !== undefined);
+  return effects(scene).children.filter((child): child is THREE.Mesh => {
+    const geometry = (child as THREE.Mesh).geometry;
+    return geometry?.getAttribute('aAlong') !== undefined && geometry.getAttribute('aHead') === undefined;
+  });
 }
 
-/** The words over bodies a blow missed: the one kind of mesh effect drawn from a canvas, as the plaques are. */
-function missWords(scene: WorldScene): MissWord[] {
-  return effects(scene).children.filter(
-    (child): child is MissWord =>
-      (child as THREE.Mesh).isMesh && ((child as THREE.Mesh).material as THREE.MeshBasicMaterial).map instanceof THREE.CanvasTexture,
-  );
+/** Shared Light's orbs: a trail along its flight with a glow at its head. */
+function orbs(scene: WorldScene): THREE.Mesh[] {
+  return effects(scene).children.filter((child): child is THREE.Mesh => {
+    const geometry = (child as THREE.Mesh).geometry;
+    return geometry?.getAttribute('aAlong') !== undefined && geometry.getAttribute('aHead') !== undefined;
+  });
 }
 
-/** Which of `words` say `key`, told apart by the width of the canvas each is drawn on. */
-function saying(words: MissWord[], key: 'miss' | 'evaded'): MissWord[] {
-  const width = renderOutlinedText(t(key), MISS_WORD).canvas.width;
-  return words.filter((word) => (word.material.map!.image as HTMLCanvasElement).width === width);
+/** The lines of the floating combat text, shown or not. */
+function combatTexts(scene: WorldScene): CombatTextMesh[] {
+  return effects(scene).children.filter((child): child is CombatTextMesh => child instanceof CombatTextMesh);
+}
+
+function saying(lines: CombatTextMesh[], text: string): CombatTextMesh[] {
+  return lines.filter((line) => line.text === text);
+}
+
+/** Where a line stands on the screen, in overlay pixels from the screen's middle, `y` up. */
+function onScreen(scene: WorldScene, at: THREE.Object3D | THREE.Vector3): { x: number; y: number } {
+  scene.camera.updateMatrixWorld();
+  const point = (at instanceof THREE.Vector3 ? at : at.position).clone().project(scene.camera);
+  return { x: (point.x * scene.camera.right) / OVERLAY_METERS_PER_PIXEL, y: (point.y * scene.camera.top) / OVERLAY_METERS_PER_PIXEL };
 }
 
 /** The Challenge pulses showing at the nightmares' feet, by their color. */
@@ -313,6 +351,26 @@ function ringsIn(scene: WorldScene, color: number): THREE.Mesh[] {
 
 function trails(scene: WorldScene): THREE.Mesh[] {
   return effects(scene).children.filter((child): child is THREE.Mesh => (child as THREE.Mesh).geometry?.getAttribute('aAge') !== undefined);
+}
+
+/** Shield Wall's panes. */
+const wallPanes = (scene: WorldScene) => ofKind(scene, 'aPane');
+
+/** The colors of the outlines that show. */
+function outlineColors(scene: WorldScene): number[] {
+  return visible(hulls(scene, THREE.BackSide)).map((mesh) => (mesh.material as THREE.MeshBasicMaterial).color.getHex());
+}
+
+/** Creeping Dark's ink over the bodies under it, which shows in its own front-face hull. */
+function inked(scene: WorldScene): THREE.Mesh[] {
+  return visible(hulls(scene, THREE.FrontSide)).filter((mesh) => (mesh.material as THREE.MeshBasicMaterial).color.getHex() === 0x14081f);
+}
+
+/** Reads what Creeping Dark's ink program is given, as three would hand it over on compiling. */
+function inkUniforms(mesh: THREE.Mesh): Record<string, { value: number }> {
+  const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: '' };
+  (mesh.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+  return shader.uniforms;
 }
 
 /** Reads the thickness the outline's program is given, as three would hand it over on compiling. */
@@ -391,6 +449,106 @@ describe('a blow', () => {
     expect(visible(hulls(scene, THREE.FrontSide))).toEqual([]);
     expect(jolt(models[1]!).position.toArray()).toEqual([0, 0, 0]);
   });
+
+  it("plays a Twinblade's off-hand chop on the attacker and lands it when its blade does", () => {
+    const { scene, models } = combatScene();
+    place(scene, 'self', { x: 10, z: 10 });
+    place(scene, 'monster:1', { x: 10, z: 10.8 });
+    scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    scene.showBlow('self', 'monster:1', true, false, 'offHand');
+    let landsIn = 0;
+    for (; !flinched(play, models[1]!); landsIn += 0.01) {
+      expect(landsIn).toBeLessThan(2);
+      scene.tick(0.01);
+    }
+    const chopped = (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === models[0] && action.getClip() === OFF_HAND_CHOP);
+    expect(chopped).toHaveLength(1);
+    expect(landsIn).toBeGreaterThanOrEqual(OFF_HAND_CHOP.duration * STRIKE_AT[OFF_HAND_CHOP.name]! - 0.01);
+    expect(landsIn).toBeLessThan(OFF_HAND_CHOP.duration * STRIKE_AT[OFF_HAND_CHOP.name]! + 0.03);
+  });
+
+  it("plays the main hand's half of the chop for a dreamer holding a weapon in each hand, started part-way so it lands 7 frames after its blow as the off hand's does, and the slice for one holding a shield", () => {
+    const { scene, models } = combatScene();
+    place(scene, 'self', { x: 10, z: 10 }, { outfit: outfit({ mainHand: 'mace', offHand: 'dagger' }) });
+    place(scene, 'peer', { x: 12, z: 10 }, { outfit: outfit({ mainHand: 'sword', offHand: 'buckler' }) });
+    place(scene, 'monster:1', { x: 10, z: 10.8 });
+    scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    scene.showBlow('self', 'monster:1', true);
+    scene.showBlow('peer', 'monster:1', false);
+    let landsIn = 0;
+    for (; !flinched(play, models[2]!); landsIn += 0.01) {
+      expect(landsIn).toBeLessThan(2);
+      scene.tick(0.01);
+    }
+    const swung = (model: THREE.Object3D): string[] =>
+      (play.mock.contexts as THREE.AnimationAction[])
+        .filter((action) => action.getRoot() === model && [SLICE, MAIN_HAND_CHOP.name, OFF_HAND_CHOP.name].includes(action.getClip().name))
+        .map((action) => action.getClip().name);
+    expect(swung(models[0]!)).toEqual([MAIN_HAND_CHOP.name]);
+    expect(swung(models[1]!)).toEqual([SLICE]);
+    expect(landsIn).toBeGreaterThanOrEqual(7 / 24 - 0.01);
+    expect(landsIn).toBeLessThan(7 / 24 + 0.03);
+  });
+
+  /** Where a trail's band runs about the feet: the tip's path, its even vertices, and the reach toward the grip, from each to the odd one beside it. */
+  function trailBand(trail: THREE.Mesh): { tips: THREE.Vector3[]; across: THREE.Vector3[] } {
+    const positions = trail.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const at = (index: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(positions, index);
+    const tips = Array.from({ length: positions.count / 2 }, (_, sample) => at(sample * 2));
+    return { tips, across: tips.map((tip, sample) => at(sample * 2 + 1).sub(tip)) };
+  }
+
+  it.each([0, 90, 180, 270])(
+    "draws a Twinblade's trails along each blade's tip, the main hand's level across the front and the off hand's upright on the left, facing the camera, for a body facing %i°",
+    (facing) => {
+      const { scene } = combatScene();
+      const yaw = headingRadians(facing);
+      const left = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      place(scene, 'self', { x: 10, z: 10 }, { facing, outfit: outfit({ mainHand: 'mace', offHand: 'dagger' }) });
+      place(scene, 'monster:1', { x: 10 + Math.sin(yaw) * 0.8, z: 10 + Math.cos(yaw) * 0.8 });
+      scene.tick(0.01);
+      const toCamera = new THREE.Vector3(offsetDirection().x, offsetDirection().y, offsetDirection().z).normalize();
+      const lateral = (points: readonly THREE.Vector3[]): number[] => points.map((point) => point.dot(left));
+      const span = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
+      const facesCamera = (band: { across: THREE.Vector3[] }): void => {
+        for (const across of band.across) {
+          expect(Math.abs(across.dot(toCamera))).toBeLessThan(1e-6);
+          // Half the blade from the tip, scaled as the body is.
+          expect(across.length()).toBeGreaterThan(0.1 * CHARACTER_SCALE);
+        }
+      };
+
+      // The main hand's chop starts at frame 5, so its blade strikes through frames 10 to 14 from 5 frames after the blow.
+      scene.showBlow('self', 'monster:1', false);
+      run(scene, 5 / 24 - 0.02);
+      expect(visible(arcs(scene))).toEqual([]);
+      run(scene, 0.03);
+      expect(visible(arcs(scene))).toHaveLength(1);
+      const [main] = visible(arcs(scene));
+      expect(main!.position.x).toBe(10);
+      expect(main!.position.z).toBe(10);
+      expect((main!.material as THREE.Material).depthTest).toBe(false);
+      const slice = trailBand(main!);
+      const across = lateral(slice.tips);
+      expect(Math.min(...across)).toBeLessThan(0);
+      expect(Math.max(...across)).toBeGreaterThan(0);
+      expect(span(across)).toBeGreaterThan(3 * span(slice.tips.map((tip) => tip.y)));
+      facesCamera(slice);
+      run(scene, 1);
+      expect(visible(arcs(scene))).toEqual([]);
+
+      // The off hand's strikes through frames 5 to 9 of its 16.
+      scene.showBlow('self', 'monster:1', false, false, 'offHand');
+      run(scene, 5 / 24 + 0.01);
+      expect(visible(arcs(scene))).toHaveLength(1);
+      const chop = trailBand(visible(arcs(scene))[0]!);
+      expect(Math.min(...lateral(chop.tips))).toBeGreaterThan(0);
+      expect(span(chop.tips.map((tip) => tip.y))).toBeGreaterThan(3 * span(lateral(chop.tips)));
+      facesCamera(chop);
+    },
+  );
 
   /** three sorts each mesh it draws by its bounding sphere, and measures a skinned mesh's missing one by skinning every vertex on its first render. */
   it('sorts a body’s skinned flash and outline by a point at its feet, following the body', () => {
@@ -2089,97 +2247,289 @@ describe('Rally', () => {
   });
 });
 
-describe('a missed blow', () => {
-  it('hangs the word over the head of the one missed as the blade lands, as large as the plaques are drawn, for a moment', () => {
-    const { scene } = combatScene();
+describe('Shield Wall', () => {
+  const BLOCKS = STRIKE_AT['Melee_Block']!;
+  const BRONZE = 0xf0b45c;
+
+  /** The player, a dreamer 3 m off, inside the wall's 4 m, one 5 m off, outside it, and a skeleton north of the player, a frame drawn. */
+  function walling(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene(options);
+    place(combat.scene, 'self', { x: 10, z: 10 });
+    place(combat.scene, 'peer', { x: 13, z: 10 });
+    place(combat.scene, 'peer-far', { x: 15, z: 10 });
+    place(combat.scene, 'monster:1', { x: 10, z: 10.8 });
+    combat.scene.tick(0.01);
+    return combat;
+  }
+  const standing = (scene: WorldScene) => visible(wallPanes(scene)).map((mesh) => [mesh.position.x, mesh.position.z]);
+
+  it('sends a bronze wave out as the shield comes up and stands panes round each dreamer it covers as the wave reaches them, turned by the camera, for its rank-1 seconds', () => {
+    const { scene } = walling();
+    scene.showAbility('self', 'shield-wall', undefined);
+    run(scene, BLOCKS - 0.02);
+    expect([standing(scene), ringsIn(scene, BRONZE)]).toEqual([[], []]);
+    run(scene, 0.1);
+    expect(ringsIn(scene, BRONZE)).not.toEqual([]);
+    expect(standing(scene)).toEqual([[10, 10]]);
+    run(scene, 0.2);
+    expect(standing(scene)).toEqual([
+      [10, 10],
+      [13, 10],
+    ]);
+    for (const mesh of visible(wallPanes(scene))) expect(mesh.rotation.y).toBeCloseTo(THREE.MathUtils.degToRad(ORTHO_RIG.yawDegrees));
+    run(scene, effectSeconds('shield-walled', 1) - 1);
+    expect(standing(scene)).toHaveLength(2);
+    run(scene, 0.5);
+    expect(standing(scene)).toEqual([]);
+  });
+
+  it('lands a blow on a dreamer it covers as a hit, flinching them and flashing them as brightly as the share of the harm that reaches them, and flashes the pane facing the blow', () => {
+    const { scene, models } = walling();
+    const ear = listening(scene);
+    scene.showAbility('self', 'shield-wall', undefined);
+    scene.showEffects('self', [{ effectId: 'shield-walled', seconds: 6 }]);
+    run(scene, 0.5);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    scene.showBlow('monster:1', 'self', true);
+    untilFlinched(scene, play, models[0]!);
+
+    const flashes = visible(hulls(scene, THREE.FrontSide)).map((mesh) => (mesh.material as THREE.MeshBasicMaterial).opacity);
+    expect(flashes).not.toEqual([]);
+    for (const opacity of flashes) expect(opacity).toBeCloseTo(effect('shield-walled').damageTaken!, 2);
+    const [own] = visible(wallPanes(scene)).filter((mesh) => mesh.position.x === 10);
+    expect(uniformOf(own!, 'uHit')).toBe(1);
+    // The skeleton stands due north, 35° back round from the pane that faces the camera: the sixth pane is the one nearest it.
+    expect(uniformOf(own!, 'uHitPane')).toBe(5);
+    expect(heardOf(ear, 'landing').map(({ event }) => event.answer)).toEqual(['hit']);
+  });
+
+  it("keeps a Brace's white outline on a Fighter inside the wall beside the panes, and the brace takes a blow on them", () => {
+    const { scene, models } = walling();
+    scene.showAbility('self', 'brace', undefined);
+    scene.showAbility('peer', 'shield-wall', undefined);
+    scene.showEffects('self', [
+      { effectId: 'braced', seconds: 4 },
+      { effectId: 'shield-walled', seconds: 6 },
+    ]);
+    run(scene, 0.6);
+    expect(outlineColors(scene)).toEqual([0xffffff]);
+    expect(standing(scene)).toContainEqual([10, 10]);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    scene.showBlow('monster:1', 'self', true);
+    run(scene, BLADE_LANDS + 0.1);
+    expect(flinched(play, models[0]!)).toBe(false);
+  });
+
+  it('stands its panes whole at once under reduced motion, steady, giving no way to a blow, though they still flash', () => {
+    const { scene } = walling({ reducedMotion: true });
+    scene.showAbility('self', 'shield-wall', undefined);
+    run(scene, BLOCKS + 0.08);
+    const [own] = visible(wallPanes(scene));
+    expect(uniformOf(own!, 'uRise')).toBe(1);
+    const beat = uniformOf(own!, 'uBeat');
+    run(scene, 0.5);
+    expect(uniformOf(own!, 'uBeat')).toBe(beat);
+    scene.showBlow('monster:1', 'self', true);
+    run(scene, BLADE_LANDS + 0.02);
+    expect([uniformOf(own!, 'uHit') > 0, uniformOf(own!, 'uGive')]).toEqual([true, 0]);
+  });
+});
+
+describe('the floating combat text', () => {
+  /** The player, `self`, a nightmare before them, and another dreamer beside them. */
+  function fighting(options: { reducedMotion?: boolean } = {}): WorldScene {
+    const { scene } = combatScene(options);
     place(scene, 'self', { x: 10, z: 10 });
     place(scene, 'monster:1', { x: 10.5, z: 10.6 });
+    place(scene, 'peer', { x: 11.5, z: 10 });
     scene.tick(0.01);
+    return scene;
+  }
 
+  /** Each line showing, in the order they rose: whom it hangs over, what it says, and its color. */
+  function lines(scene: WorldScene): [string, string, string][] {
+    return visible(combatTexts(scene))
+      .sort((a, b) => a.born - b.born)
+      .map((line) => [line.overId, line.text, line.color]);
+  }
+
+  it('shows the miss word over the head of the one missed as the blade lands, fountaining out to one side and down again, fading over its last 0.6 s', () => {
+    const scene = fighting();
     scene.showBlow('self', 'monster:1', true);
     run(scene, BLADE_LANDS + 0.05);
-    expect(visible(missWords(scene))).toEqual([]);
+    expect(visible(combatTexts(scene))).toEqual([]);
 
     scene.showBlow('self', 'monster:1', false);
     run(scene, BLADE_LANDS - 0.02);
-    expect(visible(missWords(scene))).toEqual([]);
-    run(scene, 0.05);
-    const [word] = visible(missWords(scene));
-    const overHead = CHARACTER_SCALE;
-    expect([word!.position.x, word!.position.z]).toEqual([10.5, 10.6]);
-    expect(word!.position.y).toBeGreaterThanOrEqual(overHead);
-    expect(word!.position.y).toBeLessThan(overHead + 0.1);
-    expect(word!.scale.x).toBeGreaterThan(0);
-    expect(word!.material.opacity).toBe(1);
-    // It rises, most of the way in the first half of its moment, and fades out over its end.
-    run(scene, 0.35);
-    expect(word!.position.y).toBeGreaterThan(overHead + 0.3);
-    expect(word!.material.opacity).toBe(1);
-    run(scene, 0.25);
-    expect(word!.material.opacity).toBeGreaterThan(0);
-    expect(word!.material.opacity).toBeLessThan(0.7);
-    run(scene, 0.25);
-    expect(visible(missWords(scene))).toEqual([]);
+    expect(visible(combatTexts(scene))).toEqual([]);
+    run(scene, 0.03);
+    const [line] = visible(combatTexts(scene));
+    expect([line!.text, line!.color]).toEqual([t('Miss'), COMBAT_TEXT_COLORS.word]);
+    expect(line!.position.y).toBeGreaterThanOrEqual(CHARACTER_SCALE);
+    expect(line!.position.y).toBeLessThan(CHARACTER_SCALE + 0.1);
+    const start = onScreen(scene, line!);
+    run(scene, 1);
+    const peak = onScreen(scene, line!);
+    expect(peak.y - start.y).toBeGreaterThan(30);
+    expect(line!.material.opacity).toBe(1);
+    run(scene, 0.8);
+    const end = onScreen(scene, line!);
+    expect(Math.abs(end.x - start.x)).toBeGreaterThan(35);
+    expect(Math.abs(end.x - start.x)).toBeLessThan(70);
+    expect(end.y - start.y).toBeGreaterThan(-5);
+    expect(end.y - start.y).toBeLessThan(peak.y - start.y);
+    expect(line!.material.opacity).toBeGreaterThan(0);
+    expect(line!.material.opacity).toBeLessThan(0.3);
+    run(scene, 0.15);
+    expect(visible(combatTexts(scene))).toEqual([]);
   });
 
-  it('says evaded rather than miss over a nightmare that evaded the blow', () => {
-    const { scene } = combatScene();
-    place(scene, 'self', { x: 10, z: 10 });
-    place(scene, 'monster:1', { x: 10.5, z: 10.6 });
-    scene.tick(0.01);
-
-    scene.showBlow('self', 'monster:1', false);
-    run(scene, BLADE_LANDS + 0.03);
-    expect(saying(visible(missWords(scene)), 'miss')).toHaveLength(1);
+  it("shows the player's own harm over whom it landed on, and what they take and are given over themselves, in WoW's colors", () => {
+    const scene = fighting();
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 12 });
+    scene.showBlow('self', 'monster:1', true, false, 'offHand', 0, { amount: 26, crit: true });
+    scene.showBlow('monster:1', 'self', true, false, undefined, 0, { amount: 11 });
+    scene.showBlow('monster:1', 'self', true, false, undefined, 0, { amount: 6, absorbed: 5 });
+    scene.showBlow('monster:1', 'self', true, false, undefined, 0, { amount: 0, absorbed: 9 });
+    scene.showBlow('monster:1', 'self', false, false, undefined, 0, { avoided: 'parry' });
+    // Another's blows tell this client nothing of what landed.
+    scene.showBlow('peer', 'monster:1', true);
+    scene.showBlow('peer', 'monster:1', false);
+    scene.showBlow('monster:1', 'peer', true);
+    run(scene, 1);
+    // The off hand's blow lands last.
+    expect(lines(scene)).toEqual([
+      ['monster:1', '12', COMBAT_TEXT_COLORS.swing],
+      ['self', '−11', COMBAT_TEXT_COLORS.taken],
+      ['self', t('%1$@ (%2$@ absorbed)', '−6', '5'), COMBAT_TEXT_COLORS.taken],
+      ['self', t('Absorbed'), COMBAT_TEXT_COLORS.word],
+      ['self', t('Parry'), COMBAT_TEXT_COLORS.word],
+      ['monster:1', '26', COMBAT_TEXT_COLORS.crit],
+    ]);
     run(scene, 1);
 
+    scene.showAbility('self', 'cleave', undefined);
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 18 });
+    scene.showMend('self', { amount: 22, overheal: 8 });
+    scene.showMend('peer', { amount: 5, crit: true });
+    scene.showMend('peer');
+    scene.showLanded({ targetId: 'self', kind: 'harm', amount: 28 });
+    scene.showLanded({ targetId: 'monster:1', kind: 'harm', amount: 14 });
+    scene.showLanded({ targetId: 'monster:1', kind: 'harm', amount: 30, crit: true });
+    scene.showHealthLow();
+    run(scene, 1);
+    expect(lines(scene)).toEqual([
+      ['self', t('%1$@ (%2$@ overheal)', '+22', '8'), COMBAT_TEXT_COLORS.heal],
+      ['peer', '+5', COMBAT_TEXT_COLORS.heal],
+      ['self', '−28', COMBAT_TEXT_COLORS.spell],
+      ['monster:1', '14', COMBAT_TEXT_COLORS.ability],
+      ['monster:1', '30', COMBAT_TEXT_COLORS.crit],
+      ['self', t('Health Low'), COMBAT_TEXT_COLORS.taken],
+      ['monster:1', '18', COMBAT_TEXT_COLORS.ability],
+    ]);
+  });
+
+  it('pops a critical line to twice its size, settles it at 1.25 times by 0.2 s, and holds it where it rose', () => {
+    const scene = fighting();
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 12 });
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 26, crit: true });
+    run(scene, BLADE_LANDS + 0.005, 0.005);
+    const [plain] = saying(visible(combatTexts(scene)), '12');
+    const [crit] = saying(visible(combatTexts(scene)), '26');
+    const height = (line: CombatTextMesh) => line.scale.y / (CombatTextMesh.heightPixels * OVERLAY_METERS_PER_PIXEL);
+    const where = crit!.position.clone();
+    expect(height(crit!)).toBeLessThan(1.2);
+    run(scene, 0.045, 0.005);
+    expect(height(crit!)).toBeCloseTo(COMBAT_TEXT.crit.peak, 1);
+    run(scene, 0.15, 0.005);
+    expect(height(crit!)).toBeCloseTo(COMBAT_TEXT.crit.settle, 5);
+    run(scene, 1);
+    expect(height(crit!)).toBeCloseTo(COMBAT_TEXT.crit.settle, 5);
+    expect(height(plain!)).toBeCloseTo(1, 5);
+    expect(crit!.position.distanceTo(where)).toBeLessThan(1e-9);
+    expect(crit!.renderOrder).toBeGreaterThan(plain!.renderOrder);
+  });
+
+  it('sends each line to the side away from the last over the same head', () => {
+    const scene = fighting();
+    const sides: number[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      scene.showBlow('monster:1', 'self', true, false, undefined, 0, { amount: 3 + index });
+      run(scene, BLADE_LANDS + 0.3);
+    }
+    const head = onScreen(scene, new THREE.Vector3(10, CHARACTER_SCALE, 10));
+    for (const line of visible(combatTexts(scene)).sort((a, b) => a.born - b.born)) sides.push(Math.sign(onScreen(scene, line).x - head.x));
+    expect(sides.map((side, index) => (index === 0 ? 0 : side * sides[index - 1]!))).toEqual([0, -1, -1]);
+  });
+
+  it('says Evade rather than Miss over a nightmare that evaded the blow', () => {
+    const scene = fighting();
     scene.showBlow('self', 'monster:1', false, true);
     run(scene, BLADE_LANDS + 0.03);
-    const shown = visible(missWords(scene));
-    expect(shown).toHaveLength(1);
-    expect(saying(shown, 'evaded')).toEqual(shown);
-    expect([shown[0]!.position.x, shown[0]!.position.z]).toEqual([10.5, 10.6]);
+    const shown = visible(combatTexts(scene));
+    expect(shown.map((line) => [line.overId, line.text])).toEqual([['monster:1', t('Evade')]]);
   });
 
-  it('draws every word of a pool from one texture and one plane, each fading by a material of its own', () => {
+  it('draws every line from one plane, each with a canvas and a material of its own cloned from one, and hands out the oldest again past the pool', () => {
+    const scene = fighting();
+    for (let index = 0; index < COMBAT_TEXT_POOL_SIZE + 4; index += 1) {
+      scene.showBlow('monster:1', 'self', true, false, undefined, 0, { amount: index + 1 });
+      run(scene, 0.05);
+    }
+    run(scene, BLADE_LANDS);
+    const all = combatTexts(scene);
+    expect(all).toHaveLength(COMBAT_TEXT_POOL_SIZE);
+    expect(visible(all)).toHaveLength(COMBAT_TEXT_POOL_SIZE);
+    expect(new Set(all.map((line) => line.geometry)).size).toBe(1);
+    expect(new Set(all.map((line) => line.material)).size).toBe(COMBAT_TEXT_POOL_SIZE);
+    expect(new Set(all.map((line) => line.material.map)).size).toBe(COMBAT_TEXT_POOL_SIZE);
+    expect(programVariants(effects(scene), (object) => object instanceof CombatTextMesh).size).toBe(1);
+    // The four past the pool took the four oldest.
+    expect(new Set(all.map((line) => line.text))).toEqual(new Set(Array.from({ length: COMBAT_TEXT_POOL_SIZE }, (_, index) => `−${index + 5}`)));
+  });
+
+  it('draws the line after the walls, inks, frosts, and flashes on the bodies round it, and over anything in front of it', () => {
     const { scene } = combatScene();
     place(scene, 'self', { x: 10, z: 10 });
-    place(scene, 'monster:1', { x: 10.5, z: 10.6 });
+    place(scene, 'monster:1', { x: 10, z: 9.2 });
     scene.tick(0.01);
+    scene.showAbility('self', 'shield-wall', undefined);
+    scene.showEffects('self', [{ effectId: 'shield-walled', seconds: 6 }]);
+    scene.showEffects('monster:1', [
+      { effectId: 'creeping-dark', seconds: 12 },
+      { effectId: 'cold-grasp', seconds: 2 },
+    ]);
+    run(scene, 0.5);
+    scene.showBlow('monster:1', 'self', false);
+    run(scene, BLADE_LANDS + 0.03);
 
-    for (let index = 0; index < EFFECT_POOL_SIZES.misses; index += 1) {
-      scene.showBlow('self', 'monster:1', false);
-      run(scene, BLADE_LANDS + 0.03);
-    }
-    for (let index = 0; index < EFFECT_POOL_SIZES.evasions; index += 1) {
-      scene.showBlow('self', 'monster:1', false, true);
-      run(scene, BLADE_LANDS + 0.03);
-    }
-    const words = missWords(scene);
-    for (const [key, size] of [
-      ['miss', EFFECT_POOL_SIZES.misses],
-      ['evaded', EFFECT_POOL_SIZES.evasions],
-    ] as const) {
-      const pool = saying(words, key);
-      expect(pool).toHaveLength(size);
-      expect(new Set(pool.map((word) => word.material.map)).size).toBe(1);
-      expect(new Set(pool.map((word) => word.geometry)).size).toBe(1);
-      expect(new Set(pool.map((word) => word.material)).size).toBe(size);
+    const [line] = visible(combatTexts(scene));
+    expect(line!.material.depthTest).toBe(false);
+    const lines: THREE.Object3D[] = combatTexts(scene);
+    const under = visible([...wallPanes(scene), ...hulls(scene, THREE.FrontSide), ...hulls(scene, THREE.BackSide)]).filter((mesh) => !lines.includes(mesh));
+    expect(under.length).toBeGreaterThanOrEqual(3);
+    for (const mesh of under) {
+      const material = mesh.material as THREE.Material;
+      expect([material.transparent, material.depthWrite]).toEqual([true, false]);
+      expect(line!.renderOrder).toBeGreaterThan(mesh.renderOrder);
     }
   });
 
-  it('holds the word still and whole over the head under reduced motion', () => {
-    const { scene } = combatScene({ reducedMotion: true });
-    place(scene, 'self', { x: 10, z: 10 });
-    place(scene, 'monster:1', { x: 10.5, z: 10.6 });
-    scene.tick(0.01);
-
+  it('holds each line still over the head under reduced motion, a critical one at its settled size, and only fades it', () => {
+    const scene = fighting({ reducedMotion: true });
     scene.showBlow('self', 'monster:1', false);
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 40, crit: true });
     run(scene, BLADE_LANDS + 0.03);
-    const [word] = visible(missWords(scene));
-    run(scene, 0.65);
-    expect(word!.position.y).toBeCloseTo(CHARACTER_SCALE, 2);
+    const [word, crit] = visible(combatTexts(scene));
+    const where = word!.position.clone();
+    expect(crit!.scale.y / (CombatTextMesh.heightPixels * OVERLAY_METERS_PER_PIXEL)).toBeCloseTo(COMBAT_TEXT.crit.settle, 5);
+    run(scene, 1);
+    expect(word!.position.distanceTo(where)).toBeLessThan(1e-9);
     expect(word!.material.opacity).toBe(1);
+    run(scene, 0.6);
+    expect(word!.position.distanceTo(where)).toBeLessThan(1e-9);
+    expect(word!.material.opacity).toBeGreaterThan(0);
+    expect(word!.material.opacity).toBeLessThan(1);
   });
 });
 
@@ -2474,6 +2824,291 @@ describe('Radiance', () => {
       }
       expect(near).toBe(!reducedMotion);
     }
+  });
+});
+
+describe('Pool of Light', () => {
+  /** The Moonstone's rings as wide as the pool reaches. */
+  const pools = (scene: WorldScene): THREE.Mesh[] =>
+    ringsIn(scene, MOONLIGHT).filter((ring) => Math.abs((ringUniforms(ring)!['uRadius']!.value as number) - PATHS.poolOfLight.meters) < 1e-6);
+  const pool = { id: 'pool-1', x: 12, z: 10, radius: PATHS.poolOfLight.meters, seconds: PATHS.poolOfLight.seconds };
+
+  it('lies where the server says for its seconds left, as a ring as wide as it reaches, and a Shared Light alone draws none', () => {
+    const { scene } = combatScene();
+    place(scene, 'self', { x: 10, z: 10 });
+    place(scene, 'peer', { x: 12, z: 10 });
+    scene.tick(0.01);
+    scene.showAbility('self', 'shared-light', 'peer');
+    run(scene, 2);
+    expect(pools(scene)).toEqual([]);
+
+    scene.showPoolOfLight(pool);
+    run(scene, 2);
+    place(scene, 'peer', { x: 14, z: 10 });
+    run(scene, 2.5);
+    expect(pools(scene).map((ring) => [ring.position.x, ring.position.z])).toEqual([[12, 10]]);
+    run(scene, 1.6);
+    expect(pools(scene)).toEqual([]);
+  });
+
+  it('is drawn once when told again, and gone at once when told with no seconds left', () => {
+    const { scene } = combatScene({ reducedMotion: true });
+    scene.tick(0.01);
+    scene.showPoolOfLight(pool);
+    run(scene, 1);
+    scene.showPoolOfLight({ ...pool, seconds: 5 });
+    run(scene, 1);
+    expect(pools(scene)).toHaveLength(1);
+    scene.showPoolOfLight({ ...pool, seconds: 0 });
+    run(scene, 0.1);
+    expect(pools(scene)).toEqual([]);
+  });
+});
+
+describe('Shared Light', () => {
+  const RELEASE = SHARED_LIGHT_CAST.duration * STRIKE_AT[SHARED_LIGHT_CAST.name]!;
+
+  /** A Healer, `self`, holding a hand's bones, and `peer` 2 m east to cast on, with `carol` 3 m past them and `far` 7 m from them. */
+  function casting(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene({ ...options, hand: () => new THREE.Group() });
+    place(combat.scene, 'self', { x: 10, z: 10 });
+    place(combat.scene, 'peer', { x: 12, z: 10 });
+    place(combat.scene, 'carol', { x: 15, z: 10 });
+    place(combat.scene, 'far', { x: 12, z: 17 });
+    combat.scene.tick(0.01);
+    return { ...combat, ear: listening(combat.scene) };
+  }
+
+  it("sends an orb from the Healer's off hand at the release, drawn over the bodies, which flies to whom it lands on and lands there as a mend's light", () => {
+    const { scene, models } = casting();
+    scene.showAbility('self', 'shared-light', 'peer');
+    run(scene, RELEASE - 0.02);
+    expect(visible(orbs(scene))).toEqual([]);
+    run(scene, 0.03);
+    const [orb] = visible(orbs(scene));
+    expect((orb!.material as THREE.Material).depthTest).toBe(false);
+    const hand = models[0]!.getObjectByName('handslotl')!.getWorldPosition(new THREE.Vector3());
+    expect((ringUniforms(orb!)!['uFrom']!.value as THREE.Vector3).distanceTo(hand)).toBeLessThan(1e-6);
+    let flown = 0;
+    while (lightsAt(scene, 12, 10) === 0) {
+      expect(flown).toBeLessThan(1);
+      scene.tick(0.01);
+      flown += 0.01;
+    }
+    expect(flown).toBeGreaterThan(0.1);
+  });
+
+  it('runs an orb on from whom it lands on to each other dreamer whose mend comes with the cast, their light and sound waiting for it, and shows any other mend at once', () => {
+    const { scene, ear, hide } = casting();
+    scene.showAbility('self', 'shared-light', 'peer');
+    // Mended with the cast, carol joins it. Beyond its reach, or the one it lands on, a mend is none of its own.
+    for (const id of ['carol', 'far', 'peer']) scene.showMend(id);
+    scene.tick(0.01);
+    expect(mendsHeard(ear)).toEqual(['far', 'peer']);
+    expect([lightsAt(scene, 15, 10), lightsAt(scene, 12, 17), lightsAt(scene, 12, 10)]).toEqual([0, 1, 1]);
+    // A mend a moment later, as another Healer's touch, is none of its own either, however long the frame.
+    hide(200);
+    scene.showMend('self');
+    scene.tick(0.01);
+    expect(mendsHeard(ear)).toEqual(['far', 'peer', 'self']);
+
+    let elapsed = 0;
+    let landedAt: number | undefined;
+    let ranOnFrom: THREE.Vector3 | undefined;
+    while (!mendsHeard(ear).includes('carol')) {
+      expect(elapsed).toBeLessThan(2);
+      scene.tick(0.01);
+      elapsed += 0.01;
+      if (landedAt === undefined && lightsAt(scene, 12, 10) === 2) landedAt = elapsed;
+      if (landedAt !== undefined) ranOnFrom ??= (ringUniforms(visible(orbs(scene)).at(-1)!)!['uFrom']!.value as THREE.Vector3).clone();
+      if (lightsAt(scene, 15, 10) > 0) expect(mendsHeard(ear)).toContain('carol');
+    }
+    expect(lightsAt(scene, 15, 10)).toBe(1);
+    expect([ranOnFrom!.x, ranOnFrom!.z]).toEqual([12, 10]);
+    expect(elapsed - landedAt!).toBeGreaterThan(0.25);
+    expect(mendsHeard(ear)).toEqual(['far', 'peer', 'self', 'carol']);
+  });
+
+  it('flies no orb under reduced motion: the light of whom it lands on and of each other it mends shows at the release', () => {
+    const { scene, ear } = casting({ reducedMotion: true });
+    scene.showAbility('self', 'shared-light', 'peer');
+    scene.showMend('carol');
+    run(scene, RELEASE - 0.02);
+    expect([lightsAt(scene, 12, 10), lightsAt(scene, 15, 10)]).toEqual([0, 0]);
+    run(scene, 0.03);
+    expect([lightsAt(scene, 12, 10), lightsAt(scene, 15, 10)]).toEqual([1, 1]);
+    expect(mendsHeard(ear)).toEqual(['carol']);
+    run(scene, 1);
+    expect(visible(orbs(scene))).toEqual([]);
+  });
+
+  it('starts nothing while stalled, and drops an orb in flight and the mends it carries when the tab is hidden', () => {
+    const { scene, hide } = casting();
+    hide(2000);
+    scene.showAbility('self', 'shared-light', 'peer');
+    scene.showMend('carol');
+    run(scene, 1.5);
+    expect(visible(orbs(scene))).toEqual([]);
+    expect(moonlit(scene)).toEqual([]);
+
+    scene.showAbility('self', 'shared-light', 'peer');
+    scene.showMend('carol');
+    run(scene, RELEASE + 0.05);
+    expect(visible(orbs(scene))).toHaveLength(1);
+    hide(2000);
+    run(scene, 1.5);
+    expect(visible(orbs(scene))).toEqual([]);
+    expect([lightsAt(scene, 12, 10), lightsAt(scene, 15, 10)]).toEqual([0, 0]);
+  });
+});
+
+describe("a Moonblade's moonlight", () => {
+  /** A Moonblade, `self`, holding a hand's bones and facing a Ghost in reach to the south, with `peer` 4 m east, `carol` 6 m west, and `far` 11.5 m south. */
+  function moonblade(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene({ ...options, hand: () => new THREE.Group() });
+    place(combat.scene, 'self', { x: 10, z: 10 }, { facing: 0 });
+    place(combat.scene, 'monster:1', { x: 10, z: 10.8 });
+    place(combat.scene, 'peer', { x: 14, z: 10 });
+    place(combat.scene, 'carol', { x: 4, z: 10 });
+    place(combat.scene, 'far', { x: 10, z: 21.5 });
+    combat.scene.tick(0.01);
+    const stone = combat.models[0]!.getObjectByName('handslotl')!.getWorldPosition(new THREE.Vector3());
+    return { ...combat, stone, ear: listening(combat.scene), play: vi.spyOn(THREE.AnimationAction.prototype, 'play') };
+  }
+
+  const fromOf = (orb: THREE.Mesh): THREE.Vector3 => ringUniforms(orb)!['uFrom']!.value as THREE.Vector3;
+  const aimOf = (orb: THREE.Mesh): THREE.Vector3 => ringUniforms(orb)!['uTo']!.value as THREE.Vector3;
+  /** The Ghost's chest, where the motes lift off. */
+  const GHOST_CHEST = new THREE.Vector3(10, 0.64, 10.8);
+  /** The motes in flight from the Ghost into the Moonstone. */
+  const drawnIn = (scene: WorldScene): THREE.Mesh[] => visible(orbs(scene)).filter((orb) => fromOf(orb).distanceTo(GHOST_CHEST) < 0.5);
+  /** The orbs flying from the Moonstone to the chest of the dreamer at the point. */
+  const sentTo = (scene: WorldScene, stone: THREE.Vector3, x: number, z: number): THREE.Mesh[] =>
+    visible(orbs(scene)).filter((orb) => fromOf(orb).distanceTo(stone) < 1e-6 && aimOf(orb).distanceTo(new THREE.Vector3(x, 0.64, z)) < 1e-6);
+  const crescents = (scene: WorldScene): THREE.Mesh[] => visible(arcs(scene)).filter((arc) => ringUniforms(arc)!['uThick'] !== undefined);
+
+  /**
+   * Runs the scene until the light shows at the point, answering how long that took, the most motes
+   * seen drawn in and orbs seen sent there meanwhile, and how large the first orb sent there set out.
+   */
+  function untilLit(scene: WorldScene, stone: THREE.Vector3, x: number, z: number): { seconds: number; motes: number; sent: number; size?: number } {
+    const seen: { seconds: number; motes: number; sent: number; size?: number } = { seconds: 0, motes: 0, sent: 0 };
+    while (lightsAt(scene, x, z) === 0) {
+      expect(seen.seconds).toBeLessThan(2);
+      scene.tick(0.01);
+      seen.seconds += 0.01;
+      seen.motes = Math.max(seen.motes, drawnIn(scene).length);
+      const sent = sentTo(scene, stone, x, z);
+      seen.sent = Math.max(seen.sent, sent.length);
+      if (sent[0] !== undefined) seen.size ??= ringUniforms(sent[0])!['uSize']!.value as number;
+    }
+    return seen;
+  }
+
+  it("draws Moonstrike as a crescent of moonlight in place of the swing's arc, the Moonstone glinting through the wind-up, and lands its blow in moonlight as the blade does", () => {
+    const { scene, models, play, stone } = moonblade();
+    scene.showAbility('self', 'moonstrike', 'monster:1');
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, BLADE_LANDS / 2);
+    const [glint] = visible(orbs(scene));
+    expect([fromOf(glint!).distanceTo(stone), aimOf(glint!).distanceTo(stone)]).toEqual([0, 0]);
+    expect(crescents(scene)).toEqual([]);
+    untilFlinched(scene, play, models[1]!);
+    expect(visible(arcs(scene))).toEqual(crescents(scene));
+    expect(crescents(scene)).toHaveLength(1);
+    expect(swings(play, models[0]!)).toBe(1);
+    expect(visible(sparks(scene)).map((spark) => (ringUniforms(spark)!['uColor']!.value as THREE.Color).getHex())).toEqual([MOONLIGHT]);
+    expect(visible(hulls(scene, THREE.FrontSide)).map((hull) => (hull.material as THREE.MeshBasicMaterial).color.getHex())).toEqual([MOONLIGHT]);
+  });
+
+  it('draws motes out of the nightmare into the Moonstone as the blow lands, then sends an orb from it to whom the blow mended, its light and sound waiting for it', () => {
+    const { scene, ear, stone } = moonblade();
+    scene.showAbility('self', 'moonstrike', 'monster:1');
+    scene.showBlow('self', 'monster:1', true);
+    scene.showMend('peer');
+    expect(mendsHeard(ear)).toEqual([]);
+    run(scene, BLADE_LANDS + 0.01);
+    expect(drawnIn(scene).length).toBeGreaterThan(0);
+    expect(sentTo(scene, stone, 14, 10)).toEqual([]);
+
+    const seen = untilLit(scene, stone, 14, 10);
+    expect([seen.motes, seen.sent, seen.size]).toEqual([8, 1, 0.18]);
+    expect(seen.seconds).toBeGreaterThan(0.4);
+    expect(mendsHeard(ear)).toEqual(['peer']);
+  });
+
+  it("shows the light at once on the Moonblade it mends, and a miss draws Moonstrike's crescent and the miss word, nothing drawn in and no mend joined", () => {
+    const { scene, ear, stone } = moonblade();
+    scene.showAbility('self', 'moonstrike', 'monster:1');
+    scene.showBlow('self', 'monster:1', true);
+    scene.showMend('self');
+    const seen = untilLit(scene, stone, 10, 10);
+    expect([seen.motes, sentTo(scene, stone, 10, 10)]).toEqual([8, []]);
+    expect(mendsHeard(ear)).toEqual(['self']);
+    run(scene, 2);
+
+    scene.showAbility('self', 'moonstrike', 'monster:1');
+    scene.showBlow('self', 'monster:1', false);
+    scene.showMend('peer');
+    expect(mendsHeard(ear)).toEqual(['self', 'peer']);
+    run(scene, BLADE_LANDS + 0.01);
+    expect(crescents(scene)).toHaveLength(1);
+    expect(visible(saying(combatTexts(scene), t('Miss')))).toHaveLength(1);
+    run(scene, 1);
+    expect(visible(orbs(scene))).toEqual([]);
+  });
+
+  it("draws Moonlit Edge smaller on the player's own swing that lands, an orb to each it mends up to as many as it may, and shows any mend past them, or of someone beyond its reach as drawn, at once", () => {
+    const { scene, ear, stone } = moonblade();
+    scene.showBlow('self', 'monster:1', true, false, undefined, 2);
+    for (const id of ['far', 'peer', 'carol', 'self']) scene.showMend(id);
+    expect(mendsHeard(ear)).toEqual(['far', 'self']);
+    run(scene, BLADE_LANDS + 0.01);
+    expect([visible(arcs(scene)).length, crescents(scene)]).toEqual([1, []]);
+
+    const peer = untilLit(scene, stone, 14, 10);
+    expect([peer.motes, peer.sent, peer.size]).toEqual([3, 1, 0.1]);
+    untilLit(scene, stone, 4, 10);
+    expect(mendsHeard(ear)).toEqual(['far', 'self', 'peer', 'carol']);
+  });
+
+  it("joins no mend to a swing that missed, to another dreamer's swing, whose Moonlit Edge this client cannot know, or after the next frame, which another's mend came in", () => {
+    const { scene, ear } = moonblade();
+    scene.showBlow('self', 'monster:1', false, false, undefined, 2);
+    scene.showMend('peer');
+    scene.showBlow('peer', 'monster:1', true);
+    scene.showMend('carol');
+    expect(mendsHeard(ear)).toEqual(['peer', 'carol']);
+    scene.showBlow('self', 'monster:1', true, false, undefined, 2);
+    scene.tick(0.01);
+    scene.showMend('peer');
+    expect(mendsHeard(ear)).toEqual(['peer', 'carol', 'peer']);
+    run(scene, 1.5);
+    expect(drawnIn(scene)).toEqual([]);
+  });
+
+  it('draws nothing in and flies no orb under reduced motion: the light shows as the blow lands', () => {
+    const { scene, ear } = moonblade({ reducedMotion: true });
+    scene.showAbility('self', 'moonstrike', 'monster:1');
+    scene.showBlow('self', 'monster:1', true);
+    scene.showMend('peer');
+    run(scene, BLADE_LANDS - 0.02);
+    expect([visible(orbs(scene)), lightsAt(scene, 14, 10)]).toEqual([[], 0]);
+    run(scene, 0.03);
+    expect([visible(orbs(scene)), lightsAt(scene, 14, 10), mendsHeard(ear)]).toEqual([[], 1, ['peer']]);
+    expect(crescents(scene)).toHaveLength(1);
+  });
+
+  it('drops the light drawn in and the mend it carries when the tab is hidden', () => {
+    const { scene, ear, hide } = moonblade();
+    scene.showAbility('self', 'moonstrike', 'monster:1');
+    scene.showBlow('self', 'monster:1', true);
+    scene.showMend('peer');
+    run(scene, BLADE_LANDS + 0.05);
+    expect(drawnIn(scene).length).toBeGreaterThan(0);
+    hide(2000);
+    run(scene, 1.5);
+    expect([visible(orbs(scene)), lightsAt(scene, 14, 10), mendsHeard(ear)]).toEqual([[], 0, []]);
   });
 });
 
@@ -2900,7 +3535,7 @@ describe('Dream-Bolt', () => {
     expect(flight(6, 0.1).elapsed).toBeCloseTo(flight(6).elapsed, 0);
   });
 
-  it('shows the evaded word where it would have burst on a nightmare that evaded it, with no burst, flash, stagger, or hold', () => {
+  it('shows Evade where it would have burst on a nightmare that evaded it, with no burst, flash, stagger, or hold', () => {
     const { scene, models } = combatScene();
     place(scene, 'self', { x: 10, z: 10 });
     place(scene, 'monster:1', { x: 16, z: 10 });
@@ -2909,7 +3544,7 @@ describe('Dream-Bolt', () => {
     scene.showAbility('self', 'dream-bolt', 'monster:1', { evaded: true });
     let elapsed = 0;
     let flew = false;
-    while (visible(missWords(scene)).length === 0) {
+    while (visible(combatTexts(scene)).length === 0) {
       expect(elapsed).toBeLessThan(3);
       scene.tick(0.01);
       elapsed += 0.01;
@@ -2917,7 +3552,7 @@ describe('Dream-Bolt', () => {
     }
     expect(flew).toBe(true);
     expect(elapsed).toBeCloseTo(boltFlightSeconds(6), 1);
-    expect(saying(visible(missWords(scene)), 'evaded')).toHaveLength(1);
+    expect(saying(visible(combatTexts(scene)), t('Evade'))).toHaveLength(1);
     expect(visible(cracks(scene))).toEqual([]);
     expect(visible(sparks(scene))).toEqual([]);
     expect(flinched(play, models[1]!)).toBe(false);
@@ -2981,18 +3616,17 @@ describe('Weaken', () => {
     expect(outlined()).toBe(1);
   });
 
-  it('says evaded over a nightmare that evaded it as the cast lands, and outlines nothing', () => {
+  it('says Evade over a nightmare that evaded it as the cast lands, and outlines nothing', () => {
     const { scene } = combatScene();
     place(scene, 'self', { x: 10, z: 10 });
     place(scene, 'monster:1', { x: 13, z: 10 });
     scene.tick(0.01);
     scene.showAbility('self', 'weaken', 'monster:1', { evaded: true });
     run(scene, STRIKE_AT['Ranged_Magic_Spellcasting']! - 0.05);
-    expect(visible(missWords(scene))).toEqual([]);
+    expect(visible(combatTexts(scene))).toEqual([]);
     run(scene, 0.1);
-    const shown = visible(missWords(scene));
-    expect(saying(shown, 'evaded')).toHaveLength(1);
-    expect([shown[0]!.position.x, shown[0]!.position.z]).toEqual([13, 10]);
+    const shown = visible(combatTexts(scene));
+    expect(shown.map((line) => [line.overId, line.text])).toEqual([['monster:1', t('Evade')]]);
     expect(visible(hulls(scene, THREE.BackSide))).toEqual([]);
   });
 });
@@ -3029,16 +3663,165 @@ describe('Bind', () => {
     expect(visible(tethers(scene))).toEqual([]);
   });
 
-  it('says evaded over a nightmare that evaded it as the cast lands, and binds nothing', () => {
+  it('says Evade over a nightmare that evaded it as the cast lands, and binds nothing', () => {
     const { scene } = combatScene();
     place(scene, 'self', { x: 10, z: 10 });
     place(scene, 'monster:1', { x: 13, z: 10 });
     scene.tick(0.01);
     scene.showAbility('self', 'bind', 'monster:1', { evaded: true });
     run(scene, STRIKE_AT['Ranged_Magic_Spellcasting']! + 0.05);
-    expect(saying(visible(missWords(scene)), 'evaded')).toHaveLength(1);
+    expect(saying(visible(combatTexts(scene)), t('Evade'))).toHaveLength(1);
     expect(visible(runes(scene))).toEqual([]);
     expect(visible(tethers(scene))).toEqual([]);
+  });
+});
+
+describe('Creeping Dark', () => {
+  const CASTS = STRIKE_AT['Ranged_Magic_Spellcasting']!;
+  const CREST = 0x8a5cf0;
+
+  /** The player, and a skeleton 3 m off, a frame drawn. */
+  function darkening(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene(options);
+    place(combat.scene, 'self', { x: 10, z: 10 });
+    place(combat.scene, 'monster:1', { x: 13, z: 10 });
+    combat.scene.tick(0.01);
+    return combat;
+  }
+  const band = (scene: WorldScene): number => inkUniforms(inked(scene)[0]!)['uBand']!.value;
+
+  it("flicks the dark's violet to the nightmare as the hand reaches out, closes a ring of it on its feet, and lays ink and a deep violet outline over it from then for its rank-1 seconds", () => {
+    const { scene } = darkening();
+    scene.showAbility('self', 'creeping-dark', 'monster:1');
+    run(scene, CASTS - 0.08);
+    expect([inked(scene), outlineColors(scene)]).toEqual([[], []]);
+    run(scene, 0.06);
+    expect(visible(beams(scene)).map((beam) => (ringUniforms(beam)!['uColor']!.value as THREE.Color).getHex())).toEqual([CREST]);
+    run(scene, 0.06);
+    expect(inked(scene)).not.toEqual([]);
+    expect(outlineColors(scene)).toEqual([0x5a2fa8]);
+    expect(ringsIn(scene, CREST)).toHaveLength(1);
+    run(scene, effectSeconds('creeping-dark', 1) - 1);
+    expect(inked(scene)).not.toEqual([]);
+    run(scene, 0.6);
+    expect([inked(scene), outlineColors(scene)]).toEqual([[], []]);
+  });
+
+  it('sweeps a band up the nightmare from its feet on each tick, once a second from the landing', () => {
+    const { scene } = darkening();
+    scene.showAbility('self', 'creeping-dark', 'monster:1');
+    const sweepsAt: number[] = [];
+    let sweeping = false;
+    for (let elapsed = 0.01; elapsed < CASTS + 3.3; elapsed += 0.01) {
+      scene.tick(0.01);
+      const now = inked(scene).length > 0 && band(scene) > -1;
+      if (now && !sweeping) {
+        sweepsAt.push(elapsed);
+        expect(band(scene)).toBeLessThan(0);
+      }
+      if (now && sweeping && elapsed - sweepsAt.at(-1)! > 0.4) expect(band(scene)).toBeGreaterThan(0.9);
+      sweeping = now;
+    }
+    expect(sweepsAt).toHaveLength(4);
+    expect(sweepsAt[0]).toBeCloseTo(CASTS, 1);
+    sweepsAt.forEach((at, tick) => expect(at - sweepsAt[0]!).toBeCloseTo(tick, 1));
+  });
+
+  it('holds its ink steady under reduced motion, sweeping no band', () => {
+    const { scene } = darkening({ reducedMotion: true });
+    scene.showAbility('self', 'creeping-dark', 'monster:1');
+    run(scene, CASTS + 0.3);
+    for (let tick = 0; tick < 300; tick += 1) {
+      scene.tick(0.01);
+      expect(band(scene)).toBe(-1);
+      expect(inkUniforms(inked(scene)[0]!)['uBase']!.value).toBeCloseTo(0.3, 5);
+    }
+  });
+
+  it('sends no tick a stall skipped on its return, and ticks on the beat after it', () => {
+    const { scene, hide } = darkening();
+    scene.showAbility('self', 'creeping-dark', 'monster:1');
+    run(scene, CASTS + 0.6);
+    hide(2300);
+    scene.tick(0.01);
+    expect(band(scene)).toBe(-1);
+    run(scene, 0.15);
+    expect(band(scene)).toBeGreaterThan(-1);
+  });
+
+  it('takes its ink and its outline off a nightmare driven off', () => {
+    const { scene } = darkening();
+    scene.showAbility('self', 'creeping-dark', 'monster:1');
+    run(scene, 1);
+    scene.updateCondition('monster:1', 'fallen');
+    run(scene, 0.02);
+    expect([inked(scene), outlineColors(scene)]).toEqual([[], []]);
+  });
+});
+
+describe('Cold Grasp', () => {
+  const FROST = 0xc8ecff;
+  const ICE = 0xeefaff;
+
+  /** The player, and a skeleton 3 m off under their Creeping Dark, its ink laid. */
+  function grasping(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene(options);
+    place(combat.scene, 'self', { x: 10, z: 10 });
+    place(combat.scene, 'monster:1', { x: 13, z: 10 });
+    combat.scene.tick(0.01);
+    combat.scene.showEffects('monster:1', [{ effectId: 'creeping-dark', seconds: 12 }]);
+    run(combat.scene, 0.5);
+    return combat;
+  }
+  const sheen = (scene: WorldScene) =>
+    visible(hulls(scene, THREE.FrontSide))
+      .filter((mesh) => (mesh.material as THREE.MeshBasicMaterial).color.getHex() === FROST)
+      .map((mesh) => (mesh.material as THREE.MeshBasicMaterial).opacity);
+  const icy = (scene: WorldScene, stream: number) =>
+    visible(motes(scene)).filter((mote) => (ringUniforms(mote)!['uColor']!.value as THREE.Color).getHex() === ICE && uniformOf(mote, 'uStream') === stream);
+
+  it('frosts the nightmare a Dream-Bolt slows, brighter as it is laid, takes the outline from its Creeping Dark while it holds, and drops flakes off it until it ends', () => {
+    const { scene } = grasping();
+    expect(outlineColors(scene)).toEqual([0x5a2fa8]);
+    scene.showEffects('monster:1', [
+      { effectId: 'creeping-dark', seconds: 11.5 },
+      { effectId: 'cold-grasp', seconds: 2 },
+    ]);
+    run(scene, 0.16);
+    expect(outlineColors(scene)).toEqual([ICE]);
+    const [laid] = sheen(scene);
+    run(scene, 0.4);
+    const [held] = sheen(scene);
+    expect(laid).toBeGreaterThan(held!);
+    expect(held).toBeCloseTo(0.42, 2);
+    expect(icy(scene, 1)).toHaveLength(1);
+    expect(inked(scene)).not.toEqual([]);
+    run(scene, 1.5);
+    expect([sheen(scene), icy(scene, 1), outlineColors(scene)]).toEqual([[], [], [0x5a2fa8]]);
+  });
+
+  it('bursts shards off the nightmare and swells a ring of frost round it as the bolt lays it, and none for one coming into view under it', () => {
+    const { scene } = grasping();
+    const burst = () => [ringsIn(scene, ICE).length, icy(scene, 0).length];
+    scene.showEffects('monster:1', [{ effectId: 'cold-grasp', seconds: 1 }]);
+    scene.tick(0.01);
+    expect(burst()).toEqual([0, 0]);
+    run(scene, 1.2);
+    scene.showEffects('monster:1', [{ effectId: 'cold-grasp', seconds: 2 }]);
+    scene.tick(0.01);
+    expect(burst()).toEqual([1, 1]);
+  });
+
+  it('drops no flake and bursts no shard under reduced motion, its ring of frost fading where it stands', () => {
+    const { scene } = grasping({ reducedMotion: true });
+    scene.showEffects('monster:1', [{ effectId: 'cold-grasp', seconds: 2 }]);
+    scene.tick(0.01);
+    const [ring] = ringsIn(scene, ICE);
+    const radius = uniformOf(ring!, 'uRadius');
+    run(scene, 0.2);
+    expect(uniformOf(ring!, 'uRadius')).toBe(radius);
+    expect([icy(scene, 0), icy(scene, 1)]).toEqual([[], []]);
+    expect(sheen(scene)).not.toEqual([]);
   });
 });
 
@@ -3435,6 +4218,9 @@ describe('a look the server times', () => {
         visible(hulls(scene, THREE.FrontSide)).some((mesh) => (mesh.material as THREE.MeshBasicMaterial).color.getHex() === 0xbdb6d8),
     },
     { effectId: 'calmed', holder: 'peer', shows: (scene: WorldScene) => outlinedIn(scene, 0x9fd8ff) },
+    { effectId: 'shield-walled', holder: 'peer', shows: (scene: WorldScene) => visible(wallPanes(scene)).length > 0 },
+    { effectId: 'creeping-dark', holder: 'monster:1', shows: (scene: WorldScene) => inked(scene).length > 0 },
+    { effectId: 'cold-grasp', holder: 'monster:1', shows: (scene: WorldScene) => outlinedIn(scene, 0xeefaff) },
   ] as const;
 
   it.each(looks)(
@@ -3649,6 +4435,42 @@ describe('a telegraph', () => {
   });
 });
 
+describe('a level risen', () => {
+  function rising(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene(options);
+    place(combat.scene, 'peer-1', { x: 4, z: 6 });
+    combat.scene.tick(0.01);
+    return combat;
+  }
+
+  it('runs two rings out from the dreamer, the second a moment later, as a column of light rises through them, all gone with the column', () => {
+    const { scene } = rising();
+    scene.showLevelUp('peer-1');
+    scene.tick(0.01);
+    const shown = ringsIn(scene, LEVEL_UP.color);
+    expect(shown.map((ring) => [ring.position.x, ring.position.z])).toEqual([
+      [4, 6],
+      [4, 6],
+      [4, 6],
+    ]);
+    const [first, second, column] = shown;
+    expect([uniformOf(second!, 'uAlpha'), visible(motes(scene)).length]).toEqual([0, 1]);
+    run(scene, LEVEL_UP.secondRingDelay + 0.1);
+    expect(uniformOf(second!, 'uAlpha')).toBeGreaterThan(0);
+    expect(uniformOf(first!, 'uRadius')).toBeGreaterThan(uniformOf(second!, 'uRadius'));
+    expect(column!.position.y).toBeGreaterThan(0.5);
+    run(scene, LEVEL_UP.columnSeconds);
+    expect([ringsIn(scene, LEVEL_UP.color), visible(motes(scene))]).toEqual([[], []]);
+  });
+
+  it('shows nothing under reduced motion', () => {
+    const { scene } = rising({ reducedMotion: true });
+    scene.showLevelUp('peer-1');
+    scene.tick(0.01);
+    expect([ringsIn(scene, LEVEL_UP.color), visible(motes(scene))]).toEqual([[], []]);
+  });
+});
+
 describe('a minion called up', () => {
   function calling(options: { reducedMotion?: boolean } = {}) {
     const combat = combatScene(options);
@@ -3763,6 +4585,112 @@ describe('a minion crumbling', () => {
     expect(inScene(scene, models[1]!)).toBe(false);
     expect(ringsIn(scene, SUMMON_COLOR)).toEqual([]);
     expect(visible(motes(scene))).toEqual([]);
+  });
+});
+
+describe('a Shade', () => {
+  const SHADE = 'summon:self';
+  const ARRIVE = new THREE.AnimationClip('Arrive', 21 / 24, []);
+  const RECALL = new THREE.AnimationClip('Recall', 18 / 24, []);
+
+  /** The player, and a wolf by them, a frame drawn, with every play recorded. */
+  function shadecaller() {
+    const combat = combatScene({ clips: [...CLIPS, ARRIVE, RECALL] });
+    place(combat.scene, 'self', { x: 10, z: 10 });
+    place(combat.scene, 'monster:1', { x: 13, z: 10 });
+    combat.scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    const played = (): string[] =>
+      (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === combat.models[2]).map((action) => action.getClip().name);
+    const placeShade = (ownerId = 'self') => place(combat.scene, SHADE, { x: 11, z: 10 }, { kind: 'summon', characterModelId: 'shade', ownerId });
+    return { ...combat, played, placeShade };
+  }
+
+  it('arrives beside the owner who just called it, a ring of dream violet swelling from its feet as they land, motes rising round it', () => {
+    const { scene, played, placeShade } = shadecaller();
+    scene.showAbility('self', 'call-shade', undefined);
+    placeShade();
+    expect(played().at(-1)).toBe('Arrive');
+    run(scene, ARRIVE.duration * STRIKE_AT['Arrive']! - 0.02);
+    expect(ringsIn(scene, DREAM_COLOR)).toEqual([]);
+    run(scene, 0.04);
+    const [ring] = ringsIn(scene, DREAM_COLOR);
+    expect([ring!.position.x, ring!.position.z]).toEqual([11, 10]);
+    expect(visible(motes(scene)).filter((mote) => (ringUniforms(mote)!['uColor']!.value as THREE.Color).getHex() === DREAM_COLOR)).toHaveLength(1);
+  });
+
+  it.each<[string, (scene: WorldScene) => void, string]>([
+    ['with no call', () => {}, 'self'],
+    ['called by another dreamer', (scene) => scene.showAbility('peer', 'call-shade', undefined), 'self'],
+    ['called longer ago than the frame that brings it', (scene) => (scene.showAbility('self', 'call-shade', undefined), run(scene, 0.2)), 'self'],
+  ])('stands where it comes into view %s', (_label, before, ownerId) => {
+    const { scene, played, placeShade } = shadecaller();
+    before(scene);
+    placeShade(ownerId);
+    run(scene, ARRIVE.duration);
+    expect(played()).not.toContain('Arrive');
+    expect(ringsIn(scene, DREAM_COLOR)).toEqual([]);
+  });
+
+  it("sounds the call at the Shade it brings as its feet land, not at its owner's cast, and nothing for a Shade that comes into view any other way", () => {
+    const { scene, placeShade } = shadecaller();
+    const ear = listening(scene);
+    scene.showAbility('self', 'call-shade', undefined);
+    expect(heardOf(ear, 'ability')).toEqual([]);
+    placeShade();
+    const call = { kind: 'ability', entityId: SHADE, abilityId: 'call-shade', landsIn: ARRIVE.duration * STRIKE_AT['Arrive']! };
+    expect(heardOf(ear, 'ability').map(({ event }) => event)).toEqual([call]);
+    run(scene, 0.2);
+    scene.removeEntity(SHADE);
+    placeShade();
+    run(scene, ARRIVE.duration);
+    expect(heardOf(ear, 'ability').map(({ event }) => event)).toEqual([call]);
+  });
+
+  it('plays its recall as its owner recalls it, a ring of dream violet closing in on its feet as it lifts off', () => {
+    const { scene, played, placeShade } = shadecaller();
+    placeShade();
+    scene.tick(0.01);
+    scene.showAbility('self', 'recall-shade', undefined);
+    expect(played().at(-1)).toBe('Recall');
+    run(scene, RECALL.duration * STRIKE_AT['Recall']! - 0.02);
+    expect(ringsIn(scene, DREAM_COLOR)).toEqual([]);
+    run(scene, 0.04);
+    const [ring] = ringsIn(scene, DREAM_COLOR);
+    const first = uniformOf(ring!, 'uRadius');
+    run(scene, 0.3);
+    expect(uniformOf(ring!, 'uRadius')).toBeLessThan(first);
+  });
+
+  it('falls as the blow that felled it lands, though it leaves at once, and fades out over its fall from then', () => {
+    const { scene, models, played, placeShade } = shadecaller();
+    placeShade();
+    scene.tick(0.01);
+    scene.showBlow('monster:1', SHADE, true);
+    scene.updateCondition(SHADE, 'fallen');
+    scene.fadeEntity(SHADE);
+    run(scene, BLADE_LANDS - 0.02);
+    expect(played()).not.toContain('Death_A');
+    run(scene, 0.04);
+    expect(played()).toContain('Death_A');
+    const material = (models[2]!.children[0] as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial;
+    expect(material.opacity).toBeGreaterThan(0.95);
+    run(scene, 1.4);
+    expect(scene.scene.getObjectById(models[2]!.id)).toBeDefined();
+    run(scene, 0.15);
+    expect(scene.scene.getObjectById(models[2]!.id)).toBeUndefined();
+  });
+
+  it('is heard in its own voice: its hurt on an ethereal body, and its punch landing a spectral blow', () => {
+    const { scene, placeShade } = shadecaller();
+    placeShade();
+    scene.tick(0.01);
+    const played = boundSounds(scene);
+    scene.showBlow('monster:1', SHADE, true);
+    run(scene, 0.5);
+    expect(played.map(([cueId]) => cueId)).toContain('creature-shade-hurt');
+    expect(played.map(([cueId]) => cueId)).not.toContain('creature-ghost-hurt');
+    expect(scene.soundSubject(SHADE)).toMatchObject({ kind: 'monster', monsterKind: 'shade' });
   });
 });
 
@@ -4253,18 +5181,28 @@ describe('the pools and the programs', () => {
   function everything(scene: WorldScene): void {
     buds += 1;
     scene.showEffects('peer', [{ effectId: 'royal-jelly', seconds: 8 }]);
-    scene.showEffects('monster:1', [{ effectId: 'gorged-2' }, { effectId: 'overgrown' }, { effectId: 'hungry', seconds: 2.2 }]);
+    scene.showEffects('monster:1', [
+      { effectId: 'gorged-2' },
+      { effectId: 'overgrown' },
+      { effectId: 'hungry', seconds: 2.2 },
+      { effectId: 'creeping-dark', seconds: 12 },
+      { effectId: 'cold-grasp', seconds: 2 },
+    ]);
     scene.showTelegraph({ id: `bud-${buds}`, casterId: 'monster:1', kind: 'bud', x: 12, z: 12, heading: 90, seconds: 1, totalSeconds: 11 });
-    scene.showBlow('self', 'monster:1', true);
-    scene.showBlow('monster:1', 'self', true);
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 12 });
+    scene.showBlow('monster:1', 'self', true, false, undefined, 0, { amount: 9, crit: true });
+    scene.showLanded({ targetId: 'monster:1', kind: 'harm', amount: 20 });
+    scene.showHealthLow();
     scene.showAbility('self', 'cleave', undefined);
     scene.showBlow('self', 'monster:1', true);
+    scene.showBlow('self', 'monster:1', true, false, 'offHand');
     scene.showAbility('self', 'challenge', undefined);
     scene.showAbility('self', 'brace', undefined);
     scene.showAbility('self', 'lunge', 'monster:1');
     scene.showAbility('self', 'rally', undefined);
+    scene.showAbility('self', 'shield-wall', undefined);
     scene.showBlow('self', 'monster:1', false);
-    scene.showMend('peer');
+    scene.showMend('peer', { amount: 7 });
     scene.showAbility('self', 'renewal', 'peer');
     scene.showAbility('self', 'radiance', undefined);
     scene.showAbility('self', 'calm', undefined);
@@ -4277,6 +5215,7 @@ describe('the pools and the programs', () => {
     scene.showAbility('self', 'weaken', 'monster:1');
     scene.showAbility('self', 'bind', 'monster:1');
     scene.showAbility('self', 'dream-bolt', 'monster:1');
+    scene.showAbility('self', 'creeping-dark', 'monster:1');
     scene.showAbility('self', 'veil', undefined);
     run(scene, 0.4, 0.05);
     scene.showBlow('monster:1', 'peer', true);
@@ -4301,12 +5240,14 @@ describe('the pools and the programs', () => {
     for (let index = 0; index <= EFFECT_POOL_SIZES.marks; index += 1) place(scene, `monster:north-${index}`, { x: 7 + index * 0.7, z: 7.5 });
     for (let round = 0; round < 20; round += 1) everything(scene);
     const drawn = [...effects(scene).children];
-    expect(arcs(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.swingArcs + EFFECT_POOL_SIZES.cleaveArcs);
+    expect(arcs(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.swingArcs + EFFECT_POOL_SIZES.cleaveArcs + EFFECT_POOL_SIZES.bladeTrails);
     expect(sparks(scene)).toHaveLength(EFFECT_POOL_SIZES.sparks);
     expect(marks(scene)).toHaveLength(EFFECT_POOL_SIZES.marks);
     expect(visible(marks(scene))).toHaveLength(EFFECT_POOL_SIZES.marks);
-    expect(motes(scene)).toHaveLength(EFFECT_POOL_SIZES.motes + EFFECT_POOL_SIZES.streams);
-    expect(missWords(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.misses);
+    // Cold Grasp's flakes are motes too, one set on the one nightmare it holds.
+    expect(motes(scene)).toHaveLength(EFFECT_POOL_SIZES.motes + EFFECT_POOL_SIZES.streams + 1);
+    expect(wallPanes(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.wallPanes);
+    expect(combatTexts(scene)).toHaveLength(COMBAT_TEXT_POOL_SIZE);
     expect(shells(scene).length).toBeLessThanOrEqual(EFFECT_POOL_SIZES.shells);
     expect(bolts(scene)).toHaveLength(EFFECT_POOL_SIZES.bolts);
     expect(cracks(scene)).toHaveLength(EFFECT_POOL_SIZES.cracks);
@@ -4321,6 +5262,85 @@ describe('the pools and the programs', () => {
     for (let round = 0; round < 20; round += 1) everything(scene);
     expect(effects(scene).children).toHaveLength(drawn.length);
     expect(effects(scene).children.every((child, index) => child === drawn[index])).toBe(true);
+  });
+
+  it("keeps a Pool of Light's rings for its seconds whatever passing rings come, draws it afresh when told again, and lets it go at none left", () => {
+    // Its points lie clear of every body, so no passing ring at someone's feet lies there too.
+    const scene = fight();
+    const before = new Set(rings(scene));
+    scene.showPoolOfLight({ id: 'pool-1', x: 13, z: 13, radius: 2, seconds: 30 });
+    run(scene, 0.05, 0.05);
+    const pool = visible(rings(scene)).filter((ring) => !before.has(ring));
+    expect(pool).toHaveLength(2);
+    const lyingAt = (x: number, z: number) =>
+      pool.every((ring) => ring.visible && Math.abs(ring.position.x - x) < 1e-6 && Math.abs(ring.position.z - z) < 1e-6);
+    expect(lyingAt(13, 13)).toBe(true);
+
+    // Far more passing rings than the ring pool holds, a Cleave's, a Rally's, a Radiance's, and the rest each round.
+    for (let round = 0; round < 6; round += 1) everything(scene);
+    expect(rings(scene).length).toBeGreaterThan(EFFECT_POOL_SIZES.rings);
+    expect(lyingAt(13, 13)).toBe(true);
+
+    scene.showPoolOfLight({ id: 'pool-1', x: 8, z: 12, radius: 2, seconds: 30 });
+    run(scene, 0.05, 0.05);
+    expect(visible(rings(scene)).filter((ring) => Math.abs(ring.position.x - 13) < 1e-6 && Math.abs(ring.position.z - 13) < 1e-6)).toEqual([]);
+    expect(visible(rings(scene)).filter((ring) => Math.abs(ring.position.x - 8) < 1e-6 && Math.abs(ring.position.z - 12) < 1e-6)).toHaveLength(2);
+
+    scene.showPoolOfLight({ id: 'pool-1', x: 8, z: 12, radius: 2, seconds: 0 });
+    run(scene, 0.05, 0.05);
+    expect(visible(rings(scene)).filter((ring) => Math.abs(ring.position.x - 8) < 1e-6 && Math.abs(ring.position.z - 12) < 1e-6)).toEqual([]);
+  });
+
+  it('shows every Pool of Light lying its edge, past half the rings a pool can take, as a later edge takes an earlier swell', () => {
+    // Their points lie clear of every body, so no other ring lies there.
+    const scene = fight();
+    const points = Array.from({ length: EFFECT_POOL_SIZES.poolRings / 2 + 2 }, (_, index) => ({ x: 13 + (index % 3) * 2, z: 13 + Math.floor(index / 3) * 2 }));
+    points.forEach((point, index) => scene.showPoolOfLight({ id: `pool-${index}`, ...point, radius: 2, seconds: 30 }));
+    run(scene, 0.05, 0.05);
+    const lyingAt = ({ x, z }: { x: number; z: number }) =>
+      visible(rings(scene)).filter((ring) => Math.abs(ring.position.x - x) < 1e-6 && Math.abs(ring.position.z - z) < 1e-6);
+    const isEdge = (ring: THREE.Mesh): boolean => ringUniforms(ring)!['uWidth']!.value === GROUND_RING_WIDTH;
+
+    expect(points.map((point) => lyingAt(point).filter(isEdge).length)).toEqual(points.map(() => 1));
+    expect(points.flatMap(lyingAt)).toHaveLength(EFFECT_POOL_SIZES.poolRings);
+  });
+
+  it('gives a Pool of Light the rings of pools that ran out or were told again in the frame they are let go, never a ring another pool still lies in', () => {
+    // Their points lie clear of every body, so no other ring lies there.
+    const scene = fight();
+    const half = EFFECT_POOL_SIZES.poolRings / 2;
+    const pointOf = (index: number) => ({ x: 13 + (index % 4) * 2, z: 13 + Math.floor(index / 4) * 2 });
+    const lyingAt = ({ x, z }: { x: number; z: number }) =>
+      visible(rings(scene)).filter((ring) => Math.abs(ring.position.x - x) < 1e-6 && Math.abs(ring.position.z - z) < 1e-6);
+    const isEdge = (ring: THREE.Mesh): boolean => ringUniforms(ring)!['uWidth']!.value === GROUND_RING_WIDTH;
+    const edgesAt = (points: { x: number; z: number }[]) => points.map((point) => lyingAt(point).filter(isEdge).length);
+
+    // Pools that take every ring run out within one tick, and pools laid before the next take their rings.
+    for (let index = 0; index < half; index += 1) scene.showPoolOfLight({ id: `short-${index}`, ...pointOf(index), radius: 2, seconds: 1 });
+    run(scene, 0.05, 0.05);
+    expect(edgesAt(Array.from({ length: half }, (_, index) => pointOf(index)))).toEqual(Array.from({ length: half }, () => 1));
+    run(scene, 0.9, 0.05);
+    scene.tick(0.1);
+    const later = Array.from({ length: half + 2 }, (_, index) => pointOf(index));
+    later.slice(0, half + 1).forEach((point, index) => scene.showPoolOfLight({ id: `later-${index}`, ...point, radius: 2, seconds: 30 }));
+    run(scene, 0.05, 0.05);
+    scene.showPoolOfLight({ id: `later-${half + 1}`, ...later[half + 1]!, radius: 2, seconds: 30 });
+    run(scene, 0.05, 0.05);
+    expect(edgesAt(later)).toEqual(later.map(() => 1));
+    expect(later.flatMap(lyingAt)).toHaveLength(EFFECT_POOL_SIZES.poolRings);
+
+    // With every ring an edge, a pool told again at another point lies there, as the rings it gave up take it.
+    for (let index = half + 2; index < EFFECT_POOL_SIZES.poolRings; index += 1) {
+      later.push(pointOf(index));
+      scene.showPoolOfLight({ id: `later-${index}`, ...pointOf(index), radius: 2, seconds: 30 });
+    }
+    run(scene, 0.05, 0.05);
+    expect(edgesAt(later)).toEqual(later.map(() => 1));
+    const moved = { x: 13, z: 19 };
+    scene.showPoolOfLight({ id: 'later-0', ...moved, radius: 2, seconds: 30 });
+    run(scene, 0.05, 0.05);
+    expect(edgesAt([later[0]!, moved])).toEqual([0, 1]);
+    expect(edgesAt(later.slice(1))).toEqual(later.slice(1).map(() => 1));
   });
 
   /**
@@ -5178,7 +6198,7 @@ describe('marks on ground the caster does not stand level with', () => {
       paceLunge: () => {},
       endOneShot: () => {},
       budModel: () => ({ model: new THREE.Object3D(), clips: [] }),
-      missWordText: () => '',
+      sayCombatText: () => '',
       overlayScale: () => 1,
       now: () => nowMs,
       groundHeight: ground,

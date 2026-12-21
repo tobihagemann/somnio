@@ -1,4 +1,4 @@
-import { SOMNIO_PROTOCOL_CONSTANTS, truncateToUTF8Bytes, utf8ByteLength } from './constants.ts';
+import { LEVEL_CAP, SOMNIO_PROTOCOL_CONSTANTS, truncateToUTF8Bytes, utf8ByteLength } from './constants.ts';
 import { WireDecodingError } from './errors.ts';
 import type { SectorView, Service } from './sectorView.ts';
 import { SERVICES, decodeSectorView } from './sectorView.ts';
@@ -38,7 +38,7 @@ import {
  * The string literal sets of the wire. Each array is the single declaration; the union is derived
  * from it and the decoders validate against it.
  */
-export const ENTITY_KINDS = ['player', 'npc', 'monster'] as const;
+export const ENTITY_KINDS = ['player', 'npc', 'monster', 'summon'] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export const GAITS = ['walk', 'jog', 'run'] as const;
@@ -68,6 +68,13 @@ export type CharacterResult = (typeof CHARACTER_RESULTS)[number];
 export const ROLES = ['fighter', 'healer', 'mystic'] as const;
 export type Role = (typeof ROLES)[number];
 
+/**
+ * The paths a role divides into from level 10, two to a role. An id names its role and how it
+ * fights rather than the path's name, so a rename changes no stored value.
+ */
+export const SPECS = ['fighter-tank', 'fighter-blades', 'healer-mender', 'healer-warden', 'mystic-shadow', 'mystic-summoner'] as const;
+export type Spec = (typeof SPECS)[number];
+
 /** How an entity's health stands: hale at its maximum, by quarters of it below, and fallen at none. It is all another player learns of it, unless it is their target. */
 export const CONDITIONS = ['hale', 'grazed', 'wounded', 'hurt', 'failing', 'fallen'] as const;
 export type Condition = (typeof CONDITIONS)[number];
@@ -90,6 +97,14 @@ export type RaisingState = (typeof RAISING_STATES)[number];
 /** Where a channeled ability stands: begun, under way as told to a dreamer who targets its user, landed, or broken off. */
 export const ABILITY_PHASES = ['start', 'channel', 'done', 'broken'] as const;
 export type AbilityPhase = (typeof ABILITY_PHASES)[number];
+
+/** How a nightmare's strike at a dreamer missed, as the dreamer's own `blow` says it: blocked by a shield in the off hand, parried by a weapon held, or dodged. */
+export const AVOIDANCES = ['dodge', 'parry', 'block'] as const;
+export type Avoidance = (typeof AVOIDANCES)[number];
+
+/** What a `landed` frame says landed: harm, or health given. */
+export const LANDED_KINDS = ['harm', 'heal'] as const;
+export type LandedKind = (typeof LANDED_KINDS)[number];
 
 /** What a trade did, from the dreamer's side. */
 export const TRADE_KINDS = ['bought', 'sold', 'boughtBack'] as const;
@@ -310,9 +325,30 @@ export interface AnswerQuestOfferMessage {
   take: boolean;
 }
 
-export interface StudyMessage {
+/** Spends a point on the next rank of a talent, anywhere outside a fight. The talent decodes as an id: the talents are core's. */
+export interface SpendTalentMessage {
+  talentId: string;
+}
+
+/** Asks the master of the dreamer's role to take back every point spent in the role's tree and the tree of the path in use. */
+export interface ResetTalentsMessage {
   carrierId: string;
-  teachingId: string;
+}
+
+/** Asks the master of the dreamer's role to make `spec` the path in use, from level 10, outside a fight, for free. */
+export interface ChooseSpecMessage {
+  carrierId: string;
+  spec: Spec;
+}
+
+/** A place of a bar: the ability it holds, or nothing. The ability decodes as an id: the abilities are core's. */
+export interface BarPlaceMessage {
+  abilityId?: string;
+}
+
+/** Sets the bar in use whole, outside a fight: every place in the order of slots 2 to 6, so a gap stays a gap. */
+export interface SetBarMessage {
+  places: BarPlaceMessage[];
 }
 
 /** Asks the shopkeeper to sell a common one of a ware, into a bag with room. */
@@ -435,6 +471,8 @@ export interface EntityMessage {
   facing: number;
   gait: Gait;
   condition: Condition;
+  /** Present on a dreamer, a nightmare, and a summon, which carries its owner's level. */
+  level?: number;
   /** Present on an NPC that offers one. */
   service?: Service;
   /** Present on a dreamer, and on an NPC dressed in a people's body. */
@@ -447,6 +485,8 @@ export interface EntityMessage {
   trait?: string;
   /** The boss that has just called the nightmare up, on the frame that shows it arriving and no other. */
   summonedBy?: string;
+  /** The dreamer whose summon it is, on a summon's and no other's. */
+  ownerId?: string;
 }
 
 /** An item a dreamer wears or holds: its slot, its base, the tier it rolled, and its line, which is what anyone else is shown of it. */
@@ -544,6 +584,8 @@ export interface ItemMessage {
   /** The role whose set the item belongs to, present exactly when it is Epic. */
   line?: Role;
   affixes: AffixMessage[];
+  /** The level a dreamer must reach to put the item on, from 1 to `LEVEL_CAP`. */
+  requiredLevel: number;
 }
 
 /**
@@ -638,19 +680,44 @@ export interface LeaveMessage {
   door?: UseDoorMessage;
 }
 
-export interface TeachingRankMessage {
-  teachingId: string;
+/** A talent a dreamer holds, at the rank they hold it. The talent decodes as an id: the talents are core's. */
+export interface TalentRankMessage {
+  talentId: string;
   rank: number;
-  /** What the dreamer has done toward the next rank. */
-  practice: number;
 }
 
-/** What a dreamer has grown into, sent to that dreamer alone. */
-export interface LucidityMessage {
+/**
+ * What a dreamer has grown into, sent to that dreamer alone: their level, the experience gathered
+ * since they reached it, their role, the path in use, the talents they hold in every tree, and the
+ * bar in use, every place in the order of slots 2 to 6.
+ */
+export interface ProgressionMessage {
+  level: number;
+  experience: number;
   role?: Role;
-  ranks: TeachingRankMessage[];
-  /** The teaching whose next rank practice builds toward. */
-  study?: string;
+  spec?: Spec;
+  talents: TalentRankMessage[];
+  bar: BarPlaceMessage[];
+}
+
+/** A dreamer rising to a level, sent to everyone who sees them. */
+export interface LevelUpMessage {
+  entityId: string;
+  level: number;
+}
+
+/** A nightmare driven off too far below a sharer to give them experience, sent to that sharer alone. The kind decodes as an id: the kinds are core's. */
+export interface NoExperienceMessage {
+  monsterKind: string;
+}
+
+/**
+ * Whether a nightmare fights the dreamer it is sent to. While one does, no talent is spent, no tree
+ * reset, no path taken, and no bar set. Sent to that dreamer alone as it changes, never at a join: a
+ * dreamer enters every space out of a fight.
+ */
+export interface FightMessage {
+  on: boolean;
 }
 
 /** What a bounty's quest id names: the UTC day it is offered on, its land (a sector's name), the kind of nightmare, and what it asks. */
@@ -813,12 +880,25 @@ export interface EffectsMessage {
   effects: HeldEffectMessage[];
 }
 
-/** One swing or strike, landed or not. `evaded` is set on a swing its nightmare evaded, landing nothing. */
+/**
+ * One swing or strike, landed or not. `evaded` is set on a swing its nightmare evaded, landing
+ * nothing. `hand` is set on a swing of a weapon in the off hand, and left out for every other.
+ *
+ * The attacker's and the target's own frames say more, and everyone else's none of it: on a hit,
+ * the health that landed (`amount`, 0 where a shield took it all), what a shield took of it
+ * (`absorbed`, at least 1), and `crit` on a critical strike; on a nightmare's miss at a dreamer, how
+ * it missed (`avoided`).
+ */
 export interface BlowMessage {
   attackerId: string;
   targetId: string;
   hit: boolean;
   evaded?: boolean;
+  hand?: 'offHand';
+  amount?: number;
+  absorbed?: number;
+  crit?: true;
+  avoided?: Avoidance;
 }
 
 /**
@@ -877,11 +957,66 @@ export interface RaisingMessage {
 }
 
 /**
- * A Healer's touch mended a dreamer. It carries no amount, because another player learns a dreamer's
- * health only as its condition, or as `vitals` while targeting them.
+ * A Healer mended a dreamer: by a touch, Shared Light, a Pool of Light, Moonstrike, or Moonlit Edge.
+ * Only the Healer's and the mended dreamer's own frames carry the health it gave (`amount`), `crit`
+ * on a critical heal, and what it would have given past full Health (`overheal`, at least 1),
+ * because another player learns a dreamer's health only as its condition, or as `vitals` while
+ * targeting them.
  */
 export interface MendMessage {
   targetId: string;
+  amount?: number;
+  crit?: true;
+  overheal?: number;
+}
+
+/**
+ * Harm or health that landed with no `blow` or `mend` to carry it, sent only to the dreamer who did
+ * it and the dreamer it landed on: a Dream-Bolt, a tick of Creeping Dark, a boss's move, a boss's
+ * harm with no blow, the share Stand Between takes, a tick of a heal over time, and every heal no
+ * `mend` shows. `amount` is what landed, `crit` marks a critical strike, `absorbed` (at least 1) what
+ * a shield took of a harm, and `overheal` (at least 1) what a heal would have given past full Health.
+ */
+export interface LandedMessage {
+  targetId: string;
+  kind: LandedKind;
+  amount: number;
+  crit?: true;
+  absorbed?: number;
+  overheal?: number;
+}
+
+/**
+ * Where the dreamer stands in the mind of the nightmare they target, sent to them alone as it
+ * changes, and with `targetId` the target of their target. `status` is 3 while it is after them
+ * and no one else's threat comes within nine tenths of theirs (`THREAT_CLOSE_SHARE` in core), 2
+ * while it is after them and someone's does, 1 while it is after someone else and their threat
+ * comes within that share of theirs, and 0 otherwise. `share` is their threat in whole percent of
+ * the threat of whom it is after, or while it is after them of the highest of the rest, or while it
+ * is after no one of the highest on its table. It is left out while they stand on no table, while
+ * it is after them alone, or while that threat is none. `targetId` names whom it is after, left out
+ * while it is after no one.
+ */
+export interface ThreatMessage {
+  monsterId: string;
+  status: number;
+  share?: number;
+  targetId?: string;
+}
+
+/**
+ * A Pool of Light, the light a Moonmender's Shared Light leaves on the ground, lying round `x`/`z`
+ * out to `radius` meters, `id` naming it among the space's pools, with the seconds it has left. It
+ * goes to everyone who sees its sector as it is laid, and with the seconds left to a dreamer who
+ * comes into view of it. It goes with none left as it leaves a dreamer's view, or as its caster
+ * leaves the space and it ends. Running out sends nothing.
+ */
+export interface PoolOfLightMessage {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+  seconds: number;
 }
 
 /**
@@ -1170,11 +1305,20 @@ export function decodeAnswerQuestOfferMessage(container: Record<string, unknown>
   return { offerId: requireOfferId(container, path), take: requireBool(container, 'take', path) };
 }
 
-export function decodeStudyMessage(container: Record<string, unknown>, path: string): StudyMessage {
-  return {
-    carrierId: requireEntityId(container, 'carrierId', path),
-    teachingId: requireId(container, 'teachingId', path),
-  };
+export function decodeSpendTalentMessage(container: Record<string, unknown>, path: string): SpendTalentMessage {
+  return { talentId: requireId(container, 'talentId', path) };
+}
+
+export function decodeResetTalentsMessage(container: Record<string, unknown>, path: string): ResetTalentsMessage {
+  return { carrierId: requireEntityId(container, 'carrierId', path) };
+}
+
+export function decodeChooseSpecMessage(container: Record<string, unknown>, path: string): ChooseSpecMessage {
+  return { carrierId: requireEntityId(container, 'carrierId', path), spec: requireStringEnum(container, 'spec', path, SPECS) };
+}
+
+export function decodeSetBarMessage(container: Record<string, unknown>, path: string): SetBarMessage {
+  return { places: requireBar(container, 'places', path) };
 }
 
 export function decodeBuyMessage(container: Record<string, unknown>, path: string): BuyMessage {
@@ -1281,6 +1425,7 @@ export function decodeSectorMessage(container: Record<string, unknown>, path: st
  */
 export function decodeEntityMessage(container: Record<string, unknown>, path: string): EntityMessage {
   const kind = requireStringEnum(container, 'kind', path, ENTITY_KINDS);
+  if (kind !== 'summon' && !isAbsent(container, 'ownerId')) throw new WireDecodingError(`${path}.ownerId`, `expected no owner on an entity of kind "${kind}"`);
   return {
     id: requireEntityId(container, 'id', path),
     kind,
@@ -1292,12 +1437,14 @@ export function decodeEntityMessage(container: Record<string, unknown>, path: st
     facing: requireFloat(container, 'facing', path),
     gait: requireStringEnum(container, 'gait', path, GAITS),
     condition: requireStringEnum(container, 'condition', path, CONDITIONS),
+    ...(kind === 'npc' ? {} : { level: requireLevel(container, 'level', path) }),
     ...(isAbsent(container, 'service') ? {} : { service: requireStringEnum(container, 'service', path, SERVICES) }),
     ...(isAbsent(container, 'outfit') ? {} : { outfit: kind === 'npc' ? decodeNPCOutfit(container, 'outfit', path) : decodeOutfit(container, 'outfit', path) }),
     ...(isAbsent(container, 'posture') ? {} : { posture: decodePosture(requireNested(container, 'posture', path), `${path}.posture`) }),
     ...(isAbsent(container, 'rank') ? {} : { rank: requireStringEnum(container, 'rank', path, NIGHTMARE_RANKS) }),
     ...(isAbsent(container, 'trait') ? {} : { trait: requireId(container, 'trait', path) }),
     ...(isAbsent(container, 'summonedBy') ? {} : { summonedBy: requireEntityId(container, 'summonedBy', path) }),
+    ...(kind === 'summon' ? { ownerId: requireEntityId(container, 'ownerId', path) } : {}),
   };
 }
 
@@ -1455,6 +1602,7 @@ function decodeItemMessage(container: Record<string, unknown>, path: string): It
     tier,
     ...decodeRarityAndLine(container, path),
     affixes: mapArray(container, 'affixes', path, SOMNIO_PROTOCOL_CONSTANTS.maxItemAffixes, decodeAffixMessage),
+    requiredLevel: requireLevel(container, 'requiredLevel', path),
   };
 }
 
@@ -1622,20 +1770,71 @@ function requireTier(container: Record<string, unknown>, key: string, path: stri
   return requireAtLeastOne(requireInt32(container, key, path), `${path}.${key}`, 'a tier');
 }
 
-function decodeTeachingRankMessage(container: Record<string, unknown>, path: string): TeachingRankMessage {
+/** A level a dreamer or a nightmare stands at: a whole number from 1 to `LEVEL_CAP`. */
+function requireLevel(container: Record<string, unknown>, key: string, path: string): number {
+  const level = requireInt32(container, key, path);
+  if (level < 1 || level > LEVEL_CAP) {
+    throw new WireDecodingError(`${path}.${key}`, `expected a level from 1 to ${LEVEL_CAP}, got ${level}`);
+  }
+  return level;
+}
+
+function decodeTalentRankMessage(container: Record<string, unknown>, path: string): TalentRankMessage {
   return {
-    teachingId: requireId(container, 'teachingId', path),
-    rank: requireNonNegative(requireInt32(container, 'rank', path), `${path}.rank`),
-    practice: requireNonNegative(requireFloat(container, 'practice', path), `${path}.practice`),
+    talentId: requireId(container, 'talentId', path),
+    rank: requireAtLeastOne(requireInt32(container, 'rank', path), `${path}.rank`, 'a rank'),
   };
 }
 
-export function decodeLucidityMessage(container: Record<string, unknown>, path: string): LucidityMessage {
+function decodeBarPlaceMessage(container: Record<string, unknown>, path: string): BarPlaceMessage {
+  return isAbsent(container, 'abilityId') ? {} : { abilityId: requireId(container, 'abilityId', path) };
+}
+
+/** A whole bar: exactly `barPlaces` places, no ability on two of them. */
+function requireBar(container: Record<string, unknown>, key: string, path: string): BarPlaceMessage[] {
+  const places = mapArray(container, key, path, SOMNIO_PROTOCOL_CONSTANTS.barPlaces, decodeBarPlaceMessage);
+  if (places.length !== SOMNIO_PROTOCOL_CONSTANTS.barPlaces) {
+    throw new WireDecodingError(`${path}.${key}`, `expected ${SOMNIO_PROTOCOL_CONSTANTS.barPlaces} places, got ${places.length}`);
+  }
+  const held = places.flatMap(({ abilityId }, index) => (abilityId === undefined ? [] : [{ abilityId, index }]));
+  refuseRepeats(
+    held,
+    ({ abilityId }) => abilityId,
+    (abilityId, index) => new WireDecodingError(`${path}.${key}[${held[index]!.index}].abilityId`, `ability "${abilityId}" on two places`),
+  );
+  return places;
+}
+
+export function decodeProgressionMessage(container: Record<string, unknown>, path: string): ProgressionMessage {
+  const talents = mapArray(container, 'talents', path, SOMNIO_PROTOCOL_CONSTANTS.maxTalents, decodeTalentRankMessage);
+  refuseRepeats(
+    talents,
+    ({ talentId }) => talentId,
+    (talentId, index) => new WireDecodingError(`${path}.talents[${index}].talentId`, `talent "${talentId}" held twice`),
+  );
   return {
+    level: requireLevel(container, 'level', path),
+    experience: requireNonNegative(requireFloat(container, 'experience', path), `${path}.experience`),
     ...(isAbsent(container, 'role') ? {} : { role: requireStringEnum(container, 'role', path, ROLES) }),
-    ranks: mapArray(container, 'ranks', path, SOMNIO_PROTOCOL_CONSTANTS.maxLucidityRanks, decodeTeachingRankMessage),
-    ...(isAbsent(container, 'study') ? {} : { study: requireId(container, 'study', path) }),
+    ...(isAbsent(container, 'spec') ? {} : { spec: requireStringEnum(container, 'spec', path, SPECS) }),
+    talents,
+    bar: requireBar(container, 'bar', path),
   };
+}
+
+export function decodeLevelUpMessage(container: Record<string, unknown>, path: string): LevelUpMessage {
+  return {
+    entityId: requireEntityId(container, 'entityId', path),
+    level: requireLevel(container, 'level', path),
+  };
+}
+
+export function decodeNoExperienceMessage(container: Record<string, unknown>, path: string): NoExperienceMessage {
+  return { monsterKind: requireId(container, 'monsterKind', path) };
+}
+
+export function decodeFightMessage(container: Record<string, unknown>, path: string): FightMessage {
+  return { on: requireBool(container, 'on', path) };
 }
 
 function decodeHeldQuestMessage(container: Record<string, unknown>, path: string): HeldQuestMessage {
@@ -1848,13 +2047,58 @@ export function decodeEffectsMessage(container: Record<string, unknown>, path: s
   };
 }
 
+/** The one hand a `blow` names, since a swing of the main hand names none. */
+const OFF_HAND = ['offHand'] as const satisfies readonly Hand[];
+
+/**
+ * A hit alone carries what landed, and a miss alone how it missed, never an evaded one. A shield's
+ * share and a critical strike come only with the amount they are part of.
+ */
 export function decodeBlowMessage(container: Record<string, unknown>, path: string): BlowMessage {
+  const hit = requireBool(container, 'hit', path);
+  const evaded = isAbsent(container, 'evaded') ? undefined : requireBool(container, 'evaded', path);
+  const told = decodeTold(container, path, ['absorbed']);
+  if (!hit && told.amount !== undefined) throw new WireDecodingError(`${path}.amount`, 'expected no amount on a miss');
+  const avoided = isAbsent(container, 'avoided') ? undefined : requireStringEnum(container, 'avoided', path, AVOIDANCES);
+  if (avoided !== undefined && (hit || evaded === true)) throw new WireDecodingError(`${path}.avoided`, 'expected it only on a miss not evaded');
   return {
     attackerId: requireEntityId(container, 'attackerId', path),
     targetId: requireEntityId(container, 'targetId', path),
-    hit: requireBool(container, 'hit', path),
-    ...(isAbsent(container, 'evaded') ? {} : { evaded: requireBool(container, 'evaded', path) }),
+    hit,
+    ...(evaded === undefined ? {} : { evaded }),
+    ...(isAbsent(container, 'hand') ? {} : { hand: requireStringEnum(container, 'hand', path, OFF_HAND) }),
+    ...told,
+    ...(avoided === undefined ? {} : { avoided }),
   };
+}
+
+/** What a frame says landed, for its doer and its taker: an amount, a critical strike, and the share a shield took or a heal gave past full Health. */
+interface Told {
+  amount?: number;
+  crit?: true;
+  absorbed?: number;
+  overheal?: number;
+}
+
+/**
+ * The amount a frame says landed, a whole number of at least 0, `crit` true or absent, and of
+ * `shares`, `absorbed` or `overheal`, each a whole number of at least 1, none of them without the
+ * amount. A share not among `shares` is refused.
+ */
+function decodeTold(container: Record<string, unknown>, path: string, shares: readonly ('absorbed' | 'overheal')[]): Told {
+  const amount = isAbsent(container, 'amount') ? undefined : requireNonNegative(requireInt32(container, 'amount', path), `${path}.amount`);
+  const told: Told = amount === undefined ? {} : { amount };
+  if (!isAbsent(container, 'crit')) {
+    if (!requireBool(container, 'crit', path)) throw new WireDecodingError(`${path}.crit`, 'expected true or nothing');
+    told.crit = true;
+  }
+  for (const share of ['absorbed', 'overheal'] as const) {
+    if (isAbsent(container, share)) continue;
+    if (!shares.includes(share)) throw new WireDecodingError(`${path}.${share}`, 'expected nothing here');
+    told[share] = requireAtLeastOne(requireInt32(container, share, path), `${path}.${share}`, `an ${share} share`);
+  }
+  if (amount === undefined && Object.keys(told).length > 0) throw new WireDecodingError(`${path}.amount`, 'expected the amount beside what it says of it');
+  return told;
 }
 
 export function decodeAbilityMessage(container: Record<string, unknown>, path: string): AbilityMessage {
@@ -1928,7 +2172,36 @@ function decodePausedSeconds(container: Record<string, unknown>, path: string, h
 }
 
 export function decodeMendMessage(container: Record<string, unknown>, path: string): MendMessage {
-  return { targetId: requireEntityId(container, 'targetId', path) };
+  return { targetId: requireEntityId(container, 'targetId', path), ...decodeTold(container, path, ['overheal']) };
+}
+
+/** A harm carries what a shield took of it, and a heal what it gave past full Health, never the other's. */
+export function decodeLandedMessage(container: Record<string, unknown>, path: string): LandedMessage {
+  const kind = requireStringEnum(container, 'kind', path, LANDED_KINDS);
+  const told = decodeTold(container, path, [kind === 'harm' ? 'absorbed' : 'overheal']);
+  if (told.amount === undefined) throw new WireDecodingError(`${path}.amount`, 'expected the amount that landed');
+  return { targetId: requireEntityId(container, 'targetId', path), kind, ...told, amount: told.amount };
+}
+
+export function decodeThreatMessage(container: Record<string, unknown>, path: string): ThreatMessage {
+  const status = requireNonNegative(requireInt32(container, 'status', path), `${path}.status`);
+  if (status > 3) throw new WireDecodingError(`${path}.status`, `expected a status from 0 to 3, got ${status}`);
+  return {
+    monsterId: requireEntityId(container, 'monsterId', path),
+    status,
+    ...(isAbsent(container, 'share') ? {} : { share: requireNonNegative(requireInt32(container, 'share', path), `${path}.share`) }),
+    ...(isAbsent(container, 'targetId') ? {} : { targetId: requireEntityId(container, 'targetId', path) }),
+  };
+}
+
+export function decodePoolOfLightMessage(container: Record<string, unknown>, path: string): PoolOfLightMessage {
+  return {
+    id: requireId(container, 'id', path),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
+    radius: requirePositiveMeters(container, 'radius', path),
+    seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
+  };
 }
 
 export function decodeTelegraphMessage(container: Record<string, unknown>, path: string): TelegraphMessage {

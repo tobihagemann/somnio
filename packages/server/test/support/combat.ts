@@ -2,18 +2,21 @@ import {
   COMBAT,
   ELITE_TRAIT_IDS,
   FALLEN_BODY_BEHIND,
-  NO_LUCIDITY,
+  NO_PROGRESSION,
   NO_STATS,
   OUTDOOR_SPACE_ID,
+  distance,
   fullPools,
   headingFromVector,
+  learnTalent,
   monsterKind,
+  peopleStats,
   setPieceItem,
 } from '@somnio/core';
-import type { Character, EliteTraitId, Inventory, ItemInstance, Lucidity, ModelRegistry, NeutralInstance, Point, Sector, TeachingId } from '@somnio/core';
+import type { Character, EliteTraitId, Inventory, ItemInstance, ModelRegistry, NeutralInstance, Point, Progression, Sector, TalentId } from '@somnio/core';
 import type { Energy, Role, SomnioMessage } from '@somnio/protocol';
 import { carrying, common } from '../../../core/test/support/items.ts';
-import { ranks } from '../../../core/test/support/ranks.ts';
+import { talents } from '../../../core/test/support/talents.ts';
 import type { PlayerCheckpoint, SpaceActor } from '../../src/world/spaceActor.ts';
 import { attachPlayer, landsAtCenter, makeClockedSpace, makeMonsterGround, makeMonsterSpawn, makeSector, makeWorld } from './sectorFactory.ts';
 
@@ -44,7 +47,7 @@ const SET_BASES = ['cap', 'shoulders', 'tunic', 'trousers', 'boots', 'amulet'] a
 export function setWorn(pieces: 2 | 4 | 6, line: Role | undefined): ItemInstance[] {
   return SET_BASES.slice(0, pieces).map((baseId, index) => ({
     id: `00000000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
-    ...(line === undefined ? { ...common(baseId), tier: 3 } : setPieceItem(baseId, 3, line)),
+    ...(line === undefined ? { ...common(baseId), tier: 3 } : setPieceItem(baseId, 3, line, 1)),
   }));
 }
 
@@ -57,31 +60,41 @@ export function energy(overrides: Partial<Energy> = {}): Energy {
   return { ...fullPools(NO_STATS), ...overrides };
 }
 
+/** Every pool of a Vigil, the people a test's dreamer is, at the maximum their lean gives. */
+export const FULL_VIGIL: Energy = fullPools(peopleStats('vigils'));
+
 /** A dreamer at `healthCurrent` and every other pool full. */
 export function wounded(healthCurrent: number): Partial<Character> {
   return { energy: energy({ healthCurrent }) };
 }
 
-export function lucidity(role: Lucidity['role'], held: Partial<Record<TeachingId, number>> = {}, overrides: Partial<Lucidity> = {}): Lucidity {
-  return { ...NO_LUCIDITY, role, ranks: ranks(held), ...overrides };
+/**
+ * What a dreamer of the role who learned the talents rank by rank has grown into, each ability they
+ * know on their bar in the order they learned it, at the first level unless `overrides` says otherwise.
+ */
+export function progression(role: Progression['role'], held: Partial<Record<TalentId, number>> = {}, overrides: Partial<Progression> = {}): Progression {
+  let grown: Progression = { ...NO_PROGRESSION, role };
+  for (const { talentId, rank } of talents(held)) for (let taken = 0; taken < rank; taken += 1) grown = learnTalent(grown, talentId as TalentId);
+  return { ...grown, ...overrides };
 }
 
 /** A Fighter whose every landed cudgel swing takes 23 of a Ghost's 60 health, so three drive it off. */
-export const STRIKER: Partial<Character> = { lucidity: lucidity('fighter', { strike: 5 }) };
+export const STRIKER: Partial<Character> = { progression: progression('fighter', { strike: 5 }) };
 
 /**
  * One 20 x 20 m sector on a clock the test advances, where every roll lands while `dice.hit` is
  * set and misses otherwise. With `ghost`, a Ghost already stands at `GHOST_AT`. With `ground`, its
  * spawn area reaches that many meters each way, and every wander lands where it stands. With `drops`,
- * every dreamer who shares a nightmare driven off finds a common dagger where it stood, once for
- * each of its rank's rolls. With `elite`, the Ghost is an elite carrying that trait. With
+ * every dreamer who shares a nightmare driven off finds a dagger where it stood: a rare from an
+ * ordinary one, and a common one for each roll of an elite's or a boss's. With `elite`, the Ghost is an elite carrying that trait. With
  * `registry`, the world's models are that registry's.
  */
 export function arena(
   overrides: Partial<Sector> = {},
   options: { ghost?: boolean; ground?: number; sectors?: Sector[]; drops?: boolean; elite?: EliteTraitId; registry?: ModelRegistry } = {},
 ) {
-  const dice = { hit: true };
+  /** `hit` lands every strike and swing, or none; `crit` is every critical strike's roll, from 0 up to 1, which never makes one. */
+  const dice = { hit: true, crit: 1 };
   const ghost = options.ghost ?? true;
   const spawn = {
     ...(options.ground === undefined ? makeMonsterSpawn(GHOST_AT) : makeMonsterGround(GHOST_AT, options.ground)),
@@ -94,6 +107,7 @@ export function arena(
     ...(options.drops === true ? { lootRandom: { nextUInt32: () => 0 } } : {}),
     ...(options.elite === undefined ? {} : { eliteRandom: traitRoll(options.elite) }),
     wanderRandom: lands,
+    critRandom: { nextUInt32: () => Math.min(0xffff_ffff, Math.floor(dice.crit * 0x1_0000_0000)) },
   });
   if (ghost) {
     clock.ms = RESPAWN_MS;
@@ -125,7 +139,7 @@ export function strikeAndLeave(space: SpaceActor, steps: (count: number) => void
 }
 
 /** Rolls that make every nightmare spawned an elite carrying `trait`. */
-function traitRoll(trait: EliteTraitId): { nextUInt32: () => number } {
+export function traitRoll(trait: EliteTraitId): { nextUInt32: () => number } {
   const roll = Math.floor(((ELITE_TRAIT_IDS.indexOf(trait) + 0.5) / ELITE_TRAIT_IDS.length) * 0x1_0000_0000);
   return { nextUInt32: () => roll };
 }
@@ -136,11 +150,28 @@ export function face(space: SpaceActor, entityId: string, point: Point): void {
   space.handleMove({ x: at.x, z: at.z, facing: headingFromVector(point.x - at.x, point.z - at.z), gait: 'walk', placementRevision: 0 }, entityId);
 }
 
-/** Steps the space `count` times a swing apart, so an engaged striker whose next swing is due now swings `count` times. */
-export function runSwings(world: { space: SpaceActor; clock: { ms: number } }, count: number): void {
+/**
+ * Steps the space `count` times a swing of `seconds` apart, bare hands' by default (as long as a cudgel's), so an engaged striker of that swing whose
+ * next swing is due now swings `count` times.
+ */
+export function runSwings(world: { space: SpaceActor; clock: { ms: number } }, count: number, seconds: number = COMBAT.bareHands.seconds): void {
   for (let swing = 0; swing < count; swing += 1) {
     world.space.step(0);
-    world.clock.ms += COMBAT.swingSeconds * 1000;
+    world.clock.ms += seconds * 1000;
+  }
+}
+
+/** Walks the dreamer to `to` in reports no longer than the movement allowance holds, two steps of the clock apart. */
+export function walkTo(world: { space: SpaceActor; clock: { ms: number } }, entityId: string, to: Point): void {
+  const { space, clock } = world;
+  for (;;) {
+    const from = space.positionOf(entityId)!;
+    const away = distance(from, to);
+    if (away < 1e-9) return;
+    const stride = Math.min(away, 1);
+    const next = { x: from.x + ((to.x - from.x) * stride) / away, z: from.z + ((to.z - from.z) * stride) / away };
+    clock.ms += 300;
+    space.handleMove({ ...next, facing: headingFromVector(to.x - from.x, to.z - from.z), gait: 'jog', placementRevision: 0 }, entityId);
   }
 }
 

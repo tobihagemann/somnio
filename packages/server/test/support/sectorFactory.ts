@@ -1,5 +1,5 @@
 import type { Door, Locale, Service } from '@somnio/protocol';
-import { NO_LUCIDITY, NO_QUESTS, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal } from '@somnio/core';
+import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal } from '@somnio/core';
 import type { Character, DialogStep, Inventory, ModelRegistry, MonsterSpawn, ObjectModelRule, Point, Sector, SectorNPC } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../../core/test/support/worldFixture.ts';
@@ -153,14 +153,18 @@ export function makeCharacter(position: Point, name = 'tester', space: string = 
     position,
     facing: headingFromCardinal('south'),
     energy: fullPools(NO_STATS),
-    lucidity: NO_LUCIDITY,
+    progression: NO_PROGRESSION,
     quests: NO_QUESTS,
+    luck: NO_LUCK,
     lastSeen: new Date(),
   };
 }
 
 /** Rolls that never drop anything, so a nightmare driven off leaves nothing on the ground unless a test asks for drops. */
 const NO_DROPS: RandomSource = { nextUInt32: () => 0xffff_ffff };
+
+/** Rolls that never make a critical strike, so a harm or a heal lands at its amount unless a test asks for critical strikes. */
+export const NO_CRITS: RandomSource = { nextUInt32: () => 0xffff_ffff };
 
 /** One space of the world on a clock the test advances, and on a wall clock it sets for the bounty board's day. */
 export function makeClockedSpace(world: LoadedWorld, spaceId: string = OUTDOOR_SPACE_ID, options: Partial<SpaceActorOptions> = {}) {
@@ -171,6 +175,7 @@ export function makeClockedSpace(world: LoadedWorld, spaceId: string = OUTDOOR_S
     now: () => clock.ms,
     wallNow: () => wall.ms,
     lootRandom: NO_DROPS,
+    critRandom: NO_CRITS,
     requestDropSave: () => {},
     ...options,
   });
@@ -183,7 +188,7 @@ export interface AttachPlayerOptions {
   outbox?: ConnectionOutbox;
   worldSeconds?: number;
   /** What the character differs in from a fresh one: its people, its pools, what it has grown into, and its quests. */
-  character?: Partial<Pick<Character, 'people' | 'energy' | 'lucidity' | 'quests'>>;
+  character?: Partial<Pick<Character, 'people' | 'energy' | 'progression' | 'quests'>>;
   inventory?: Inventory;
   /** The language NPCs speak to the player in; English unless given. */
   locale?: Locale;

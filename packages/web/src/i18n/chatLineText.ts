@@ -2,14 +2,16 @@ import { chatVerb } from '@/client/chatLine';
 import type { ChatLine, EmoteTarget } from '@/client/chatLine';
 import type { CompassPoint } from '@/client/compass';
 import {
-  abilityTeaching,
+  SPEC_GRANTS,
+  abilityLabelKey,
   isQuestId,
   itemLabelKey,
   nightmarePointedAtKey,
+  nightmareSubjectKey,
   nightmareTargetKey,
   quest,
   roleLabelKey,
-  teaching,
+  talent,
   trophyLabelKey,
 } from '@somnio/core';
 import type { AbilityId, QuestOrBountyId } from '@somnio/core';
@@ -96,8 +98,20 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
       return lookup('Your bag is full.');
     case 'becameRole':
       return lookup('You are now a %@.', lookup(roleLabelKey(line.role)));
-    case 'rankGained':
-      return lookup('Your %1$@ deepens: rank %2$@.', lookup(teaching(line.teachingId).labelKey), String(line.rank));
+    case 'becamePath':
+      return lookup('You are now a %@.', lookup(SPEC_GRANTS[line.spec].labelKey));
+    case 'rankGained': {
+      const name = lookup(talent(line.talentId).labelKey);
+      return talent(line.talentId).maxRank === 1 ? lookup('You learned %@.', name) : lookup('You learned %1$@, rank %2$@.', name, String(line.rank));
+    }
+    case 'talentsReset':
+      return line.points === 1
+        ? lookup('%@ gave you back 1 talent point.', line.master)
+        : lookup('%1$@ gave you back %2$@ talent points.', line.master, String(line.points));
+    case 'levelReached':
+      return lookup('You reached level %@.', String(line.level));
+    case 'noExperience':
+      return lookup('%@ is too weak to teach you anything.', lookup(nightmareSubjectKey(line.monsterKind)));
     case 'placeFound':
       return lookup('You found a hidden place, %1$@ of %2$@.', String(line.found), String(line.total));
     case 'questDone': {
@@ -123,6 +137,8 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
         : lookup('Your %@ bounties ran out as the board turned.', String(line.count));
     case 'fell':
       return lookup('Your health gives out. You fall.');
+    case 'shadeFell':
+      return lookup('Your Shade fell. You can call it again in %@ s.', String(line.seconds));
     case 'raised':
       return line.healerNames.length === 1
         ? lookup('%@ draws you back into the dream.', line.healerNames[0]!)
@@ -151,6 +167,10 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
       return lookup('%@ stopped following you.', line.name);
     case 'wokeWeakened':
       return lookup('You let go and wake, weakened.');
+    case 'walking':
+      return lookup('You walk.');
+    case 'running':
+      return lookup('You run.');
     case 'doorOpensAtNight':
       return lookup('This door opens only at night.');
     case 'credentialSaveFailed':
@@ -353,9 +373,9 @@ function lootName(contents: LootContentsMessage, lookup: Lookup): string {
   }
 }
 
-/** An ability's display name in the lookup's locale: the name of the teaching that teaches it. */
+/** An ability's display name in the lookup's locale: a path's own, or the name of the talent that teaches it. */
 export function abilityName(abilityId: AbilityId, lookup: Lookup): string {
-  return lookup(teaching(abilityTeaching(abilityId)).labelKey);
+  return lookup(abilityLabelKey(abilityId));
 }
 
 /** One literal lookup per direction, so the catalog test sees each one rendered. */

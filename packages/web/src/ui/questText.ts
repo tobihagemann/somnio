@@ -1,23 +1,12 @@
-import {
-  boardTurnsAt,
-  bountiesClosed,
-  bountyKeeper,
-  heldQuest,
-  isTeachingId,
-  objectiveLines,
-  quest,
-  questLogFull,
-  roleLabelKey,
-  teaching,
-  turnInGrant,
-} from '@somnio/core';
+import { boardTurnsAt, bountiesClosed, bountyKeeper, heldQuest, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
 import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, QuestLog, QuestReward, QuestTerms } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import type { QuestTurnedIn } from '@/client';
-import { bountyTitleIn, itemName, t } from '@/i18n';
+import { bountyTitleIn, itemName, t, wholeNumber } from '@/i18n';
 import { element } from './dom';
 import type { QuestAccepted, QuestTurnIn } from './questFeedback';
+import { roleName } from './talentText';
 
 /** A quest's title: a bounty's names the land it is set in. */
 export function questTitle(said: QuestTerms, bounty?: Bounty): string {
@@ -85,12 +74,13 @@ export function acceptedSaid(held: ActiveQuest): QuestAccepted {
 
 /**
  * What a quest pays, as a carrier's panel and the Quest log say it under what it asks: "Reward: 60c,
- * 30 practice toward Toughening, a piece of gear", a bounty's "a magic item", or to a reader
- * with a role, a set piece's "a piece of your role's set".
+ * 225 experience, a piece of gear", a bounty's "a magic item", or to a reader with a role, a set
+ * piece's "a piece of your role's set". `experience` is what turning it in gives the reader
+ * (`turnInExperience`).
  */
-export function rewardNote(reward: QuestReward | undefined, study: string | undefined, role: Role | undefined): HTMLElement[] {
+export function rewardNote(reward: QuestReward | undefined, experience: number, role: Role | undefined): HTMLElement[] {
   const item = rewardItem(reward, role);
-  const parts = [...paidParts(reward?.coins, reward?.practice, study), ...(item === undefined ? [] : [item])];
+  const parts = [...paidParts(reward?.coins, experience), ...(item === undefined ? [] : [item])];
   return parts.length === 0 ? [] : [note(t('Reward: %@', parts.join(', ')))];
 }
 
@@ -160,16 +150,16 @@ export function tickCountdowns(countdowns: readonly Countdown[], wallMs: number)
 
 /**
  * What a quest turned in gave, as the banner over the world says it: the role a trial makes the
- * dreamer's, the first rank it or a gate teaches, the coins, and the practice in one line, and each
- * item it gave by name in its rarity.
+ * dreamer's, the first talent it gives, the coins, and the experience in one line, and each item it
+ * gave by name in its rarity.
  */
-export function turnInSaid({ held, study, coins, items }: QuestTurnedIn): QuestTurnIn {
+export function turnInSaid({ held, experience, coins, items }: QuestTurnedIn): QuestTurnIn {
   const said = heldQuest(held);
   const { role, teaches } = turnInGrant(held);
   const paid = [
-    ...(role === undefined ? [] : [t('You are a %@', t(roleLabelKey(role)))]),
-    ...(teaches === undefined ? [] : [t('%@, rank 1', t(teaching(teaches).labelKey))]),
-    ...paidParts(coins, said.reward?.practice, study),
+    ...(role === undefined ? [] : [t('You are a %@', roleName(role))]),
+    ...(teaches === undefined ? [] : [t('%@, rank 1', t(talent(teaches).labelKey))]),
+    ...paidParts(coins, experience),
   ];
   return {
     title: questTitle(said, held.definition),
@@ -178,15 +168,9 @@ export function turnInSaid({ held, study, coins, items }: QuestTurnedIn): QuestT
   };
 }
 
-/** Coins and practice paid, a part each. Practice goes toward the teaching `study` names, and toward none while the dreamer studies nothing. */
-function paidParts(coins: number | undefined, practice: number | undefined, study: string | undefined): string[] {
-  const toward = study !== undefined && isTeachingId(study) ? teaching(study) : undefined;
-  return [
-    ...(coins === undefined ? [] : [t('%@c', String(coins))]),
-    ...(practice === undefined
-      ? []
-      : [toward === undefined ? t('%@ practice', String(practice)) : t('%1$@ practice toward %2$@', String(practice), t(toward.labelKey))]),
-  ];
+/** Coins and experience paid, a part each, experience only once it rounds to a whole point. */
+function paidParts(coins: number | undefined, experience: number): string[] {
+  return [...(coins === undefined ? [] : [t('%@c', String(coins))]), ...(Math.round(experience) < 1 ? [] : [t('%@ experience', wholeNumber(experience))])];
 }
 
 /** What a quest asks for, a sentence for each objective line, without how far it has come. */

@@ -1,4 +1,4 @@
-import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, isMoveKind, sunIsUp } from '@somnio/core';
+import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, isMoveKind, poolShare, sunIsUp } from '@somnio/core';
 import type { AbilityId, Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import type { CharacterRequest, OverlayKind } from '@/client';
@@ -29,13 +29,13 @@ import { SensedMarkers } from './sensedMarkers';
 import { FrameStats } from './frameStats';
 import type { FramePart } from './frameStats';
 import { GameHUD, WINDOW_KEYS } from './hud';
-import { AUTORUN_KEY, CHAIN_TARGET_KEY, GAZE_LOCK_KEY, PICKUP_KEY, RUN_KEY } from './belt';
+import { AUTORUN_KEY, CHAIN_TARGET_KEY, GAZE_LOCK_KEY, PICKUP_KEY, WALK_KEY } from './belt';
 import { EMOTE_WHEEL_KEY, EmoteWheel, SHEATHE_KEYS, SIT_KEY, emoteChoices } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
 import type { HUDClock, HUDWindowId } from './hud';
 import { BlockingNotices, Overlays } from './overlays';
 import { ServicePanel } from './servicePanel';
-import type { FramedEntity } from './unitFrames';
+import type { FramedEntity, FramedTargetOfTarget } from './unitFrames';
 import { placeName } from './placeNames';
 import { screenOccluders, viewportPoint } from './occluders';
 import { element, prefersReducedMotion, setHidden } from './dom';
@@ -345,12 +345,14 @@ export class AppShell {
         onDropItem: (itemId, at) => this.dropItem(itemId, at),
         onSell: (itemId) => this.session.sell(itemId),
         onRefused: () => this.sound.play('ui-error'),
-        onToggleRun: () => this.session.toggleRun(),
+        onToggleWalk: () => this.session.toggleWalk(),
         onToggleGazeLock: () => this.session.toggleGazeLock(),
         onNextTarget: () => this.session.cycleTarget(1, undefined, (entityId) => this.onScreen(entityId)),
         onPickUp: () => this.queuePickup(),
         onToggleEngage: () => this.toggleEngage(),
         onUseAbility: (abilityId) => this.useAbility(abilityId),
+        onSpendTalent: (talentId) => this.session.spendTalent(talentId),
+        onSetBar: (places) => this.session.setBar(places),
         onPressPlayer: (name) => this.session.pressPlayerName(name),
         onPressOwnFrame: () => this.session.pressOwnFrame(),
         onClearTarget: () => this.session.clearTarget(),
@@ -373,7 +375,8 @@ export class AppShell {
       onAcceptQuest: (questId) => this.session.acceptQuest(questId),
       onTurnInQuest: (questId) => this.session.turnInQuest(questId),
       onAbandonQuest: (questId) => this.session.abandonQuest(questId),
-      onStudy: (teachingId) => this.session.study(teachingId),
+      onResetTalents: () => this.session.resetTalents(),
+      onChooseSpec: (spec) => this.session.chooseSpec(spec),
       onBuy: (itemId) => this.session.buy(itemId),
       onBuyBack: (itemId) => this.session.buyBack(itemId),
       onSellFromBag: () => this.openBag(true),
@@ -490,6 +493,11 @@ export class AppShell {
     this.session.onStateChanged = () => this.render();
     this.session.onQuestNews = (news) => this.hud.showQuestNews(news);
     this.session.onInterfaceSound = (cue) => this.sound.play(cue);
+    this.session.onBalanceGivenBack = () => this.hud.flashBalanceGivenBack();
+    this.session.onExperienceGained = (gathered, rose) => this.hud.showExperience(gathered, rose, this.session.progression.role, this.session.progression.spec);
+    this.session.onTalentsReset = (pointsToSpend) => this.hud.showTalentsReset(pointsToSpend);
+    this.session.onPathTaken = (taken) => this.hud.showPathTaken(taken);
+    this.controller.onLevelUp = () => this.render();
     // On success the controller has already switched the presented overlay back to login, which
     // `submitRegistration` pre-filled with the credentials just created. The failures leave the
     // registration overlay up carrying the reason.
@@ -595,7 +603,7 @@ export class AppShell {
       const windowId = windowOnKey(key);
       if (event.code === 'Digit1') this.toggleEngage();
       else if (key === GAZE_LOCK_KEY) this.session.toggleGazeLock();
-      else if (key === RUN_KEY) this.session.toggleRun();
+      else if (key === WALK_KEY) this.session.toggleWalk();
       else if (key === PICKUP_KEY) this.queuePickup();
       else if (key === AUTORUN_KEY) {
         this.session.takeMovement('autorun');
@@ -1272,6 +1280,7 @@ export class AppShell {
       const world = lap();
       this.scene.setPortraitSubject('own', this.controller.selfId);
       this.scene.setPortraitSubject('target', this.session.target);
+      this.scene.setPortraitSubject('targetOfTarget', this.session.targetThreat?.targetId);
       this.scene.setPortraitSubject('body', this.controller.selfId);
       const ratio = this.renderer.getPixelRatio();
       this.scene.drawPortraits(
@@ -1336,15 +1345,25 @@ export class AppShell {
 
   private framed(entityId: string | undefined): FramedEntity | undefined {
     const entity = entityId === undefined ? undefined : this.controller.entities.get(entityId);
-    return entity === undefined
-      ? undefined
-      : {
-          entity,
-          health: this.session.vitalsOf(entity.id),
-          effects: this.session.effectsOf(entity.id),
-          channel: this.session.channelOf(entity.id),
-          raise: this.session.raiseOf(entity.id),
-        };
+    if (entity === undefined) return undefined;
+    const threat = this.session.targetThreat;
+    const cast = this.session.castOf(entity.id);
+    return {
+      entity,
+      health: this.session.vitalsOf(entity.id),
+      effects: this.session.effectsOf(entity.id),
+      channel: this.session.channelOf(entity.id),
+      raise: this.session.raiseOf(entity.id),
+      threat,
+      cast: cast === undefined ? undefined : { kind: cast.kind, startedAtMs: cast.endsAtMs - cast.totalSeconds * 1000, endsAtMs: cast.endsAtMs },
+      targetOfTarget: this.targetOfTarget(threat?.targetId),
+    };
+  }
+
+  /** Whom the target is after, while they stand in view. */
+  private targetOfTarget(entityId: string | undefined): FramedTargetOfTarget | undefined {
+    const entity = entityId === undefined ? undefined : this.controller.entities.get(entityId);
+    return entity === undefined ? undefined : { entity, health: this.session.healthShareOf(entity) };
   }
 
   /** The world's time now, and the place the player stands in, for the HUD's clock. */
@@ -1422,10 +1441,11 @@ export class AppShell {
     else this.session.emote(choice);
   }
 
-  /** Keys 2 to 6 use the abilities on the belt's slots after slot 1. */
+  /** Keys 2 to 6 use the abilities on the places of the bar, slots 2 to 6, or put the ability picked up in the book there. */
   private useAbilityOnKey(code: string): void {
     const key = /^Digit([2-6])$/.exec(code)?.[1];
-    const abilityId = key === undefined ? undefined : this.session.abilities[Number(key) - 2];
+    if (key === undefined || this.hud.placePicked(Number(key) - 2)) return;
+    const abilityId = this.session.bar[Number(key) - 2];
     if (abilityId !== undefined) this.useAbility(abilityId);
   }
 
@@ -1540,16 +1560,18 @@ export class AppShell {
     const selfId = this.controller.selfId;
     const self = selfId === undefined ? undefined : this.controller.entities.get(selfId);
     const target = this.session.target === undefined ? undefined : this.controller.entities.get(this.session.target);
-    this.hud.renderPools(this.session.energy, this.session.winded);
-    this.hud.renderRun(this.session.running, this.session.runHeldOff);
+    this.hud.renderPools(this.session.energy);
+    this.hud.renderWalk(this.session.walking);
     this.hud.renderGazeLock(!this.session.facingFree);
     this.hud.renderSlotOne(this.session.engaged, this.session.engageAction(), target?.condition === 'fallen', this.session.attackRefusal());
     this.hud.renderAbilities(this.session.abilitySlots());
-    this.hud.renderLucidity(this.session.lucidity);
+    this.hud.renderProgression(this.session.progression);
     this.hud.renderSelf({
       name: this.controller.selfDisplayName,
       people: this.controller.selfPeople,
-      role: this.session.lucidity.role,
+      role: this.session.progression.role,
+      spec: this.session.progression.spec,
+      level: this.session.progression.level,
       condition: self?.condition ?? 'hale',
       targeted: selfId !== undefined && this.session.target === selfId,
       effects: this.session.effectsOf(selfId),
@@ -1557,6 +1579,11 @@ export class AppShell {
       raise: this.session.raiseOf(selfId),
       heldBy: this.session.holderOf(selfId),
     });
+    this.hud.renderShade(this.session.shade);
+    this.hud.renderLowHealth(
+      this.session.energy.healthMax > 0 ? poolShare(this.session.energy.healthCurrent, this.session.energy.healthMax) : undefined,
+      this.session.fallen,
+    );
     // Once the shop has been open a pass, a Character window open where it cannot stand beside the
     // panel can only have been brought in for it, since the panel showing closes every window there.
     const shop = this.session.servicePanel?.service === 'shopkeeper';
@@ -1564,7 +1591,7 @@ export class AppShell {
     const steppedAside = shop && this.lastShop && this.hud.isWindowOpen('character') && !beside;
     this.servicePanel.render(
       this.session.servicePanel,
-      this.session.lucidity,
+      this.session.progression,
       this.controller.selfPeople,
       this.session.quests,
       this.session.bounties,
@@ -1573,6 +1600,7 @@ export class AppShell {
       this.session.buyBackItems,
       beside,
       steppedAside,
+      this.session.inFight,
     );
     this.hud.setCarrierPanelOpen(this.servicePanel.open && !steppedAside);
     // With room for both, the shop stands the Character window beside its panel: as it opens, and as
@@ -1585,19 +1613,25 @@ export class AppShell {
     this.lastBeside = beside;
     // The fallen notice takes the target frame's place while the player lies fallen.
     const framing = inWorld && !this.session.fallen;
-    this.hud.renderTarget(framing ? this.framed(this.session.target) : undefined, this.session.gazeLocked);
+    this.hud.renderTarget(framing ? this.framed(this.session.target) : undefined, this.session.gazeLocked, this.session.progression.level);
     this.fallenNotice.render({ fallen: this.session.fallen, raise: this.session.raiseOf(selfId) }, performance.now());
     this.questOfferPrompt.render(
       inWorld ? this.session.questOffer() : undefined,
       this.session.quests,
-      this.session.lucidity.study,
-      this.session.lucidity.role,
+      this.session.progression.level,
+      this.session.progression.role,
       performance.now(),
     );
     this.hud.renderChat(this.controller.chatHistory);
     this.hud.renderPlayers(this.controller.players, { own: this.controller.selfDisplayName, target: target?.name });
-    this.hud.renderCharacter(this.session.inventory, this.session.lucidity, shop ? this.session.tradeLocked() : undefined);
-    this.hud.renderQuests(this.session.quests, this.session.bounties, this.session.lucidity.study, this.session.lucidity.role);
+    this.hud.renderCharacter(this.session.inventory, this.session.progression, this.controller.selfPeople, shop ? this.session.tradeLocked() : undefined);
+    this.hud.renderTalents({
+      progression: this.session.progression,
+      bonuses: this.session.setBonuses,
+      inFight: this.session.inFight,
+      unplaced: this.session.unplacedAbility,
+    });
+    this.hud.renderQuests(this.session.quests, this.session.bounties, this.session.progression.level, this.session.progression.role);
     this.hud.renderEmotes(emotePlaces);
     this.hud.tick(performance.now(), this.clock());
   }

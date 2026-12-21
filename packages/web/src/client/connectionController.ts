@@ -57,7 +57,9 @@ export type GameplayMessage = Extract<
       | 'inventory'
       | 'loot'
       | 'lootGone'
-      | 'lucidity'
+      | 'progression'
+      | 'noExperience'
+      | 'fight'
       | 'quests'
       | 'questOffer'
       | 'questShared'
@@ -66,7 +68,10 @@ export type GameplayMessage = Extract<
       | 'blow'
       | 'raising'
       | 'mend'
+      | 'landed'
+      | 'poolOfLight'
       | 'vitals'
+      | 'threat'
       | 'effects'
       | 'ability'
       | 'cooldowns'
@@ -638,6 +643,9 @@ export class ConnectionController {
       case 'condition':
         this.handleCondition(message.payload.entityId, message.payload.condition);
         return;
+      case 'levelUp':
+        this.handleLevelUp(message.payload.entityId, message.payload.level);
+        return;
       case 'outfit':
         this.handleOutfit(message.payload.entityId, message.payload.outfit);
         return;
@@ -652,7 +660,9 @@ export class ConnectionController {
       case 'inventory':
       case 'loot':
       case 'lootGone':
-      case 'lucidity':
+      case 'progression':
+      case 'noExperience':
+      case 'fight':
       case 'quests':
       case 'questOffer':
       case 'questShared':
@@ -661,7 +671,10 @@ export class ConnectionController {
       case 'blow':
       case 'raising':
       case 'mend':
+      case 'landed':
+      case 'poolOfLight':
       case 'vitals':
+      case 'threat':
       case 'effects':
       case 'ability':
       case 'cooldowns':
@@ -947,11 +960,13 @@ export class ConnectionController {
       facing: heading(payload.facing),
       gait: payload.gait,
       condition: payload.condition,
+      level: payload.level,
       service: payload.service,
       outfit: payload.outfit,
       posture: payload.posture,
       rank: payload.rank,
       trait: payload.trait !== undefined && isEliteTraitId(payload.trait) ? payload.trait : undefined,
+      ...(payload.ownerId === undefined ? {} : { ownerId: payload.ownerId }),
     };
     this.entities.set(entity.id, entity);
     this.onEntityReset?.(entity.id);
@@ -1002,7 +1017,20 @@ export class ConnectionController {
     this.renderSurface.updateCondition(entityId, condition);
     if (drivenOff(changed)) this.onEntityReset?.(entityId);
     if (entityId === this.selfId) this.onSelfConditionChanged?.(condition);
+    else this.onConditionChanged?.(entityId, condition);
   }
+
+  /** The level a dreamer rose to, sent to everyone who sees them, which shows on them and recolors a target frame framing them. */
+  private handleLevelUp(entityId: string, level: number): void {
+    const entity = this.entities.get(entityId);
+    if (entity === undefined) return;
+    this.entities.set(entityId, { ...entity, level });
+    this.renderSurface.showLevelUp(entityId);
+    this.onLevelUp?.();
+  }
+
+  /** Fires after a dreamer in view rose a level. */
+  onLevelUp: (() => void) | undefined;
 
   /** What a dreamer wears and holds, sent when it changes. */
   private handleOutfit(entityId: string, outfit: Outfit): void {
@@ -1037,11 +1065,14 @@ export class ConnectionController {
    */
   onSelfConditionChanged: ((condition: Condition) => void) | undefined;
 
+  /** Fires when the condition of anyone in view but the player changes, after the entity holds it. */
+  onConditionChanged: ((entityId: string, condition: Condition) => void) | undefined;
+
   /**
    * Dropping `leave` leaves departed peers rendered forever, which is why it is called out as
    * an easy tag to miss. A nightmare whose `leave` carries `crumbled` crumbles on screen before it goes, a
    * summon that fed its boss feeds it on screen and fades, and any other nightmare fades out, its lie
-   * over, out of view, or gone from the space standing.
+   * over, out of view, or gone from the space standing, as a Shade does as it falls or is sent away.
    */
   private handleLeave(leave: LeaveMessage): void {
     const { entityId, leftGame, crumbled, fedId } = leave;
@@ -1058,7 +1089,7 @@ export class ConnectionController {
     this.onEntityReset?.(entityId);
     if (crumbled === true) this.renderSurface.crumbleEntity(entityId);
     else if (fedId !== undefined) this.renderSurface.feedEntity(entityId, fedId);
-    else if (leaving.kind === 'monster') this.renderSurface.fadeEntity(entityId);
+    else if (leaving.kind === 'monster' || leaving.kind === 'summon') this.renderSurface.fadeEntity(entityId);
     else this.renderSurface.removeEntity(entityId);
     if (leaving.kind === 'peer') {
       this.players = this.players.filter((name) => name !== leaving.name);
@@ -1141,6 +1172,8 @@ function entityKind(kind: EntityKind, isSelf: boolean): WorldEntityKind {
       return 'npc';
     case 'monster':
       return 'monster';
+    case 'summon':
+      return 'summon';
     default:
       // Exhaustive rather than falling through to `monster`: an added wire kind reaching an
       // unguarded fallback here would silently render as a monster — no name plaque, monster

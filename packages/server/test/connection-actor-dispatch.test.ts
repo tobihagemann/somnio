@@ -9,7 +9,7 @@ import { FRAME_BUDGETS, FRAME_LIMITS } from '../src/connection/frameLimits.ts';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { common } from '../../core/test/support/items.ts';
-import { COINS, CUDGEL, GHOST, MOONSTONE, RESPAWN_MS, WAND, carrying, energy, lucidity, payloads, wearing } from './support/combat.ts';
+import { COINS, CUDGEL, GHOST, MOONSTONE, RESPAWN_MS, WAND, carrying, energy, progression, payloads, wearing } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { testLogger } from './support/logger.ts';
 import { SEATED_REGISTRY, attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
@@ -72,7 +72,8 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'pre-login abandonQuest', message: { tag: 'abandonQuest', payload: { questId: 'fighter-trial' } }, state: 'awaitingLogin' },
   { label: 'pre-login shareQuest', message: { tag: 'shareQuest', payload: { questId: 'restless-graves' } }, state: 'awaitingLogin' },
   { label: 'pre-login answerQuestOffer', message: { tag: 'answerQuestOffer', payload: { offerId: 1, take: true } }, state: 'awaitingLogin' },
-  { label: 'pre-login study', message: { tag: 'study', payload: { carrierId: entity.id, teachingId: 'strike' } }, state: 'awaitingLogin' },
+  { label: 'pre-login spendTalent', message: { tag: 'spendTalent', payload: { talentId: 'strike' } }, state: 'awaitingLogin' },
+  { label: 'pre-login resetTalents', message: { tag: 'resetTalents', payload: { carrierId: entity.id } }, state: 'awaitingLogin' },
   { label: 'pre-login buy', message: { tag: 'buy', payload: { carrierId: entity.id, baseId: 'dagger' } }, state: 'awaitingLogin' },
   { label: 'pre-login sell', message: { tag: 'sell', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login buyBack', message: { tag: 'buyBack', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
@@ -86,8 +87,18 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'post-attach moves', message: { tag: 'moves', payload: moves }, state: 'attached' },
   { label: 'post-attach entity', message: { tag: 'entity', payload: entity }, state: 'attached' },
   { label: 'post-attach leave', message: { tag: 'leave', payload: leave }, state: 'attached' },
-  { label: 'pre-login lucidity', message: { tag: 'lucidity', payload: { ranks: [] } }, state: 'awaitingLogin' },
-  { label: 'post-attach lucidity', message: { tag: 'lucidity', payload: { ranks: [] } }, state: 'attached' },
+  {
+    label: 'pre-login progression',
+    message: { tag: 'progression', payload: { level: 2, experience: 0, talents: [], bar: [{}, {}, {}, {}, {}] } },
+    state: 'awaitingLogin',
+  },
+  {
+    label: 'post-attach progression',
+    message: { tag: 'progression', payload: { level: 2, experience: 0, talents: [], bar: [{}, {}, {}, {}, {}] } },
+    state: 'attached',
+  },
+  { label: 'post-attach levelUp', message: { tag: 'levelUp', payload: { entityId: 'peer', level: 2 } }, state: 'attached' },
+  { label: 'post-attach noExperience', message: { tag: 'noExperience', payload: { monsterKind: 'wolf' } }, state: 'attached' },
   { label: 'post-attach condition', message: { tag: 'condition', payload: { entityId: 'peer', condition: 'fallen' } }, state: 'attached' },
   { label: 'post-attach outfit', message: { tag: 'outfit', payload: { entityId: 'peer', outfit: [] } }, state: 'attached' },
   {
@@ -238,7 +249,7 @@ describe('an attached connection', () => {
   // Pugnax's committed id, since the trial and the task he gives name him by it.
   const PUGNAX = 'npc:EdariaFighterHall/pugnax';
   const MERCUS = 'npc:EdariaFighterHall/mercus';
-  const HEALER: Partial<Character> = { lucidity: lucidity('healer', { touch: 1 }), energy: energy({ healthCurrent: 50 }) };
+  const HEALER: Partial<Character> = { progression: progression('healer', { touch: 1 }), energy: energy({ healthCurrent: 50 }) };
   const TRIAL_PASSED: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [] } };
   const TRIAL_HELD: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [0] }], done: [] } };
   const GRAVES_HELD: Partial<Character> = { quests: { active: [{ questId: 'restless-graves', progress: [0] }], done: [] } };
@@ -294,10 +305,10 @@ describe('an attached connection', () => {
     ],
     [
       'a use of an ability',
-      { lucidity: lucidity('fighter', { brace: 1 }) },
+      { progression: progression('fighter', { brace: 1 }) },
       carrying(),
       () => ({ tag: 'useAbility', payload: { abilityId: 'brace' } }),
-      (a) => a.own().character.energy.balanceCurrent,
+      (a) => a.own().character.energy.spiritCurrent,
       85,
     ],
     [
@@ -313,7 +324,7 @@ describe('an attached connection', () => {
       TRIAL_PASSED,
       carrying(),
       () => ({ tag: 'turnInQuest', payload: { carrierId: PUGNAX, questId: 'fighter-trial' } }),
-      (a) => a.own().character.lucidity.role,
+      (a) => a.own().character.progression.role,
       'fighter',
     ],
     [
@@ -345,12 +356,23 @@ describe('an attached connection', () => {
       ['newcomer-errand'],
     ],
     [
-      'a teaching to study',
-      { lucidity: lucidity('fighter', { strike: 1 }) },
+      'a talent spent',
+      { progression: progression('fighter', { strike: 1 }, { level: 2 }) },
       carrying(),
-      () => ({ tag: 'study', payload: { carrierId: PUGNAX, teachingId: 'toughening' } }),
-      (a) => a.own().character.lucidity.study,
-      'toughening',
+      () => ({ tag: 'spendTalent', payload: { talentId: 'toughening' } }),
+      (a) => a.own().character.progression.talents,
+      [
+        { talentId: 'strike', rank: 1 },
+        { talentId: 'toughening', rank: 1 },
+      ],
+    ],
+    [
+      'the talents reset',
+      { progression: progression('fighter', { strike: 1, toughening: 1 }, { level: 2 }) },
+      carrying(),
+      () => ({ tag: 'resetTalents', payload: { carrierId: PUGNAX } }),
+      (a) => a.own().character.progression.talents,
+      [{ talentId: 'strike', rank: 1 }],
     ],
     [
       'a purchase',
@@ -429,7 +451,7 @@ describe('an attached connection', () => {
   it('takes a target to the space, which sends its health back', async () => {
     const a = attached({}, carrying());
     expect(await a.connection.dispatch({ tag: 'target', payload: { targetId: a.hurtId } })).toEqual({ kind: 'keepOpen' });
-    expect(payloads(await collectMessages(a.connection.outbox), 'vitals')).toEqual([{ entityId: a.hurtId, health: 0.5 }]);
+    expect(payloads(await collectMessages(a.connection.outbox), 'vitals')).toEqual([{ entityId: a.hurtId, health: 0.49 }]);
   });
 
   it('takes Mend to the space, which mends the target', async () => {
@@ -622,7 +644,7 @@ describe('the frame budgets of an attached account', () => {
    * corner's waypoint all arrive at once. The allowance holds 7.5 m, and the stall stays short of it
    * because the allowance's own comparison has no tolerance.
    */
-  it("admits a walker's reports a stall bunched, up to what the allowance and the pace credit accept", async () => {
+  it("admits a walker's reports a stall bunched, up to what the allowance accepts", async () => {
     const b = budgeted([makeSector('Field')]);
     const dreamer = b.connect({ x: 2, z: 10 });
     b.clock.ms += 7400;
@@ -635,7 +657,6 @@ describe('the frame budgets of an attached account', () => {
     }
     await dispatchAll(dreamer.connection, reports);
     expect(b.space.snapshotForPlayer(dreamer.entityId)?.character.position).toEqual(at);
-    expect(b.space.snapshotForPlayer(dreamer.entityId)?.character.energy.balanceCurrent).toBe(100);
     expect(payloads(await collectMessages(dreamer.connection.outbox), 'correction')).toEqual([]);
   });
 

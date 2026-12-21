@@ -35,9 +35,9 @@ function drawsUnder(root: THREE.Object3D): [THREE.Object3D, THREE.Material][] {
   return draws;
 }
 
-/** The program variant of each mesh drawn under `root`. */
-export function programVariants(root: THREE.Object3D): Set<string> {
-  return new Set(drawsUnder(root).map(([object, material]) => variantOf(object, material)));
+/** The program variant of each mesh drawn under `root`, or of those `include` picks. */
+export function programVariants(root: THREE.Object3D, include: (object: THREE.Object3D) => boolean = () => true): Set<string> {
+  return new Set(drawsUnder(root).flatMap(([object, material]) => (include(object) ? [variantOf(object, material)] : [])));
 }
 
 /**

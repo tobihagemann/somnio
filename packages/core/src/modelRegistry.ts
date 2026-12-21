@@ -6,7 +6,7 @@ import type { Rect, Size } from './geometry.ts';
 import { cardinalStep } from './heading.ts';
 import { BASE_ITEMS, SET_TIERS, TIERS, isBaseItemId, isBraceletSlot, isSetTier, isTier, isWardrobeBase, slotsFor } from './items.ts';
 import type { BaseItemId, BraceletSlot, EquipSlot, Tier } from './items.ts';
-import { isRole } from './lucidity.ts';
+import { isRole } from './progression.ts';
 import { isMonsterKindId } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
 import { PEOPLES, isPeople } from './people.ts';
@@ -90,11 +90,15 @@ export interface SeatAnchor {
   turns: number[];
 }
 
-/** The kinds of flame a prop carries, which the client lights each by its own values. */
-export const LIGHT_KINDS = ['candle', 'hearth', 'lamp', 'torch'] as const;
+/**
+ * The kinds of light a prop carries, which the client lights each by its own values: a flame
+ * (`candle`, `hearth`, `lamp`, `torch`), or `skylight`, light falling from the ceiling over the prop,
+ * which shows no flame.
+ */
+export const LIGHT_KINDS = ['candle', 'hearth', 'lamp', 'torch', 'skylight'] as const;
 export type LightKind = (typeof LIGHT_KINDS)[number];
 
-/** Where a prop's flame burns, in model space, `y` above the model's ground. */
+/** Where a prop's flame burns, or a skylight's light hangs, in model space, `y` above the model's ground. */
 export interface PropLight {
   x: number;
   y: number;

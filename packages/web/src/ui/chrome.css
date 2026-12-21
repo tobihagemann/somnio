@@ -14,7 +14,9 @@
   --somnio-content-padding: 20px;
   --somnio-plate-inset: 3px;
   --somnio-plate: rgb(0 0 0 / 0.6);
-  --somnio-plate-solid: rgb(12 10 16 / 0.94);
+  /* The opaque plate of a panel nothing shows through, and the nearly opaque one. */
+  --somnio-plate-opaque: rgb(12 10 16);
+  --somnio-plate-solid: color-mix(in srgb, var(--somnio-plate-opaque) 94%, transparent);
   --somnio-edge-padding: 12px;
   /* Edges kept clear of a notch and the home indicator. */
   --somnio-edge-left: max(var(--somnio-edge-padding), env(safe-area-inset-left, 0px));
@@ -343,7 +345,7 @@ button {
    Its plate lets nothing through: what lies under it is text, which even a faint showing makes hard
    to read. */
 .service-panel {
-  --somnio-plate: rgb(12 10 16);
+  --somnio-plate: var(--somnio-plate-opaque);
 
   position: absolute;
   top: var(--somnio-edge-padding);

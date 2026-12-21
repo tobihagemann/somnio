@@ -24,6 +24,8 @@ import type { WalkRasterizer } from './walkRasterizer';
 export interface ClientEntity extends WorldEntity {
   radius: number;
   condition: Condition;
+  /** A dreamer's or a nightmare's level, or a summon's owner's, as its `entity` frame or a later `levelUp` said; `undefined` for an NPC. */
+  level: number | undefined;
   /** What asking an NPC offers beyond its dialog. */
   service: Service | undefined;
   /** A dreamer's people, when this build knows it; its body is `characterModelId`. */
@@ -36,6 +38,8 @@ export interface ClientEntity extends WorldEntity {
   rank: NightmareRank | undefined;
   /** The trait an elite carries, when this build knows it. */
   trait: EliteTraitId | undefined;
+  /** The dreamer whose summon it is, on a summon alone. */
+  ownerId?: string;
 }
 
 /** Whether the entity is a nightmare driven off: lying inert, it is nothing to face, act on, or walk round. */
@@ -43,9 +47,9 @@ export function drivenOff(entity: Pick<ClientEntity, 'kind' | 'condition'>): boo
   return entity.kind === 'monster' && entity.condition === 'fallen';
 }
 
-/** What the entity is to slot 1: a nightmare not yet driven off, a dreamer, or nothing. */
+/** What the entity is to slot 1: a nightmare not yet driven off, a dreamer, or nothing, as an NPC and a summon are. */
 export function engageKind(entity: Pick<ClientEntity, 'kind' | 'condition'>): EngageTarget | undefined {
-  if (entity.kind === 'npc' || drivenOff(entity)) return undefined;
+  if (entity.kind === 'npc' || entity.kind === 'summon' || drivenOff(entity)) return undefined;
   return entity.kind === 'monster' ? 'nightmare' : 'dreamer';
 }
 

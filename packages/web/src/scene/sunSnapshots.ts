@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { WORLD_TIME_RATE } from '@somnio/core';
 import { SUN_SHADOW } from './dayNightSun';
 
-// The shadow layers, past the portraits' 1 to 3. Every mesh of the world keeps layer 0, so the world's
-// camera still draws it, and these layers say which shadow passes draw it too. Only the merge casters
-// and the capture light leave layer 0, since no camera of the world may draw them.
+// The shadow layers, past the portraits' 1 to 3 and before the target-of-target portrait's 11. Every
+// mesh of the world keeps layer 0, so the world's camera still draws it, and these layers say which
+// shadow passes draw it too. Only the merge casters and the capture light leave layer 0, since no
+// camera of the world may draw them.
 
 /** The moving casters, drawn into both suns' maps every frame. */
 export const MOVING_SHADOW_LAYER = 5;

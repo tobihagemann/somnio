@@ -6,6 +6,7 @@ import {
   SCATTER_DISTANCE,
   SHARED_LOOT_SECONDS,
   THROW_DISTANCE,
+  monsterKind,
   setPieceItem,
   withinPickupReach,
 } from '@somnio/core';
@@ -35,8 +36,8 @@ import { recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeClockedSpace, makeMonsterSpawn, makeSector, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
 import type { AttachPlayerOptions } from './support/sectorFactory.ts';
 
-/** What every dreamer sharing the Ghost finds where it was driven off, in an arena with drops. */
-const DAGGER_DROP = { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'common' } as const;
+/** What every dreamer sharing the Ghost finds where it was driven off, in an arena with drops, whose rolls of 0 give a rare first. */
+const DAGGER_DROP = { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'rare' } as const;
 
 /** Caps enough to fill a bag, their ids in the order a dreamer came by them. */
 const FULL_BAG: ItemInstance[] = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => ({
@@ -108,7 +109,7 @@ describe('a drop', () => {
     expect(payloads(far.sent, 'loot')).toEqual([]);
   });
 
-  it('is picked up into the bag from within reach, gone for its owner, and answered with what was picked up', () => {
+  it("is picked up into the bag from within reach, gone for its owner, and answered with what was picked up, requiring the nightmare's level", () => {
     const { space, striker, near, lootOf } = driveOff();
     space.handlePickUp(lootOf(near), striker.entityId);
     expect([gone(striker), gone(near), pickedUp(striker)]).toEqual([[], [], []]);
@@ -118,7 +119,7 @@ describe('a drop', () => {
     expect(gone(striker)).toEqual([{ lootId: lootOf(striker), taken: true }]);
     expect(pickedUp(striker)).toEqual([DAGGER_DROP]);
     expect(space.snapshotForPlayer(striker.entityId)!.inventory.bag).toEqual([
-      { place: 0, item: expect.objectContaining({ baseId: 'dagger', tier: 1, rarity: 'common', affixes: [] }) },
+      { place: 0, item: expect.objectContaining({ baseId: 'dagger', tier: 1, rarity: 'rare', requiredLevel: monsterKind('ghost').level }) },
     ]);
     space.handlePickUp(lootOf(striker), striker.entityId);
     expect(pickedUp(striker)).toHaveLength(1);
@@ -294,6 +295,24 @@ describe("a drop from a nightmare across the world's spaces", () => {
   });
 });
 
+describe("a dreamer's wait for a rare", () => {
+  it('counts the ordinary nightmares each dreamer shares apart from every other, in their checkpoint, and carries the count through a door', () => {
+    // No roll gives a rare short of the certain one, so each nightmare driven off counts one more.
+    const { clock, space } = arena();
+    const striker = join(space, BESIDE_GHOST, 'striker', carrying({ worn: [CUDGEL] }), STRIKER);
+    const near = join(space, { x: 10, z: 15.9 }, 'near');
+    strike({ space, clock }, 'monster:1', 3, striker.entityId);
+    expect(space.handOver(near.entityId, false)!.checkpoint.character.luck).toEqual({ rare: 1, sets: {} });
+
+    const { checkpoint, transient } = space.handOver(striker.entityId, false)!;
+    space.attach(checkpoint.character, checkpoint.inventory, recordingOutbox().outbox, 0, 'en', transient);
+    clock.ms += RESPAWN_MS;
+    space.step(RESPAWN_MS / 1000);
+    strike({ space, clock }, 'monster:2', 3, striker.entityId);
+    expect(space.handOver(striker.entityId, false)!.checkpoint.character.luck).toEqual({ rare: 2, sets: {} });
+  });
+});
+
 /** An uncommon tier-3 cap whose tier and stat line have to survive the ground. */
 const UNCOMMON_CAP: ItemInstance = {
   id: '00000000-0000-7000-8000-000000000009',
@@ -301,11 +320,12 @@ const UNCOMMON_CAP: ItemInstance = {
   tier: 3,
   rarity: 'uncommon',
   affixes: [{ affixId: 'guard', value: 2 }],
+  requiredLevel: 13,
 };
 const CAP_DROP = { kind: 'item', baseId: 'cap', tier: 3, rarity: 'uncommon' } as const;
 
 /** A piece of the Votive Flame, the Healers' set at tier 3, whose line everyone who sees it worn is shown. */
-const HEALER_GLOVES: ItemInstance = { id: '00000000-0000-7000-8000-00000000000a', ...setPieceItem('gloves', 3, 'healer') };
+const HEALER_GLOVES: ItemInstance = { id: '00000000-0000-7000-8000-00000000000a', ...setPieceItem('gloves', 3, 'healer', 1) };
 
 /** Where the dreamer in West throws the uncommon cap from, and where it lands thrown east in the open. */
 const DROPPER_AT = { x: 5, z: 10 };

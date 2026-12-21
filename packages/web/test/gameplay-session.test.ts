@@ -11,14 +11,15 @@ import {
   noopRenderSurface,
   parseChatInput,
 } from '@/client';
-import type { ClientDoor, ClientEntity, QuestNews, Refusal, SpeechBubbleRequest, TargetMark } from '@/client';
+import type { ClientDoor, ClientEntity, PathTaken, QuestNews, Refusal, SpeechBubbleRequest, TargetMark, Walk } from '@/client';
 import { GameplayTransport } from '@/transport';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
-import { clientEntity, enterSpaceFrame, entityFrame, makeDoor, sectorFrame } from './helpers/worldFixture';
+import { clientEntity, enterSpaceFrame, entityFrame, makeDoor, progressionFrame, sectorFrame } from './helpers/worldFixture';
 import {
+  ABILITIES,
   FOLLOW_COOLDOWN_SECONDS,
   NO_STATS,
   PICKUP_REACH,
@@ -27,6 +28,7 @@ import {
   SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
   SPEECH_PACE,
+  barMessage,
   bountyIdOf,
   bundledModelRegistry,
   bundledSoundRegistry,
@@ -34,16 +36,18 @@ import {
   doorContains,
   entryNearest,
   fullPools,
+  gaitMetersPerSecond,
   headingFromVector,
   pointAhead,
   reachDistance,
   samePlacement,
   sameSeat,
   seatOf,
+  turnInExperience,
 } from '@somnio/core';
-import type { CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
+import type { AbilityId, CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { Blocker, Posture, RaisingState, SomnioMessage } from '@somnio/protocol';
+import type { Blocker, Posture, RaisingState, SomnioMessage, Spec } from '@somnio/protocol';
 import type * as Lands from '../../core/src/lands.ts';
 
 /** A land of the year that Memor keeps, which the committed land table does not hold yet. */
@@ -65,30 +69,9 @@ const EQUIP_SOUNDS = bundledSoundRegistry().equip;
 const MOONSTONE_IN_HAND = inventoryFrame(carrying({ worn: [item('moonstone')] }));
 const MOONSTONE_PUT_AWAY = inventoryFrame(carrying({ bag: [item('moonstone')] }));
 /** A Fighter who has learned Brace and Lunge. */
-const FIGHTER_KIT: SomnioMessage = {
-  tag: 'lucidity',
-  payload: {
-    role: 'fighter',
-    ranks: [
-      { teachingId: 'strike', rank: 2, practice: 0 },
-      { teachingId: 'guard', rank: 1, practice: 0 },
-      { teachingId: 'brace', rank: 1, practice: 0 },
-      { teachingId: 'lunge', rank: 2, practice: 0 },
-    ],
-  },
-};
+const FIGHTER_KIT = progressionFrame('fighter', { strike: 2, guard: 1, brace: 1, lunge: 2 });
 /** A Healer who has learned Deep Mend and Renewal. */
-const HEALER_KIT: SomnioMessage = {
-  tag: 'lucidity',
-  payload: {
-    role: 'healer',
-    ranks: [
-      { teachingId: 'touch', rank: 2, practice: 0 },
-      { teachingId: 'deep-mend', rank: 1, practice: 0 },
-      { teachingId: 'renewal', rank: 1, practice: 0 },
-    ],
-  },
-};
+const HEALER_KIT = progressionFrame('healer', { touch: 2, 'deep-mend': 1, renewal: 1 });
 
 interface Rig {
   session: GameplaySession;
@@ -107,7 +90,7 @@ interface Rig {
   pickupQueues: (readonly string[])[];
   /** Every `showPickupQueue` call's `headMarked`, in step with `pickupQueues`. */
   pickupHeadMarks: boolean[];
-  /** Every `showBlow`, `showAbility`, `showEffects`, `showEmote`, `showRaising`, `showMend`, `showNotice`, `showSensed`, `showLoot`, `removeLoot`, `showRefusal`, and `updateCondition` call, by name. */
+  /** Every effect the scene is asked to show, as the call's name followed by its arguments. */
   shown: unknown[][];
   /** Every `showQuestMarkers` call. */
   questMarkers: ReadonlyMap<string, QuestMarker>[];
@@ -168,7 +151,11 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
       showBlow: (...blow) => shown.push(['showBlow', ...blow]),
       showRaising: (...raising) => shown.push(['showRaising', ...raising]),
       showMend: (...mend) => shown.push(['showMend', ...mend]),
+      showLanded: (...landed) => shown.push(['showLanded', ...landed]),
+      showHealthLow: () => shown.push(['showHealthLow']),
+      showPoolOfLight: (...pool) => shown.push(['showPoolOfLight', ...pool]),
       showNotice: (...notice) => shown.push(['showNotice', ...notice]),
+      showFight: (...fight) => shown.push(['showFight', ...fight]),
       showBudOutcome: (...outcome) => shown.push(['showBudOutcome', ...outcome]),
       showBossMoment: (...moment) => shown.push(['showBossMoment', ...moment]),
       showSensed: (...sensed) => shown.push(['showSensed', ...sensed]),
@@ -260,6 +247,14 @@ function meadowOfBodies(options: { coarsePointer?: boolean } = {}): Rig {
 function tapGround(rig: Rig, point: { x: number; z: number }, timeMs = 0): void {
   rig.session.pressGround(point, timeMs);
   rig.session.release(point);
+}
+
+/**
+ * The report the tick a walk stops on sends: where the player stands, at the standing gait, which differs
+ * from the run they walked at. It has no length, so the server takes it as a turn on the spot.
+ */
+function stopReport(rig: Rig): SomnioMessage {
+  return { tag: 'move', payload: expect.objectContaining({ ...rig.controller.entities.get('self')!.position, gait: 'jog' }) };
 }
 
 /** A player with full pools who tapped into the trigger of a meadow's door at (10, 12) and stands there, waiting for the server's answer. */
@@ -647,21 +642,18 @@ describe('walking', () => {
     expect(rig.session.predictor.walk).toEqual({ kind: 'leap', end: { x: 10, z: 7.6 }, metersPerSecond: 8 });
   });
 
-  it('jogs while braced whatever Run says, holding Run off until the effect ends', () => {
+  it('jogs while braced, and runs again once the effect ends', () => {
     const { rig, ticks } = standing();
     const gaits = (): string[] => rig.sent.flatMap((message) => (message.tag === 'move' ? [message.payload.gait] : []));
-    rig.session.toggleRun();
     rig.controller.dispatch({ tag: 'effects', payload: { entityId: 'self', effects: [{ effectId: 'braced', seconds: 4 }] } });
     tapGround(rig, { x: 18, z: 10 });
     ticks(0, 200);
-    expect(rig.session.runHeldOff).toBe(true);
     expect(gaits().at(-1)).toBe('jog');
 
     rig.controller.dispatch({ tag: 'effects', payload: { entityId: 'self', effects: [] } });
     // Only the player's own effects hold them, not those of a dreamer they target.
     rig.controller.dispatch({ tag: 'effects', payload: { entityId: 'other', effects: [{ effectId: 'braced', seconds: 4 }] } });
     ticks(250, 450);
-    expect(rig.session.runHeldOff).toBe(false);
     expect(gaits().at(-1)).toBe('run');
   });
 
@@ -676,19 +668,20 @@ describe('walking', () => {
     expect(at()).toEqual({ x: 10, z: 10 });
   });
 
-  it('runs while Run is on, and jogs again once it is off', () => {
+  it('walks while Walk is on, saying so, and runs again once it is off', () => {
     const { rig, ticks } = standing();
     const gaits = (): string[] => rig.sent.flatMap((message) => (message.tag === 'move' ? [message.payload.gait] : []));
     tapGround(rig, { x: 18, z: 10 });
 
-    rig.session.toggleRun();
+    rig.session.toggleWalk();
     ticks(0, 200);
-    expect(rig.session.running).toBe(true);
-    expect(gaits().at(-1)).toBe('run');
-
-    rig.session.toggleRun();
-    ticks(250, 450);
+    expect(rig.session.walking).toBe(true);
     expect(gaits().at(-1)).toBe('jog');
+
+    rig.session.toggleWalk();
+    ticks(250, 450);
+    expect(gaits().at(-1)).toBe('run');
+    expect(rig.controller.chatHistory.slice(-2)).toEqual([{ kind: 'walking' }, { kind: 'running' }]);
   });
 
   it.each<[string, boolean, boolean, number]>([
@@ -735,12 +728,14 @@ describe('walking', () => {
     expect([rig.session.target, rig.session.engaged]).toEqual(['monster:1', false]);
 
     tapGround(rig, { x: 14, z: 10 }, FINGER_HOLD_MS + 50);
-    ticks(FINGER_HOLD_MS + 50, FINGER_HOLD_MS + 250);
+    ticks(FINGER_HOLD_MS + 50, FINGER_HOLD_MS + 200);
+    const stepFrom = { ...rig.controller.entities.get('self')!.position };
+    ticks(FINGER_HOLD_MS + 250, FINGER_HOLD_MS + 250);
 
     const self = rig.controller.entities.get('self')!;
     expect(self.position.x).toBeGreaterThan(10.1);
-    // Faced from where the last step began, a few centimeters back.
-    const facing = freed ? 90 : headingFromVector(10 - self.position.x, 6 - self.position.z);
+    // Faced from where the last step began, a run's step back.
+    const facing = freed ? 90 : headingFromVector(10 - stepFrom.x, 6 - stepFrom.z);
     expect(Math.abs(self.facing - facing)).toBeLessThan(1);
   });
 });
@@ -910,7 +905,12 @@ describe('requests while a door is pending', () => {
     rig.session.shareQuest('restless-graves');
 
     expect(requests(rig)).toEqual([]);
-    expect(rig.session.abilitySlots().map(({ cooldown }) => cooldown)).toEqual([undefined, undefined]);
+    expect(
+      rig.session
+        .abilitySlots()
+        .filter((slot) => slot !== undefined)
+        .map(({ cooldown }) => cooldown),
+    ).toEqual([undefined, undefined]);
   });
 
   it('uses no fixture and asks no NPC from within reach, opening no panel, though the press on the NPC still targets it', () => {
@@ -1482,10 +1482,10 @@ describe('the Bag', () => {
 
   it("asks to change a worn piece for a set piece in the bag only for the set's role", () => {
     const wimple = setOf(1, 'healer')[0]!;
-    const asked = (lucidity: SomnioMessage) => {
+    const asked = (progression: SomnioMessage) => {
       const rig = makeRig();
       rig.controller.connectionState = 'attached';
-      rig.controller.dispatch(lucidity);
+      rig.controller.dispatch(progression);
       rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('cap')], bag: [wimple] })));
       rig.session.moveItem('cap-1', 0);
       return rig.sent.filter(({ tag }) => tag === 'moveItem');
@@ -1806,6 +1806,25 @@ describe('inbound gameplay dispatch', () => {
     expect(repaints).toBe(1);
   });
 
+  it('stores the progression and asks for a repaint', () => {
+    const rig = makeRig();
+    let repaints = 0;
+    rig.session.onStateChanged = () => {
+      repaints += 1;
+    };
+
+    rig.controller.dispatch(progressionFrame('mystic', { ward: 1 }, 3, 120.5));
+
+    expect(rig.session.progression).toEqual({
+      level: 3,
+      experience: 120.5,
+      role: 'mystic',
+      talents: [{ talentId: 'ward', rank: 1 }],
+      bar: [{ abilityId: 'ward' }, {}, {}, {}, {}],
+    });
+    expect(repaints).toBe(1);
+  });
+
   it('stores the inventory and asks for a repaint', () => {
     const rig = makeRig();
     let repaints = 0;
@@ -1832,34 +1851,10 @@ describe('inbound gameplay dispatch', () => {
   });
 });
 
-describe('winded and fallen', () => {
+describe('fallen', () => {
   const energy = (balanceCurrent: number, healthCurrent = 100) => ({
     tag: 'energy' as const,
     payload: { ...FULL, healthCurrent, balanceCurrent },
-  });
-
-  it.each([
-    [14, true],
-    [15, false],
-  ])('starts winded from the first energy frame after enterSpace alone: %i balance', (balance, winded) => {
-    const rig = makeRig();
-    rig.controller.dispatch(enterSpaceFrame());
-    rig.controller.dispatch(energy(balance));
-    expect(rig.session.winded).toBe(winded);
-  });
-
-  it('then follows each frame in order: winded at zero, and until the balance is back to the threshold', () => {
-    const rig = makeRig();
-    rig.controller.dispatch(enterSpaceFrame());
-    const after = (balance: number): boolean => {
-      rig.controller.dispatch(energy(balance));
-      return rig.session.winded;
-    };
-    expect([50, 0, 14, 15, 5].map(after)).toEqual([false, true, true, false, false]);
-
-    // A new space starts over from the balance alone.
-    rig.controller.dispatch(enterSpaceFrame('Hall'));
-    expect(after(5)).toBe(true);
   });
 
   it("is fallen by its own entity's condition, never by an energy frame with no health", () => {
@@ -2026,16 +2021,22 @@ describe('winded and fallen', () => {
     ]);
   });
 
-  it('shows the scene every blow, every raise as it stands and how it ends, every mend, every notice, and every change of condition', () => {
+  it('shows the scene every blow and mend with what its own copy says landed, every raise as it stands and how it ends, what landed with neither, every notice, every fight begun and ended, and every change of condition', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(entityFrame());
     rig.controller.dispatch(entityFrame({ id: 'peer', kind: 'player' }));
     rig.shown.length = 0;
 
-    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'monster:1', targetId: 'peer', hit: true } });
-    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'peer', targetId: 'monster:1', hit: false } });
-    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'peer', targetId: 'monster:1', hit: false, evaded: true } });
+    const blows = [
+      { attackerId: 'monster:1', targetId: 'peer', hit: true },
+      { attackerId: 'peer', targetId: 'monster:1', hit: false },
+      { attackerId: 'peer', targetId: 'monster:1', hit: false, evaded: true },
+      { attackerId: 'peer', targetId: 'monster:1', hit: true, hand: 'offHand' },
+      { attackerId: 'monster:1', targetId: 'self', hit: true, amount: 6, absorbed: 5, crit: true },
+      { attackerId: 'monster:1', targetId: 'self', hit: false, avoided: 'parry' },
+    ] as const;
+    for (const payload of blows) rig.controller.dispatch({ tag: 'blow', payload });
     rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'peer', condition: 'fallen' } });
     rig.controller.dispatch(raisingFrame('peer', ['self'], 'holding', 0.25, 4.5));
     rig.controller.dispatch({
@@ -2045,19 +2046,32 @@ describe('winded and fallen', () => {
     rig.controller.dispatch(raisingFrame('peer', ['self'], 'broken'));
     rig.controller.dispatch(raisingFrame('peer', ['self'], 'done', 1));
     rig.controller.dispatch({ tag: 'mend', payload: { targetId: 'peer' } });
+    rig.controller.dispatch({ tag: 'mend', payload: { targetId: 'self', amount: 22, crit: true, overheal: 8 } });
+    rig.controller.dispatch({ tag: 'landed', payload: { targetId: 'self', kind: 'harm', amount: 28 } });
+    rig.controller.dispatch({ tag: 'poolOfLight', payload: { id: 'pool-1', x: 12, z: 10, radius: 2, seconds: 6 } });
     rig.controller.dispatch({ tag: 'notice', payload: { monsterId: 'monster:1' } });
+    rig.controller.dispatch({ tag: 'fight', payload: { on: true } });
+    rig.controller.dispatch({ tag: 'fight', payload: { on: false } });
 
     expect(rig.shown).toEqual([
-      ['showBlow', 'monster:1', 'peer', true, false],
-      ['showBlow', 'peer', 'monster:1', false, false],
-      ['showBlow', 'peer', 'monster:1', false, true],
+      ['showBlow', 'monster:1', 'peer', true, false, undefined, 0, blows[0]],
+      ['showBlow', 'peer', 'monster:1', false, false, undefined, 0, blows[1]],
+      ['showBlow', 'peer', 'monster:1', false, true, undefined, 0, blows[2]],
+      ['showBlow', 'peer', 'monster:1', true, false, 'offHand', 0, blows[3]],
+      ['showBlow', 'monster:1', 'self', true, false, undefined, 0, blows[4]],
+      ['showBlow', 'monster:1', 'self', false, false, undefined, 0, blows[5]],
       ['updateCondition', 'peer', 'fallen'],
       ['showRaising', 'peer', { progress: 0.25, seconds: 4.5 }],
       ['showRaising', 'peer', { progress: 0.25, seconds: 6, pausedSeconds: [1.5] }],
       ['showRaising', 'peer', undefined, 'broken'],
       ['showRaising', 'peer', undefined, 'done'],
-      ['showMend', 'peer'],
+      ['showMend', 'peer', { targetId: 'peer' }],
+      ['showMend', 'self', { targetId: 'self', amount: 22, crit: true, overheal: 8 }],
+      ['showLanded', { targetId: 'self', kind: 'harm', amount: 28 }],
+      ['showPoolOfLight', { id: 'pool-1', x: 12, z: 10, radius: 2, seconds: 6 }],
       ['showNotice', 'monster:1'],
+      ['showFight', true],
+      ['showFight', false],
     ]);
   });
 
@@ -2087,28 +2101,20 @@ describe('winded and fallen', () => {
 
 describe('chat lines from what changed', () => {
   const purse = (coins: number) => inventoryFrame(carrying({ coins }));
-  const strike = (rank: number, practice = 0) => ({ teachingId: 'strike', rank, practice });
 
   it('says nothing for the first frames after enterSpace, whatever they hold', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(purse(100));
-    rig.controller.dispatch({
-      tag: 'lucidity',
-      payload: {
-        role: 'fighter',
-        ranks: [strike(3)],
-        study: 'strike',
-      },
-    });
+    rig.controller.dispatch(progressionFrame('fighter', { strike: 3 }));
 
     expect(rig.controller.chatHistory).toEqual([]);
-    expect(rig.session.lucidity.role).toBe('fighter');
+    expect(rig.session.progression.role).toBe('fighter');
 
     // Nor after a door: the new space's first frames restate what the player already knew.
     rig.controller.dispatch(enterSpaceFrame('Hall'));
     rig.controller.dispatch(purse(100));
-    rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [strike(3)] } });
+    rig.controller.dispatch(progressionFrame('fighter', { strike: 3 }));
     expect(rig.controller.chatHistory).toEqual([]);
   });
 
@@ -2133,21 +2139,50 @@ describe('chat lines from what changed', () => {
     ]);
   });
 
+  it("tells of the experience each progression after a space's first gathered, across the levels it rose, and says a level reached in chat", () => {
+    const rig = makeRig();
+    const heard: [number, { from: number; to: number } | undefined][] = [];
+    rig.session.onExperienceGained = (gathered, rose) => heard.push([gathered, rose]);
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(progressionFrame(undefined, {}, 3, 100));
+    rig.controller.dispatch(progressionFrame(undefined, {}, 3, 160));
+    // Level 3 asks 2040 and level 4 asks 2275, so rising to 5 with 30 over is 1880 + 2275 + 30.
+    rig.controller.dispatch(progressionFrame(undefined, {}, 5, 30));
+    expect(heard).toEqual([
+      [60, undefined],
+      [4185, { from: 3, to: 5 }],
+    ]);
+    expect(rig.controller.chatHistory).toEqual([{ kind: 'levelReached', level: 5 }]);
+
+    // A door's first progression states where the player stands, and tells of nothing.
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(progressionFrame(undefined, {}, 6));
+    expect([heard.length, rig.controller.chatHistory.length]).toEqual([2, 1]);
+  });
+
+  it('says a nightmare driven off too weak to teach the player anything, of a kind this build knows', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch({ tag: 'noExperience', payload: { monsterKind: 'wolf' } });
+    rig.controller.dispatch({ tag: 'noExperience', payload: { monsterKind: 'sand-wyrm' } });
+    expect(rig.controller.chatHistory).toEqual([{ kind: 'noExperience', monsterKind: 'wolf' }]);
+  });
+
   it('reports a new role and a new rank', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
-    rig.controller.dispatch({ tag: 'lucidity', payload: { ranks: [] } });
+    rig.controller.dispatch(progressionFrame(undefined, {}, 2));
 
-    rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [strike(1)], study: 'strike' } });
+    rig.controller.dispatch(progressionFrame('fighter', { strike: 1 }, 2));
     expect(rig.controller.chatHistory).toEqual([
       { kind: 'becameRole', role: 'fighter' },
-      { kind: 'rankGained', teachingId: 'strike', rank: 1 },
+      { kind: 'rankGained', talentId: 'strike', rank: 1 },
     ]);
 
-    // Practice alone is no news; the rank it earns is.
-    rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [strike(1, 10)], study: 'strike' } });
-    rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [strike(2, 5)], study: 'strike' } });
-    expect(rig.controller.chatHistory.slice(2)).toEqual([{ kind: 'rankGained', teachingId: 'strike', rank: 2 }]);
+    // Experience alone is no news here; a rank spent is.
+    rig.controller.dispatch(progressionFrame('fighter', { strike: 1 }, 2, 10));
+    rig.controller.dispatch(progressionFrame('fighter', { strike: 2 }, 2, 10));
+    expect(rig.controller.chatHistory.slice(2)).toEqual([{ kind: 'rankGained', talentId: 'strike', rank: 2 }]);
   });
 
   /** A `quests` frame holding the quest, with that much done toward each of its objectives. */
@@ -2236,7 +2271,7 @@ describe('chat lines from what changed', () => {
     expect(news).toHaveLength(2);
   });
 
-  it("tells the HUD of a quest turned in once the frames answering it have arrived, with what it paid and the teaching studied, but not at a join's first frames", () => {
+  it("tells the HUD of a quest turned in once the frames answering it have arrived, with what it paid, but not at a join's first frames", () => {
     const rig = makeRig();
     const news: QuestNews[] = [];
     // Each quest held here is taken on after the baseline, which is news of its own.
@@ -2244,30 +2279,38 @@ describe('chat lines from what changed', () => {
       if (told.kind === 'turnedIn') news.push(told);
     };
     const turnedIn = (questId: string): SomnioMessage => ({ tag: 'quests', payload: { active: [], done: [questId], bounties: [] } });
-    const studying = (practice: number): SomnioMessage => ({ tag: 'lucidity', payload: { role: 'fighter', ranks: [strike(1, practice)], study: 'strike' } });
+    const gathered = (experience: number): SomnioMessage => progressionFrame('fighter', { strike: 1 }, 4, experience);
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(purse(100));
-    rig.controller.dispatch(studying(0));
+    rig.controller.dispatch(gathered(0));
     rig.controller.dispatch(holding('into-the-crypt', [1]));
 
-    // The `quests` frame, then the practice's `lucidity` frame, then the `inventory` frame carrying the coins and the item: one turn-in.
+    // The `quests` frame, then the experience's `progression` frame, then the `inventory` frame carrying the coins and the item: one turn-in.
     rig.controller.dispatch(turnedIn('into-the-crypt'));
-    rig.controller.dispatch(studying(60));
+    rig.controller.dispatch(gathered(60));
     expect(news).toEqual([]);
     const sabre = { kind: 'item', baseId: 'sabre', tier: 3, rarity: 'rare' } as const;
     rig.controller.dispatch(inventoryFrame(carrying({ coins: 350, bag: [item('sabre')] }), { rewarded: [sabre] }));
-    expect(news).toEqual([{ kind: 'turnedIn', held: { questId: 'into-the-crypt', progress: [1] }, study: 'strike', coins: 250, items: [sabre] }]);
+    expect(news).toEqual([
+      { kind: 'turnedIn', held: { questId: 'into-the-crypt', progress: [1] }, experience: turnInExperience('into-the-crypt', 4), coins: 250, items: [sabre] },
+    ]);
     // The chat says the coins and the item as before.
     expect(rig.controller.chatHistory).toEqual([
       { kind: 'coinsGained', coins: 250 },
       { kind: 'rewarded', contents: sabre },
     ]);
 
-    // A gate that pays nothing but its teaching sends no `inventory` frame, so its `quests` frame is the turn-in.
+    // A quest that pays nothing but experience sends no `inventory` frame, so its `quests` frame is the turn-in.
     rig.controller.dispatch(holding('follow-through-task', [3]));
     rig.controller.dispatch(turnedIn('follow-through-task'));
     expect(news.slice(1)).toEqual([
-      { kind: 'turnedIn', held: { questId: 'follow-through-task', progress: [3] }, study: 'strike', coins: undefined, items: [] },
+      {
+        kind: 'turnedIn',
+        held: { questId: 'follow-through-task', progress: [3] },
+        experience: turnInExperience('follow-through-task', 4),
+        coins: undefined,
+        items: [],
+      },
     ]);
 
     // A turn-in still waiting as the player changes space is never told, nor is the new space's first `quests` frame.
@@ -2286,7 +2329,7 @@ describe('chat lines from what changed', () => {
     const rig = makeRig();
     const marked = () => rig.questMarkers.at(-1);
     rig.controller.dispatch(enterSpaceFrame());
-    rig.controller.dispatch({ tag: 'lucidity', payload: { ranks: [] } });
+    rig.controller.dispatch(progressionFrame(undefined));
     rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: [], bounties: [] } });
     expect(marked()).toEqual(new Map());
     const npcs = [
@@ -2333,7 +2376,7 @@ describe('chat lines from what changed', () => {
     const rig = makeRig();
     const marked = () => rig.questMarkers.at(-1)?.get(crier);
     rig.controller.dispatch(enterSpaceFrame());
-    rig.controller.dispatch({ tag: 'lucidity', payload: { ranks: [] } });
+    rig.controller.dispatch(progressionFrame(undefined));
     rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: [], bounties: [bounty] } });
     expect(marked()).toBeUndefined();
     rig.controller.dispatch(entityFrame({ id: crier, kind: 'npc', name: 'Crier', service: 'bountyBoard' }));
@@ -2345,11 +2388,7 @@ describe('chat lines from what changed', () => {
 
 describe('interface sounds', () => {
   const SWORD = item('sword');
-  const strike = (rank: number, practice = 0) => ({ teachingId: 'strike', rank, practice });
-  const fighter = (...ranks: { teachingId: string; rank: number; practice: number }[]): SomnioMessage => ({
-    tag: 'lucidity',
-    payload: { role: 'fighter', ranks, study: 'strike' },
-  });
+  const fighter = (talents: Readonly<Record<string, number>>): SomnioMessage => progressionFrame('fighter', talents, 3);
   const holding = (...active: { questId: string; progress: number[] }[]): SomnioMessage => ({ tag: 'quests', payload: { active, done: [], bounties: [] } });
   const turnedIn = (questId: string): SomnioMessage => ({ tag: 'quests', payload: { active: [], done: [questId], bounties: [] } });
 
@@ -2360,7 +2399,7 @@ describe('interface sounds', () => {
     rig.session.onInterfaceSound = (cue) => cues.push(cue);
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(inventoryFrame(carrying({ coins: 100, bag: [SWORD] })));
-    rig.controller.dispatch(fighter(strike(1)));
+    rig.controller.dispatch(fighter({ strike: 1 }));
     rig.controller.dispatch(holding({ questId: 'restless-graves', progress: [1] }));
     return { rig, cues };
   }
@@ -2369,7 +2408,7 @@ describe('interface sounds', () => {
     const { rig, cues } = joined();
     rig.controller.dispatch(enterSpaceFrame('Hall'));
     rig.controller.dispatch(inventoryFrame(carrying({ coins: 160, worn: [SWORD] })));
-    rig.controller.dispatch(fighter(strike(2), { teachingId: 'follow-through', rank: 1, practice: 0 }));
+    rig.controller.dispatch(fighter({ strike: 2, guard: 1 }));
     rig.controller.dispatch(holding({ questId: 'restless-graves', progress: [4] }, { questId: 'cracked-skulls', progress: [0] }));
     expect(cues).toEqual([]);
   });
@@ -2402,13 +2441,8 @@ describe('interface sounds', () => {
       inventoryFrame(carrying({ coins: 160, bag: [SWORD] })),
       'ui-quest-complete',
     ],
-    [
-      "a `lucidity` frame with a quest's first rank",
-      [holding({ questId: 'follow-through-task', progress: [3] }), turnedIn('follow-through-task')],
-      fighter(strike(1), { teachingId: 'follow-through', rank: 1, practice: 0 }),
-      'ui-learn',
-    ],
-    ["a `lucidity` frame with a practiced rank in a teaching the join's baseline held", [fighter(strike(1, 90))], fighter(strike(2)), 'ui-rank-up'],
+    ["a `progression` frame with a talent's first rank", [], fighter({ strike: 1, guard: 1 }), 'ui-learn'],
+    ["a `progression` frame with a further rank in a talent the join's baseline held", [], fighter({ strike: 2 }), 'ui-rank-up'],
     ['a door refused', [], { tag: 'doorRefused', payload: { sector: 'Meadow', doorId: 'exit' } }, 'ui-error'],
   ])('plays one cue for %s', (_label, before, frame, cue) => {
     const { rig, cues } = joined();
@@ -2623,12 +2657,12 @@ describe('the service panel', () => {
     rig.sent.length = 0;
     rig.session.acceptQuest('fighter-trial');
     rig.session.turnInQuest('follow-through-task');
-    rig.session.study('guard');
+    rig.session.resetTalents();
     rig.session.abandonQuest('fighter-trial');
     expect(rig.sent).toEqual([
       { tag: 'acceptQuest', payload: { carrierId: MASTER, questId: 'fighter-trial' } },
       { tag: 'turnInQuest', payload: { carrierId: MASTER, questId: 'follow-through-task' } },
-      { tag: 'study', payload: { carrierId: MASTER, teachingId: 'guard' } },
+      { tag: 'resetTalents', payload: { carrierId: MASTER } },
       { tag: 'abandonQuest', payload: { questId: 'fighter-trial' } },
     ]);
   });
@@ -2659,8 +2693,153 @@ describe('the service panel', () => {
     rig.sent.length = 0;
     rig.session.acceptQuest('fighter-trial');
     rig.session.turnInQuest('fighter-trial');
-    rig.session.study('guard');
+    rig.session.resetTalents();
     expect(rig.sent).toEqual([]);
+  });
+
+  /** A level-12 Fighter's progression on the path, or none, holding the talents named at their ranks, with the bar's places. */
+  const fighterAt = (spec: Spec | undefined, talents: Record<string, number>, bar: (AbilityId | undefined)[], level = 12): SomnioMessage => ({
+    tag: 'progression',
+    payload: {
+      level,
+      experience: 0,
+      role: 'fighter',
+      ...(spec === undefined ? {} : { spec }),
+      talents: Object.entries(talents).map(([talentId, rank]) => ({ talentId, rank })),
+      bar: barMessage(bar),
+    },
+  });
+
+  it("asks the master for one of the role's paths from level 10, outside a fight, and only one a full bag leaves room to take", () => {
+    const { rig } = atMaster();
+    const chosen = (): SomnioMessage[] => rig.sent.filter((message) => message.tag === 'chooseSpec');
+    rig.controller.dispatch(fighterAt(undefined, { strike: 1 }, [], 9));
+    rig.session.chooseSpec('fighter-blades');
+    rig.controller.dispatch(fighterAt(undefined, { strike: 1 }, []));
+    rig.session.chooseSpec('healer-mender');
+    rig.controller.dispatch({ tag: 'fight', payload: { on: true } });
+    rig.session.chooseSpec('fighter-blades');
+    expect(chosen()).toEqual([]);
+    rig.controller.dispatch({ tag: 'fight', payload: { on: false } });
+    rig.session.chooseSpec('fighter-blades');
+    expect(chosen()).toEqual([{ tag: 'chooseSpec', payload: { carrierId: MASTER, spec: 'fighter-blades' } }]);
+
+    // A Twinblade's second sword goes to the bag on the Shieldbearer's path, so a full bag refuses it.
+    rig.controller.dispatch(fighterAt('fighter-blades', { strike: 1 }, []));
+    const full = Array.from({ length: 24 }, (_, place) => item('cap', `cap-${place}`));
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('sword', 'sword-1'), item('sword', 'sword-2')], bag: full, spec: 'fighter-blades' })));
+    rig.sent.length = 0;
+    rig.session.chooseSpec('fighter-tank');
+    rig.session.chooseSpec('fighter-blades');
+    expect(chosen()).toEqual([]);
+  });
+
+  it('says a path taken, with what went to the bag and an ability of it that found no empty place, and its talents as left on a return', () => {
+    const { rig } = atMaster();
+    const taken: PathTaken[] = [];
+    rig.session.onPathTaken = (news) => taken.push(news);
+    const five = { strike: 1, lunge: 1, brace: 1, rally: 1, cleave: 1, challenge: 1 };
+    const full: (AbilityId | undefined)[] = ['lunge', 'brace', 'rally', 'cleave', 'challenge'];
+    rig.controller.dispatch(fighterAt('fighter-blades', five, full));
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('sword', 'sword-1'), item('sword', 'sword-2')], spec: 'fighter-blades' })));
+    rig.session.chooseSpec('fighter-tank');
+    rig.controller.dispatch(fighterAt('fighter-tank', five, full));
+    expect(taken).toEqual([{ spec: 'fighter-tank', again: false, stowed: [item('sword', 'sword-2')], waiting: 'shield-wall' }]);
+    expect(rig.session.unplacedAbility).toBe('shield-wall');
+    expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'becamePath', spec: 'fighter-tank' });
+
+    rig.controller.dispatch(fighterAt('fighter-tank', five, ['shield-wall', 'brace', 'rally', 'cleave', 'challenge']));
+    expect(rig.session.unplacedAbility).toBeUndefined();
+
+    // Back on the path of two weapons, taken before.
+    rig.controller.dispatch(fighterAt('fighter-blades', five, full));
+    expect(taken.at(-1)).toEqual({ spec: 'fighter-blades', again: true, stowed: [], waiting: 'flurry' });
+  });
+
+  it('forgets on a teardown the paths had in use, the ability waiting in the book, and the path asked for, so the next character starts afresh', () => {
+    const { rig } = atMaster();
+    const taken: PathTaken[] = [];
+    rig.session.onPathTaken = (news) => taken.push(news);
+    const five = { strike: 1, lunge: 1, brace: 1, rally: 1, cleave: 1, challenge: 1 };
+    const full: (AbilityId | undefined)[] = ['lunge', 'brace', 'rally', 'cleave', 'challenge'];
+    rig.controller.dispatch(fighterAt('fighter-tank', five, full));
+    rig.controller.dispatch(fighterAt('fighter-blades', five, full));
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('sword', 'sword-1'), item('sword', 'sword-2')], spec: 'fighter-blades' })));
+    rig.session.chooseSpec('fighter-tank');
+    expect(rig.session.unplacedAbility).toBe('flurry');
+
+    rig.controller.onTeardown?.();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(fighterAt('fighter-blades', five, full));
+    expect(rig.session.unplacedAbility).toBeUndefined();
+    rig.controller.dispatch(fighterAt('fighter-tank', five, full));
+    expect(taken.at(-1)).toEqual({ spec: 'fighter-tank', again: false, stowed: [], waiting: 'shield-wall' });
+  });
+
+  it("says the points a reset gave back in the role's tree and the path's in use, and tells the points now left to spend", () => {
+    const { rig } = atMaster();
+    const resets: number[] = [];
+    rig.session.onTalentsReset = (points) => resets.push(points);
+    rig.controller.dispatch(fighterAt('fighter-tank', { strike: 3, guard: 2, riposte: 2, 'alternating-hands': 1 }, []));
+    rig.controller.dispatch(fighterAt('fighter-tank', { strike: 1, 'alternating-hands': 1 }, []));
+    // Four role points and two of the Shieldbearer's come back, and the Twinblade's point stays where it was.
+    expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'talentsReset', master: 'Pugnax', points: 6 });
+    expect(resets).toEqual([11]);
+  });
+
+  it("puts the bar's five places, but never in a fight or with an ability the build does not know", () => {
+    const { rig } = atMaster();
+    const set = (): SomnioMessage[] => rig.sent.filter((message) => message.tag === 'setBar');
+    rig.controller.dispatch(fighterAt(undefined, { strike: 1, lunge: 1, brace: 1 }, ['lunge', 'brace']));
+    rig.session.setBar([undefined, 'brace', undefined, 'lunge', undefined]);
+    rig.session.setBar(['cleave', undefined, undefined, undefined, undefined]);
+    rig.controller.dispatch({ tag: 'fight', payload: { on: true } });
+    rig.session.setBar(['brace', undefined, undefined, undefined, undefined]);
+    expect(set()).toEqual([{ tag: 'setBar', payload: { places: [{}, { abilityId: 'brace' }, {}, { abilityId: 'lunge' }, {}] } }]);
+  });
+
+  it('keeps a newly learned ability that found no empty place waiting in the book until it has one', () => {
+    const { rig } = atMaster();
+    const four = { strike: 1, lunge: 1, brace: 1, rally: 1, cleave: 1 };
+    rig.controller.dispatch(fighterAt('fighter-blades', four, ['flurry', 'lunge', 'brace', 'rally', 'cleave']));
+    rig.controller.dispatch(fighterAt('fighter-blades', { ...four, challenge: 1 }, ['flurry', 'lunge', 'brace', 'rally', 'cleave']));
+    expect(rig.session.unplacedAbility).toBe('challenge');
+    rig.controller.dispatch(fighterAt('fighter-blades', { ...four, challenge: 1 }, ['flurry', 'lunge', 'challenge', 'rally', 'cleave']));
+    expect(rig.session.unplacedAbility).toBeUndefined();
+  });
+
+  it('keeps the reminder through a placing the server refuses, and forgets it once a progression shows the ability on the bar', () => {
+    const { rig } = atMaster();
+    const four = { strike: 1, lunge: 1, brace: 1, rally: 1, cleave: 1 };
+    const full: (AbilityId | undefined)[] = ['flurry', 'lunge', 'brace', 'rally', 'cleave'];
+    rig.controller.dispatch(fighterAt('fighter-blades', four, full));
+    rig.controller.dispatch(fighterAt('fighter-blades', { ...four, challenge: 1 }, full));
+    rig.session.setBar(['challenge', 'lunge', 'brace', 'rally', 'cleave']);
+    expect(rig.sent.at(-1)?.tag).toBe('setBar');
+    expect(rig.session.unplacedAbility).toBe('challenge');
+
+    rig.controller.dispatch(fighterAt('fighter-blades', { ...four, challenge: 1 }, ['challenge', 'lunge', 'brace', 'rally', 'cleave']));
+    rig.controller.dispatch(fighterAt('fighter-blades', { ...four, challenge: 1 }, full));
+    expect(rig.session.unplacedAbility).toBeUndefined();
+  });
+
+  it("says the player's Shade fell as it falls, and nothing as it is sent away standing", () => {
+    const { rig } = atMaster();
+    const shade = 'summon:self';
+    rig.controller.dispatch(entityFrame({ id: shade, kind: 'summon', name: 'Shade', ownerId: 'self', x: 11, z: 10 }));
+    expect(rig.session.shade).toEqual({ health: 1, fallen: false });
+    rig.controller.dispatch({ tag: 'vitals', payload: { entityId: shade, health: 0.25 } });
+    expect(rig.session.shade).toEqual({ health: 0.25, fallen: false });
+    rig.controller.dispatch({ tag: 'leave', payload: { entityId: shade, leftGame: false } });
+    expect(rig.session.shade).toBeUndefined();
+    expect(rig.controller.chatHistory.filter((line) => line.kind === 'shadeFell')).toEqual([]);
+
+    rig.controller.dispatch(entityFrame({ id: shade, kind: 'summon', name: 'Shade', ownerId: 'self', x: 11, z: 10 }));
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: shade, condition: 'fallen' } });
+    expect(rig.session.shade).toEqual({ health: 0, fallen: true });
+    expect(rig.controller.chatHistory.filter((line) => line.kind === 'shadeFell')).toEqual([{ kind: 'shadeFell', seconds: 30 }]);
   });
 
   it('trades with no master', () => {
@@ -2755,9 +2934,10 @@ describe('the bounty board', () => {
     expect(rig.pressMarks).toEqual([['show', BOARD_AT], ['lift']]);
 
     expect(away(rig)).toBeLessThanOrEqual(SOMNIO_CONSTANTS.speakingDistance);
-    expect(rig.sent.slice(-2)).toEqual([
-      { tag: 'move', payload: expect.objectContaining(at(rig)) },
+    expect(rig.sent.slice(-3)).toEqual([
+      { tag: 'move', payload: expect.objectContaining({ ...at(rig), gait: 'run' }) },
       { tag: 'interact', payload: { carrierId: BOARD } },
+      stopReport(rig),
     ]);
     expect(rig.session.servicePanel).toEqual({ id: BOARD, name: undefined, position: BOARD_AT, service: 'bountyBoard' });
     expect(rig.session.target).toBeUndefined();
@@ -2791,7 +2971,7 @@ describe('the bounty board', () => {
     const rig = makeRig();
     const marked = () => rig.questMarkers.at(-1)?.get(BOARD);
     rig.controller.dispatch(enterSpaceFrame());
-    rig.controller.dispatch({ tag: 'lucidity', payload: { ranks: [] } });
+    rig.controller.dispatch(progressionFrame(undefined));
     rig.controller.dispatch(quests([]));
     expect(marked()).toBeUndefined();
     rig.controller.dispatch(
@@ -3164,7 +3344,7 @@ describe('the target', () => {
 
   it('is the dreamer whose name a press in the Players list lands on, whoever presses it, while they are in view', () => {
     const rig = selecting();
-    rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [] } });
+    rig.controller.dispatch(progressionFrame('fighter'));
     rig.selections.length = 0;
     rig.session.pressPlayerName('Bren');
     rig.session.pressPlayerName('Bren');
@@ -3464,7 +3644,7 @@ describe('the gaze lock', () => {
 describe('a left press on a body', () => {
   const GHOST = 'monster:1';
   const GUARD = 'npc:Meadow/guard';
-  const HEALER = { tag: 'lucidity' as const, payload: { role: 'healer' as const, ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } };
+  const HEALER = progressionFrame('healer', { touch: 1 });
   const at = (rig: Rig) => rig.controller.entities.get('self')!.position;
   const away = (rig: Rig, entityId: string): number => {
     const self = at(rig);
@@ -3539,13 +3719,22 @@ describe('a left press on a body', () => {
     rig.session.pressEntity(GHOST);
     const reach = reachDistance(rig.controller.entities.get(GHOST)!.radius);
     const time = tickUntil(rig, 0, 4000, () => away(rig, GHOST) < reach + 0.8);
+    const heads = (rig.session.predictor.walk as Extract<Walk, { kind: 'path' }>).waypoints.at(-1)!;
     rig.now = time;
     rig.controller.dispatch({ tag: 'moves', payload: { moves: [{ id: GHOST, x: 15.6, z: 10, facing: 270, gait: 'jog' }] } });
-    tickUntil(rig, time, 6000, () => rig.session.predictor.walk === undefined);
+    // How far off the nightmare stood before the tick the walk stopped on.
+    let before = Number.POSITIVE_INFINITY;
+    tickUntil(rig, time, 6000, () => {
+      if (rig.session.predictor.walk === undefined) return true;
+      before = away(rig, GHOST);
+      return false;
+    });
 
     expect(rig.controller.entities.get(GHOST)!.position).toEqual({ x: 15.6, z: 10 });
     expect(away(rig, GHOST)).toBeLessThanOrEqual(reach);
-    expect(away(rig, GHOST)).toBeGreaterThan(reach - 0.15);
+    // It stops on the first tick it stands in reach, short of where the walk heads.
+    expect(before).toBeGreaterThan(reach);
+    expect(at(rig).x).toBeLessThan(heads.x);
   });
 
   it('stops the walk toward a body when a right press makes another body the target', () => {
@@ -4394,7 +4583,7 @@ describe('Tab and Q', () => {
 });
 
 describe('the own frame', () => {
-  const HEALER = { tag: 'lucidity' as const, payload: { role: 'healer' as const, ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } };
+  const HEALER = progressionFrame('healer', { touch: 1 });
 
   function standing(): Rig {
     const rig = makeRig();
@@ -4440,7 +4629,7 @@ describe('the own frame', () => {
 });
 
 describe('slot 1 at a dreamer', () => {
-  const HEALER = { tag: 'lucidity' as const, payload: { role: 'healer' as const, ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } };
+  const HEALER = progressionFrame('healer', { touch: 1 });
   const engages = (rig: Rig) => rig.sent.flatMap((message) => (message.tag === 'engage' ? [message.payload] : []));
 
   function healer(): Rig {
@@ -4498,7 +4687,7 @@ describe('slot 1 at a dreamer', () => {
 
   it.each<[string, (rig: Rig) => void]>([
     ['for a Healer with the Moonstone put away', (rig) => rig.controller.dispatch(MOONSTONE_PUT_AWAY)],
-    ['for a Fighter', (rig) => rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [] } })],
+    ['for a Fighter', (rig) => rig.controller.dispatch(progressionFrame('fighter'))],
   ])('cannot be switched on %s', (_label, arrange) => {
     const rig = healer();
     arrange(rig);
@@ -4530,6 +4719,22 @@ describe('slot 1 at a dreamer', () => {
     rig.session.runTick(100);
     expect([rig.session.engaged, rig.session.engageAction()]).toEqual([true, 'attack']);
     expect(engages(rig)).toEqual([{ on: true }, { on: true }, { on: true }]);
+  });
+
+  it('walks a Healer pressing a fallen dreamer into touch, and one of Swift Return only within the 5 m they raise from', () => {
+    const fallenAway = (rank: number): Rig => {
+      const rig = healer();
+      const talents = [{ talentId: 'touch', rank: 2 }, { talentId: 'drawing-back', rank: 1 }, ...(rank === 0 ? [] : [{ talentId: 'swift-return', rank }])];
+      const bar = barMessage(['shared-light', undefined, undefined, undefined, undefined]);
+      rig.controller.dispatch({ tag: 'progression', payload: { level: 12, experience: 0, role: 'healer', spec: 'healer-mender', talents, bar } });
+      rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 14.5, z: 10, condition: 'fallen' }));
+      rig.session.pressEntity('bren');
+      return rig;
+    };
+
+    const near = fallenAway(1);
+    expect([near.session.target, near.session.engaged, near.session.predictor.walk]).toEqual(['bren', true, undefined]);
+    expect(fallenAway(0).session.predictor.walk).toMatchObject({ kind: 'path' });
   });
 
   it('stays on when the dreamer it mends falls, since Mend raises them', () => {
@@ -4652,16 +4857,40 @@ describe('abilities', () => {
     return rig;
   }
 
-  it('fills the belt with the abilities the ranks teach, in teaching order', () => {
+  it('shows each ability on its place of the bar, a gap as an empty slot, and uses none the bar does not hold', () => {
     const rig = fighter();
-    expect(rig.session.abilities).toEqual(['brace', 'lunge']);
-    expect(rig.session.abilitySlots()).toEqual([
-      { abilityId: 'brace', cooldownSeconds: 15, channelSeconds: undefined, refusal: undefined, cooldown: undefined },
-      { abilityId: 'lunge', cooldownSeconds: 8, channelSeconds: undefined, refusal: 'recipient', cooldown: undefined },
+    const { payload } = FIGHTER_KIT as Extract<SomnioMessage, { tag: 'progression' }>;
+    rig.controller.dispatch({ tag: 'progression', payload: { ...payload, bar: [{}, {}, { abilityId: 'brace' }, {}, {}] } });
+    expect(rig.session.abilitySlots().map((slot) => slot?.abilityId)).toEqual([undefined, undefined, 'brace', undefined, undefined]);
+    rig.session.select(GHOST);
+    rig.session.useAbility('lunge');
+    expect(uses(rig)).toEqual([]);
+    rig.session.useAbility('brace');
+    expect(uses(rig)).toEqual(['brace']);
+  });
+
+  it('fills the belt with the abilities on the bar, in its places', () => {
+    const rig = fighter();
+    expect(rig.session.bar).toEqual(['brace', 'lunge', undefined, undefined, undefined]);
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)).toEqual([
+      { abilityId: 'brace', used: ABILITIES.brace, rank: 1, cost: 15, cooldownSeconds: 15, channelSeconds: undefined, refusal: undefined, cooldown: undefined },
+      {
+        abilityId: 'lunge',
+        used: ABILITIES.lunge,
+        rank: 2,
+        cost: 12,
+        cooldownSeconds: 8,
+        channelSeconds: undefined,
+        refusal: 'recipient',
+        cooldown: undefined,
+      },
     ]);
     rig.session.select(GHOST);
-    expect(rig.session.abilitySlots()[1]).toEqual({
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[1]).toEqual({
       abilityId: 'lunge',
+      used: ABILITIES.lunge,
+      rank: 2,
+      cost: 12,
       cooldownSeconds: 8,
       channelSeconds: undefined,
       refusal: undefined,
@@ -4670,8 +4899,8 @@ describe('abilities', () => {
   });
 
   it.each<[string, (rig: Rig) => void]>([
-    ['the ability is not learned', (rig) => rig.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks: [] } })],
-    ['the Balance is short of its cost', (rig) => rig.controller.dispatch({ tag: 'energy', payload: { ...FULL, balanceCurrent: 11 } })],
+    ['the ability is not learned', (rig) => rig.controller.dispatch(progressionFrame('fighter'))],
+    ['the Spirit is short of its cost', (rig) => rig.controller.dispatch({ tag: 'energy', payload: { ...FULL, spiritCurrent: 11 } })],
     ['the player lies fallen', (rig) => rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } })],
     ['the target stands out of reach', (rig) => rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 10, z: 2 }))],
     [
@@ -4691,7 +4920,12 @@ describe('abilities', () => {
   it('neither offers nor asks for Lunge across a wall between the player and where the leap lands, and leaves every other ability be', () => {
     const rig = fighter([{ id: 'wall', x: 9, z: 8.4, width: 2, depth: 0.2 }]);
     rig.session.select(GHOST);
-    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, 'wall']);
+    expect(
+      rig.session
+        .abilitySlots()
+        .filter((slot) => slot !== undefined)
+        .map(({ refusal }) => refusal),
+    ).toEqual([undefined, 'wall']);
     rig.session.useAbility('lunge');
     expect(uses(rig)).toEqual([]);
     expect(rig.session.predictor.walk).toBeUndefined();
@@ -4713,7 +4947,12 @@ describe('abilities', () => {
     rig.controller.dispatch({ tag: 'posture', payload: { entityId: 'self', posture: { pose: 'seated', seat: chair.ref }, entry, placementRevision: 1 } });
     expect(rig.controller.entities.get('self')!.position).toEqual(chair.point);
     rig.session.select(GHOST);
-    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, undefined]);
+    expect(
+      rig.session
+        .abilitySlots()
+        .filter((slot) => slot !== undefined)
+        .map(({ refusal }) => refusal),
+    ).toEqual([undefined, undefined]);
   });
 
   it('keeps the walk under way going through an instant use, which holds nothing still', () => {
@@ -4731,16 +4970,129 @@ describe('abilities', () => {
     expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 10, z: 14 } });
   });
 
+  it("offers a Moonblade of Heavy Moon a free Moonstrike after three of their swings in a row land, as the server counts them from the player's own blows", () => {
+    const rig = fighter();
+    const bar = barMessage(['moonstrike', undefined, undefined, undefined, undefined]);
+    const talents = [{ talentId: 'heavy-moon', rank: 1 }];
+    rig.controller.dispatch({ tag: 'progression', payload: { level: 12, experience: 0, role: 'healer', spec: 'healer-warden', talents, bar } });
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('sword'), item('moonstone')] })));
+    rig.controller.dispatch({ tag: 'energy', payload: { ...FULL, spiritCurrent: 0 } });
+    rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 10, z: 9.3 }));
+    rig.session.select(GHOST);
+    const refusal = () => rig.session.abilitySlots()[0]!.refusal;
+    const blow = (hit: boolean) => rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'self', targetId: GHOST, hit } });
+    rig.now = 1000;
+
+    blow(true);
+    blow(false);
+    blow(true);
+    blow(true);
+    expect(refusal()).toBe('cost');
+    blow(true);
+    expect(refusal()).toBeUndefined();
+
+    // The free Moonstrike's own blow is no swing, and it starts the count over.
+    rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'moonstrike', targetId: GHOST } });
+    blow(true);
+    expect(refusal()).toBe('cost');
+    rig.now = 2000;
+    blow(true);
+    blow(true);
+    expect(refusal()).toBe('cost');
+    blow(true);
+    expect(refusal()).toBeUndefined();
+  });
+
+  it("tells the scene how many dreamers a Moonblade's own swing that lands mends by Moonlit Edge, and none for a miss, a Moonstrike's blow, or another dreamer's swing", () => {
+    const rig = fighter();
+    const bar = barMessage(['moonstrike', undefined, undefined, undefined, undefined]);
+    const talents = [{ talentId: 'wide-moonlight', rank: 1 }];
+    rig.controller.dispatch({ tag: 'progression', payload: { level: 12, experience: 0, role: 'healer', spec: 'healer-warden', talents, bar } });
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('sword'), item('moonstone')] })));
+    rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 10, z: 9.3 }));
+    rig.now = 1000;
+    rig.shown.length = 0;
+
+    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'self', targetId: GHOST, hit: true } });
+    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'self', targetId: GHOST, hit: false } });
+    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'far', targetId: GHOST, hit: true } });
+    rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'moonstrike', targetId: GHOST } });
+    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'self', targetId: GHOST, hit: true } });
+
+    expect(rig.shown.filter(([name]) => name === 'showBlow').map((call) => call.at(-2))).toEqual([2, 0, 0, 0]);
+  });
+
+  it('flashes Balance given back for a swing of the player that lands, but not for one their talents or effects freed of Balance', () => {
+    const rig = fighter();
+    let flashes = 0;
+    rig.session.onBalanceGivenBack = () => (flashes += 1);
+    const on = (spec: Spec, talents: Record<string, number>) =>
+      rig.controller.dispatch({
+        tag: 'progression',
+        payload: {
+          level: 12,
+          experience: 0,
+          role: 'fighter',
+          spec,
+          talents: Object.entries(talents).map(([talentId, rank]) => ({ talentId, rank })),
+          bar: barMessage([]),
+        },
+      });
+    const swing = (hit: boolean, hand?: 'offHand') =>
+      rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'self', targetId: GHOST, hit, ...(hand === undefined ? {} : { hand }) } });
+    const counted = (act: () => void): number => {
+      const before = flashes;
+      act();
+      return flashes - before;
+    };
+    rig.now = 1000;
+
+    // True Aim's second rank frees the swing after a miss.
+    on('fighter-blades', { strike: 1, 'true-aim': 2 });
+    expect(counted(() => swing(true))).toBe(1);
+    swing(false);
+    expect([counted(() => swing(true)), counted(() => swing(true))]).toEqual([0, 1]);
+
+    // Alternating Hands' second rank frees the off hand's after a swing of the main hand that landed.
+    on('fighter-blades', { strike: 1, 'alternating-hands': 2 });
+    swing(true);
+    expect(counted(() => swing(true, 'offHand'))).toBe(0);
+    swing(false);
+    expect(counted(() => swing(true, 'offHand'))).toBe(1);
+
+    // Riposte's second rank frees the next swing of the main hand after a nightmare's miss.
+    on('fighter-tank', { strike: 1, riposte: 2 });
+    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: GHOST, targetId: 'self', hit: false } });
+    expect([counted(() => swing(true)), counted(() => swing(true))]).toEqual([0, 1]);
+
+    // Borrowed Time frees every swing in a Flurry.
+    on('fighter-blades', { strike: 1, 'borrowed-time': 1 });
+    rig.controller.dispatch({ tag: 'effects', payload: { entityId: 'self', effects: [{ effectId: 'flurrying', seconds: 6 }] } });
+    expect(counted(() => swing(true))).toBe(0);
+  });
+
   it('keeps the cooldowns the server sends on its own clock, each begun as long before its end as it runs at the rank held, and asks again once they end', () => {
     const rig = fighter();
     rig.session.select(GHOST);
     rig.now = 1000;
     // Lunge runs 8 s at rank 2, so 6 s left of it began 2 s ago.
     rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0.5, cooldowns: [{ abilityId: 'lunge', seconds: 6 }] } });
-    expect(rig.session.abilitySlots()).toEqual([
-      { abilityId: 'brace', cooldownSeconds: 15, channelSeconds: undefined, refusal: undefined, cooldown: { startedAtMs: 750, endsAtMs: 1500, global: true } },
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)).toEqual([
+      {
+        abilityId: 'brace',
+        used: ABILITIES.brace,
+        rank: 1,
+        cost: 15,
+        cooldownSeconds: 15,
+        channelSeconds: undefined,
+        refusal: undefined,
+        cooldown: { startedAtMs: 750, endsAtMs: 1500, global: true },
+      },
       {
         abilityId: 'lunge',
+        used: ABILITIES.lunge,
+        rank: 2,
+        cost: 12,
         cooldownSeconds: 8,
         channelSeconds: undefined,
         refusal: undefined,
@@ -4753,9 +5105,18 @@ describe('abilities', () => {
     rig.session.useAbility('lunge');
     expect(uses(rig)).toEqual(['brace']);
     rig.now = 7000;
-    expect(rig.session.abilitySlots()[1]!.cooldown).toBeUndefined();
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[1]!.cooldown).toBeUndefined();
     rig.session.useAbility('lunge');
     expect(uses(rig)).toEqual(['brace', 'lunge']);
+  });
+
+  it("reads the set worn as the server does, leaving out pieces above the player's level", () => {
+    const rig = fighter();
+    const lunge = () => rig.session.abilitySlots().find((slot) => slot?.abilityId === 'lunge')!.cooldownSeconds;
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: setOf(6, 'fighter').map((piece) => ({ ...piece, requiredLevel: 2 })) })));
+    expect(lunge()).toBe(8);
+    rig.controller.dispatch(progressionFrame('fighter', { strike: 2, guard: 1, brace: 1, lunge: 2 }, 2));
+    expect(lunge()).toBeCloseTo(16 / 3);
   });
 
   it('times a cooldown by the set worn as it starts, and keeps its start through a later frame once a piece of the set is taken off', () => {
@@ -4764,14 +5125,18 @@ describe('abilities', () => {
     rig.controller.dispatch(inventoryFrame(carrying({ worn: setOf(6, 'fighter') })));
     // Lunge runs 8 s at rank 2, a third shorter with the Fighters' six pieces.
     const lunge = 16 / 3;
-    expect(rig.session.abilitySlots()[1]!.cooldownSeconds).toBeCloseTo(lunge);
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[1]!.cooldownSeconds).toBeCloseTo(lunge);
     rig.now = 1000;
     rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0.75, cooldowns: [{ abilityId: 'lunge', seconds: lunge }] } });
-    expect(rig.session.abilitySlots()[1]!.cooldown).toEqual({ startedAtMs: 1000, endsAtMs: 1000 + lunge * 1000, global: false });
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[1]!.cooldown).toEqual({
+      startedAtMs: 1000,
+      endsAtMs: 1000 + lunge * 1000,
+      global: false,
+    });
 
     rig.now = 2000;
     rig.controller.dispatch(inventoryFrame(carrying({ worn: setOf(5, 'fighter') })));
-    expect(rig.session.abilitySlots()[1]!.cooldownSeconds).toBe(8);
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[1]!.cooldownSeconds).toBe(8);
     rig.now = 3000;
     rig.controller.dispatch({
       tag: 'cooldowns',
@@ -4783,7 +5148,10 @@ describe('abilities', () => {
         ],
       },
     });
-    const [brace, lunging] = rig.session.abilitySlots().map(({ cooldown }) => cooldown);
+    const [brace, lunging] = rig.session
+      .abilitySlots()
+      .filter((slot) => slot !== undefined)
+      .map(({ cooldown }) => cooldown);
     expect(brace).toEqual({ startedAtMs: 3000, endsAtMs: 18000, global: false });
     expect(lunging?.startedAtMs).toBe(1000);
     expect(lunging?.endsAtMs).toBeCloseTo(1000 + lunge * 1000);
@@ -4819,7 +5187,7 @@ describe('abilities', () => {
     rig.session.useAbility('lunge');
     rig.session.useAbility('brace');
     expect(uses(rig)).toEqual(['lunge']);
-    expect(rig.session.abilitySlots()[0]!.cooldown).toEqual({ startedAtMs: 1000, endsAtMs: 1750, global: true });
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[0]!.cooldown).toEqual({ startedAtMs: 1000, endsAtMs: 1750, global: true });
 
     rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [{ abilityId: 'lunge', seconds: 7.9 }] } });
     rig.session.useAbility('brace');
@@ -4858,9 +5226,14 @@ describe('abilities', () => {
     rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0.5, cooldowns: [{ abilityId: 'brace', seconds: 9 }] } });
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(entityFrame());
-    expect(rig.session.abilitySlots().map(({ cooldown }) => cooldown)).toEqual([undefined, undefined]);
+    expect(
+      rig.session
+        .abilitySlots()
+        .filter((slot) => slot !== undefined)
+        .map(({ cooldown }) => cooldown),
+    ).toEqual([undefined, undefined]);
     rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [{ abilityId: 'brace', seconds: 4 }] } });
-    expect(rig.session.abilitySlots()[0]!.cooldown).toEqual({ startedAtMs: -11000, endsAtMs: 4000, global: false });
+    expect(rig.session.abilitySlots().filter((slot) => slot !== undefined)[0]!.cooldown).toEqual({ startedAtMs: -11000, endsAtMs: 4000, global: false });
   });
 
   it('plays an ability on whoever used it, saying when its nightmare evaded it, and ignores one this client does not know', () => {
@@ -4902,6 +5275,8 @@ describe('a channel', () => {
   /** The positions of the moves sent from the `from`th message on. */
   const movesFrom = (rig: Rig, from: number) =>
     rig.sent.slice(from).flatMap((message) => (message.tag === 'move' ? [{ x: message.payload.x, z: message.payload.z }] : []));
+  /** The moves sent from the `from`th message on. Held still by a channel, the player sends only the report of the tick they stop on, which moves nothing and so breaks nothing. */
+  const reportsFrom = (rig: Rig, from: number): SomnioMessage[] => rig.sent.slice(from).filter(({ tag }) => tag === 'move');
   /** The server's answer to a Deep Mend it takes: the channel's start, then the cooldowns. */
   const channelStarts = (rig: Rig): void => {
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'start', seconds: 1.5 } });
@@ -4933,7 +5308,7 @@ describe('a channel', () => {
       ticks(rig, 350, 1800);
 
       expect(at(rig)).toEqual(still);
-      expect(movesFrom(rig, sent)).toEqual([]);
+      expect(reportsFrom(rig, sent)).toEqual([stopReport(rig)]);
       expect(rig.session.predictor.walk).toEqual({ kind: 'steer', toward: { x: 12, z: 14 } });
 
       channelEnds(rig, phase);
@@ -4955,12 +5330,33 @@ describe('a channel', () => {
     rig.session.release({ x: 11, z: 13 });
     ticks(rig, 325, 1800);
     expect(at(rig)).toEqual(still);
-    expect(movesFrom(rig, sent)).toEqual([]);
+    expect(reportsFrom(rig, sent)).toEqual([stopReport(rig)]);
     expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 11, z: 13 } });
 
     channelEnds(rig, 'done');
     ticks(rig, 1825, 5000);
     expect(near(at(rig), { x: 11, z: 13 })).toBe(true);
+  });
+
+  it('walks a Moonmender of Unhurried on through their Deep Mend, since no move breaks it', () => {
+    const rig = healer();
+    const talents = [
+      { talentId: 'touch', rank: 2 },
+      { talentId: 'deep-mend', rank: 1 },
+      { talentId: 'renewal', rank: 1 },
+      { talentId: 'unhurried', rank: 1 },
+    ];
+    const bar = barMessage(['deep-mend', 'renewal', undefined, undefined, undefined]);
+    rig.controller.dispatch({ tag: 'progression', payload: { level: 12, experience: 0, role: 'healer', spec: 'healer-mender', talents, bar } });
+    tapGround(rig, { x: 10, z: 14 });
+    ticks(rig, 0, 300);
+    rig.session.useAbility('deep-mend');
+    expect(uses(rig)).toEqual(['deep-mend']);
+    channelStarts(rig);
+    const walking = at(rig);
+
+    ticks(rig, 325, 1000);
+    expect(at(rig).z).toBeGreaterThan(walking.z);
   });
 
   it('walks on along a tapped path once the channel breaks', () => {
@@ -4974,7 +5370,7 @@ describe('a channel', () => {
     const sent = rig.sent.length;
 
     ticks(rig, 325, 1800);
-    expect(movesFrom(rig, sent)).toEqual([]);
+    expect(reportsFrom(rig, sent)).toEqual([stopReport(rig)]);
     channelEnds(rig, 'broken');
     ticks(rig, 1825, 5000);
     expect(at(rig)).not.toEqual(still);
@@ -5060,9 +5456,11 @@ describe('a channel', () => {
     const sent = rig.sent.length;
 
     ticks(rig, 325, 1275);
-    expect(movesFrom(rig, sent)).toEqual([]);
+    expect(reportsFrom(rig, sent)).toEqual([stopReport(rig)]);
+    const waited = rig.sent.length;
+    const still = at(rig);
     ticks(rig, 1300, 1400);
-    expect(movesFrom(rig, sent).length).toBeGreaterThan(0);
+    expect(movesFrom(rig, waited).at(-1)!.z).toBeGreaterThan(still.z);
   });
 
   it("keeps each user's channel from its start, or from its seconds left, until it lands or breaks", () => {
@@ -5103,7 +5501,12 @@ describe('a channel', () => {
   it('asks for no ability while a channel of the player runs, and grays every slot out', () => {
     const rig = healer();
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'start', seconds: 1.5 } });
-    expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual(['channeling', 'channeling']);
+    expect(
+      rig.session
+        .abilitySlots()
+        .filter((slot) => slot !== undefined)
+        .map(({ refusal }) => refusal),
+    ).toEqual(['channeling', 'channeling']);
     rig.session.useAbility('renewal');
     expect(uses(rig)).toEqual([]);
     rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'done' } });
@@ -5167,6 +5570,73 @@ describe("a boss fight's moments", () => {
       ['showBudOutcome', 'telegraph-1', 'burst'],
       ['showBossMoment', 'monster:1', 'fullBloom'],
     ]);
+  });
+});
+
+describe("what the HUD reads of a fight: Health Low, threat, and a boss's cast", () => {
+  it('says Health Low once as the Health falls through a fifth, again only after it rose past it, and never on a join or a fall', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(entityFrame());
+    const health = (healthCurrent: number) =>
+      rig.controller.dispatch({ tag: 'energy', payload: { ...FULL, healthCurrent: Math.round(FULL.healthMax * healthCurrent) } });
+    health(0.1);
+    health(0.5);
+    health(0.21);
+    health(0.2);
+    health(0.15);
+    health(0.3);
+    health(0.1);
+    health(0.5);
+    health(0);
+    expect(rig.shown.filter(([name]) => name === 'showHealthLow')).toHaveLength(2);
+  });
+
+  it('keeps the threat of the nightmare targeted, and none for another, one driven off, or after a new space', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ghost', x: 10, z: 9.3 }));
+    rig.controller.dispatch(entityFrame({ id: 'peer', kind: 'player', x: 11, z: 10 }));
+    rig.session.select('monster:1');
+    const threat = { monsterId: 'monster:1', status: 1, share: 92, targetId: 'peer' };
+    rig.controller.dispatch({ tag: 'threat', payload: threat });
+    expect(rig.session.targetThreat).toEqual(threat);
+    rig.session.select('peer');
+    expect(rig.session.targetThreat).toBeUndefined();
+    rig.session.select('monster:1');
+    expect(rig.session.targetThreat).toEqual(threat);
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'monster:1', condition: 'fallen' } });
+    expect(rig.session.targetThreat).toBeUndefined();
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'monster:1', condition: 'hale' } });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ghost', x: 10, z: 9.3 }));
+    rig.session.select('monster:1');
+    expect(rig.session.targetThreat).toBeUndefined();
+  });
+
+  it("casts a boss's move under way, the one that strikes first, until it strikes", () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ver', x: 14, z: 10 }));
+    rig.now = 1000;
+    rig.controller.dispatch({
+      tag: 'telegraph',
+      payload: { id: 'bud-1', casterId: 'monster:1', kind: 'bud', x: 18, z: 10, heading: 90, seconds: 11, totalSeconds: 11 },
+    });
+    rig.controller.dispatch({
+      tag: 'telegraph',
+      payload: { id: 'choke-1', casterId: 'monster:1', kind: 'choke', x: 14, z: 10, heading: 90, seconds: 3, totalSeconds: 4 },
+    });
+    expect(rig.session.castOf('monster:1')).toMatchObject({ id: 'choke-1', endsAtMs: 4000, totalSeconds: 4 });
+    expect(rig.session.castOf('self')).toBeUndefined();
+    rig.now = 4000;
+    expect(rig.session.castOf('monster:1')).toMatchObject({ id: 'bud-1' });
+    rig.now = 12_000;
+    expect(rig.session.castOf('monster:1')).toBeUndefined();
   });
 });
 
@@ -5424,10 +5894,11 @@ describe('emotes, sheathing, and seats', () => {
       expect(rig.session.predictor.walk).toBeUndefined();
     });
 
+    // A steer has run the player, so the tick they stop on reports the standing gait after the emote.
     it.each([
-      ['steers', 300],
-      ['is not yet steering', 100],
-    ])('lets go of a held press that %s before X sits the player down, so letting go walks nowhere', (_, heldMs) => {
+      ['steers', 300, true],
+      ['is not yet steering', 100, false],
+    ])('lets go of a held press that %s before X sits the player down, so letting go walks nowhere', (_, heldMs, ran) => {
       const { rig } = meadowOfSeats();
       rig.session.pressGround({ x: 10, z: 4 }, 0);
       ticks(rig, 0, heldMs);
@@ -5437,7 +5908,8 @@ describe('emotes, sheathing, and seats', () => {
       rig.session.release({ x: 10, z: 4 });
       ticks(rig, heldMs + 50, 1000);
 
-      expect(rig.sent.at(-1)).toEqual({ tag: 'emote', payload: { emoteId: 'sit' } });
+      const sitting = { tag: 'emote', payload: { emoteId: 'sit' } };
+      expect(rig.sent.slice(ran ? -2 : -1)).toEqual(ran ? [sitting, stopReport(rig)] : [sitting]);
       expect(rig.session.predictor.walk).toBeUndefined();
     });
 
@@ -6011,7 +6483,7 @@ describe('emotes, sheathing, and seats', () => {
       expect(far.rig.pressMarks.at(-1)).toEqual(['show', far.chair.point]);
       ticks(far.rig, 0, 3000);
       expect(distance(at(far.rig), west!.point)).toBeLessThanOrEqual(SEAT_TOLERANCE);
-      expect(far.rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: far.chair.ref } });
+      expect(far.rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: far.chair.ref } }, stopReport(far.rig)]);
       expect(far.rig.sent.filter(({ tag }) => tag === 'takeSeat')).toHaveLength(1);
     });
 
@@ -6035,7 +6507,7 @@ describe('emotes, sheathing, and seats', () => {
       rig.session.pressSeat(chair.ref);
       ticks(rig, 0, 3000);
       expect(distance(at(rig), chair.entries[0]!.point)).toBeLessThanOrEqual(SEAT_TOLERANCE);
-      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: chair.ref } });
+      expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: chair.ref } }, stopReport(rig)]);
     });
 
     it("comes to a bench's place from the far end while the place between is free, and round its own half once it is held", () => {
@@ -6045,7 +6517,7 @@ describe('emotes, sheathing, and seats', () => {
       free.rig.session.pressSeat(east!.ref);
       ticks(free.rig, 0, 3000);
       expect(distance(at(free.rig), east!.entries.at(-1)!.point)).toBeLessThanOrEqual(SEAT_TOLERANCE);
-      expect(free.rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+      expect(free.rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: east!.ref } }, stopReport(free.rig)]);
 
       const held = meadowOfSeats();
       held.rig.controller.dispatch(entityFrame({ x: 8, z: 14 }));
@@ -6054,7 +6526,7 @@ describe('emotes, sheathing, and seats', () => {
       ticks(held.rig, 0, 4000);
       const reached = east!.entries.filter((entry) => distance(at(held.rig), entry.point) <= SEAT_TOLERANCE);
       expect(reached.map(({ passes }) => passes)).toEqual([[]]);
-      expect(held.rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+      expect(held.rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: east!.ref } }, stopReport(held.rig)]);
     });
 
     it('walks round a body standing on the nearest entry to the next', () => {
@@ -6064,7 +6536,7 @@ describe('emotes, sheathing, and seats', () => {
       rig.session.pressSeat(chair.ref);
       ticks(rig, 0, 5000);
       expect(chair.entries.some(({ point }) => point !== west && distance(at(rig), point) <= SEAT_TOLERANCE)).toBe(true);
-      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: chair.ref } });
+      expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: chair.ref } }, stopReport(rig)]);
     });
 
     it('comes to a chair tucked to a table from behind it into the strip between it and the next, never over its back', () => {
@@ -6074,7 +6546,7 @@ describe('emotes, sheathing, and seats', () => {
       rig.session.pressSeat(seat.ref);
       ticks(rig, 0, 3000);
       expect(seatTaken(rig)).toEqual([]);
-      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: seat.ref } });
+      expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: seat.ref } }, stopReport(rig)]);
       const side = seat.entries.find(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)!;
       expect(side.point.x).toBeLessThan(seat.point.x - 0.3);
     });
@@ -6088,7 +6560,7 @@ describe('emotes, sheathing, and seats', () => {
         rig.session.pressSeat(seat.ref);
         ticks(rig, 0, 1000);
         expect(seatTaken(rig)).toEqual([]);
-        expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: seat.ref } });
+        expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: seat.ref } }, stopReport(rig)]);
         const side = seat.entries.find(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)!;
         expect(distance(side.point, from)).toBeLessThan(0.1);
       },
@@ -6102,7 +6574,7 @@ describe('emotes, sheathing, and seats', () => {
       ticks(rig, 0, 8000);
       expect(seatTaken(rig)).toEqual([]);
       expect(seat.entries.some(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)).toBe(true);
-      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: seat.ref } });
+      expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: seat.ref } }, stopReport(rig)]);
     });
 
     it('stands the player on the place as the server seats them, facing its way, and back on the side they came from as it stands them up', () => {
@@ -6433,7 +6905,7 @@ describe('emotes, sheathing, and seats', () => {
       expect(cues).toEqual([]);
       const reached = east!.entries.filter((entry) => distance(at(rig), entry.point) <= SEAT_TOLERANCE);
       expect(reached.map(({ passes }) => passes)).toEqual([[]]);
-      expect(rig.sent.at(-1)).toEqual({ tag: 'takeSeat', payload: { seat: east!.ref } });
+      expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: east!.ref } }, stopReport(rig)]);
     });
 
     it('walks on round to another entry of a place as another body sits on the place between while its `takeSeat` from the far end is on its way', () => {
@@ -6807,8 +7279,9 @@ describe('moving another dreamer', () => {
     tapGround(rig, { x: 13, z: 10 });
     tickUntil(rig, 0, 600, () => false);
 
-    expect(at(rig).x).toBeCloseTo(11.6, 6);
-    expect(rig.sent.filter(({ tag }) => tag === 'move').at(-1)).toMatchObject({ payload: { gait: 'jog', placementRevision: 2 } });
+    // Twelve ticks of 50 ms after the first, at a run's 3 m/s.
+    expect(at(rig).x).toBeCloseTo(10.4 + 12 * 0.05 * gaitMetersPerSecond('run'), 6);
+    expect(rig.sent.filter(({ tag }) => tag === 'move').at(-1)).toMatchObject({ payload: { gait: 'run', placementRevision: 2 } });
   });
 
   describe('dragging', () => {
@@ -6888,19 +7361,28 @@ describe('moving another dreamer', () => {
       expect(rig.sent.filter(({ tag }) => tag === 'sheathe')).toHaveLength(2);
     });
 
-    it('keeps slot 1 on as the hold begins, and grays Lunge, Run, and the moves', () => {
+    it('keeps slot 1 on as the hold begins, and grays Lunge and the moves', () => {
       const { rig } = dragging(false);
       rig.session.select('monster:1');
       rig.session.toggleEngage();
       expect(rig.session.engaged).toBe(true);
-      expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, undefined]);
+      expect(
+        rig.session
+          .abilitySlots()
+          .filter((slot) => slot !== undefined)
+          .map(({ refusal }) => refusal),
+      ).toEqual([undefined, undefined]);
 
       rig.controller.dispatch(held(MIRA, 'self', true));
       rig.session.runTick(0);
 
       expect([rig.session.engaged, rig.session.engageAction()]).toEqual([true, 'attack']);
-      expect(rig.session.runHeldOff).toBe(true);
-      expect(rig.session.abilitySlots().map(({ refusal }) => refusal)).toEqual([undefined, 'dragging']);
+      expect(
+        rig.session
+          .abilitySlots()
+          .filter((slot) => slot !== undefined)
+          .map(({ refusal }) => refusal),
+      ).toEqual([undefined, 'dragging']);
       expect(rig.session.moveStates().push.refusal).toBe('dragging');
     });
 
@@ -7351,16 +7833,16 @@ describe('Follow', () => {
     expect(distance(at(rig), { x: 6.5, z: 7 })).toBeLessThanOrEqual(0.5);
   });
 
-  it('runs while the leader runs, Run off, and walks while winded', () => {
+  it("runs while the leader runs, whatever the follower's own Walk says, and walks while the leader walks", () => {
     const rig = withBren();
+    rig.session.toggleWalk();
     follow(rig);
     let time = tickUntil(rig, 0, 200, () => false);
     moveBren(rig, time, { x: 4, z: 6 }, 'run');
     time = tickUntil(rig, time, time + 200, () => false);
     expect(rig.gaits.filter(({ id }) => id === 'self').at(-1)).toEqual({ id: 'self', gait: 'run' });
 
-    rig.controller.dispatch({ tag: 'energy', payload: { ...FULL, balanceCurrent: 0 } });
-    moveBren(rig, time, { x: 4, z: 2 }, 'run');
+    moveBren(rig, time, { x: 4, z: 2 }, 'walk');
     tickUntil(rig, time, time + 200, () => false);
     expect(rig.gaits.filter(({ id }) => id === 'self').at(-1)).toEqual({ id: 'self', gait: 'walk' });
   });
@@ -7722,14 +8204,14 @@ describe('autorun', () => {
     expect(rig.session.predictor.walk).toEqual({ kind: 'autorun', heading: 90 });
   });
 
-  it('runs or jogs by Run', () => {
+  it('runs or walks by Walk', () => {
     const rig = meadowOfBodies();
     pressT(rig, { x: 10, z: 20 });
     const time = tickUntil(rig, 0, 100, () => false);
-    expect(rig.gaits.filter(({ id }) => id === 'self').at(-1)).toEqual({ id: 'self', gait: 'jog' });
-    rig.session.toggleRun();
-    tickUntil(rig, time, time + 100, () => false);
     expect(rig.gaits.filter(({ id }) => id === 'self').at(-1)).toEqual({ id: 'self', gait: 'run' });
+    rig.session.toggleWalk();
+    tickUntil(rig, time, time + 100, () => false);
+    expect(rig.gaits.filter(({ id }) => id === 'self').at(-1)).toEqual({ id: 'self', gait: 'jog' });
   });
 
   it('runs on after a press held on the ground lets go of it, and through the chat taking the keyboard', () => {

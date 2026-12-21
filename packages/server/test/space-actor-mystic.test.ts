@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { EDGE_TOLERANCE, SOMNIO_CONSTANTS, ability, boltFlightSeconds, monsterKind, rectContains } from '@somnio/core';
-import type { Character, ItemInstance, Point, TeachingRank } from '@somnio/core';
+import type { Character, ItemInstance, Point } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Condition, SomnioMessage } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
+import { talents } from '../../core/test/support/talents.ts';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
 import {
   BESIDE_GHOST,
   COINS,
   CUDGEL,
+  FULL_VIGIL,
   FALLEN_BESIDE_GHOST,
   GHOST,
   GHOST_AT,
@@ -23,7 +25,7 @@ import {
   energyOf,
   engage,
   face,
-  lucidity,
+  progression,
   payloads,
   runSwings,
   setWorn,
@@ -31,12 +33,12 @@ import {
   wearing,
   wounded,
 } from './support/combat.ts';
-import { collectMessages, entities } from './support/frames.ts';
+import { collectMessages, entities, recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeMonsterSpawn, makeNPC } from './support/sectorFactory.ts';
 
 /** A Mystic who has learned every ability and Sense the Fallen at rank 1. */
 const MYSTIC: Partial<Character> = {
-  lucidity: lucidity('mystic', { ward: 1, weaken: 1, bind: 1, 'dream-bolt': 1, veil: 1, 'sense-the-fallen': 1 }),
+  progression: progression('mystic', { ward: 1, weaken: 1, bind: 1, 'dream-bolt': 1, veil: 1, 'sense-the-fallen': 1 }),
 };
 /** A Ghost's strike interval, in steps of 50 ms. */
 const STRIKE_STEPS = monsterKind('ghost').strikeSeconds * 20;
@@ -79,7 +81,7 @@ describe('Ward', () => {
     steps(1);
     expect(energyOf(space, alice.entityId)).toMatchObject({ healthCurrent: 100, balanceCurrent: 100 });
     steps(STRIKE_STEPS);
-    expect(energyOf(space, alice.entityId)).toMatchObject({ healthCurrent: 94, balanceCurrent: 95 });
+    expect(energyOf(space, alice.entityId)).toMatchObject({ healthCurrent: 95, balanceCurrent: FULL_VIGIL.balanceMax - 5 });
     const messages = await collectMessages(alice.outbox);
     expect(payloads(messages, 'blow').map(({ hit }) => hit)).toEqual([true, true]);
     expect(payloads(messages, 'effects')).toEqual([
@@ -267,7 +269,7 @@ describe('Bind', () => {
     // Free, it is still evading: the Bind's seconds were no stall on its way home.
     field.steps(1);
     const carol = attachPlayer(field.space, { x: chaseEnd.x + 0.7, z: 10 }, 'carol', {
-      character: { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) },
+      character: { progression: progression('fighter', { strike: 1, cleave: 1 }) },
       inventory: wearing(CUDGEL),
     });
     face(field.space, carol.entityId, chaseEnd);
@@ -298,7 +300,7 @@ describe('Bind', () => {
 
   it('with six pieces of the set leaves a longer Weaken the nightmare holds as it is', async () => {
     const { space, steps } = arena();
-    const character = { lucidity: lucidity('mystic', { weaken: 3, bind: 1 }) };
+    const character = { progression: progression('mystic', { weaken: 3, bind: 1 }) };
     const alice = attachPlayer(space, FIVE_OFF, 'alice', { character, inventory: wearing(WAND, ...setWorn(6, 'mystic')) });
     space.handleTarget(GHOST, alice.entityId);
     space.handleUseAbility('weaken', alice.entityId);
@@ -315,7 +317,7 @@ describe('Bind', () => {
 
   it('with six pieces of the set puts a Weaken on afresh over a shorter one the nightmare holds', async () => {
     const { space, steps } = arena();
-    const character = { lucidity: lucidity('mystic', { weaken: 1, bind: 1 }) };
+    const character = { progression: progression('mystic', { weaken: 1, bind: 1 }) };
     const alice = attachPlayer(space, FIVE_OFF, 'alice', { character, inventory: wearing(WAND, ...setWorn(6, 'mystic')) });
     space.handleTarget(GHOST, alice.entityId);
     space.handleUseAbility('weaken', alice.entityId);
@@ -388,8 +390,8 @@ describe('Dream-Bolt', () => {
   it.each([
     // Its 12 harm whole on an ordinary Ghost's 60.
     ['an ordinary Ghost', undefined, 0.8],
-    // Stony takes 0.6 of it, 7, from the elite's 150.
-    ['a Stony elite', 'stony', 0.95],
+    // Stony takes 0.6 of it, 7, from the elite's 168.
+    ['a Stony elite', 'stony', 0.96],
     // The shield takes all of it.
     ['a Shielded elite', 'shielded', 1],
   ] as const)('lands on a nightmare by its trait and its health: %s', async (_label, trait, share) => {
@@ -473,7 +475,7 @@ describe('Dream-Bolt', () => {
     expect(coinsOf(space, alice.entityId)).toBe(COINS + monsterKind('ghost').bounty);
   });
 
-  it('drives the nightmare off for a Mystic fallen while it flew, who still shares in its bounty and practice', async () => {
+  it('drives the nightmare off for a Mystic fallen while it flew, who still shares in its bounty and experience', async () => {
     const { space, clock, steps } = arena({}, { ground: 9 });
     const bob = attachPlayer(space, { x: 10, z: 15 }, 'bob', { character: MYSTIC, inventory: wearing(WAND) });
     space.handleTarget(GHOST, bob.entityId);
@@ -483,9 +485,8 @@ describe('Dream-Bolt', () => {
       clock.ms += 3000;
     }
     space.step(0);
-    const studying = lucidity('mystic', { ward: 1, 'dream-bolt': 1 }, { study: 'ward' });
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', {
-      character: { lucidity: studying, ...wounded(5) },
+      character: { progression: progression('mystic', { ward: 1, 'dream-bolt': 1 }), ...wounded(5) },
       inventory: carrying({ coins: COINS, worn: [WAND] }),
     });
     space.handleTarget(GHOST, alice.entityId);
@@ -495,7 +496,7 @@ describe('Dream-Bolt', () => {
     steps(flightSteps(0.7));
     expect((await ghostNow(space)).condition).toBe('fallen');
     expect(coinsOf(space, alice.entityId)).toBeGreaterThan(COINS);
-    expect(characterOf(space, alice.entityId).lucidity.ranks.some(({ practice }) => practice > 0)).toBe(true);
+    expect(characterOf(space, alice.entityId).progression.experience).toBeGreaterThan(0);
   });
 
   it('lands from outside the spawn area of a nightmare at rest, which then chases the Mystic', async () => {
@@ -569,9 +570,9 @@ describe('Veil', () => {
     expect(healthOf(space, bob.entityId)).toBe(91);
     space.handleUseAbility('veil', alice.entityId);
     steps(5 * 20 - 1);
-    expect(healthOf(space, bob.entityId)).toBe(93);
+    expect(healthOf(space, bob.entityId)).toBe(96);
     steps(2);
-    expect(healthOf(space, bob.entityId)).toBe(84);
+    expect(healthOf(space, bob.entityId)).toBe(87);
   });
 
   it('takes the dreamers it veils off every table, so a nightmare that chased one out of its area gives up and walks back into it', async () => {
@@ -604,7 +605,7 @@ describe('Sense the Fallen', () => {
   it('shows a Mystic who senses where each fallen dreamer lies: at once on joining, and again on a fall and a going', async () => {
     const { space, steps } = arena();
     const alice = attachPlayer(space, { x: 2, z: 2 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });
-    const plain = attachPlayer(space, { x: 3, z: 2 }, 'plain', { character: { lucidity: lucidity('mystic', { ward: 1 }) } });
+    const plain = attachPlayer(space, { x: 3, z: 2 }, 'plain', { character: { progression: progression('mystic', { ward: 1 }) } });
     const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: wounded(5) });
     steps(1);
     expect(space.isFallen(bob.entityId)).toBe(true);
@@ -633,7 +634,7 @@ describe('Sense the Fallen', () => {
     const bob = attachPlayer(space, { x: 5, z: 5.7 }, 'bob', { character: wounded(0) });
     const alice = attachPlayer(space, { x: 2, z: 2 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });
     const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', {
-      character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
+      character: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) },
       inventory: wearing(MOONSTONE),
     });
     engage(space, bob.entityId, healer.entityId);
@@ -655,20 +656,31 @@ describe('Sense the Fallen', () => {
     expect(sensed(await collectMessages(alice.outbox))).toEqual([fallen.slice(1).reverse()]);
   });
 
-  it('shows a Mystic where the fallen lie the moment they learn it', async () => {
-    const { space, clock } = arena();
-    const studying: TeachingRank[] = [
-      { teachingId: 'ward', rank: 1, practice: 0 },
-      { teachingId: 'sense-the-fallen', rank: 0, practice: 15 },
-    ];
+  it('shows a Mystic where the fallen lie the moment they take it', () => {
+    const recorded = recordingOutbox();
+    const { space } = arena();
+    // Two points spent in the tree open its second row, and a level-4 Mystic has a third to spend.
     const alice = attachPlayer(space, { x: 10, z: 13 }, 'alice', {
-      character: { lucidity: lucidity('mystic', {}, { ranks: studying, study: 'sense-the-fallen' }) },
+      outbox: recorded.outbox,
+      character: { progression: progression('mystic', { ward: 1, 'dream-bolt': 2 }, { level: 4 }) },
     });
     attachPlayer(space, { x: 5, z: 5 }, 'bob', { character: wounded(0) });
-    const carol = attachPlayer(space, BESIDE_GHOST, 'carol', { character: STRIKER, inventory: wearing(CUDGEL) });
-    attackGhost(space, carol.entityId);
-    runSwings({ space, clock }, 3);
-    expect(sensed(await collectMessages(alice.outbox))).toEqual([[{ name: 'bob', x: 5, z: 5 }]]);
+    recorded.sent.splice(0);
+    space.handleSpendTalent('sense-the-fallen', alice.entityId);
+    expect(sensed(recorded.sent)).toEqual([[{ name: 'bob', x: 5, z: 5 }]]);
+  });
+
+  it('clears the fallen a Mystic sensed once a reset takes it back', () => {
+    const recorded = recordingOutbox();
+    const { space } = arena({ npcs: [makeNPC('tacita', { x: 4, z: 4 }, {}, 'mysticMaster')] });
+    const alice = attachPlayer(space, { x: 4, z: 5 }, 'alice', {
+      outbox: recorded.outbox,
+      character: { progression: progression('mystic', { ward: 1, 'dream-bolt': 2, 'sense-the-fallen': 1 }, { level: 4 }) },
+    });
+    attachPlayer(space, { x: 5, z: 5 }, 'bob', { character: wounded(0) });
+    recorded.sent.splice(0);
+    space.handleResetTalents('npc:TestSector/tacita', alice.entityId);
+    expect(sensed(recorded.sent)).toEqual([[]]);
   });
 });
 
@@ -680,22 +692,33 @@ describe('the Mystic master', () => {
       npcs: [makeNPC('tacita', { x: 4, z: 4 }, {}, 'mysticMaster'), makeNPC('sana', { x: 16, z: 4 }, {}, 'healerMaster')],
     });
 
-  it("teaches a Mystic the Mystic's teachings, and no other role's", () => {
+  const SPENT = { ward: 2, 'dream-bolt': 1 } as const;
+
+  it("takes back every point a Mystic spent in the Mystic's tree, keeping Ward's free rank, and tells them", () => {
+    const recorded = recordingOutbox();
     const { space } = tower();
-    const alice = attachPlayer(space, AT_TACITA, 'alice', { character: { lucidity: lucidity('mystic', { ward: 1 }) } });
-    space.handleStudy(TACITA, 'deep-mend', alice.entityId);
-    expect(characterOf(space, alice.entityId).lucidity.study).toBeUndefined();
-    space.handleStudy(TACITA, 'weaken', alice.entityId);
-    expect(characterOf(space, alice.entityId).lucidity.study).toBe('weaken');
+    const alice = attachPlayer(space, AT_TACITA, 'alice', {
+      outbox: recorded.outbox,
+      character: { progression: progression('mystic', SPENT, { level: 3, experience: 12 }) },
+    });
+    recorded.sent.splice(0);
+    space.handleResetTalents(TACITA, alice.entityId);
+    expect(payloads(recorded.sent, 'progression')).toEqual([
+      { level: 3, experience: 12, role: 'mystic', talents: [{ talentId: 'ward', rank: 1 }], bar: [{ abilityId: 'ward' }, {}, {}, {}, {}] },
+    ]);
   });
 
-  it('teaches no other role, and the other masters teach no Mystic', () => {
+  it('resets no other role, no Mystic at another master, and no one beyond speaking distance', async () => {
     const { space } = tower();
-    const healer = attachPlayer(space, AT_TACITA, 'healer', { character: { lucidity: lucidity('healer', { touch: 1 }) } });
-    space.handleStudy(TACITA, 'ward', healer.entityId);
-    expect(characterOf(space, healer.entityId).lucidity.study).toBeUndefined();
-    const mystic = attachPlayer(space, { x: 16, z: 5 }, 'mystic', { character: { lucidity: lucidity('mystic', { ward: 1 }) } });
-    space.handleStudy('npc:TestSector/sana', 'weaken', mystic.entityId);
-    expect(characterOf(space, mystic.entityId).lucidity.study).toBeUndefined();
+    const healer = attachPlayer(space, AT_TACITA, 'healer', { character: { progression: progression('healer', { touch: 2 }, { level: 2 }) } });
+    space.handleResetTalents(TACITA, healer.entityId);
+    const atSana = attachPlayer(space, { x: 16, z: 5 }, 'atSana', { character: { progression: progression('mystic', SPENT, { level: 3 }) } });
+    space.handleResetTalents('npc:TestSector/sana', atSana.entityId);
+    const far = attachPlayer(space, { x: 4, z: 7 }, 'far', { character: { progression: progression('mystic', SPENT, { level: 3 }) } });
+    space.handleResetTalents(TACITA, far.entityId);
+    for (const { entityId, outbox } of [healer, atSana, far]) {
+      expect(payloads(await collectMessages(outbox), 'progression')).toHaveLength(1);
+      expect(characterOf(space, entityId).progression.talents).toEqual(entityId === healer.entityId ? [{ talentId: 'touch', rank: 2 }] : talents(SPENT));
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
-  NO_LUCIDITY,
+  NO_PROGRESSION,
   NO_QUESTS,
   OUTDOOR_SPACE_ID,
   SOMNIO_CONSTANTS,
@@ -105,7 +105,7 @@ describe('gameplay end to end', () => {
       'entity',
       'inventory',
       'energy',
-      'lucidity',
+      'progression',
       'quests',
     ]);
     expect(joined.spaceId).toBe(STARTER_SECTOR);
@@ -219,7 +219,9 @@ describe('gameplay end to end', () => {
     expect(await drainFrames(afar.client)).toEqual([]);
     talker.client.send(frame({ tag: 'interact', payload: { carrierId: LIBUS } }));
     // A fresh dreamer hears the first step for one who may take Libus's errand.
-    const firstStep = libus.dialog.find((step) => dialogStepFits(step.when, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: undefined }, libus.service))!;
+    const firstStep = libus.dialog.find((step) =>
+      dialogStepFits(step.when, { progression: NO_PROGRESSION, quests: NO_QUESTS, people: undefined }, libus.service),
+    )!;
     expect((await talker.client.until('serverSay')).target).toEqual(line(firstStep.text));
     // The one from afar stands past the clear radius of Libus's lines, so they hear the line crumbled, and nothing else since the `interact`.
     const overheard = await drainFrames(afar.client);

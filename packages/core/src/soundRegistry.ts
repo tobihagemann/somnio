@@ -70,6 +70,27 @@ export type MonsterBlow = (typeof MONSTER_BLOWS)[number];
 export const CREATURE_CRIES = ['aggro', 'attack', 'hurt', 'death'] as const;
 
 /**
+ * The companions a dreamer calls, heard by their own body as a nightmare is: the Shadecaller's Shade.
+ * A summon's character model is its kind. It fights only nightmares and notices none, so it has no
+ * aggro cry, and its fall plays its death cry alone.
+ */
+export const COMPANION_KINDS = ['shade'] as const;
+export type CompanionKind = (typeof COMPANION_KINDS)[number];
+export const COMPANION_CRIES = ['attack', 'hurt', 'death'] as const;
+type CompanionCry = (typeof COMPANION_CRIES)[number];
+
+/** A body heard by its kind's cries, material, and blow: a nightmare's or a companion's. */
+export type SoundBodyKind = MonsterKindId | CompanionKind;
+
+export function isCompanionKind(value: string): value is CompanionKind {
+  return (COMPANION_KINDS as readonly string[]).includes(value);
+}
+
+function isSoundBodyKind(value: string): value is SoundBodyKind {
+  return isMonsterKindId(value) || isCompanionKind(value);
+}
+
+/**
  * The moments of a boss's fight that sound beside its moves: its slump when spent, a summon feeding
  * it, the boon a summon broken gives (`jelly`), a whole flight of buds opened (`full-bloom`), and a
  * bud swelling toward its fill, opening, or bursting.
@@ -87,6 +108,7 @@ export type CueId =
   | `hit-${HitClass}-${MonsterMaterial}`
   | `body-hurt-${MonsterBlow}`
   | `creature-${MonsterKindId}-${CreatureCry}`
+  | `creature-${CompanionKind}-${CompanionCry}`
   | `boss-${BossKindId}-call`
   | `boss-${BossKindId}-call-cast`
   | `boss-${BossKindId}-${TelegraphKind}`
@@ -144,7 +166,8 @@ export interface SoundRegistry {
   cues: Partial<Record<CueId, SoundCue>>;
   /** What taking up an item of each base sounds like. */
   equip: Partial<Record<BaseItemId, EquipKind>>;
-  monsters: Partial<Record<MonsterKindId, MonsterSound>>;
+  /** What each nightmare's and each companion's body is made of, and what its blow is. */
+  monsters: Partial<Record<SoundBodyKind, MonsterSound>>;
   /** The wings of each nightmare kind heard in flight; a kind without an entry flies silently. */
   flights: Partial<Record<MonsterKindId, Flight>>;
   /** What each nightmare kind's fall plays, its death cry among them; a kind without an entry cries out as its fall starts. */
@@ -196,6 +219,7 @@ export function requiredCueIds(): CueId[] {
     ...HIT_CLASSES.flatMap((hitClass) => MONSTER_MATERIALS.map((material) => `hit-${hitClass}-${material}` as const)),
     ...MONSTER_BLOWS.map((blow) => `body-hurt-${blow}` as const),
     ...MONSTER_KIND_IDS.flatMap((kind) => CREATURE_CRIES.map((cry) => `creature-${kind}-${cry}` as const)),
+    ...COMPANION_KINDS.flatMap((kind) => COMPANION_CRIES.map((cry) => `creature-${kind}-${cry}` as const)),
     ...BOSS_KIND_IDS.flatMap((kind) => [
       ...(bossCalls(BOSS_MOVES[kind]) ? [`boss-${kind}-call` as const, `boss-${kind}-call-cast` as const] : []),
       ...bossTelegraphs(BOSS_MOVES[kind]).flatMap((telegraph) => [`boss-${kind}-${telegraph}-cast` as const, `boss-${kind}-${telegraph}` as const]),
@@ -209,8 +233,8 @@ export function requiredCueIds(): CueId[] {
 
 /**
  * Validates what the JSON shape cannot express. Every cue a binding plays has an entry, each with at
- * least one clip, and no other cue does. Every item has a kind and every nightmare kind a sound, and
- * nothing else does. A flight or a fall is only a known nightmare kind's. A fall names bound cues at
+ * least one clip, and no other cue does. Every item has a kind and every nightmare and companion kind
+ * a sound, and nothing else does. A flight or a fall is only a known nightmare kind's. A fall names bound cues at
  * fractions of its clip, its kind's death cry among them, a cut only after the cue lands, and every
  * fall cue is named by a fall. Footsteps name only known character models, with contacts only for the
  * clips those models play, ascending fractions from 0 up to 1. Each sector listed names a known place.
@@ -224,13 +248,20 @@ export function parseSoundRegistry(raw: unknown, models: ModelRegistry): SoundRe
   return {
     cues: parseCues(root['cues']),
     equip: parseTable(root['equip'], 'registry.equip', Object.keys(BASE_ITEMS), isBaseItemId, 'item', (value, path) => requireOneOf(value, EQUIP_KINDS, path)),
-    monsters: parseTable(root['monsters'], 'registry.monsters', MONSTER_KIND_IDS, isMonsterKindId, 'nightmare kind', (value, path) => {
-      const record = requireRecord(value, path);
-      return {
-        material: requireOneOf(record['material'], MONSTER_MATERIALS, `${path}.material`),
-        blow: requireOneOf(record['blow'], MONSTER_BLOWS, `${path}.blow`),
-      };
-    }),
+    monsters: parseTable(
+      root['monsters'],
+      'registry.monsters',
+      [...MONSTER_KIND_IDS, ...COMPANION_KINDS],
+      isSoundBodyKind,
+      'nightmare or companion kind',
+      (value, path) => {
+        const record = requireRecord(value, path);
+        return {
+          material: requireOneOf(record['material'], MONSTER_MATERIALS, `${path}.material`),
+          blow: requireOneOf(record['blow'], MONSTER_BLOWS, `${path}.blow`),
+        };
+      },
+    ),
     flights: parseTable(root['flights'], 'registry.flights', [], isMonsterKindId, 'nightmare kind', (value, path) => {
       const record = requireRecord(value, path);
       return {

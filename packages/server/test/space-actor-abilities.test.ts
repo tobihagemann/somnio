@@ -5,6 +5,7 @@ import type { SpaceActor } from '../src/world/spaceActor.ts';
 import {
   BESIDE_GHOST,
   CUDGEL,
+  FULL_VIGIL,
   GHOST,
   GHOST_AT,
   arena,
@@ -14,7 +15,7 @@ import {
   energy,
   energyOf,
   face,
-  lucidity,
+  progression,
   payloads,
   runSwings,
   setWorn,
@@ -25,7 +26,7 @@ import { collectMessages, entityMoves, recordingOutbox } from './support/frames.
 import { attachPlayer, makeClockedSpace, makeMonsterSpawn, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
 
 /** A Fighter who has learned Brace, which braces them for 4 s at rank 1, and Lunge. */
-const BRACER: Partial<Character> = { lucidity: lucidity('fighter', { strike: 2, guard: 1, brace: 1, lunge: 1 }) };
+const BRACER: Partial<Character> = { progression: progression('fighter', { strike: 2, guard: 1, brace: 1, lunge: 1 }) };
 
 describe('using an ability', () => {
   it('spends its cost, starts its cooldown and the global one, shows it to everyone who sees the user, and does its deed', async () => {
@@ -34,7 +35,7 @@ describe('using an ability', () => {
     const bob = attachPlayer(space, { x: 8, z: 5 }, 'bob');
     space.handleUseAbility('brace', alice.entityId);
 
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(85);
+    expect(energyOf(space, alice.entityId).spiritCurrent).toBe(85);
     const mine = await collectMessages(alice.outbox);
     expect(payloads(mine, 'ability')).toEqual([{ entityId: alice.entityId, abilityId: 'brace' }]);
     expect(payloads(mine, 'cooldowns')).toEqual([
@@ -54,16 +55,16 @@ describe('using an ability', () => {
     space.handleUseAbility('brace', alice.entityId);
     clock.ms += 14_999;
     space.handleUseAbility('brace', alice.entityId);
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(85);
+    expect(energyOf(space, alice.entityId).spiritCurrent).toBe(85);
     clock.ms += 1;
     space.handleUseAbility('brace', alice.entityId);
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(70);
+    expect(energyOf(space, alice.entityId).spiritCurrent).toBe(70);
     expect(payloads(await collectMessages(alice.outbox), 'ability')).toHaveLength(2);
   });
 
   it.each([
     ['an ability no one knows', 'fireball', BRACER],
-    ['an ability the dreamer has not learned', 'brace', { lucidity: lucidity('fighter', { strike: 1 }) }],
+    ['an ability the dreamer has not learned', 'brace', { progression: progression('fighter', { strike: 1 }) }],
   ])('is refused for %s, spending nothing and showing nothing', async (_label, abilityId, character) => {
     const { space } = arena();
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character });
@@ -112,7 +113,7 @@ describe('slot 1 beside the abilities', () => {
     space.step(0);
     expect(energyOf(space, alice.entityId).balanceCurrent).toBe(92);
     space.handleUseAbility('brace', alice.entityId);
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(77);
+    expect(energyOf(space, alice.entityId)).toMatchObject({ balanceCurrent: 92, spiritCurrent: 85 });
   });
 });
 
@@ -179,8 +180,8 @@ describe('a strike on a braced dreamer', () => {
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: BRACER });
     space.handleUseAbility('brace', alice.entityId);
     steps(1);
-    expect(energyOf(space, alice.entityId)).toMatchObject({ healthCurrent: 95, balanceCurrent: 80 });
-    expect(payloads(await collectMessages(alice.outbox), 'energy').at(-1)).toMatchObject({ healthCurrent: 95, balanceCurrent: 80 });
+    expect(energyOf(space, alice.entityId)).toMatchObject({ healthCurrent: 95, balanceCurrent: 95 });
+    expect(payloads(await collectMessages(alice.outbox), 'energy').at(-1)).toMatchObject({ healthCurrent: 95, balanceCurrent: 95 });
   });
 
   it('falls the dreamer it takes to none, switching slot 1 off', async () => {
@@ -198,14 +199,13 @@ describe('a strike on a braced dreamer', () => {
 });
 
 describe('Brace', () => {
-  it('takes a braced dreamer reported running at a jog: no balance drained by the run, and a jog shown to everyone else', async () => {
+  it('shows a braced dreamer reported running at a jog to everyone else', async () => {
     const { space } = arena({}, { ghost: false });
     const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: BRACER });
     const bob = attachPlayer(space, { x: 15, z: 15 }, 'bob');
     space.handleUseAbility('brace', alice.entityId);
     space.handleMove({ x: 5, z: 7, facing: 0, gait: 'run', placementRevision: 0 }, alice.entityId);
     space.flushMoves();
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(85);
     expect(entityMoves(await collectMessages(bob.outbox))).toEqual([{ id: alice.entityId, x: 5, z: 7, facing: 0, gait: 'jog' }]);
   });
 });
@@ -218,46 +218,89 @@ describe('Cleave', () => {
   it('swings at every nightmare in the swing arc, for its share of the swing, and at none behind', async () => {
     const spawns = [GHOST_AT, BESIDE, BEHIND].map((at, index) => ({ ...makeMonsterSpawn(at), id: `spawn-${index + 1}` }));
     const { space, steps } = arena({ monsterSpawns: spawns });
-    // Each landed cudgel swing takes 11, and Cleave's first rank 0.6 of it: 6.6, taken whole as 7.
+    // Each landed cudgel swing takes 11, and Cleave's first rank 2.4 times it: 26.4, taken whole as 26.
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) },
+      character: { progression: progression('fighter', { strike: 1, cleave: 1 }) },
       inventory: wearing(CUDGEL),
     });
     face(space, fighter.entityId, GHOST_AT);
     space.handleTarget(GHOST, fighter.entityId);
     space.handleUseAbility('cleave', fighter.entityId);
-    expect(energyOf(space, fighter.entityId).balanceCurrent).toBe(84);
+    expect(energyOf(space, fighter.entityId).spiritCurrent).toBe(84);
     steps(5);
     const messages = await collectMessages(fighter.outbox);
     expect(payloads(messages, 'ability')).toEqual([{ entityId: fighter.entityId, abilityId: 'cleave' }]);
     expect(payloads(messages, 'blow').filter((blow) => blow.attackerId === fighter.entityId)).toEqual([
-      { attackerId: fighter.entityId, targetId: GHOST, hit: true },
-      { attackerId: fighter.entityId, targetId: 'monster:2', hit: true },
+      { attackerId: fighter.entityId, targetId: GHOST, hit: true, amount: 26 },
+      { attackerId: fighter.entityId, targetId: 'monster:2', hit: true, amount: 26 },
     ]);
-    expect(payloads(messages, 'vitals').at(-1)).toEqual({ entityId: GHOST, health: 0.88 });
+    expect(payloads(messages, 'vitals').at(-1)).toEqual({ entityId: GHOST, health: 0.57 });
   });
 });
 
 describe('Rally', () => {
-  it("gives balance back to every standing dreamer within a said line's reach, the Fighter included, up to each maximum", () => {
+  it("gives balance back to every standing dreamer within a said line's reach, the Fighter included, up to each maximum, for Spirit", () => {
     const { space } = arena({}, { ghost: false });
     const tired = { energy: energy({ balanceCurrent: 50 }) };
     const fighter = attachPlayer(space, { x: 5, z: 5 }, 'fighter', {
-      character: { ...tired, lucidity: lucidity('fighter', { 'balance-recovery': 1, rally: 1 }) },
+      character: { ...tired, progression: progression('fighter', { 'balance-recovery': 1, rally: 1 }) },
     });
     const near = attachPlayer(space, { x: 5, z: 16.9 }, 'near', { character: tired });
     const far = attachPlayer(space, { x: 5, z: 17.1 }, 'far', { character: tired });
     const fallen = attachPlayer(space, { x: 6, z: 5 }, 'fallen', { character: { energy: energy({ healthCurrent: 0, balanceCurrent: 50 }) } });
     const rested = attachPlayer(space, { x: 4, z: 5 }, 'rested', { character: { energy: energy({ balanceCurrent: 95 }) } });
     space.handleUseAbility('rally', fighter.entityId);
-    expect([fighter, near, far, fallen, rested].map((slot) => energyOf(space, slot.entityId).balanceCurrent)).toEqual([60, 70, 50, 50, 100]);
+    expect([fighter, near, far, fallen, rested].map((slot) => energyOf(space, slot.entityId).balanceCurrent)).toEqual([70, 70, 50, 50, FULL_VIGIL.balanceMax]);
+    expect(energyOf(space, fighter.entityId).spiritCurrent).toBe(100 - ABILITIES.rally.cost);
+  });
+
+  it('frees the swings of every dreamer it reaches for 4 s', () => {
+    const { clock, space, dice } = arena();
+    dice.hit = false;
+    const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
+      character: { progression: progression('fighter', { rally: 1 }) },
+      inventory: wearing(CUDGEL),
+    });
+    space.handleUseAbility('rally', fighter.entityId);
+    attackGhost(space, fighter.entityId);
+    const balance = (): number => energyOf(space, fighter.entityId).balanceCurrent;
+    space.step(0);
+    expect(balance()).toBe(FULL_VIGIL.balanceMax);
+    clock.ms += 3000;
+    space.step(0);
+    expect(balance()).toBe(FULL_VIGIL.balanceMax);
+    clock.ms += 1100;
+    space.step(0);
+    expect(balance()).toBe(FULL_VIGIL.balanceMax - 18);
+  });
+
+  it('spares the swings it frees the stumble, which a short swing makes once it ends', () => {
+    const { clock, space, dice } = arena();
+    dice.hit = false;
+    const { outbox, sent } = recordingOutbox();
+    const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
+      character: { progression: progression('fighter', { rally: 1 }), energy: energy({ balanceCurrent: 0 }) },
+      inventory: wearing({ ...CUDGEL, baseId: 'war-axe' }),
+      outbox,
+    });
+    const stumbles = (): number =>
+      payloads(sent, 'effects').filter(({ entityId, effects }) => entityId === fighter.entityId && effects.some(({ effectId }) => effectId === 'stumbling'))
+        .length;
+    space.handleUseAbility('rally', fighter.entityId);
+    attackGhost(space, fighter.entityId);
+    // Rally gives back 20, short of the War Axe's 36.
+    space.step(0);
+    expect([energyOf(space, fighter.entityId).balanceCurrent, stumbles()]).toEqual([20, 0]);
+    clock.ms += 4100;
+    space.step(0);
+    expect(stumbles()).toBe(1);
   });
 
   it('counts the Fighter among those who fought each nightmare a dreamer it reaches fights, so they share it from beyond the share radius', () => {
     const { clock, space } = arena();
-    const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: { lucidity: lucidity('fighter', { strike: 5 }) }, inventory: wearing(CUDGEL) });
+    const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: { progression: progression('fighter', { strike: 5 }) }, inventory: wearing(CUDGEL) });
     // 6.5 m from the Ghost, beyond its notice and the share radius.
-    const alice = attachPlayer(space, { x: 10, z: 16.5 }, 'alice', { character: { lucidity: lucidity('fighter', { rally: 1 }) } });
+    const alice = attachPlayer(space, { x: 10, z: 16.5 }, 'alice', { character: { progression: progression('fighter', { rally: 1 }) } });
     attackGhost(space, bob.entityId);
     space.step(0);
     space.handleUseAbility('rally', alice.entityId);
@@ -268,7 +311,7 @@ describe('Rally', () => {
 });
 
 describe('Lunge', () => {
-  const LUNGER: Partial<Character> = { lucidity: lucidity('fighter', { strike: 2, lunge: 1 }) };
+  const LUNGER: Partial<Character> = { progression: progression('fighter', { strike: 2, lunge: 1 }) };
   const STEP_MS = 100;
   /** Where the leap ends, in contact with the Ghost, and where it starts, as far off as Lunge reaches. */
   const CONTACT: Point = { x: GHOST_AT.x, z: GHOST_AT.z - 0.6 };
@@ -371,14 +414,14 @@ describe('Lunge', () => {
 describe('an ability at its third rank', () => {
   it('Brace holds 6 s', async () => {
     const { space } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { lucidity: lucidity('fighter', { strike: 1, guard: 1, brace: 3 }) } });
+    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { progression: progression('fighter', { strike: 1, guard: 1, brace: 3 }) } });
     space.handleUseAbility('brace', alice.entityId);
     expect(payloads(await collectMessages(alice.outbox), 'effects')).toEqual([{ entityId: alice.entityId, effects: [{ effectId: 'braced', seconds: 6 }] }]);
   });
 
   it('Lunge cools down in 6 s', async () => {
     const { space } = arena();
-    const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', { character: { lucidity: lucidity('fighter', { strike: 2, lunge: 3 }) } });
+    const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', { character: { progression: progression('fighter', { strike: 2, lunge: 3 }) } });
     space.handleTarget(GHOST, fighter.entityId);
     space.handleUseAbility('lunge', fighter.entityId);
     expect(payloads(await collectMessages(fighter.outbox), 'cooldowns').at(-1)).toEqual({
@@ -387,42 +430,43 @@ describe('an ability at its third rank', () => {
     });
   });
 
-  it('Rally gives back 30', () => {
+  it('Rally gives back 40', () => {
     const { space } = arena({}, { ghost: false });
     const tired = { energy: energy({ balanceCurrent: 50 }) };
     const fighter = attachPlayer(space, { x: 5, z: 5 }, 'fighter', {
-      character: { ...tired, lucidity: lucidity('fighter', { 'balance-recovery': 1, rally: 3 }) },
+      character: { ...tired, progression: progression('fighter', { 'balance-recovery': 1, rally: 3 }) },
     });
     const near = attachPlayer(space, { x: 5, z: 8 }, 'near', { character: tired });
     space.handleUseAbility('rally', fighter.entityId);
-    expect([fighter, near].map((slot) => energyOf(space, slot.entityId).balanceCurrent)).toEqual([70, 80]);
+    expect([fighter, near].map((slot) => energyOf(space, slot.entityId).balanceCurrent)).toEqual([90, 90]);
   });
 
-  it("Cleave takes the whole of the swing's damage", async () => {
+  it("Cleave takes three times the swing's damage", async () => {
     const { space, steps } = arena();
-    // A landed cudgel swing takes 11, and Cleave's third rank all of it.
+    // A landed cudgel swing takes 11, and Cleave's third rank three times it, 33.
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 1, cleave: 3 }) },
+      character: { progression: progression('fighter', { strike: 1, cleave: 3 }) },
       inventory: wearing(CUDGEL),
     });
     face(space, fighter.entityId, GHOST_AT);
     space.handleTarget(GHOST, fighter.entityId);
     space.handleUseAbility('cleave', fighter.entityId);
     steps(5);
-    expect(payloads(await collectMessages(fighter.outbox), 'vitals').at(-1)).toEqual({ entityId: GHOST, health: 0.82 });
+    expect(payloads(await collectMessages(fighter.outbox), 'vitals').at(-1)).toEqual({ entityId: GHOST, health: 0.45 });
   });
 });
 
 describe("the Crypt Warden, the Fighters' set at tier 3", () => {
   it.each([
-    // A landed cudgel swing's 11 at Cleave's first rank, 6.6, taken whole as 7 of the Ghost's 60.
-    ['no set', undefined, 0.88],
-    // The two pieces' 14 Damage make the swing 25 and Cleave's share 15, and a fifth harder, 18.
-    ['two pieces', 'fighter', 0.7],
+    // A landed cudgel swing's 11 at Cleave's first rank, 26.4, taken whole as 26 of a Boar's 380.
+    ['no set', undefined, 0.93],
+    // The two pieces' 14 Damage make the swing 25 and Cleave's share 60, and a fifth harder, 72.
+    ['two pieces', 'fighter', 0.81],
   ] as const)('strikes each nightmare with Cleave by its share of the swing: %s', async (_label, line, health) => {
-    const { space, steps } = arena();
+    // A Boar, which outlasts the Cleave at either.
+    const { space, steps } = arena({ monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT), kind: 'boar' }] });
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) },
+      character: { progression: progression('fighter', { strike: 1, cleave: 1 }) },
       inventory: wearing(CUDGEL, ...setWorn(2, line)),
     });
     face(space, fighter.entityId, GHOST_AT);
@@ -445,12 +489,12 @@ describe("the Crypt Warden, the Fighters' set at tier 3", () => {
   it.each([
     // Lunge's 12 spent from 100.
     ['no set', undefined, 10, 88],
-    // A third shorter, and 10 of the 12 given back.
-    ['six pieces', 'fighter', 20 / 3, 98],
-  ] as const)('cools Lunge down and gives Balance back: %s', async (_label, line, seconds, balance) => {
+    // A third shorter, and half the 12 spent.
+    ['six pieces', 'fighter', 20 / 3, 94],
+  ] as const)('cools Lunge down and halves its Spirit: %s', async (_label, line, seconds, spirit) => {
     const { space } = arena();
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 2, lunge: 1 }) },
+      character: { progression: progression('fighter', { strike: 2, lunge: 1 }) },
       inventory: wearing(...setWorn(6, line)),
     });
     space.handleTarget(GHOST, fighter.entityId);
@@ -459,8 +503,6 @@ describe("the Crypt Warden, the Fighters' set at tier 3", () => {
     const [cooldown] = payloads(messages, 'cooldowns').at(-1)!.cooldowns;
     expect(cooldown!.abilityId).toBe('lunge');
     expect(cooldown!.seconds).toBeCloseTo(seconds, 9);
-    expect(energyOf(space, fighter.entityId).balanceCurrent).toBe(balance);
-    // The attach's frame, then one for the use: the give-back lands with the cost, so no frame shows the Balance between them.
-    expect(payloads(messages, 'energy').map((energy) => energy.balanceCurrent)).toEqual([100, balance]);
+    expect(energyOf(space, fighter.entityId).spiritCurrent).toBe(spirit);
   });
 });

@@ -1276,6 +1276,41 @@ describe('an elite', () => {
   });
 });
 
+describe('a level', () => {
+  it('keeps the level a dreamer or a nightmare comes into view at, and the one a levelUp names, and none for an NPC', () => {
+    const rig = makeRig();
+    rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });
+    rig.socket().open();
+    rig.deliver(hello());
+    rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    rig.deliver(enterSpaceFrame());
+    rig.deliver(entityFrame({ level: 3 }));
+    rig.deliver(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ghost', level: 2 }));
+    rig.deliver(entityFrame({ id: 'npc:EdariaLibrary/libus', kind: 'npc', characterModelId: 'libus', name: 'Libus' }));
+    rig.deliver({ tag: 'levelUp', payload: { entityId: 'self', level: 4 } });
+    expect(['self', 'monster:1', 'npc:EdariaLibrary/libus'].map((id) => rig.controller.entities.get(id)?.level)).toEqual([4, 2, undefined]);
+  });
+
+  it('shows a level risen on the dreamer and asks for a repaint, which recolors a target frame framing them', () => {
+    const shown: string[] = [];
+    const rig = makeRig({ renderSurface: { ...noopRenderSurface, showLevelUp: (entityId) => shown.push(entityId) } });
+    let repaints = 0;
+    rig.controller.onLevelUp = () => {
+      repaints += 1;
+    };
+    rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });
+    rig.socket().open();
+    rig.deliver(hello());
+    rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    rig.deliver(enterSpaceFrame());
+    rig.deliver(entityFrame({ id: 'peer-1', kind: 'player', name: 'Mira', level: 3 }));
+    rig.deliver({ tag: 'levelUp', payload: { entityId: 'peer-1', level: 4 } });
+    // One no longer in view is nothing to show.
+    rig.deliver({ tag: 'levelUp', payload: { entityId: 'peer-2', level: 9 } });
+    expect([shown, repaints]).toEqual([['peer-1'], 1]);
+  });
+});
+
 describe('a minion a boss calls up', () => {
   it('is shown arriving at its call once it stands, and one that comes into view plainly', () => {
     const shown: string[][] = [];

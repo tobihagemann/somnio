@@ -11,6 +11,7 @@ import { DropSaves, persistPlayerCheckpoint } from './checkpointWriter.ts';
 import { Departures } from './departures.ts';
 import { PersonalDrops } from './personalDrops.ts';
 import { SpaceActor, offerIds } from './spaceActor.ts';
+import type { SpaceActorOptions } from './spaceActor.ts';
 import type { DoorVoice, PlayerCheckpoint, PlayerTransient } from './spaceActor.ts';
 
 /** The surface of the router the admin dispatcher consumes, so its tests can substitute a stub. */
@@ -73,6 +74,7 @@ export class WorldRouter implements AdminWorldRouter {
     now: () => number = () => performance.now(),
     wallNow: () => number = () => Date.now(),
     worldSeconds: () => number = () => worldSecondsAtWallTime(wallNow()),
+    rolls: Pick<SpaceActorOptions, 'critRandom'> = {},
   ): WorldRouter {
     const actors = new Map<string, SpaceActor>();
     const personalDrops = new PersonalDrops();
@@ -80,7 +82,7 @@ export class WorldRouter implements AdminWorldRouter {
     const newOfferId = offerIds();
     for (const id of world.spaces.keys()) {
       const requestDropSave = (snapshot: PlayerCheckpoint): void => dropSaves.request(snapshot, id);
-      actors.set(id, new SpaceActor(world, id, { logger: spaceLogger, personalDrops, requestDropSave, now, wallNow, worldSeconds, newOfferId }));
+      actors.set(id, new SpaceActor(world, id, { logger: spaceLogger, personalDrops, requestDropSave, now, wallNow, worldSeconds, newOfferId, ...rolls }));
     }
     return new WorldRouter(world, actors, personalDrops, dropSaves, new Departures(now), characters, logger);
   }
@@ -129,6 +131,11 @@ export class WorldRouter implements AdminWorldRouter {
   /** Keeps what the character carried as they left the world, for their return. */
   departed(characterId: string, transient: PlayerTransient): void {
     this.departures.leave(characterId, transient);
+  }
+
+  /** Forgets what a deleted character carried as they left the world, since they never return. */
+  forgetDeparture(characterId: string): void {
+    this.departures.forget(characterId);
   }
 
   /** What the returning character carried as they left, run on by the time away, or a first join's start (`NO_TRANSIENT`) when no departure of theirs is kept. */

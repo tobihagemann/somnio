@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell, element } from '@/ui';
 import { installDebugAPI, makeDebugAPI } from '@/debugApi';
-import { ClientWorld } from '@/client';
+import { ClientWorld, NO_PROGRESSION_MESSAGE } from '@/client';
 import type { PlacedSeat, Point } from '@somnio/core';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { carrying, inventoryFrame, item } from './helpers/inventory';
@@ -52,15 +52,15 @@ describe('the debug API', () => {
     expect(api.groundScreenPoint(0, 0)).toBeUndefined();
   });
 
-  it("reports the local player once the entity stream has placed it, what a dreamer holds, and an elite's rank and trait", () => {
+  it("reports the local player once the entity stream has placed it, what a dreamer holds, each level, and an elite's rank and trait", () => {
     const app = shell();
     app.controller.selfId = 'self';
     app.controller.entities.set(
       'self',
-      clientEntity({ position: { x: 12.8, z: 9.6 }, facing: 90, outfit: outfit({ mainHand: 'sword', offHand: 'moonstone' }) }),
+      clientEntity({ position: { x: 12.8, z: 9.6 }, facing: 90, level: 3, outfit: outfit({ mainHand: 'sword', offHand: 'moonstone' }) }),
     );
     app.controller.entities.set('npc:EdariaSquare/libus', clientEntity({ id: 'npc:EdariaSquare/libus', kind: 'npc', name: 'Libus', position: { x: 3, z: 4 } }));
-    app.controller.entities.set('monster:1', clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 6, z: 7 } }));
+    app.controller.entities.set('monster:1', clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 6, z: 7 }, level: 2 }));
     app.controller.entities.set(
       'monster:2',
       clientEntity({ id: 'monster:2', kind: 'monster', name: 'Ghost', position: { x: 8, z: 7 }, rank: 'elite', trait: 'shielded' }),
@@ -69,29 +69,28 @@ describe('the debug API', () => {
     const api = makeDebugAPI(app);
     expect(api.player()).toEqual({ x: 12.8, z: 9.6, facing: 90, gait: 'jog', name: 'Tester' });
     expect(api.entities()).toEqual([
-      { id: 'self', kind: 'player', name: 'Tester', x: 12.8, z: 9.6, condition: 'hale', outfit: outfit({ mainHand: 'sword', offHand: 'moonstone' }) },
+      { id: 'self', kind: 'player', name: 'Tester', x: 12.8, z: 9.6, condition: 'hale', level: 3, outfit: outfit({ mainHand: 'sword', offHand: 'moonstone' }) },
       { id: 'npc:EdariaSquare/libus', kind: 'npc', name: 'Libus', x: 3, z: 4, condition: 'hale' },
-      { id: 'monster:1', kind: 'monster', name: 'Ghost', x: 6, z: 7, condition: 'hale' },
+      { id: 'monster:1', kind: 'monster', name: 'Ghost', x: 6, z: 7, condition: 'hale', level: 2 },
       { id: 'monster:2', kind: 'monster', name: 'Ghost', x: 8, z: 7, condition: 'hale', rank: 'elite', trait: 'shielded' },
     ]);
   });
 
-  it("reports the player's own pools, lucidity, inventory, winded state, and open service panel", () => {
+  it("reports the player's own pools, progression, inventory, and open service panel", () => {
     const app = shell();
     const energy = { healthCurrent: 40, healthMax: 100, balanceCurrent: 0, balanceMax: 100, spiritCurrent: 70, spiritMax: 110 };
-    const lucidity = { role: 'healer' as const, ranks: [{ teachingId: 'touch', rank: 1, practice: 2.5 }], study: 'touch' };
+    const progression = { ...NO_PROGRESSION_MESSAGE, level: 2, experience: 40, role: 'healer' as const, talents: [{ talentId: 'touch', rank: 1 }] };
     app.controller.dispatch(enterSpaceFrame());
     app.controller.dispatch({ tag: 'energy', payload: energy });
-    app.controller.dispatch({ tag: 'lucidity', payload: lucidity });
+    app.controller.dispatch({ tag: 'progression', payload: progression });
     const inventory = inventoryFrame(carrying({ coins: 12, worn: [item('moonstone')], bag: [item('cap')] }));
     app.controller.dispatch(inventory);
     app.session.servicePanel = clientEntity({ id: 'npc:EdariaHealerHall/sana', kind: 'npc', service: 'healerMaster' });
 
     const api = makeDebugAPI(app);
     expect(api.energy()).toEqual(energy);
-    expect(api.lucidity()).toEqual(lucidity);
+    expect(api.progression()).toEqual(progression);
     expect(api.inventory()).toEqual(inventory.payload);
-    expect(api.winded()).toBe(true);
     expect(api.servicePanel()).toBe('npc:EdariaHealerHall/sana');
     // No scene draws anything in this shell, so there is nowhere to point.
     expect(api.screenPoint('bren')).toBeUndefined();
@@ -241,19 +240,19 @@ describe('the debug API', () => {
     expect(api.gazeLocked()).toBe(false);
     expect(api.engaged()).toBe(false);
     expect(api.engageAction()).toBeUndefined();
-    expect(api.running()).toBe(false);
+    expect(api.walking()).toBe(false);
 
     app.session.select('monster:1');
     app.controller.dispatch({ tag: 'vitals', payload: { entityId: 'monster:1', health: 0.75 } });
     app.session.toggleEngage();
-    app.session.toggleRun();
+    app.session.toggleWalk();
 
     expect(api.target()).toBe('monster:1');
     expect(api.vitals('monster:1')).toBe(0.75);
     expect(api.gazeLocked()).toBe(true);
     expect(api.engaged()).toBe(true);
     expect(api.engageAction()).toBe('attack');
-    expect(api.running()).toBe(true);
+    expect(api.walking()).toBe(true);
   });
 
   it("reports the belt's abilities with the cooldown each waits on, and the effects of the player and the target in seconds", () => {
@@ -262,12 +261,15 @@ describe('the debug API', () => {
     app.controller.entities.set('self', clientEntity());
     app.controller.entities.set('monster:1', clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 12, z: 30 } }));
     const energy = { healthCurrent: 100, healthMax: 100, balanceCurrent: 100, balanceMax: 100, spiritCurrent: 100, spiritMax: 100 };
-    const ranks = [
-      { teachingId: 'brace', rank: 1, practice: 0 },
-      { teachingId: 'lunge', rank: 1, practice: 0 },
+    const talents = [
+      { talentId: 'brace', rank: 1 },
+      { talentId: 'lunge', rank: 1 },
     ];
     app.controller.dispatch({ tag: 'energy', payload: energy });
-    app.controller.dispatch({ tag: 'lucidity', payload: { role: 'fighter', ranks } });
+    app.controller.dispatch({
+      tag: 'progression',
+      payload: { level: 1, experience: 0, role: 'fighter', talents, bar: [{ abilityId: 'brace' }, { abilityId: 'lunge' }, {}, {}, {}] },
+    });
     app.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [{ abilityId: 'brace', seconds: 9 }] } });
     app.session.select('monster:1');
     app.controller.dispatch({ tag: 'effects', payload: { entityId: 'self', effects: [{ effectId: 'braced', seconds: 4 }] } });

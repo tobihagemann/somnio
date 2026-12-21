@@ -14,7 +14,7 @@ import {
   sectorRect,
   spawnArea,
 } from '@somnio/core';
-import type { DialogStep, Point, QuestLog, Sector } from '@somnio/core';
+import type { DialogStep, People, Point, QuestLog, Sector } from '@somnio/core';
 import type { Service, SomnioMessage } from '@somnio/protocol';
 import registryJSON from '@somnio/core/data/ModelRegistry.json' with { type: 'json' };
 import { outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -25,7 +25,7 @@ import { seededRandom } from '../src/world/random.ts';
 import type { RandomSource } from '../src/world/random.ts';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
 import type { SpaceActorOptions } from '../src/world/spaceActor.ts';
-import { CUDGEL, GHOST, RESPAWN_MS, characterOf, energy, engage, face, lucidity, payloads, wearing } from './support/combat.ts';
+import { CUDGEL, GHOST, RESPAWN_MS, characterOf, energy, engage, face, progression, payloads, wearing } from './support/combat.ts';
 import { collectMessages, entities, entityMoves, recordingOutbox, serverSays } from './support/frames.ts';
 import {
   attachPlayer,
@@ -68,7 +68,7 @@ describe('NPC dialog', () => {
   const OWN: DialogStep = { text: 'Guard up, $name.', when: { role: 'own' } };
   const GRAVES: DialogStep = { text: 'The graves are restless.', when: { quest: 'restless-graves', state: 'held' } };
   const NEWCOMER: AttachPlayerOptions['character'] = {};
-  const FIGHTER: AttachPlayerOptions['character'] = { lucidity: lucidity('fighter'), quests: { active: [], done: ['fighter-trial'] } };
+  const FIGHTER: AttachPlayerOptions['character'] = { progression: progression('fighter'), quests: { active: [], done: ['fighter-trial'] } };
   const ON_THE_ERRAND: QuestLog = { active: [{ questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] }], done: [] };
 
   /** Pugnax's hall: one 20 x 20 m sector with an NPC at (10, 10) as Pugnax, a master of Fighters unless `service` says otherwise. `at` sets the clock and steps the space. */
@@ -292,7 +292,7 @@ describe('NPC dialog', () => {
 
   it('stays free when no step fits the dreamer who asks, counting the ask as their visit', () => {
     const { space, at } = hall({ dialog: [OWN] });
-    const healer = listener(space, NEAR, 'hilde', { character: { lucidity: lucidity('healer'), quests: { ...ON_THE_ERRAND, done: ['healer-trial'] } } });
+    const healer = listener(space, NEAR, 'hilde', { character: { progression: progression('healer'), quests: { ...ON_THE_ERRAND, done: ['healer-trial'] } } });
     const fighter = listener(space, BESIDE, 'bruno', { character: FIGHTER });
     space.handleInteract(PUGNAX, healer.entityId);
     expect(characterOf(space, healer.entityId).quests.active[0]!.progress).toEqual([0, 0, 1, 0, 0]);
@@ -390,7 +390,7 @@ describe('NPC dialog', () => {
     const { space, at } = hall({ dialog: [{ text: 'Be welcome, $name. The Moonstone takes what it gives.', when: { role: 'own' } }] });
     const fighter = listener(space, NEAR, 'bruno', { character: FIGHTER });
     // 4 m off, inside a said line's clear radius.
-    const healer = listener(space, { x: 14, z: 10 }, 'hilde', { character: { lucidity: lucidity('healer') }, locale: 'de' });
+    const healer = listener(space, { x: 14, z: 10 }, 'hilde', { character: { progression: progression('healer') }, locale: 'de' });
     space.handleInteract(PUGNAX, fighter.entityId);
     at(0);
     expect(fighter.heard()).toEqual(['Be welcome, bruno. The Moonstone takes what it gives.']);
@@ -570,7 +570,7 @@ describe('monster aggro and chase', () => {
   const STROLL_STRIDE = monsterKind('ghost').strollMetersPerSecond * 0.05;
   const WEST = headingFromVector(-1, 0);
   /** A Fighter whose Cleave lands a share of a cudgel swing, little enough to leave a Ghost standing. */
-  const CLEAVER = { character: { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) }, inventory: wearing(CUDGEL) };
+  const CLEAVER = { character: { progression: progression('fighter', { strike: 1, cleave: 1 }) }, inventory: wearing(CUDGEL) };
 
   type Steps = (count: number, each?: () => void) => void;
 
@@ -689,6 +689,17 @@ describe('monster aggro and chase', () => {
     expect(await monsterMoves(space, alice.outbox)).toEqual([]);
   });
 
+  it.each<[People, number, boolean]>([
+    ['vigils', 0.5, true],
+    ['umbrae', 0.5, false],
+    ['umbrae', 1.05, true],
+  ])('notices one of the %s standing %f m inside its aggro radius: %s, an Umbra only from 1 m nearer (Light Step)', async (people, inside, chased) => {
+    const { space } = withMonster();
+    const alice = attachPlayer(space, { x: HOME.x + monsterKind('ghost').aggroRadius - inside, z: HOME.z }, 'alice', { character: { people } });
+    space.step(0.05);
+    expect((await monsterMoves(space, alice.outbox)).length > 0).toBe(chased);
+  });
+
   it('chases a dreamer within its aggro radius outside its spawn area', async () => {
     const { space, steps } = withMonster({}, 1);
     const alice = attachPlayer(space, { x: 12, z: 10 }, 'alice');
@@ -760,7 +771,7 @@ describe('monster aggro and chase', () => {
     const { space, steps } = withMonster();
     const alice = attachPlayer(space, { x: 12, z: 12 }, 'alice');
     steps(25);
-    expect(payloads(await collectMessages(alice.outbox), 'blow')).toContainEqual({ attackerId: GHOST, targetId: alice.entityId, hit: true });
+    expect(payloads(await collectMessages(alice.outbox), 'blow')).toContainEqual({ attackerId: GHOST, targetId: alice.entityId, hit: true, amount: 9 });
   });
 
   describe('against a wall along its north side', () => {
@@ -904,7 +915,7 @@ describe('monster aggro and chase', () => {
   it('keeps evading short of a body lying on where it set off from inside its area until it is whole', async () => {
     const { space, steps } = withMonster();
     // Inside its area and its notice, east of it, where it closes on her.
-    const alice = attachPlayer(space, { x: 13.7, z: 10 }, 'alice', { character: { lucidity: lucidity('fighter', { strike: 2 }) }, inventory: wearing() });
+    const alice = attachPlayer(space, { x: 13.7, z: 10 }, 'alice', { character: { progression: progression('fighter', { strike: 2 }) }, inventory: wearing() });
     steps(30);
     const lured = await monsterNow(space);
     expect(inArea(lured)).toBe(true);
@@ -1224,7 +1235,7 @@ describe('monster aggro and chase', () => {
   function struckToHalf() {
     const monster = withMonster();
     const alice = attachPlayer(monster.space, { x: 10, z: 10.7 }, 'alice', {
-      character: { lucidity: lucidity('fighter', { strike: 2 }) },
+      character: { progression: progression('fighter', { strike: 2 }) },
       inventory: wearing(),
     });
     face(monster.space, alice.entityId, HOME);
@@ -1258,7 +1269,7 @@ describe('monster aggro and chase', () => {
     ]);
     expect(ghostBlows()).toEqual([]);
     steps(2);
-    expect(ghostBlows()).toEqual([{ attackerId: GHOST, targetId: bob.entityId, hit: true }]);
+    expect(ghostBlows()).toEqual([{ attackerId: GHOST, targetId: bob.entityId, hit: true, amount: 9 }]);
   });
 
   it('heals nothing while it fights', async () => {
@@ -1478,7 +1489,7 @@ describe('monster aggro and chase', () => {
     const SUNRISE = 30 * 3600;
     const NEXT_NIGHT = 46 * 3600;
     /** A Fighter whose one landed cudgel swing drives a Ghost off. */
-    const SLAYER = { character: { lucidity: lucidity('fighter', { strike: 20 }) }, inventory: wearing(CUDGEL) };
+    const SLAYER = { character: { progression: progression('fighter', { strike: 20 }) }, inventory: wearing(CUDGEL) };
 
     /** A night spawn of one Ghost in the area `withMonster` gives it, at noon on a world clock the test sets, and a watcher who sees it. */
     function nightPack() {
@@ -1558,7 +1569,7 @@ describe('monster aggro and chase', () => {
     /** Within C's notice, east of it, and beyond everyone else's. */
     const PULL_AT: Point = { x: 13.5, z: 10 };
     /** A Fighter whose one landed cudgel swing drives a Ghost off. */
-    const SLAYER = { character: { lucidity: lucidity('fighter', { strike: 20 }) }, inventory: wearing(CUDGEL) };
+    const SLAYER = { character: { progression: progression('fighter', { strike: 20 }) }, inventory: wearing(CUDGEL) };
 
     /**
      * The pack, or `spawns`, in the west of three sectors in a line, on rolls that always land and
@@ -1639,7 +1650,7 @@ describe('monster aggro and chase', () => {
       space.handleTarget(B, prober.entityId);
       space.handleUseAbility('cleave', prober.entityId);
       space.handOver(prober.entityId, false);
-      expect(payloads(await collectMessages(prober.outbox), 'blow')).toEqual([{ attackerId: prober.entityId, targetId: B, hit: true }]);
+      expect(payloads(await collectMessages(prober.outbox), 'blow')).toEqual([{ attackerId: prober.entityId, targetId: B, hit: true, amount: 26 }]);
       steps(80);
       expect(await monsterNow(space, AFAR, A)).toMatchObject(PACK.a);
       expect(await monsterNow(space, AFAR, B)).toMatchObject(PACK.b);

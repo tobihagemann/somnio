@@ -44,11 +44,12 @@ describe('handleWake', () => {
     const w = attached(FALLEN);
     expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: INN, arrived: true });
     expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toBeUndefined();
+    // A quarter of each pool, whole, of a Sopor's 108 Health, 100 Balance, and 100 Spirit.
     expect(w.snapshotIn(INN)).toMatchObject({
       space: INN,
       position: { x: 3, z: 4 },
       facing: INN_SPAWN.facing,
-      energy: { healthCurrent: 25, balanceCurrent: 25, spiritCurrent: 25 },
+      energy: { healthCurrent: 27, balanceCurrent: 25, spiritCurrent: 25 },
     });
     const arrival = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
     expect(arrival.map((message) => message.tag)).toEqual([
@@ -57,7 +58,7 @@ describe('handleWake', () => {
       'entity',
       'inventory',
       'energy',
-      'lucidity',
+      'progression',
       'quests',
       'cooldowns',
       'entity',
@@ -69,19 +70,26 @@ describe('handleWake', () => {
     expect(arrival[2]).toMatchObject({ payload: { id: w.entityId, condition: 'failing' } });
   });
 
+  it('wakes a Vigil with half of each pool (Half Awake)', () => {
+    const w = attached({ ...FALLEN, people: 'vigils' });
+    handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies);
+    // Half, whole, of a Vigil's 103 Health, 103 Balance, and 102 Spirit.
+    expect(w.snapshotIn(INN)?.energy).toMatchObject({ healthCurrent: 52, balanceCurrent: 52, spiritCurrent: 51 });
+  });
+
   it.each<[string, Sector[]]>([
     ['a world without the inn', [makeSector('Town')]],
     ['a world whose inn has no spawn', world({})],
   ])('wakes a fallen dreamer in %s at the starter spawn', (_label, sectors) => {
     const w = attached(FALLEN, sectors);
     expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: STARTER_SECTOR, arrived: true });
-    expect(w.snapshotIn(STARTER_SECTOR)).toMatchObject({ space: STARTER_SECTOR, position: { x: 5, z: 5 }, energy: { healthCurrent: 25 } });
+    expect(w.snapshotIn(STARTER_SECTOR)).toMatchObject({ space: STARTER_SECTOR, position: { x: 5, z: 5 }, energy: { healthCurrent: 27 } });
   });
 
   it('wakes a dreamer who fell in the space they wake in', () => {
     const w = attached(FALLEN, [makeSector(INN, { spawn: { x: 4, z: 4, facing: 0 } })]);
     expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: true });
-    expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toMatchObject({ position: { x: 4, z: 4 }, energy: { healthCurrent: 25 } });
+    expect(w.snapshotIn(OUTDOOR_SPACE_ID)).toMatchObject({ position: { x: 4, z: 4 }, energy: { healthCurrent: 27 } });
   });
 
   it('names no door on the leave everyone who saw the dreamer is sent', () => {

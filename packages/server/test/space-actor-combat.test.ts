@@ -12,7 +12,19 @@ import {
   reachDistance,
   setPieceItem,
 } from '@somnio/core';
-import type { BossMoves, Character, DueBossMoves, EliteTraitId, Inventory, ItemInstance, MonsterKindId, Point, Sector, TelegraphArea } from '@somnio/core';
+import type {
+  BossMoves,
+  Character,
+  DueBossMoves,
+  EliteTraitId,
+  Inventory,
+  ItemInstance,
+  MonsterKindId,
+  People,
+  Point,
+  Sector,
+  TelegraphArea,
+} from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { SomnioMessage } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
@@ -25,6 +37,7 @@ import {
   COINS,
   CUDGEL,
   FALLEN_BESIDE_GHOST,
+  FULL_VIGIL,
   GHOST,
   GHOST_AT,
   MOONSTONE,
@@ -40,7 +53,7 @@ import {
   energyOf,
   engage,
   face,
-  lucidity,
+  progression,
   payloads,
   runSwings,
   strikeAndLeave,
@@ -59,6 +72,7 @@ import {
   makeWorld,
   unconditionalSteps,
 } from './support/sectorFactory.ts';
+import type { AttachPlayerOptions } from './support/sectorFactory.ts';
 import type * as MonsterKinds from '../../core/src/monsterKinds.ts';
 
 /** The area a test lays the Necromancer's wail out as, a ring or a line in place of its circle, or its own while none is set. */
@@ -86,7 +100,7 @@ afterEach(() => {
 });
 
 /** A Fighter whose one landed cudgel swing drives off any nightmare short of a boss. */
-const SLAYER: Partial<Character> = { lucidity: lucidity('fighter', { strike: 100 }) };
+const SLAYER: Partial<Character> = { progression: progression('fighter', { strike: 500 }) };
 
 /**
  * From the moment it is called, a probe that sets the clock `ms` past that moment, steps the space
@@ -111,6 +125,7 @@ describe('attacking a nightmare', () => {
   it.each([
     ['bare hands', wearing(), 8],
     ['the cudgel', wearing(CUDGEL), 18],
+    ["bare hands, for a cudgel above the dreamer's level,", wearing({ ...CUDGEL, requiredLevel: 2 }), 8],
   ])(
     'swings at the target once per swing interval while Attack is on, each for the balance %s cost, and a miss costs it too',
     async (_label, inventory, cost) => {
@@ -133,10 +148,10 @@ describe('attacking a nightmare', () => {
     },
   );
 
-  it('does not swing with less balance than the swing costs', async () => {
+  it('does not swing with no balance', async () => {
     const { space, dice } = arena();
     dice.hit = false;
-    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ balanceCurrent: 7 }) } });
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ balanceCurrent: 0 }) } });
     const before = energyOf(space, alice.entityId);
     attackGhost(space, alice.entityId);
     space.step(0);
@@ -270,7 +285,7 @@ describe('attacking a nightmare', () => {
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ healthCurrent: 9 }) } });
     // In the Ghost's reach as well as in Alice's touch, so it fights the Healer where it stands, in Alice's swing.
     const healer = attachPlayer(space, { x: 10.5, z: 10.5 }, 'healer', {
-      character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
+      character: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) },
       inventory: wearing(MOONSTONE),
     });
     attackGhost(space, alice.entityId);
@@ -346,21 +361,22 @@ describe('attacking a nightmare', () => {
     expect([after(RESPAWN_MS), after(600_000 - 50), after(600_000)].map((end) => end.next)).toEqual([[], [], next]);
   });
 
-  it('splits the bounty among the standing dreamers within the share radius, and gives each of them the practice in full', () => {
+  it('splits the bounty among the standing dreamers within the share radius, and gives each of them the experience in full', () => {
     const { clock, space } = arena();
-    const studying = { lucidity: lucidity('fighter', { strike: 5 }, { study: 'toughening' }) };
-    const striker = attachPlayer(space, BESIDE_GHOST, 'striker', { character: studying, inventory: carrying({ coins: COINS, worn: [CUDGEL] }) });
-    const near = attachPlayer(space, { x: 10, z: 15.9 }, 'near', { character: studying, inventory: carrying({ coins: COINS }) });
-    const far = attachPlayer(space, { x: 10, z: 16.1 }, 'far', { character: studying, inventory: carrying({ coins: COINS }) });
+    const striker = attachPlayer(space, BESIDE_GHOST, 'striker', { character: STRIKER, inventory: carrying({ coins: COINS, worn: [CUDGEL] }) });
+    const near = attachPlayer(space, { x: 10, z: 15.9 }, 'near', { character: STRIKER, inventory: carrying({ coins: COINS }) });
+    const far = attachPlayer(space, { x: 10, z: 16.1 }, 'far', { character: STRIKER, inventory: carrying({ coins: COINS }) });
     const fallen = attachPlayer(space, { x: 12, z: 10 }, 'fallen', {
-      character: { ...studying, energy: energy({ healthCurrent: 0 }) },
+      character: { ...STRIKER, energy: energy({ healthCurrent: 0 }) },
       inventory: carrying({ coins: COINS }),
     });
     attackGhost(space, striker.entityId);
     runSwings({ space, clock }, 3);
-    const practice = (entityId: string) => characterOf(space, entityId).lucidity.ranks.find((held) => held.teachingId === 'toughening')?.practice;
+    const experience = (entityId: string) => characterOf(space, entityId).progression.experience;
     expect([striker, near, far, fallen].map((player) => coinsOf(space, player.entityId))).toEqual([106, 106, 100, 100]);
-    expect([striker, near, far, fallen].map((player) => practice(player.entityId))).toEqual([10, 10, undefined, undefined]);
+    const paid = experience(striker.entityId);
+    expect(paid).toBeGreaterThan(0);
+    expect([striker, near, far, fallen].map((player) => experience(player.entityId))).toEqual([paid, paid, 0, 0]);
   });
 
   it('splits the bounty only among those still in the space, not one who fought it and left', () => {
@@ -375,32 +391,50 @@ describe('attacking a nightmare', () => {
     space.step(0);
     expect(coinsOf(space, bob.entityId)).toBe(monsterKind('ghost').bounty);
   });
-
-  it('raises the health maximum where a Toughening rank is earned, and recovery then passes the old one', async () => {
-    const { clock, space, steps } = arena();
-    const almost = lucidity('fighter', {}, { study: 'toughening' });
-    almost.ranks.push({ teachingId: 'toughening', rank: 0, practice: 15 });
-    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: STRIKER, inventory: wearing(CUDGEL) });
-    // Within the share radius and out of the Ghost's reach, so nothing takes her health.
-    const bob = attachPlayer(space, { x: 10, z: 13 }, 'bob', { character: { lucidity: almost } });
-    attackGhost(space, alice.entityId);
-    runSwings({ space, clock }, 3);
-    expect(characterOf(space, bob.entityId).lucidity.ranks).toContainEqual({ teachingId: 'toughening', rank: 1, practice: 5 });
-    expect(energyOf(space, bob.entityId)).toMatchObject({ healthCurrent: 100, healthMax: 110 });
-    steps(50);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(101);
-    expect(payloads(await collectMessages(bob.outbox), 'energy').some((sent) => sent.healthMax === 110 && sent.healthCurrent === 100)).toBe(true);
-  });
 });
 
 describe('a join', () => {
   it('gives the pools the maxima the ranks give, whatever the row held, and no more in them than that', () => {
     const { space } = arena({}, { ghost: false });
-    const tough = attachPlayer(space, { x: 5, z: 5 }, 'tough', { character: { lucidity: lucidity('fighter', { strike: 1, toughening: 2 }) } });
-    expect(energyOf(space, tough.entityId)).toMatchObject({ healthCurrent: 100, healthMax: 120 });
+    const tough = attachPlayer(space, { x: 5, z: 5 }, 'tough', { character: { progression: progression('fighter', { strike: 1, toughening: 2 }) } });
+    // A Vigil's lean adds 3 Health, 3 Balance, and 2 Spirit to what the ranks give.
+    expect(energyOf(space, tough.entityId)).toMatchObject({ healthCurrent: 100, healthMax: 123 });
     const stale = energy({ healthCurrent: 150, healthMax: 150, spiritCurrent: 130, spiritMax: 130 });
     const plain = attachPlayer(space, { x: 6, z: 5 }, 'plain', { character: { energy: stale } });
-    expect(energyOf(space, plain.entityId)).toEqual(energy());
+    expect(energyOf(space, plain.entityId)).toEqual({ ...FULL_VIGIL, balanceCurrent: 100 });
+  });
+});
+
+describe("the peoples' traits", () => {
+  /** A dreamer of the people at 50 Health. */
+  const hurt = (people: People): AttachPlayerOptions => ({ character: { people, energy: energy({ healthCurrent: 50 }) } });
+
+  /** 199 steps are 9.95 s: 9.95 Health at the rate everyone gets back, 14.93 half again as fast, and 12.44 a quarter faster. */
+  it("gives Health back outside a fight by the peoples' traits: a Sopor's half again as fast, and a quarter faster within 5 m of another dreamer, a standing Lumina", () => {
+    const { space, steps } = arena({}, { ghost: false });
+    const dreamers = [
+      attachPlayer(space, { x: 2, z: 2 }, 'vigil', hurt('vigils')),
+      attachPlayer(space, { x: 2, z: 18 }, 'sopor', hurt('sopors')),
+      attachPlayer(space, { x: 15, z: 10 }, 'lumina', hurt('lumina')),
+      attachPlayer(space, { x: 15, z: 14.9 }, 'warmed', hurt('vigils')),
+      attachPlayer(space, { x: 15, z: 4.9 }, 'beyond', hurt('vigils')),
+    ];
+    attachPlayer(space, { x: 2, z: 4 }, 'fallen', { character: { people: 'lumina', energy: energy({ healthCurrent: 0 }) } });
+    steps(199);
+    expect(dreamers.map(({ entityId }) => energyOf(space, entityId).healthCurrent)).toEqual([59, 64, 59, 62, 59]);
+  });
+
+  it("gives Health back in a fight at the rate everyone gets back, whatever the peoples' traits", () => {
+    /** The Health of a dreamer of the people the Ghost fights, which misses, after 199 steps, with a Lumina 4.2 m off, beyond its notice, or none. */
+    const foughtAfter = (people: People, lumina: boolean): number => {
+      const { space, dice, steps } = arena();
+      dice.hit = false;
+      const fought = attachPlayer(space, BESIDE_GHOST, 'fought', hurt(people));
+      if (lumina) attachPlayer(space, { x: BESIDE_GHOST.x, z: BESIDE_GHOST.z + 4.2 }, 'lumina', hurt('lumina'));
+      steps(199);
+      return energyOf(space, fought.entityId).healthCurrent;
+    };
+    expect([foughtAfter('sopors', false), foughtAfter('vigils', true)]).toEqual([59, 59]);
   });
 });
 
@@ -413,7 +447,7 @@ describe('what the gear worn adds', () => {
     ...common('amulet'),
     rarity: 'uncommon',
     affixes: [
-      { affixId: 'balance-recovery', value: 15 },
+      { affixId: 'steadiness', value: 15 },
       { affixId: 'spirit-recovery', value: 15 },
     ],
   };
@@ -427,38 +461,75 @@ describe('what the gear worn adds', () => {
     space.handleUnequip('offHand', alice.entityId);
     space.handleEquip(STOUT_SHIELD.id, undefined, alice.entityId);
     const health = payloads(await collectMessages(alice.outbox), 'energy').map(({ healthCurrent, healthMax }) => [healthCurrent, healthMax]);
+    // A Vigil's 103 Health, and 8 more with the shield.
     expect(health).toEqual([
-      [108, 108],
-      [100, 100],
-      [100, 108],
+      [108, 111],
+      [103, 103],
+      [103, 111],
     ]);
   });
 
-  /** 39 steps are 1.95 s: 23.4 balance and 1.95 spirit at the base rates, and 26.91 and 2.24 at 15% more. */
+  /**
+   * Beside a Ghost that misses, 99 steps are 4.95 s: 64.35 balance at the rate of a dreamer with no
+   * role, whatever they wear. Spirit comes back at the rate outside a fight for the step before the
+   * Ghost notices them, 0.5, then 4.9 in the fight, or 5.64 at 15% more.
+   */
   it.each([
-    ['nothing', wearing(), 73, 51],
-    ['an amulet that hastens both', wearing(AMULET), 76, 52],
-  ])('recovers Balance and Spirit by the rates of what is worn: %s', (_label, inventory, balance, spirit) => {
-    const { space, steps } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { energy: energy({ balanceCurrent: 50, spiritCurrent: 50 }) }, inventory });
-    steps(39);
+    ['nothing', wearing(), 94, 55],
+    ['an amulet of a larger Balance and a quicker Spirit', wearing(AMULET), 94, 56],
+  ])('recovers Balance by the rate of the role alone, and Spirit by the rates of what is worn: %s', (_label, inventory, balance, spirit) => {
+    const { space, dice, steps } = arena();
+    dice.hit = false;
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ balanceCurrent: 30, spiritCurrent: 50 }) }, inventory });
+    steps(99);
     expect(energyOf(space, alice.entityId)).toMatchObject({ balanceCurrent: balance, spiritCurrent: spirit });
   });
 
-  /** A roll of 0.55 lands under a Ghost's 0.6 at full balance, and under it less the common shield's 4 Guard, but not less 7. */
+  /** A roll of 0.7 lands over a Ghost's 0.6, but under it with a stumble's 0.15 more, which a swing short of Balance makes, bare hands costing 8. */
   it.each([
-    ['nothing', wearing(), true],
-    ['a common shield', wearing(SHIELD), true],
-    ['a shield that rolled Guard', wearing(GUARDING_SHIELD), false],
-  ])("lands a Ghost's strike by the Guard worn: %s", async (_label, inventory, hit) => {
+    ['standing firm', 100, false],
+    ['stumbling', 1, true],
+  ])("lands a Ghost's strike more often on a dreamer who stumbles: %s", async (_label, balanceCurrent, hit) => {
+    const sector = makeSector('TestSector', { monsterSpawns: [makeMonsterSpawn(GHOST_AT)] });
+    const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: { nextUInt32: () => Math.floor(0.7 * 0x1_0000_0000) } });
+    clock.ms = RESPAWN_MS;
+    space.step(0);
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ balanceCurrent }) } });
+    attackGhost(space, alice.entityId);
+    clock.ms += 50;
+    space.step(0.05);
+    expect(payloads(await collectMessages(alice.outbox), 'blow').filter(({ attackerId }) => attackerId === GHOST)).toEqual([
+      { attackerId: GHOST, targetId: alice.entityId, hit, ...(hit ? { amount: 9 } : { avoided: 'dodge' }) },
+    ]);
+  });
+
+  /** A roll of 0.55 lands under a Ghost's 0.6, and under it less the common shield's 4 Guard, but not less 7, a miss the shield blocks. */
+  it.each([
+    ['nothing', wearing(), { hit: true, amount: 9 }],
+    ['a common shield', wearing(SHIELD), { hit: true, amount: 9 }],
+    ['a shield that rolled Guard', wearing(GUARDING_SHIELD), { hit: false, avoided: 'block' }],
+  ])("lands a Ghost's strike by the Guard worn: %s", async (_label, inventory, struck) => {
     const sector = makeSector('TestSector', { monsterSpawns: [makeMonsterSpawn(GHOST_AT)] });
     const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: { nextUInt32: () => Math.floor(0.55 * 0x1_0000_0000) } });
     clock.ms = RESPAWN_MS;
     space.step(0);
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { inventory });
+    face(space, alice.entityId, GHOST_AT);
     clock.ms += 50;
     space.step(0.05);
-    expect(payloads(await collectMessages(alice.outbox), 'blow')).toEqual([{ attackerId: GHOST, targetId: alice.entityId, hit }]);
+    expect(payloads(await collectMessages(alice.outbox), 'blow')).toEqual([{ attackerId: GHOST, targetId: alice.entityId, ...struck }]);
+  });
+
+  /** The same roll of 0.55, from behind a dreamer who joins facing south, away from the Ghost to her north: her Guard holds nothing off. */
+  it("lands a Ghost's strike from behind whatever the Guard worn", async () => {
+    const sector = makeSector('TestSector', { monsterSpawns: [makeMonsterSpawn(GHOST_AT)] });
+    const { clock, space } = makeClockedSpace(makeWorld([sector]), OUTDOOR_SPACE_ID, { random: { nextUInt32: () => Math.floor(0.55 * 0x1_0000_0000) } });
+    clock.ms = RESPAWN_MS;
+    space.step(0);
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { inventory: wearing(GUARDING_SHIELD) });
+    clock.ms += 50;
+    space.step(0.05);
+    expect(payloads(await collectMessages(alice.outbox), 'blow')).toEqual([{ attackerId: GHOST, targetId: alice.entityId, hit: true, amount: 9 }]);
   });
 });
 
@@ -469,27 +540,29 @@ describe('a nightmare striking', () => {
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice');
     steps(1);
     expect(energyOf(space, alice.entityId)).toMatchObject({ healthCurrent: 91, balanceCurrent: 95 });
-    expect(payloads(await collectMessages(alice.outbox), 'blow')).toEqual([{ attackerId: GHOST, targetId: alice.entityId, hit: true }]);
+    expect(payloads(await collectMessages(alice.outbox), 'blow')).toEqual([{ attackerId: GHOST, targetId: alice.entityId, hit: true, amount: 9 }]);
   });
 
   it('strikes on its own rhythm, and announces a miss without harm', async () => {
     const { space, dice, steps } = arena();
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice');
+    face(space, alice.entityId, GHOST_AT);
     dice.hit = false;
     steps(31);
     const blows = payloads(await collectMessages(alice.outbox), 'blow');
     // One at once, the next a second and a half later.
     expect(blows).toEqual([
-      { attackerId: GHOST, targetId: alice.entityId, hit: false },
-      { attackerId: GHOST, targetId: alice.entityId, hit: false },
+      { attackerId: GHOST, targetId: alice.entityId, hit: false, avoided: 'dodge' },
+      { attackerId: GHOST, targetId: alice.entityId, hit: false, avoided: 'dodge' },
     ]);
-    expect(energyOf(space, alice.entityId).healthCurrent).toBe(100);
+    // Only the unit she recovers meanwhile.
+    expect(energyOf(space, alice.entityId).healthCurrent).toBe(101);
   });
 
   it('fells a dreamer at zero health: they cannot move, the nightmare lets them be, and others are told only that', async () => {
     const { space, steps } = arena();
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ healthCurrent: 9 }) } });
-    const watcher = attachPlayer(space, { x: 15, z: 15 }, 'watcher');
+    const watcher = attachPlayer(space, { x: 15, z: 15 }, 'watcher', { character: { energy: FULL_VIGIL } });
     steps(1);
     space.flushMoves();
     expect(space.isFallen(alice.entityId)).toBe(true);
@@ -568,13 +641,13 @@ describe('a nightmare striking', () => {
  */
 describe('a blow struck between two steps', () => {
   const OUT_OF_REACH: Point = { x: 10, z: 12 };
-  const CLEAVER = { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) };
+  const CLEAVER = { progression: progression('fighter', { strike: 1, cleave: 1 }) };
 
   /** A Fighter who steps up to the Ghost from out of its reach, cleaves, and steps back out, all before the next step. */
   function cleaveAndStepBack(space: SpaceActor, entityId: string, sent: readonly SomnioMessage[]): void {
     space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'jog', placementRevision: 0 }, entityId);
     space.handleUseAbility('cleave', entityId);
-    expect(payloads(sent, 'blow').filter((blow) => blow.attackerId === entityId)).toEqual([{ attackerId: entityId, targetId: GHOST, hit: true }]);
+    expect(payloads(sent, 'blow').filter((blow) => blow.attackerId === entityId)).toEqual([{ attackerId: entityId, targetId: GHOST, hit: true, amount: 17 }]);
     space.handleMove({ ...OUT_OF_REACH, facing: 180, gait: 'jog', placementRevision: 0 }, entityId);
   }
 
@@ -586,7 +659,7 @@ describe('a blow struck between two steps', () => {
     const fighter = attachPlayer(space, OUT_OF_REACH, 'fighter', { outbox, character: CLEAVER });
     cleaveAndStepBack(space, fighter.entityId, sent);
     space.step(0);
-    expect(ghostBlows(sent)).toEqual([{ attackerId: GHOST, targetId: fighter.entityId, hit: true }]);
+    expect(ghostBlows(sent)).toEqual([{ attackerId: GHOST, targetId: fighter.entityId, hit: true, amount: 9 }]);
   });
 
   it('is forgotten by a nightmare whose strike is not ready at that step', () => {
@@ -609,7 +682,7 @@ describe('a blow struck between two steps', () => {
     const { outbox, sent } = recordingOutbox();
     const mystic = attachPlayer(space, { x: 10, z: 12.5 }, 'mystic', {
       outbox,
-      character: { lucidity: lucidity('mystic', { ward: 1, 'dream-bolt': 1 }) },
+      character: { progression: progression('mystic', { ward: 1, 'dream-bolt': 1 }) },
       inventory: wearing(WAND),
     });
     space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'jog', placementRevision: 0 }, mystic.entityId);
@@ -628,7 +701,7 @@ describe('threat', () => {
   const withGround = () => arena({ monsterSpawns: [makeMonsterSpawn(GHOST_AT, 6)] });
   /** In the Ghost's reach, and nearer to it than `BESIDE_GHOST`. */
   const NEARER: Point = { x: 10.6, z: 10.2 };
-  const HEALER: Partial<Character> = { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1, depth: 1 }) };
+  const HEALER: Partial<Character> = { progression: progression('healer', { touch: 2, 'drawing-back': 1, depth: 1 }) };
   const targetsOf = (messages: readonly SomnioMessage[], attackerId: string) =>
     payloads(messages, 'blow').flatMap((blow) => (blow.attackerId === attackerId ? [blow.targetId] : []));
 
@@ -636,7 +709,7 @@ describe('threat', () => {
     const { space, steps } = withGround();
     // Each landed swing takes 11, and each mend restores 15.
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 1 }), energy: energy({ healthCurrent: 70 }) },
+      character: { progression: progression('fighter', { strike: 1 }), energy: energy({ healthCurrent: 70 }) },
       inventory: wearing(CUDGEL),
     });
     const healer = attachPlayer(space, NEARER, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
@@ -652,7 +725,9 @@ describe('threat', () => {
     const second = { ...makeMonsterSpawn({ x: 10, z: 14 }, 6), id: 'spawn-2' };
     const { space, steps } = arena({ monsterSpawns: [makeMonsterSpawn({ x: 11, z: 11 }, 6), second] });
     // Out of both nightmares' aggro radius, within Challenge's reach of both.
-    const fighter = attachPlayer(space, { x: 14, z: 15 }, 'fighter', { character: { lucidity: lucidity('fighter', { strike: 1, guard: 1, challenge: 1 }) } });
+    const fighter = attachPlayer(space, { x: 14, z: 15 }, 'fighter', {
+      character: { progression: progression('fighter', { strike: 1, guard: 1, challenge: 1 }) },
+    });
     // Within the second's aggro radius, and in its reach as it passes on its way to the Fighter.
     const healer = attachPlayer(space, { x: 11.77, z: 15.16 }, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
     space.handleUseAbility('challenge', fighter.entityId);
@@ -666,7 +741,9 @@ describe('threat', () => {
     const { space, steps } = arena();
     strikeAndLeave(space, steps);
     // Beyond its aggro radius, within Challenge's reach.
-    const fighter = attachPlayer(space, { x: 10, z: 14.5 }, 'fighter', { character: { lucidity: lucidity('fighter', { strike: 1, guard: 1, challenge: 1 }) } });
+    const fighter = attachPlayer(space, { x: 10, z: 14.5 }, 'fighter', {
+      character: { progression: progression('fighter', { strike: 1, guard: 1, challenge: 1 }) },
+    });
     space.handleTarget(GHOST, fighter.entityId);
     space.handleUseAbility('challenge', fighter.entityId);
     steps(8 * 20);
@@ -701,7 +778,10 @@ describe('threat', () => {
   it('forgets, as a boss, a dreamer who steps outside its chamber, so it strikes a nearer one in its reach there instead', async () => {
     // A Necromancer at the north-west corner of its chamber, which reaches 6 m south and east of it.
     const { space, steps } = arena({ monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT, 6), kind: 'necromancer' }] });
-    const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', { character: { lucidity: lucidity('fighter', { strike: 1 }) }, inventory: wearing(CUDGEL) });
+    const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
+      character: { progression: progression('fighter', { strike: 1 }) },
+      inventory: wearing(CUDGEL),
+    });
     // Outside the chamber, north-west of the Necromancer at its corner, and in its reach.
     const nearer = attachPlayer(space, { x: 9.5, z: 9.6 }, 'nearer');
     attackGhost(space, fighter.entityId);
@@ -774,86 +854,85 @@ describe('a nightmare noticing a dreamer', () => {
 });
 
 describe('balance', () => {
-  const walkTo = (space: ReturnType<typeof arena>['space'], entityId: string, gait: 'walk' | 'jog' | 'run', stride: number) => {
-    let z = 5;
-    return () => {
-      z += stride;
-      space.handleMove({ x: 5, z, facing: 0, gait, placementRevision: 0 }, entityId);
-    };
-  };
+  const blowsBy = (messages: readonly SomnioMessage[], attackerId: string) => payloads(messages, 'blow').filter((blow) => blow.attackerId === attackerId);
 
-  it('drains by the distance run', () => {
-    const { space } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice');
-    space.handleMove({ x: 5, z: 6.5, facing: 0, gait: 'run', placementRevision: 0 }, alice.entityId);
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(95);
-    space.handleMove({ x: 5, z: 6.6, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(95);
+  /** 19 steps are 0.95 s, well clear of a whole number at every rate. */
+  it.each([
+    ['a Fighter', 'fighter', 63],
+    ['a Healer', 'healer', 62],
+    ['a Mystic', 'mystic', 56],
+    ['a dreamer with no role', undefined, 62],
+  ] as const)("recovers at %s's own rate, running or standing", (_label, role, expected) => {
+    for (const gait of [undefined, 'run'] as const) {
+      const { space, steps } = arena({}, { ghost: false });
+      const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { progression: progression(role), energy: energy({ balanceCurrent: 50 }) } });
+      let z = 5;
+      steps(19, () => {
+        if (gait === undefined) return;
+        z += 0.15;
+        space.handleMove({ x: 5, z, facing: 0, gait, placementRevision: 0 }, alice.entityId);
+      });
+      expect(energyOf(space, alice.entityId).balanceCurrent, gait ?? 'standing').toBe(expected);
+    }
   });
 
-  /** 19 steps are 0.95 s: 11.4 standing and 4.56 at a jog, both well clear of a whole number. */
-  it.each([
-    ['standing', undefined, 61],
-    ['at the slow gait', 'walk', 61],
-    ['at a jog, at four tenths of the standing rate', 'jog', 54],
-    ['at a run, not at all', 'run', 50],
-  ] as const)('recovers %s', (_label, gait, expected) => {
-    const { space, steps } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { energy: energy({ balanceCurrent: 50 }) } });
-    // A stride too short for the running drain to take a whole unit over the 19 steps.
-    steps(19, gait === undefined ? undefined : walkTo(space, alice.entityId, gait, 0.01));
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(expected);
-  });
-
-  it.each([
-    [14, 14],
-    [15, 26],
-  ])('starts a dreamer attached with %i balance winded or not by the threshold: walking leaves them at %i', (balance, expected) => {
-    const { space, steps } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { energy: energy({ balanceCurrent: balance }) } });
-    steps(19, walkTo(space, alice.entityId, 'walk', 0.01));
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(expected);
-  });
-
-  it.each([
-    ['winded', 5, 16],
-    ['not winded', 50, 61],
-  ])('recovers a %s dreamer who only turns on the spot at the standing rate', (_label, balance, expected) => {
-    const { space, steps } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', { character: { energy: energy({ balanceCurrent: balance }) } });
-    let facing = 0;
-    steps(19, () => {
-      facing += 10;
-      space.handleMove({ x: 5, z: 5, facing, gait: 'run', placementRevision: 0 }, alice.entityId);
-    });
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(expected);
-  });
-
-  it.each([
-    ['the swing that spends', 8, attackGhost, 1],
-    ['the hit that takes', 15, () => {}, 61],
-  ] as const)('leaves a dreamer winded by %s the last of their balance, and it then holds while they move', (_label, balance, act, runningSteps) => {
+  it('swings short with less than a swing costs, spending all that is left, and the dreamer stumbles for 1 s', () => {
     const { space, dice, steps } = arena();
-    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ balanceCurrent: balance }) } });
-    act(space, alice.entityId);
-    // Running, however short the stride, recovers nothing, so three strikes a second and a half apart take 15 balance to nothing.
-    let x = BESIDE_GHOST.x;
-    steps(runningSteps, () => {
-      x += 0.001;
-      space.handleMove({ x, z: BESIDE_GHOST.z, facing: 180, gait: 'run', placementRevision: 0 }, alice.entityId);
-    });
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(0);
     dice.hit = false;
-    // Half a second, part of it still inside the moving window: a few units back, well short of the threshold.
-    steps(10);
-    const standing = energyOf(space, alice.entityId).balanceCurrent;
-    steps(19, () => {
-      x += 0.001;
-      space.handleMove({ x, z: BESIDE_GHOST.z, facing: 0, gait: 'walk', placementRevision: 0 }, alice.entityId);
-    });
-    expect(standing).toBeGreaterThan(0);
-    expect(standing).toBeLessThan(15);
-    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(standing);
+    const { outbox, sent } = recordingOutbox();
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ balanceCurrent: 7 }) }, outbox });
+    attackGhost(space, alice.entityId);
+    // Bare hands cost 8.
+    space.step(0);
+    expect(blowsBy(sent, alice.entityId)).toEqual([{ attackerId: alice.entityId, targetId: GHOST, hit: false }]);
+    expect(energyOf(space, alice.entityId).balanceCurrent).toBe(0);
+    expect(payloads(sent, 'effects').filter(({ entityId }) => entityId === alice.entityId)).toEqual([
+      { entityId: alice.entityId, effects: [{ effectId: 'stumbling', seconds: 1 }] },
+    ]);
+    sent.length = 0;
+    steps(20);
+    expect(payloads(sent, 'effects').filter(({ entityId }) => entityId === alice.entityId)).toEqual([{ entityId: alice.entityId, effects: [] }]);
+  });
+
+  it('gives back half of what a short swing spent as it lands, whole', () => {
+    const { space, dice } = arena();
+    dice.hit = true;
+    const { outbox, sent } = recordingOutbox();
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { inventory: wearing(CUDGEL), character: { energy: energy({ balanceCurrent: 10 }) }, outbox });
+    sent.length = 0;
+    attackGhost(space, alice.entityId);
+    // The Cudgel costs 18.
+    space.step(0);
+    expect(payloads(sent, 'energy')[0]!.balanceCurrent).toBe(10 - 10 + 5);
+  });
+
+  it("gives back half a landed swing's cost with it, and nothing for a miss", () => {
+    const swingOnce = (hit: boolean): number => {
+      const { space, dice } = arena();
+      dice.hit = hit;
+      const { outbox, sent } = recordingOutbox();
+      const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { inventory: wearing(CUDGEL), outbox });
+      sent.length = 0;
+      attackGhost(space, alice.entityId);
+      space.step(0);
+      return payloads(sent, 'energy')[0]!.balanceCurrent;
+    };
+    expect(swingOnce(true)).toBe(100 - 18 + 9);
+    expect(swingOnce(false)).toBe(100 - 18);
+  });
+});
+
+describe('spirit', () => {
+  /** A step to stir the Ghost, then 19 more of 0.95 s. */
+  it.each([
+    ['slowly while a nightmare fights the dreamer', true, 51],
+    ['quickly outside a fight', false, 60],
+  ] as const)('comes back %s', (_label, fought, expected) => {
+    const { space, dice, steps } = arena({}, { ghost: fought });
+    dice.hit = false;
+    const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { progression: progression('healer'), energy: energy({ spiritCurrent: 50 }) } });
+    steps(20);
+    expect(energyOf(space, alice.entityId).spiritCurrent).toBe(expected);
   });
 });
 
@@ -918,7 +997,7 @@ describe('a target', () => {
     space.handleTarget(GHOST, aliceId);
     steps(1);
     expect(alice.sent.map(({ entityId }) => entityId)).toEqual([GHOST]);
-    expect(energyOf(space, aliceId).balanceCurrent).toBe(100);
+    expect(energyOf(space, aliceId).balanceCurrent).toBe(FULL_VIGIL.balanceMax);
     expect(payloads(await collectMessages(alice.outbox), 'blow').filter((blow) => blow.attackerId === aliceId)).toEqual([]);
   });
 
@@ -952,7 +1031,7 @@ describe('a target', () => {
     const healer = vitalsOutbox(clock);
     const healerId = attachPlayer(space, { x: 5, z: 5 }, 'healer', {
       outbox: healer.outbox,
-      character: { lucidity: lucidity('healer', { touch: 2 }) },
+      character: { progression: progression('healer', { touch: 2 }) },
       inventory: wearing(MOONSTONE),
     }).entityId;
     const hurt = attachPlayer(space, { x: 5, z: 5.7 }, 'hurt', { character: { energy: energy({ healthCurrent: 50 }) } });
@@ -961,8 +1040,8 @@ describe('a target', () => {
     steps(5);
     expect(healer.sent.map(({ entityId, health }) => ({ entityId, health }))).toEqual([
       { entityId: GHOST, health: 1 },
-      { entityId: hurt.entityId, health: 0.5 },
-      { entityId: hurt.entityId, health: 0.6 },
+      { entityId: hurt.entityId, health: 0.49 },
+      { entityId: hurt.entityId, health: 0.58 },
     ]);
   });
 });
@@ -980,13 +1059,15 @@ describe('an elite', () => {
     return alice.sent.map((vitals) => vitals.health);
   }
 
-  it('carries its rank and its trait on its entity frame, and an ordinary nightmare neither', async () => {
+  it("carries its kind's level, its rank, and its trait on its entity frame, and an ordinary nightmare its level alone", async () => {
     const elite = arena({}, { elite: 'stony' }).space;
     const ordinary = arena().space;
     const ghostOf = async (space: SpaceActor) =>
       entities(await collectMessages(attachPlayer(space, { x: 5, z: 5 }).outbox)).find((entity) => entity.id === GHOST);
-    expect(await ghostOf(elite)).toMatchObject({ name: 'Ghost', rank: 'elite', trait: 'stony' });
+    const { level } = monsterKind('ghost');
+    expect(await ghostOf(elite)).toMatchObject({ name: 'Ghost', level, rank: 'elite', trait: 'stony' });
     const plainGhost = (await ghostOf(ordinary))!;
+    expect(plainGhost.level).toBe(level);
     expect('rank' in plainGhost || 'trait' in plainGhost).toBe(false);
   });
 
@@ -1001,23 +1082,23 @@ describe('an elite', () => {
   it.each([
     // An ordinary Ghost's 60 health takes the whole 23 of each landed swing.
     ['an ordinary Ghost', undefined, [1, 0.62, 0.23]],
-    // Stony takes 0.6 of each, 14, from the elite's 150.
-    ['a Stony elite', 'stony', [1, 0.91, 0.81]],
+    // Stony takes 0.6 of each, 14, from the elite's 168.
+    ['a Stony elite', 'stony', [1, 0.92, 0.83]],
     // The shield takes the first 15 of the first swing, and the second lands whole.
-    ['a Shielded elite', 'shielded', [1, 0.95, 0.79]],
+    ['a Shielded elite', 'shielded', [1, 0.95, 0.82]],
   ] as const)("takes slot 1's swings by its trait and its health: %s", (_label, trait, shares) => {
     expect(healthUnderSwings(trait, STRIKER, 30, (space, id) => space.handleEngage(true, id))).toEqual(shares);
   });
 
   it.each([
-    // Cleave's first rank takes 0.6 of a landed cudgel swing, 6.6, taken whole as 7 of 60.
-    ['an ordinary Ghost', undefined, [1, 0.88]],
-    // Stony takes 0.6 of that again, 4 of 150.
-    ['a Stony elite', 'stony', [1, 0.97]],
-    // The shield takes all of it, so it lands nothing.
-    ['a Shielded elite', 'shielded', [1]],
+    // Cleave's first rank takes 2.4 times a landed cudgel swing, 26.4, taken whole as 26 of 60.
+    ['an ordinary Ghost', undefined, [1, 0.57]],
+    // Stony takes 0.6 of that again, 16 of 168.
+    ['a Stony elite', 'stony', [1, 0.9]],
+    // The shield takes the first 15 of it, and the rest, 11 of 168, lands.
+    ['a Shielded elite', 'shielded', [1, 0.93]],
   ] as const)("takes Cleave's swing by its trait and its health: %s", (_label, trait, shares) => {
-    const cleaver = { lucidity: lucidity('fighter', { strike: 1, cleave: 1 }) };
+    const cleaver = { progression: progression('fighter', { strike: 1, cleave: 1 }) };
     expect(healthUnderSwings(trait, cleaver, 10, (space, id) => space.handleUseAbility('cleave', id))).toEqual(shares);
   });
 
@@ -1112,8 +1193,13 @@ describe('the Necromancer', () => {
   const OUTSIDE: Point = { x: 3.8, z: 10 };
   /** Outside the chamber too, beside the watcher, where a dreamer it chased steps out to. */
   const STEPPED_OUT: Point = { x: 3.5, z: 11 };
-  /** A Fighter whose every landed cudgel swing takes 23, with 150 health, enough to take three wails. */
-  const TOUGH: Partial<Character> = { lucidity: lucidity('fighter', { strike: 5, toughening: 5 }), energy: energy({ healthCurrent: 150, healthMax: 150 }) };
+  /** What every landed cudgel swing of `TOUGH` takes. */
+  const TOUGH_SWING = 23;
+  /** A Fighter whose every landed cudgel swing takes `TOUGH_SWING`, with 150 health, enough to take three wails. */
+  const TOUGH: Partial<Character> = {
+    progression: progression('fighter', { strike: 5, toughening: 5 }),
+    energy: energy({ healthCurrent: 150, healthMax: 150 }),
+  };
   const STEP_MS = 50;
   /** The steps it takes the Necromancer to give its fight up once it has no one to chase. */
   const GIVE_UP_STEPS = (BOSS_MOVES.necromancer.giveUpSeconds * 1000) / STEP_MS;
@@ -1170,10 +1256,15 @@ describe('the Necromancer', () => {
     ],
   ] as const;
 
-  /** Six Fighters round the Necromancer in its reach, each swinging at it, who drive it off within its first wail when every swing lands. */
+  /**
+   * Enough Fighters round the Necromancer in its reach, each swinging at it, to drive it off within
+   * its first wail when every swing lands: each swings at once and every second after, so seven
+   * swings each land before the wail strikes 6.5 s into the fight, and five before it is cast at 4 s.
+   */
+  const STRIKERS = Math.ceil(monsterKind('necromancer').health / (TOUGH_SWING * 7));
   const ringOfStrikers = (space: SpaceActor) =>
-    Array.from({ length: 6 }, (_, index) => {
-      const radians = (index * Math.PI) / 3;
+    Array.from({ length: STRIKERS }, (_, index) => {
+      const radians = (index * 2 * Math.PI) / STRIKERS;
       const at = { x: LAIR_AT.x + 0.7 * Math.sin(radians), z: LAIR_AT.z + 0.7 * Math.cos(radians) };
       const striker = recordingOutbox();
       const { entityId } = attachPlayer(space, at, `striker-${index}`, { outbox: striker.outbox, character: TOUGH, inventory: wearing(CUDGEL) });
@@ -1203,8 +1294,12 @@ describe('the Necromancer', () => {
     // Past the 5 s a boss counts with no one to chase before it gives a fight up, which it never began.
     steps(120);
     const blows = payloads(sent, 'blow');
-    expect(blows.filter((blow) => blow.attackerId === BOSS)).toEqual(Array.from({ length: 3 }, () => ({ attackerId: BOSS, targetId: alice, hit: true })));
-    expect(blows.filter((blow) => blow.attackerId === alice)).toEqual(Array.from({ length: 6 }, () => ({ attackerId: alice, targetId: BOSS, hit: true })));
+    expect(blows.filter((blow) => blow.attackerId === BOSS)).toEqual(
+      Array.from({ length: 3 }, () => ({ attackerId: BOSS, targetId: alice, hit: true, amount: 20 })),
+    );
+    expect(blows.filter((blow) => blow.attackerId === alice)).toEqual(
+      Array.from({ length: 6 }, () => ({ attackerId: alice, targetId: BOSS, hit: true, amount: 23 })),
+    );
     const health = payloads(sent, 'vitals').map((vitals) => vitals.health);
     expect(health).toEqual(health.toSorted((one, other) => other - one));
     expect(minionsIn(sent)).toEqual([]);
@@ -1242,11 +1337,14 @@ describe('the Necromancer', () => {
     const raised = attachPlayer(space, { x: 13.5, z: 10 }, 'raised', { character: { energy: energy({ healthCurrent: 0 }) } });
     // Outside the circle, within touch of the dreamer it raises.
     const healer = attachPlayer(space, { x: 14.3, z: 10 }, 'healer', {
-      character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
+      character: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) },
       inventory: wearing(MOONSTONE),
     });
     // More than a Veil's 5 m from every other dreamer, so it veils the Mystic alone.
-    const veiled = attachPlayer(space, { x: 10, z: 15.9 }, 'veiled', { character: { lucidity: lucidity('mystic', { veil: 1 }) }, inventory: wearing(WAND) });
+    const veiled = attachPlayer(space, { x: 10, z: 15.9 }, 'veiled', {
+      character: { progression: progression('mystic', { veil: 1 }) },
+      inventory: wearing(WAND),
+    });
     engage(space, raised.entityId, healer.entityId);
     untilWail(steps);
     space.handleUseAbility('veil', veiled.entityId);
@@ -1277,10 +1375,10 @@ describe('the Necromancer', () => {
   it('fells a dreamer at their last health as a strike does: slot 1 off and a correction, and a Healer raises them after', () => {
     const { space, steps, odds } = lair();
     const { outbox, sent } = recordingOutbox();
-    const alice = attachPlayer(space, BESIDE_BOSS, 'alice', { outbox, character: { energy: energy({ healthCurrent: 40 }) } });
+    const alice = attachPlayer(space, BESIDE_BOSS, 'alice', { outbox, character: { energy: energy({ healthCurrent: 35 }) } });
     // In the Necromancer's reach as well as in Alice's touch where her body lies once felled, so it stays where Alice's swing meets it.
     const healer = attachPlayer(space, { x: 10.5, z: 10.6 }, 'healer', {
-      character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
+      character: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) },
       inventory: wearing(MOONSTONE),
     });
     face(space, alice.entityId, LAIR_AT);
@@ -1316,7 +1414,7 @@ describe('the Necromancer', () => {
     const { space, steps } = lair();
     const alice = recordingOutbox();
     // 300 health, enough to stand through the wails and the minions' blows until the fourth move is cast.
-    const sturdy = { lucidity: lucidity('fighter', { toughening: 20 }), energy: energy({ healthCurrent: 300, healthMax: 300 }) };
+    const sturdy = { progression: progression('fighter', { toughening: 20 }), energy: energy({ healthCurrent: 300, healthMax: 300 }) };
     attachPlayer(space, BESIDE_BOSS, 'alice', { outbox: alice.outbox, character: sturdy });
     const cast: [number, string][] = [];
     for (let step = 1; step <= 340; step += 1) {
@@ -1349,21 +1447,21 @@ describe('the Necromancer', () => {
     ]);
   });
 
-  it('calls up two minions at a time round it on its chamber as a fight begins and every 15 s, never more than four standing', () => {
+  it('calls up a minion round it on its chamber as a fight begins and every 20 s, never more than two standing', () => {
     const { space, steps } = lair();
     attachPlayer(space, BESIDE_BOSS, 'alice', { character: TOUGH });
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
-    expect(minionsIn(watcher.sent)).toHaveLength(2);
-    steps(299);
-    expect(minionsIn(watcher.sent)).toHaveLength(2);
+    expect(minionsIn(watcher.sent)).toHaveLength(1);
+    steps(399);
+    expect(minionsIn(watcher.sent)).toHaveLength(1);
     steps(1);
-    expect(minionsIn(watcher.sent)).toHaveLength(4);
-    // Past the third call, which waits out the wail under way as it falls due.
-    steps(400);
+    expect(minionsIn(watcher.sent)).toHaveLength(2);
+    // Past the third call.
+    steps(500);
     const minions = minionsIn(watcher.sent);
-    expect(minions).toHaveLength(4);
+    expect(minions).toHaveLength(2);
     for (const minion of minions) {
       expect(minion).toMatchObject({ kind: 'monster', characterModelId: 'skeleton-minion', name: 'Skeleton', condition: 'hale' });
       const away = Math.hypot(minion.x - LAIR_AT.x, minion.z - LAIR_AT.z);
@@ -1405,7 +1503,7 @@ describe('the Necromancer', () => {
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
     const minions = minionsIn(watcher.sent).map((minion) => minion.id);
-    expect(minions).toHaveLength(2);
+    expect(minions).toHaveLength(1);
     space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice.entityId);
     steps(GIVE_UP_STEPS - 1);
     space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run', placementRevision: 0 }, alice.entityId);
@@ -1438,15 +1536,15 @@ describe('the Necromancer', () => {
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
-    expect(minionsIn(watcher.sent)).toHaveLength(2);
+    expect(minionsIn(watcher.sent)).toHaveLength(1);
     space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, alice.entityId);
     steps(GIVE_UP_STEPS + 1);
     space.handleMove({ ...BESIDE_BOSS, facing: 90, gait: 'run', placementRevision: 0 }, alice.entityId);
     // Whole, it rests the step after giving up, and its next fight begins the step after that.
     steps(1);
-    expect(minionsIn(watcher.sent)).toHaveLength(2);
+    expect(minionsIn(watcher.sent)).toHaveLength(1);
     steps(1);
-    expect(minionsIn(watcher.sent)).toHaveLength(4);
+    expect(minionsIn(watcher.sent)).toHaveLength(2);
   });
 
   it('tells everyone who sees it of its own notice, and of none by a minion it calls up', () => {
@@ -1454,8 +1552,8 @@ describe('the Necromancer', () => {
     attachPlayer(space, BESIDE_BOSS, 'alice', { character: TOUGH });
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
-    steps(301);
-    expect(minionsIn(watcher.sent)).toHaveLength(4);
+    steps(401);
+    expect(minionsIn(watcher.sent)).toHaveLength(2);
     expect(payloads(watcher.sent, 'notice')).toEqual([{ monsterId: BOSS }]);
   });
 
@@ -1467,7 +1565,7 @@ describe('the Necromancer', () => {
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
     const minions = minionsIn(watcher.sent).map((minion) => minion.id);
-    expect(minions).toHaveLength(2);
+    expect(minions).toHaveLength(1);
     // Past the longest a nightmare at rest waits before it wanders.
     steps(NIGHTMARE_WANDER.everySeconds.max * 20 + 1);
     space.flushMoves();
@@ -1484,7 +1582,7 @@ describe('the Necromancer', () => {
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
     const minions = minionsIn(watcher.sent).map((minion) => minion.id);
-    expect(minions).toHaveLength(2);
+    expect(minions).toHaveLength(1);
     space.handleMove({ ...STEPPED_OUT, facing: 270, gait: 'run', placementRevision: 0 }, aliceId);
     steps(GIVE_UP_STEPS);
     expect(endsOf(watcher.sent, minions)).toEqual(minions.map(() => STANDING));
@@ -1542,7 +1640,7 @@ describe('the Necromancer', () => {
     const { space, steps } = lair({ high: 0.75 });
     const { outbox, sent } = recordingOutbox();
     // With 150 health, enough to take a wail, and a common cudgel's swing, which drives no minion off in 5 s.
-    const character = { lucidity: lucidity('fighter', { toughening: 5 }), energy: energy({ healthCurrent: 150, healthMax: 150 }) };
+    const character = { progression: progression('fighter', { toughening: 5 }), energy: energy({ healthCurrent: 150, healthMax: 150 }) };
     const alice = attachPlayer(space, BESIDE_BOSS, 'alice', { outbox, character, inventory: wearing(CUDGEL) }).entityId;
     steps(1);
     // On the chamber's west edge, where the Necromancer and its minions come to her.
@@ -1581,8 +1679,8 @@ describe('the Necromancer', () => {
     expect(minions.length).toBeGreaterThan(0);
     expect(endsOf(watcher.sent, [BOSS, ...minions])).toEqual([{ fallen: true, left: false, crumbled: false }, ...minions.map(() => CRUMBLED)]);
     steps(20);
-    // The bounty of 200 split six ways, and nothing for a minion.
-    for (const striker of strikers) expect(payloads(striker.sent, 'inventory').at(-1)?.coins).toBe(33);
+    // The bounty split among the strikers, and nothing for a minion.
+    for (const striker of strikers) expect(payloads(striker.sent, 'inventory').at(-1)?.coins).toBe(Math.floor(monsterKind('necromancer').bounty / STRIKERS));
     expect(payloads(watcher.sent, 'inventory').map((inventory) => inventory.coins)).toEqual([0]);
   });
 
@@ -1595,14 +1693,14 @@ describe('the Necromancer', () => {
     const minion = minionsIn(watcher.sent)[0]!;
     // 6.1 m south-west of it, and within a bolt's reach of every minion it calls up west of it.
     const alice = attachPlayer(space, { x: LAIR_AT.x - 1.7, z: LAIR_AT.z + 5.9 }, 'alice', {
-      character: { lucidity: lucidity('mystic', { 'dream-bolt': 1 }) },
+      character: { progression: progression('mystic', { 'dream-bolt': 1 }) },
       inventory: wearing(WAND),
     }).entityId;
     space.handleTarget(minion.id, alice);
     space.handleUseAbility('dream-bolt', alice);
     for (let step = 0; step < 400 && !endsOf(watcher.sent, [BOSS])[0]!.fallen; step += 1) steps(1);
     expect(endsOf(watcher.sent, [BOSS])[0]!.fallen).toBe(true);
-    expect(coinsOf(space, alice)).toBe(Math.floor(monsterKind('necromancer').bounty / 7));
+    expect(coinsOf(space, alice)).toBe(Math.floor(monsterKind('necromancer').bounty / (STRIKERS + 1)));
   });
 
   it("lies for a boss's lie time once driven off", () => {
@@ -1637,11 +1735,27 @@ describe('the Necromancer', () => {
     expect(payloads(await collectMessages(joined ?? carol.outbox), 'telegraph')).toEqual([]);
   });
 
-  it('leaves each dreamer who shares it a drop for each of its four rolls', () => {
+  it('leaves each dreamer with a role who shares it a piece of their set and a drop for each of its four rolls', () => {
     const { space, steps } = lair({ high: 0.75, drops: true });
     const strikers = ringOfStrikers(space);
     for (let step = 0; step < 400 && !endsOf(strikers[0]!.sent, [BOSS])[0]!.fallen; step += 1) steps(1);
-    for (const striker of strikers) expect(payloads(striker.sent, 'loot')).toHaveLength(4);
+    for (const striker of strikers) {
+      const rarities = payloads(striker.sent, 'loot').map(({ contents }) => (contents.kind === 'item' ? contents.rarity : contents.kind));
+      expect(rarities.filter((rarity) => rarity === 'epic')).toHaveLength(1);
+      expect(rarities).toHaveLength(5);
+    }
+  });
+
+  it("counts a kill that gives no set piece toward each sharer's next from it, apart, and starts it over with one", () => {
+    for (const [drops, misses] of [
+      [false, 1],
+      [true, 0],
+    ] as const) {
+      const { space, steps } = lair({ high: 0.75, drops });
+      const strikers = ringOfStrikers(space);
+      for (let step = 0; step < 400 && !endsOf(strikers[0]!.sent, [BOSS])[0]!.fallen; step += 1) steps(1);
+      for (const { entityId } of strikers) expect(space.handOver(entityId, false)!.checkpoint.character.luck.sets).toEqual({ necromancer: misses });
+    }
   });
 
   it("drops a sharer with a role pieces of their role's set among its armor and jewelry", () => {
@@ -1666,7 +1780,7 @@ describe('the Necromancer', () => {
     const aliceId = attachPlayer(space, beside, 'alice', { outbox: alice.outbox, character: TOUGH, inventory: wearing(CUDGEL) }).entityId;
     face(space, aliceId, minion);
     engage(space, minion.id, aliceId);
-    for (let step = 0; step < 200 && !endsOf(watcher.sent, [minion.id])[0]!.fallen; step += 1) steps(1);
+    for (let step = 0; step < 400 && !endsOf(watcher.sent, [minion.id])[0]!.fallen; step += 1) steps(1);
     expect(endsOf(watcher.sent, [minion.id])[0]!.fallen).toBe(true);
     // Its bounty of 14 split with Bob, who stands within the share radius.
     expect(payloads(alice.sent, 'inventory').at(-1)?.coins).toBe(7);
@@ -1764,7 +1878,7 @@ describe('the Necromancer', () => {
 });
 
 describe('slot 1 at a dreamer', () => {
-  const HEALER: Partial<Character> = { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) };
+  const HEALER: Partial<Character> = { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) };
   const HURT: Partial<Character> = { energy: energy({ healthCurrent: 50 }) };
 
   it.each<[string, Partial<Character>, Inventory]>([
@@ -1871,7 +1985,8 @@ describe('slot 1 at a dreamer', () => {
   it('stays on when the dreamer mended falls, and raises them once the Healer steps into touch', async () => {
     const { space, steps, dice } = arena();
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', { character: { energy: energy({ healthCurrent: 9 }) } });
-    const healer = attachPlayer(space, { x: 10, z: 13.8 }, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
+    // Beyond the reach of Touch at rank 2, 4 m.
+    const healer = attachPlayer(space, { x: 10, z: 14.8 }, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
     engage(space, fighter.entityId, healer.entityId);
     steps(1);
     expect(space.isFallen(fighter.entityId)).toBe(true);
@@ -1885,7 +2000,7 @@ describe('slot 1 at a dreamer', () => {
 });
 
 describe('slot 1 with two hands', () => {
-  const HEALER: Partial<Character> = { lucidity: lucidity('healer', { touch: 2 }) };
+  const HEALER: Partial<Character> = { progression: progression('healer', { touch: 2 }) };
   const HURT: Partial<Character> = { energy: energy({ healthCurrent: 50 }) };
   const MOONSTONE_PUT_AWAY = carrying({ worn: [CUDGEL], bag: [MOONSTONE] });
   const blowsBy = (messages: readonly SomnioMessage[], attackerId: string) => payloads(messages, 'blow').filter((blow) => blow.attackerId === attackerId);
@@ -2062,10 +2177,10 @@ describe('wearing and putting away', () => {
   });
 
   it("refuses another role's set piece, changing nothing and answering nothing, and wears it for its role", async () => {
-    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000060', ...setPieceItem('cap', 3, 'healer') };
+    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000060', ...setPieceItem('cap', 3, 'healer', 1) };
     const { space } = arena({}, { ghost: false });
     const fighter = attachPlayer(space, { x: 5, z: 5 }, 'fighter', { character: STRIKER, inventory: carrying({ bag: [wimple] }) });
-    const healer = attachPlayer(space, { x: 6, z: 5 }, 'healer', { character: { lucidity: lucidity('healer') }, inventory: carrying({ bag: [wimple] }) });
+    const healer = attachPlayer(space, { x: 6, z: 5 }, 'healer', { character: { progression: progression('healer') }, inventory: carrying({ bag: [wimple] }) });
     space.handleEquip(wimple.id, undefined, fighter.entityId);
     space.handleEquip(wimple.id, undefined, healer.entityId);
     expect(inventoryOf(space, fighter.entityId)).toEqual(carrying({ bag: [wimple] }));
@@ -2073,12 +2188,29 @@ describe('wearing and putting away', () => {
     expect(inventoryOf(space, healer.entityId).equipped).toEqual({ head: wimple });
   });
 
+  it('refuses an item above the level, changing nothing, and wears it once the dreamer reaches its level', () => {
+    const helm: ItemInstance = { ...CAP, id: '00000000-0000-7000-8000-000000000062', requiredLevel: 13 };
+    const { space } = arena({}, { ghost: false });
+    const below = attachPlayer(space, { x: 5, z: 5 }, 'below', {
+      character: { progression: progression('fighter', {}, { level: 12 }) },
+      inventory: carrying({ bag: [helm] }),
+    });
+    const reached = attachPlayer(space, { x: 6, z: 5 }, 'reached', {
+      character: { progression: progression('fighter', {}, { level: 13 }) },
+      inventory: carrying({ bag: [helm] }),
+    });
+    space.handleEquip(helm.id, undefined, below.entityId);
+    space.handleEquip(helm.id, undefined, reached.entityId);
+    expect(inventoryOf(space, below.entityId)).toEqual(carrying({ bag: [helm] }));
+    expect(inventoryOf(space, reached.entityId).equipped).toEqual({ head: helm });
+  });
+
   it("changes places between a worn piece and a set piece in the bag for the set's role alone", () => {
-    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000061', ...setPieceItem('cap', 3, 'healer') };
+    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000061', ...setPieceItem('cap', 3, 'healer', 1) };
     const { space } = arena({}, { ghost: false });
     const worn = carrying({ worn: [CAP], bag: [wimple] });
     const fighter = attachPlayer(space, { x: 5, z: 5 }, 'fighter', { character: STRIKER, inventory: worn });
-    const healer = attachPlayer(space, { x: 6, z: 5 }, 'healer', { character: { lucidity: lucidity('healer') }, inventory: worn });
+    const healer = attachPlayer(space, { x: 6, z: 5 }, 'healer', { character: { progression: progression('healer') }, inventory: worn });
     space.handleMoveItem(CAP.id, 0, fighter.entityId);
     space.handleMoveItem(CAP.id, 0, healer.entityId);
     expect(inventoryOf(space, fighter.entityId)).toEqual(worn);
@@ -2155,14 +2287,14 @@ describe('what a dreamer never does', () => {
   it('does nothing a fallen dreamer asks for: no Attack, no answer, no Mend', async () => {
     const { space, steps, dice } = arena({ npcs: [makeNPC('guard', { x: 10, z: 12 }, { greeting: 'Hello, $name.', dialog: unconditionalSteps('More.') })] });
     dice.hit = false;
-    const fallen = { energy: energy({ healthCurrent: 0 }), lucidity: lucidity('healer', { touch: 3 }) };
+    const fallen = { energy: energy({ healthCurrent: 0 }), progression: progression('healer', { touch: 3 }) };
     const alice = attachPlayer(space, { x: 10, z: 10.85 }, 'alice', { character: fallen, inventory: wearing(MOONSTONE) });
     const hurt = attachPlayer(space, { x: 10.6, z: 10.85 }, 'hurt', { character: { energy: energy({ healthCurrent: 50 }) } });
     engage(space, GHOST, alice.entityId);
     space.handleInteract('npc:TestSector/guard', alice.entityId);
     engage(space, hurt.entityId, alice.entityId);
     steps(1);
-    expect(energyOf(space, alice.entityId)).toEqual(fallen.energy);
+    expect(energyOf(space, alice.entityId)).toEqual({ ...FULL_VIGIL, healthCurrent: 0, balanceCurrent: 100, spiritCurrent: 100 });
     expect(energyOf(space, hurt.entityId).healthCurrent).toBe(50);
     const messages = await collectMessages(hurt.outbox);
     // The guard greets whoever is near, and says no more to one who asked while fallen.

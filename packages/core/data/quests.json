@@ -86,7 +86,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "petal-wisp", "sector": "BlossomMeadow", "count": 5, "labelKey": "Drive off 5 Petal Wisps in the Blossom Meadow." }
     ],
-    "reward": { "coins": 25, "practice": 15 }
+    "reward": { "coins": 25 }
   },
   "a-word-to-the-orchards": {
     "labelKey": "A Word to the Orchards",
@@ -105,7 +105,7 @@
       { "kind": "driveOff", "monsterKind": "field-bee", "sector": "BeeFields", "count": 6, "labelKey": "Drive off 6 Field Bees in the Bee Fields." },
       { "kind": "collect", "monsterKind": "wax-golem", "count": 2, "labelKey": "Gather 2 Wax Cores from Wax Golems." }
     ],
-    "reward": { "coins": 60, "practice": 30 }
+    "reward": { "coins": 60 }
   },
   "the-queen-in-the-comb": {
     "labelKey": "The Queen in the Comb",
@@ -113,7 +113,7 @@
     "turnIn": "npc:Hive/lentus",
     "needs": { "quest": "the-swollen-comb" },
     "objectives": [{ "kind": "driveOff", "monsterKind": "hive-queen", "count": 1, "labelKey": "Drive off the Hive Queen in the Queen's Cell." }],
-    "reward": { "coins": 150, "practice": 50, "gear": 1, "setPiece": true }
+    "reward": { "coins": 150, "gear": 1, "setPiece": true }
   },
   "what-the-thaw-carries": {
     "labelKey": "What the Thaw Carries",
@@ -123,7 +123,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "melt-newt", "sector": "ThawRivers", "count": 5, "labelKey": "Drive off 5 Melt Newts at the Thaw Rivers." }
     ],
-    "reward": { "coins": 70, "practice": 30 }
+    "reward": { "coins": 70 }
   },
   "the-strangled-town": {
     "labelKey": "The Strangled Town",
@@ -140,7 +140,7 @@
       },
       { "kind": "driveOff", "monsterKind": "bud-shaman", "sector": "OvergrownRuin", "count": 2, "labelKey": "Drive off 2 Bud Shamans in the Overgrown Ruin." }
     ],
-    "reward": { "coins": 100, "practice": 40, "gear": 1 }
+    "reward": { "coins": 100, "gear": 1 }
   },
   "into-the-bloom": {
     "labelKey": "Into the Bloom",
@@ -148,7 +148,7 @@
     "turnIn": "npc:Jungle/semita",
     "needs": { "quest": "the-strangled-town" },
     "objectives": [{ "kind": "collect", "monsterKind": "plume-warden", "count": 4, "labelKey": "Gather 4 Plumes from Plume Wardens." }],
-    "reward": { "coins": 120, "practice": 50 }
+    "reward": { "coins": 120 }
   },
   "soothing-ver": {
     "labelKey": "Soothing Ver",
@@ -156,7 +156,7 @@
     "turnIn": "npc:VersHeart/custos",
     "needs": { "quest": "into-the-bloom" },
     "objectives": [{ "kind": "driveOff", "monsterKind": "ver", "count": 1, "labelKey": "Soothe Ver in her Heart." }],
-    "reward": { "coins": 300, "practice": 80, "gear": 1, "setPiece": true }
+    "reward": { "coins": 300, "gear": 1, "setPiece": true }
   },
   "half-remembered": {
     "labelKey": "Half-Remembered",
@@ -173,14 +173,14 @@
       },
       { "kind": "reach", "sector": "ThawRivers", "place": { "x": 17.85, "z": 25.24, "radius": 2.5 }, "labelKey": "Stand by the ferry bell at the Thaw Rivers." }
     ],
-    "reward": { "coins": 80, "practice": 40, "gear": 1 }
+    "reward": { "coins": 80, "gear": 1 }
   },
   "hares-on-the-road": {
     "labelKey": "Hares on the Road",
     "giver": "npc:BlossomMeadow/verna",
     "turnIn": "npc:BlossomMeadow/verna",
     "objectives": [{ "kind": "collect", "monsterKind": "meadow-hare", "count": 3, "labelKey": "Gather 3 Hare's Feet from Meadow Hares." }],
-    "reward": { "coins": 30, "practice": 15 }
+    "reward": { "coins": 30 }
   },
   "the-mantis-in-the-clover": {
     "labelKey": "The Mantis in the Clover",
@@ -189,7 +189,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "bloom-mantis", "sector": "BeeFields", "count": 3, "labelKey": "Drive off 3 Bloom Mantises in the Bee Fields." }
     ],
-    "reward": { "coins": 40, "practice": 20 }
+    "reward": { "coins": 40 }
   },
   "what-walks-at-night": {
     "labelKey": "What Walks at Night",
@@ -198,7 +198,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "werewolf", "sector": "BlossomWood", "count": 2, "labelKey": "Drive off 2 Werewolves in the Blossom Wood." }
     ],
-    "reward": { "coins": 60, "practice": 25, "gear": 1 }
+    "reward": { "coins": 60, "gear": 1 }
   },
   "the-stag-in-bloom": {
     "labelKey": "The Stag in Bloom",
@@ -207,7 +207,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "blossom-stag", "sector": "BlossomWood", "count": 1, "labelKey": "Drive off the Blossom Stag in the Blossom Wood." }
     ],
-    "reward": { "coins": 50, "practice": 25 }
+    "reward": { "coins": 50 }
   },
   "comb-by-comb": {
     "labelKey": "Comb by Comb",
@@ -216,7 +216,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "comb-drone", "sector": "HiveCombs", "count": 8, "labelKey": "Drive off 8 Comb Drones in the Hive Combs." }
     ],
-    "reward": { "coins": 60, "practice": 30 }
+    "reward": { "coins": 60 }
   },
   "crows-in-the-rows": {
     "labelKey": "Crows in the Rows",
@@ -225,7 +225,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "orchard-crow", "sector": "Orchards", "count": 6, "labelKey": "Drive off 6 Orchard Crows in the Orchards." }
     ],
-    "reward": { "coins": 50, "practice": 25 }
+    "reward": { "coins": 50 }
   },
   "toads-at-the-ford": {
     "labelKey": "Toads at the Ford",
@@ -234,7 +234,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "mud-toad", "sector": "ThawRivers", "count": 3, "labelKey": "Drive off 3 Mud Toads at the Thaw Rivers." }
     ],
-    "reward": { "coins": 60, "practice": 30, "gear": 1 }
+    "reward": { "coins": 60, "gear": 1 }
   },
   "woken-too-early": {
     "labelKey": "Woken Too Early",
@@ -243,14 +243,14 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "moss-troll", "sector": "TrollVillage", "count": 4, "labelKey": "Drive off 4 Moss Trolls in Troll Village." }
     ],
-    "reward": { "coins": 80, "practice": 35, "gear": 1 }
+    "reward": { "coins": 80, "gear": 1 }
   },
   "tusks-for-the-bridge": {
     "labelKey": "Tusks for the Bridge",
     "giver": "npc:TrollVillage/lucilla",
     "turnIn": "npc:TrollVillage/lucilla",
     "objectives": [{ "kind": "collect", "monsterKind": "troll-raider", "count": 3, "labelKey": "Gather 3 Troll Tusks from Troll Raiders." }],
-    "reward": { "coins": 70, "practice": 30 }
+    "reward": { "coins": 70 }
   },
   "moths-at-the-lamps": {
     "labelKey": "Moths at the Lamps",
@@ -265,7 +265,7 @@
         "labelKey": "Drive off 4 Lantern Moths in the Overgrown Ruin."
       }
     ],
-    "reward": { "coins": 80, "practice": 35 }
+    "reward": { "coins": 80 }
   },
   "strangled-paths": {
     "labelKey": "Strangled Paths",
@@ -274,7 +274,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "strangler-vine", "sector": "Jungle", "count": 3, "labelKey": "Drive off 3 Strangler Vines in the Jungle." }
     ],
-    "reward": { "coins": 90, "practice": 40, "gear": 1 }
+    "reward": { "coins": 90, "gear": 1 }
   },
   "restless-graves": {
     "labelKey": "Restless Graves",
@@ -283,7 +283,7 @@
     "objectives": [
       { "kind": "driveOff", "monsterKind": "skeleton-minion", "sector": "Graveyard", "count": 4, "labelKey": "Drive off 4 Skeletons in the Graveyard." }
     ],
-    "reward": { "coins": 60, "practice": 30 }
+    "reward": { "coins": 60 }
   },
   "cracked-skulls": {
     "labelKey": "Cracked Skulls",
@@ -291,7 +291,7 @@
     "turnIn": "npc:Graveyard/memor",
     "needs": { "quest": "restless-graves" },
     "objectives": [{ "kind": "collect", "monsterKind": "skeleton-warrior", "count": 3, "labelKey": "Gather 3 Cracked Skulls from Skeleton Warriors." }],
-    "reward": { "coins": 90, "practice": 40 }
+    "reward": { "coins": 90 }
   },
   "into-the-crypt": {
     "labelKey": "Into the Crypt",
@@ -299,6 +299,6 @@
     "turnIn": "npc:Graveyard/memor",
     "needs": { "quest": "cracked-skulls" },
     "objectives": [{ "kind": "driveOff", "monsterKind": "necromancer", "count": 1, "labelKey": "Drive off the Necromancer in the burial chamber." }],
-    "reward": { "coins": 250, "practice": 60, "gear": 3, "setPiece": true }
+    "reward": { "coins": 250, "gear": 3, "setPiece": true }
   }
 }

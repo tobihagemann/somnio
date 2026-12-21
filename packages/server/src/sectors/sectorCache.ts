@@ -90,7 +90,7 @@ export function requireSectorsLoaded(sectors: ReadonlyMap<string, Sector>, direc
 }
 
 /** The sector whose spawn a dreamer who gave up wakes at. */
-const WAKE_SECTOR = 'EdariaInn';
+export const WAKE_SECTOR = 'EdariaInn';
 
 /**
  * What the rules name that the loaded sectors lack. The world loads all the same: without the

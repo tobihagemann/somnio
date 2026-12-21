@@ -5,6 +5,7 @@ import type {
   BuyBackMessage,
   BuyMessage,
   CarrierQuestMessage,
+  ChooseSpecMessage,
   ClientSayMessage,
   DragMessage,
   DropItemMessage,
@@ -17,10 +18,12 @@ import type {
   MoveItemMessage,
   MoveMessage,
   PickUpMessage,
+  ResetTalentsMessage,
   SellMessage,
+  SetBarMessage,
   ShareQuestMessage,
+  SpendTalentMessage,
   StandMessage,
-  StudyMessage,
   TakeSeatMessage,
   TargetMessage,
   TurnMessage,
@@ -28,7 +31,7 @@ import type {
   UseAbilityMessage,
   UseDoorMessage,
 } from '@somnio/protocol';
-import { COMBAT, SOMNIO_CONSTANTS, doorContains, doorOpenAt } from '@somnio/core';
+import { SOMNIO_CONSTANTS, doorContains, doorOpenAt, wokenEnergy } from '@somnio/core';
 import type { Character } from '@somnio/core';
 import type { ConnectionActor } from '../connection/connectionActor.ts';
 import type { ConnectionDependencies } from '../connection/dependencies.ts';
@@ -188,8 +191,20 @@ export function handleAnswerQuestOffer(message: AnswerQuestOfferMessage, entityI
   dependencies.worldRouter.space(spaceId)?.handleAnswerQuestOffer(message.offerId, message.take, entityId);
 }
 
-export function handleStudy(message: StudyMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
-  dependencies.worldRouter.space(spaceId)?.handleStudy(message.carrierId, message.teachingId, entityId);
+export function handleSpendTalent(message: SpendTalentMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleSpendTalent(message.talentId, entityId);
+}
+
+export function handleResetTalents(message: ResetTalentsMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleResetTalents(message.carrierId, entityId);
+}
+
+export function handleChooseSpec(message: ChooseSpecMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleChooseSpec(message.carrierId, message.spec, entityId);
+}
+
+export function handleSetBar(message: SetBarMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleSetBar(message.places, entityId);
 }
 
 export function handleBuy(message: BuyMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
@@ -303,8 +318,8 @@ function bringHeldThrough(
 }
 
 /**
- * Giving up: a fallen dreamer wakes at the world's wake-point with every pool at the weakened
- * fraction of its maximum.
+ * Giving up: a fallen dreamer wakes at the world's wake-point with every pool at their people's
+ * share of its maximum (`wokenEnergy`).
  * `undefined` leaves the player where they are, which is all a standing dreamer's `wake` does.
  */
 export function handleWake(
@@ -316,14 +331,6 @@ export function handleWake(
   const world = dependencies.worldRouter.world;
   const oldSpace = dependencies.worldRouter.space(spaceId);
   if (oldSpace === undefined || !oldSpace.isFallen(entityId)) return undefined;
-  const weakened = (max: number): number => Math.ceil(max * COMBAT.weakenedFraction);
-  const wake = (character: Character): Character => {
-    const energy = character.energy;
-    return {
-      ...character,
-      ...world.wakeSpawn,
-      energy: { ...energy, healthCurrent: weakened(energy.healthMax), balanceCurrent: weakened(energy.balanceMax), spiritCurrent: weakened(energy.spiritMax) },
-    };
-  };
+  const wake = (character: Character): Character => ({ ...character, ...world.wakeSpawn, energy: wokenEnergy(character.energy, character.people) });
   return transferPlayer(entityId, spaceId, wake, connection, dependencies);
 }

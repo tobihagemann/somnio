@@ -12,15 +12,15 @@ import * as THREE from 'three';
 import { clamp } from '@somnio/core';
 import { applyFrustum, directionAt } from './cameraRig';
 
-/** The frames' two circles, and `body`, the Character window's whole body, drawn in a rect. */
-export const PORTRAIT_SLOTS = ['own', 'target', 'body'] as const;
+/** The frames' three circles (the player's, their target's, and its target's), and `body`, the Character window's whole body, drawn in a rect. */
+export const PORTRAIT_SLOTS = ['own', 'target', 'targetOfTarget', 'body'] as const;
 export type PortraitSlot = (typeof PORTRAIT_SLOTS)[number];
 
 /**
  * The layer each portrait's camera draws. The world's camera draws layer 0 alone, which every object
  * of the world keeps. Only the sun's merge casters and capture light leave it (`sunSnapshots.ts`).
  */
-export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, body: 3 };
+export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, targetOfTarget: 11, body: 3 };
 
 /**
  * How a portrait frames its body, in shares of the body's standing height: `frame` from the top of
@@ -246,6 +246,7 @@ export class PortraitPass {
     this.cameras = {
       own: portraitCamera(PORTRAIT_LAYERS.own),
       target: portraitCamera(PORTRAIT_LAYERS.target),
+      targetOfTarget: portraitCamera(PORTRAIT_LAYERS.targetOfTarget),
       body: portraitCamera(PORTRAIT_LAYERS.body),
     };
     const shape = new THREE.Shape([new THREE.Vector2(-2, -2), new THREE.Vector2(2, -2), new THREE.Vector2(2, 2), new THREE.Vector2(-2, 2)]);

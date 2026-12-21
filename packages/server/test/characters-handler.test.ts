@@ -7,7 +7,7 @@ import { STARTER_SECTOR, newCharacter } from '@somnio/data';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import { handleCreateCharacter, joinCharacter, resolvedSpawn } from '../src/handlers/characters.ts';
-import { MOONSTONE, energyOf, lucidity, payloads, wearing, wounded } from './support/combat.ts';
+import { MOONSTONE, energyOf, progression, payloads, wearing, wounded } from './support/combat.ts';
 import { characterResults, collectMessages } from './support/frames.ts';
 import { attachPlayer, makeCharacter, makeNPC, makeSector } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
@@ -214,7 +214,7 @@ describe('a dreamer who comes back', () => {
 
   /** Brace's own cooldown is 15 s and its effect 4 s: 2 s on, then 4 s away, leave 9 s and nothing. */
   it('finds its cooldowns run down by the time away, and an effect that ran out meanwhile gone', async () => {
-    const r = await returner({ lucidity: lucidity('fighter', { brace: 1 }) });
+    const r = await returner({ progression: progression('fighter', { brace: 1 }) });
     r.space.handleUseAbility('brace', r.id);
     r.clock.ms += 2000;
     const back = await r.leaveFor(4000);
@@ -227,7 +227,7 @@ describe('a dreamer who comes back', () => {
   it('keeps a heal over time with what it had left, paying no tick that fell due while away', async () => {
     const r = await returner(wounded(40));
     const healer = attachPlayer(r.space, { x: 6, z: 5 }, 'healer', {
-      character: { lucidity: lucidity('healer', { touch: 2, renewal: 1 }) },
+      character: { progression: progression('healer', { touch: 2, renewal: 1 }) },
       inventory: wearing(MOONSTONE),
     });
     r.space.handleTarget(r.id, healer.entityId);
@@ -249,8 +249,8 @@ describe('a dreamer who comes back', () => {
     expect(health[2]).toBeGreaterThan(health[1]!);
   });
 
-  /** A second away refills 3.75 m of the allowance and 1.25 s of the pace credit, so a 3.7 m walk runs 2.45 m of it. */
-  it('finds the allowance and the pace credit refilled by the time away, not whole', async () => {
+  /** A second away refills 3.75 m of the allowance, so a 3.7 m walk is taken and the step after it is not. */
+  it('finds the allowance refilled by the time away, not whole', async () => {
     const r = await returner();
     r.space.handleMove({ x: 12.5, z: 5, facing: 90, gait: 'walk', placementRevision: 0 }, r.id);
     const back = await r.leaveFor(1000);
@@ -258,6 +258,5 @@ describe('a dreamer who comes back', () => {
     r.space.handleMove({ x: 16.3, z: 5, facing: 90, gait: 'walk', placementRevision: 0 }, r.id);
     expect(r.space.snapshotForPlayer(r.id)?.character.position).toEqual({ x: 16.2, z: 5 });
     expect(payloads(await collectMessages(back.outbox), 'correction')).toEqual([{ x: 16.2, z: 5 }]);
-    expect(energyOf(r.space, r.id).balanceCurrent).toBe(92);
   });
 });

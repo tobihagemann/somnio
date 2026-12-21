@@ -1,7 +1,7 @@
-import { baseItem, isBaseItemId, sectorView } from '@somnio/core';
+import { EMPTY_BAR, abilitiesTaught, barMessage, baseItem, isBaseItemId, sectorView } from '@somnio/core';
 import type { Point, Sector } from '@somnio/core';
 import { EQUIP_SLOTS } from '@somnio/protocol';
-import type { Door, EntityMessage, EquipSlot, ItemPiece, SomnioMessage } from '@somnio/protocol';
+import type { Door, EntityMessage, EquipSlot, ItemPiece, Role, SomnioMessage } from '@somnio/protocol';
 import type { ClientEntity } from '@/client';
 
 export function clientEntity(overrides: Partial<ClientEntity> = {}): ClientEntity {
@@ -15,6 +15,7 @@ export function clientEntity(overrides: Partial<ClientEntity> = {}): ClientEntit
     facing: 0,
     gait: 'jog',
     condition: 'hale',
+    level: undefined,
     service: undefined,
     people: undefined,
     outfit: undefined,
@@ -49,6 +50,16 @@ export function enterSpaceFrame(spaceId = 'outdoors', worldSeconds = 0, people =
   return { tag: 'enterSpace', payload: { spaceId, selfId: 'self', people, worldSeconds, placementRevision } };
 }
 
+/**
+ * A `progression` frame of a dreamer of the role, or none, holding each talent named at its rank, at
+ * the level with the experience gathered since, the abilities they know on the bar in the book's order.
+ */
+export function progressionFrame(role: Role | undefined, talents: Readonly<Record<string, number>> = {}, level = 1, experience = 0): SomnioMessage {
+  const held = Object.entries(talents).map(([talentId, rank]) => ({ talentId, rank }));
+  const bar = [...abilitiesTaught({ talents: held, granted: [] }), ...EMPTY_BAR].slice(0, EMPTY_BAR.length);
+  return { tag: 'progression', payload: { level, experience, ...(role === undefined ? {} : { role }), talents: held, bar: barMessage(bar) } };
+}
+
 export function sectorFrame(sector: Sector, outdoorDoorIds?: string[]): SomnioMessage {
   return { tag: 'sector', payload: { sector: sectorView(sector), ...(outdoorDoorIds === undefined ? {} : { outdoorDoorIds }) } };
 }
@@ -69,6 +80,7 @@ export function entityFrame(overrides: Partial<EntityMessage> = {}): SomnioMessa
       facing: 0,
       gait: 'jog',
       condition: 'hale',
+      level: 1,
       ...overrides,
     },
   };

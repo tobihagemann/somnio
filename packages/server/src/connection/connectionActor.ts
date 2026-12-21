@@ -10,6 +10,7 @@ import {
   handleAnswerQuestOffer,
   handleBuy,
   handleBuyBack,
+  handleChooseSpec,
   handleDrag,
   handleDropItem,
   handleEmote,
@@ -21,12 +22,14 @@ import {
   handleMoveItem,
   handlePickUp,
   handlePush,
+  handleResetTalents,
   handleSay,
   handleSell,
+  handleSetBar,
   handleShareQuest,
   handleSheathe,
+  handleSpendTalent,
   handleStand,
-  handleStudy,
   handleSwap,
   handleTakeSeat,
   handleTarget,
@@ -374,7 +377,10 @@ export class ConnectionActor {
         case 'abandonQuest':
         case 'shareQuest':
         case 'answerQuestOffer':
-        case 'study':
+        case 'spendTalent':
+        case 'resetTalents':
+        case 'chooseSpec':
+        case 'setBar':
         case 'buy':
         case 'sell':
         case 'buyBack':
@@ -398,7 +404,10 @@ export class ConnectionActor {
         case 'loot':
         case 'lootGone':
         case 'leave':
-        case 'lucidity':
+        case 'progression':
+        case 'levelUp':
+        case 'noExperience':
+        case 'fight':
         case 'quests':
         case 'questOffer':
         case 'questShared':
@@ -413,12 +422,15 @@ export class ConnectionActor {
         case 'placed':
         case 'followed':
         case 'vitals':
+        case 'threat':
         case 'effects':
         case 'blow':
         case 'ability':
         case 'cooldowns':
         case 'raising':
         case 'mend':
+        case 'landed':
+        case 'poolOfLight':
         case 'sensed':
         case 'telegraph':
         case 'budOutcome':
@@ -479,7 +491,10 @@ export class ConnectionActor {
         case 'abandonQuest':
         case 'shareQuest':
         case 'answerQuestOffer':
-        case 'study':
+        case 'spendTalent':
+        case 'resetTalents':
+        case 'chooseSpec':
+        case 'setBar':
         case 'buy':
         case 'sell':
         case 'buyBack':
@@ -501,7 +516,10 @@ export class ConnectionActor {
         case 'loot':
         case 'lootGone':
         case 'leave':
-        case 'lucidity':
+        case 'progression':
+        case 'levelUp':
+        case 'noExperience':
+        case 'fight':
         case 'quests':
         case 'questOffer':
         case 'questShared':
@@ -516,12 +534,15 @@ export class ConnectionActor {
         case 'placed':
         case 'followed':
         case 'vitals':
+        case 'threat':
         case 'effects':
         case 'blow':
         case 'ability':
         case 'cooldowns':
         case 'raising':
         case 'mend':
+        case 'landed':
+        case 'poolOfLight':
         case 'sensed':
         case 'telegraph':
         case 'budOutcome':
@@ -616,8 +637,17 @@ export class ConnectionActor {
       case 'answerQuestOffer':
         handleAnswerQuestOffer(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
-      case 'study':
-        handleStudy(message.payload, state.entityId, state.spaceId, this.dependencies);
+      case 'spendTalent':
+        handleSpendTalent(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'resetTalents':
+        handleResetTalents(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'chooseSpec':
+        handleChooseSpec(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'setBar':
+        handleSetBar(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       case 'buy':
         handleBuy(message.payload, state.entityId, state.spaceId, this.dependencies);
@@ -659,7 +689,10 @@ export class ConnectionActor {
       case 'loot':
       case 'lootGone':
       case 'leave':
-      case 'lucidity':
+      case 'progression':
+      case 'levelUp':
+      case 'noExperience':
+      case 'fight':
       case 'quests':
       case 'questOffer':
       case 'questShared':
@@ -674,12 +707,15 @@ export class ConnectionActor {
       case 'placed':
       case 'followed':
       case 'vitals':
+      case 'threat':
       case 'effects':
       case 'blow':
       case 'ability':
       case 'cooldowns':
       case 'raising':
       case 'mend':
+      case 'landed':
+      case 'poolOfLight':
       case 'sensed':
       case 'telegraph':
       case 'budOutcome':

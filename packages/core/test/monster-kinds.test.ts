@@ -5,7 +5,7 @@ import type { BossKindId, BossMoves } from '../src/monsterKinds.ts';
 describe("a boss's health", () => {
   it('reads a table by dreamers from one, the first for none and the last for more than it lists', () => {
     const { healthByDreamers } = BOSS_MOVES['hive-queen'];
-    expect([0, 1, 2, 5, 6, 40].map((dreamers) => byDreamers(healthByDreamers, dreamers))).toEqual([1500, 1500, 2100, 4300, 4300, 4300]);
+    expect([0, 1, 2, 5, 6, 40].map((dreamers) => byDreamers(healthByDreamers, dreamers))).toEqual([3800, 3800, 3850, 5850, 5850, 5850]);
   });
 
   /** A rotation boss spawns with its kind's health, so a fight begun by one dreamer finds it whole. */
@@ -15,7 +15,7 @@ describe("a boss's health", () => {
       return moves.schedule === 'rotation' ? [[kind, moves.healthByDreamers[0]!]] : [];
     });
     expect(rotations).toEqual([
-      ['hive-queen', 1500],
+      ['hive-queen', 3800],
       ['ver', 6500],
     ]);
     for (const [kind, health] of rotations) expect(nightmareHealth(monsterKind(kind), 'boss')).toBe(health);

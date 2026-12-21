@@ -3,6 +3,7 @@ import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { SomnioMessage } from '@somnio/protocol';
 import { DEFAULT_AUTHENTICATED_SOCKETS } from '../../src/config.ts';
 import { CLOSE_TRY_AGAIN_LATER, TOO_MANY_CHOOSING } from '../../src/connection/connectionActor.ts';
+import { NO_TRANSIENT } from '../../src/world/spaceActor.ts';
 import { askOnCard, loginToCard, redeemToCard, sendRedeem } from '../support/characterCard.ts';
 import type { OnCard } from '../support/characterCard.ts';
 import { TestClient } from '../support/liveServer.ts';
@@ -135,11 +136,14 @@ describe('the character card', () => {
     await other.client.close();
   });
 
-  it("deletes one of the account's characters, and refuses to delete or select another account's", async () => {
+  it("deletes one of the account's characters, forgetting what it carried as it last left, and refuses to delete or select another account's", async () => {
     const card = await registerAndLogin('deleter');
     const kept = (await create(card.client, uniqueName('kept'))).characters![0]!;
     const doomed = (await create(card.client, uniqueName('doomed'))).characters!.find((character) => character.id !== kept.id)!;
+    const router = server.server.worldRouter;
+    router.departed(doomed.id, { ...NO_TRANSIENT, wounds: { health: 5, level: 2 } });
     expect(await ask(card.client, { tag: 'deleteCharacter', payload: { characterId: doomed.id } })).toEqual({ result: 'ok', characters: [kept] });
+    expect(router.takeReturning(doomed.id)).toEqual(NO_TRANSIENT);
 
     const stranger = await registerAndLogin('stranger');
     const theirs = (await create(stranger.client, uniqueName('theirs'))).characters![0]!;

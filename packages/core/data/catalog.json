@@ -11,6 +11,10 @@
     "en": "%@ of Might",
     "de": "%@ der Wucht"
   },
+  "%@ of Precision": {
+    "en": "%@ of Precision",
+    "de": "%@ der Präzision"
+  },
   "%@ of Poise": {
     "en": "%@ of Poise",
     "de": "%@ der Standfestigkeit"
@@ -57,7 +61,7 @@
   },
   "Balance Recovery": {
     "en": "Balance Recovery",
-    "de": "Gleichgewichtserholung"
+    "de": "Gleichge\u00adwichts\u00aderholung"
   },
   "Bark-Grip Gloves": {
     "en": "Bark-Grip Gloves",
@@ -159,13 +163,17 @@
     "en": "Calm",
     "de": "Besänftigen"
   },
+  "Welling Light": {
+    "en": "Welling Light",
+    "de": "Quellendes Licht"
+  },
   "Candle Gloves": {
     "en": "Candle Gloves",
     "de": "Kerzenhandschuhe"
   },
   "Challenge": {
     "en": "Challenge",
-    "de": "Herausfordern"
+    "de": "Heraus\u00adfordern"
   },
   "Chamomile": {
     "en": "Chamomile",
@@ -277,7 +285,7 @@
   },
   "Deep Mend": {
     "en": "Deep Mend",
-    "de": "Tiefenheilung"
+    "de": "Tiefen\u00adheilung"
   },
   "Deep Mend's channel is a third shorter.": {
     "en": "Deep Mend's channel is a third shorter.",
@@ -299,9 +307,13 @@
     "en": "Drawing Back",
     "de": "Zurückholen"
   },
+  "Drawn Breath": {
+    "en": "Drawn Breath",
+    "de": "Atem\u00adschöpfen"
+  },
   "Dream-Bolt": {
     "en": "Dream-Bolt",
-    "de": "Traumgeschoss"
+    "de": "Traum\u00adgeschoss"
   },
   "Dream-Bolt harms a fifth more.": {
     "en": "Dream-Bolt harms a fifth more.",
@@ -655,6 +667,10 @@
     "en": "Follow-Through",
     "de": "Nachsetzen"
   },
+  "Keen Eye": {
+    "en": "Keen Eye",
+    "de": "Scharfer Blick"
+  },
   "Forester's Feather Band": {
     "en": "Forester's Feather Band",
     "de": "Försterfederband"
@@ -907,6 +923,10 @@
     "en": "Gather an Old Bone from Skeletons.",
     "de": "Sammle einen alten Knochen von Skeletten."
   },
+  "Gathered Dreams": {
+    "en": "Gathered Dreams",
+    "de": "Traumlese"
+  },
   "Gathering Gloves": {
     "en": "Gathering Gloves",
     "de": "Sammelhandschuhe"
@@ -918,6 +938,10 @@
   "Ghostly Wisp": {
     "en": "Ghostly Wisp",
     "de": "Geisterhauch"
+  },
+  "Giving Hands": {
+    "en": "Giving Hands",
+    "de": "Gebende Hände"
   },
   "Grave Iron Kettle Helm": {
     "en": "Grave Iron Kettle Helm",
@@ -995,6 +1019,10 @@
     "en": "Linen Wimple",
     "de": "Leinenhaube"
   },
+  "Listening": {
+    "en": "Listening",
+    "de": "Lauschen"
+  },
   "Lumina": {
     "en": "Lumina",
     "de": "Lumina"
@@ -1003,9 +1031,9 @@
     "en": "Lunge",
     "de": "Ansturm"
   },
-  "Lunge's cooldown is a third shorter, and each Lunge gives back 10 Balance.": {
-    "en": "Lunge's cooldown is a third shorter, and each Lunge gives back 10 Balance.",
-    "de": "Die Abklingzeit von Ansturm ist um ein Drittel kürzer, und jeder Ansturm gibt 10 Gleichgewicht zurück."
+  "Lunge's cooldown is a third shorter, and it costs half the Spirit.": {
+    "en": "Lunge's cooldown is a third shorter, and it costs half the Spirit.",
+    "de": "Die Abklingzeit von Ansturm ist um ein Drittel kürzer, und er kostet nur die Hälfte an Willenskraft."
   },
   "Mace": {
     "en": "Mace",
@@ -1062,6 +1090,10 @@
   "Mending Others": {
     "en": "Mending Others",
     "de": "Andere heilen"
+  },
+  "Momentum": {
+    "en": "Momentum",
+    "de": "Schwung"
   },
   "Moonstone": {
     "en": "Moonstone",
@@ -1397,7 +1429,7 @@
   },
   "Spirit Deepening": {
     "en": "Spirit Deepening",
-    "de": "Willensstärke"
+    "de": "Willens\u00adstärke"
   },
   "Stand at the dry well in the Blossom Meadow.": {
     "en": "Stand at the dry well in the Blossom Meadow.",
@@ -1539,29 +1571,29 @@
     "en": "Tarred Reed Brim",
     "de": "Geteerte Schilfkrempe"
   },
-  "The Crypt Warden (%1$@/6)": {
-    "en": "The Crypt Warden (%1$@/6)",
-    "de": "Der Gruftwächter (%1$@/6)"
+  "The Crypt Warden": {
+    "en": "The Crypt Warden",
+    "de": "Der Gruftwächter"
   },
-  "The Dawn Watch (%1$@/6)": {
-    "en": "The Dawn Watch (%1$@/6)",
-    "de": "Die Morgenwache (%1$@/6)"
+  "The Dawn Watch": {
+    "en": "The Dawn Watch",
+    "de": "Die Morgenwache"
   },
   "The Fighters' Trial": {
     "en": "The Fighters' Trial",
     "de": "Die Prüfung der Kämpfer"
   },
-  "The First Garden (%1$@/6)": {
-    "en": "The First Garden (%1$@/6)",
-    "de": "Der Erste Garten (%1$@/6)"
+  "The First Garden": {
+    "en": "The First Garden",
+    "de": "Der Erste Garten"
   },
   "The First Green": {
     "en": "The First Green",
     "de": "Das erste Grün"
   },
-  "The Green Oracle (%1$@/6)": {
-    "en": "The Green Oracle (%1$@/6)",
-    "de": "Das Grüne Orakel (%1$@/6)"
+  "The Green Oracle": {
+    "en": "The Green Oracle",
+    "de": "Das Grüne Orakel"
   },
   "The Healers' Trial": {
     "en": "The Healers' Trial",
@@ -1571,9 +1603,9 @@
     "en": "The Mantis in the Clover",
     "de": "Die Mantis im Klee"
   },
-  "The Marsh Witch (%1$@/6)": {
-    "en": "The Marsh Witch (%1$@/6)",
-    "de": "Die Sumpfhexe (%1$@/6)"
+  "The Marsh Witch": {
+    "en": "The Marsh Witch",
+    "de": "Die Sumpfhexe"
   },
   "The Mystics' Trial": {
     "en": "The Mystics' Trial",
@@ -1595,9 +1627,9 @@
     "en": "The Swollen Comb",
     "de": "Die schwellende Wabe"
   },
-  "The Votive Flame (%1$@/6)": {
-    "en": "The Votive Flame (%1$@/6)",
-    "de": "Die Votivflamme (%1$@/6)"
+  "The Votive Flame": {
+    "en": "The Votive Flame",
+    "de": "Die Votivflamme"
   },
   "Thorn Warden": {
     "en": "Thorn Warden",
@@ -1659,6 +1691,10 @@
     "en": "Troll Tusk",
     "de": "Trollhauer"
   },
+  "True Aim": {
+    "en": "True Aim",
+    "de": "Sicheres Auge"
+  },
   "Tusks for the Bridge": {
     "en": "Tusks for the Bridge",
     "de": "Hauer für die Brücke"
@@ -1671,6 +1707,10 @@
     "en": "Veil",
     "de": "Schleier"
   },
+  "No Escape": {
+    "en": "No Escape",
+    "de": "Kein Entkommen"
+  },
   "Ver": {
     "en": "Ver",
     "de": "Ver"
@@ -1678,6 +1718,22 @@
   "Vigils": {
     "en": "Vigils",
     "de": "Vigils"
+  },
+  "Half Awake": {
+    "en": "Half Awake",
+    "de": "Halb wach"
+  },
+  "Shared Warmth": {
+    "en": "Shared Warmth",
+    "de": "Geteilte Wärme"
+  },
+  "Light Step": {
+    "en": "Light Step",
+    "de": "Leiser Schritt"
+  },
+  "Long Breath": {
+    "en": "Long Breath",
+    "de": "Langer Atem"
   },
   "Vine Nectary": {
     "en": "Vine Nectary",
@@ -1713,7 +1769,7 @@
   },
   "Ward": {
     "en": "Ward",
-    "de": "Schutzzauber"
+    "de": "Schutz\u00adzauber"
   },
   "Ward holds a quarter more.": {
     "en": "Ward holds a quarter more.",
@@ -2147,6 +2203,130 @@
     "en": "at the Wolf",
     "de": "auf den Wolf"
   },
+  "The Bloom Mantis": {
+    "en": "The Bloom Mantis",
+    "de": "Die Blütenmantis"
+  },
+  "The Bloom Thrall": {
+    "en": "The Bloom Thrall",
+    "de": "Der Blütenknecht"
+  },
+  "The Blossom Stag": {
+    "en": "The Blossom Stag",
+    "de": "Der Blütenhirsch"
+  },
+  "The Boar": {
+    "en": "The Boar",
+    "de": "Der Keiler"
+  },
+  "The Bogey": {
+    "en": "The Bogey",
+    "de": "Der Waldschrat"
+  },
+  "The Bud Shaman": {
+    "en": "The Bud Shaman",
+    "de": "Der Knospenschamane"
+  },
+  "The Comb Drone": {
+    "en": "The Comb Drone",
+    "de": "Die Wabendrohne"
+  },
+  "The Field Bee": {
+    "en": "The Field Bee",
+    "de": "Die Feldbiene"
+  },
+  "The Ghost": {
+    "en": "The Ghost",
+    "de": "Das Gespenst"
+  },
+  "The Hive Guard": {
+    "en": "The Hive Guard",
+    "de": "Die Wächterbiene"
+  },
+  "The Hive Queen": {
+    "en": "The Hive Queen",
+    "de": "Die Bienenkönigin"
+  },
+  "The Lantern Moth": {
+    "en": "The Lantern Moth",
+    "de": "Die Laternenmotte"
+  },
+  "The Meadow Hare": {
+    "en": "The Meadow Hare",
+    "de": "Der Wiesenhase"
+  },
+  "The Melt Newt": {
+    "en": "The Melt Newt",
+    "de": "Der Schmelzmolch"
+  },
+  "The Moss Troll": {
+    "en": "The Moss Troll",
+    "de": "Der Moostroll"
+  },
+  "The Mud Toad": {
+    "en": "The Mud Toad",
+    "de": "Die Schlammkröte"
+  },
+  "The Necromancer": {
+    "en": "The Necromancer",
+    "de": "Der Nekromant"
+  },
+  "The Nettle Sprite": {
+    "en": "The Nettle Sprite",
+    "de": "Der Nesselwicht"
+  },
+  "The Nurse Bee": {
+    "en": "The Nurse Bee",
+    "de": "Die Ammenbiene"
+  },
+  "The Orchard Crow": {
+    "en": "The Orchard Crow",
+    "de": "Die Obstgartenkrähe"
+  },
+  "The Petal Wisp": {
+    "en": "The Petal Wisp",
+    "de": "Das Blütenirrlicht"
+  },
+  "The Plume Warden": {
+    "en": "The Plume Warden",
+    "de": "Der Federwächter"
+  },
+  "The Skeleton": {
+    "en": "The Skeleton",
+    "de": "Das Skelett"
+  },
+  "The Skeleton Warrior": {
+    "en": "The Skeleton Warrior",
+    "de": "Der Skelettkrieger"
+  },
+  "The Strangler Vine": {
+    "en": "The Strangler Vine",
+    "de": "Die Würgranke"
+  },
+  "The Thorn Warden": {
+    "en": "The Thorn Warden",
+    "de": "Der Dornenwächter"
+  },
+  "The Thornling": {
+    "en": "The Thornling",
+    "de": "Der Dornling"
+  },
+  "The Troll Raider": {
+    "en": "The Troll Raider",
+    "de": "Der Trollplünderer"
+  },
+  "The Wax Golem": {
+    "en": "The Wax Golem",
+    "de": "Der Wachsgolem"
+  },
+  "The Werewolf": {
+    "en": "The Werewolf",
+    "de": "Der Werwolf"
+  },
+  "The Wolf": {
+    "en": "The Wolf",
+    "de": "Der Wolf"
+  },
   "the Bloom Mantis": {
     "en": "the Bloom Mantis",
     "de": "der Blütenmantis"
@@ -2486,5 +2666,413 @@
   "the Wolf": {
     "en": "the Wolf",
     "de": "dem Wolf"
+  },
+  "Shieldbearer": {
+    "en": "Shieldbearer",
+    "de": "Schildträger"
+  },
+  "Twinblade": {
+    "en": "Twinblade",
+    "de": "Zwillings\u00adklinge"
+  },
+  "Moonmender": {
+    "en": "Moonmender",
+    "de": "Mondheiler"
+  },
+  "Moonblade": {
+    "en": "Moonblade",
+    "de": "Mondklinge"
+  },
+  "Nightweaver": {
+    "en": "Nightweaver",
+    "de": "Nachtweber"
+  },
+  "Shadecaller": {
+    "en": "Shadecaller",
+    "de": "Schattenrufer"
+  },
+  "Stand Fast": {
+    "en": "Stand Fast",
+    "de": "Standhalten"
+  },
+  "Second Blade": {
+    "en": "Second Blade",
+    "de": "Zweite Klinge"
+  },
+  "Mercy": {
+    "en": "Mercy",
+    "de": "Gnade"
+  },
+  "Moonlit Edge": {
+    "en": "Moonlit Edge",
+    "de": "Mondschneide"
+  },
+  "Nightfall": {
+    "en": "Nightfall",
+    "de": "Nacht\u00adeinbruch"
+  },
+  "Shield Wall": {
+    "en": "Shield Wall",
+    "de": "Schildwall"
+  },
+  "Flurry": {
+    "en": "Flurry",
+    "de": "Schlaghagel"
+  },
+  "Shared Light": {
+    "en": "Shared Light",
+    "de": "Geteiltes Licht"
+  },
+  "Moonstrike": {
+    "en": "Moonstrike",
+    "de": "Mondhieb"
+  },
+  "Creeping Dark": {
+    "en": "Creeping Dark",
+    "de": "Kriechendes Dunkel"
+  },
+  "Broad Wall": {
+    "en": "Broad Wall",
+    "de": "Breiter Wall"
+  },
+  "Carrying Voice": {
+    "en": "Carrying Voice",
+    "de": "Tragende Stimme"
+  },
+  "Sure Step": {
+    "en": "Sure Step",
+    "de": "Sicherer Tritt"
+  },
+  "Dig In": {
+    "en": "Dig In",
+    "de": "Dagegen\u00adhalten"
+  },
+  "Riposte": {
+    "en": "Riposte",
+    "de": "Riposte"
+  },
+  "Stand Between": {
+    "en": "Stand Between",
+    "de": "Dazwischen\u00adgehen"
+  },
+  "Last Stand": {
+    "en": "Last Stand",
+    "de": "Letztes Auf\u00adbäumen"
+  },
+  "Rousing Wall": {
+    "en": "Rousing Wall",
+    "de": "Mitreißender Wall"
+  },
+  "Alternating Hands": {
+    "en": "Alternating Hands",
+    "de": "Wechselnde Hände"
+  },
+  "Running Start": {
+    "en": "Running Start",
+    "de": "Mit Anlauf"
+  },
+  "Whirling Cleave": {
+    "en": "Whirling Cleave",
+    "de": "Wirbelnder Rundhieb"
+  },
+  "Single-Minded": {
+    "en": "Single-Minded",
+    "de": "Unbeirrt"
+  },
+  "Unbroken": {
+    "en": "Unbroken",
+    "de": "Ohne Unterlass"
+  },
+  "Sidestep": {
+    "en": "Sidestep",
+    "de": "Seitenschritt"
+  },
+  "Heat of Battle": {
+    "en": "Heat of Battle",
+    "de": "Kampfeshitze"
+  },
+  "Borrowed Time": {
+    "en": "Borrowed Time",
+    "de": "Geborgte Zeit"
+  },
+  "Finishing Blows": {
+    "en": "Finishing Blows",
+    "de": "Letzte Hiebe"
+  },
+  "Far Light": {
+    "en": "Far Light",
+    "de": "Fernes Licht"
+  },
+  "Afterglow": {
+    "en": "Afterglow",
+    "de": "Nachglühen"
+  },
+  "Unhurried": {
+    "en": "Unhurried",
+    "de": "Ohne Hast"
+  },
+  "Swift Light": {
+    "en": "Swift Light",
+    "de": "Rasches Licht"
+  },
+  "Overflow": {
+    "en": "Overflow",
+    "de": "Überfließen"
+  },
+  "Swift Return": {
+    "en": "Swift Return",
+    "de": "Rasche Rückkehr"
+  },
+  "Full Moon": {
+    "en": "Full Moon",
+    "de": "Vollmond"
+  },
+  "Pool of Light": {
+    "en": "Pool of Light",
+    "de": "Lichtkreis"
+  },
+  "Wide Moonlight": {
+    "en": "Wide Moonlight",
+    "de": "Weites Mondlicht"
+  },
+  "Rising Moon": {
+    "en": "Rising Moon",
+    "de": "Steigender Mond"
+  },
+  "Shining Arc": {
+    "en": "Shining Arc",
+    "de": "Leuchtender Bogen"
+  },
+  "Silver Skin": {
+    "en": "Silver Skin",
+    "de": "Silberhaut"
+  },
+  "Strength in Need": {
+    "en": "Strength in Need",
+    "de": "Kraft aus Not"
+  },
+  "Renewing Blows": {
+    "en": "Renewing Blows",
+    "de": "Erneuernde Hiebe"
+  },
+  "Moonflare": {
+    "en": "Moonflare",
+    "de": "Mondfeuer"
+  },
+  "Last Light": {
+    "en": "Last Light",
+    "de": "Letztes Licht"
+  },
+  "Heavy Moon": {
+    "en": "Heavy Moon",
+    "de": "Schwerer Mond"
+  },
+  "Unseen Hand": {
+    "en": "Unseen Hand",
+    "de": "Unsichtbare Hand"
+  },
+  "Wandering Dark": {
+    "en": "Wandering Dark",
+    "de": "Wanderndes Dunkel"
+  },
+  "Split Bolt": {
+    "en": "Split Bolt",
+    "de": "Geteiltes Geschoss"
+  },
+  "Cold Grasp": {
+    "en": "Cold Grasp",
+    "de": "Kalter Griff"
+  },
+  "Gift of the Dark": {
+    "en": "Gift of the Dark",
+    "de": "Gabe des Dunkels"
+  },
+  "Shared Secret": {
+    "en": "Shared Secret",
+    "de": "Geteiltes Geheimnis"
+  },
+  "Long Night": {
+    "en": "Long Night",
+    "de": "Lange Nacht"
+  },
+  "Sudden Night": {
+    "en": "Sudden Night",
+    "de": "Jähe Nacht"
+  },
+  "Call Shade": {
+    "en": "Call Shade",
+    "de": "Schatten rufen"
+  },
+  "Recall Shade": {
+    "en": "Recall Shade",
+    "de": "Schatten zurückrufen"
+  },
+  "Shared Ward": {
+    "en": "Shared Ward",
+    "de": "Geteilter Schutzzauber"
+  },
+  "Parting Grip": {
+    "en": "Parting Grip",
+    "de": "Abschiedsgriff"
+  },
+  "Giving Shade": {
+    "en": "Giving Shade",
+    "de": "Gebender Schatten"
+  },
+  "Defiant Shade": {
+    "en": "Defiant Shade",
+    "de": "Trotziger Schatten"
+  },
+  "Leaping Shade": {
+    "en": "Leaping Shade",
+    "de": "Springender Schatten"
+  },
+  "Last Farewell": {
+    "en": "Last Farewell",
+    "de": "Letzter Gruß"
+  },
+  "In Your Place": {
+    "en": "In Your Place",
+    "de": "An deiner Stelle"
+  },
+  "One Mind": {
+    "en": "One Mind",
+    "de": "Ein Gedanke"
+  },
+  "Your first swing at each nightmare always lands.": {
+    "en": "Your first swing at each nightmare always lands.",
+    "de": "Dein erster Schlag gegen jeden Albtraum trifft immer."
+  },
+  "Driving off a nightmare gives back 15 Spirit.": {
+    "en": "Driving off a nightmare gives back 15 Spirit.",
+    "de": "Einen Albtraum zu vertreiben gibt dir 15 Willenskraft zurück."
+  },
+  "Every fifth swing that lands hits twice as hard.": {
+    "en": "Every fifth swing that lands hits twice as hard.",
+    "de": "Jeder fünfte Schlag, der trifft, trifft doppelt so hart."
+  },
+  "Shield Wall is ready 10 s sooner.": {
+    "en": "Shield Wall is ready 10 s sooner.",
+    "de": "Schildwall ist 10 s früher bereit."
+  },
+  "As Shield Wall ends, everyone it covered gets 10 Spirit back.": {
+    "en": "As Shield Wall ends, everyone it covered gets 10 Spirit back.",
+    "de": "Endet Schildwall, erhält jeder, den er schützte, 10 Willenskraft zurück."
+  },
+  "While Shield Wall holds, every nightmare you hit turns on you.": {
+    "en": "While Shield Wall holds, every nightmare you hit turns on you.",
+    "de": "Solange Schildwall hält, wendet sich jeder Albtraum, den du triffst, gegen dich."
+  },
+  "Flurry is ready 6 s sooner.": {
+    "en": "Flurry is ready 6 s sooner.",
+    "de": "Schlaghagel ist 6 s früher bereit."
+  },
+  "The first swing of each hand in a Flurry always lands.": {
+    "en": "The first swing of each hand in a Flurry always lands.",
+    "de": "Der erste Schlag jeder Hand in einem Schlaghagel trifft immer."
+  },
+  "Flurry lasts 2 s longer.": {
+    "en": "Flurry lasts 2 s longer.",
+    "de": "Schlaghagel hält 2 s länger an."
+  },
+  "Every third touch of Mend costs no Spirit.": {
+    "en": "Every third touch of Mend costs no Spirit.",
+    "de": "Jede dritte Berührung von Heilen kostet keine Willenskraft."
+  },
+  "The first touch on a dreamer below half Health mends twice as much.": {
+    "en": "The first touch on a dreamer below half Health mends twice as much.",
+    "de": "Die erste Berührung eines Träumers unter halber Gesundheit heilt doppelt so viel."
+  },
+  "Each touch of Mend goes on mending 2 Health a second for 3 s.": {
+    "en": "Each touch of Mend goes on mending 2 Health a second for 3 s.",
+    "de": "Jede Berührung von Heilen heilt 3 s lang weiter, 2 Gesundheit pro Sekunde."
+  },
+  "Shared Light gives back 3 Spirit for each dreamer it finds below half Health.": {
+    "en": "Shared Light gives back 3 Spirit for each dreamer it finds below half Health.",
+    "de": "Geteiltes Licht gibt dir für jeden Träumer unter halber Gesundheit, den es erreicht, 3 Willenskraft zurück."
+  },
+  "Moonstrike always lands.": {
+    "en": "Moonstrike always lands.",
+    "de": "Mondhieb trifft immer."
+  },
+  "Moonstrike also starts a Renewal for 3 s on the dreamer it mends.": {
+    "en": "Moonstrike also starts a Renewal for 3 s on the dreamer it mends.",
+    "de": "Mondhieb legt dem Träumer, den er heilt, zusätzlich 3 s Erneuerung auf."
+  },
+  "Moonlit Edge mends by half of a swing, not 40%.": {
+    "en": "Moonlit Edge mends by half of a swing, not 40%.",
+    "de": "Mondschneide heilt um die Hälfte eines Schlags statt um 40 %."
+  },
+  "When your Ward breaks, 8 Spirit come back to you.": {
+    "en": "When your Ward breaks, 8 Spirit come back to you.",
+    "de": "Bricht dein Schutzzauber, erhältst du 8 Willenskraft zurück."
+  },
+  "Your first Dream-Bolt at each nightmare costs no Spirit.": {
+    "en": "Your first Dream-Bolt at each nightmare costs no Spirit.",
+    "de": "Dein erstes Traumgeschoss gegen jeden Albtraum kostet keine Willenskraft."
+  },
+  "Creeping Dark lasts 3 s longer.": {
+    "en": "Creeping Dark lasts 3 s longer.",
+    "de": "Kriechendes Dunkel hält 3 s länger an."
+  },
+  "A second Creeping Dark costs no Spirit while the first still holds.": {
+    "en": "A second Creeping Dark costs no Spirit while the first still holds.",
+    "de": "Ein zweites Kriechendes Dunkel kostet keine Willenskraft, solange das erste noch wirkt."
+  },
+  "After your Shade falls, you can call it 10 s sooner.": {
+    "en": "After your Shade falls, you can call it 10 s sooner.",
+    "de": "Fällt dein Schatten, kannst du ihn 10 s früher wieder rufen."
+  },
+  "Your Shade meets each fight behind a Ward that holds 10 harm.": {
+    "en": "Your Shade meets each fight behind a Ward that holds 10 harm.",
+    "de": "Dein Schatten geht in jeden Kampf hinter einem Schutzzauber, der 10 Schaden abfängt."
+  },
+  "Your Shade's first strike at each nightmare hits twice as hard.": {
+    "en": "Your Shade's first strike at each nightmare hits twice as hard.",
+    "de": "Der erste Hieb deines Schattens gegen jeden Albtraum trifft doppelt so hart."
+  },
+  "Each blow Shield Wall softens readies it 1 s sooner.": {
+    "en": "Each blow Shield Wall softens readies it 1 s sooner.",
+    "de": "Jeder Hieb, den Schildwall abschwächt, macht ihn 1 s früher bereit."
+  },
+  "Challenge also raises Shield Wall for 2 s.": {
+    "en": "Challenge also raises Shield Wall for 2 s.",
+    "de": "Herausfordern errichtet zusätzlich 2 s lang Schildwall."
+  },
+  "Each Lunge readies Flurry 3 s sooner.": {
+    "en": "Each Lunge readies Flurry 3 s sooner.",
+    "de": "Jeder Ansturm macht Schlaghagel 3 s früher bereit."
+  },
+  "Shared Light is ready 3 s sooner.": {
+    "en": "Shared Light is ready 3 s sooner.",
+    "de": "Geteiltes Licht ist 3 s früher bereit."
+  },
+  "Shared Light also starts a Renewal on your target.": {
+    "en": "Shared Light also starts a Renewal on your target.",
+    "de": "Geteiltes Licht legt deinem Ziel zusätzlich Erneuerung auf."
+  },
+  "A swing that lands gives back all the Balance it cost.": {
+    "en": "A swing that lands gives back all the Balance it cost.",
+    "de": "Ein Schlag, der trifft, gibt dir das ganze Gleichgewicht zurück, das er gekostet hat."
+  },
+  "While a Renewal is on you, your swings land 3 harder.": {
+    "en": "While a Renewal is on you, your swings land 3 harder.",
+    "de": "Solange Erneuerung auf dir liegt, treffen deine Schläge um 3 härter."
+  },
+  "Moonstrike mends every dreamer within 5 m of you for half as much.": {
+    "en": "Moonstrike mends every dreamer within 5 m of you for half as much.",
+    "de": "Mondhieb heilt jeden Träumer im Umkreis von 5 m um dich um die Hälfte."
+  },
+  "A nightmare driven off under your Creeping Dark gives you back the Spirit it cost.": {
+    "en": "A nightmare driven off under your Creeping Dark gives you back the Spirit it cost.",
+    "de": "Ein Albtraum, der unter deinem Kriechenden Dunkel vertrieben wird, gibt dir die Willenskraft zurück, die es gekostet hat."
+  },
+  "Your Shade strikes a fifth harder.": {
+    "en": "Your Shade strikes a fifth harder.",
+    "de": "Dein Schatten schlägt um ein Fünftel härter zu."
+  },
+  "Your Shade takes no harm from the ground a boss marks.": {
+    "en": "Your Shade takes no harm from the ground a boss marks.",
+    "de": "Dein Schatten nimmt keinen Schaden von dem Boden, den ein Boss markiert."
   }
 }

@@ -12,13 +12,12 @@ import {
   GHOST,
   GHOST_AT,
   MOONSTONE,
-  STRIKER,
   arena,
   carrying,
   characterOf,
   energy,
   engage,
-  lucidity,
+  progression,
   payloads,
   strike,
   wearing,
@@ -59,7 +58,7 @@ function dreamer(
   space: SpaceActor,
   at: Point,
   name: string,
-  character: Partial<Pick<Character, 'energy' | 'lucidity' | 'quests'>> = {},
+  character: Partial<Pick<Character, 'energy' | 'progression' | 'quests'>> = {},
   inventory?: Inventory,
 ) {
   const { outbox, sent } = recordingOutbox();
@@ -349,7 +348,7 @@ describe('a quest offer', () => {
     const { space, steps } = arena();
     const alice = dreamer(space, BESIDE_GHOST, 'alice', { energy: energy({ healthCurrent: 9 }) });
     // In the Ghost's reach as well as in Alice's touch, where it fights the Healer.
-    const healer = dreamer(space, { x: 10.5, z: 10.5 }, 'healer', { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) }, wearing(MOONSTONE));
+    const healer = dreamer(space, { x: 10.5, z: 10.5 }, 'healer', { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) }, wearing(MOONSTONE));
     const bob = dreamer(space, { x: 10, z: 19 }, 'bob', { quests: holding('restless-graves', [1]) });
     space.handleShareQuest('restless-graves', bob.entityId);
     const fallenOffer = offerIdOf(alice);
@@ -376,13 +375,13 @@ describe('a quest offer', () => {
       world.space,
       BESIDE_GHOST,
       'alice',
-      { ...STRIKER, quests: { active: [{ questId, progress: [0], definition: bounty }], done: [] } },
+      { progression: progression('fighter', { strike: 25 }), quests: { active: [{ questId, progress: [0], definition: bounty }], done: [] } },
       carrying({ coins: COINS, worn: [CUDGEL] }),
     );
     const bob = dreamer(world.space, BESIDE_BOARD, 'bob', {}, carrying({ coins: COINS }));
     world.space.handleShareQuest(questId, alice.entityId);
     world.space.handleAnswerQuestOffer(offerIdOf(bob), true, bob.entityId);
-    // A Skeleton's 70 health takes a fourth cudgel swing; Bob stands within the share radius of each.
+    // A Skeleton's 300 health takes a fourth cudgel swing of 83; Bob stands within the share radius of each.
     strike(world, GHOST, 4, alice.entityId);
     world.steps(Math.ceil(45 / 0.05) + 1);
     strike(world, 'monster:2', 4, alice.entityId);

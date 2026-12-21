@@ -1,6 +1,6 @@
 import type { Energy } from '@somnio/protocol';
 import type { Body } from './collision.ts';
-import { COMBAT, handAllows } from './combat.ts';
+import { COMBAT, farLightMeters, handAllows, wholeAmount } from './combat.ts';
 import type { EngageTarget, HandNeed } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { scaled, scaledOr } from './effects.ts';
@@ -8,20 +8,19 @@ import type { EffectId, Scaled } from './effects.ts';
 import { clamp, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import type { Hands } from './items.ts';
-import { TEACHING_IDS, rankOf, teaching } from './lucidity.ts';
-import type { HeldRank, TeachingId } from './lucidity.ts';
 import type { SetBonuses } from './sets.ts';
+import type { Build } from './specs.ts';
 import { SPEECH } from './speech.ts';
+import { PATHS } from './paths.ts';
+import { TALENT_IDS, takenRank, talent } from './talents.ts';
+import type { HeldTalent, TalentId } from './talents.ts';
 
 /**
- * The abilities on the belt's slots 2–6, each taught by a teaching's first rank and deepened by its
- * further ranks, and the rules over them that the server applies and the client follows. Slot 1 is
- * not one of them: its swings and mends keep their own rhythm and never start or wait on a cooldown
- * here. The numbers are tuned in play.
+ * The abilities a dreamer puts on the bar's places, slots 2–6, each taught by a talent's first rank
+ * and deepened by its further ranks, or given by a path, and the rules over them that the server
+ * applies and the client follows. Slot 1 is not one of them: its swings and mends keep their own
+ * rhythm and never start or wait on a cooldown here. The numbers are tuned in play.
  */
-
-/** The pool an ability spends. */
-export type AbilityPool = 'balance' | 'spirit';
 
 /**
  * What an ability lands on, from the dreamer's one target. An `enemy` ability lands on the target
@@ -41,15 +40,25 @@ export type AbilityDeed =
   | { kind: 'effect'; effectId: EffectId }
   /** A leap to the recipient, as far as the ability's range, which the caster's client moves them through. */
   | { kind: 'leap'; metersPerSecond: number }
-  /** Some of a pool given back at once. */
-  | { kind: 'restore'; pool: AbilityPool; amount: Scaled }
+  /** Balance given back at once to each standing dreamer it lands on, up to their maximum, and a timed effect on each. */
+  | { kind: 'steady'; balance: Scaled; effectId: EffectId }
   /** Health given back at once to each standing dreamer it lands on, up to their maximum. Only the raise stands a fallen one up. */
   | { kind: 'heal'; amount: Scaled }
   /** The caster's threat on every nightmare's table cut to `threatKept` of itself at once, and a timed effect on the caster after. */
-  | { kind: 'calm'; threatKept: number; effectId: EffectId };
+  | { kind: 'calm'; threatKept: number; effectId: EffectId }
+  /** Health given to the recipient and to the `others` most hurt standing dreamers within `meters` of them, center to center. */
+  | { kind: 'sharedHeal'; amount: number; others: number; meters: number }
+  /** One blow at the recipient for `damageShare` of the caster's swing, whose harm mends the most hurt standing dreamer within `meters` of the caster, center to center. */
+  | { kind: 'mendingBlow'; damageShare: number; meters: number }
+  /** The caster's Shade called to their side, while none of theirs stands. */
+  | { kind: 'callShade' }
+  /** The caster's Shade, wherever it stands, let go of every nightmare and sent back to their side. */
+  | { kind: 'recallShade' };
 
 export interface Ability {
-  pool: AbilityPool;
+  /** The catalog key of the name of an ability a path gives; one a talent teaches is named by its talent. */
+  labelKey?: string;
+  /** The Spirit it costs. */
   cost: number;
   cooldownSeconds: Scaled;
   aim: AbilityAim;
@@ -69,20 +78,21 @@ export interface Ability {
   does: AbilityDeed;
 }
 
-/** The abilities, by id, each taught by the teaching that names it as its `ability`. An id travels the wire. */
+/**
+ * The abilities, by id, in the book's order: each role's kit, taught by the talent that names it as
+ * its `ability`, then the paths' (`SPEC_GRANTS`). An id travels the wire and is stored on a bar.
+ */
 export const ABILITIES = {
   cleave: {
-    pool: 'balance',
     cost: 16,
-    cooldownSeconds: 6,
+    cooldownSeconds: 3,
     aim: 'area',
     range: COMBAT.reachSlack,
     among: 'nightmare',
     hand: 'mainHand',
-    does: { kind: 'strike', damageShare: { atRank1: 0.6, perRank: 0.2 } },
+    does: { kind: 'strike', damageShare: { atRank1: 2.4, perRank: 0.3 } },
   },
   challenge: {
-    pool: 'balance',
     cost: 10,
     cooldownSeconds: 20,
     aim: 'area',
@@ -91,9 +101,8 @@ export const ABILITIES = {
     hand: 'mainHand',
     does: { kind: 'effect', effectId: 'challenged' },
   },
-  brace: { pool: 'balance', cost: 15, cooldownSeconds: 15, aim: 'self', range: 0, hand: 'mainHand', does: { kind: 'effect', effectId: 'braced' } },
+  brace: { cost: 15, cooldownSeconds: 15, aim: 'self', range: 0, hand: 'mainHand', does: { kind: 'effect', effectId: 'braced' } },
   lunge: {
-    pool: 'balance',
     cost: 12,
     cooldownSeconds: { atRank1: 10, perRank: -2 },
     aim: 'enemy',
@@ -103,17 +112,15 @@ export const ABILITIES = {
   },
   /** A shout heard as far as a said line carries, center to center. */
   rally: {
-    pool: 'balance',
     cost: 10,
     cooldownSeconds: 30,
     aim: 'area',
     range: SPEECH.say.reachMeters - 2 * SOMNIO_CONSTANTS.playerRadius,
     among: 'dreamer',
     hand: 'mainHand',
-    does: { kind: 'restore', pool: 'balance', amount: { atRank1: 20, perRank: 5 } },
+    does: { kind: 'steady', balance: { atRank1: 20, perRank: 10 }, effectId: 'rallied' },
   },
   'deep-mend': {
-    pool: 'spirit',
     cost: 18,
     cooldownSeconds: 6,
     aim: 'ally',
@@ -123,7 +130,6 @@ export const ABILITIES = {
     does: { kind: 'heal', amount: { atRank1: 35, perRank: 10 } },
   },
   renewal: {
-    pool: 'spirit',
     cost: 15,
     cooldownSeconds: 3,
     aim: 'ally',
@@ -133,17 +139,15 @@ export const ABILITIES = {
   },
   /** A light as far round the Healer as five meters, center to center. */
   radiance: {
-    pool: 'spirit',
     cost: 22,
     cooldownSeconds: 12,
     aim: 'area',
     range: 5 - 2 * SOMNIO_CONSTANTS.playerRadius,
     among: 'dreamer',
     hand: 'moonstone',
-    does: { kind: 'heal', amount: { atRank1: 15, perRank: 5 } },
+    does: { kind: 'heal', amount: { atRank1: 55, perRank: 10 } },
   },
   calm: {
-    pool: 'spirit',
     cost: 10,
     cooldownSeconds: 20,
     aim: 'self',
@@ -151,21 +155,19 @@ export const ABILITIES = {
     hand: 'moonstone',
     does: { kind: 'calm', threatKept: 0.5, effectId: 'calmed' },
   },
-  ward: { pool: 'spirit', cost: 15, cooldownSeconds: 12, aim: 'ally', range: 6, hand: 'focus', does: { kind: 'effect', effectId: 'warded' } },
-  weaken: { pool: 'spirit', cost: 12, cooldownSeconds: 12, aim: 'enemy', range: 6, hand: 'focus', does: { kind: 'effect', effectId: 'weakened' } },
-  bind: { pool: 'spirit', cost: 14, cooldownSeconds: 15, aim: 'enemy', range: 6, hand: 'focus', does: { kind: 'effect', effectId: 'bound' } },
+  ward: { cost: 15, cooldownSeconds: 12, aim: 'ally', range: 6, hand: 'focus', does: { kind: 'effect', effectId: 'warded' } },
+  weaken: { cost: 12, cooldownSeconds: 12, aim: 'enemy', range: 6, hand: 'focus', does: { kind: 'effect', effectId: 'weakened' } },
+  bind: { cost: 14, cooldownSeconds: 15, aim: 'enemy', range: 6, hand: 'focus', does: { kind: 'effect', effectId: 'bound' } },
   'dream-bolt': {
-    pool: 'spirit',
     cost: 12,
     cooldownSeconds: 3,
     aim: 'enemy',
     range: 8,
     hand: 'focus',
-    does: { kind: 'harm', damage: { atRank1: 12, perRank: 3 } },
+    does: { kind: 'harm', damage: { atRank1: 12, perRank: 4 } },
   },
   /** A mist as far round the Mystic as five meters, center to center. */
   veil: {
-    pool: 'spirit',
     cost: 25,
     cooldownSeconds: 45,
     aim: 'area',
@@ -174,6 +176,48 @@ export const ABILITIES = {
     hand: 'focus',
     does: { kind: 'effect', effectId: 'veiled' },
   },
+  /** A wall of shields as far round the Shieldbearer as four meters, center to center. */
+  'shield-wall': {
+    labelKey: 'Shield Wall',
+    cost: 20,
+    cooldownSeconds: 45,
+    aim: 'area',
+    range: 4 - 2 * SOMNIO_CONSTANTS.playerRadius,
+    among: 'dreamer',
+    hand: 'shield',
+    does: { kind: 'effect', effectId: 'shield-walled' },
+  },
+  flurry: { labelKey: 'Flurry', cost: 10, cooldownSeconds: 30, aim: 'self', range: 0, hand: 'twoWeapons', does: { kind: 'effect', effectId: 'flurrying' } },
+  'shared-light': {
+    labelKey: 'Shared Light',
+    cost: 24,
+    cooldownSeconds: 10,
+    aim: 'ally',
+    range: 5,
+    hand: 'moonstone',
+    does: { kind: 'sharedHeal', amount: 50, others: 2, meters: 6 },
+  },
+  moonstrike: {
+    labelKey: 'Moonstrike',
+    cost: 12,
+    cooldownSeconds: 6,
+    aim: 'enemy',
+    range: COMBAT.reachSlack,
+    hand: 'moonblade',
+    does: { kind: 'mendingBlow', damageShare: 2.3, meters: 12 },
+  },
+  'creeping-dark': {
+    labelKey: 'Creeping Dark',
+    cost: 14,
+    cooldownSeconds: 6,
+    aim: 'enemy',
+    range: 8,
+    hand: 'focus',
+    does: { kind: 'effect', effectId: 'creeping-dark' },
+  },
+  /** Ready again only once the Shade falls, `PATHS.shade.callAgainSeconds` after (see `SpaceActor`), so it has no cooldown of its own. */
+  'call-shade': { labelKey: 'Call Shade', cost: 25, cooldownSeconds: 0, aim: 'self', range: 0, hand: 'focus', does: { kind: 'callShade' } },
+  'recall-shade': { labelKey: 'Recall Shade', cost: 5, cooldownSeconds: 8, aim: 'self', range: 0, hand: 'focus', does: { kind: 'recallShade' } },
 } as const satisfies Record<string, Ability>;
 export type AbilityId = keyof typeof ABILITIES;
 
@@ -196,24 +240,68 @@ export function isAbilityId(value: string): value is AbilityId {
   return Object.hasOwn(ABILITIES, value);
 }
 
-/** The teaching whose first rank teaches the ability. */
-export function abilityTeaching(abilityId: AbilityId): TeachingId {
-  return TEACHING_IDS.find((id) => teaching(id).ability === abilityId)!;
+/** The talent that teaches each ability one teaches, looked up rather than searched for, since every space step reads a dreamer's build through it. */
+const ABILITY_TALENTS: ReadonlyMap<AbilityId, TalentId> = new Map(
+  TALENT_IDS.flatMap((id) => {
+    const taught = talent(id).ability;
+    return taught === undefined ? [] : [[taught, id] as const];
+  }),
+);
+
+/** The talent whose first rank teaches the ability, or `undefined` for one a path gives. */
+export function abilityTalent(abilityId: AbilityId): TalentId | undefined {
+  return ABILITY_TALENTS.get(abilityId);
 }
 
 export function ability(abilityId: AbilityId): Ability {
   return ABILITIES[abilityId];
 }
 
-/** The rank the dreamer holds of the teaching that teaches the ability; 0 when they hold none. */
-export function abilityRank(ranks: readonly HeldRank[], abilityId: AbilityId): number {
-  return rankOf(ranks, abilityTeaching(abilityId));
+/** The catalog key of the ability's name: its own for one a path gives, else its talent's. */
+export function abilityLabelKey(abilityId: AbilityId): string {
+  return ability(abilityId).labelKey ?? talent(abilityTalent(abilityId)!).labelKey;
 }
 
-/** The ability's cooldown at the rank given, Lunge's shortened by the set's `lungeCooldown`. */
+/** The abilities Mend's reach widens with, by Far Light. */
+const MENDING_ABILITIES: readonly AbilityId[] = ['deep-mend', 'renewal', 'radiance', 'shared-light'];
+
+/**
+ * The ability as the build's talents make it reach: Broad Wall widens Shield Wall, Carrying Voice
+ * Challenge, and Far Light every mending ability. Every rule that judges a reach reads it.
+ */
+export function abilityAt(abilityId: AbilityId, talents: readonly HeldTalent[]): Ability {
+  const used = ability(abilityId);
+  const further = furtherReach(abilityId, talents);
+  return further === 0 ? used : { ...used, range: used.range + further };
+}
+
+/** The meters the talents widen the ability's reach by: Broad Wall's Shield Wall, Carrying Voice's Challenge, and Far Light's mending abilities. */
+function furtherReach(abilityId: AbilityId, talents: readonly HeldTalent[]): number {
+  if (abilityId === 'shield-wall') return PATHS.broadWallMetersPerRank * takenRank(talents, 'broad-wall');
+  if (abilityId === 'challenge') return PATHS.carryingVoiceMetersPerRank * takenRank(talents, 'carrying-voice');
+  return MENDING_ABILITIES.includes(abilityId) ? farLightMeters(talents) : 0;
+}
+
+/**
+ * The rank the dreamer's build holds of the ability: the first for one the path in use gives (`SPEC_GRANTS`),
+ * else the rank of the talent that teaches it; 0 when the build knows it not.
+ */
+export function abilityRank({ talents, granted }: Pick<Build, 'talents' | 'granted'>, abilityId: AbilityId): number {
+  if (granted.includes(abilityId)) return 1;
+  const taughtBy = abilityTalent(abilityId);
+  return taughtBy === undefined ? 0 : takenRank(talents, taughtBy);
+}
+
+/** The ability's cooldown at the rank given, Lunge's shortened by the set's `lungeCooldown`, and each by its `readySooner`, never below none. */
 export function abilityCooldownSeconds(abilityId: AbilityId, rank: number, bonuses: SetBonuses): number {
-  const seconds = scaled(ability(abilityId).cooldownSeconds, rank);
-  return abilityId === 'lunge' ? seconds * bonuses.lungeCooldown : seconds;
+  const seconds = scaled(ability(abilityId).cooldownSeconds, rank) * (abilityId === 'lunge' ? bonuses.lungeCooldown : 1);
+  return Math.max(0, seconds - (bonuses.readySooner[abilityId] ?? 0));
+}
+
+/** The Spirit the ability costs, Lunge's cut by the set's `lungeCost`. */
+export function abilityCost(abilityId: AbilityId, bonuses: SetBonuses): number {
+  const { cost } = ability(abilityId);
+  return abilityId === 'lunge' ? wholeAmount(cost * bonuses.lungeCost) : cost;
 }
 
 /** How long the ability channels at the rank given, or `undefined` for one that lands at once. Deep Mend's is shortened by the set's `deepMendChannel`. */
@@ -222,12 +310,14 @@ export function abilityChannelSeconds(abilityId: AbilityId, rank: number, bonuse
   return seconds !== undefined && abilityId === 'deep-mend' ? seconds * bonuses.deepMendChannel : seconds;
 }
 
-/** The abilities a dreamer's ranks teach, in the order of the teachings that teach them, which is the belt's order. */
-export function abilitiesTaught(ranks: readonly HeldRank[]): AbilityId[] {
-  return TEACHING_IDS.flatMap((id) => {
-    const ability = teaching(id).ability;
-    return ability !== undefined && rankOf(ranks, id) >= 1 ? [ability] : [];
-  });
+/** Whether moving breaks the dreamer's channel of the ability: it does every channel, but a Deep Mend of a Moonmender of Unhurried's. */
+export function moveBreaksChannel(abilityId: AbilityId, talents: readonly HeldTalent[]): boolean {
+  return !(abilityId === 'deep-mend' && takenRank(talents, 'unhurried') >= 1);
+}
+
+/** The abilities a dreamer's build knows, by its talents and its path, in the book's order (`ABILITIES`'), whatever the order they were learned in. */
+export function abilitiesTaught(build: Pick<Build, 'talents' | 'granted'>): AbilityId[] {
+  return (Object.keys(ABILITIES) as AbilityId[]).filter((abilityId) => abilityRank(build, abilityId) >= 1);
 }
 
 /** The short wait every ability use starts before any ability can be used again. */
@@ -281,9 +371,14 @@ export function abilityRecipient<B extends AbilityBody>(ability: Ability, caster
 /** What a rule reads of a dreamer to judge an ability use. */
 export interface AbilityState<B extends AbilityBody> {
   caster: B;
-  ranks: readonly HeldRank[];
+  /** The build in use (`activeBuild`): what it knows of each ability, and its bar, the only place an ability is used from. */
+  build: Pick<Build, 'talents' | 'granted' | 'bar'>;
   hands: Hands;
-  energy: Pick<Energy, 'balanceCurrent' | 'spiritCurrent'>;
+  energy: Pick<Energy, 'spiritCurrent'>;
+  /** The set's steps the dreamer reaches, which may cut a cost. */
+  bonuses: SetBonuses;
+  /** The abilities whose next use costs no Spirit, as Heavy Moon makes Moonstrike's. */
+  freeUses?: readonly AbilityId[];
   /** The caller's clock, in the unit of the ready times. */
   now: number;
   /** When the global cooldown ends. */
@@ -294,6 +389,8 @@ export interface AbilityState<B extends AbilityBody> {
   channeling: boolean;
   /** Whether they drag a body, during which no leap is used, since it would yank the body along the rope. */
   dragging: boolean;
+  /** Whether a Shade of theirs stands, which Call Shade waits for to fall and Recall Shade needs; left out for none. */
+  summoned?: boolean;
   /**
    * Where a leap of theirs would set out: where they stand, or a seated caster's seat exit, since a
    * use stands them onto it first and their position lies inside the seat's collider.
@@ -303,35 +400,66 @@ export interface AbilityState<B extends AbilityBody> {
   clearLine: (from: Point, to: Point) => boolean;
 }
 
-/** Where each pool an ability spends or gives back lies in the pools, and its maximum. */
-export const POOL_FIELDS = {
-  balance: { current: 'balanceCurrent', max: 'balanceMax' },
-  spirit: { current: 'spiritCurrent', max: 'spiritMax' },
-} as const satisfies Record<AbilityPool, { current: keyof Energy; max: keyof Energy }>;
-
 /** The first of `abilityAllowed`'s needs a dreamer misses. */
-export type AbilityRefusal = 'fallen' | 'channeling' | 'dragging' | 'untaught' | 'hand' | 'cost' | 'cooldown' | 'recipient' | 'wall';
+export type AbilityRefusal =
+  'fallen' | 'channeling' | 'dragging' | 'untaught' | 'notOnBar' | 'hand' | 'cost' | 'cooldown' | 'summoned' | 'unsummoned' | 'recipient' | 'wall';
 
 /**
  * Why the dreamer cannot use the ability now, or who it lands on: they stand, channel nothing, drag
- * no body for a leap, hold its teaching, hold what its kit needs in hand, have its cost in its pool,
- * are past both its own cooldown and the global one, and it has a recipient. A leap also needs a
- * clear line from where it sets out to where it lands. The recipient and the range are judged from
- * the caster, the landing from `leapsFrom`.
+ * no body for a leap, know it, hold it on their bar, hold what its kit needs in hand, have its cost
+ * in Spirit, are past both its own cooldown and the global one, call no Shade while one of theirs
+ * stands and recall none while none does, and it has a recipient. A leap also needs a clear line
+ * from where it sets out to where it lands. The recipient and the range are judged from the caster,
+ * the landing from `leapsFrom`.
  */
 function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: AbilityId, target: B | undefined): AbilityRefusal | { recipient: B } {
-  const used = ability(abilityId);
+  const used = abilityAt(abilityId, state.build.talents);
   if (state.caster.fallen) return 'fallen';
   if (state.channeling) return 'channeling';
   if (state.dragging && used.does.kind === 'leap') return 'dragging';
-  if (abilityRank(state.ranks, abilityId) < 1) return 'untaught';
+  if (abilityRank(state.build, abilityId) < 1) return 'untaught';
+  if (!state.build.bar.includes(abilityId)) return 'notOnBar';
   if (!handAllows(used.hand, state.hands)) return 'hand';
-  if (state.energy[POOL_FIELDS[used.pool].current] < used.cost) return 'cost';
+  if (state.energy.spiritCurrent < abilityCostFor(state, abilityId)) return 'cost';
   if (state.now < state.globalReadyAt || state.now < (state.readyAt[abilityId] ?? state.now)) return 'cooldown';
+  if (used.does.kind === 'callShade' && state.summoned === true) return 'summoned';
+  if (used.does.kind === 'recallShade' && state.summoned !== true) return 'unsummoned';
   const recipient = abilityRecipient(used, state.caster, target);
   if (recipient === undefined) return 'recipient';
   if (used.does.kind === 'leap' && !state.clearLine(state.leapsFrom, leapLanding(state, recipient, used.range))) return 'wall';
   return { recipient };
+}
+
+/** What a dreamer's free uses are judged by (`freeAbilityUses`). */
+export interface FreeUseFacts {
+  talents: readonly HeldTalent[];
+  /** The swings in a row of theirs that landed, which Heavy Moon counts. */
+  landedInRow: number;
+  /** The steps of their set they reach. */
+  bonuses: SetBonuses;
+  /** Whether a Dream-Bolt of theirs was loosed at their target already, or the target is no nightmare. */
+  boltedTarget: boolean;
+  /** Whether a Creeping Dark of theirs holds on a nightmare. */
+  darkHolds: boolean;
+}
+
+/**
+ * The abilities whose next use costs the dreamer no Spirit (`freeUses`): Moonstrike once Heavy Moon
+ * has counted its swings in a row that land, a Dream-Bolt at a nightmare not yet bolted by a wearer
+ * of `firstBoltFree`, and a Creeping Dark while another holds by a wearer of `secondDarkFree`. The
+ * server counts them, and the client from its own `blow` and `ability` frames.
+ */
+export function freeAbilityUses({ talents, landedInRow, bonuses, boltedTarget, darkHolds }: FreeUseFacts): AbilityId[] {
+  return [
+    ...(takenRank(talents, 'heavy-moon') >= 1 && landedInRow >= PATHS.heavyMoonSwings ? (['moonstrike'] as const) : []),
+    ...(bonuses.firstBoltFree && !boltedTarget ? (['dream-bolt'] as const) : []),
+    ...(bonuses.secondDarkFree && darkHolds ? (['creeping-dark'] as const) : []),
+  ];
+}
+
+/** The Spirit the ability costs the dreamer now: none for a use their state frees (`freeUses`), else `abilityCost`. */
+export function abilityCostFor(state: Pick<AbilityState<AbilityBody>, 'bonuses' | 'freeUses'>, abilityId: AbilityId): number {
+  return state.freeUses?.includes(abilityId) === true ? 0 : abilityCost(abilityId, state.bonuses);
 }
 
 /** Where the caster's leap of at most `meters` toward the recipient lands, set out from `leapsFrom`. */

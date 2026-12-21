@@ -1,95 +1,123 @@
 {
   "cues": {
     "ability-bind": {
-      "clips": ["ability-bind-1"],
+      "clips": ["ability-bind"],
       "vary": "level"
     },
     "ability-brace": {
-      "clips": ["ability-brace-3"],
+      "clips": ["ability-brace"],
+      "vary": "level"
+    },
+    "ability-call-shade": {
+      "clips": ["ability-call-shade"],
       "vary": "level"
     },
     "ability-calm": {
-      "clips": ["ability-calm-1"],
+      "clips": ["ability-calm"],
       "vary": "level"
     },
     "ability-challenge": {
-      "clips": ["ability-challenge-4"],
+      "clips": ["ability-challenge"],
       "vary": "level"
     },
     "ability-cleave": {
-      "clips": ["ability-cleave-1"],
+      "clips": ["ability-cleave"],
+      "vary": "level"
+    },
+    "ability-creeping-dark": {
+      "clips": ["ability-creeping-dark"],
       "vary": "level"
     },
     "ability-deep-mend": {
-      "clips": ["ability-deep-mend-1"],
+      "clips": ["ability-deep-mend"],
       "vary": "level"
     },
     "ability-deep-mend-cast": {
-      "clips": ["ability-deep-mend-cast-1"],
+      "clips": ["ability-deep-mend-cast"],
       "vary": "level"
     },
     "ability-dream-bolt": {
-      "clips": ["ability-dream-bolt-1"],
+      "clips": ["ability-dream-bolt"],
       "vary": "level"
     },
     "ability-dream-bolt-flight": {
-      "clips": ["ability-dream-bolt-flight-1"],
+      "clips": ["ability-dream-bolt-flight"],
       "vary": "level"
     },
     "ability-dream-bolt-impact": {
-      "clips": ["ability-dream-bolt-impact-2"],
+      "clips": ["ability-dream-bolt-impact"],
+      "vary": "level"
+    },
+    "ability-flurry": {
+      "clips": ["ability-flurry"],
       "vary": "level"
     },
     "ability-healer-raise": {
-      "clips": ["ability-healer-raise-3"],
+      "clips": ["ability-healer-raise"],
       "vary": "level"
     },
     "ability-healer-raise-cast": {
-      "clips": ["ability-healer-raise-cast-1"],
+      "clips": ["ability-healer-raise-cast"],
       "vary": "level"
     },
     "ability-lunge": {
-      "clips": ["ability-lunge-2"],
+      "clips": ["ability-lunge"],
       "vary": "level"
     },
     "ability-mend-tick": {
-      "clips": ["ability-mend-tick-4"],
+      "clips": ["ability-mend-tick"],
+      "vary": "level"
+    },
+    "ability-moonstrike": {
+      "clips": ["ability-moonstrike"],
       "vary": "level"
     },
     "ability-radiance": {
-      "clips": ["ability-radiance-1"],
+      "clips": ["ability-radiance"],
       "vary": "level"
     },
     "ability-rally": {
-      "clips": ["ability-rally-2"],
+      "clips": ["ability-rally"],
+      "vary": "level"
+    },
+    "ability-recall-shade": {
+      "clips": ["ability-recall-shade"],
       "vary": "level"
     },
     "ability-renewal": {
-      "clips": ["ability-renewal-1"],
+      "clips": ["ability-renewal"],
       "vary": "level"
     },
     "ability-renewal-tick": {
-      "clips": ["ability-renewal-tick-1"],
+      "clips": ["ability-renewal-tick"],
+      "vary": "level"
+    },
+    "ability-shared-light": {
+      "clips": ["ability-shared-light"],
+      "vary": "level"
+    },
+    "ability-shield-wall": {
+      "clips": ["ability-shield-wall"],
       "vary": "level"
     },
     "ability-veil": {
-      "clips": ["ability-veil-1"],
+      "clips": ["ability-veil"],
       "vary": "level"
     },
     "ability-ward": {
-      "clips": ["ability-ward-3"],
+      "clips": ["ability-ward"],
       "vary": "level"
     },
     "ability-ward-absorb": {
-      "clips": ["ability-ward-absorb-2"],
+      "clips": ["ability-ward-absorb"],
       "vary": "level"
     },
     "ability-ward-break": {
-      "clips": ["ability-ward-break-1"],
+      "clips": ["ability-ward-break"],
       "vary": "level"
     },
     "ability-weaken": {
-      "clips": ["ability-weaken-1"],
+      "clips": ["ability-weaken"],
       "vary": "level"
     },
     "block-wood": {
@@ -105,7 +133,7 @@
       "vary": "pitch"
     },
     "body-hurt-blade": {
-      "clips": ["body-hurt-blade-4", "body-hurt-blade-5", "body-hurt-blade-6"],
+      "clips": ["body-hurt-blade-1", "body-hurt-blade-2", "body-hurt-blade-3"],
       "vary": "pitch"
     },
     "body-hurt-branch": {
@@ -117,491 +145,503 @@
       "vary": "pitch"
     },
     "body-hurt-tusk": {
-      "clips": ["body-hurt-tusk-4", "body-hurt-tusk-5", "body-hurt-tusk-6"],
+      "clips": ["body-hurt-tusk-1", "body-hurt-tusk-2", "body-hurt-tusk-3"],
       "vary": "pitch"
     },
     "boss-hive-queen-call": {
-      "clips": ["boss-hive-queen-call-8"],
+      "clips": ["boss-hive-queen-call"],
       "vary": "level"
     },
     "boss-hive-queen-call-cast": {
-      "clips": ["boss-hive-queen-call-cast-8"],
+      "clips": ["boss-hive-queen-call-cast"],
       "vary": "level"
     },
     "boss-hive-queen-feed": {
-      "clips": ["boss-hive-queen-feed-6"],
+      "clips": ["boss-hive-queen-feed"],
       "vary": "level"
     },
     "boss-hive-queen-jelly": {
-      "clips": ["royal-jelly-4"],
+      "clips": ["royal-jelly"],
       "vary": "level"
     },
     "boss-hive-queen-spent": {
-      "clips": ["boss-hive-queen-spent-1"],
+      "clips": ["boss-hive-queen-spent"],
       "vary": "level"
     },
     "boss-hive-queen-sting": {
-      "clips": ["boss-hive-queen-sting-6"],
+      "clips": ["boss-hive-queen-sting"],
       "vary": "level"
     },
     "boss-hive-queen-sting-cast": {
-      "clips": ["boss-hive-queen-sting-cast-11"],
+      "clips": ["boss-hive-queen-sting-cast"],
       "vary": "level"
     },
     "boss-hive-queen-wing-gust": {
-      "clips": ["boss-hive-queen-wing-gust-4"],
+      "clips": ["boss-hive-queen-wing-gust"],
       "vary": "level"
     },
     "boss-hive-queen-wing-gust-cast": {
-      "clips": ["boss-hive-queen-wing-gust-cast-4"],
+      "clips": ["boss-hive-queen-wing-gust-cast"],
       "vary": "level"
     },
     "boss-necromancer-call": {
-      "clips": ["necromancer-call-1"],
+      "clips": ["necromancer-call"],
       "vary": "level"
     },
     "boss-necromancer-call-cast": {
-      "clips": ["necromancer-call-cast-1"],
+      "clips": ["necromancer-call-cast"],
       "vary": "level"
     },
     "boss-necromancer-wail": {
-      "clips": ["necromancer-wail-1"],
+      "clips": ["necromancer-wail"],
       "vary": "level"
     },
     "boss-necromancer-wail-cast": {
-      "clips": ["necromancer-wail-cast-1"],
+      "clips": ["necromancer-wail-cast"],
       "vary": "level"
     },
     "boss-ver-bloom": {
-      "clips": ["boss-ver-bloom-4"],
+      "clips": ["boss-ver-bloom"],
       "vary": "level"
     },
     "boss-ver-bloom-cast": {
-      "clips": ["boss-ver-bloom-cast-4"],
+      "clips": ["boss-ver-bloom-cast"],
       "vary": "level"
     },
     "boss-ver-bud": {
-      "clips": ["boss-ver-fling-4"],
+      "clips": ["boss-ver-fling"],
       "vary": "level"
     },
     "boss-ver-bud-burst": {
-      "clips": ["ver-bud-burst-4"],
+      "clips": ["ver-bud-burst"],
       "vary": "level"
     },
     "boss-ver-bud-cast": {
-      "clips": ["boss-ver-fling-cast-4"],
+      "clips": ["boss-ver-fling-cast"],
       "vary": "level"
     },
     "boss-ver-bud-opened": {
-      "clips": ["ver-bud-bloom-6"],
+      "clips": ["ver-bud-bloom"],
       "vary": "level"
     },
     "boss-ver-bud-swell": {
-      "clips": ["ver-bud-swell-1"],
+      "clips": ["ver-bud-swell"],
       "vary": "none"
     },
     "boss-ver-choke": {
-      "clips": ["boss-ver-choke-3"],
+      "clips": ["boss-ver-choke"],
       "vary": "level"
     },
     "boss-ver-choke-cast": {
-      "clips": ["boss-ver-choke-cast-3"],
+      "clips": ["boss-ver-choke-cast"],
       "vary": "level"
     },
     "boss-ver-full-bloom": {
-      "clips": ["boss-ver-full-bloom-1"],
+      "clips": ["boss-ver-full-bloom"],
       "vary": "level"
     },
     "boss-ver-spent": {
-      "clips": ["boss-ver-spent-4"],
+      "clips": ["boss-ver-spent"],
       "vary": "level"
     },
     "creature-bloom-mantis-aggro": {
-      "clips": ["creature-bloom-mantis-aggro-3"],
+      "clips": ["creature-bloom-mantis-aggro"],
       "vary": "pitch"
     },
     "creature-bloom-mantis-attack": {
-      "clips": ["creature-bloom-mantis-attack-5", "creature-bloom-mantis-attack-6"],
+      "clips": ["creature-bloom-mantis-attack-1", "creature-bloom-mantis-attack-2"],
       "vary": "pitch"
     },
     "creature-bloom-mantis-death": {
-      "clips": ["creature-bloom-mantis-death-3"],
+      "clips": ["creature-bloom-mantis-death"],
       "vary": "pitch"
     },
     "creature-bloom-mantis-hurt": {
-      "clips": ["creature-bloom-mantis-hurt-5", "creature-bloom-mantis-hurt-6"],
+      "clips": ["creature-bloom-mantis-hurt-1", "creature-bloom-mantis-hurt-2"],
       "vary": "pitch"
     },
     "creature-bloom-thrall-aggro": {
-      "clips": ["creature-bloom-thrall-aggro-3"],
+      "clips": ["creature-bloom-thrall-aggro"],
       "vary": "pitch"
     },
     "creature-bloom-thrall-attack": {
-      "clips": ["creature-bloom-thrall-attack-5", "creature-bloom-thrall-attack-6"],
+      "clips": ["creature-bloom-thrall-attack-1", "creature-bloom-thrall-attack-2"],
       "vary": "pitch"
     },
     "creature-bloom-thrall-death": {
-      "clips": ["creature-bloom-thrall-death-1"],
+      "clips": ["creature-bloom-thrall-death"],
       "vary": "pitch"
     },
     "creature-bloom-thrall-hurt": {
-      "clips": ["creature-bloom-thrall-hurt-5", "creature-bloom-thrall-hurt-6"],
+      "clips": ["creature-bloom-thrall-hurt-1", "creature-bloom-thrall-hurt-2"],
       "vary": "pitch"
     },
     "creature-blossom-stag-aggro": {
-      "clips": ["creature-blossom-stag-aggro-3"],
+      "clips": ["creature-blossom-stag-aggro"],
       "vary": "pitch"
     },
     "creature-blossom-stag-attack": {
-      "clips": ["creature-blossom-stag-attack-5", "creature-blossom-stag-attack-6"],
+      "clips": ["creature-blossom-stag-attack-1", "creature-blossom-stag-attack-2"],
       "vary": "pitch"
     },
     "creature-blossom-stag-death": {
-      "clips": ["creature-blossom-stag-death-3"],
+      "clips": ["creature-blossom-stag-death"],
       "vary": "pitch"
     },
     "creature-blossom-stag-hurt": {
-      "clips": ["creature-blossom-stag-hurt-5", "creature-blossom-stag-hurt-6"],
+      "clips": ["creature-blossom-stag-hurt-1", "creature-blossom-stag-hurt-2"],
       "vary": "pitch"
     },
     "creature-boar-aggro": {
-      "clips": ["creature-boar-aggro-1"],
+      "clips": ["creature-boar-aggro"],
       "vary": "pitch"
     },
     "creature-boar-attack": {
-      "clips": ["creature-boar-attack-1"],
+      "clips": ["creature-boar-attack"],
       "vary": "pitch"
     },
     "creature-boar-death": {
-      "clips": ["creature-boar-death-1"],
+      "clips": ["creature-boar-death"],
       "vary": "pitch"
     },
     "creature-boar-hurt": {
-      "clips": ["creature-boar-hurt-1"],
+      "clips": ["creature-boar-hurt"],
       "vary": "pitch"
     },
     "creature-bogey-aggro": {
-      "clips": ["creature-bogey-aggro-1"],
+      "clips": ["creature-bogey-aggro"],
       "vary": "pitch"
     },
     "creature-bogey-attack": {
-      "clips": ["creature-bogey-attack-1"],
+      "clips": ["creature-bogey-attack"],
       "vary": "pitch"
     },
     "creature-bogey-death": {
-      "clips": ["creature-bogey-death-3"],
+      "clips": ["creature-bogey-death"],
       "vary": "pitch"
     },
     "creature-bogey-hurt": {
-      "clips": ["creature-bogey-hurt-1"],
+      "clips": ["creature-bogey-hurt"],
       "vary": "pitch"
     },
     "creature-bud-shaman-aggro": {
-      "clips": ["creature-bud-shaman-aggro-1"],
+      "clips": ["creature-bud-shaman-aggro"],
       "vary": "pitch"
     },
     "creature-bud-shaman-attack": {
-      "clips": ["creature-bud-shaman-attack-5", "creature-bud-shaman-attack-6"],
+      "clips": ["creature-bud-shaman-attack-1", "creature-bud-shaman-attack-2"],
       "vary": "pitch"
     },
     "creature-bud-shaman-death": {
-      "clips": ["creature-bud-shaman-death-4"],
+      "clips": ["creature-bud-shaman-death"],
       "vary": "pitch"
     },
     "creature-bud-shaman-hurt": {
-      "clips": ["creature-bud-shaman-hurt-5", "creature-bud-shaman-hurt-6"],
+      "clips": ["creature-bud-shaman-hurt-1", "creature-bud-shaman-hurt-2"],
       "vary": "pitch"
     },
     "creature-comb-drone-aggro": {
-      "clips": ["creature-comb-drone-aggro-8"],
+      "clips": ["creature-comb-drone-aggro"],
       "vary": "pitch"
     },
     "creature-comb-drone-attack": {
-      "clips": ["creature-comb-drone-attack-13", "creature-comb-drone-attack-14"],
+      "clips": ["creature-comb-drone-attack-1", "creature-comb-drone-attack-2"],
       "vary": "pitch"
     },
     "creature-comb-drone-death": {
-      "clips": ["creature-comb-drone-death-7"],
+      "clips": ["creature-comb-drone-death"],
       "vary": "pitch"
     },
     "creature-comb-drone-hurt": {
-      "clips": ["creature-comb-drone-hurt-13", "creature-comb-drone-hurt-14"],
+      "clips": ["creature-comb-drone-hurt-1", "creature-comb-drone-hurt-2"],
       "vary": "pitch"
     },
     "creature-field-bee-aggro": {
-      "clips": ["creature-field-bee-aggro-5"],
+      "clips": ["creature-field-bee-aggro"],
       "vary": "pitch"
     },
     "creature-field-bee-attack": {
-      "clips": ["creature-field-bee-attack-10", "creature-field-bee-attack-11"],
+      "clips": ["creature-field-bee-attack-1", "creature-field-bee-attack-2"],
       "vary": "pitch"
     },
     "creature-field-bee-death": {
-      "clips": ["creature-field-bee-death-5"],
+      "clips": ["creature-field-bee-death"],
       "vary": "pitch"
     },
     "creature-field-bee-hurt": {
-      "clips": ["creature-field-bee-hurt-9", "creature-field-bee-hurt-10"],
+      "clips": ["creature-field-bee-hurt-1", "creature-field-bee-hurt-2"],
       "vary": "pitch"
     },
     "creature-ghost-aggro": {
-      "clips": ["creature-ghost-aggro-1"],
+      "clips": ["creature-ghost-aggro"],
       "vary": "pitch"
     },
     "creature-ghost-attack": {
-      "clips": ["creature-ghost-attack-1"],
+      "clips": ["creature-ghost-attack"],
       "vary": "pitch"
     },
     "creature-ghost-death": {
-      "clips": ["creature-ghost-death-1"],
+      "clips": ["creature-ghost-death"],
       "vary": "pitch"
     },
     "creature-ghost-hurt": {
-      "clips": ["creature-ghost-hurt-1"],
+      "clips": ["creature-ghost-hurt"],
       "vary": "pitch"
     },
     "creature-hive-guard-aggro": {
-      "clips": ["creature-hive-guard-aggro-8"],
+      "clips": ["creature-hive-guard-aggro"],
       "vary": "pitch"
     },
     "creature-hive-guard-attack": {
-      "clips": ["creature-hive-guard-attack-15", "creature-hive-guard-attack-16"],
+      "clips": ["creature-hive-guard-attack-1", "creature-hive-guard-attack-2"],
       "vary": "pitch"
     },
     "creature-hive-guard-death": {
-      "clips": ["creature-hive-guard-death-1"],
+      "clips": ["creature-hive-guard-death"],
       "vary": "pitch"
     },
     "creature-hive-guard-hurt": {
-      "clips": ["creature-hive-guard-hurt-13", "creature-hive-guard-hurt-14"],
+      "clips": ["creature-hive-guard-hurt-1", "creature-hive-guard-hurt-2"],
       "vary": "pitch"
     },
     "creature-hive-queen-aggro": {
-      "clips": ["creature-hive-queen-aggro-11"],
+      "clips": ["creature-hive-queen-aggro"],
       "vary": "level"
     },
     "creature-hive-queen-attack": {
-      "clips": ["boss-hive-queen-sting-6"],
+      "clips": ["boss-hive-queen-sting"],
       "vary": "level"
     },
     "creature-hive-queen-death": {
-      "clips": ["creature-hive-queen-death-11"],
+      "clips": ["creature-hive-queen-death"],
       "vary": "level"
     },
     "creature-hive-queen-hurt": {
-      "clips": ["creature-hive-queen-hurt-21", "creature-hive-queen-hurt-22"],
+      "clips": ["creature-hive-queen-hurt-1", "creature-hive-queen-hurt-2"],
       "vary": "pitch"
     },
     "creature-lantern-moth-aggro": {
-      "clips": ["creature-lantern-moth-aggro-1"],
+      "clips": ["creature-lantern-moth-aggro"],
       "vary": "pitch"
     },
     "creature-lantern-moth-attack": {
-      "clips": ["creature-lantern-moth-attack-19", "creature-lantern-moth-attack-20"],
+      "clips": ["creature-lantern-moth-attack-1", "creature-lantern-moth-attack-2"],
       "vary": "pitch"
     },
     "creature-lantern-moth-death": {
-      "clips": ["creature-lantern-moth-death-10"],
+      "clips": ["creature-lantern-moth-death"],
       "vary": "pitch"
     },
     "creature-lantern-moth-hurt": {
-      "clips": ["creature-lantern-moth-hurt-19", "creature-lantern-moth-hurt-20"],
+      "clips": ["creature-lantern-moth-hurt-1", "creature-lantern-moth-hurt-2"],
       "vary": "pitch"
     },
     "creature-meadow-hare-aggro": {
-      "clips": ["creature-meadow-hare-aggro-9"],
+      "clips": ["creature-meadow-hare-aggro"],
       "vary": "pitch"
     },
     "creature-meadow-hare-attack": {
-      "clips": ["creature-meadow-hare-attack-17", "creature-meadow-hare-attack-18"],
+      "clips": ["creature-meadow-hare-attack-1", "creature-meadow-hare-attack-2"],
       "vary": "pitch"
     },
     "creature-meadow-hare-death": {
-      "clips": ["creature-meadow-hare-death-9"],
+      "clips": ["creature-meadow-hare-death"],
       "vary": "pitch"
     },
     "creature-meadow-hare-hurt": {
-      "clips": ["creature-meadow-hare-hurt-17", "creature-meadow-hare-hurt-18"],
+      "clips": ["creature-meadow-hare-hurt-1", "creature-meadow-hare-hurt-2"],
       "vary": "pitch"
     },
     "creature-melt-newt-aggro": {
-      "clips": ["creature-melt-newt-aggro-5"],
+      "clips": ["creature-melt-newt-aggro"],
       "vary": "pitch"
     },
     "creature-melt-newt-attack": {
-      "clips": ["creature-melt-newt-attack-15", "creature-melt-newt-attack-16"],
+      "clips": ["creature-melt-newt-attack-1", "creature-melt-newt-attack-2"],
       "vary": "pitch"
     },
     "creature-melt-newt-death": {
-      "clips": ["creature-melt-newt-death-4"],
+      "clips": ["creature-melt-newt-death"],
       "vary": "pitch"
     },
     "creature-melt-newt-hurt": {
-      "clips": ["creature-melt-newt-hurt-9", "creature-melt-newt-hurt-10"],
+      "clips": ["creature-melt-newt-hurt-1", "creature-melt-newt-hurt-2"],
       "vary": "pitch"
     },
     "creature-moss-troll-aggro": {
-      "clips": ["creature-moss-troll-aggro-3"],
+      "clips": ["creature-moss-troll-aggro"],
       "vary": "pitch"
     },
     "creature-moss-troll-attack": {
-      "clips": ["creature-moss-troll-attack-5", "creature-moss-troll-attack-6"],
+      "clips": ["creature-moss-troll-attack-1", "creature-moss-troll-attack-2"],
       "vary": "pitch"
     },
     "creature-moss-troll-death": {
-      "clips": ["creature-moss-troll-death-3"],
+      "clips": ["creature-moss-troll-death"],
       "vary": "pitch"
     },
     "creature-moss-troll-hurt": {
-      "clips": ["creature-moss-troll-hurt-5", "creature-moss-troll-hurt-6"],
+      "clips": ["creature-moss-troll-hurt-1", "creature-moss-troll-hurt-2"],
       "vary": "pitch"
     },
     "creature-mud-toad-aggro": {
-      "clips": ["creature-mud-toad-aggro-8"],
+      "clips": ["creature-mud-toad-aggro"],
       "vary": "pitch"
     },
     "creature-mud-toad-attack": {
-      "clips": ["creature-mud-toad-attack-15", "creature-mud-toad-attack-16"],
+      "clips": ["creature-mud-toad-attack-1", "creature-mud-toad-attack-2"],
       "vary": "pitch"
     },
     "creature-mud-toad-death": {
-      "clips": ["creature-mud-toad-death-10"],
+      "clips": ["creature-mud-toad-death"],
       "vary": "pitch"
     },
     "creature-mud-toad-hurt": {
-      "clips": ["creature-mud-toad-hurt-15", "creature-mud-toad-hurt-16"],
+      "clips": ["creature-mud-toad-hurt-1", "creature-mud-toad-hurt-2"],
       "vary": "pitch"
     },
     "creature-necromancer-aggro": {
-      "clips": ["creature-necromancer-aggro-1"],
+      "clips": ["creature-necromancer-aggro"],
       "vary": "pitch"
     },
     "creature-necromancer-attack": {
-      "clips": ["creature-necromancer-attack-1"],
+      "clips": ["creature-necromancer-attack"],
       "vary": "pitch"
     },
     "creature-necromancer-death": {
-      "clips": ["creature-necromancer-death-1"],
+      "clips": ["creature-necromancer-death"],
       "vary": "pitch"
     },
     "creature-necromancer-hurt": {
-      "clips": ["creature-necromancer-hurt-1"],
+      "clips": ["creature-necromancer-hurt"],
       "vary": "pitch"
     },
     "creature-nettle-sprite-aggro": {
-      "clips": ["creature-nettle-sprite-aggro-6"],
+      "clips": ["creature-nettle-sprite-aggro"],
       "vary": "pitch"
     },
     "creature-nettle-sprite-attack": {
-      "clips": ["creature-nettle-sprite-attack-13", "creature-nettle-sprite-attack-14"],
+      "clips": ["creature-nettle-sprite-attack-1", "creature-nettle-sprite-attack-2"],
       "vary": "pitch"
     },
     "creature-nettle-sprite-death": {
-      "clips": ["creature-nettle-sprite-death-7"],
+      "clips": ["creature-nettle-sprite-death"],
       "vary": "pitch"
     },
     "creature-nettle-sprite-hurt": {
-      "clips": ["creature-nettle-sprite-hurt-13", "creature-nettle-sprite-hurt-14"],
+      "clips": ["creature-nettle-sprite-hurt-1", "creature-nettle-sprite-hurt-2"],
       "vary": "pitch"
     },
     "creature-nurse-bee-aggro": {
-      "clips": ["creature-field-bee-aggro-5"],
+      "clips": ["creature-field-bee-aggro"],
       "vary": "pitch"
     },
     "creature-nurse-bee-attack": {
-      "clips": ["creature-field-bee-attack-10", "creature-field-bee-attack-11"],
+      "clips": ["creature-field-bee-attack-1", "creature-field-bee-attack-2"],
       "vary": "pitch"
     },
     "creature-nurse-bee-death": {
-      "clips": ["nurse-bee-break-2"],
+      "clips": ["nurse-bee-break"],
       "vary": "pitch"
     },
     "creature-nurse-bee-hurt": {
-      "clips": ["creature-field-bee-hurt-9", "creature-field-bee-hurt-10"],
+      "clips": ["creature-field-bee-hurt-1", "creature-field-bee-hurt-2"],
       "vary": "pitch"
     },
     "creature-orchard-crow-aggro": {
-      "clips": ["creature-orchard-crow-aggro-3"],
+      "clips": ["creature-orchard-crow-aggro"],
       "vary": "pitch"
     },
     "creature-orchard-crow-attack": {
-      "clips": ["creature-orchard-crow-attack-5", "creature-orchard-crow-attack-6"],
+      "clips": ["creature-orchard-crow-attack-1", "creature-orchard-crow-attack-2"],
       "vary": "pitch"
     },
     "creature-orchard-crow-death": {
-      "clips": ["creature-orchard-crow-death-3"],
+      "clips": ["creature-orchard-crow-death"],
       "vary": "pitch"
     },
     "creature-orchard-crow-hurt": {
-      "clips": ["creature-orchard-crow-hurt-5", "creature-orchard-crow-hurt-6"],
+      "clips": ["creature-orchard-crow-hurt-1", "creature-orchard-crow-hurt-2"],
       "vary": "pitch"
     },
     "creature-petal-wisp-aggro": {
-      "clips": ["creature-petal-wisp-aggro-10"],
+      "clips": ["creature-petal-wisp-aggro"],
       "vary": "pitch"
     },
     "creature-petal-wisp-attack": {
-      "clips": ["creature-petal-wisp-attack-11", "creature-petal-wisp-attack-12"],
+      "clips": ["creature-petal-wisp-attack-1", "creature-petal-wisp-attack-2"],
       "vary": "pitch"
     },
     "creature-petal-wisp-death": {
-      "clips": ["creature-petal-wisp-death-6"],
+      "clips": ["creature-petal-wisp-death"],
       "vary": "pitch"
     },
     "creature-petal-wisp-hurt": {
-      "clips": ["creature-petal-wisp-hurt-11", "creature-petal-wisp-hurt-12"],
+      "clips": ["creature-petal-wisp-hurt-1", "creature-petal-wisp-hurt-2"],
       "vary": "pitch"
     },
     "creature-plume-warden-aggro": {
-      "clips": ["creature-plume-warden-aggro-4"],
+      "clips": ["creature-plume-warden-aggro"],
       "vary": "pitch"
     },
     "creature-plume-warden-attack": {
-      "clips": ["creature-plume-warden-attack-7", "creature-plume-warden-attack-8"],
+      "clips": ["creature-plume-warden-attack-1", "creature-plume-warden-attack-2"],
       "vary": "pitch"
     },
     "creature-plume-warden-death": {
-      "clips": ["creature-plume-warden-death-4"],
+      "clips": ["creature-plume-warden-death"],
       "vary": "pitch"
     },
     "creature-plume-warden-hurt": {
-      "clips": ["creature-plume-warden-hurt-7", "creature-plume-warden-hurt-8"],
+      "clips": ["creature-plume-warden-hurt-1", "creature-plume-warden-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-shade-attack": {
+      "clips": ["creature-shade-attack-1", "creature-shade-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-shade-death": {
+      "clips": ["creature-shade-death"],
+      "vary": "pitch"
+    },
+    "creature-shade-hurt": {
+      "clips": ["creature-shade-hurt-1", "creature-shade-hurt-2"],
       "vary": "pitch"
     },
     "creature-skeleton-minion-aggro": {
-      "clips": ["creature-skeleton-minion-aggro-1"],
+      "clips": ["creature-skeleton-minion-aggro"],
       "vary": "pitch"
     },
     "creature-skeleton-minion-attack": {
-      "clips": ["creature-skeleton-minion-attack-1"],
+      "clips": ["creature-skeleton-minion-attack"],
       "vary": "pitch"
     },
     "creature-skeleton-minion-death": {
-      "clips": ["creature-skeleton-minion-death-1"],
+      "clips": ["creature-skeleton-minion-death"],
       "vary": "pitch"
     },
     "creature-skeleton-minion-hurt": {
-      "clips": ["creature-skeleton-minion-hurt-1"],
+      "clips": ["creature-skeleton-minion-hurt"],
       "vary": "pitch"
     },
     "creature-skeleton-warrior-aggro": {
-      "clips": ["creature-skeleton-warrior-aggro-1"],
+      "clips": ["creature-skeleton-warrior-aggro"],
       "vary": "pitch"
     },
     "creature-skeleton-warrior-attack": {
-      "clips": ["creature-skeleton-warrior-attack-1"],
+      "clips": ["creature-skeleton-warrior-attack"],
       "vary": "pitch"
     },
     "creature-skeleton-warrior-death": {
-      "clips": ["creature-skeleton-warrior-death-1"],
+      "clips": ["creature-skeleton-warrior-death"],
       "vary": "pitch"
     },
     "creature-skeleton-warrior-hurt": {
-      "clips": ["creature-skeleton-warrior-hurt-1"],
+      "clips": ["creature-skeleton-warrior-hurt"],
       "vary": "pitch"
     },
     "creature-strangler-vine-aggro": {
-      "clips": ["creature-strangler-vine-aggro-4"],
+      "clips": ["creature-strangler-vine-aggro"],
       "vary": "pitch"
     },
     "creature-strangler-vine-attack": {
@@ -609,135 +649,135 @@
       "vary": "pitch"
     },
     "creature-strangler-vine-death": {
-      "clips": ["creature-strangler-vine-death-4"],
+      "clips": ["creature-strangler-vine-death"],
       "vary": "pitch"
     },
     "creature-strangler-vine-hurt": {
-      "clips": ["creature-strangler-vine-hurt-7", "creature-strangler-vine-hurt-8"],
+      "clips": ["creature-strangler-vine-hurt-1", "creature-strangler-vine-hurt-2"],
       "vary": "pitch"
     },
     "creature-thorn-warden-aggro": {
-      "clips": ["creature-thorn-warden-aggro-3"],
+      "clips": ["creature-thorn-warden-aggro"],
       "vary": "pitch"
     },
     "creature-thorn-warden-attack": {
-      "clips": ["creature-thorn-warden-attack-5", "creature-thorn-warden-attack-6"],
+      "clips": ["creature-thorn-warden-attack-1", "creature-thorn-warden-attack-2"],
       "vary": "pitch"
     },
     "creature-thorn-warden-death": {
-      "clips": ["creature-thorn-warden-death-3"],
+      "clips": ["creature-thorn-warden-death"],
       "vary": "pitch"
     },
     "creature-thorn-warden-hurt": {
-      "clips": ["creature-thorn-warden-hurt-5", "creature-thorn-warden-hurt-6"],
+      "clips": ["creature-thorn-warden-hurt-1", "creature-thorn-warden-hurt-2"],
       "vary": "pitch"
     },
     "creature-thornling-aggro": {
-      "clips": ["creature-thornling-aggro-5"],
+      "clips": ["creature-thornling-aggro"],
       "vary": "pitch"
     },
     "creature-thornling-attack": {
-      "clips": ["creature-thornling-attack-11", "creature-thornling-attack-12"],
+      "clips": ["creature-thornling-attack-1", "creature-thornling-attack-2"],
       "vary": "pitch"
     },
     "creature-thornling-death": {
-      "clips": ["creature-thornling-death-6"],
+      "clips": ["creature-thornling-death"],
       "vary": "pitch"
     },
     "creature-thornling-hurt": {
-      "clips": ["creature-thornling-hurt-11", "creature-thornling-hurt-12"],
+      "clips": ["creature-thornling-hurt-1", "creature-thornling-hurt-2"],
       "vary": "pitch"
     },
     "creature-troll-raider-aggro": {
-      "clips": ["creature-troll-raider-aggro-3"],
+      "clips": ["creature-troll-raider-aggro"],
       "vary": "pitch"
     },
     "creature-troll-raider-attack": {
-      "clips": ["creature-troll-raider-attack-5", "creature-troll-raider-attack-6"],
+      "clips": ["creature-troll-raider-attack-1", "creature-troll-raider-attack-2"],
       "vary": "pitch"
     },
     "creature-troll-raider-death": {
-      "clips": ["creature-troll-raider-death-3"],
+      "clips": ["creature-troll-raider-death"],
       "vary": "pitch"
     },
     "creature-troll-raider-hurt": {
-      "clips": ["creature-troll-raider-hurt-5", "creature-troll-raider-hurt-6"],
+      "clips": ["creature-troll-raider-hurt-1", "creature-troll-raider-hurt-2"],
       "vary": "pitch"
     },
     "creature-ver-aggro": {
-      "clips": ["creature-ver-aggro-3"],
+      "clips": ["creature-ver-aggro"],
       "vary": "level"
     },
     "creature-ver-attack": {
-      "clips": ["boss-ver-fling-4"],
+      "clips": ["boss-ver-fling"],
       "vary": "level"
     },
     "creature-ver-death": {
-      "clips": ["creature-ver-death-4"],
+      "clips": ["creature-ver-death"],
       "vary": "level"
     },
     "creature-ver-hurt": {
-      "clips": ["creature-ver-hurt-7", "creature-ver-hurt-8"],
+      "clips": ["creature-ver-hurt-1", "creature-ver-hurt-2"],
       "vary": "pitch"
     },
     "creature-wax-golem-aggro": {
-      "clips": ["creature-wax-golem-aggro-6"],
+      "clips": ["creature-wax-golem-aggro"],
       "vary": "pitch"
     },
     "creature-wax-golem-attack": {
-      "clips": ["creature-wax-golem-attack-9", "creature-wax-golem-attack-10"],
+      "clips": ["creature-wax-golem-attack-1", "creature-wax-golem-attack-2"],
       "vary": "pitch"
     },
     "creature-wax-golem-death": {
-      "clips": ["creature-wax-golem-death-7"],
+      "clips": ["creature-wax-golem-death"],
       "vary": "pitch"
     },
     "creature-wax-golem-hurt": {
-      "clips": ["creature-wax-golem-hurt-11", "creature-wax-golem-hurt-12"],
+      "clips": ["creature-wax-golem-hurt-1", "creature-wax-golem-hurt-2"],
       "vary": "pitch"
     },
     "creature-werewolf-aggro": {
-      "clips": ["creature-werewolf-aggro-1"],
+      "clips": ["creature-werewolf-aggro"],
       "vary": "pitch"
     },
     "creature-werewolf-attack": {
-      "clips": ["creature-werewolf-attack-5", "creature-werewolf-attack-6"],
+      "clips": ["creature-werewolf-attack-1", "creature-werewolf-attack-2"],
       "vary": "pitch"
     },
     "creature-werewolf-death": {
-      "clips": ["creature-werewolf-death-3"],
+      "clips": ["creature-werewolf-death"],
       "vary": "pitch"
     },
     "creature-werewolf-hurt": {
-      "clips": ["creature-werewolf-hurt-5", "creature-werewolf-hurt-6"],
+      "clips": ["creature-werewolf-hurt-1", "creature-werewolf-hurt-2"],
       "vary": "pitch"
     },
     "creature-wolf-aggro": {
-      "clips": ["creature-wolf-aggro-1"],
+      "clips": ["creature-wolf-aggro"],
       "vary": "pitch"
     },
     "creature-wolf-attack": {
-      "clips": ["creature-wolf-attack-1"],
+      "clips": ["creature-wolf-attack"],
       "vary": "pitch"
     },
     "creature-wolf-death": {
-      "clips": ["creature-wolf-death-1"],
+      "clips": ["creature-wolf-death"],
       "vary": "pitch"
     },
     "creature-wolf-hurt": {
-      "clips": ["creature-wolf-hurt-1"],
+      "clips": ["creature-wolf-hurt"],
       "vary": "pitch"
     },
     "drop-plume-sword": {
-      "clips": ["drop-plume-sword-2"],
+      "clips": ["drop-plume-sword"],
       "vary": "level"
     },
     "drop-raider-club": {
-      "clips": ["drop-raider-club-2"],
+      "clips": ["drop-raider-club"],
       "vary": "level"
     },
     "drop-thorn-spear": {
-      "clips": ["drop-thorn-spear-2"],
+      "clips": ["drop-thorn-spear"],
       "vary": "level"
     },
     "footstep-grass": {
@@ -745,11 +785,11 @@
       "vary": "pitch"
     },
     "footstep-stone": {
-      "clips": ["footstep-stone-6", "footstep-stone-7", "footstep-stone-8", "footstep-stone-9", "footstep-stone-10"],
+      "clips": ["footstep-stone-1", "footstep-stone-2", "footstep-stone-3", "footstep-stone-4", "footstep-stone-5"],
       "vary": "pitch"
     },
     "footstep-wood": {
-      "clips": ["footstep-wood-11", "footstep-wood-12", "footstep-wood-13", "footstep-wood-14", "footstep-wood-15"],
+      "clips": ["footstep-wood-1", "footstep-wood-2", "footstep-wood-3", "footstep-wood-4", "footstep-wood-5"],
       "vary": "pitch"
     },
     "hit-blade-bone": {
@@ -769,7 +809,7 @@
       "vary": "pitch"
     },
     "hit-blunt-bone": {
-      "clips": ["hit-blunt-bone-7", "hit-blunt-bone-8", "hit-blunt-bone-9"],
+      "clips": ["hit-blunt-bone-1", "hit-blunt-bone-2", "hit-blunt-bone-3"],
       "vary": "pitch"
     },
     "hit-blunt-ethereal": {
@@ -781,7 +821,7 @@
       "vary": "pitch"
     },
     "hit-blunt-wood": {
-      "clips": ["hit-blunt-wood-7", "hit-blunt-wood-8", "hit-blunt-wood-9"],
+      "clips": ["hit-blunt-wood-1", "hit-blunt-wood-2", "hit-blunt-wood-3"],
       "vary": "pitch"
     },
     "swing": {
@@ -789,79 +829,79 @@
       "vary": "pitch"
     },
     "ui-close": {
-      "clips": ["ui-close-3"],
+      "clips": ["ui-close"],
       "vary": "none"
     },
     "ui-coin": {
-      "clips": ["ui-coin-3"],
+      "clips": ["ui-coin"],
       "vary": "none"
     },
     "ui-drop": {
-      "clips": ["ui-drop-1"],
+      "clips": ["ui-drop"],
       "vary": "none"
     },
     "ui-equip-armor": {
-      "clips": ["ui-equip-armour-2"],
+      "clips": ["ui-equip-armor"],
       "vary": "none"
     },
     "ui-equip-axe": {
-      "clips": ["ui-equip-axe-2"],
+      "clips": ["ui-equip-axe"],
       "vary": "none"
     },
     "ui-equip-blade": {
-      "clips": ["ui-equip-blade-1"],
+      "clips": ["ui-equip-blade"],
       "vary": "none"
     },
     "ui-equip-club": {
-      "clips": ["ui-equip-club-1"],
+      "clips": ["ui-equip-club"],
       "vary": "none"
     },
     "ui-equip-jewel": {
-      "clips": ["ui-equip-jewel-1"],
+      "clips": ["ui-equip-jewel"],
       "vary": "none"
     },
     "ui-equip-mace": {
-      "clips": ["ui-equip-mace-1"],
+      "clips": ["ui-equip-mace"],
       "vary": "none"
     },
     "ui-equip-shield": {
-      "clips": ["ui-equip-shield-1"],
+      "clips": ["ui-equip-shield"],
       "vary": "none"
     },
     "ui-error": {
-      "clips": ["ui-error-2"],
+      "clips": ["ui-error"],
       "vary": "none"
     },
     "ui-learn": {
-      "clips": ["ui-learn-1"],
+      "clips": ["ui-learn"],
       "vary": "none"
     },
     "ui-open": {
-      "clips": ["ui-open-2"],
+      "clips": ["ui-open"],
       "vary": "none"
     },
     "ui-pickup": {
-      "clips": ["ui-pickup-4"],
+      "clips": ["ui-pickup"],
       "vary": "none"
     },
     "ui-quest-accept": {
-      "clips": ["ui-quest-accept-1"],
+      "clips": ["ui-quest-accept"],
       "vary": "none"
     },
     "ui-quest-complete": {
-      "clips": ["ui-quest-complete-1"],
+      "clips": ["ui-quest-complete"],
       "vary": "none"
     },
     "ui-quest-ready": {
-      "clips": ["ui-quest-ready-2"],
+      "clips": ["ui-quest-ready"],
       "vary": "none"
     },
     "ui-rank-up": {
-      "clips": ["ui-rank-up-1"],
+      "clips": ["ui-rank-up"],
       "vary": "none"
     },
     "wing-hive-guard-death": {
-      "clips": ["wing-hive-guard-death-5"],
+      "clips": ["wing-hive-guard-death"],
       "vary": "none"
     }
   },
@@ -1017,32 +1057,36 @@
     "necromancer": {
       "material": "bone",
       "blow": "blade"
+    },
+    "shade": {
+      "material": "ethereal",
+      "blow": "spectral"
     }
   },
   "flights": {
     "field-bee": {
-      "hover": "flight-field-bee-5",
-      "travel": "flight-field-bee-travel-4",
+      "hover": "flight-field-bee",
+      "travel": "flight-field-bee-travel",
       "stop": 0.2333
     },
     "hive-guard": {
-      "hover": "flight-hive-guard-6",
-      "travel": "flight-hive-guard-travel-4",
+      "hover": "flight-hive-guard",
+      "travel": "flight-hive-guard-travel",
       "stop": 0.2667
     },
     "comb-drone": {
-      "hover": "flight-comb-drone-6",
-      "travel": "flight-comb-drone-travel-4",
+      "hover": "flight-comb-drone",
+      "travel": "flight-comb-drone-travel",
       "stop": 0.3
     },
     "nurse-bee": {
-      "hover": "flight-field-bee-5",
-      "travel": "flight-field-bee-travel-4",
+      "hover": "flight-field-bee",
+      "travel": "flight-field-bee-travel",
       "stop": 0.2333
     },
     "hive-queen": {
-      "hover": "flight-hive-queen-9",
-      "travel": "flight-hive-queen-travel-5",
+      "hover": "flight-hive-queen",
+      "travel": "flight-hive-queen-travel",
       "stop": 0.1944
     }
   },
@@ -1164,7 +1208,7 @@
     "edaria": {
       "ambience": {
         "day": "ambience-town",
-        "night": "ambience-town-night-1"
+        "night": "ambience-town-night"
       },
       "music": {
         "day": "music-edaria-day",
@@ -1173,8 +1217,8 @@
     },
     "tavern": {
       "ambience": {
-        "day": "ambience-tavern-1",
-        "night": "ambience-tavern-1"
+        "day": "ambience-tavern",
+        "night": "ambience-tavern"
       },
       "music": {
         "day": "music-inn-day",
@@ -1183,8 +1227,8 @@
     },
     "rooms": {
       "ambience": {
-        "day": "ambience-interiors-1",
-        "night": "ambience-interiors-1"
+        "day": "ambience-interiors",
+        "night": "ambience-interiors"
       },
       "music": {
         "day": "music-interiors-day",
@@ -1203,8 +1247,8 @@
     },
     "meadows": {
       "ambience": {
-        "day": "ambience-meadows-1",
-        "night": "ambience-meadows-night-1"
+        "day": "ambience-meadows",
+        "night": "ambience-meadows-night"
       },
       "music": {
         "day": "music-meadows-day",
@@ -1213,8 +1257,8 @@
     },
     "graveyard": {
       "ambience": {
-        "day": "ambience-graveyard-1",
-        "night": "ambience-graveyard-1"
+        "day": "ambience-graveyard",
+        "night": "ambience-graveyard"
       },
       "music": {
         "day": "music-graveyard-day",
@@ -1223,8 +1267,8 @@
     },
     "crypt": {
       "ambience": {
-        "day": "ambience-crypt-4",
-        "night": "ambience-crypt-4"
+        "day": "ambience-crypt",
+        "night": "ambience-crypt"
       },
       "music": {
         "day": "music-graveyard-night",
@@ -1233,8 +1277,8 @@
     },
     "burial-chamber": {
       "ambience": {
-        "day": "ambience-burial-chamber-3",
-        "night": "ambience-burial-chamber-3"
+        "day": "ambience-burial-chamber",
+        "night": "ambience-burial-chamber"
       },
       "music": {
         "day": "music-graveyard-night",
@@ -1243,8 +1287,8 @@
     },
     "arena": {
       "ambience": {
-        "day": "ambience-interiors-1",
-        "night": "ambience-interiors-1"
+        "day": "ambience-interiors",
+        "night": "ambience-interiors"
       },
       "music": {
         "day": "music-arena",
@@ -1253,8 +1297,8 @@
     },
     "bee-fields": {
       "ambience": {
-        "day": "ambience-bee-fields-3",
-        "night": "ambience-meadows-night-1"
+        "day": "ambience-bee-fields",
+        "night": "ambience-meadows-night"
       },
       "music": {
         "day": "music-meadows-day",
@@ -1263,8 +1307,8 @@
     },
     "hive": {
       "ambience": {
-        "day": "ambience-hive-3",
-        "night": "ambience-hive-3"
+        "day": "ambience-hive",
+        "night": "ambience-hive"
       },
       "music": {
         "day": "music-woods-night",
@@ -1273,8 +1317,8 @@
     },
     "thaw-rivers": {
       "ambience": {
-        "day": "ambience-thaw-rivers-1",
-        "night": "ambience-thaw-rivers-1"
+        "day": "ambience-thaw-rivers",
+        "night": "ambience-thaw-rivers"
       },
       "music": {
         "day": "music-meadows-day",
@@ -1283,8 +1327,8 @@
     },
     "jungle": {
       "ambience": {
-        "day": "ambience-jungle-2",
-        "night": "ambience-jungle-2"
+        "day": "ambience-jungle",
+        "night": "ambience-jungle"
       },
       "music": {
         "day": "music-woods-day",
@@ -1293,8 +1337,8 @@
     },
     "vers-heart": {
       "ambience": {
-        "day": "ambience-vers-heart-1",
-        "night": "ambience-vers-heart-1"
+        "day": "ambience-vers-heart",
+        "night": "ambience-vers-heart"
       },
       "music": {
         "day": "music-woods-night",

@@ -5,6 +5,7 @@ import { modelToWorld } from '../src/geometry.ts';
 import type { Point, Rect } from '../src/geometry.ts';
 import { LAND_CELL_METERS, LAND_TABLE, SEASONS, SEASON_CELLS, keeperOf, landCell, ringOf, seasonTier } from '../src/lands.ts';
 import type { Land, LandSeason, SeasonCells } from '../src/lands.ts';
+import { tierBand } from '../src/levels.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
 import type { ModelRegistry } from '../src/modelRegistry.ts';
 import { BOSS_MOVES, bossMoves, bossSummons, monsterKind } from '../src/monsterKinds.ts';
@@ -137,19 +138,23 @@ function sharedKindIssues(lands: Lands, sectors: readonly Sector[]): string[] {
   });
 }
 
-/**
- * In each season or turn, every ordinary kind of a land further out has more health and a harder
- * strike than every ordinary kind of a land nearer in. An interior lies in the ring of the land its
- * doors lead to.
- */
-function ringIssues(lands: Lands, sectors: readonly Sector[]): string[] {
+/** Each land of the table with its season, the ring it lies in, and the ordinary kinds it keeps. An interior lies in the ring of the land its doors lead to. */
+function placedLands(lands: Lands, sectors: readonly Sector[]): { name: string; season: LandSeason; ring: number; kinds: MonsterKindId[] }[] {
   const byName = new Map(sectors.map((sector) => [sector.name, sector]));
-  const placed = sectors.flatMap((sector) => {
+  return sectors.flatMap((sector) => {
     const land = lands[sector.name];
     const outdoor = firstOutdoorLand(sector, byName);
     if (land === undefined || outdoor === undefined) return [];
     return [{ name: sector.name, season: land.season, ring: ringOf(outdoor), kinds: [...keptKinds(sector)].filter(ordinary) }];
   });
+}
+
+/**
+ * In each season or turn, every ordinary kind of a land further out has more health and a harder
+ * strike than every ordinary kind of a land nearer in.
+ */
+function ringIssues(lands: Lands, sectors: readonly Sector[]): string[] {
+  const placed = placedLands(lands, sectors);
   const issues: string[] = [];
   for (const outer of placed) {
     for (const inner of placed) {
@@ -163,6 +168,55 @@ function ringIssues(lands: Lands, sectors: readonly Sector[]): string[] {
     }
   }
   return issues;
+}
+
+/**
+ * Every kind a sector keeps, its bosses and their summons included, stands at a level within the
+ * band of its land's season, or of its own tier outside the table. In each season or turn, every
+ * ordinary kind of a land further out stands at least as high as every ordinary kind of a land
+ * nearer in.
+ */
+function levelIssues(lands: Lands, sectors: readonly Sector[]): string[] {
+  const issues = sectors.flatMap((sector) => {
+    const land = lands[sector.name];
+    return [...keptKinds(sector)].flatMap((kind) => {
+      const { level, tier } = monsterKind(kind);
+      const { first, last } = tierBand(land === undefined ? tier : seasonTier(land.season));
+      return level < first || level > last ? [`${kind} of ${sector.name} stands at level ${level}, outside ${first} to ${last}`] : [];
+    });
+  });
+  const placed = placedLands(lands, sectors);
+  for (const outer of placed) {
+    for (const inner of placed) {
+      if (outer.ring <= inner.ring || !sameSeason(outer.season, inner.season)) continue;
+      for (const kind of outer.kinds) {
+        for (const nearer of inner.kinds) {
+          if (monsterKind(kind).level < monsterKind(nearer).level) issues.push(`${kind} of ${outer.name} stands below ${nearer} of ${inner.name}`);
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+/**
+ * A boss stands at the level of the strongest ordinary kind of its lair: the sectors whose first
+ * outdoor land is its own sector's, that land included.
+ */
+function bossLevelIssues(sectors: readonly Sector[]): string[] {
+  const byName = new Map(sectors.map((sector) => [sector.name, sector]));
+  return sectors.flatMap((sector) => {
+    const outdoor = firstOutdoorLand(sector, byName);
+    const lair = sectors.filter((other) => other === sector || (outdoor !== undefined && firstOutdoorLand(other, byName) === outdoor));
+    const levels = lair.flatMap((room) => [...keptKinds(room)].filter(ordinary).map((kind) => monsterKind(kind).level));
+    return sector.monsterSpawns.flatMap(({ kind }) => {
+      const { level } = monsterKind(kind);
+      if (bossMoves(kind) === undefined) return [];
+      if (levels.length === 0) return [`${kind} of ${sector.name} has no ordinary kind in its lair`];
+      const strongest = Math.max(...levels);
+      return level === strongest ? [] : [`${kind} of ${sector.name} stands at level ${level}, its lair's strongest kind at ${strongest}`];
+    });
+  });
 }
 
 /**
@@ -355,6 +409,14 @@ describe('the land table', () => {
     expect(ringIssues(lands, sectors)).toEqual([]);
   });
 
+  it("stands every land's nightmares within their band's levels, rising ring by ring", () => {
+    expect(levelIssues(lands, sectors)).toEqual([]);
+  });
+
+  it('stands every boss at the level of the strongest kind of its lair', () => {
+    expect(bossLevelIssues(sectors)).toEqual([]);
+  });
+
   it('gives every land a keeper who greets and gives a quest, standing where the land is kept', () => {
     expect(keeperIssues(lands, sectors, QUESTS)).toEqual([]);
   });
@@ -451,6 +513,34 @@ describe('the land checks', () => {
     const cellar = interiorSector('Cellar', { doors: [door('Far')], monsterSpawns: [spawn('boar')] });
     expect(ringIssues({ Near: autumn, Lair: autumn }, [near, far, lair])).toEqual([]);
     expect(ringIssues({ Near: autumn, Cellar: autumn }, [near, far, cellar])).toEqual(['boar of Cellar does not out-stat skeleton-warrior of Near']);
+  });
+
+  it("finds a kind outside its land's band or its tier's, and one further out standing below one nearer in, taking the ring of an interior from its door", () => {
+    const near = outdoor('Near', cell(1, 0), { monsterSpawns: [spawn('bloom-thrall')] });
+    const far = outdoor('Far', cell(2, 0), { monsterSpawns: [spawn('meadow-hare')] });
+    const graves = outdoor('Graves', cell(-2, 0), { monsterSpawns: [spawn('wolf')] });
+    expect(levelIssues({ Near: spring('Near'), Far: spring('Far') }, [near, far])).toEqual(['meadow-hare of Far stands below bloom-thrall of Near']);
+    expect(levelIssues({ Near: spring('Near'), Far: { season: 'summer', keeper: '' } }, [near, far])).toEqual([
+      'meadow-hare of Far stands at level 1, outside 7 to 12',
+    ]);
+    expect(levelIssues({}, [near, far, graves])).toEqual([]);
+    expect(levelIssues({ Graves: { season: 'autumn', keeper: '' } }, [graves])).toEqual(['wolf of Graves stands at level 8, outside 13 to 18']);
+    const cellar = interiorSector('Cellar', { doors: [door('Near')], monsterSpawns: [spawn('meadow-hare')] });
+    expect(levelIssues({ Far: spring('Far'), Cellar: spring('Near') }, [near, far, cellar])).toEqual([]);
+  });
+
+  it("finds a boss standing off the level of its lair's strongest kind, counting the rooms that open from its land and the land itself, never its summons", () => {
+    const bones = outdoor('Bones', cell(-2, 0), { monsterSpawns: [spawn('skeleton-minion')] });
+    const crypt = interiorSector('Crypt', { doors: [door('Bones')], monsterSpawns: [spawn('skeleton-warrior')] });
+    const lair = interiorSector('Lair', { doors: [door('Crypt')], monsterSpawns: [spawn('necromancer')] });
+    expect(bossLevelIssues([bones, crypt, lair])).toEqual([]);
+    const sty = outdoor('Sty', cell(-2, 0), { monsterSpawns: [spawn('boar')] });
+    const elsewhere = outdoor('Elsewhere', cell(-3, 0), { monsterSpawns: [spawn('skeleton-warrior')] });
+    const byTheSty = interiorSector('Lair', { doors: [door('Sty')], monsterSpawns: [spawn('necromancer')] });
+    expect(bossLevelIssues([sty, byTheSty, elsewhere])).toEqual(["necromancer of Lair stands at level 18, its lair's strongest kind at 10"]);
+    expect(bossLevelIssues([bones, interiorSector('Lair', { doors: [door('Bones')], monsterSpawns: [spawn('necromancer')] })])).toEqual([
+      'necromancer of Lair has no ordinary kind in its lair',
+    ]);
   });
 
   it('finds a keeper who is no NPC, stands elsewhere, says no greeting, or gives no quest', () => {

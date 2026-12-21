@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NO_LUCIDITY } from '../src/lucidity.ts';
+import { NO_PROGRESSION } from '../src/progression.ts';
 import { NO_QUESTS, mayAccept, shareOutcomeFor } from '../src/quests.ts';
 import type { QuestId, QuestLog } from '../src/quests.ts';
 import { NOBODY } from './support/questReader.ts';
@@ -39,8 +39,8 @@ describe('the needs of a quest', () => {
   });
 
   it('are met only by a dreamer of the people it needs, once its quest is turned in, the people joining the role on the reader', () => {
-    const lumina = { ...NO_LUCIDITY, people: 'lumina' as const };
-    const vigil = { ...NO_LUCIDITY, people: 'vigils' as const };
+    const lumina = { ...NO_PROGRESSION, people: 'lumina' as const };
+    const vigil = { ...NO_PROGRESSION, people: 'vigils' as const };
     expect([
       mayAccept(LUMINA, NO_QUESTS, lumina),
       mayAccept(LUMINA, turnedIn('restless-graves'), vigil),

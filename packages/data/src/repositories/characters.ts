@@ -1,7 +1,26 @@
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
-import { NO_LUCIDITY, NO_QUESTS, NO_STATS, fullPools, headingFromCardinal, isPeople, isRole, isTeachingId } from '@somnio/core';
-import type { Character, Inventory, Lucidity, People, TeachingRank } from '@somnio/core';
+import {
+  EMPTY_BAR,
+  NO_LUCK,
+  NO_PROGRESSION,
+  NO_QUESTS,
+  fullPools,
+  gained,
+  headingFromCardinal,
+  isAbilityId,
+  isBarKey,
+  isBossKindId,
+  isLevel,
+  isPeople,
+  isRole,
+  isSpec,
+  isTalentId,
+  peopleStats,
+  specRole,
+  talent,
+} from '@somnio/core';
+import type { AbilityId, BarKey, Bars, Character, HeldTalent, Inventory, LevelProgress, Luck, People, Progression } from '@somnio/core';
 import type { SomnioDatabase } from '../db.ts';
 import { confusableSkeleton } from '../namePolicy/namePolicy.ts';
 import type { Database } from '../schema.ts';
@@ -25,18 +44,18 @@ export interface CharacterRepository {
   findByAccount(accountId: string): Promise<Character[]>;
   findByName(name: string): Promise<Character | undefined>;
   /**
-   * Persists the character's own row, leaving its rank rows as they are, skipped when the row's
+   * Persists the character's own row, leaving its talent, bar, and luck rows as they are, skipped when the row's
    * `last_seen` is already at or past the snapshot's — another writer committed fresher state.
    * Returns whether the update landed.
    */
   snapshot(character: Character): Promise<boolean>;
   /**
-   * Atomically persists the character with its coins and replaces its rank, item, and quest rows in
+   * Atomically persists the character with its coins and replaces its talent, bar, luck, item, and quest rows in
    * one transaction, gated by the same `last_seen` skip-if-stale guard. Returns `false` (touching
    * neither) when the character update was skipped as stale.
    */
   persistCheckpoint(character: Character, inventory: Inventory): Promise<boolean>;
-  /** Deletes one of the account's characters with its rank, item, and quest rows; `false` when the account has no such character. */
+  /** Deletes one of the account's characters with its talent, bar, luck, item, and quest rows; `false` when the account has no such character. */
   delete(accountId: string, characterId: string): Promise<boolean>;
 }
 
@@ -64,7 +83,9 @@ const CHARACTER_COLUMNS = [
   'spirit_max',
   'last_seen',
   'role',
-  'study',
+  'level',
+  'experience',
+  'spec',
 ] as const;
 
 type CharacterRow = {
@@ -83,17 +104,40 @@ type CharacterRow = {
   spirit_max: number;
   last_seen: Date;
   role: string | null;
-  study: string | null;
+  level: number;
+  experience: number;
+  spec: string | null;
 };
 
-type RankRow = {
+type TalentRow = {
   character_id: string;
-  teaching_id: string;
+  talent_id: string;
   rank: number;
-  practice: number;
 };
 
-/** Spawn defaults: the starter sector's space, full energy, no role, the `(0, 0)` sentinel the runtime re-resolves, and never played. */
+type BarRow = {
+  character_id: string;
+  bar_key: string;
+  place: number;
+  ability_id: string | null;
+};
+
+type LuckRow = {
+  character_id: string;
+  key: string;
+  misses: number;
+};
+
+/** The key of the luck row of the rare's count. */
+const RARE_LUCK_KEY = 'rare';
+
+/** The prefix of the key of a luck row of a boss's set count, before the boss's kind. */
+const SET_LUCK_PREFIX = 'set:';
+
+/**
+ * Spawn defaults: the starter sector's space, full energy with the people's lean, no role, the
+ * first level, the `(0, 0)` sentinel the runtime re-resolves, and never played.
+ */
 export function newCharacter(id: string, name: string, people: People): Character {
   return {
     id,
@@ -102,9 +146,10 @@ export function newCharacter(id: string, name: string, people: People): Characte
     space: STARTER_SECTOR,
     position: { x: 0, z: 0 },
     facing: headingFromCardinal('south'),
-    energy: fullPools(NO_STATS),
-    lucidity: NO_LUCIDITY,
+    energy: fullPools(peopleStats(people)),
+    progression: NO_PROGRESSION,
     quests: NO_QUESTS,
+    luck: NO_LUCK,
     lastSeen: new Date(NEVER_PLAYED_MS),
   };
 }
@@ -126,26 +171,71 @@ function compareCodeUnits(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function decodeRole(field: string, raw: string): NonNullable<Lucidity['role']> {
+function decodeRole(field: string, raw: string): NonNullable<Progression['role']> {
   if (!isRole(raw)) throw new RepositoryDecodingError(field, raw);
   return raw;
 }
 
-function decodeTeachingId(field: string, raw: string): TeachingRank['teachingId'] {
-  if (!isTeachingId(raw)) throw new RepositoryDecodingError(field, raw);
+/** A talent held, at no more than its last rank, so a talent whose last rank came down gives back the points past it. */
+function decodeTalent({ talent_id: talentId, rank }: TalentRow): HeldTalent {
+  if (!isTalentId(talentId)) throw new RepositoryDecodingError('talent_id', talentId);
+  return { talentId, rank: Math.min(rank, talent(talentId).maxRank) };
+}
+
+/** The path in use, one of the role's own. */
+function decodeSpec(raw: string, role: Progression['role']): NonNullable<Progression['spec']> {
+  if (!isSpec(raw) || specRole(raw) !== role) throw new RepositoryDecodingError('spec', raw);
   return raw;
 }
 
-function decodeLucidity(row: CharacterRow, rankRows: readonly RankRow[]): Lucidity {
-  return {
-    role: row.role === null ? undefined : decodeRole('role', row.role),
-    ranks: rankRows.map((rank) => ({ teachingId: decodeTeachingId('teaching_id', rank.teaching_id), rank: rank.rank, practice: rank.practice })),
-    study: row.study === null ? undefined : decodeTeachingId('study', row.study),
-  };
+/** Each bar begun, by its key, every place it has no row for or whose ability this build does not know left empty. */
+function decodeBars(barRows: readonly BarRow[]): Bars {
+  const bars: Partial<Record<BarKey, (AbilityId | undefined)[]>> = {};
+  for (const { bar_key: barKey, place, ability_id: abilityId } of barRows) {
+    if (!isBarKey(barKey)) throw new RepositoryDecodingError('bar_key', barKey);
+    (bars[barKey] ??= [...EMPTY_BAR])[place] = abilityId !== null && isAbilityId(abilityId) ? abilityId : undefined;
+  }
+  return bars;
 }
 
-function decodeCharacter(row: CharacterRow, rankRows: readonly RankRow[]): Character {
+/**
+ * The level and the experience gathered since it. Where the row holds more than its level now asks,
+ * as after a retune of the curve, the dreamer rises through the levels it fills.
+ */
+function decodeLevelProgress(row: CharacterRow): LevelProgress {
+  if (!isLevel(row.level)) throw new RepositoryDecodingError('level', String(row.level));
+  if (!Number.isFinite(row.experience) || row.experience < 0) throw new RepositoryDecodingError('experience', String(row.experience));
+  return gained(row.level, row.experience, 0);
+}
+
+/**
+ * The luck the rows count, a count with no row at none. A row of a boss this build does not know is
+ * passed over, since no kill can read it, and goes at the next checkpoint.
+ */
+function decodeLuck(luckRows: readonly LuckRow[]): Luck {
+  let luck = NO_LUCK;
+  for (const { key, misses } of luckRows) {
+    if (!Number.isInteger(misses) || misses < 0) throw new RepositoryDecodingError('misses', String(misses));
+    const bossKind = key.startsWith(SET_LUCK_PREFIX) ? key.slice(SET_LUCK_PREFIX.length) : undefined;
+    if (key === RARE_LUCK_KEY) luck = { ...luck, rare: misses };
+    else if (bossKind !== undefined && isBossKindId(bossKind)) luck = { ...luck, sets: { ...luck.sets, [bossKind]: misses } };
+    else if (bossKind === undefined) throw new RepositoryDecodingError('key', key);
+  }
+  return luck;
+}
+
+/** The luck rows of the character's luck: one for each count above none. */
+function luckRowsOf(characterId: string, luck: Luck): LuckRow[] {
+  const counts: [string, number][] = [
+    [RARE_LUCK_KEY, luck.rare],
+    ...Object.entries(luck.sets).map(([bossKind, misses]): [string, number] => [`${SET_LUCK_PREFIX}${bossKind}`, misses]),
+  ];
+  return counts.filter(([, misses]) => misses > 0).map(([key, misses]) => ({ character_id: characterId, key, misses }));
+}
+
+function decodeCharacter(row: CharacterRow, talentRows: readonly TalentRow[], barRows: readonly BarRow[], luckRows: readonly LuckRow[]): Character {
   if (!isPeople(row.people)) throw new RepositoryDecodingError('people', row.people);
+  const role = row.role === null ? undefined : decodeRole('role', row.role);
   return {
     id: row.id,
     name: row.name,
@@ -161,8 +251,15 @@ function decodeCharacter(row: CharacterRow, rankRows: readonly RankRow[]): Chara
       spiritCurrent: row.spirit_current,
       spiritMax: row.spirit_max,
     },
-    lucidity: decodeLucidity(row, rankRows),
+    progression: {
+      ...decodeLevelProgress(row),
+      role,
+      spec: row.spec === null ? undefined : decodeSpec(row.spec, role),
+      talents: talentRows.map(decodeTalent),
+      bars: decodeBars(barRows),
+    },
     quests: NO_QUESTS,
+    luck: decodeLuck(luckRows),
     lastSeen: row.last_seen,
   };
 }
@@ -181,8 +278,10 @@ function characterColumns(character: Character) {
     spirit_current: character.energy.spiritCurrent,
     spirit_max: character.energy.spiritMax,
     last_seen: character.lastSeen,
-    role: character.lucidity.role ?? null,
-    study: character.lucidity.study ?? null,
+    role: character.progression.role ?? null,
+    level: character.progression.level,
+    experience: character.progression.experience,
+    spec: character.progression.spec ?? null,
   };
 }
 
@@ -238,7 +337,7 @@ export class PostgresCharacterRepository implements CharacterRepository {
 
   async findByAccount(accountId: string): Promise<Character[]> {
     const rows = await this.db.selectFrom('characters').select(CHARACTER_COLUMNS).where('account_id', '=', accountId).execute();
-    return (await this.withRanks(rows)).sort(compareCharacters);
+    return (await this.withProgressionRows(rows)).sort(compareCharacters);
   }
 
   /** NFKC-only lookup through `name_normalized`; cross-script confusables (`name_skeleton`) are not resolved here. */
@@ -248,18 +347,22 @@ export class PostgresCharacterRepository implements CharacterRepository {
       .select(CHARACTER_COLUMNS)
       .where('name_normalized', '=', sql<string>`LOWER(NORMALIZE(${name}, NFKC))`)
       .executeTakeFirst();
-    return row === undefined ? undefined : (await this.withRanks([row]))[0];
+    return row === undefined ? undefined : (await this.withProgressionRows([row]))[0];
   }
 
-  /** Decodes the rows with each one's rank rows, ordered so a character reads back the same every time. */
-  private async withRanks(rows: readonly CharacterRow[]): Promise<Character[]> {
+  /** Decodes the rows with each one's talent, bar, and luck rows, ordered so a character reads back the same every time. */
+  private async withProgressionRows(rows: readonly CharacterRow[]): Promise<Character[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((row) => row.id);
-    const rankRows = await this.db.selectFrom('character_ranks').selectAll().where('character_id', 'in', ids).orderBy('teaching_id').execute();
+    const talentRows = await this.db.selectFrom('character_talents').selectAll().where('character_id', 'in', ids).orderBy('talent_id').execute();
+    const barRows = await this.db.selectFrom('character_bars').selectAll().where('character_id', 'in', ids).orderBy('bar_key').orderBy('place').execute();
+    const luckRows = await this.db.selectFrom('character_luck').selectAll().where('character_id', 'in', ids).orderBy('key').execute();
     return rows.map((row) =>
       decodeCharacter(
         row,
-        rankRows.filter((rank) => rank.character_id === row.id),
+        talentRows.filter((held) => held.character_id === row.id),
+        barRows.filter((place) => place.character_id === row.id),
+        luckRows.filter((count) => count.character_id === row.id),
       ),
     );
   }
@@ -271,13 +374,17 @@ export class PostgresCharacterRepository implements CharacterRepository {
   persistCheckpoint(character: Character, inventory: Inventory): Promise<boolean> {
     return this.db.transaction().execute(async (transaction) => {
       if (!(await guardedUpdate(transaction, character))) return false;
-      await transaction.deleteFrom('character_ranks').where('character_id', '=', character.id).execute();
-      for (const held of character.lucidity.ranks) {
-        await transaction
-          .insertInto('character_ranks')
-          .values({ character_id: character.id, teaching_id: held.teachingId, rank: held.rank, practice: held.practice })
-          .execute();
-      }
+      await transaction.deleteFrom('character_talents').where('character_id', '=', character.id).execute();
+      const talentRows = character.progression.talents.map((held) => ({ character_id: character.id, talent_id: held.talentId, rank: held.rank }));
+      if (talentRows.length > 0) await transaction.insertInto('character_talents').values(talentRows).execute();
+      await transaction.deleteFrom('character_bars').where('character_id', '=', character.id).execute();
+      const barRows = Object.entries(character.progression.bars).flatMap(([barKey, bar]) =>
+        bar.map((abilityId, place) => ({ character_id: character.id, bar_key: barKey, place, ability_id: abilityId ?? null })),
+      );
+      if (barRows.length > 0) await transaction.insertInto('character_bars').values(barRows).execute();
+      await transaction.deleteFrom('character_luck').where('character_id', '=', character.id).execute();
+      const luckRows = luckRowsOf(character.id, character.luck);
+      if (luckRows.length > 0) await transaction.insertInto('character_luck').values(luckRows).execute();
       await transaction.updateTable('characters').set({ coins: inventory.coins }).where('id', '=', character.id).execute();
       await transaction.deleteFrom('items').where('character_id', '=', character.id).execute();
       await insertItems(transaction, character.id, inventory);

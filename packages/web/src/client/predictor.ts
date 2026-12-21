@@ -153,6 +153,8 @@ export function entityBlockers(entities: Iterable<ClientEntity>, self: ClientEnt
       blockers.npcs.push(body);
       continue;
     }
+    // A summon blocks no one.
+    if (entity.kind === 'summon') continue;
     if (drivenOff(entity) || entity.posture?.seat !== undefined || (entity.kind === 'monster' && distance(self.position, body) < self.radius + body.radius))
       continue;
     blockers.bodies.push(body);
@@ -183,10 +185,8 @@ export interface PredictorOptions {
   send: (message: SomnioMessage) => void;
   /** The point the player faces, given whether they travel this tick, or `undefined` to face the way they walk. */
   lookAt: (travelling: boolean) => Point | undefined;
-  /** Whether Run is on. */
-  running: () => boolean;
-  /** Whether the player's balance gave out: until it is back, only the slow gait moves them. */
-  winded: () => boolean;
+  /** The gait the player asks for: a run, unless Walk is on, or the leader's while they follow. */
+  gait: () => Gait;
   /** The effects the player holds, which may hold them below a run. */
   effects: () => readonly EffectId[];
   /** Whether the player lies fallen, and so does not move or report. */
@@ -197,6 +197,8 @@ export interface PredictorOptions {
   heldStill: () => boolean;
   /** Whether the player drags a body, which holds them to a walk. */
   dragging: () => boolean;
+  /** Whether the player's build holds Sure Step, which frees their Brace from slowing them (`sureStepped`). */
+  sureStepped: () => boolean;
 }
 
 export class GameplayPredictor {
@@ -205,13 +207,13 @@ export class GameplayPredictor {
   private readonly interpolation: RemoteInterpolation;
   private readonly send: (message: SomnioMessage) => void;
   private readonly lookAt: (travelling: boolean) => Point | undefined;
-  private readonly running: () => boolean;
-  private readonly winded: () => boolean;
+  private readonly gait: () => Gait;
   private readonly effects: () => readonly EffectId[];
   private readonly fallen: () => boolean;
   private readonly slowed: (nowMs: number) => boolean;
   private readonly heldStill: () => boolean;
   private readonly dragging: () => boolean;
+  private readonly sureStepped: () => boolean;
 
   private lastTickMs: number | undefined;
   private lastReport: { position: Point; facing: Heading; gait: Gait } | undefined;
@@ -231,13 +233,13 @@ export class GameplayPredictor {
     this.interpolation = options.interpolation;
     this.send = options.send;
     this.lookAt = options.lookAt;
-    this.running = options.running;
-    this.winded = options.winded;
+    this.gait = options.gait;
     this.effects = options.effects;
     this.fallen = options.fallen;
     this.slowed = options.slowed;
     this.heldStill = options.heldStill;
     this.dragging = options.dragging;
+    this.sureStepped = options.sureStepped;
   }
 
   get walk(): Readonly<Walk> | undefined {
@@ -445,7 +447,7 @@ export class GameplayPredictor {
 
     const walk = this.walking;
     const selfEntity: ClientEntity = { ...existing };
-    const gait = this.winded() ? 'walk' : gaitAllowed(this.running() ? 'run' : 'jog', this.effects(), this.dragging());
+    const gait = gaitAllowed(this.gait(), this.effects(), this.dragging(), this.sureStepped());
 
     // A frame's timestamp can precede the last tick a hidden tab's timer ran, so an older timestamp
     // walks nothing and leaves the clock where it stands rather than walking that time again.

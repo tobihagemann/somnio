@@ -17,7 +17,7 @@ import type { EffectsMessage, SomnioMessage, TelegraphMessage } from '@somnio/pr
 import { DEV_SECTORS_DIRECTORY } from '../src/config.ts';
 import { loadSectorCache, loadWorld } from '../src/sectors/sectorCache.ts';
 import { seededRandom } from '../src/world/random.ts';
-import { CUDGEL, WAND, coinsOf, energy, energyOf, engage, face, lucidity, payloads, wearing } from './support/combat.ts';
+import { CUDGEL, WAND, coinsOf, energy, energyOf, engage, face, progression, payloads, walkTo, wearing } from './support/combat.ts';
 import { entities, entityMoves, recordingOutbox, serverSays } from './support/frames.ts';
 import { attachPlayer, landsAtCenter, makeClockedSpace, makeMonsterGround, makeSector, makeWorld } from './support/sectorFactory.ts';
 import type { AttachPlayerOptions } from './support/sectorFactory.ts';
@@ -27,11 +27,11 @@ const FIRST_SUMMON = 'monster:2';
 const LAIR_AT: Point = { x: 10, z: 10 };
 const STEP_MS = 50;
 /** A Fighter with 150 health, whose every landed cudgel swing takes 23. */
-const TOUGH: Partial<Character> = { lucidity: lucidity('fighter', { strike: 5, toughening: 5 }), energy: energy({ healthCurrent: 150, healthMax: 150 }) };
+const TOUGH: Partial<Character> = { progression: progression('fighter', { strike: 5, toughening: 5 }), energy: energy({ healthCurrent: 150, healthMax: 150 }) };
 
 /** A Fighter whose landed cudgel swing takes `damage`: 8 for the cudgel and 3 for each rank of Strike. */
 function hitting(damage: number): AttachPlayerOptions {
-  return { character: { ...TOUGH, lucidity: lucidity('fighter', { strike: (damage - 8) / 3, toughening: 5 }) }, inventory: wearing(CUDGEL) };
+  return { character: { ...TOUGH, progression: progression('fighter', { strike: (damage - 8) / 3, toughening: 5 }) }, inventory: wearing(CUDGEL) };
 }
 
 /**
@@ -103,20 +103,6 @@ function swingOnce(world: ReturnType<typeof lair>, entityId: string): void {
   space.handleEngage(false, entityId);
 }
 
-/** Walks the dreamer to `to` in reports no longer than the movement allowance holds, two steps of the clock apart. */
-function walkTo(world: ReturnType<typeof lair>, entityId: string, to: Point): void {
-  const { space, clock } = world;
-  for (;;) {
-    const from = space.positionOf(entityId)!;
-    const away = distance(from, to);
-    if (away < 1e-9) return;
-    const stride = Math.min(away, 1);
-    const next = { x: from.x + ((to.x - from.x) * stride) / away, z: from.z + ((to.z - from.z) * stride) / away };
-    clock.ms += 300;
-    space.handleMove({ ...next, facing: headingFromVector(to.x - from.x, to.z - from.z), gait: 'jog', placementRevision: 0 }, entityId);
-  }
-}
-
 describe('the Hive Queen', () => {
   /** In the Queen's reach, south of her. */
   const BESIDE_QUEEN: Point = { x: 10, z: 10.95 };
@@ -150,7 +136,7 @@ describe('the Hive Queen', () => {
     const shareAfterHit = (dreamers: number, arriving: number): number | undefined => {
       const world = lair('hive-queen');
       const striker = recordingOutbox();
-      const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hitting(308), outbox: striker.outbox }).entityId;
+      const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hitting(1142), outbox: striker.outbox }).entityId;
       for (let index = 1; index < dreamers; index += 1) attachPlayer(world.space, { x: 8 + index, z: 13 }, `dreamer-${index}`);
       world.begin();
       for (let index = 0; index < arriving; index += 1) attachPlayer(world.space, { x: 8 + index, z: 14 }, `late-${index}`);
@@ -158,14 +144,14 @@ describe('the Hive Queen', () => {
       world.until(1);
       return healthShare(striker.sent);
     };
-    // 308 of 1500, of 2800, and of 1500 again.
-    expect([shareAfterHit(1, 0), shareAfterHit(3, 0), shareAfterHit(1, 2)]).toEqual([0.79, 0.89, 0.79]);
+    // 1142 of 3800, of 3900, and of 3800 again.
+    expect([shareAfterHit(1, 0), shareAfterHit(3, 0), shareAfterHit(1, 2)]).toEqual([0.7, 0.71, 0.7]);
   });
 
   it('is fed by a nurse that flies straight to her through a body: she heals and grows Gorged, which every viewer is told', () => {
     const world = lair('hive-queen');
     const striker = recordingOutbox();
-    const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hitting(308), outbox: striker.outbox }).entityId;
+    const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hitting(1142), outbox: striker.outbox }).entityId;
     const niche = { x: 3.56, z: 15.12 };
     world.begin();
     // Halfway along the nurse's line from the niche to her, come once her fight began, so her call still brings one.
@@ -178,13 +164,13 @@ describe('the Hive Queen', () => {
       .at(-1)!;
     expect(distance(flown, niche)).toBeCloseTo(0.65 * 9, 1);
     expect(distance(flown, niche) + distance(flown, LAIR_AT)).toBeCloseTo(distance(niche, LAIR_AT), 6);
-    expect(healthShare(striker.sent)).toBe(0.79);
+    expect(healthShare(striker.sent)).toBe(0.7);
     world.until(17);
     expect(world.timed('leave').filter(({ payload }) => payload.entityId === FIRST_SUMMON)).toEqual([
       { at: expect.closeTo(16.35, 0) as number, payload: { entityId: FIRST_SUMMON, leftGame: false, fedId: BOSS } },
     ]);
-    // 1192 and 8% of 1500.
-    expect(healthShare(striker.sent)).toBe(0.87);
+    // 2658 and 8% of 3800.
+    expect(healthShare(striker.sent)).toBe(0.78);
     expect(effectsOf(world.timed, BOSS).map(({ effects }) => effects)).toEqual([[{ effectId: 'gorged-1' }]]);
     expect(payloads(world.watcher.sent, 'blow').filter((blow) => blow.attackerId === FIRST_SUMMON)).toEqual([]);
   });
@@ -220,7 +206,7 @@ describe('the Hive Queen', () => {
     expect(jelly).toEqual([[['royal-jelly']], [['royal-jelly']], []]);
     expect(effectsOf(world.timed, BOSS).map(({ effects }) => effects)).toEqual([[{ effectId: 'hungry', seconds: 2.2 }]]);
     world.until(8);
-    // 6% of her 1500, taken with no blow.
+    // 6% of her 3800, taken with no blow.
     expect(healthShare(tank.sent)).toBe(0.94);
     expect(coinsOf(world.space, breakerId)).toBe(0);
     expect(payloads(breaker.sent, 'loot')).toEqual([]);
@@ -241,7 +227,7 @@ describe('the Hive Queen', () => {
   it('rouses once at half her health, saying so, and brings one more nurse to each call, from neighboring niches for one dreamer', () => {
     const world = lair('hive-queen');
     const striker = recordingOutbox();
-    const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hitting(758), outbox: striker.outbox }).entityId;
+    const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hitting(1910), outbox: striker.outbox }).entityId;
     world.begin();
     swingOnce(world, strikerId);
     world.until(6);
@@ -277,7 +263,7 @@ describe('the Hive Queen', () => {
     // In her chamber, 7.5 m south of her: beyond her notice, within the bolt's reach.
     const mysticId = attachPlayer(world.space, { x: 10, z: 17.5 }, 'mystic', {
       outbox: mystic.outbox,
-      character: { lucidity: lucidity('mystic', { 'dream-bolt': 1 }) },
+      character: { progression: progression('mystic', { 'dream-bolt': 3 }) },
       inventory: wearing(WAND),
     }).entityId;
     world.space.handleTarget(BOSS, mysticId);
@@ -286,7 +272,7 @@ describe('the Hive Queen', () => {
     world.until(6);
     // Her fight began as the bolt landed, her call 3 s into it.
     expect(world.timed('bossMoment').map(({ payload }) => payload.moment)).toEqual(['call']);
-    // The bolt's 12 of her 1500.
+    // The bolt's 20 at its third rank of her 3800.
     expect(healthShare(mystic.sent)).toBe(0.99);
   });
 
@@ -362,6 +348,36 @@ describe('Ver', () => {
   });
 
   it.each([
+    ['fighting', false],
+    ['recalled', true],
+  ] as const)("does a Shadecaller's Shade %s a quarter of a Choke's harm, since it does not step out", (_label, recalled) => {
+    const world = lair('ver');
+    const owned = recordingOutbox();
+    const ownerId = attachPlayer(world.space, BESIDE_VER, 'alice', {
+      character: {
+        progression: progression(
+          'mystic',
+          {},
+          { level: 10, spec: 'mystic-summoner', bars: { 'mystic-summoner': ['call-shade', 'recall-shade', undefined, undefined, undefined] } },
+        ),
+      },
+      inventory: wearing(WAND),
+      outbox: owned.outbox,
+    }).entityId;
+    world.space.handleUseAbility('call-shade', ownerId);
+    world.begin();
+    world.until(2);
+    if (recalled) world.space.handleUseAbility('recall-shade', ownerId);
+    world.until(11);
+    // A quarter of the first Choke's 20 on the Shade of 145 a level-10 Vigil Mystic's 121 Health gives.
+    expect(
+      payloads(owned.sent, 'vitals')
+        .filter(({ entityId }) => entityId === `summon:${ownerId}`)
+        .map(({ health }) => health),
+    ).toEqual([1, 0.97]);
+  });
+
+  it.each([
     ['is Spent by a Choke a dreamer stood in as it was cast and stepped out of', { x: 10, z: 15.5 }, [{ effectId: 'spent', seconds: 5 }]],
     ['is not Spent by a Choke that caught the dreamer who stood in it', BESIDE_VER, undefined],
   ] as const)('%s', (_label, standsAt, spent) => {
@@ -387,7 +403,8 @@ describe('Ver', () => {
     const alice = recordingOutbox();
     const aliceId = attachPlayer(world.space, BESIDE_VER, 'alice', {
       outbox: alice.outbox,
-      character: { ...TOUGH, energy: energy({ healthCurrent: 100, healthMax: 150 }) },
+      // A Mystic's Balance comes back slowly enough that hers is still short of full as the bud fills, and her Health too from half.
+      character: { ...TOUGH, progression: progression('mystic', { toughening: 5 }), energy: energy({ healthCurrent: 50, balanceCurrent: 0 }) },
     }).entityId;
     world.space.handleTarget(BOSS, aliceId);
     world.begin();
@@ -397,17 +414,11 @@ describe('Ver', () => {
     expect(bud).toMatchObject({ at: 3, payload: { kind: 'bud', x: 10, z: expect.closeTo(16.85, 6) as number, seconds: 11, totalSeconds: 11 } });
     world.until(7);
     walkTo(world, aliceId, { x: 10, z: 16.5 });
-    // Running to and fro in the bud for its last 2 s, which takes balance and recovers none.
-    world.until(12);
-    for (let step = 1; step <= 39; step += 1) {
-      world.space.handleMove({ x: 10, z: step % 2 === 0 ? 16.5 : 16.65, facing: 0, gait: 'run', placementRevision: 0 }, aliceId);
-      world.until(12 + step * 0.05);
-    }
-    const before = energyOf(world.space, aliceId);
     world.until(14);
     expect(world.timed('budOutcome')).toEqual([{ at: 14, payload: { id: bud.payload.id, outcome: 'opened' } }]);
-    const after = energyOf(world.space, aliceId);
-    expect([after.healthCurrent - before.healthCurrent, after.balanceCurrent - before.balanceCurrent]).toEqual([15, 15]);
+    // The bud's two frames, its health and its balance, come last in their step, after the step's recovery.
+    const [before, , after] = payloads(alice.sent, 'energy').slice(-3);
+    expect([after!.healthCurrent - before!.healthCurrent, after!.balanceCurrent - before!.balanceCurrent]).toEqual([15, 15]);
     // The Choke she was in as it was cast and out of as it struck, then the Full Bloom.
     expect(effectsOf(world.timed, BOSS)).toEqual([
       { at: 11, effects: [{ effectId: 'spent', seconds: 5 }] },
@@ -481,7 +492,7 @@ describe('Ver', () => {
 describe('Ver, flinging and tending', () => {
   /** In Ver's reach, south of her. */
   const BESIDE_VER: Point = { x: 10, z: 10.9 };
-  const HEALER: Partial<Character> = { ...TOUGH, lucidity: lucidity('healer') };
+  const HEALER: Partial<Character> = { ...TOUGH, progression: progression('healer') };
 
   it('flings at a tender before a Fighter, and a further bud toward each 40° beside the one before', () => {
     const world = lair('ver');
@@ -576,11 +587,11 @@ describe('Ver, flinging and tending', () => {
 });
 
 describe('the Necromancer calling', () => {
-  it('calls each minion up clear of the ones called before it', () => {
+  it('calls a minion up clear of every body standing', () => {
     const spawn = { ...makeMonsterGround(LAIR_AT, 8), kind: 'necromancer' as const };
     const placing = landsAtCenter(8);
-    // Two draws a try: its bearing and how far. The second try lands on the first's point, and the third 2 m west of the Necromancer.
-    const rolls = [0.25, 0.5, 0.25, 0.5, 0.75, 0.5];
+    // Two draws a try: its bearing and how far. The first try lands on Alice, 1.5 m south of the Necromancer, and the second 2 m east of it.
+    const rolls = [0, 0.25, 0.25, 0.5];
     let standing = false;
     const { clock, space } = makeClockedSpace(makeWorld([makeSector('Lair', { monsterSpawns: [spawn] })]), OUTDOOR_SPACE_ID, {
       random: { nextUInt32: () => (standing ? Math.floor((rolls.shift() ?? 0.9) * 0x1_0000_0000) : placing.nextUInt32()) },
@@ -594,10 +605,7 @@ describe('the Necromancer calling', () => {
     clock.ms += STEP_MS;
     space.step(STEP_MS / 1000);
     const minions = entities(watcher.sent).filter((entity) => entity.summonedBy === BOSS);
-    expect(minions.map(({ x, z }) => [x, z].map((meters) => Math.round(meters * 100) / 100))).toEqual([
-      [12, 10],
-      [8, 10],
-    ]);
+    expect(minions.map(({ x, z }) => [x, z].map((meters) => Math.round(meters * 100) / 100))).toEqual([[12, 10]]);
   });
 });
 
@@ -611,7 +619,7 @@ describe("the Hive Queen in the Queen's Cell", () => {
   /**
    * The cell on a clock the test advances in 50 ms steps, with a Fighter standing at each of
    * `standing` as the Queen first spawns, the first of them watching, and the one at `striker` hitting
-   * for 2153. Once she stands every roll of the space is `dice.roll`: at 0.9 no strike or swing lands.
+   * for 2936. Once she stands every roll of the space is `dice.roll`: at 0.9 no strike or swing lands.
    */
   function queensCell(standing: readonly Point[], striker = -1) {
     const dice = { roll: 0.9 };
@@ -624,7 +632,7 @@ describe("the Hive Queen in the Queen's Cell", () => {
     const ids = standing.map(
       (at, index) =>
         attachPlayer(space, at, `dreamer-${index}`, {
-          ...(index === striker ? hitting(2153) : { character: TOUGH }),
+          ...(index === striker ? hitting(2936) : { character: TOUGH }),
           spaceId: 'QueensCell',
           ...(index === 0 ? { outbox: watcher.outbox } : {}),
         }).entityId,
@@ -677,7 +685,7 @@ describe("the Hive Queen in the Queen's Cell", () => {
   it('sends four nurses for five dreamers below half her health, from four of her niches', () => {
     const { space, dice, ids, throughFirstCall, nurses, watcher } = queensCell(FIVE, 2);
     const striker = ids[2]!;
-    // Of her 4300 health for five, a swing as her fight begins takes 2153, past half.
+    // Of her 5850 health for five, a swing as her fight begins takes 2936, past half.
     face(space, striker, center);
     engage(space, BOSS, striker);
     dice.roll = 0.5;

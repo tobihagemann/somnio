@@ -2,7 +2,7 @@ import type { ItemInstance } from '@somnio/core';
 import { t } from '@/i18n';
 import { button, element, iconButton, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
-import { placeBeside, setTip, tipNodes } from './hudTooltip';
+import { placeTip, setTip, tipNodes } from './hudTooltip';
 import { itemTip, itemTitle } from './itemText';
 import type { ItemReader } from './itemText';
 
@@ -94,27 +94,27 @@ export interface ItemAction {
 }
 
 /**
- * An item's card, opened by a tap on the item or Enter on it: what its tip says, a button for the
- * one thing a press can do with it, and Drop beside it for a carried item. Unlike the HUD's tip it
- * takes the pointer, so it is a dialog that holds a button rather than a tooltip. It closes on a
- * press anywhere else, on Escape, and once its button is pressed.
+ * A card a part opens beside it, by a tap or Enter on it: what the part's tip says and the buttons
+ * for what a press can do there. Unlike the HUD's tip it takes the pointer, so it is a dialog that
+ * holds buttons rather than a tooltip. It closes on a press anywhere else, on Escape, and once one of
+ * its buttons is pressed.
  */
-export class ItemCard {
+export class HUDCard {
   readonly root: HTMLElement;
   /** What the card says, which scrolls in a short window while its buttons stay in view. */
   private readonly lines: HTMLElement;
   private readonly onClose: () => void;
-  private shown: { itemId: string; anchor: HTMLElement } | undefined;
+  private shown: { key: string; anchor: HTMLElement } | undefined;
 
   /** `onClose` hears of every close, since a part hidden under the pointer reports no leave. */
-  constructor(onClose: () => void) {
+  constructor(onClose: () => void, className = 'hud-item-card') {
     this.onClose = onClose;
     this.root = element('section', {
-      className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-item-card hidden',
+      className: `fantasy-panel fantasy-panel--opaque hud-tip ${className} hidden`,
       attributes: { role: 'dialog', tabindex: -1 },
     });
     this.lines = element('div', { className: 'hud-item-card__lines' });
-    // Ahead of whatever the press lands on. A press on the item itself closes the card through its click.
+    // Ahead of whatever the press lands on. A press on the part itself closes the card through its click.
     document.addEventListener(
       'pointerdown',
       (event) => {
@@ -123,7 +123,7 @@ export class ItemCard {
       },
       true,
     );
-    // Placed beside its item, it would be left behind by a scroll that moves the item, or a resize.
+    // Placed beside its part, it would be left behind by a scroll that moves the part, or a resize.
     window.addEventListener(
       'scroll',
       (event) => {
@@ -134,48 +134,49 @@ export class ItemCard {
     window.addEventListener('resize', () => this.close());
   }
 
-  /** The item whose card is open. */
-  get itemId(): string | undefined {
-    return this.shown?.itemId;
+  /** What the open card is for, by the key it was opened with. */
+  get key(): string | undefined {
+    return this.shown?.key;
+  }
+
+  /** A button of the card, which closes it and then runs `run`, grayed out while `run` is `undefined`. */
+  button(label: string, run: (() => void) | undefined): HTMLButtonElement {
+    const press = button(label, () => {
+      this.close();
+      run?.();
+    });
+    press.disabled = run === undefined;
+    return press;
   }
 
   /**
-   * Opens the item's card beside `anchor`, the part it was pressed on, as `reader` reads it, and gives
-   * its button the keyboard when `focus` says so. Opened again on the same item, its lines keep
-   * where they were scrolled to.
+   * Opens the card beside `anchor`, the part it was pressed on, saying `lines` over `buttons`, and
+   * gives `focus` the keyboard when it is given and pressable, else the card. Opened again for the
+   * same `key`, its lines keep where they were scrolled to.
    */
-  open(anchor: HTMLElement, item: ItemInstance, action: ItemAction, focus: boolean, reader: ItemReader): void {
+  present(
+    anchor: HTMLElement,
+    key: string,
+    label: string,
+    lines: readonly HTMLElement[],
+    buttons: readonly HTMLButtonElement[],
+    focus: HTMLButtonElement | undefined,
+  ): void {
     // Read before the close hides it, since a hidden element scrolls nowhere.
-    const scrolled = this.shown?.itemId === item.id ? this.lines.scrollTop : 0;
+    const scrolled = this.shown?.key === key ? this.lines.scrollTop : 0;
     this.close();
-    const { drop, sell } = action;
-    const cardButton = (label: string, run: (() => void) | undefined): HTMLButtonElement => {
-      const press = button(label, () => {
-        this.close();
-        run?.();
-      });
-      press.disabled = run === undefined;
-      return press;
-    };
-    const press = cardButton(action.label, action.run);
-    const buttons = [...(drop === undefined ? [] : [cardButton(t('Drop'), drop)]), press];
-    if (sell !== undefined) {
-      const sale = cardButton(sell.label, sell.run);
-      sale.setAttribute('aria-label', sell.ariaLabel);
-      buttons.push(sale);
-    }
-    this.root.setAttribute('aria-label', itemTitle(item));
-    this.lines.replaceChildren(...tipNodes(itemTip(item, action.warning === undefined ? {} : { warning: action.warning }, reader)));
-    this.root.replaceChildren(this.lines, element('div', { className: 'hud-item-card__action', children: buttons }));
+    this.root.setAttribute('aria-label', label);
+    this.lines.replaceChildren(...lines);
+    this.root.replaceChildren(this.lines, ...(buttons.length === 0 ? [] : [element('div', { className: 'hud-item-card__action', children: [...buttons] })]));
     setHidden(this.root, false);
     this.lines.scrollTop = scrolled;
-    placeBeside(this.root, anchor, this.root.parentElement ?? this.root);
+    placeTip(this.root, anchor, this.root.parentElement ?? this.root);
     anchor.setAttribute('aria-expanded', 'true');
-    this.shown = { itemId: item.id, anchor };
-    if (focus) (press.disabled ? this.root : press).focus();
+    this.shown = { key, anchor };
+    if (focus !== undefined) (focus.disabled ? this.root : focus).focus();
   }
 
-  /** Closes the card, handing the keyboard back to its item if the card held it. */
+  /** Closes the card, handing the keyboard back to its part if the card held it. */
   close(): void {
     if (this.shown === undefined) return;
     const { anchor } = this.shown;
@@ -185,5 +186,57 @@ export class ItemCard {
     setHidden(this.root, true);
     if (focused) anchor.focus();
     this.onClose();
+  }
+}
+
+/**
+ * An item's card: what its tip says, a button for the one thing a press can do with it, and Drop
+ * beside it for a carried item. A bag piece the reader's role can wear has Compare, and a set piece
+ * Who drops it, each adding its part of the tip to the card and taking it away again.
+ */
+export class ItemCard extends HUDCard {
+  /** The parts of the tip the card's own item shows, which a card opened for another item starts without. */
+  private parts: { itemId: string; compare: boolean; sources: boolean } | undefined;
+
+  /** The item whose card is open. */
+  get itemId(): string | undefined {
+    return this.key;
+  }
+
+  /**
+   * Opens the item's card beside `anchor`, the part it was pressed on, as `reader` reads it, and gives
+   * its button the keyboard when `focus` says so. Opened again on the same item, its lines keep
+   * where they were scrolled to, and its parts stay shown. `compares` offers Compare.
+   */
+  open(anchor: HTMLElement, item: ItemInstance, action: ItemAction, focus: boolean, reader: ItemReader, compares: boolean): void {
+    if (this.parts?.itemId !== item.id) this.parts = { itemId: item.id, compare: false, sources: false };
+    const parts = this.parts;
+    const { drop, sell } = action;
+    const press = this.button(action.label, action.run);
+    const toggle = (label: string, part: 'compare' | 'sources'): HTMLButtonElement => {
+      const node = button(label, () => {
+        parts[part] = !parts[part];
+        this.open(anchor, item, action, false, reader, compares);
+        this.root.querySelector<HTMLButtonElement>(`[data-part="${part}"]`)?.focus();
+      });
+      node.dataset.part = part;
+      node.setAttribute('aria-pressed', String(parts[part]));
+      return node;
+    };
+    const buttons = [
+      ...(compares ? [toggle(t('Compare'), 'compare')] : []),
+      ...(item.line === undefined ? [] : [toggle(t('Who drops it'), 'sources')]),
+      ...(drop === undefined ? [] : [this.button(t('Drop'), drop)]),
+      press,
+    ];
+    if (sell !== undefined) {
+      const sale = this.button(sell.label, sell.run);
+      sale.setAttribute('aria-label', sell.ariaLabel);
+      buttons.push(sale);
+    }
+    const lines = tipNodes(
+      itemTip(item, action.warning === undefined ? {} : { warning: action.warning }, reader, { compare: compares && parts.compare, sources: parts.sources }),
+    );
+    this.present(anchor, item.id, itemTitle(item), lines, buttons, focus ? press : undefined);
   }
 }

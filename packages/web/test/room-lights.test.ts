@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { bundledModelRegistry, objectModel, placementElevation } from '@somnio/core';
-import type { Sector } from '@somnio/core';
+import type { LightKind, Sector } from '@somnio/core';
 import {
   PROP_LIGHT_DISTANCE,
   PROP_LIGHT_POOL_SIZE,
   PROP_LIGHT_PRESETS,
+  SKYLIGHT,
   flameFlicker,
+  flameLights,
   flamePhases,
   flickerCorrelation,
   shareLights,
   sharedLight,
 } from '@/scene/propLights';
-import type { Flame } from '@/scene/propLights';
+import type { Flame, FlameKind } from '@/scene/propLights';
 import { splashSectors } from '@/splash/sectors';
 
 /** A flame at a point on the floor, burning as a candle does. */
@@ -25,33 +27,60 @@ describe('the committed rooms', () => {
     .filter((sector) => sector.kind === 'interior')
     .map((room) => [room.name, room] as const);
 
-  /** Each flame where its placement turns it, as the scene hangs its halo. */
-  const flamesOf = (room: Sector): Flame[] =>
+  /** Each skylight, or else each flame, where its placement turns it, as the scene hangs it. */
+  const lightsOf = (room: Sector, skylight: boolean): { x: number; y: number; z: number; kind: LightKind }[] =>
     room.placements.flatMap((placement) => {
       const rule = objectModel(registry, placement.modelId);
       const light = rule?.light;
-      if (light === undefined) return [];
+      if (light === undefined || (light.kind === 'skylight') !== skylight) return [];
       const yaw = (placement.yaw * Math.PI) / 180;
       return [
         {
           x: placement.x + light.x * Math.cos(yaw) + light.z * Math.sin(yaw),
           y: placementElevation(placement, rule) + light.y,
           z: placement.z - light.x * Math.sin(yaw) + light.z * Math.cos(yaw),
-          intensity: PROP_LIGHT_PRESETS[light.kind].intensity,
+          kind: light.kind,
         },
       ];
     });
 
+  const flamesOf = (room: Sector): Flame[] =>
+    lightsOf(room, false).map(({ kind, ...at }) => ({ ...at, intensity: PROP_LIGHT_PRESETS[kind as FlameKind].intensity }));
+
   it.each(rooms)('lights every flame of %s within 2 m of the light it shares', (_name, room) => {
     const flames = flamesOf(room);
     expect(flames.length).toBeGreaterThan(0);
-    const shared = shareLights(flames);
-    expect(shared.length).toBeLessThanOrEqual(PROP_LIGHT_POOL_SIZE);
+    const shared = shareLights(flames, flameLights(lightsOf(room, true).length));
+    expect(shared.length + lightsOf(room, true).length).toBeLessThanOrEqual(PROP_LIGHT_POOL_SIZE);
     expect(shared.flat().sort((a, b) => a - b)).toEqual([...flames.keys()]);
     for (const group of shared) {
       const members = group.map((index) => flames[index]!);
       expect(sharedLight(members).reach - PROP_LIGHT_DISTANCE).toBeLessThanOrEqual(2);
     }
+  });
+
+  /**
+   * The Queen stands on her dais in the middle of the cell, out of every flame's reach, so light from
+   * the ceiling pools on it: hanging over the dais, reaching its floor and every edge of its top, and
+   * no wall.
+   */
+  it("lights the Queen's dais from the ceiling", () => {
+    const cell = rooms.find(([name]) => name === 'QueensCell')![1];
+    const dais = cell.placements.find((placement) => placement.modelId === 'queen-dais')!;
+    const [skylight, ...others] = lightsOf(cell, true);
+    expect(others).toEqual([]);
+    expect(Math.hypot(skylight!.x - dais.x, skylight!.z - dais.z)).toBeLessThan(1e-9);
+    const top = objectModel(registry, 'queen-dais')!.walkSurfaces;
+    for (const surface of top) {
+      for (const [x, z] of [
+        [surface.x, surface.z],
+        [surface.x + surface.width, surface.z + surface.depth],
+      ]) {
+        expect(Math.hypot(x!, z!, skylight!.y - surface.height)).toBeLessThan(SKYLIGHT.distance);
+      }
+    }
+    const nearestWall = Math.min(dais.x, cell.size.width - dais.x, dais.z, cell.size.depth - dais.z);
+    expect(Math.hypot(nearestWall, skylight!.y)).toBeGreaterThan(SKYLIGHT.distance);
   });
 
   /** Flames 3 m apart light much of the same floor, so flickering in step they would read as one flame. */

@@ -20,7 +20,7 @@ import {
 } from '../src/bounties.ts';
 import type { Bounty, BountyLand } from '../src/bounties.ts';
 import { coreCatalog, lookupIn } from '../src/catalog.ts';
-import { NO_LUCIDITY } from '../src/lucidity.ts';
+import { NO_PROGRESSION } from '../src/progression.ts';
 import { MONSTER_KIND_IDS, bossMoves, isSummonedKindId, monsterKind } from '../src/monsterKinds.ts';
 import {
   NO_QUESTS,
@@ -492,7 +492,7 @@ describe('a bounty in the quest log', () => {
     expect(collectsTrophy(taken, 'skeleton-warrior')).toBe(true);
     const done = advancedQuests(taken, (objective, progress) => (objective.kind === 'collect' ? progress + 9 : progress));
     expect(done.active[0]?.progress).toEqual([4]);
-    expect([questComplete(done.active[0]!), turnInFor(bountyIdOf(GRAVEYARD), done, NO_LUCIDITY)]).toEqual([true, done.active[0]]);
+    expect([questComplete(done.active[0]!), turnInFor(bountyIdOf(GRAVEYARD), done, NO_PROGRESSION)]).toEqual([true, done.active[0]]);
     expect(withTurnedIn(done, bountyIdOf(GRAVEYARD))).toEqual({ active: [], done: [bountyIdOf(GRAVEYARD)] });
   });
 

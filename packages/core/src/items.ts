@@ -1,6 +1,7 @@
-import { EQUIP_SLOTS, RARITIES } from '@somnio/protocol';
-import type { EquipSlot, Hand, Rarity, Role } from '@somnio/protocol';
+import { EQUIP_SLOTS, HANDS, RARITIES } from '@somnio/protocol';
+import type { EquipSlot, Hand, Rarity, Role, Spec } from '@somnio/protocol';
 import type { AffixId } from './affixes.ts';
+import { tierBand } from './levels.ts';
 
 export type { EquipSlot, Rarity };
 
@@ -33,30 +34,33 @@ export function isSetTier(tier: Tier): tier is SetTier {
 }
 
 /**
- * What a dreamer's gear and ranks add to the rules, as whole numbers. A share is in percent.
+ * What a dreamer's level, people, talents, and gear add to the rules, as whole numbers. A share is in percent.
  */
 export interface Stats {
   /** Added to each pool's maximum. */
   healthMax: number;
   balanceMax: number;
   spiritMax: number;
-  /** Added to each swing's damage. */
+  /** Damage a second added to the swings: each swing's damage gains it for every second the weapon's swing takes (`swingFor`). */
   damage: number;
   /** Each point takes a hundredth off a nightmare's chance to land a strike. */
   guard: number;
   /** The share taken off the pause between swings. */
   swingSpeed: number;
-  /** The share added to each pool's recovery. */
-  balanceRecovery: number;
+  /** The share added to Spirit's recovery in a fight. */
   spiritRecovery: number;
   /** Added to the health each mend gives. */
   mendDepth: number;
   /** The share added to the shield a ward puts up. */
   wardStrength: number;
+  /** The share added to the chance that a dreamer's swing, strike, bolt, harm over time, or heal is a critical strike (`dreamerCritChance`). */
+  critChance: number;
+  /** The share added to the chance that a heal is a critical strike, beside `critChance`. */
+  mendCritChance: number;
 }
 export type StatId = keyof Stats;
 
-/** The stats of a dreamer with no ranks and nothing worn. */
+/** The stats of a dreamer at the first level, leaning nowhere, with no talents and nothing worn. */
 export const NO_STATS: Stats = {
   healthMax: 0,
   balanceMax: 0,
@@ -64,16 +68,20 @@ export const NO_STATS: Stats = {
   damage: 0,
   guard: 0,
   swingSpeed: 0,
-  balanceRecovery: 0,
   spiritRecovery: 0,
   mendDepth: 0,
   wardStrength: 0,
+  critChance: 0,
+  mendCritChance: 0,
 };
 
 export interface Weapon {
+  /** The damage one swing does. */
   damage: number;
   /** The balance one swing costs. */
   balanceCost: number;
+  /** The pause between swings, before anything shortens it: the weapon's speed. */
+  seconds: number;
 }
 
 /** The two slots a bracelet is worn in. */
@@ -111,29 +119,31 @@ type BaseItem = BaseItemName & {
   implicit?: Partial<Stats>;
   /** A Mystic's focus, which their kit needs in the off hand. */
   focus?: true;
+  /** A shield, which a Shieldbearer holds in the off hand. */
+  shield?: true;
   /** It comes only from the Healer's trial: it is never rolled, dropped, bought, or sold. */
   trialOnly?: true;
 };
 
 /**
  * The kinds of item there are, by id, each with the catalog keys it is named by. An id is saved
- * with every item, so it is kebab-case like a teaching id.
+ * with every item, so it is kebab-case like a record id.
  */
 export const BASE_ITEMS = {
-  dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 10 } },
-  cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18 } },
-  sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 11, balanceCost: 24 } },
-  mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 14, balanceCost: 32 } },
-  buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, implicit: { guard: 2 } },
-  shield: { labelKey: 'Round Shield', slot: 'offHand', tier: 1, value: 90, implicit: { guard: 4 } },
+  dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 8, seconds: 0.8 } },
+  cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18, seconds: 1 } },
+  sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 12, balanceCost: 26, seconds: 1.1 } },
+  mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 18, balanceCost: 42, seconds: 1.3 } },
+  buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, shield: true, implicit: { guard: 2 } },
+  shield: { labelKey: 'Round Shield', slot: 'offHand', tier: 1, value: 90, shield: true, implicit: { guard: 4 } },
   /** The Healer's tool. In the off hand it lets Mend mend the target and the Healer use their abilities. */
   moonstone: { labelKey: 'Moonstone', slot: 'offHand', tier: 1, value: 0, trialOnly: true },
   wand: { labelKey: 'Wand', slot: 'offHand', tier: 1, value: 80, focus: true },
-  'bone-dagger': { labelKey: 'Bone Dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 10, balanceCost: 12 } },
-  sabre: { labelKey: 'Saber', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26 } },
-  'war-axe': { labelKey: 'War Axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 24, balanceCost: 36 } },
-  'iron-buckler': { labelKey: 'Iron Buckler', slot: 'offHand', tier: 3, value: 100, implicit: { guard: 5 } },
-  'skull-shield': { labelKey: 'Skull Shield', slot: 'offHand', tier: 3, value: 225, implicit: { guard: 9 } },
+  'bone-dagger': { labelKey: 'Bone Dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 9, balanceCost: 10, seconds: 0.85 } },
+  sabre: { labelKey: 'Saber', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26, seconds: 1 } },
+  'war-axe': { labelKey: 'War Axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 36, balanceCost: 54, seconds: 1.5 } },
+  'iron-buckler': { labelKey: 'Iron Buckler', slot: 'offHand', tier: 3, value: 100, shield: true, implicit: { guard: 5 } },
+  'skull-shield': { labelKey: 'Skull Shield', slot: 'offHand', tier: 3, value: 225, shield: true, implicit: { guard: 9 } },
   'skull-staff': { labelKey: 'Skull Staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
   cap: {
     tierLabelKeys: { 1: 'Courier Straw Hat', 2: "Forester's Feather Band", 3: 'Tarred Reed Brim', 4: "Trapper's Hide Band", 5: 'Oiled Storm Brim' },
@@ -157,7 +167,7 @@ export const BASE_ITEMS = {
     slot: 'shoulders',
     tier: 1,
     value: 40,
-    implicit: { balanceRecovery: 10 },
+    implicit: { balanceMax: 6 },
   },
   tunic: {
     tierLabelKeys: { 1: 'Courier Tunic', 2: 'Trail Cape', 3: "Ferryman's Raincoat", 4: "Trapper's Baldric", 5: 'Shore Coat' },
@@ -245,10 +255,48 @@ export function isWardrobeBase(baseId: BaseItemId): baseId is WardrobeBaseId {
   return baseItem(baseId).tierLabelKeys !== undefined;
 }
 
-/** The slots an item of the base is worn in, in the order one is taken: a bracelet's two, any other base's one. */
+/**
+ * The slots an item of the base is worn in, in the order one is taken: a bracelet's two, a weapon's
+ * two hands, the main hand first, and any other base's one. Which of them a dreamer may wear it in
+ * is `mayWear`'s.
+ */
 export function slotsFor(baseId: BaseItemId): readonly EquipSlot[] {
-  const kind = baseItem(baseId).slot;
-  return kind === 'bracelet' ? BRACELET_SLOTS : [kind];
+  const base = baseItem(baseId);
+  if (base.slot === 'bracelet') return BRACELET_SLOTS;
+  return base.weapon === undefined ? [base.slot] : HANDS;
+}
+
+/** Whether the path lets a weapon into the off hand: the path of two weapons (`fighter-blades`) alone. */
+export function offHandTakesWeapons(spec: Spec | undefined): boolean {
+  return spec === 'fighter-blades';
+}
+
+/** Whether an item of the base fits the slot for a dreamer on the path, or on none: one of its slots, but a weapon in the off hand only for a Fighter of two weapons. */
+export function fitsSlot(baseId: BaseItemId, slot: EquipSlot, spec: Spec | undefined): boolean {
+  return slotsFor(baseId).includes(slot) && (slot !== 'offHand' || baseItem(baseId).weapon === undefined || offHandTakesWeapons(spec));
+}
+
+/**
+ * Whether a dreamer of the role and path, or of none, may keep the item worn in the slot, whatever
+ * their level: one it fits for the path (`fitsSlot`), and a set piece only by its line's role. A
+ * change of path keeps worn only what this allows.
+ */
+export function mayKeep(item: Item, slot: EquipSlot, role: Role | undefined, spec: Spec | undefined): boolean {
+  return fitsSlot(item.baseId, slot, spec) && (item.line === undefined || item.line === role);
+}
+
+/**
+ * Whether a dreamer of the role and path, or of none, at the level may wear the item in the slot: as
+ * `mayKeep` allows, once their level reaches the item's (`reachesLevel`). It is the one rule of
+ * wearing, which every way an item comes to be worn reads, the item a swap displaces included.
+ */
+export function mayWear(item: Item, slot: EquipSlot, role: Role | undefined, spec: Spec | undefined, level: number): boolean {
+  return mayKeep(item, slot, role, spec) && reachesLevel(item, level);
+}
+
+/** Whether a dreamer of the level reaches the level the item requires: below it, they cannot put it on, and it adds nothing worn. */
+export function reachesLevel(item: Item, level: number): boolean {
+  return item.requiredLevel <= level;
 }
 
 /** One stat line an item rolled, and how much it adds. */
@@ -264,6 +312,8 @@ export interface NeutralItem {
   rarity: NeutralRarity;
   affixes: readonly RolledAffix[];
   line?: undefined;
+  /** The level a dreamer must reach to put it on (`reachesLevel`). */
+  requiredLevel: number;
 }
 
 /** A piece of a role's set: epic, of armor or jewelry, at a tier its line has a design at. Its stat lines are its design's (`itemAffixes`), so it holds none of its own. */
@@ -274,6 +324,8 @@ export interface SetPiece {
   affixes: readonly [];
   /** The role whose set the item is a piece of. */
   line: Role;
+  /** The level a dreamer must reach to put it on (`reachesLevel`). */
+  requiredLevel: number;
 }
 
 /** An item: neutral, or a piece of a role's set. */
@@ -308,14 +360,15 @@ export function newItemId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** A common item of the base, at the base's tier: what Mercus sells and a trial gives. */
+/** A common item of the base, at the base's tier, requiring that tier's first level: what Mercus sells and a trial gives. */
 export function commonItem(baseId: BaseItemId): NeutralItem {
-  return { baseId, tier: baseItem(baseId).tier, rarity: 'common', affixes: [] };
+  const { tier } = baseItem(baseId);
+  return { baseId, tier, rarity: 'common', affixes: [], requiredLevel: tierBand(tier).first };
 }
 
-/** A piece of the role's set of the base, at the tier: the one way an epic is made. */
-export function setPieceItem(baseId: WardrobeBaseId, tier: SetTier, role: Role): SetPiece {
-  return { baseId, tier, rarity: 'epic', affixes: [], line: role };
+/** A piece of the role's set of the base, at the tier, requiring the level: the one way an epic is made. */
+export function setPieceItem(baseId: WardrobeBaseId, tier: SetTier, role: Role, requiredLevel: number): SetPiece {
+  return { baseId, tier, rarity: 'epic', affixes: [], line: role, requiredLevel };
 }
 
 /** A common item of the base, at the base's tier, under a new id. */
@@ -335,17 +388,32 @@ export function itemOf({
   rarity,
   affixes,
   line,
-}: Pick<Item, 'baseId' | 'tier'> & { rarity: Rarity; affixes: readonly RolledAffix[]; line: Role | undefined }): Item | undefined {
-  if (line === undefined) return rarity === 'epic' ? undefined : { baseId, tier, rarity, affixes };
-  return rarity === 'epic' && isWardrobeBase(baseId) && isSetTier(tier) ? setPieceItem(baseId, tier, line) : undefined;
+  requiredLevel,
+}: Pick<Item, 'baseId' | 'tier' | 'requiredLevel'> & { rarity: Rarity; affixes: readonly RolledAffix[]; line: Role | undefined }): Item | undefined {
+  if (line === undefined) return rarity === 'epic' ? undefined : { baseId, tier, rarity, affixes, requiredLevel };
+  return rarity === 'epic' && isWardrobeBase(baseId) && isSetTier(tier) ? setPieceItem(baseId, tier, line, requiredLevel) : undefined;
 }
 
 /** What a dreamer wears, by slot. */
 export type Equipment = Partial<Record<EquipSlot, Item>>;
 
-/** The slot an item of the base is worn in when equipped: the first of its slots that is empty, else the first, whose item it replaces. */
-export function equipSlot(equipment: Equipment, baseId: BaseItemId): EquipSlot {
-  const slots = slotsFor(baseId);
+/**
+ * What of the equipment counts for a dreamer of the level: each item whose level they reach
+ * (`reachesLevel`). An item worn above it stays worn and held, as `handAllows` reads the hands, but
+ * adds nothing to the stats, the swings, or a set until they reach its level.
+ */
+export function countingEquipment(equipment: Equipment, level: number): Equipment {
+  return Object.fromEntries(Object.entries(equipment).filter(([, item]) => reachesLevel(item, level)));
+}
+
+/**
+ * The slot an item of the base is worn in when a dreamer on the path equips it: the first of the
+ * slots it fits for them (`fitsSlot`) that is empty, else the first, whose item it replaces. So a
+ * weapon goes to an empty off hand only for a Fighter of two weapons, and replaces the main hand's
+ * for anyone else.
+ */
+export function equipSlot(equipment: Equipment, baseId: BaseItemId, spec: Spec | undefined): EquipSlot {
+  const slots = slotsFor(baseId).filter((slot) => fitsSlot(baseId, slot, spec));
   return slots.find((slot) => equipment[slot] === undefined) ?? slots[0]!;
 }
 

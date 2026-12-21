@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  NO_LUCIDITY,
   NO_QUESTS,
   OUTDOOR_SPACE_ID,
   boardBounties,
   boardTurnsAt,
   bountyIdOf,
   dayBounties,
-  isWardrobeBase,
+  gained,
+  setPieceItem,
   monsterKind,
   parseModelRegistry,
   resolveDoor,
   sectorPointInSpace,
+  turnInExperience,
 } from '@somnio/core';
 import type {
   BaseItemId,
@@ -19,7 +20,7 @@ import type {
   Character,
   Inventory,
   ItemInstance,
-  Lucidity,
+  Progression,
   MonsterKindId,
   MonsterSpawn,
   Point,
@@ -51,8 +52,8 @@ import {
   energy,
   energyOf,
   engage,
-  lucidity,
   payloads,
+  progression,
   strike,
   wearing,
 } from './support/combat.ts';
@@ -155,8 +156,8 @@ function graveyardAmong(hallSpawns: MonsterSpawn[], kind: MonsterKindId = 'skele
   );
 }
 
-function lucidityOf(space: Town['space'], entityId: string): Lucidity {
-  return characterOf(space, entityId).lucidity;
+function progressionOf(space: Town['space'], entityId: string): Progression {
+  return characterOf(space, entityId).progression;
 }
 
 function questsOf(space: Town['space'], entityId: string): QuestLog {
@@ -233,38 +234,39 @@ describe("a trial's reward", () => {
     const alice = attachPlayer(world.space, at, 'alice', { character: passed(role), inventory: full });
     const before = characterOf(world.space, alice.entityId);
     world.space.handleTurnInQuest(master, `${role}-trial`, alice.entityId);
-    expect(characterOf(world.space, alice.entityId)).toMatchObject({ lucidity: before.lucidity, quests: before.quests });
+    expect(characterOf(world.space, alice.entityId)).toMatchObject({ progression: before.progression, quests: before.quests });
     expect(inventoryOf(world, alice.entityId)).toEqual(full);
 
     world.space.handleEquip(caps[0]!.id, undefined, alice.entityId);
     world.space.handleTurnInQuest(master, `${role}-trial`, alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).role).toBe(role);
+    expect(progressionOf(world.space, alice.entityId).role).toBe(role);
     expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [`${role}-trial`] });
     const { equipped, bag } = inventoryOf(world, alice.entityId);
     expect([equipped.offHand, bag.length, bag[0]?.item.baseId]).toEqual([BUCKLER, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, baseId]);
-    // The refusal sent nothing: past the join's, the equip sent an `inventory` frame, and the reward a `lucidity` and an `inventory` frame.
+    // The refusal sent nothing: past the join's, the equip sent an `inventory` frame, and the reward a `progression` frame for the
+    // role, one for the experience, and an `inventory` frame.
     const messages = await collectMessages(alice.outbox);
-    expect([payloads(messages, 'lucidity').length, payloads(messages, 'inventory').length]).toEqual([2, 3]);
+    expect([payloads(messages, 'progression').length, payloads(messages, 'inventory').length]).toEqual([3, 3]);
   });
 
   it('goes into an empty off hand, whatever the bag holds', () => {
     const world = town();
     const alice = attachPlayer(world.space, AT_SANA, 'alice', { character: passed('healer'), inventory: carrying({ bag: fullBag() }) });
     world.space.handleTurnInQuest(SANA, 'healer-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).role).toBe('healer');
+    expect(progressionOf(world.space, alice.entityId).role).toBe('healer');
     expect(inventoryOf(world, alice.entityId).equipped.offHand?.baseId).toBe('moonstone');
   });
 });
 
 describe('a trial', () => {
-  it('makes a dreamer who passes and turns it in a Fighter for good, studying Strike', async () => {
+  it('makes a dreamer who passes and turns it in a Fighter for good, with Strike at its free rank', async () => {
     const world = town();
     const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { inventory: wearing(CUDGEL) });
     world.space.handleAcceptQuest(PUGNAX, 'fighter-trial', alice.entityId);
     expect(questsOf(world.space, alice.entityId)).toEqual(holding('fighter-trial', [0]));
     // Turning it in early changes nothing.
     world.space.handleTurnInQuest(PUGNAX, 'fighter-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).role).toBeUndefined();
+    expect(progressionOf(world.space, alice.entityId).role).toBeUndefined();
 
     walk(world, alice.entityId, BESIDE_GHOST);
     // Eight cudgel swings a second apart, with the nightmare's own strikes landing too.
@@ -272,24 +274,17 @@ describe('a trial', () => {
     world.steps(8 * 20);
     expect(progressOf(world.space, alice.entityId, 'fighter-trial')).toEqual([1]);
     // Passing the trial alone commits nothing, and the other master does not take it.
-    expect(lucidityOf(world.space, alice.entityId).role).toBeUndefined();
+    expect(progressionOf(world.space, alice.entityId).role).toBeUndefined();
     walk(world, alice.entityId, AT_SANA);
     world.space.handleTurnInQuest(SANA, 'fighter-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).role).toBeUndefined();
+    expect(progressionOf(world.space, alice.entityId).role).toBeUndefined();
 
     walk(world, alice.entityId, AT_PUGNAX);
     world.space.handleTurnInQuest(PUGNAX, 'fighter-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId)).toEqual({
-      role: 'fighter',
-      ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }],
-      study: 'strike',
-    });
+    const grown = { role: 'fighter', talents: [{ talentId: 'strike', rank: 1 }] };
+    expect(progressionOf(world.space, alice.entityId)).toMatchObject(grown);
     expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['fighter-trial'] });
-    expect(payloads(await collectMessages(alice.outbox), 'lucidity').at(-1)).toEqual({
-      role: 'fighter',
-      ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }],
-      study: 'strike',
-    });
+    expect(payloads(await collectMessages(alice.outbox), 'progression').at(-1)).toMatchObject(grown);
   });
 
   it('makes a Healer of a dreamer who reaches the Bee Fields and returns, and gives them a Moonstone', async () => {
@@ -302,7 +297,7 @@ describe('a trial', () => {
     expect(progressOf(world.space, alice.entityId, 'healer-trial')).toEqual([1]);
     walk(world, alice.entityId, AT_SANA);
     world.space.handleTurnInQuest(SANA, 'healer-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId)).toMatchObject({ role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }], study: 'touch' });
+    expect(progressionOf(world.space, alice.entityId)).toMatchObject({ role: 'healer', talents: [{ talentId: 'touch', rank: 1 }] });
     const messages = await collectMessages(alice.outbox);
     expect(payloads(messages, 'inventory').at(-1)).toEqual({
       coins: 100,
@@ -311,8 +306,8 @@ describe('a trial', () => {
       rewarded: [{ kind: 'item', baseId: 'moonstone', tier: 1, rarity: 'common' }],
     });
     // The Moonstone follows the role in what the dreamer is sent.
-    const order = messages.flatMap((message) => (message.tag === 'inventory' || message.tag === 'lucidity' ? [message.tag] : []));
-    expect(order.slice(-2)).toEqual(['lucidity', 'inventory']);
+    const order = messages.flatMap((message) => (message.tag === 'inventory' || message.tag === 'progression' ? [message.tag] : []));
+    expect(order.slice(-2)).toEqual(['progression', 'inventory']);
   });
 
   it('makes a Mystic of a dreamer who stands in each of the three hidden places, in any order, and returns, and gives them a wand', async () => {
@@ -329,16 +324,12 @@ describe('a trial', () => {
     expect(progress()).toEqual([1, 0, 1]);
     walk(world, alice.entityId, AT_TACITA, { x: 5, z: 5 });
     world.space.handleTurnInQuest(TACITA, 'mystic-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).role).toBeUndefined();
+    expect(progressionOf(world.space, alice.entityId).role).toBeUndefined();
     walk(world, alice.entityId, { x: 57.5, z: 34.6 });
     expect(progress()).toEqual([1, 1, 1]);
     walk(world, alice.entityId, AT_TACITA);
     world.space.handleTurnInQuest(TACITA, 'mystic-trial', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId)).toEqual({
-      role: 'mystic',
-      ranks: [{ teachingId: 'ward', rank: 1, practice: 0 }],
-      study: 'ward',
-    });
+    expect(progressionOf(world.space, alice.entityId)).toMatchObject({ role: 'mystic', talents: [{ talentId: 'ward', rank: 1 }] });
     expect(payloads(await collectMessages(alice.outbox), 'inventory').at(-1)).toEqual({
       coins: 100,
       equipped: [{ slot: 'offHand', item: { id: expect.any(String), ...common('wand') } }],
@@ -374,26 +365,25 @@ describe('a trial', () => {
 
   it('is not turned in by a dreamer who has a role already', () => {
     const world = town();
-    const character = { lucidity: lucidity('healer', { touch: 1 }), quests: holding('fighter-trial', [1]) };
+    const character = { progression: progression('healer', { touch: 1 }), quests: holding('fighter-trial', [1]) };
     const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { character });
     world.space.handleTurnInQuest(PUGNAX, 'fighter-trial', alice.entityId);
     expect(characterOf(world.space, alice.entityId)).toMatchObject(character);
   });
 
   it.each<[string, Partial<Character>, string, QuestId]>([
-    ['a dreamer of the other role', { lucidity: lucidity('fighter', { strike: 1 }) }, SANA, 'healer-trial'],
-    ['a dreamer who already has the role', { lucidity: lucidity('fighter', { strike: 1 }) }, PUGNAX, 'fighter-trial'],
+    ['a dreamer of the other role', { progression: progression('fighter', { strike: 1 }) }, SANA, 'healer-trial'],
+    ['a dreamer who already has the role', { progression: progression('fighter', { strike: 1 }) }, PUGNAX, 'fighter-trial'],
     ['a dreamer who turned it in before', { quests: { active: [], done: ['fighter-trial'] } }, PUGNAX, 'fighter-trial'],
     ['a fallen dreamer', { energy: energy({ healthCurrent: 0 }) }, PUGNAX, 'fighter-trial'],
     ['a master who gives another', {}, PUGNAX, 'healer-trial'],
     ['a quest nobody gives', {}, PUGNAX, 'fireball' as QuestId],
-    ['a teaching whose task was done before', { lucidity: lucidity('fighter', { strike: 2, 'follow-through': 2 }) }, PUGNAX, 'follow-through-task'],
   ])('is not given to %s', (_label, character, master, questId) => {
     const world = town();
     const alice = attachPlayer(world.space, master === SANA ? AT_SANA : AT_PUGNAX, 'alice', { character });
     const before = characterOf(world.space, alice.entityId);
     world.space.handleAcceptQuest(master, questId, alice.entityId);
-    expect(characterOf(world.space, alice.entityId)).toMatchObject({ lucidity: before.lucidity, quests: before.quests });
+    expect(characterOf(world.space, alice.entityId)).toMatchObject({ progression: before.progression, quests: before.quests });
   });
 
   it('is not given from beyond speaking distance, or by an NPC that does not give it', () => {
@@ -411,13 +401,13 @@ describe('the quests frame', () => {
   /** The `quests` frames the player was sent since the last call. */
   const questsSent = (recorded: ReturnType<typeof recordingOutbox>) => payloads(recorded.sent.splice(0), 'quests');
 
-  it('goes to the dreamer on joining, after their lucidity, with what they hold and turned in', async () => {
+  it('goes to the dreamer on joining, after their progression, with what they hold and turned in', async () => {
     const world = town();
     const quests: QuestLog = { active: [{ questId: 'follow-through-task', progress: [2] }], done: ['fighter-trial'] };
-    const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { character: { lucidity: lucidity('fighter', { strike: 2 }), quests } });
+    const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { character: { progression: progression('fighter', { strike: 2 }), quests } });
     const messages = await collectMessages(alice.outbox);
     const tags = messages.map((message) => message.tag);
-    expect(tags.indexOf('quests')).toBe(tags.indexOf('lucidity') + 1);
+    expect(tags.indexOf('quests')).toBe(tags.indexOf('progression') + 1);
     expect(payloads(messages, 'quests')).toEqual([framed(quests)]);
   });
 
@@ -440,8 +430,8 @@ describe('the quests frame', () => {
     world.space.handleTurnInQuest(SANA, 'healer-trial', aliceId);
     expect(questsSent(alice)).toEqual([framed({ active: [], done: ['healer-trial'] })]);
     // A refused quest, and giving up one not held, send nothing.
-    world.space.handleAcceptQuest(SANA, 'drawing-back-task', aliceId);
-    world.space.handleAbandonQuest('drawing-back-task', aliceId);
+    world.space.handleAcceptQuest(SANA, 'follow-through-task', aliceId);
+    world.space.handleAbandonQuest('follow-through-task', aliceId);
     expect(questsSent(alice)).toEqual([]);
     world.space.handleAcceptQuest(SANA, 'healer-trial', bobId);
     world.space.handleAbandonQuest('healer-trial', bobId);
@@ -450,74 +440,7 @@ describe('the quests frame', () => {
   });
 });
 
-describe('practice', () => {
-  it('carries the teaching studied to its next ranks, and stops at the last', () => {
-    const world = town();
-    const almost = lucidity('fighter', { strike: 5 }, { study: 'guard' });
-    almost.ranks.push({ teachingId: 'guard', rank: 1, practice: 30 });
-    const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character: { lucidity: almost }, inventory: wearing(CUDGEL) });
-    driveOff(world, alice.entityId, GHOST);
-    // 40 practice at rank 1: 35 for rank 2, and 5 toward rank 3.
-    expect(lucidityOf(world.space, alice.entityId)).toMatchObject({
-      study: 'guard',
-      ranks: [{ teachingId: 'strike' }, { teachingId: 'guard', rank: 2, practice: 5 }],
-    });
-  });
-
-  it('clears the study once the last rank is reached', () => {
-    const world = town();
-    const almost = lucidity('fighter', { strike: 5 }, { study: 'guard' });
-    almost.ranks.push({ teachingId: 'guard', rank: 2, practice: 45 });
-    const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character: { lucidity: almost }, inventory: wearing(CUDGEL) });
-    driveOff(world, alice.entityId, GHOST);
-    expect(lucidityOf(world.space, alice.entityId)).toMatchObject({
-      study: undefined,
-      ranks: [{ teachingId: 'strike' }, { teachingId: 'guard', rank: 3, practice: 0 }],
-    });
-  });
-
-  it('accrues nothing with no teaching studied', () => {
-    const world = town();
-    const idle = lucidity('fighter', { strike: 5 });
-    const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character: { lucidity: idle }, inventory: wearing(CUDGEL) });
-    driveOff(world, alice.entityId, GHOST);
-    expect(lucidityOf(world.space, alice.entityId)).toEqual(idle);
-  });
-});
-
-describe('studying', () => {
-  const fighter = (strike: number, overrides: Partial<Lucidity> = {}): Partial<Character> => ({
-    lucidity: lucidity('fighter', { strike }, { study: 'strike', ...overrides }),
-  });
-
-  it("turns to another teaching of the dreamer's role whose needs are met", () => {
-    const world = town();
-    const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { character: fighter(1) });
-    world.space.handleStudy(PUGNAX, 'guard', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).study).toBe('guard');
-    world.space.handleStudy(PUGNAX, 'toughening', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId).study).toBe('toughening');
-  });
-
-  it.each<[string, Partial<Character>, string, string]>([
-    ['a teaching whose needs are not met', fighter(1), PUGNAX, 'follow-through'],
-    ['a gated teaching at rank 0', fighter(2), PUGNAX, 'follow-through'],
-    ['a teaching at its last rank', { lucidity: lucidity('fighter', { strike: 5 }, { study: 'guard' }) }, PUGNAX, 'strike'],
-    ['a teaching of the other role', fighter(1), PUGNAX, 'touch'],
-    ['a teaching nobody teaches', fighter(1), PUGNAX, 'fireball'],
-    ['anything at the other master', fighter(1), SANA, 'guard'],
-    ['anything for a dreamer with no role', { lucidity: NO_LUCIDITY }, PUGNAX, 'strike'],
-  ])('does not turn to %s', (_label, character, master, teachingId) => {
-    const world = town();
-    const at = master === SANA ? AT_SANA : AT_PUGNAX;
-    const alice = attachPlayer(world.space, at, 'alice', { character });
-    const before = lucidityOf(world.space, alice.entityId);
-    world.space.handleStudy(master, teachingId, alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId)).toEqual(before);
-  });
-});
-
-describe('a gate', () => {
+describe("a master's task", () => {
   it('starts a Follow-Through count over when the dreamer falls, and keeps the count of a quest held that does not', () => {
     const world = town();
     const quests: QuestLog = {
@@ -527,7 +450,7 @@ describe('a gate', () => {
       ],
       done: [],
     };
-    const character = { lucidity: lucidity('fighter', { strike: 5 }), quests, energy: energy({ healthCurrent: 9 }) };
+    const character = { progression: progression('fighter', { strike: 5 }), quests, energy: energy({ healthCurrent: 9 }) };
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character });
     world.steps(1);
     expect(world.space.isFallen(alice.entityId)).toBe(true);
@@ -538,12 +461,12 @@ describe('a gate', () => {
   it('counts nothing toward a Follow-Through task for a nightmare driven off while the dreamer lies fallen from its fight, which they still share', () => {
     const world = town();
     world.dice.hit = true;
-    const character = { lucidity: lucidity('fighter', { strike: 5 }), quests: holding('follow-through-task', [0]), energy: energy({ healthCurrent: 9 }) };
+    const character = { progression: progression('fighter', { strike: 5 }), quests: holding('follow-through-task', [0]), energy: energy({ healthCurrent: 9 }) };
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character });
     world.steps(1);
     expect(world.space.isFallen(alice.entityId)).toBe(true);
     const bob = attachPlayer(world.space, { x: 10, z: 9.3 }, 'bob', {
-      character: { lucidity: lucidity('fighter', { strike: 5 }) },
+      character: { progression: progression('fighter', { strike: 5 }) },
       inventory: wearing(CUDGEL),
     });
     driveOff(world, bob.entityId, GHOST);
@@ -551,9 +474,9 @@ describe('a gate', () => {
     expect(progressOf(world.space, alice.entityId, 'follow-through-task')).toEqual([0]);
   });
 
-  it('counts each nightmare driven off, and no further than its goal', () => {
+  it('counts each nightmare driven off, and no further than its goal, and teaches nothing on its turn-in', () => {
     const world = town();
-    const character = { lucidity: lucidity('fighter', { strike: 5 }), quests: holding('follow-through-task', [2]) };
+    const character = { progression: progression('fighter', { strike: 5 }), quests: holding('follow-through-task', [2]) };
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character, inventory: wearing(CUDGEL) });
     world.dice.hit = true;
     driveOff(world, alice.entityId, GHOST);
@@ -564,21 +487,13 @@ describe('a gate', () => {
     expect(progressOf(world.space, alice.entityId, 'follow-through-task')).toEqual([3]);
     walk(world, alice.entityId, AT_PUGNAX);
     world.space.handleTurnInQuest(PUGNAX, 'follow-through-task', alice.entityId);
-    expect(lucidityOf(world.space, alice.entityId)).toMatchObject({
-      study: undefined,
-      ranks: [{ teachingId: 'strike' }, { teachingId: 'follow-through', rank: 1, practice: 0 }],
-    });
+    expect(progressionOf(world.space, alice.entityId).talents).toEqual([{ talentId: 'strike', rank: 5 }]);
     expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['follow-through-task'] });
   });
 
-  it('teaches Drawing Back from end to end: taken at Touch 2, earned by mending others, and only then does a touch raise', async () => {
+  it("is Sana's task to any Healer, counted by mending others, and teaches nothing, so no touch raises without Drawing Back", async () => {
     const world = town();
-    const novice = attachPlayer(world.space, AT_SANA, 'novice', { character: { lucidity: lucidity('healer', { touch: 1 }) }, inventory: wearing(MOONSTONE) });
-    world.space.handleAcceptQuest(SANA, 'drawing-back-task', novice.entityId);
-    expect(questsOf(world.space, novice.entityId)).toEqual(NO_QUESTS);
-    world.space.handOver(novice.entityId, true);
-
-    const hurt = { energy: energy({ healthCurrent: 20 }), lucidity: lucidity('healer', { touch: 2, depth: 4 }) };
+    const hurt = { energy: energy({ healthCurrent: 20 }), progression: progression('healer', { touch: 1, depth: 4 }) };
     const healer = attachPlayer(world.space, AT_SANA, 'healer', { character: hurt, inventory: wearing(MOONSTONE) });
     const patient = attachPlayer(world.space, { x: 24.6, z: -15 }, 'patient', { character: { energy: energy({ healthCurrent: 10 }) } });
     const fallen = attachPlayer(world.space, { x: 23.4, z: -15 }, 'fallen', { character: { energy: energy({ healthCurrent: 0 }) } });
@@ -599,7 +514,7 @@ describe('a gate', () => {
     expect(progressOf(world.space, healer.entityId, 'drawing-back-task')).toEqual([30]);
     world.space.handleTurnInQuest(SANA, 'drawing-back-task', healer.entityId);
     expect(progressOf(world.space, healer.entityId, 'drawing-back-task')).toEqual([30]);
-    // Mend on the fallen dreamer for longer than a touch takes begins nothing before the rank.
+    // Mend on the fallen dreamer for longer than a touch takes begins nothing without Drawing Back.
     engage(world.space, fallen.entityId, healer.entityId);
     world.steps(21);
     engage(world.space, patient.entityId, healer.entityId);
@@ -607,13 +522,12 @@ describe('a gate', () => {
     expect(progressOf(world.space, healer.entityId, 'drawing-back-task')).toEqual([60]);
 
     world.space.handleTurnInQuest(SANA, 'drawing-back-task', healer.entityId);
-    expect(lucidityOf(world.space, healer.entityId).ranks).toEqual(expect.arrayContaining([{ teachingId: 'drawing-back', rank: 1, practice: 0 }]));
+    expect(progressionOf(world.space, healer.entityId).talents).toEqual(hurt.progression.talents);
     expect(questsOf(world.space, healer.entityId)).toEqual({ active: [], done: ['drawing-back-task'] });
     world.clock.ms += 1000;
     engage(world.space, fallen.entityId, healer.entityId);
     world.steps(1);
-    // Only the touch after the rank began a raise.
-    expect(payloads(await collectMessages(fallen.outbox), 'raising').map((raising) => raising.state)).toEqual(['holding']);
+    expect(payloads(await collectMessages(fallen.outbox), 'raising')).toEqual([]);
   });
 });
 
@@ -654,7 +568,7 @@ describe('a quest', () => {
     expect(progressOf(world.space, alice.entityId, 'newcomer-errand')).toEqual([1, 0, 0, 0, 0]);
     walk(world, alice.entityId, AT_BOARD);
     world.space.handleBuy(BOARD, 'dagger', alice.entityId);
-    world.space.handleStudy(BOARD, 'strike', alice.entityId);
+    world.space.handleResetTalents(BOARD, alice.entityId);
     expect(inventoryOf(world, alice.entityId)).toEqual(carrying({ coins: COINS }));
     world.space.handleInteract(BOARD, alice.entityId);
     expect(progressOf(world.space, alice.entityId, 'newcomer-errand')).toEqual([1, 1, 0, 0, 0]);
@@ -768,11 +682,11 @@ describe('a quest', () => {
     expect(questsOf(world.space, carol.entityId)).toEqual(holding('into-the-crypt', [0], ['restless-graves', 'cracked-skulls']));
   });
 
-  it("pays its coins, its practice, and a piece of the dreamer's role's set on its turn-in, and with a full bag waits, granting nothing, until there is room", async () => {
+  it("pays its coins, its experience, and a piece of the dreamer's role's set on its turn-in, and with a full bag waits, granting nothing, until there is room", async () => {
     const world = graveyard();
     const caps = fullBag();
     const character = {
-      lucidity: lucidity('fighter', { strike: 3 }, { study: 'strike' }),
+      progression: progression('fighter', { strike: 3 }),
       quests: holding('into-the-crypt', [1], ['restless-graves', 'cracked-skulls']),
     };
     const alice = attachPlayer(world.space, AT_MEMOR, 'alice', { character, inventory: carrying({ coins: COINS, bag: caps }) });
@@ -783,13 +697,12 @@ describe('a quest', () => {
     world.space.handleEquip(caps[0]!.id, undefined, alice.entityId);
     world.space.handleTurnInQuest(MEMOR, 'into-the-crypt', alice.entityId);
     expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] });
-    // 60 practice at rank 3: rank 4 takes 65.
-    expect(lucidityOf(world.space, alice.entityId).ranks).toEqual([{ teachingId: 'strike', rank: 3, practice: 60 }]);
+    expect(progressionOf(world.space, alice.entityId)).toMatchObject(gained(1, 0, turnInExperience('into-the-crypt', 1)));
     const { coins, bag } = inventoryOf(world, alice.entityId);
     expect(coins).toBe(COINS + 250);
+    // The neck piece, which the dreamer lacks, requiring the quest's level, the Necromancer's.
     const gear = bag.find(({ item }) => item.baseId !== 'cap')!.item;
-    expect(gear).toMatchObject({ tier: 3, rarity: 'epic', line: 'fighter' });
-    expect(isWardrobeBase(gear.baseId)).toBe(true);
+    expect(gear).toMatchObject({ baseId: 'amulet', tier: 3, rarity: 'epic', line: 'fighter', requiredLevel: monsterKind('necromancer').level });
     expect(bag).toHaveLength(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems);
     // The frame says what the turn-in gave, so the dreamer is told of the gear.
     expect(payloads(await collectMessages(alice.outbox), 'inventory').at(-1)).toMatchObject({
@@ -798,24 +711,40 @@ describe('a quest', () => {
     });
   });
 
+  it('pays a bracelet of the set to a dreamer who owns its neck piece, and ordinary gear to one with no role', () => {
+    const world = graveyard();
+    const quests = holding('into-the-crypt', [1], ['restless-graves', 'cracked-skulls']);
+    const neck: ItemInstance = { id: '00000000-0000-7000-8000-000000000070', ...setPieceItem('amulet', 3, 'fighter', 1) };
+    const alice = attachPlayer(world.space, AT_MEMOR, 'alice', {
+      character: { progression: progression('fighter'), quests },
+      inventory: carrying({ bag: [neck] }),
+    });
+    const bob = attachPlayer(world.space, AT_MEMOR, 'bob', { character: { quests } });
+    for (const { entityId } of [alice, bob]) world.space.handleTurnInQuest(MEMOR, 'into-the-crypt', entityId);
+    const given = (entityId: string) => inventoryOf(world, entityId).bag.find(({ item }) => item.id !== neck.id)!.item;
+    expect(given(alice.entityId)).toMatchObject({ baseId: 'bracelet', tier: 3, rarity: 'epic', line: 'fighter' });
+    expect(given(bob.entityId).line).toBeUndefined();
+    expect(given(bob.entityId).rarity).not.toBe('epic');
+  });
+
   it('shares a drive-off with every standing dreamer within the share radius, but not one who never fought it and lies fallen or stands far off', () => {
     const world = graveyard();
     const hunting = { quests: holding('restless-graves', [0]) };
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', {
-      character: { ...hunting, lucidity: lucidity('fighter', { strike: 5 }) },
+      character: { ...hunting, progression: progression('fighter', { strike: 25 }) },
       inventory: wearing(CUDGEL),
     });
     const near = attachPlayer(world.space, { x: 12, z: 12 }, 'near', { character: hunting });
     const fallen = attachPlayer(world.space, { x: 8, z: 12 }, 'fallen', { character: { ...hunting, energy: energy({ healthCurrent: 0 }) } });
     const far = attachPlayer(world.space, { x: 30, z: 10 }, 'far', { character: hunting });
-    // A Skeleton's 70 health takes a fourth cudgel swing.
+    // A Skeleton's 300 health takes a fourth cudgel swing of 83.
     strike(world, GHOST, 4, alice.entityId);
     expect([alice, near, fallen, far].map((player) => progressOf(world.space, player.entityId, 'restless-graves')?.[0])).toEqual([1, 1, 0, 0]);
   });
 
   it("leaves a Skeleton Warrior's trophy for each sharer still collecting it, which a pick-up counts without the bag, however full", async () => {
     const world = graveyard('skeleton-warrior');
-    const striker = { lucidity: lucidity('fighter', { strike: 5 }) };
+    const striker = { progression: progression('fighter', { strike: 25 }) };
     const { outbox, sent } = recordingOutbox();
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', {
       outbox,
@@ -827,7 +756,7 @@ describe('a quest', () => {
       character: { ...striker, quests: holding('cracked-skulls', [3], ['restless-graves']) },
       inventory: wearing(CUDGEL),
     });
-    // Three cudgels drive its 160 health off in three swings each.
+    // Three cudgels drive its 720 health off in three swings of 83 each.
     strike(world, GHOST, 3, alice.entityId, bob.entityId, done.entityId);
     const trophies = (messages: readonly SomnioMessage[]) => payloads(messages, 'loot').filter((loot) => loot.contents.kind === 'trophy');
     expect([trophies(await collectMessages(bob.outbox)), trophies(await collectMessages(done.outbox))]).toEqual([[], []]);
@@ -854,7 +783,7 @@ describe('the bounty board', () => {
     world.wall.ms = noon(day);
     return world;
   };
-  const striker = { lucidity: lucidity('fighter', { strike: 5 }) };
+  const striker = { progression: progression('fighter', { strike: 25 }) };
   const bountiesSent = (messages: readonly SomnioMessage[]) => payloads(messages, 'quests').map(({ bounties }) => bounties);
   /** The `quests` frame among `messages` and the frame right after it. */
   const questsAndNext = (messages: readonly SomnioMessage[]): SomnioMessage[] => {
@@ -1041,7 +970,7 @@ describe('the bounty board', () => {
     const alice = attachPlayer(world.space, AT_BOARD, 'alice', { character: striker, inventory: carrying({ coins: COINS, worn: [CUDGEL] }) });
     world.space.handleAcceptQuest(BOARD, questId, alice.entityId);
     walk(world, alice.entityId, BESIDE_GHOST);
-    // A Skeleton's 70 health takes a fourth cudgel swing.
+    // A Skeleton's 300 health takes a fourth cudgel swing of 83.
     strike(world, GHOST, 4, alice.entityId);
     expect(progressOf(world.space, alice.entityId, questId)).toEqual([1]);
     awaitNextSkeleton(world);

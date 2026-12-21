@@ -1,42 +1,51 @@
 /**
- * Combat's feedback in the world: the arcs of swings and Cleave, what a landed blow does to the
- * bodies it names, the word over a body a blow missed, the light of a mend and of a raise, the
- * Mystic's shells, bolts, bindings, and mist, the marks of the abilities, a boss's telegraphed
+ * Combat's feedback in the world: the arcs of swings and Cleave, Moonstrike's crescent, what a
+ * landed blow does to the bodies it names, the floating combat text, the light of a mend, of a raise,
+ * and of a level risen, Shared Light's orbs, the moonlight a Moonblade's blows draw into the
+ * Moonstone and send on, the Mystic's shells, bolts, bindings, and mist, the paths' Shield Wall,
+ * Creeping Dark, and Cold Grasp, the marks of the abilities, a Pool of Light, a boss's telegraphed
  * areas, its buds, its moments, its slump while spent, and its fight states on the bodies that hold
- * them, and its summons arriving and crumbling. All of it is the client's own: it reads the `blow`,
- * `ability`, `effects`, `mend`, `raising`, `telegraph`, `budOutcome`, `bossMoment`, and `notice`
- * frames, the `summonedBy` of an `entity` frame, and the `crumbled` and `fedId` of a `leave`, and
- * changes nothing that is sent.
+ * them, its summons arriving and crumbling, and a Shade arriving and recalled. All of it is the
+ * client's own: it reads the `blow`, `ability`, `effects`, `mend`, `landed`, `levelUp`, `raising`,
+ * `poolOfLight`, `telegraph`, `budOutcome`, `bossMoment`, and `notice` frames, the `summonedBy` of an
+ * `entity` frame, a Shade's `entity` frame, and the `crumbled` and `fedId` of a `leave`, and changes
+ * nothing that is sent.
  *
- * The arcs, rings, sparks, trails, motes, bolts, cracks, domes, and miss words come from pools that
- * stop growing at their size and are reused oldest first. What lasts as long as the server says (a
- * Challenge mark, a channel's beam and stream, a raise's ring, a ward's shell, a binding's runes
- * and tethers, a telegraph's area) waits for a free one instead. A body's flash and outline hulls
- * are built for its model and take the materials of hulls dropped. Each kind of mesh draws with
- * clones of one material, so a kind's program compiles once, in the scene's prewarm, and none adds
- * a light. Everything hangs on the effects' own root, never in a model holder, so no portrait shows
- * it.
+ * The arcs, rings, sparks, trails, motes, bolts, cracks, domes, and lines of the floating text come
+ * from pools that stop growing at their size and are reused oldest first. What lasts as long as the
+ * server says (a Challenge mark, a channel's beam and stream, a raise's ring, a ward's shell, a
+ * binding's runes and tethers, Shield Wall's panes, Cold Grasp's flakes, a telegraph's area) waits
+ * for a free one instead, and so does an orb that carries a mend, Shared Light's or a Moonblade's,
+ * whose mend shows at once where none is free. A body's flash and outline hulls, and Creeping Dark's
+ * ink beneath its flash, are built for its model and take the materials of hulls dropped. Each kind
+ * of mesh draws with clones of one material, so a kind's program compiles once, in the scene's
+ * prewarm, and none adds a light. Everything hangs on the effects' own root, never in a model
+ * holder, so no portrait shows it.
  */
 import * as THREE from 'three';
 import {
   ABILITIES,
   COMBAT,
+  PATHS,
   SOMNIO_CONSTANTS,
   angularDistance,
   areaRecipients,
+  baseItem,
   boltFlightSeconds,
   distance,
+  effect,
   effectSeconds,
   headingFromVector,
   headingRadians,
+  isBaseItemId,
   TELEGRAPHS,
   clamp,
   leapEnd,
   pointAhead,
 } from '@somnio/core';
 import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading, Point, TelegraphArea } from '@somnio/core';
-import { TELEGRAPH_KINDS } from '@somnio/protocol';
-import type { BudOutcome, Condition, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
+import { HANDS, TELEGRAPH_KINDS } from '@somnio/protocol';
+import type { BudOutcome, Condition, LandedMessage, Outfit, PoolOfLightMessage, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import { abilityBody } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
@@ -46,9 +55,25 @@ import { FALL_LANDS, easeOutCubic as easeOut } from './animation';
 import type { OneShot } from './animation';
 import { AURA_PULSE_SECONDS } from './eliteAuras';
 import { lightMaterial, whiteTexture } from './lightMaterials';
-import { directionAt, offsetDirection } from './cameraRig';
-import { CHALLENGE_MARK, MISS_WORD, footPlate, overlayMaterial, overlayTexture, renderOutlinedText } from './overlayArt';
-import type { FootPlate, OverlayTexture } from './overlayArt';
+import { ORTHO_RIG, directionAt, offsetDirection } from './cameraRig';
+import { CHALLENGE_MARK, OVERLAY_METERS_PER_PIXEL, overlayTexture, renderOutlinedText } from './overlayArt';
+import {
+  COMBAT_TEXT,
+  COMBAT_TEXT_COLORS,
+  COMBAT_TEXT_POOL_SIZE,
+  CombatTextMesh,
+  EVADE_TEXT,
+  blowText,
+  combatTextMeshes,
+  combatTextOffset,
+  combatTextOpacity,
+  combatTextScale,
+  landedText,
+  mendText,
+  placeCombatText,
+} from './combatText';
+import type { BlowTold, CombatSaid, CombatText, MendTold } from './combatText';
+import type { OverlayTexture } from './overlayArt';
 import { BAKED_OUTFIT } from './wardrobe';
 
 /**
@@ -56,8 +81,10 @@ import { BAKED_OUTFIT } from './wardrobe';
  * bones, where the blade crosses the front, the chop comes down, the fist and the casting hand reach
  * furthest, the arms come up, the circling hands sink lowest, the long cast's hand pushes out at its
  * end, and the throwing hand lets go, coming forward fastest. A boss's move and its call land at their
- * release frames, and a summon's feed as its mandibles meet the boss's, at frame 11 of its 24. A clip
- * left out lands at once.
+ * release frames, and a summon's feed as its mandibles meet the boss's, at frame 11 of its 24. The two
+ * halves of a Twinblade's chop land as each blade meets the front, the main hand's at frame 12 of its
+ * 14 and the off hand's at frame 7 of its 16. A Shade's arrival lands as its feet do, at frame 7 of
+ * its 21, and its recall as it lifts off, at frame 4 of its 18. A clip left out lands at once.
  */
 export const STRIKE_AT: Readonly<Record<string, number>> = {
   Melee_1H_Attack_Slice_Horizontal: 0.2,
@@ -78,7 +105,21 @@ export const STRIKE_AT: Readonly<Record<string, number>> = {
   Bloom: 84 / 108,
   Fling: 42 / 66,
   Feed: 11 / 24,
+  Dualwield_Chop_Main: 12 / 14,
+  Dualwield_Chop_Off: 7 / 16,
+  Flurry: 8 / 12,
+  Shared_Light: 11 / 27,
+  Recall_Shade: 11 / 20,
+  Arrive: 7 / 21,
+  Recall: 4 / 18,
 };
+
+/**
+ * How soon after its blow a swing lands whose clip winds up for longer: the clip starts as far in as
+ * puts its contact that many seconds off. The main hand's half of a Twinblade's chop lands as soon as
+ * the off hand's, 7 frames after the blow, so it starts at frame 5 of its 14.
+ */
+const SWING_LANDS_IN: Readonly<Partial<Record<OneShot, number>>> = { mainHandChop: 7 / 24 };
 
 /** Where a model's own clip lands apart from `STRIKE_AT`'s share, by its character model: the Werewolf's paw lands at frame 4 of its 32-frame slice. */
 const MODEL_STRIKE_AT: Readonly<Record<string, Readonly<Record<string, number>>>> = {
@@ -100,15 +141,13 @@ export interface EffectBody {
   headHeight: number;
   /** How a dreamer's body stands; a blow on one held in a pose plays no flinch. */
   posture?: Posture | undefined;
+  /** What a dreamer wears and holds, which picks the swing of one holding a weapon in each hand. */
+  outfit?: Outfit | undefined;
   /** The model it is drawn as, which picks where its own clips land (`strikeDelay`). */
   characterModelId?: string;
+  /** The dreamer whose summon it is, on a summon's alone. */
+  ownerId?: string | undefined;
 }
-
-/** The word over a body a blow missed: one mesh whose material the effects fade. */
-export type MissWord = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-
-/** Which word rises over a body missed: "miss", or "evaded" over a nightmare that evaded what reached it. */
-export type MissWordKind = 'miss' | 'evaded';
 
 /** How a blow that reached its target came out: missed, taken by a ward or a brace, or landed on the body. */
 type LandingAnswer = 'miss' | 'absorb' | 'brace' | 'hit';
@@ -183,9 +222,9 @@ export interface CombatEffectsHost {
   oneShotOf?(entityId: string): OneShot | undefined;
   /** A new model of a bud, scaled as a body is, or `undefined` while it is not loaded. */
   budModel?(): BudModel | undefined;
-  /** What the `word` over a body missed or a nightmare that evaded says, in the player's language. */
-  missWordText(word: MissWordKind): string;
-  /** How many times its size in meters the overlay art is drawn, which the miss word follows. */
+  /** What a line of the floating combat text says, in the player's language. */
+  sayCombatText(said: CombatSaid): string;
+  /** How many times its size in meters the overlay art is drawn, which the floating combat text follows. */
   overlayScale(): number;
   /** The wall clock, in milliseconds. */
   now(): number;
@@ -198,15 +237,21 @@ export interface CombatEffectsHost {
 }
 
 /**
- * The pools' sizes. Past its size a pool hands out its oldest mesh again, but the marks', streams',
- * beams', raise rings', shells', runes', tethers', telegraphs', buds', and the boss looks' pools
- * (`jellyMotes`, `glows`, `sprigs`) only a free one, since what they draw lasts as long as the server
- * says.
+ * The pools' sizes. Past its size a pool hands out its oldest mesh again. The marks', streams',
+ * beams', raise rings', shells', runes', tethers', telegraphs', buds', Shield Wall's panes, Cold
+ * Grasp's flakes, the boss looks' pools (`jellyMotes`, `glows`, `sprigs`), and a Pool of Light's
+ * rings hand out only a free one, since what they draw lasts as long as the server says. A Pool of
+ * Light's edge, with none free, takes another pool's swell. The orbs, Shared Light's and a
+ * Moonblade's, hand out only a free one too, since each carries a mend to where it lands. The
+ * Moonstone's glints, flares, and the motes drawn into it are brief.
  */
 export const EFFECT_POOL_SIZES = {
   swingArcs: 4,
   cleaveArcs: 4,
+  bladeTrails: 4,
+  crescents: 4,
   rings: 40,
+  poolRings: 8,
   sparks: 12,
   trails: 4,
   marks: 8,
@@ -214,10 +259,11 @@ export const EFFECT_POOL_SIZES = {
   streams: 4,
   beams: 4,
   raiseRings: 6,
-  misses: 6,
-  evasions: 4,
+  combatText: COMBAT_TEXT_POOL_SIZE,
   shells: 6,
   bolts: 4,
+  orbs: 8,
+  moonGlows: 16,
   cracks: 4,
   runes: 4,
   tethers: 4,
@@ -227,6 +273,8 @@ export const EFFECT_POOL_SIZES = {
   jellyMotes: 4,
   glows: 2,
   sprigs: 2,
+  wallPanes: 8,
+  flakes: 4,
 } as const;
 
 /** The name of the group every effect hangs on. */
@@ -249,19 +297,32 @@ const ARC_SHAPES = {
 } as const;
 type ArcKind = keyof typeof ARC_SHAPES;
 
-/** How a landed blow shows: the hit-pause, the shake when it names the player, the sparks' size, and how long the body flashes and how far it staggers. */
+const WHITE = 0xffffff;
+/** The Moonstone's light, in which every mend and heal shows, apart from the health colors and the raise's gold. */
+export const MOONLIGHT = 0xd8e6ff;
+export const RAISE_COLOR = 0xffd27a;
+
+/**
+ * How a landed blow shows: the hit-pause, the shake when it names the player, the sparks' size, how
+ * long the body flashes and how bright, whole unless `flashStrength` says less, how far it staggers,
+ * and the color the sparks cool to and the body flashes in, white unless `color` says another.
+ */
 interface Landing {
   pauseMs: number;
   shakeMeters: number;
   sparkScale: number;
   flashSeconds: number;
+  flashStrength?: number;
   knockMeters: number;
+  color?: number;
 }
 const FLASH_SECONDS = 0.14;
 const KNOCK_METERS = 0.08;
 const SWING_LANDING: Landing = { pauseMs: 60, shakeMeters: 0.04, sparkScale: 1, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 /** Each nightmare a Cleave meets pauses for less, since the sweep meets them one after another. */
 const CLEAVE_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.06, sparkScale: 1.25, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
+/** Moonstrike's blow, a little heavier than a swing, in the Moonstone's light. */
+const MOON_LANDING: Landing = { pauseMs: 75, shakeMeters: 0.05, sparkScale: 1.2, flashSeconds: 0.18, knockMeters: 0.1, color: MOONLIGHT };
 const STRIKE_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.035, sparkScale: 0.7, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 /** A blow on a braced or warded dreamer: the brace or the ward takes it, and only the striker pauses. */
 const SHIELDED_LANDING: Landing = { pauseMs: 50, shakeMeters: 0.02, sparkScale: 0.8, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
@@ -269,7 +330,7 @@ const SHIELDED_LANDING: Landing = { pauseMs: 50, shakeMeters: 0.02, sparkScale: 
 const BOLT_LANDING: Landing = { pauseMs: 80, shakeMeters: 0.06, sparkScale: 1.3, flashSeconds: 0.22, knockMeters: 0.13 };
 /** The furthest the shake ever puts the camera off the rig along each of the screen's axes: the hardest landing's, since a shake keeps the hardest it was given. */
 export const MAX_SHAKE_METERS = Math.max(
-  ...[SWING_LANDING, CLEAVE_LANDING, STRIKE_LANDING, SHIELDED_LANDING, BOLT_LANDING].map((landing) => landing.shakeMeters),
+  ...[SWING_LANDING, CLEAVE_LANDING, MOON_LANDING, STRIKE_LANDING, SHIELDED_LANDING, BOLT_LANDING].map((landing) => landing.shakeMeters),
 );
 
 /**
@@ -277,8 +338,10 @@ export const MAX_SHAKE_METERS = Math.max(
  * drawing tab ticks far more often, however slowly, so only a hidden one goes this long.
  */
 const STALE_EFFECT_MS = 1500;
-/** How long after a Cleave its blows arrive, at most: they follow its `ability` frame in the same batch. */
-const CLEAVE_BLOW_WINDOW_MS = 100;
+/** How long after a Cleave or a Moonstrike its blows arrive, at most: they follow its `ability` frame in the same batch. */
+const STRIKE_BLOW_WINDOW_MS = 100;
+/** How long after a Call Shade its Shade's `entity` arrives, at most: it follows the `ability` frame in the same batch. */
+const SHADE_ARRIVAL_WINDOW_MS = 100;
 const KNOCK_OUT_SECONDS = 0.05;
 const KNOCK_BACK_SECONDS = 0.3;
 const KNOCK_TILT = 0.22;
@@ -302,6 +365,54 @@ const RALLY_LIFT_SECONDS = 0.5;
 const BRACE_THICKNESS = 0.028;
 /** The rank-1 seconds of an effect, for a viewer the server tells nothing of it. */
 const BRACED_SECONDS = effectSeconds('braced', 1);
+/** Shield Wall's bronze, a Fighter's color no other look uses. */
+const WALL_COLOR = 0xf0b45c;
+/** Shield Wall's wave reaches the center of a body as wide as a dreamer at the edge of its range, as Rally's does. */
+const WALL_WAVE_RADIUS = 2 * SOMNIO_CONSTANTS.playerRadius + ABILITIES['shield-wall'].range;
+const WALL_WAVE_SECONDS = 0.5;
+const SHIELD_WALLED_SECONDS = effectSeconds('shield-walled', 1);
+/**
+ * The kite-shield panes Shield Wall stands round each dreamer it covers, in meters and seconds: so
+ * many panes, so wide and tall, so far out from the feet and so high off the ground, rising over
+ * `riseSeconds` as the wave reaches the dreamer, and brightening together on a beat counted from the
+ * cast. A blow flashes them white for `hitSeconds`, the pane facing it giving `give` of its reach.
+ */
+const WALL_PANES = { count: 6, width: 0.3, height: 0.42, reach: 0.46, lift: 0.03, riseSeconds: 0.22, beatSeconds: 1, hitSeconds: 0.3, give: 0.12 } as const;
+/** How bright a blow flashes the body of a dreamer the wall covers: as much of a blow as reaches them. */
+const WALLED_FLASH = effect('shield-walled').damageTaken ?? 1;
+/**
+ * Creeping Dark: a faint ink over the body, a band with a violet crest that sweeps up it from the feet
+ * on each tick, and a thin deep-violet outline, fading in and out over `inSeconds` and `outSeconds`.
+ */
+const DARK = {
+  ink: 0x14081f,
+  crest: 0x8a5cf0,
+  edge: 0x5a2fa8,
+  base: 0.3,
+  peak: 0.95,
+  tickSeconds: 1,
+  sweepSeconds: 0.5,
+  outlineMeters: 0.014,
+  outlineOpacity: 0.55,
+  inSeconds: 0.25,
+  outSeconds: 0.4,
+} as const;
+const CREEPING_DARK_SECONDS = effectSeconds('creeping-dark', 1);
+/**
+ * Cold Grasp: a frost sheen over the body, brighter for its first `firstSeconds`, an icy outline,
+ * and flakes falling off it, fading in and out over `inSeconds` and `outSeconds`.
+ */
+const FROST = {
+  tint: 0xc8ecff,
+  edge: 0xeefaff,
+  sheen: 0.42,
+  firstSheen: 0.67,
+  firstSeconds: 0.3,
+  outlineMeters: 0.02,
+  outlineOpacity: 0.85,
+  inSeconds: 0.15,
+  outSeconds: 0.3,
+} as const;
 const CHALLENGED_SECONDS = effectSeconds('challenged', 1);
 const LUNGE_TRAIL_SAMPLES = 40;
 const LUNGE_TRAIL_SECONDS = 0.4;
@@ -329,16 +440,18 @@ export const LUNGE_SETTLE_SECONDS = 1;
  * takes another, and the least wind-up follows (`tickLunges`).
  */
 export const LUNGE_DEADLINE_SECONDS = (2 * ABILITIES.lunge.range) / ABILITIES.lunge.does.metersPerSecond + LUNGE_SETTLE_SECONDS + LUNGE_MIN_LANDS_IN_SECONDS;
-const WHITE = 0xffffff;
-/** The Moonstone's light, in which every mend and heal shows, apart from the health colors and the raise's gold. */
-export const MOONLIGHT = 0xd8e6ff;
-export const RAISE_COLOR = 0xffd27a;
+
+/** How long a Pool of Light takes to fade in, and to fade out at its end, in seconds. */
+const POOL_FADE_SECONDS = 0.4;
 /** Calm's cool blue, apart from the moonlight of a heal. */
 const CALM_COLOR = 0x9fd8ff;
-/** How far the word over a body a blow missed rises from its head, how long it stays up, and how long of that it fades out over. */
-const MISS_RISE = 0.4;
-const MISS_SECONDS = 0.8;
-const MISS_FADE_SECONDS = 0.35;
+/**
+ * The floating combat text's draw order, after every effect drawn on or round a body (its hulls,
+ * Shield Wall's panes, the sparks) and the plaques, a critical line after every other, and among
+ * each the newer after the older (`COMBAT_TEXT_ORDER_STEP` apart, a cycle of the pool's size).
+ */
+const COMBAT_TEXT_ORDER = { line: 9, crit: 10 } as const;
+const COMBAT_TEXT_ORDER_STEP = 1 / (2 * COMBAT_TEXT_POOL_SIZE);
 /** A raise's ring lies round a fallen body at this many body radii, clear of it lying down. */
 export const RAISE_RING_RADII = 2;
 /** The width of the rings drawn flat on the ground: the selection ring, the lock's reticle, the press marker, and a raise's ring. */
@@ -364,8 +477,90 @@ const RENEWING_SECONDS = effectSeconds('renewing', 1);
 const RADIANCE_WAVE_RADIUS = 2 * SOMNIO_CONSTANTS.playerRadius + ABILITIES.radiance.range;
 const RADIANCE_WAVE_SECONDS = 0.5;
 const RADIANCE_LIFT_METERS = 0.1;
+/**
+ * Shared Light's orbs of the Moonstone's light, in meters and seconds: the first flies from the
+ * Healer's hand at `metersPerSecond`, `size` across its glow's half, arching `arch` of each meter
+ * flown over its line, between `archMin` and `archMax`, in no less than `minFlightSeconds`, its
+ * trail as long as it flew over `trailSeconds` and `trailWidth` wide at the orb. Landing, it swells
+ * as it fades over `landSeconds` and shows `strength` times a mend's light. Each that runs on from
+ * the recipient leaves them `runOnLift` over their chest, flies at `runOnMetersPerSecond`,
+ * `runOnSize` as large, and shows `runOnStrength` times a mend's light.
+ */
+const SHARED_LIGHT = {
+  metersPerSecond: 9,
+  size: 0.2,
+  arch: 0.1,
+  archMin: 0.18,
+  archMax: 0.5,
+  minFlightSeconds: 0.18,
+  trailSeconds: 0.2,
+  trailWidth: 0.16,
+  landSeconds: 0.12,
+  strength: 1.2,
+  runOnLift: 0.1,
+  runOnMetersPerSecond: 8,
+  runOnSize: 0.8,
+  runOnStrength: 0.8,
+} as const;
+/** How far from a Shared Light's recipient the others it mends stand at most, center to center, with Full Moon or without. */
+const SHARED_LIGHT_METERS = Math.max(ABILITIES['shared-light'].does.meters, PATHS.fullMoonMeters);
+/** How long after a Shared Light's `ability` frame the `mend` frames of the others it mends arrive, at most: they follow it in the same batch. */
+const SHARED_LIGHT_MEND_WINDOW_MS = 100;
+/**
+ * Moonstrike's crescent of moonlight: a filled band across the swing arc from `inner` to `outer`,
+ * lifted `height`, `thick` deep in its middle and tapering to points at its ends, its body `fill`
+ * opaque under a white outer rim, sweeping across in `sweep`, holding `hold`, and fading over `fade`.
+ */
+const CRESCENT = { inner: 0.8, outer: 1.4, height: 0.36, sweep: 0.13, hold: 0.1, fade: 0.36, fill: 0.5, thick: 0.42 } as const;
+/**
+ * The moonlight a Moonblade's blow draws out of the nightmare it lands on and sends on to whom it
+ * mends, in meters and seconds. Through Moonstrike's wind-up the Moonstone glints, growing to
+ * `glint`. As the blow lands, motes `moteSize` across lift off the nightmare's chest one after
+ * another over `moteStagger` and bow up by `moteRise` and aside on their way into the Moonstone,
+ * which flares `flare` across for `flareSeconds` as the last arrives. Then an orb `orb` across, its
+ * trail `trailWidth` wide, leaves it for each dreamer the blow mended, flying as Shared Light's
+ * does, and lands as `strength` times a mend's light. `strike` is Moonstrike's, and `edge` Moonlit
+ * Edge's on a swing, the same look smaller.
+ */
+const MOONLIT = {
+  glint: 0.12,
+  moteStagger: 0.12,
+  moteSeconds: 0.42,
+  moteRise: 0.45,
+  flareSeconds: 0.45,
+  strike: { motes: 8, moteSize: 0.065, flare: 0.24, orb: 0.18, trailWidth: 0.16, strength: 1.1 },
+  edge: { motes: 3, moteSize: 0.052, flare: 0.13, orb: 0.1, trailWidth: 0.08, strength: 0.55 },
+} as const;
+type MoonlitKind = 'strike' | 'edge';
+/**
+ * The motes a Moonblade's blow draws into the Moonstone, the first of them as many as a look draws:
+ * each lifts off `offset` from the nightmare's chest, bows `side` meters aside of its way at its
+ * middle, and takes `seconds` to arrive, spread by a fixed random sequence so every client draws them alike.
+ */
+const MOONLIT_MOTES = (() => {
+  let state = 5;
+  const random = (): number => (state = (state * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: MOONLIT.strike.motes }, (_, index) => {
+    const offset = new THREE.Vector3((random() - 0.5) * 0.5, (random() - 0.3) * 0.5, (random() - 0.5) * 0.5);
+    const side = (index % 2 === 0 ? 1 : -1) * (0.25 + random() * 0.35);
+    return { offset, side, seconds: MOONLIT.moteSeconds * (0.8 + random() * 0.4) };
+  });
+})();
+/** How long after a Moonblade's blow the `mend` frames of whom it mends arrive, at most: they follow it in the same batch. */
+const MOONLIT_MEND_WINDOW_MS = 100;
+/**
+ * How far from the Moonblade, as drawn, a dreamer whose `mend` comes with their blow may stand to be
+ * taken for whom it mended: the rules' 12 m less a meter, so a mend of someone just past that reach,
+ * drawn a little nearer than they stand, is never taken for the blow's.
+ */
+const MOONLIT_JOIN_METERS = Math.min(ABILITIES.moonstrike.does.meters, PATHS.moonlitEdge.meters) - 1;
 const CALMED_SECONDS = effectSeconds('calmed', 1);
 const CALM_THICKNESS = 0.02;
+/**
+ * A level risen: two rings of pale gold that run out along the ground, the second a moment after the
+ * first, and a column of light rising through the body, gone after the column's seconds.
+ */
+export const LEVEL_UP = { color: 0xffe9a8, ringRadius: 1.4, ringSeconds: 1.2, secondRingDelay: 0.18, columnRise: 2, columnSeconds: 1.8 } as const;
 /** The Mystic's dream violet, in which every ward, curse, and binding shows. */
 export const DREAM_COLOR = 0xc4a8ff;
 /** The harsher violet a Dream-Bolt's edges, crack, and shards burn in, round a white-hot core. */
@@ -389,6 +584,8 @@ const SHELL_CRACK_SHARE = 0.14;
 const SHELL_SPENT_SECONDS = 0.3;
 /** How high on its caster a bolt leaves, as a share of their standing height, and how far in front. */
 const BOLT_HAND = 0.62;
+/** The bone the Healer's off hand holds the Moonstone at, as `GLTFLoader` names `handslot.l`. */
+const MOONSTONE_BONE = 'handslotl';
 const BOLT_REACH_OUT = 0.35;
 const BOLT_TRAIL_METERS = 1.6;
 /** How high over the straight line a bolt arcs at its middle. */
@@ -541,21 +738,27 @@ interface Running {
 /** What a landed blow left on a body: the hit-pause, the flash, the knock, and a rally's lift. */
 interface Jolt {
   frozenUntil: number;
-  flash: { start: number; seconds: number } | undefined;
+  flash: { start: number; seconds: number; strength: number; color: number } | undefined;
   knock: { elapsed: number; heading: Heading; meters: number } | undefined;
   lift: { start: number; meters: number } | undefined;
 }
 
-/** The flash and the outline drawn over a body's meshes, built for the model it carries and the outfit it is dressed in. */
+/**
+ * The flash and the outline drawn over a body's meshes, built for the model it carries and the outfit
+ * it is dressed in, and Creeping Dark's ink beneath the flash, built the first time the body is under it.
+ */
 interface Hulls {
   model: THREE.Object3D;
   /** The mesh the body is dressed as, which they are built over alone; `undefined` for a body not dressed. */
   bake: THREE.Object3D | undefined;
+  /** The body's own meshes they are drawn over. */
+  sources: THREE.Mesh[];
   flash: THREE.Mesh[];
   flashMaterial: THREE.MeshBasicMaterial;
   outline: THREE.Mesh[];
   outlineMaterial: THREE.MeshBasicMaterial;
   thickness: { value: number };
+  ink: (Ink & { meshes: THREE.Mesh[] }) | undefined;
   /** Model units per meter, so the outline is as thick on every model. */
   unitsPerMeter: number;
   /**
@@ -564,6 +767,16 @@ interface Hulls {
    * measure one on the hull's first render.
    */
   sortPoint: THREE.Sphere;
+}
+
+/**
+ * Creeping Dark's ink over a body: its material, and what its program reads: the height of the feet
+ * and of the body in meters, where the band's crest stands as a share of the body's height, and how
+ * dark the ink is everywhere and at the band.
+ */
+interface Ink {
+  material: THREE.MeshBasicMaterial;
+  uniforms: Record<'uFeet' | 'uHead' | 'uBand' | 'uBase' | 'uPeak', { value: number }>;
 }
 
 /**
@@ -639,6 +852,39 @@ interface Lunge {
   nextDust: number;
 }
 
+/**
+ * A Shared Light cast, from its `ability` frame at `atMs` on the wall clock: the others it mends,
+ * in the order their `mend` frames arrived, whom an orb runs on to from `recipientId` once the
+ * first lands, which sets `landed`.
+ */
+interface SharedLight {
+  atMs: number;
+  recipientId: string;
+  others: string[];
+  landed: boolean;
+}
+
+/** A Moonstrike from its `ability` frame at `atMs`: its blows land as its crescent passes, at `landsAt` on the effects' clock, the first that hits drawing its moonlight (`lit`). */
+interface PendingMoonstrike {
+  atMs: number;
+  landsAt: number;
+  struck: Set<string>;
+  lit: boolean;
+}
+
+/**
+ * The moonlight of a Moonblade's blow that landed, from its blow at `atMs`: the dreamers it mends, in
+ * the order their `mend` frames arrived, at most `capacity`, to whom an orb flies once its motes are
+ * drawn into the Moonstone, which sets `sent`.
+ */
+interface MoonlitBlow {
+  kind: MoonlitKind;
+  atMs: number;
+  capacity: number;
+  mended: string[];
+  sent: boolean;
+}
+
 interface PendingCleave {
   atMs: number;
   heading: Heading;
@@ -686,6 +932,21 @@ interface Binding extends Timed {
   tethers: THREE.Mesh | undefined;
 }
 
+/** Shield Wall on a dreamer it covers: its panes, the beat they brighten on, and the last blow they took. */
+interface Wall extends Timed {
+  panes: THREE.Mesh | undefined;
+  /** When the beat every dreamer the same cast covers brightens on was first counted, on the effects' clock. */
+  beatFrom: number;
+  /** When a blow last landed on the dreamer, and the way from them to whoever struck it, in radians as a heading turns. */
+  hitAt: number;
+  hitFrom: number;
+}
+
+/** Creeping Dark on a nightmare: it ticks each second from its landing, and the band sweeps up it from each tick. */
+interface Dark extends Pulsing {
+  tickAt: number;
+}
+
 /* How each kind of timed look starts from its time alone, one for a cast and an `effects` frame alike. */
 const startBrace = (timed: Timed): Brace => ({ ...timed, pulseAt: Number.NEGATIVE_INFINITY });
 const startMark = (timed: Timed): ChallengeMark => ({ ...timed, sprite: undefined, nextPulse: undefined });
@@ -705,6 +966,8 @@ const startWard = (timed: Timed): Ward => ({
 });
 const startBinding = (timed: Timed): Binding => ({ ...timed, runes: undefined, tethers: undefined });
 const startBodyLook = (timed: Timed): BodyLook => ({ ...timed, extra: undefined });
+const startWall = (timed: Timed): Wall => ({ ...timed, panes: undefined, beatFrom: timed.startsAt, hitAt: Number.NEGATIVE_INFINITY, hitFrom: 0 });
+const startDark = (timed: Timed): Dark => ({ ...timed, nextPulse: undefined, tickAt: Number.NEGATIVE_INFINITY });
 
 /** Whether an effect the server holds was just laid, its seconds about its kind's whole, rather than told of under way to a viewer coming into view. */
 function freshlyLaid(effectId: EffectId, held: { seconds?: number } | undefined): boolean {
@@ -721,6 +984,12 @@ interface ChannelLook {
   until: number;
   endedAt: number | undefined;
   cast: VoiceHandle | undefined;
+}
+
+/** A Pool of Light lying: its edge's ring, which it lies as long as, and its swell's while it has one. */
+interface PoolLook {
+  edge: THREE.Mesh;
+  swell: THREE.Mesh | undefined;
 }
 
 /**
@@ -838,7 +1107,7 @@ export class CombatEffects {
   readonly root = new THREE.Group();
 
   private readonly host: CombatEffectsHost;
-  /** The screen-aligned facing every overlay quad takes, which the miss words face the camera by. */
+  /** The screen-aligned facing every overlay quad takes, which the floating text faces the camera by. */
   private readonly orientation: THREE.Quaternion;
   private reducedMotion: boolean;
   /**
@@ -856,7 +1125,12 @@ export class CombatEffects {
   private readonly running = new Map<THREE.Object3D, Running>();
   private readonly pools: EffectPool<THREE.Object3D>[] = [];
   private readonly arcs: Record<ArcKind, EffectPool<THREE.Mesh>>;
+  /** A Twinblade's swing trails, each laid along the blade it follows as it is taken. */
+  private readonly bladeTrails: EffectPool<THREE.Mesh>;
+  private readonly crescents: EffectPool<THREE.Mesh>;
   private readonly rings: EffectPool<THREE.Mesh>;
+  /** A Pool of Light's rings, apart from `rings`, whose oldest a passing ring takes again: these last as long as their pool, and an edge outranks a swell. */
+  private readonly poolRings: EffectPool<THREE.Mesh>;
   private readonly sparks: EffectPool<THREE.Mesh>;
   private readonly trails: EffectPool<THREE.Mesh>;
   private readonly marks: EffectPool<THREE.Sprite>;
@@ -864,10 +1138,20 @@ export class CombatEffects {
   private readonly streams: EffectPool<THREE.Mesh>;
   private readonly beams: EffectPool<THREE.Mesh>;
   private readonly raiseRingMeshes: EffectPool<THREE.Mesh>;
-  private readonly misses: EffectPool<MissWord>;
-  private readonly evasions: EffectPool<MissWord>;
+  private readonly combatTexts: EffectPool<CombatTextMesh>;
+  /** How many lines of the floating text have risen, which orders the newer over the older. */
+  private combatTextsShown = 0;
+  /** What the latest `mend` of each dreamer said, shown as its light lands on them, an orb's included. */
+  private readonly mendTexts = new Map<string, CombatText>();
+  /** The screen's right and up in the world, along which a line of the floating text moves. */
+  private readonly screenRight: THREE.Vector3;
+  private readonly screenUp: THREE.Vector3;
+  private readonly textOffset = new THREE.Vector2();
   private readonly shells: EffectPool<THREE.Mesh>;
   private readonly bolts: EffectPool<THREE.Mesh>;
+  private readonly orbs: EffectPool<THREE.Mesh>;
+  /** The Moonstone's glints and flares and the motes drawn into it: orbs too, which carry no mend. */
+  private readonly moonGlows: EffectPool<THREE.Mesh>;
   private readonly cracks: EffectPool<THREE.Mesh>;
   private readonly runes: EffectPool<THREE.Mesh>;
   private readonly tethers: EffectPool<THREE.Mesh>;
@@ -877,6 +1161,8 @@ export class CombatEffects {
   private readonly jellyMotes: EffectPool<THREE.Group>;
   private readonly glows: EffectPool<THREE.Mesh>;
   private readonly sprigSets: EffectPool<THREE.Group>;
+  private readonly wallPanes: EffectPool<THREE.Mesh>;
+  private readonly flakes: EffectPool<THREE.Mesh>;
   /** The items of the pools above that a look wears, which no other look takes until it lets them go. */
   private readonly worn = new Set<THREE.Object3D>();
   /** The model each bud holder carries, put in the first time it is worn. */
@@ -888,23 +1174,36 @@ export class CombatEffects {
    * which the next flash or brace would compile again.
    */
   private readonly spareHullMaterials: Pick<Hulls, 'flashMaterial' | 'outlineMaterial' | 'thickness'>[] = [];
+  private readonly spareInks: Ink[] = [];
   private readonly braces = new Map<string, Brace>();
+  private readonly walls = new Map<string, Wall>();
   private readonly challenged = new Map<string, ChallengeMark>();
   private readonly lunges = new Map<string, Lunge>();
   private readonly chopWaits = new Set<ChopWait>();
   private readonly cleaves = new Map<string, PendingCleave>();
+  private readonly moonstrikes = new Map<string, PendingMoonstrike>();
+  /** Each Moonblade's last blow that landed, by their id, until the `mend` frames of whom it mends have arrived, at the next tick at most. */
+  private readonly moonlitBlows = new Map<string, MoonlitBlow>();
+  /** When each dreamer last called their Shade, on the wall clock, by their id, until its `entity` arrives. */
+  private readonly shadeCalls = new Map<string, number>();
+  /** Each Healer's last Shared Light, by their id, until the `mend` frames of the others it mends have arrived. */
+  private readonly sharedLights = new Map<string, SharedLight>();
   private readonly renewals = new Map<string, Renewal>();
   private readonly calms = new Map<string, Timed>();
   private readonly channels = new Map<string, ChannelLook>();
   private readonly raises = new Map<string, RaiseRing>();
   private readonly wards = new Map<string, Ward>();
   private readonly weakens = new Map<string, Pulsing>();
+  private readonly darks = new Map<string, Dark>();
   private readonly binds = new Map<string, Binding>();
+  private readonly colds = new Map<string, BodyLook>();
   private readonly veils = new Map<string, Pulsing>();
   /** The areas telegraphed and not yet struck, by the telegraph's id. */
   private readonly telegraphs = new Map<string, TelegraphLook>();
   /** The buds flung and not yet gone, by their telegraph's id. */
   private readonly buds = new Map<string, BudLook>();
+  /** The Pools of Light lying, by id, each while its edge's ring runs, with the rings it is drawn in. */
+  private readonly poolsOfLight = new Map<string, PoolLook>();
   private readonly slumps = new Map<string, Slump>();
   /** When each boss's whole flight of buds last opened, on the effects' clock, whose sound stands for its slump's. */
   private readonly fullBlooms = new Map<string, number>();
@@ -918,6 +1217,8 @@ export class CombatEffects {
   private readonly effectLooks: Record<EffectId, (entityId: string, held: { seconds?: number } | undefined, stalledFor: number) => void> = {
     braced: (entityId, held, stalledFor) => this.timeLook(this.braces, entityId, held, stalledFor, startBrace),
     challenged: (entityId, held, stalledFor) => this.timeLook(this.challenged, entityId, held, stalledFor, startMark),
+    // Rally's cheer is its look, played from its `ability` frame.
+    rallied: () => {},
     renewing: (entityId, held, stalledFor) => this.timeLook(this.renewals, entityId, held, stalledFor, startRenewal),
     calmed: (entityId, held, stalledFor) => this.timeLook(this.calms, entityId, held, stalledFor, startCalm),
     warded: (entityId, held, stalledFor) => this.holdWard(entityId, held, stalledFor),
@@ -936,6 +1237,14 @@ export class CombatEffects {
     'gorged-4': (entityId, held) => this.holdGorged(entityId, 4, held),
     overgrown: (entityId, held, stalledFor) => this.timeLook(this.overgrowns, entityId, held, stalledFor, startBodyLook),
     'royal-jelly': (entityId, held, stalledFor) => this.holdJelly(entityId, held, stalledFor),
+    'shield-walled': (entityId, held, stalledFor) => this.timeLook(this.walls, entityId, held, stalledFor, startWall),
+    'creeping-dark': (entityId, held, stalledFor) => this.timeLook(this.darks, entityId, held, stalledFor, startDark),
+    'cold-grasp': (entityId, held, stalledFor) => this.holdColdGrasp(entityId, held, stalledFor),
+    // Flurry shows in the swings it quickens, and the effect row shows the rest.
+    flurrying: () => {},
+    'borrowed-time': () => {},
+    stumbling: () => {},
+    overflow: () => {},
   };
   private shakeAmplitude = 0;
   /** A raise's ring and the Healers' cast, dropped as the raise ends (`raising`) and with every other look. */
@@ -946,24 +1255,32 @@ export class CombatEffects {
   /** Every look held on a body by its id, each with what it draws with: `busyWith` reads them, and `forget` and `clear` drop them. */
   private readonly bodyLooks: readonly HeldLooks[] = [
     heldLooks(this.braces),
+    heldLooks(this.walls, ({ panes }) => {
+      if (panes !== undefined) this.release(panes);
+    }),
     heldLooks(this.challenged, (mark) => {
       if (mark.sprite !== undefined) this.stop(mark.sprite);
     }),
     heldLooks(this.lunges, (lunge) => this.stop(lunge.trail)),
     heldLooks(this.cleaves),
+    heldLooks(this.moonstrikes),
+    heldLooks(this.moonlitBlows),
+    heldLooks(this.shadeCalls),
+    heldLooks(this.sharedLights),
     heldLooks(this.renewals, (renewal) => renewal.booked?.voice?.stop()),
     heldLooks(this.calms),
     heldLooks(this.channels, (channel) => channel.cast?.stop()),
     this.raiseLooks,
     heldLooks(this.wards, (ward) => this.stopShells(ward)),
     heldLooks(this.weakens),
+    heldLooks(this.darks),
     heldLooks(this.binds, (binding) => {
       for (const mesh of [binding.runes, binding.tethers]) if (mesh !== undefined) this.stop(mesh);
     }),
     heldLooks(this.veils),
     heldLooks(this.slumps),
     heldLooks(this.hungers),
-    ...[this.jellies, this.gorged, this.overgrowns].map((looks) =>
+    ...[this.jellies, this.gorged, this.overgrowns, this.colds].map((looks) =>
       heldLooks<BodyLook>(looks, ({ extra }) => {
         if (extra !== undefined) this.release(extra);
       }),
@@ -980,7 +1297,10 @@ export class CombatEffects {
       swing: this.pool(() => arcMesh('swing'), EFFECT_POOL_SIZES.swingArcs),
       cleave: this.pool(() => arcMesh('cleave'), EFFECT_POOL_SIZES.cleaveArcs),
     };
+    this.bladeTrails = this.pool(() => bandMesh(bladeTrailGeometry()), EFFECT_POOL_SIZES.bladeTrails);
+    this.crescents = this.pool(crescentMesh, EFFECT_POOL_SIZES.crescents);
     this.rings = this.pool(ringMesh, EFFECT_POOL_SIZES.rings);
+    this.poolRings = this.pool(ringMesh, EFFECT_POOL_SIZES.poolRings);
     this.sparks = this.pool(sparkMesh, EFFECT_POOL_SIZES.sparks);
     this.trails = this.pool(trailMesh, EFFECT_POOL_SIZES.trails);
     this.marks = this.pool(markSprite, EFFECT_POOL_SIZES.marks);
@@ -988,10 +1308,13 @@ export class CombatEffects {
     this.streams = this.pool(moteMesh, EFFECT_POOL_SIZES.streams);
     this.beams = this.pool(beamMesh, EFFECT_POOL_SIZES.beams);
     this.raiseRingMeshes = this.pool(raiseRingMesh, EFFECT_POOL_SIZES.raiseRings);
-    this.misses = this.pool(this.missWords('miss'), EFFECT_POOL_SIZES.misses);
-    this.evasions = this.pool(this.missWords('evaded'), EFFECT_POOL_SIZES.evasions);
+    this.combatTexts = this.pool(combatTextMeshes(orientation), EFFECT_POOL_SIZES.combatText);
+    this.screenRight = new THREE.Vector3(1, 0, 0).applyQuaternion(orientation);
+    this.screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
     this.shells = this.pool(shellMesh, EFFECT_POOL_SIZES.shells);
     this.bolts = this.pool(boltMesh, EFFECT_POOL_SIZES.bolts);
+    this.orbs = this.pool(orbMesh, EFFECT_POOL_SIZES.orbs);
+    this.moonGlows = this.pool(orbMesh, EFFECT_POOL_SIZES.moonGlows);
     this.cracks = this.pool(crackMesh, EFFECT_POOL_SIZES.cracks);
     this.runes = this.pool(ringMesh, EFFECT_POOL_SIZES.runes);
     this.tethers = this.pool(tetherMesh, EFFECT_POOL_SIZES.tethers);
@@ -1001,6 +1324,8 @@ export class CombatEffects {
     this.jellyMotes = this.pool(() => moteGroup(this.orientation), EFFECT_POOL_SIZES.jellyMotes);
     this.glows = this.pool(() => glowMesh(this.orientation, GORGED.glow), EFFECT_POOL_SIZES.glows);
     this.sprigSets = this.pool(sprigSet, EFFECT_POOL_SIZES.sprigs);
+    this.wallPanes = this.pool(wallPanesMesh, EFFECT_POOL_SIZES.wallPanes);
+    this.flakes = this.pool(moteMesh, EFFECT_POOL_SIZES.flakes);
   }
 
   /**
@@ -1034,67 +1359,83 @@ export class CombatEffects {
   }
 
   /**
-   * Makes the words of one pool, facing the camera with their foot at their origin. Every word shares
-   * one texture and plane, drawn for the first, and fades by its own clone of one material.
-   */
-  private missWords(kind: MissWordKind): () => MissWord {
-    let art: FootPlate | undefined;
-    let material: THREE.MeshBasicMaterial | undefined;
-    return () => {
-      art ??= footPlate(renderOutlinedText(this.host.missWordText(kind), MISS_WORD));
-      material ??= overlayMaterial(art.texture);
-      const word = new THREE.Mesh(art.geometry, material.clone());
-      word.quaternion.copy(this.orientation);
-      return word;
-    };
-  }
-
-  /**
    * Compiles the program of every kind the effects draw, in `scene`'s light, so none compiles on its
-   * first use mid-fight: a first item of each pool, and a flash and an outline over a rigid and a
-   * skinned mesh, whose materials the first body's hulls then take. Those meshes carry positions and
-   * normals, as a body's do, since the program reads both.
+   * first use mid-fight: a first item of each pool, and a flash, an outline, and an ink over a rigid
+   * and a skinned mesh, whose materials the first bodies' hulls then take. Those meshes carry
+   * positions and normals, as a body's do, since the program reads both.
    */
   async compile(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'>, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
     for (const pool of this.pools) pool.take();
     const materials = { flashMaterial: flashMaterialFor(), ...outlineFor() };
+    const ink = inkFor();
     const geometry = new THREE.PlaneGeometry();
     const hulls = [new THREE.Mesh(geometry), skinnedMesh(geometry)].flatMap((source) => [
       this.hull(source, materials.flashMaterial, 6),
       this.hull(source, materials.outlineMaterial, 3),
+      this.hull(source, ink.material, 5),
     ]);
     await renderer.compileAsync(this.root, camera, scene);
     for (const hull of hulls) hull.removeFromParent();
     this.spareHullMaterials.push(materials);
+    this.spareInks.push(ink);
   }
 
   /**
-   * One swing or strike. A Cleave's blows land as its sweep passes each body. Any other blow plays
+   * One swing or strike. A Cleave's blows land as its sweep passes each body, and a Moonstrike's as
+   * its crescent does, the first that hits drawing its moonlight (`moonlight`). Any other blow plays
    * the attacker's swing and lands when the clip's blade or fist does, and a dreamer's also draws its
-   * arc. With no clip to time it by, it lands at once. One that misses shows `word` over the target.
+   * arc. With no clip to time it by, it lands at once. As it lands, what the player's own copy says
+   * landed (`told`), or how it missed, floats over the target (`blowText`), "Evade" where `evaded`.
    * A hit flinches only a body standing both as the blow comes and as it lands. One held in a pose as
    * it comes plays none, since the way up out of it, which has begun by the time the blow lands,
    * answers it. One that took a pose since plays none either, since the flinch would cut the pose the
-   * server holds.
+   * server holds. A body holding a weapon in each hand, as a Twinblade does, swings by KayKit's
+   * dual-wield chop. Its main hand's half and its off hand's (`hand` `offHand`) each land as its blade
+   * does, the main hand's started part-way so it lands as soon after its blow as the off hand's
+   * (`SWING_LANDS_IN`). Each draws its trail along where its blade passes in place of the arc. A hit
+   * whose Moonlit Edge mends up to `edgeMends` dreamers draws the moonlight smaller as it lands.
    */
-  blow(attackerId: string, targetId: string, hit: boolean, word: MissWordKind): void {
+  blow(attackerId: string, targetId: string, hit: boolean, evaded: boolean, hand?: 'offHand', edgeMends = 0, told?: BlowTold): void {
     if (this.stalled(this.host.now())) return;
     const cleaveDelay = this.cleaveDelay(attackerId, targetId);
     const hits = hit ? targetId : undefined;
     const flinches = this.host.body(targetId)?.posture?.pose === undefined;
     if (cleaveDelay !== undefined) {
-      this.after(cleaveDelay, () => this.land(attackerId, targetId, hit, word, CLEAVE_LANDING, flinches), hits);
+      const text = blowText(attackerId, targetId, hit, evaded, told, this.host.playerId(), true);
+      this.after(cleaveDelay, () => this.land(attackerId, targetId, hit, text, CLEAVE_LANDING, flinches), hits);
       return;
     }
-    const strikeIn = strikeDelay(this.host.playOneShot(attackerId, 'swing'), this.host.body(attackerId)?.characterModelId);
-    this.emit({ kind: 'swing', entityId: attackerId, landsIn: strikeIn });
+    const moonstrike = this.moonstrikeOf(attackerId, targetId);
+    if (moonstrike !== undefined) {
+      const landsIn = Math.max(0, moonstrike.landsAt - this.clock);
+      const text = blowText(attackerId, targetId, hit, evaded, told, this.host.playerId(), true);
+      this.after(landsIn, () => this.land(attackerId, targetId, hit, text, MOON_LANDING, flinches), hits);
+      if (hit && !moonstrike.lit) {
+        moonstrike.lit = true;
+        this.moonlight(attackerId, targetId, 'strike', 1, landsIn);
+      }
+      return;
+    }
     const attacker = this.host.body(attackerId);
+    const swing = hand === 'offHand' ? 'offHandChop' : holdsTwoWeapons(attacker) ? 'mainHandChop' : 'swing';
+    const clip = this.host.playOneShot(attackerId, swing, SWING_LANDS_IN[swing]);
+    const strike = strikeDelay(clip, attacker?.characterModelId);
+    const strikeIn = Math.min(strike, SWING_LANDS_IN[swing] ?? strike);
+    this.emit({ kind: 'swing', entityId: attackerId, landsIn: strikeIn });
     const target = this.host.body(targetId);
-    if (attacker !== undefined && target !== undefined && attacker.kind !== 'monster') {
+    // A summon strikes as the nightmare whose body stands in for its own.
+    const strikes = attacker !== undefined && (attacker.kind === 'monster' || attacker.kind === 'summon');
+    const trail = clip === undefined ? undefined : BLADE_TRAILS[clip.name];
+    if (attacker !== undefined && trail !== undefined && !strikes) {
+      // A clip started part-way brings its blade, and so its trail, that much sooner.
+      this.after(Math.max(0, trail.startsAt - (strike - strikeIn)), () => this.showBladeTrail(trail, attackerId));
+    } else if (attacker !== undefined && target !== undefined && !strikes) {
       const heading = headingBetween(attacker, target);
       this.after(strikeIn - Math.min(strikeIn, ARC_SHAPES.swing.sweep * 0.7), () => this.showArc('swing', attackerId, heading));
     }
-    this.after(strikeIn, () => this.land(attackerId, targetId, hit, word, attacker?.kind === 'monster' ? STRIKE_LANDING : SWING_LANDING, flinches), hits);
+    const text = blowText(attackerId, targetId, hit, evaded, told, this.host.playerId(), false);
+    this.after(strikeIn, () => this.land(attackerId, targetId, hit, text, strikes ? STRIKE_LANDING : SWING_LANDING, flinches), hits);
+    if (hit && edgeMends > 0) this.moonlight(attackerId, targetId, 'edge', edgeMends, strikeIn);
   }
 
   /**
@@ -1166,7 +1507,8 @@ export class CombatEffects {
       return;
     }
     const strikeIn = strikeDelay(this.host.playOneShot(casterId, abilityId), this.host.body(casterId)?.characterModelId);
-    this.emit({ kind: 'ability', entityId: casterId, abilityId, landsIn: strikeIn });
+    // A Call Shade sounds at the Shade as it arrives (`arrive`).
+    if (abilityId !== 'call-shade') this.emit({ kind: 'ability', entityId: casterId, abilityId, landsIn: strikeIn });
     switch (abilityId) {
       case 'cleave':
         this.cleave(casterId, strikeIn);
@@ -1209,16 +1551,138 @@ export class CombatEffects {
       case 'deep-mend':
         // A channel always comes with its phase.
         return;
+      case 'shield-wall':
+        this.shieldWall(casterId, strikeIn);
+        return;
+      case 'shared-light':
+        this.sharedLight(casterId, targetId ?? casterId, strikeIn);
+        return;
+      case 'creeping-dark':
+        if (evaded) this.evadedCurse(casterId, targetId, strikeIn, DARK.crest);
+        else this.creepingDark(casterId, targetId, strikeIn);
+        return;
+      case 'call-shade':
+        this.shadeCalls.set(casterId, this.host.now());
+        return;
+      case 'recall-shade':
+        this.recallShade(casterId);
+        return;
+      case 'moonstrike':
+        this.moonstrike(casterId, strikeIn);
+        return;
+      // Flurry shows in its clip and the swings it quickens.
+      case 'flurry':
+        return;
     }
   }
 
-  /** A mend lands on the body: the Moonstone's light swells from its feet and rises through it. */
-  mend(targetId: string): void {
+  /**
+   * A mend lands on the body: the Moonstone's light swells from its feet and rises through it. One of
+   * the others a Shared Light mends lands as that cast's orb runs on to it (`joinSharedLight`), and
+   * one a Moonblade's blow mends as the orb it sends lands (`joinMoonlight`). What the Healer's and the
+   * mended dreamer's own copy says it gave (`told`) floats over the body as its light lands.
+   */
+  mend(targetId: string, told?: MendTold): void {
     if (this.stalled(this.host.now())) return;
+    const text = mendText(told);
+    if (text === undefined) this.mendTexts.delete(targetId);
+    else this.mendTexts.set(targetId, text);
+    if (this.joinSharedLight(targetId) || this.joinMoonlight(targetId)) return;
+    this.mended(targetId, 1);
+  }
+
+  /** The mend shows on the body as `strength` times a mend's light, with what it gave, and sounds. */
+  private mended(targetId: string, strength: number): void {
     const target = this.host.body(targetId);
     if (target === undefined) return;
+    this.showText(targetId, this.mendTexts.get(targetId));
+    this.mendTexts.delete(targetId);
     this.emit({ kind: 'mend', entityId: targetId, landsIn: 0, fromStart: true });
-    this.healLight(targetId, target.node.position, 1);
+    this.healLight(targetId, target.node.position, strength);
+  }
+
+  /**
+   * Joins the mend of a dreamer to the Shared Light that mended them: the cast whose `ability` frame
+   * came within `SHARED_LIGHT_MEND_WINDOW_MS`, since the server sends the others' `mend` frames
+   * straight after it, whose first orb has yet to land, and whose recipient, another dreamer, stands
+   * drawn within `SHARED_LIGHT_METERS` of them, the nearest such where two casts would take them.
+   * Answers whether one took them.
+   */
+  private joinSharedLight(targetId: string): boolean {
+    const mended = this.host.body(targetId);
+    if (mended === undefined) return false;
+    const now = this.host.now();
+    let joined: SharedLight | undefined;
+    let nearest = SHARED_LIGHT_METERS;
+    for (const cast of this.sharedLights.values()) {
+      const recipient = this.host.body(cast.recipientId);
+      if (cast.landed || now - cast.atMs > SHARED_LIGHT_MEND_WINDOW_MS || recipient === undefined || cast.recipientId === targetId) continue;
+      if (cast.others.includes(targetId)) continue;
+      const meters = distance(recipient.node.position, mended.node.position);
+      if (meters > nearest) continue;
+      joined = cast;
+      nearest = meters;
+    }
+    joined?.others.push(targetId);
+    return joined !== undefined;
+  }
+
+  /**
+   * Joins the mend of a dreamer to the blow of a Moonblade that mended them: one that landed in the
+   * frames since the last tick, within `MOONLIT_MEND_WINDOW_MS`, since the server sends the `mend` of
+   * whom a blow mends straight after it, whose moonlight has yet to be sent, that has mended fewer
+   * than it may, none of them this dreamer, and whose Moonblade stands drawn within
+   * `MOONLIT_JOIN_METERS` of them. Answers whether one took them.
+   */
+  private joinMoonlight(targetId: string): boolean {
+    const mended = this.host.body(targetId);
+    if (mended === undefined) return false;
+    const now = this.host.now();
+    for (const [casterId, blow] of this.moonlitBlows) {
+      const caster = this.host.body(casterId);
+      if (blow.sent || now - blow.atMs > MOONLIT_MEND_WINDOW_MS || caster === undefined) continue;
+      if (blow.mended.length >= blow.capacity || blow.mended.includes(targetId)) continue;
+      if (distance(caster.node.position, mended.node.position) > MOONLIT_JOIN_METERS) continue;
+      blow.mended.push(targetId);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * A dreamer risen a level: two rings of light run out along the ground from their feet as a column
+   * of light rises through them. Under reduced motion nothing shows.
+   */
+  levelUp(entityId: string): void {
+    if (this.reducedMotion || this.stalled(this.host.now())) return;
+    const body = this.host.body(entityId);
+    if (body === undefined) return;
+    const { color, ringRadius, ringSeconds, secondRingDelay, columnRise, columnSeconds } = LEVEL_UP;
+    for (const [delay, width] of [
+      [0, 0.08],
+      [secondRingDelay, 0.055],
+    ] as const) {
+      this.showRing(body.node.position, {
+        max: ringRadius,
+        seconds: delay + ringSeconds,
+        width,
+        color,
+        follow: entityId,
+        shape: (_, elapsed) => {
+          const k = clamp((elapsed - delay) / ringSeconds, 0, 1);
+          return { radius: ringRadius * (0.1 + 0.9 * easeOut(k)), alpha: elapsed < delay ? 0 : 1 - k };
+        },
+      });
+    }
+    this.showRing(body.node.position, {
+      max: 0.4,
+      seconds: columnSeconds,
+      width: 0.05,
+      color,
+      follow: entityId,
+      shape: (k) => ({ radius: 0.38 - 0.18 * k, rise: columnRise * easeOut(k), alpha: 0.9 * (1 - k) }),
+    });
+    this.showMotes(this.motes.take(), entityId, { spread: 0.35, rise: columnRise, life: columnSeconds / MOTE_LONGEST_LIFE, size: 0.07, stream: false, color });
   }
 
   /**
@@ -1439,41 +1903,83 @@ export class CombatEffects {
    */
   summon(minionId: string): void {
     if (this.stalled(this.host.now())) return;
-    const minion = this.host.body(minionId);
-    if (minion === undefined) return;
-    this.showRing(minion.node.position, {
+    this.riseIn(minionId, SUMMON_COLOR);
+  }
+
+  /**
+   * A Shade comes into view: one its owner has just called (`shadeCalls`) plays its arrival, the call's
+   * sound heard at it as its feet land, and as they land a ring of the dream's violet swells from them
+   * as motes rise round it, as a minion rises in grave light. One that comes into view any other way
+   * stands there as it is, and sounds nothing.
+   */
+  arrive(summonId: string): void {
+    const now = this.host.now();
+    const ownerId = this.host.body(summonId)?.ownerId;
+    const calledAt = ownerId === undefined ? undefined : this.shadeCalls.get(ownerId);
+    if (calledAt === undefined || now - calledAt > SHADE_ARRIVAL_WINDOW_MS || this.stalled(now)) return;
+    this.shadeCalls.delete(ownerId!);
+    const landsIn = strikeDelay(this.host.playOneShot(summonId, 'arrive'), this.host.body(summonId)?.characterModelId);
+    this.emit({ kind: 'ability', entityId: summonId, abilityId: 'call-shade', landsIn });
+    this.after(landsIn, () => this.riseIn(summonId, DREAM_COLOR));
+  }
+
+  /** A ring of `color` swells from the body's feet as motes rise round it. Under reduced motion the ring fades where it stands, and no mote rises. */
+  private riseIn(entityId: string, color: number): void {
+    const body = this.host.body(entityId);
+    if (body === undefined) return;
+    this.showRing(body.node.position, {
       max: 1,
       seconds: SUMMON_SECONDS,
       width: 0.07,
-      color: SUMMON_COLOR,
-      follow: minionId,
+      color,
+      follow: entityId,
       shape: (k) => ({ radius: this.reducedMotion ? 0.6 : 0.2 + 0.55 * easeOut(k), alpha: 1 - k }),
     });
     if (!this.reducedMotion) {
-      this.showMotes(this.motes.take(), minionId, { spread: 0.45, rise: 1.2, life: 0.6, size: 0.07, stream: false, color: SUMMON_COLOR });
+      this.showMotes(this.motes.take(), entityId, { spread: 0.45, rise: 1.2, life: 0.6, size: 0.07, stream: false, color });
+    }
+  }
+
+  /**
+   * A Shade recalled to its owner: it plays its recall, and as it lifts off a ring of the dream's
+   * violet closes in on its feet where it stood as motes rise off it, as a minion crumbles in grave
+   * light.
+   */
+  private recallShade(ownerId: string): void {
+    for (const [id, body] of this.host.bodies()) {
+      if (body.kind !== 'summon' || body.ownerId !== ownerId) continue;
+      const liftsIn = strikeDelay(this.host.playOneShot(id, 'recalled'), body.characterModelId);
+      this.after(liftsIn, () => this.closeIn(id, DREAM_COLOR));
+      return;
     }
   }
 
   /**
    * A nightmare crumbles, a summon as its boss's fight ends or a night pack's as the sun comes up:
-   * a Skeleton's arrival run backwards, a ring of grave light closing in on its feet as motes rise
-   * off it where it stood, while the scene sinks the body. Under reduced motion the ring fades where
-   * it stands, and no mote rises.
+   * a Skeleton's arrival run backwards, while the scene sinks the body.
    */
   crumble(minionId: string): void {
-    if (this.stalled(this.host.now())) return;
-    const minion = this.host.body(minionId);
-    if (minion === undefined) return;
+    if (this.stalled(this.host.now()) || this.host.body(minionId) === undefined) return;
     this.emit({ kind: 'crumble', entityId: minionId, landsIn: 0, fromStart: true });
-    this.showRing(minion.node.position, {
+    this.closeIn(minionId, SUMMON_COLOR);
+  }
+
+  /**
+   * A ring of `color` closes in on the body's feet where it stands as motes rise off it. Under
+   * reduced motion the ring fades where it stands, and no mote rises.
+   */
+  private closeIn(entityId: string, color: number): void {
+    const body = this.host.body(entityId);
+    if (body === undefined) return;
+    this.showRing(body.node.position, {
       max: 1,
       seconds: CRUMBLE_SECONDS,
       width: 0.07,
-      color: SUMMON_COLOR,
+      color,
       shape: (k) => ({ radius: this.reducedMotion ? 0.6 : 0.75 - 0.55 * easeOut(k), alpha: 1 - k }),
     });
     if (!this.reducedMotion) {
-      this.showMotes(this.motes.take(), minionId, { spread: 0.45, rise: 1.2, life: 0.8, size: 0.07, stream: false, color: SUMMON_COLOR, from: 0.4 });
+      this.showMotes(this.motes.take(), entityId, { spread: 0.45, rise: 1.2, life: 0.8, size: 0.07, stream: false, color, from: 0.4 });
     }
   }
 
@@ -1490,7 +1996,7 @@ export class CombatEffects {
     for (const effectId of Object.keys(this.effectLooks) as EffectId[]) {
       this.effectLooks[effectId](
         entityId,
-        effects.find((effect) => effect.effectId === effectId),
+        effects.find((held) => held.effectId === effectId),
         stalledFor,
       );
     }
@@ -1548,6 +2054,20 @@ export class CombatEffects {
       (look === undefined || this.heldUntil(held, stalledFor) > look.until + FRESH_EFFECT_SLACK_SECONDS);
     if (renewed && stalledFor === 0) this.emit({ kind: 'boon', effectId: 'royal-jelly', entityId, landsIn: 0, fromStart: true });
     this.timeLook(this.jellies, entityId, held, stalledFor, startBodyLook);
+  }
+
+  /**
+   * Cold Grasp on a nightmare, whose shards burst off it as the bolt that lays it lands, or lays it
+   * again, not as a viewer comes into view of it (`frostBurst`).
+   */
+  private holdColdGrasp(entityId: string, held: { seconds?: number } | undefined, stalledFor: number): void {
+    const look = this.colds.get(entityId);
+    const laid =
+      held !== undefined &&
+      freshlyLaid('cold-grasp', held) &&
+      (look === undefined || this.heldUntil(held, stalledFor) > look.until + FRESH_EFFECT_SLACK_SECONDS);
+    if (laid && stalledFor === 0) this.frostBurst(entityId);
+    this.timeLook(this.colds, entityId, held, stalledFor, startBodyLook);
   }
 
   /**
@@ -1653,7 +2173,7 @@ export class CombatEffects {
     const body = this.host.body(entityId);
     if (body === undefined || this.stalled(this.host.now())) return;
     this.emit(
-      body.kind === 'monster'
+      body.kind === 'monster' || body.kind === 'summon'
         ? { kind: 'fall', entityId, landsIn, fromStart: true, fallSeconds }
         : { kind: 'fall', entityId, landsIn: landsIn + FALL_LANDS * fallSeconds, fallSeconds },
     );
@@ -1686,17 +2206,26 @@ export class CombatEffects {
       this.running.delete(object);
       object.visible = false;
     }
+    // A pool goes once its edge's ring stops, so no look still names a ring another pool may take.
+    for (const [held, look] of this.poolsOfLight) if (!this.running.has(look.edge)) this.endPool(held);
     this.sounding = !stalled;
-    for (const [id, cleave] of this.cleaves) if (now - cleave.atMs > CLEAVE_BLOW_WINDOW_MS) this.cleaves.delete(id);
+    for (const [id, cleave] of this.cleaves) if (now - cleave.atMs > STRIKE_BLOW_WINDOW_MS) this.cleaves.delete(id);
+    for (const [id, moonstrike] of this.moonstrikes) if (now - moonstrike.atMs > STRIKE_BLOW_WINDOW_MS) this.moonstrikes.delete(id);
+    // Whom a blow mends comes in the frames straight after it, so a `mend` after a tick is another's.
+    this.moonlitBlows.clear();
+    for (const [id, atMs] of this.shadeCalls) if (now - atMs > SHADE_ARRIVAL_WINDOW_MS) this.shadeCalls.delete(id);
+    for (const [id, cast] of this.sharedLights) if (now - cast.atMs > SHARED_LIGHT_MEND_WINDOW_MS) this.sharedLights.delete(id);
     this.tickLunges();
     this.tickJolts(dt);
     this.tickOutlines();
+    this.tickWalls();
     this.tickChallenged();
     this.tickRenewals();
     this.tickChannels();
     this.tickRaises();
     this.tickWards();
     this.tickWeakens();
+    this.tickDarks();
     this.tickBinds();
     this.tickVeils();
     this.tickBodyLooks();
@@ -1756,6 +2285,7 @@ export class CombatEffects {
     for (const object of [...this.running.keys()]) this.stop(object);
     for (const held of this.bodyLooks) for (const id of [...held.looks.keys()]) held.drop(id);
     this.telegraphs.clear();
+    this.poolsOfLight.clear();
     for (const [id, bud] of this.buds) this.dropBud(id, bud);
     this.fullBlooms.clear();
     this.tinted.clear();
@@ -1791,11 +2321,12 @@ export class CombatEffects {
   /**
    * Ends what a stall left queued or in flight, so none of it plays on the tab's return: the work
    * still queued unrun (a blow, sweep, or wave still to land), and every arc, ring, spark, mote,
-   * bolt, crack, dome, miss word, trail, lunge, stagger, flash, hit-pause, lift, and shake under
-   * way. The marks, a channel's beam and stream, a raise's ring, a ward's shell, a binding's runes
-   * and tethers, a telegraph's area, a bud, and a fight state's motes, glow, and sprigs stay, because
-   * they last as long as the server says, as an outline does. The clock's catch-up ends those whose time ran out while the tab was hidden. A
-   * telegraph's area ends by the wall clock instead, and a raise's ring stays until a snapshot ends it. A ward
+   * bolt, orb, crack, dome, line of the floating text, trail, lunge, stagger, flash, hit-pause, lift,
+   * and shake under way. The marks, a channel's beam and stream, a raise's ring, a ward's shell, a
+   * binding's runes and tethers, a Pool of Light's rings, a telegraph's area, a bud, and a fight
+   * state's motes, glow, and sprigs stay, because they last as long as the server says, as an outline
+   * does. The clock's catch-up ends those whose time ran out while the tab was hidden. A telegraph's
+   * area ends by the wall clock instead, and a raise's ring stays until a snapshot ends it. A ward
    * spent by a blow dropped here shatters now, so the catch-up ends it too. Until a tick runs again,
    * `blow`, `ability`, and `mend` start nothing, not even a clip, so the queue stays bounded while
    * the tab stays hidden.
@@ -1812,6 +2343,7 @@ export class CombatEffects {
       ...this.runes.items,
       ...this.tethers.items,
       ...this.telegraphMeshes.items,
+      ...[...this.poolsOfLight.values()].flatMap(({ edge, swell }) => (swell === undefined ? [edge] : [edge, swell])),
       ...this.worn,
     ]);
     for (const object of [...this.running.keys()]) if (!kept.has(object)) this.stop(object);
@@ -1837,8 +2369,8 @@ export class CombatEffects {
   /**
    * Moves the clock on by the seconds a stall lasted, so what would have run out while the tab was
    * hidden has: a look whose effect ended, a brace's swell, a mark's pop. A pulse the stall skipped,
-   * a Challenge mark's, a Renewal's, a Weaken's, or a Veil's, is not sent late: the next goes out on
-   * the first beat after the clock.
+   * a Challenge mark's, a Renewal's, a Weaken's, a Creeping Dark's tick, or a Veil's, is not sent
+   * late: the next goes out on the first beat after the clock.
    */
   private catchUp(seconds: number): void {
     this.clock += seconds;
@@ -1849,6 +2381,7 @@ export class CombatEffects {
     for (const mark of this.challenged.values()) skip(mark, CHALLENGE_PULSE_SECONDS);
     for (const renewal of this.renewals.values()) skip(renewal, RENEW_PULSE_SECONDS);
     for (const weaken of this.weakens.values()) skip(weaken, WEAKEN_PULSE_SECONDS);
+    for (const dark of this.darks.values()) skip(dark, DARK.tickSeconds);
     for (const veil of this.veils.values()) skip(veil, VEIL_PULSE_SECONDS);
   }
 
@@ -1874,14 +2407,15 @@ export class CombatEffects {
   }
 
   /**
-   * A blow lands on the target, or misses it and shows `word` over it. A warded dreamer's shell, or a
+   * A blow lands on the target, or misses it, and `text` floats over it. A warded dreamer's shell, or a
    * braced one's brace, takes a landed blow instead of the body, unless the blow spent the ward: it
    * cracks the shell a last time, shatters it, and lands on the body. Each way it comes out sounds
    * as it lands, the last hit on its way to a fallen body as the one that fells it.
    */
-  private land(attackerId: string, targetId: string, hit: boolean, word: MissWordKind, landing: Landing, flinches: boolean): void {
+  private land(attackerId: string, targetId: string, hit: boolean, text: CombatText | undefined, landing: Landing, flinches: boolean): void {
     const target = this.host.body(targetId);
     if (target === undefined) return;
+    this.showText(targetId, text);
     let broke = false;
     const sound = (answer: LandingAnswer) =>
       this.emit({
@@ -1895,7 +2429,6 @@ export class CombatEffects {
       });
     if (!hit) {
       sound('miss');
-      this.showMiss(targetId, word);
       return;
     }
     const attacker = this.host.body(attackerId);
@@ -1928,9 +2461,17 @@ export class CombatEffects {
       this.landShielded(attackerId, target, heading, namesPlayer);
       return;
     }
+    // A Shield Wall takes only part of a blow, so the blow lands on the body, and the panes answer it.
+    const wall = this.walls.get(targetId);
+    const walled = wall !== undefined && wall.startsAt <= this.clock && this.clock < wall.until;
+    if (walled) {
+      wall.hitAt = this.clock;
+      wall.hitFrom = headingRadians(attacker === undefined ? target.facing : headingBetween(target, attacker));
+    }
     sound('hit');
-    this.showSparks(target.node.position, heading, landing.sparkScale);
-    this.hitBody(targetId, heading, landing, [attackerId, targetId], namesPlayer, flinches && target.posture?.pose === undefined);
+    this.showSparks(target.node.position, heading, landing.sparkScale, { color: landing.color ?? WHITE });
+    const landed = walled ? { ...landing, flashStrength: WALLED_FLASH } : landing;
+    this.hitBody(targetId, heading, landed, [attackerId, targetId], namesPlayer, flinches && target.posture?.pose === undefined);
   }
 
   /** A blow a brace or a ward takes in the body's place: it sparks off them, and only the striker pauses. */
@@ -1943,7 +2484,7 @@ export class CombatEffects {
   /** What lands on the body: it flinches unless told not to or a boss's move or slump holds it, flashes, and staggers by `landing`, the bodies `frozen` hold, and the camera shakes when it names the player. */
   private hitBody(targetId: string, heading: Heading, landing: Landing, frozen: readonly string[], namesPlayer: boolean, flinches = true): void {
     if (flinches && !this.holdsMove(targetId)) this.host.playOneShot(targetId, 'flinch');
-    this.jolt(targetId).flash = { start: this.clock, seconds: landing.flashSeconds };
+    this.jolt(targetId).flash = { start: this.clock, seconds: landing.flashSeconds, strength: landing.flashStrength ?? 1, color: landing.color ?? WHITE };
     this.knock(targetId, heading, landing.knockMeters);
     this.freeze(frozen, landing.pauseMs);
     if (namesPlayer) this.addShake(landing.shakeMeters);
@@ -1958,7 +2499,7 @@ export class CombatEffects {
    */
   private cleaveDelay(attackerId: string, targetId: string): number | undefined {
     const cleave = this.cleaves.get(attackerId);
-    if (cleave === undefined || this.host.now() - cleave.atMs > CLEAVE_BLOW_WINDOW_MS || cleave.struck.has(targetId)) return undefined;
+    if (cleave === undefined || this.host.now() - cleave.atMs > STRIKE_BLOW_WINDOW_MS || cleave.struck.has(targetId)) return undefined;
     cleave.struck.add(targetId);
     const attacker = this.host.body(attackerId);
     const target = this.host.body(targetId);
@@ -1975,6 +2516,39 @@ export class CombatEffects {
     const sweepIn = Math.max(0, strikeIn - ARC_SHAPES.cleave.sweep * 0.5);
     this.cleaves.set(casterId, { atMs: this.host.now(), heading, sweepStart: this.clock + sweepIn, struck: new Set() });
     this.after(sweepIn, () => this.showArc('cleave', casterId, heading));
+  }
+
+  /**
+   * The Moonstrike a blow is of, or `undefined` for a blow that is none of one. The server sends its
+   * blows straight after its `ability` frame, one to each nightmare it meets, so the first blow at
+   * each target from the caster just after it is the Moonstrike's. A blow at a target it already
+   * struck is slot 1's.
+   */
+  private moonstrikeOf(attackerId: string, targetId: string): PendingMoonstrike | undefined {
+    const moonstrike = this.moonstrikes.get(attackerId);
+    if (moonstrike === undefined || this.host.now() - moonstrike.atMs > STRIKE_BLOW_WINDOW_MS || moonstrike.struck.has(targetId)) return undefined;
+    moonstrike.struck.add(targetId);
+    return moonstrike;
+  }
+
+  /**
+   * Moonstrike: the Moonstone glints, growing through the wind-up, and a crescent of moonlight sweeps
+   * round where the caster faces in place of a swing's arc, its blows landing as the blade does.
+   * Under reduced motion nothing glints.
+   */
+  private moonstrike(casterId: string, strikeIn: number): void {
+    const caster = this.host.body(casterId);
+    if (caster === undefined) return;
+    const heading = caster.facing;
+    this.moonstrikes.set(casterId, { atMs: this.host.now(), landsAt: this.clock + strikeIn, struck: new Set(), lit: false });
+    if (!this.reducedMotion && strikeIn > 0)
+      this.glowAtMoonstone(
+        casterId,
+        strikeIn,
+        (k) => MOONLIT.glint * easeOut(k),
+        () => 1,
+      );
+    this.after(strikeIn - Math.min(strikeIn, CRESCENT.sweep * 0.7), () => this.showCrescent(casterId, heading));
   }
 
   /**
@@ -2080,6 +2654,44 @@ export class CombatEffects {
     });
     // The scene holds a chop from its start until its leap ends, which this one has already, or has no landing to end at.
     if (played && (endedAt !== undefined || blind)) this.host.paceLunge(casterId, undefined);
+  }
+
+  /**
+   * Shield Wall: as the shield comes up, a bronze wave goes out as far as it reaches and a ring swells
+   * round the Fighter, and panes stand up round each dreamer it covers as the wave reaches them,
+   * judged where the bodies are drawn as the ability arrives (`tickWalls`). They hold for the effect's
+   * rank-1 seconds, or as long as the server says for the player and their target.
+   */
+  private shieldWall(casterId: string, strikeIn: number): void {
+    const caster = this.host.body(casterId);
+    if (caster === undefined) return;
+    const covered = areaRecipients(ABILITIES['shield-wall'], caster.node.position, this.abilityBodies());
+    const beatFrom = this.clock + strikeIn;
+    const until = this.clock + SHIELD_WALLED_SECONDS;
+    for (const body of covered) {
+      const reached = body.id === casterId ? 0.05 : waveArrival(distance(caster.node.position, body), WALL_WAVE_RADIUS, WALL_WAVE_SECONDS);
+      this.extendLook(this.walls, body.id, { startsAt: beatFrom + reached, until }, (timed) => ({ ...startWall(timed), beatFrom }));
+    }
+    this.after(strikeIn, () => {
+      const at = this.host.body(casterId)?.node.position ?? caster.node.position;
+      this.showWave(at, {
+        radius: WALL_WAVE_RADIUS,
+        seconds: WALL_WAVE_SECONDS,
+        fadeFrom: WALL_WAVE_SECONDS * 0.5,
+        tail: 0.25,
+        alpha: 0.9,
+        width: 0.07,
+        color: WALL_COLOR,
+      });
+      this.showRing(at, {
+        max: 1.2,
+        seconds: 0.35,
+        width: 0.09,
+        color: WALL_COLOR,
+        follow: casterId,
+        shape: (k) => ({ radius: 0.35 + 0.55 * easeOut(k), alpha: 1 - k }),
+      });
+    });
   }
 
   /** Rings rise round the one who rallies, a wave goes out as far as a said line, and each standing dreamer it reaches is lifted. */
@@ -2191,6 +2803,291 @@ export class CombatEffects {
       shape: (k) => ({ radius: 0.4 + 1.3 * easeOut(k), alpha: 1 - k }),
     });
     if (!this.reducedMotion) this.jolt(recipientId).lift = { start: this.clock, meters: RADIANCE_LIFT_METERS };
+  }
+
+  /**
+   * Shared Light: as the Moonstone is raised and let go, an orb of its light leaves the Healer's off
+   * hand, flies to whom it lands on, and lands there as a mend's light, a little stronger. From them
+   * an orb runs on to each other dreamer the cast mends, whose `mend` the server sends straight after
+   * its `ability` frame (`joinSharedLight`), and lands there as a mend's light, a little weaker. With
+   * no Healer drawn, or under reduced motion, no orb flies and each light shows at the release.
+   */
+  private sharedLight(casterId: string, recipientId: string, strikeIn: number): void {
+    const cast: SharedLight = { atMs: this.host.now(), recipientId, others: [], landed: false };
+    this.sharedLights.set(casterId, cast);
+    this.after(strikeIn, () => {
+      const caster = this.host.body(casterId);
+      if (caster === undefined || this.reducedMotion) {
+        this.sharedLightLands(cast);
+        return;
+      }
+      this.showRing(caster.node.position, {
+        max: 0.7,
+        seconds: 0.3,
+        width: LINE_WIDTH,
+        color: MOONLIGHT,
+        follow: casterId,
+        shape: (k) => ({ radius: 0.3 + 0.3 * k, rise: 1, alpha: 0.6 * (1 - k) }),
+      });
+      this.flyOrb(moonstoneAt(caster, new THREE.Vector3()), recipientId, SHARED_LIGHT.metersPerSecond, SHARED_LIGHT.size, SHARED_LIGHT.trailWidth, () =>
+        this.sharedLightLands(cast),
+      );
+    });
+  }
+
+  /** A Shared Light's first orb lands, or would have: its light on whom it lands on, and an orb on to each other it mends, or their light at once. */
+  private sharedLightLands(cast: SharedLight): void {
+    cast.landed = true;
+    const recipient = this.host.body(cast.recipientId);
+    if (recipient !== undefined) this.healLight(cast.recipientId, recipient.node.position, SHARED_LIGHT.strength);
+    for (const otherId of cast.others) {
+      const lands = () => this.mended(otherId, SHARED_LIGHT.runOnStrength);
+      if (recipient === undefined || this.reducedMotion) {
+        lands();
+        continue;
+      }
+      const from = new THREE.Vector3(
+        recipient.node.position.x,
+        recipient.node.position.y + CHEST_HEIGHT * 0.8 + SHARED_LIGHT.runOnLift,
+        recipient.node.position.z,
+      );
+      this.flyOrb(from, otherId, SHARED_LIGHT.runOnMetersPerSecond, SHARED_LIGHT.size * SHARED_LIGHT.runOnSize, SHARED_LIGHT.trailWidth, lands);
+    }
+  }
+
+  /**
+   * A Moonblade's blow that landed on `fromId` draws its moonlight as it lands, `landsIn` from now:
+   * Moonstrike's (`strike`), or Moonlit Edge's on a swing (`edge`), mending up to `capacity` dreamers,
+   * whose `mend` frames come straight after the blow (`joinMoonlight`).
+   */
+  private moonlight(casterId: string, fromId: string, kind: MoonlitKind, capacity: number, landsIn: number): void {
+    const blow: MoonlitBlow = { kind, atMs: this.host.now(), capacity, mended: [], sent: false };
+    this.moonlitBlows.set(casterId, blow);
+    this.after(landsIn, () => this.drawMoonlight(casterId, fromId, blow));
+  }
+
+  /**
+   * The blow's moonlight as it lands: motes lift off the nightmare's chest one after another and bow
+   * into the Moonblade's Moonstone, which flares as the last arrives and sends the light on
+   * (`sendMoonlight`). With either body gone, or under reduced motion, nothing is drawn in, and the
+   * light goes on at once.
+   */
+  private drawMoonlight(casterId: string, fromId: string, blow: MoonlitBlow): void {
+    const from = this.host.body(fromId);
+    if (from === undefined || this.host.body(casterId) === undefined || this.reducedMotion) {
+      this.sendMoonlight(casterId, blow);
+      return;
+    }
+    const look = MOONLIT[blow.kind];
+    const chest = new THREE.Vector3(from.node.position.x, from.node.position.y + CHEST_HEIGHT * 0.8, from.node.position.z);
+    let drawnIn = 0;
+    for (const [index, mote] of MOONLIT_MOTES.slice(0, look.motes).entries()) {
+      const delay = (index / Math.max(1, look.motes - 1)) * MOONLIT.moteStagger;
+      drawnIn = Math.max(drawnIn, delay + mote.seconds);
+      this.after(delay, () => this.drawMote(casterId, chest.clone().add(mote.offset), mote, look.moteSize));
+    }
+    this.after(drawnIn, () => {
+      this.glowAtMoonstone(
+        casterId,
+        MOONLIT.flareSeconds,
+        (k) => look.flare * (1 + 0.4 * easeOut(k)),
+        (k) => 1 - k * k,
+      );
+      this.sendMoonlight(casterId, blow);
+    });
+  }
+
+  /**
+   * The blow's light goes on from the Moonstone: an orb to each dreamer it mended, which flies as
+   * Shared Light's does and lands as a mend's light. On the Moonblade themselves, with no Moonblade
+   * drawn, and under reduced motion, the light shows at once.
+   */
+  private sendMoonlight(casterId: string, blow: MoonlitBlow): void {
+    blow.sent = true;
+    const caster = this.host.body(casterId);
+    const look = MOONLIT[blow.kind];
+    for (const mendedId of blow.mended) {
+      const lands = () => this.mended(mendedId, look.strength);
+      if (caster === undefined || mendedId === casterId || this.reducedMotion) lands();
+      else this.flyOrb(moonstoneAt(caster, new THREE.Vector3()), mendedId, SHARED_LIGHT.metersPerSecond, look.orb, look.trailWidth, lands);
+    }
+  }
+
+  /** A mote of the blow's light flies from `start` into the caster's Moonstone, following it, gathering speed, bowed up and aside of its way. */
+  private drawMote(casterId: string, start: THREE.Vector3, mote: (typeof MOONLIT_MOTES)[number], size: number): void {
+    const caster = this.host.body(casterId);
+    if (caster === undefined) return;
+    const stone = moonstoneAt(caster, new THREE.Vector3());
+    const bow = new THREE.Vector3(stone.z - start.z, 0, start.x - stone.x)
+      .normalize()
+      .multiplyScalar(mote.side / 2)
+      .setY(MOONLIT.moteRise / 2);
+    const aimAt = (aim: THREE.Vector3): void => {
+      const body = this.host.body(casterId);
+      if (body !== undefined) moonstoneAt(body, aim);
+    };
+    this.flyLight(this.moonGlows.take(), start, aimAt, {
+      seconds: mote.seconds,
+      size: (flown) => size * (1 - 0.3 * flown),
+      width: size * 0.9,
+      bow,
+      gathers: true,
+    });
+  }
+
+  /** A glow of the Moonstone's light at the caster's Moonstone, following it for `seconds`, `size(k)` across its half and `alpha(k)` strong at the share `k` of them. */
+  private glowAtMoonstone(casterId: string, seconds: number, size: (k: number) => number, alpha: (k: number) => number): void {
+    if (this.host.body(casterId) === undefined) return;
+    const glow = this.moonGlows.take();
+    const uniforms = (glow.material as THREE.ShaderMaterial).uniforms;
+    const at = uniforms['uFrom']!.value as THREE.Vector3;
+    (uniforms['uBow']!.value as THREE.Vector3).set(0, 0, 0);
+    uniforms['uHead']!.value = 1;
+    uniforms['uTail']!.value = 1;
+    uniforms['uWidth']!.value = 0;
+    uniforms['uTrailAlpha']!.value = 0;
+    this.animate(glow, (elapsed) => {
+      const caster = this.host.body(casterId);
+      if (caster === undefined) return false;
+      const k = Math.min(1, elapsed / seconds);
+      (uniforms['uTo']!.value as THREE.Vector3).copy(moonstoneAt(caster, at));
+      uniforms['uSize']!.value = size(k);
+      uniforms['uAlpha']!.value = alpha(k);
+      return k < 1;
+    });
+  }
+
+  /**
+   * An orb of the Moonstone's light flies from `from` to the chest of `toId` at `metersPerSecond`,
+   * arching over its line and following the body as it moves, `size` across its glow's half and its
+   * trail `width` wide (`flyLight`). `lands` runs as it arrives, or at once where no orb is free or
+   * the body is not drawn.
+   */
+  private flyOrb(from: THREE.Vector3, toId: string, metersPerSecond: number, size: number, width: number, lands: () => void): void {
+    const to = this.host.body(toId);
+    const orb = to === undefined ? undefined : this.takeIdle(this.orbs);
+    if (to === undefined || orb === undefined) {
+      lands();
+      return;
+    }
+    const chest = (feet: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => out.set(feet.x, feet.y + CHEST_HEIGHT * 0.8, feet.z);
+    const meters = from.distanceTo(chest(to.node.position, new THREE.Vector3()));
+    const bow = new THREE.Vector3(0, clamp(SHARED_LIGHT.arch * meters, SHARED_LIGHT.archMin, SHARED_LIGHT.archMax), 0);
+    const aimAt = (aim: THREE.Vector3): void => {
+      const feet = this.host.body(toId)?.node.position;
+      if (feet !== undefined) chest(feet, aim);
+    };
+    this.flyLight(orb, from, aimAt, { seconds: Math.max(SHARED_LIGHT.minFlightSeconds, meters / metersPerSecond), size: () => size, width, bow }, lands);
+  }
+
+  /**
+   * An orb of the Moonstone's light flies from `from` to where `aimAt` puts its end each frame, over
+   * the flight's `seconds`, bowed off its line by `bow` at its middle, `size` across its glow's half
+   * by the share flown, and its trail `width` wide at the orb. It eases a little in and out, or
+   * gathers speed into its end where `gathers` says so. Arriving, its trail runs on into it as it
+   * swells and fades, and `lands` runs.
+   */
+  private flyLight(
+    orb: THREE.Mesh,
+    from: THREE.Vector3,
+    aimAt: (aim: THREE.Vector3) => void,
+    flight: { seconds: number; size: (flown: number) => number; width: number; bow: THREE.Vector3; gathers?: boolean },
+    lands?: () => void,
+  ): void {
+    const uniforms = (orb.material as THREE.ShaderMaterial).uniforms;
+    const aim = uniforms['uTo']!.value as THREE.Vector3;
+    (uniforms['uFrom']!.value as THREE.Vector3).copy(from);
+    (uniforms['uBow']!.value as THREE.Vector3).copy(flight.bow);
+    uniforms['uWidth']!.value = flight.width;
+    const along = (share: number): number => (flight.gathers === true ? share * share : share);
+    let landed = false;
+    this.animate(orb, (elapsed) => {
+      aimAt(aim);
+      const over = elapsed - flight.seconds;
+      if (over >= 0 && !landed) {
+        landed = true;
+        lands?.();
+      }
+      const fade = over < 0 ? 1 : Math.max(0, 1 - over / SHARED_LIGHT.landSeconds);
+      const flown = Math.min(1, elapsed / flight.seconds);
+      uniforms['uHead']!.value = along(flown);
+      uniforms['uTail']!.value = along(clamp((elapsed - SHARED_LIGHT.trailSeconds) / flight.seconds, 0, 1));
+      uniforms['uSize']!.value = flight.size(flown) * (1 + 0.6 * (1 - fade));
+      uniforms['uAlpha']!.value = fade;
+      uniforms['uTrailAlpha']!.value = over < 0 ? 1 : Math.max(0, 1 - over / SHARED_LIGHT.trailSeconds);
+      return over < Math.max(SHARED_LIGHT.landSeconds, SHARED_LIGHT.trailSeconds);
+    });
+  }
+
+  /**
+   * A Pool of Light lying on the ground for the seconds it has left: a ring of the Moonstone's light
+   * as far as it reaches, fading in and out over those seconds, with a second ring swelling out to it
+   * each second, as it mends. Under reduced motion the ring holds still and nothing swells. A pool's
+   * edge takes a free ring, or with none free the swell of another pool, which keeps its own edge. A
+   * swell takes only a free ring. So at most `EFFECT_POOL_SIZES.poolRings` edges show at once, and a
+   * pool laid while every ring holds an edge is drawn nothing for as long as it lies, even once rings
+   * come free. A pool told again is drawn afresh in place of the one held, and one told with no
+   * seconds left is gone at once.
+   */
+  poolOfLight({ id, x, z, radius, seconds }: PoolOfLightMessage): void {
+    this.endPool(id);
+    if (seconds === 0) return;
+    const edge = this.takeIdle(this.poolRings) ?? this.takeSwell();
+    if (edge === undefined) return;
+    const look: PoolLook = { edge, swell: undefined };
+    this.poolsOfLight.set(id, look);
+    const holds = () => this.poolsOfLight.get(id) === look;
+    const at = new THREE.Vector3(x, this.groundAt({ x, z }), z);
+    const fade = (elapsed: number): number => Math.min(1, elapsed / POOL_FADE_SECONDS, (seconds - elapsed) / POOL_FADE_SECONDS);
+    this.showRing(
+      at,
+      {
+        max: radius + GROUND_RING_WIDTH,
+        seconds,
+        width: GROUND_RING_WIDTH,
+        color: MOONLIGHT,
+        holds,
+        shape: (_, elapsed) => ({ radius, alpha: 0.9 * fade(elapsed) }),
+      },
+      edge,
+    );
+    look.swell = this.reducedMotion ? undefined : this.takeIdle(this.poolRings);
+    if (look.swell === undefined) return;
+    this.showRing(
+      at,
+      {
+        max: radius,
+        seconds,
+        width: GROUND_RING_WIDTH / 2,
+        color: MOONLIGHT,
+        holds,
+        shape: (_, elapsed) => {
+          const beat = elapsed % 1;
+          return { radius: radius * (0.15 + 0.85 * easeOut(beat)), alpha: 0.6 * (1 - beat) * fade(elapsed) };
+        },
+      },
+      look.swell,
+    );
+  }
+
+  /** Lets a pool go with its rings at once, so another pool can take them in the same frame. */
+  private endPool(id: string): void {
+    const look = this.poolsOfLight.get(id);
+    if (look === undefined) return;
+    this.poolsOfLight.delete(id);
+    this.stop(look.edge);
+    if (look.swell !== undefined) this.stop(look.swell);
+  }
+
+  /** The ring of a lying pool's swell, given up for another pool's edge, or none while no pool has one. */
+  private takeSwell(): THREE.Mesh | undefined {
+    for (const look of this.poolsOfLight.values()) {
+      const { swell } = look;
+      if (swell === undefined) continue;
+      look.swell = undefined;
+      return swell;
+    }
+    return undefined;
   }
 
   /** Renewal: as the casting hand reaches out, light blooms on whom it lands on, which pulses there for as long as it holds. */
@@ -2321,21 +3218,55 @@ export class CombatEffects {
   }
 
   /**
-   * The word over a body a blow missed, or "evaded" over a nightmare that evaded it, as large as the
-   * plaques are drawn. It rises from the standing head and fades out, and holds still and whole under
-   * reduced motion.
+   * Harm or health that landed with no blow or mend to carry it, which the server tells the dreamer
+   * who did it and the dreamer it landed on: it floats over the body at once (`landedText`).
    */
-  private showMiss(entityId: string, kind: MissWordKind): void {
-    const word = (kind === 'evaded' ? this.evasions : this.misses).take();
-    this.animate(word, (elapsed) => {
+  landed(landed: LandedMessage): void {
+    if (this.stalled(this.host.now())) return;
+    this.showText(landed.targetId, landedText(landed, this.host.playerId()));
+  }
+
+  /** A line of the floating text over the player, as "Health Low" as their Health falls through a fifth. */
+  sayOverPlayer(text: CombatText): void {
+    const id = this.host.playerId();
+    if (id !== undefined && !this.stalled(this.host.now())) this.showText(id, text);
+  }
+
+  /** "Evade" over a nightmare that evaded what the player sent it: only the caster reads what landed. */
+  private showEvaded(casterId: string, targetId: string): void {
+    if (casterId === this.host.playerId()) this.showText(targetId, EVADE_TEXT);
+  }
+
+  /**
+   * A line of the floating combat text over the body's head, as large as the plaques are drawn: it
+   * fountains out to one side and fades, or, critical, pops and stands still (`placeCombatText`).
+   * Under reduced motion it stands still and fades, a critical one at its settled size.
+   */
+  private showText(entityId: string, text: CombatText | undefined): void {
+    if (text === undefined || this.host.body(entityId) === undefined) return;
+    const showing = this.combatTexts.items.filter((line) => this.running.has(line) && line.overId === entityId);
+    const line = this.combatTexts.take();
+    line.overId = entityId;
+    line.crit = text.crit;
+    line.born = this.clock;
+    placeCombatText(line, showing, this.reducedMotion);
+    line.paint(this.host.sayCombatText(text.said), COMBAT_TEXT_COLORS[text.tone]);
+    line.renderOrder = (text.crit ? COMBAT_TEXT_ORDER.crit : COMBAT_TEXT_ORDER.line) + (this.combatTextsShown % COMBAT_TEXT_POOL_SIZE) * COMBAT_TEXT_ORDER_STEP;
+    this.combatTextsShown += 1;
+    this.animate(line, (elapsed) => {
       const body = this.host.body(entityId);
       if (body === undefined) return false;
+      const meters = OVERLAY_METERS_PER_PIXEL * this.host.overlayScale();
+      const offset = combatTextOffset(line, elapsed, this.reducedMotion, this.textOffset);
+      const size = combatTextScale(line.crit, elapsed, this.reducedMotion) * meters;
       const feet = body.node.position;
-      const rise = this.reducedMotion ? 0 : MISS_RISE * easeOut(Math.min(1, elapsed / MISS_SECONDS));
-      word.position.set(feet.x, feet.y + body.headHeight + rise, feet.z);
-      word.material.opacity = this.reducedMotion ? 1 : Math.min(1, (MISS_SECONDS - elapsed) / MISS_FADE_SECONDS);
-      word.scale.setScalar(this.host.overlayScale());
-      return elapsed < MISS_SECONDS;
+      line.position
+        .set(feet.x, feet.y + body.headHeight, feet.z)
+        .addScaledVector(this.screenRight, offset.x * meters)
+        .addScaledVector(this.screenUp, offset.y * meters);
+      line.scale.set(line.widthPixels * size, CombatTextMesh.heightPixels * size, 1);
+      line.material.opacity = combatTextOpacity(elapsed);
+      return elapsed < COMBAT_TEXT.seconds;
     });
   }
 
@@ -2662,22 +3593,31 @@ export class CombatEffects {
   }
 
   /**
-   * Draws each boss's fight state and each boon on the body that holds it, as the listening page
-   * approved them. Over the body's own surface, through its flash hull, a sheen in the state's
-   * color, which a blow's white flash and a veil's mist each take over while they show: Hungry's one
-   * pale flicker as it is laid, else Royal Jelly's gold breathing once a second, else Gorged's amber
+   * Draws each boss's fight state, each boon, and Cold Grasp on the body that holds it, the fight
+   * states and the boon as the listening page approved them. Over the body's own surface, through its
+   * flash hull, a sheen in the look's color, which a blow's white flash and a veil's mist each take
+   * over while they show: Hungry's one pale flicker as it is laid, else Cold Grasp's frost, brighter
+   * for a moment as it is laid, else Royal Jelly's gold breathing once a second, else Gorged's amber
    * growing with its stacks, else Overgrown's dark green. Its outline is drawn in `tickOutlines`.
-   * Beside them, Royal Jelly's motes rise round the dreamer, Gorged's glow breathes on the Queen's
-   * abdomen at the elites' auras' pace, and Overgrown's sprigs grow from Ver's bones. Each fades in and
-   * out by its seconds, and under reduced motion the motes show none and the glow and the sheen hold
-   * still.
+   * Beside them, Cold Grasp's flakes fall from the nightmare's head, Royal Jelly's motes rise round the
+   * dreamer, Gorged's glow breathes on the Queen's abdomen at the elites' auras' pace, and Overgrown's
+   * sprigs grow from Ver's bones. Each fades in and out by its seconds, and under reduced motion the
+   * flakes and the motes show none and the glow and the sheen hold still.
    */
   private tickBodyLooks(): void {
-    const ids = new Set([...this.jellies.keys(), ...this.hungers.keys(), ...this.gorged.keys(), ...this.overgrowns.keys(), ...this.tinted]);
+    const ids = new Set([
+      ...this.colds.keys(),
+      ...this.jellies.keys(),
+      ...this.hungers.keys(),
+      ...this.gorged.keys(),
+      ...this.overgrowns.keys(),
+      ...this.tinted,
+    ]);
     for (const id of ids) {
       const body = this.host.body(id);
       const stacked = this.gorged.get(id);
       if (stacked?.stacks.size === 0) stacked.until = Math.min(stacked.until, this.clock);
+      const cold = this.endedLook(this.colds, id, this.flakes);
       const jelly = this.endedLook(this.jellies, id, this.jellyMotes);
       const gorged = this.endedLook(this.gorged, id, this.glows);
       const overgrown = this.endedLook(this.overgrowns, id, this.sprigSets);
@@ -2691,7 +3631,7 @@ export class CombatEffects {
         continue;
       }
       const shown = body.condition !== 'fallen';
-      const tint = shown ? this.bodyTint(hunger, jelly, gorged, overgrown) : undefined;
+      const tint = shown ? this.bodyTint(hunger, cold, jelly, gorged, overgrown) : undefined;
       const flashing = this.jolts.get(id)?.flash !== undefined;
       const veiled = this.veils.has(id);
       if (!flashing && !veiled) {
@@ -2704,6 +3644,7 @@ export class CombatEffects {
       }
       if (tint === undefined) this.tinted.delete(id);
       else this.tinted.add(id);
+      this.showFlakes(body, cold, shown);
       this.showJellyMotes(body, shown ? jelly : undefined);
       this.showGorgedGlow(body, shown ? gorged : undefined);
       this.showSprigs(body, shown ? overgrown : undefined);
@@ -2746,9 +3687,10 @@ export class CombatEffects {
     return clamp(Math.min((this.clock - look.startsAt) / BODY_LOOK_IN_SECONDS, (look.until - this.clock) / BODY_LOOK_OUT_SECONDS), 0, 1);
   }
 
-  /** The sheen a body's fight states draw over it now, the first that shows of Hungry's flicker, Royal Jelly, Gorged, and Overgrown. */
+  /** The sheen a body's looks draw over it now, the first that shows of Hungry's flicker, Cold Grasp, Royal Jelly, Gorged, and Overgrown. */
   private bodyTint(
     hunger: Hunger | undefined,
+    cold: BodyLook | undefined,
     jelly: BodyLook | undefined,
     gorged: Gorged | undefined,
     overgrown: BodyLook | undefined,
@@ -2756,6 +3698,10 @@ export class CombatEffects {
     const age = (look: Timed) => this.clock - look.startsAt;
     if (hunger?.flickers === true && age(hunger) < HUNGRY.seconds) {
       return { color: HUNGRY.tint, opacity: (this.reducedMotion ? 0.3 : 0.63) * (1 - age(hunger) / HUNGRY.seconds) ** 1.4 };
+    }
+    if (cold !== undefined) {
+      const laid = Math.max(0, 1 - age(cold) / FROST.firstSeconds);
+      return { color: FROST.tint, opacity: (FROST.sheen + (FROST.firstSheen - FROST.sheen) * laid) * this.coldFade(cold) };
     }
     if (jelly !== undefined) return { color: JELLY.tint, opacity: (0.21 + 0.14 * this.jellyPulse(jelly)) * this.lookFade(jelly) };
     if (gorged !== undefined) return { color: GORGED.tint, opacity: (0.12 + 0.065 * gorgedStacks(gorged)) * this.lookFade(gorged) };
@@ -2835,6 +3781,60 @@ export class CombatEffects {
         (sprig.material as THREE.MeshBasicMaterial).opacity = fade;
       }
     }
+  }
+
+  /**
+   * The shards a Cold Grasp bursts off its nightmare as the bolt that lays it lands, and a ring of
+   * frost swelling round its middle. Under reduced motion the ring fades where it stands, and no shard
+   * flies.
+   */
+  private frostBurst(entityId: string): void {
+    const body = this.host.body(entityId);
+    if (body === undefined) return;
+    this.showRing(body.node.position, {
+      max: 0.9,
+      seconds: 0.3,
+      width: 0.06,
+      color: FROST.edge,
+      follow: entityId,
+      shape: (k) => ({ radius: this.reducedMotion ? 0.6 : 0.3 + 0.45 * easeOut(k), rise: body.headHeight * 0.45, alpha: 1 - k }),
+    });
+    if (this.reducedMotion) return;
+    this.showMotes(this.motes.take(), entityId, {
+      spread: 0.55,
+      rise: 0.35,
+      life: 0.45,
+      size: 0.07,
+      stream: false,
+      color: FROST.edge,
+      from: body.headHeight * 0.5,
+    });
+  }
+
+  /**
+   * Cold Grasp's flakes, falling from the nightmare's head while it holds and fading out with it.
+   * None fall under reduced motion, nor off a nightmare driven off.
+   */
+  private showFlakes(body: EffectBody, cold: BodyLook | undefined, shown: boolean): void {
+    const flakes = cold?.extra as THREE.Mesh | undefined;
+    if (flakes === undefined) return;
+    flakes.visible = shown && !this.reducedMotion;
+    if (!flakes.visible) return;
+    const uniforms = (flakes.material as THREE.ShaderMaterial).uniforms;
+    uniforms['uSpread']!.value = 0.32;
+    uniforms['uRise']!.value = -0.9 * body.headHeight;
+    uniforms['uLife']!.value = 1.1;
+    uniforms['uSize']!.value = 0.045;
+    uniforms['uStream']!.value = 1;
+    (uniforms['uColor']!.value as THREE.Color).set(FROST.edge);
+    uniforms['uT']!.value = this.clock - cold!.startsAt;
+    uniforms['uAlpha']!.value = clamp((cold!.until - this.clock) / FROST.outSeconds, 0, 1);
+    flakes.position.set(body.node.position.x, body.node.position.y + 0.95 * body.headHeight, body.node.position.z);
+  }
+
+  /** How far Cold Grasp shows on its nightmare: in over its first `FROST.inSeconds`, out over its last `FROST.outSeconds`. */
+  private coldFade(cold: Timed): number {
+    return clamp((this.clock - cold.startsAt) / FROST.inSeconds, 0, 1) * clamp((cold.until - this.clock) / FROST.outSeconds, 0, 1);
   }
 
   /**
@@ -2930,7 +3930,7 @@ export class CombatEffects {
       const frozen = this.clock < jolt.frozenUntil;
       if (jolt.flash !== undefined) {
         const k = (this.clock - jolt.flash.start) / jolt.flash.seconds;
-        this.setFlash(id, body, k >= 1 ? 0 : (1 - k) ** 1.4);
+        this.setFlash(id, body, k >= 1 ? 0 : jolt.flash.strength * (1 - k) ** 1.4, jolt.flash.color);
         if (k >= 1) jolt.flash = undefined;
       }
       // The node carries no yaw, so the jolt moves along the ground as the blow travels, and tips
@@ -2971,28 +3971,41 @@ export class CombatEffects {
   }
 
   /**
-   * A body's one outline, a brace's, a calm's, a curse's, or a fight state's, in that order. A brace's
-   * pops on in white, flickers a little, swells when the brace takes a blow, and fades as the brace
-   * ends. A calm's is a thin cool line that breathes slowly, and a weakened nightmare's a thinner,
-   * dimmer violet one, each steady under reduced motion and fading as its effect ends. Royal Jelly's
-   * is soft gold, swelling with its pulse, Gorged's amber, thicker with each stack, and Overgrown's
-   * leaf green, each fading in and out with its look.
+   * A body's one outline, a brace's, a calm's, Cold Grasp's, a curse's, Creeping Dark's, or a fight
+   * state's, in that order. A brace's pops on in white, flickers a little, swells when the brace takes
+   * a blow, and fades as the brace ends. A calm's is a thin cool line that breathes slowly, and a
+   * weakened nightmare's a thinner, dimmer violet one, each steady under reduced motion and fading as
+   * its effect ends. Cold Grasp's is icy, growing in as it is laid, and Creeping Dark's a thin deep
+   * violet, fading in as it takes hold, each fading out as its effect ends. Royal Jelly's is soft gold, swelling with its pulse,
+   * Gorged's amber, thicker with each stack, and Overgrown's leaf green, each fading in and out with
+   * its look.
    */
   private tickOutlines(): void {
-    const ids = [...this.braces.keys(), ...this.calms.keys(), ...this.weakens.keys(), ...this.jellies.keys(), ...this.gorged.keys(), ...this.overgrowns.keys()];
+    const ids = [
+      ...this.braces.keys(),
+      ...this.calms.keys(),
+      ...this.colds.keys(),
+      ...this.weakens.keys(),
+      ...this.darks.keys(),
+      ...this.jellies.keys(),
+      ...this.gorged.keys(),
+      ...this.overgrowns.keys(),
+    ];
     for (const id of new Set(ids)) {
       const body = this.host.body(id);
       const hulls = body === undefined ? undefined : this.hullsFor(id, body);
       const brace = this.braces.get(id);
       const calm = this.calms.get(id);
+      const cold = this.colds.get(id);
       const weaken = this.weakens.get(id);
+      const dark = this.darks.get(id);
       if (brace !== undefined && this.clock >= brace.until) this.braces.delete(id);
       if (calm !== undefined && this.clock >= calm.until) this.calms.delete(id);
       const shows = (look: Timed | undefined): look is Timed => look !== undefined && this.clock >= look.startsAt && this.clock < look.until;
       const jelly = this.jellies.get(id);
       const gorged = this.gorged.get(id);
       const overgrown = this.overgrowns.get(id);
-      const shown = [brace, calm, weaken, jelly, gorged, overgrown].find(shows);
+      const shown = [brace, calm, cold, weaken, dark, jelly, gorged, overgrown].find(shows);
       for (const mesh of hulls?.outline ?? []) mesh.visible = shown !== undefined && body?.condition !== 'fallen';
       if (shown === undefined || hulls === undefined) continue;
       if (shown === jelly || shown === gorged || shown === overgrown) {
@@ -3015,6 +4028,18 @@ export class CombatEffects {
         hulls.outlineMaterial.color.set(DREAM_COLOR);
         hulls.thickness.value = WEAKEN_THICKNESS * hulls.unitsPerMeter * intro;
         hulls.outlineMaterial.opacity = (this.reducedMotion ? 0.4 : 0.32 + 0.12 * Math.sin(this.clock * 1.6)) * outro;
+        continue;
+      }
+      if (shown === cold) {
+        hulls.outlineMaterial.color.set(FROST.edge);
+        hulls.thickness.value = FROST.outlineMeters * hulls.unitsPerMeter * Math.min(1, (this.clock - shown.startsAt) / FROST.inSeconds);
+        hulls.outlineMaterial.opacity = FROST.outlineOpacity * Math.min(1, (shown.until - this.clock) / FROST.outSeconds);
+        continue;
+      }
+      if (shown === dark) {
+        hulls.outlineMaterial.color.set(DARK.edge);
+        hulls.thickness.value = DARK.outlineMeters * hulls.unitsPerMeter;
+        hulls.outlineMaterial.opacity = DARK.outlineOpacity * this.darkFade(shown);
         continue;
       }
       const pop = intro < 1 && !this.reducedMotion ? 1 + 0.5 * Math.sin(intro * Math.PI) : 1;
@@ -3093,13 +4118,37 @@ export class CombatEffects {
   }
 
   /**
-   * Weaken or Bind its nightmare evaded: the violet flick leaps to it all the same, and the evaded
-   * word rises over it where the curse would have taken hold.
+   * Creeping Dark: a flick of the dark's violet to the nightmare as the casting hand reaches out, and a
+   * ring of it closing in on its feet as the dark takes hold. Its ink then lies over the nightmare for
+   * the effect's seconds, or as long as the server says, a band sweeping up it on each tick
+   * (`tickDarks`).
    */
-  private evadedCurse(casterId: string, targetId: string | undefined, strikeIn: number): void {
+  private creepingDark(casterId: string, targetId: string | undefined, strikeIn: number): void {
     if (targetId === undefined) return;
-    this.castFlick(casterId, targetId, strikeIn);
-    this.after(strikeIn, () => this.showMiss(targetId, 'evaded'));
+    this.extendLook(this.darks, targetId, { startsAt: this.clock + strikeIn, until: this.clock + CREEPING_DARK_SECONDS }, startDark);
+    this.castFlick(casterId, targetId, strikeIn, DARK.crest);
+    this.after(strikeIn, () => {
+      const target = this.host.body(targetId);
+      if (target === undefined) return;
+      this.showRing(target.node.position, {
+        max: 1.3,
+        seconds: 0.4,
+        width: 0.08,
+        color: DARK.crest,
+        follow: targetId,
+        shape: (k) => ({ radius: 1.1 - 0.6 * easeOut(k), alpha: Math.min(1, k * 6) * (1 - k) }),
+      });
+    });
+  }
+
+  /**
+   * Weaken, Bind, or Creeping Dark its nightmare evaded: the flick, in `color`, leaps to it all the
+   * same, and to the player who cast it "Evade" rises over it where the curse would have taken hold.
+   */
+  private evadedCurse(casterId: string, targetId: string | undefined, strikeIn: number, color = DREAM_COLOR): void {
+    if (targetId === undefined) return;
+    this.castFlick(casterId, targetId, strikeIn, color);
+    this.after(strikeIn, () => this.showEvaded(casterId, targetId));
   }
 
   /**
@@ -3129,7 +4178,7 @@ export class CombatEffects {
    * Dream-Bolt: as the casting hand pushes out, a shard of dream flies from it to the nightmare,
    * crackling, and bursts on it as the server lands its harm: `boltFlightSeconds` after the use, by
    * the distance between the bodies as the ability arrives. One the nightmare `evaded` flies all the
-   * same and shows the evaded word where it would have burst.
+   * same and shows "Evade" to its caster where it would have burst.
    */
   private dreamBolt(casterId: string, targetId: string | undefined, strikeIn: number, evaded: boolean): void {
     if (targetId === undefined) return;
@@ -3177,7 +4226,7 @@ export class CombatEffects {
       uniforms['uAlpha']!.value = 1 - tail ** 4;
       if (head >= 1 && !landed) {
         landed = true;
-        if (evaded) this.showMiss(targetId, 'evaded');
+        if (evaded) this.showEvaded(casterId, targetId);
         else this.boltBurst(casterId, targetId, heading);
       }
       return tail < 1;
@@ -3262,14 +4311,14 @@ export class CombatEffects {
     });
   }
 
-  /** A short violet flick from the Mystic's hand to whom their spell lands on, as the hand reaches out; none on the Mystic themselves. */
-  private castFlick(casterId: string, recipientId: string, strikeIn: number): void {
+  /** A short flick, violet unless `color` says otherwise, from the Mystic's hand to whom their spell lands on, as the hand reaches out; none on the Mystic themselves. */
+  private castFlick(casterId: string, recipientId: string, strikeIn: number, color = DREAM_COLOR): void {
     if (casterId === recipientId) return;
     this.after(Math.max(0, strikeIn - 0.05), () => {
       const beam = this.takeIdle(this.beams);
       if (beam === undefined) return;
       const start = this.clock;
-      this.showBeam(beam, casterId, recipientId, DREAM_COLOR, () => 1 - ((this.clock - start) / 0.3) ** 2);
+      this.showBeam(beam, casterId, recipientId, color, () => 1 - ((this.clock - start) / 0.3) ** 2);
     });
   }
 
@@ -3364,6 +4413,83 @@ export class CombatEffects {
         alpha: 0.6,
         from: CHEST_HEIGHT,
       });
+    }
+  }
+
+  /**
+   * Lays Creeping Dark's ink over each nightmare under it from the moment it takes hold, and on each
+   * tick, once a second from then as the client times it, sweeps a band with a violet crest up it from
+   * its feet to past its head. The ink fades in and out with the dark and goes as the nightmare is
+   * driven off. Under reduced motion it holds steady, and no band sweeps.
+   */
+  private tickDarks(): void {
+    for (const [id, dark] of this.darks) {
+      const body = this.host.body(id);
+      if (body === undefined || this.clock >= dark.until) {
+        for (const mesh of this.hulls.get(id)?.ink?.meshes ?? []) mesh.visible = false;
+        this.darks.delete(id);
+        continue;
+      }
+      // Its outline goes the next tick, as the time it now holds until is past.
+      if (body.condition === 'fallen') dark.until = this.clock;
+      const shows = this.clock >= dark.startsAt && this.clock < dark.until;
+      const ink = shows ? this.inkOver(id, body) : this.hulls.get(id)?.ink;
+      for (const mesh of ink?.meshes ?? []) mesh.visible = shows;
+      if (!shows || ink === undefined) continue;
+      if (dark.nextPulse === undefined || this.clock >= dark.nextPulse) {
+        dark.nextPulse = (dark.nextPulse ?? this.clock) + DARK.tickSeconds;
+        dark.tickAt = this.clock;
+      }
+      const sweep = this.reducedMotion ? 1 : (this.clock - dark.tickAt) / DARK.sweepSeconds;
+      const { uniforms } = ink;
+      uniforms.uFeet.value = body.node.position.y;
+      uniforms.uHead.value = body.headHeight;
+      uniforms.uBand.value = sweep < 1 ? -0.1 + 1.25 * easeOut(sweep) : -1;
+      uniforms.uPeak.value = sweep < 1 ? DARK.peak * (1 - 0.3 * sweep) : 0;
+      uniforms.uBase.value = DARK.base * this.darkFade(dark);
+    }
+  }
+
+  /** How far Creeping Dark shows on its nightmare: in over its first `DARK.inSeconds`, out over its last `DARK.outSeconds`. */
+  private darkFade(dark: Timed): number {
+    return clamp((this.clock - dark.startsAt) / DARK.inSeconds, 0, 1) * clamp((dark.until - this.clock) / DARK.outSeconds, 0, 1);
+  }
+
+  /**
+   * Stands Shield Wall's panes round each dreamer it covers from the moment its wave reaches them,
+   * from a set of panes once one is free, until the wall ends or the dreamer goes. They rise as the
+   * wave reaches the dreamer and sink as the wall ends, brighten together on each beat counted from
+   * the cast, and flash white at half as a blow lands, the pane facing it whole and giving way a
+   * little. The ring is turned by the camera's yaw, so no pane stands edge-on to it. A fallen dreamer
+   * shows none. Under reduced motion they stand whole, steady, and give no way, though they still
+   * flash and fade.
+   */
+  private tickWalls(): void {
+    const turn = THREE.MathUtils.degToRad(ORTHO_RIG.yawDegrees);
+    for (const [id, wall] of this.walls) {
+      const body = this.host.body(id);
+      if (body === undefined || this.clock >= wall.until) {
+        if (wall.panes !== undefined) this.release(wall.panes);
+        this.walls.delete(id);
+        continue;
+      }
+      if (this.clock < wall.startsAt) continue;
+      wall.panes ??= this.wear(this.wallPanes) as THREE.Mesh | undefined;
+      const panes = wall.panes;
+      if (panes === undefined) continue;
+      panes.visible = body.condition !== 'fallen';
+      const rise = Math.min(1, (this.clock - wall.startsAt) / WALL_PANES.riseSeconds);
+      const sink = Math.min(1, (wall.until - this.clock) / 0.3);
+      const pane = Math.round(((wall.hitFrom - turn) / (Math.PI * 2)) * WALL_PANES.count);
+      const uniforms = (panes.material as THREE.ShaderMaterial).uniforms;
+      uniforms['uRise']!.value = this.reducedMotion ? 1 : easeOut(rise) * (1 + 0.15 * Math.sin(rise * Math.PI)) * sink;
+      uniforms['uAlpha']!.value = Math.min(1, sink * 1.5) * (this.reducedMotion ? rise : 1);
+      uniforms['uBeat']!.value = this.reducedMotion ? 0.35 : Math.exp(-(((this.clock - wall.beatFrom) % WALL_PANES.beatSeconds) * 5));
+      uniforms['uHitPane']!.value = ((pane % WALL_PANES.count) + WALL_PANES.count) % WALL_PANES.count;
+      uniforms['uHit']!.value = Math.max(0, 1 - (this.clock - wall.hitAt) / WALL_PANES.hitSeconds);
+      uniforms['uGive']!.value = this.reducedMotion ? 0 : WALL_PANES.give;
+      panes.position.copy(body.node.position);
+      panes.rotation.y = turn;
     }
   }
 
@@ -3680,17 +4806,7 @@ export class CombatEffects {
     const shape = ARC_SHAPES[kind];
     const feet = body.node.position;
     const total = shape.sweep + shape.hold + shape.fade;
-    const arc = this.arcs[kind].take();
-    const uniforms = (arc.material as THREE.ShaderMaterial).uniforms;
-    arc.position.set(feet.x, feet.y + shape.height, feet.z);
-    arc.rotation.set(0, headingRadians(heading), 0);
-    arc.scale.setScalar(1);
-    this.animate(arc, (elapsed) => {
-      uniforms['uHead']!.value = Math.min(1, elapsed / shape.sweep);
-      const fading = Math.max(0, (elapsed - shape.sweep - shape.hold) / shape.fade);
-      uniforms['uFade']!.value = 1 - fading * fading;
-      return elapsed < total;
-    });
+    this.sweepArc(this.arcs[kind].take(), feet, headingRadians(heading), shape);
     if (kind !== 'cleave') return;
     const echo = this.arcs.cleave.take();
     const echoUniforms = (echo.material as THREE.ShaderMaterial).uniforms;
@@ -3703,6 +4819,59 @@ export class CombatEffects {
       echo.scale.setScalar(1 + (this.reducedMotion ? 0 : 0.18 * easeOut(Math.min(1, late / (total - lag)))));
       echoUniforms['uFade']!.value = 0.45 * (1 - Math.max(0, (late - shape.sweep) / (shape.hold + shape.fade)));
       return elapsed < total + lag;
+    });
+  }
+
+  /** Draws Moonstrike's crescent at the body, round `heading`, sweeping as a swing's arc does and holding a little longer. */
+  private showCrescent(entityId: string, heading: Heading): void {
+    const body = this.host.body(entityId);
+    if (body !== undefined) this.sweepArc(this.crescents.take(), body.node.position, headingRadians(heading), CRESCENT);
+  }
+
+  /**
+   * Draws a Twinblade's swing trail on the body along where its blade's tip passes, turned and scaled
+   * as its model is drawn as the trail starts, sweeping as the blade does. The band reaches from the
+   * tip's path toward the grip across the way the camera looks, as the Lunge's trail does, so it shows
+   * whichever way the body faces.
+   */
+  private showBladeTrail(trail: BladeTrail, entityId: string): void {
+    const body = this.host.body(entityId);
+    if (body === undefined) return;
+    const yaw = body.modelHolder.rotation.y;
+    const scale = body.modelHolder.scale;
+    const mesh = this.bladeTrails.take();
+    const positions = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const radii = mesh.geometry.getAttribute('aRadius') as THREE.BufferAttribute;
+    trail.tips.forEach((tip, index) => BLADE_TRAIL_TIPS[index]!.copy(tip).multiply(scale).applyAxisAngle(UP, yaw));
+    BLADE_TRAIL_TIPS.forEach((tip, index) => {
+      BLADE_TRAIL_ALONG.subVectors(BLADE_TRAIL_TIPS[Math.min(index + 1, BLADE_TRAIL_SAMPLES - 1)]!, BLADE_TRAIL_TIPS[Math.max(index - 1, 0)]!);
+      // A tip at rest keeps the way the band reached a step before.
+      if (BLADE_TRAIL_ALONG.lengthSq() > 1e-10) BLADE_TRAIL_ACROSS.crossVectors(BLADE_TRAIL_ALONG, CAMERA_DIRECTION).normalize();
+      BLADE_TRAIL_GRIP.copy(trail.grips[index]!).multiply(scale).applyAxisAngle(UP, yaw).sub(tip);
+      if (BLADE_TRAIL_ACROSS.dot(BLADE_TRAIL_GRIP) < 0) BLADE_TRAIL_ACROSS.negate();
+      const width = trail.width * scale.x;
+      positions.setXYZ(index * 2, tip.x, tip.y, tip.z);
+      positions.setXYZ(index * 2 + 1, tip.x + BLADE_TRAIL_ACROSS.x * width, tip.y + BLADE_TRAIL_ACROSS.y * width, tip.z + BLADE_TRAIL_ACROSS.z * width);
+      radii.setX(index * 2, trail.outer);
+      radii.setX(index * 2 + 1, trail.inner);
+    });
+    positions.needsUpdate = true;
+    radii.needsUpdate = true;
+    setBand(mesh.material as THREE.ShaderMaterial, trail);
+    this.sweepArc(mesh, body.node.position, 0, trail);
+  }
+
+  /** Lays an arc's band at the feet, lifted by its height and turned by `yaw`, sweeps it across once, holds it, and fades it. */
+  private sweepArc(arc: THREE.Mesh, feet: THREE.Vector3, yaw: number, shape: { height: number; sweep: number; hold: number; fade: number }): void {
+    const uniforms = (arc.material as THREE.ShaderMaterial).uniforms;
+    arc.position.set(feet.x, feet.y + shape.height, feet.z);
+    arc.rotation.set(0, yaw, 0);
+    arc.scale.setScalar(1);
+    this.animate(arc, (elapsed) => {
+      uniforms['uHead']!.value = Math.min(1, elapsed / shape.sweep);
+      const fading = Math.max(0, (elapsed - shape.sweep - shape.hold) / shape.fade);
+      uniforms['uFade']!.value = 1 - fading * fading;
+      return elapsed < shape.sweep + shape.hold + shape.fade;
     });
   }
 
@@ -3734,8 +4903,8 @@ export class CombatEffects {
       holds?: () => boolean;
       shape: (k: number, elapsed: number) => { radius: number; alpha: number; rise?: number };
     },
-  ): void {
-    const mesh = this.rings.take();
+    mesh: THREE.Mesh = this.rings.take(),
+  ): THREE.Mesh {
     const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
     uniforms['uMax']!.value = ring.max;
     uniforms['uWidth']!.value = ring.width;
@@ -3751,6 +4920,7 @@ export class CombatEffects {
       uniforms['uAlpha']!.value = shape.alpha;
       return k < 1 && (ring.holds?.() ?? true);
     });
+    return mesh;
   }
 
   /**
@@ -3780,11 +4950,11 @@ export class CombatEffects {
     });
   }
 
-  /** The white over a body, `strength` from nothing to whole. */
-  private setFlash(entityId: string, body: EffectBody, strength: number): void {
+  /** The flash over a body in `color`, white unless it says another, `strength` from nothing to whole. */
+  private setFlash(entityId: string, body: EffectBody, strength: number, color = WHITE): void {
     const hulls = this.hullsFor(entityId, body);
     if (hulls === undefined) return;
-    hulls.flashMaterial.color.set(WHITE);
+    hulls.flashMaterial.color.set(color);
     hulls.flashMaterial.opacity = strength;
     for (const mesh of hulls.flash) mesh.visible = strength > 0;
   }
@@ -3817,17 +4987,32 @@ export class CombatEffects {
     const hulls: Hulls = {
       model,
       bake,
+      sources,
       flash: sources.map((source) => this.hull(source, flashMaterial, 6)),
       flashMaterial,
       outline: sources.map((source) => this.hull(source, outlineMaterial, 3)),
       outlineMaterial,
       thickness,
+      ink: undefined,
       unitsPerMeter: unitsPerMeter(sources, body.headHeight),
       sortPoint,
     };
     for (const mesh of [...hulls.flash, ...hulls.outline]) if (mesh instanceof THREE.SkinnedMesh) mesh.boundingSphere = sortPoint;
     this.hulls.set(entityId, hulls);
     return hulls;
+  }
+
+  /** Creeping Dark's ink over the body, beneath its flash, built over the meshes its hulls are the first time the body is under the dark. */
+  private inkOver(entityId: string, body: EffectBody): Hulls['ink'] {
+    const hulls = this.hullsFor(entityId, body);
+    if (hulls === undefined) return undefined;
+    if (hulls.ink === undefined) {
+      const ink = this.spareInks.pop() ?? inkFor();
+      const meshes = hulls.sources.map((source) => this.hull(source, ink.material, 5));
+      for (const mesh of meshes) if (mesh instanceof THREE.SkinnedMesh) mesh.boundingSphere = hulls.sortPoint;
+      hulls.ink = { ...ink, meshes };
+    }
+    return hulls.ink;
   }
 
   private hull(source: THREE.Mesh, material: THREE.Material, renderOrder: number): THREE.Mesh {
@@ -3854,10 +5039,11 @@ export class CombatEffects {
   private dropHulls(entityId: string): void {
     const hulls = this.hulls.get(entityId);
     if (hulls === undefined) return;
-    for (const mesh of [...hulls.flash, ...hulls.outline]) mesh.removeFromParent();
+    for (const mesh of [...hulls.flash, ...hulls.outline, ...(hulls.ink?.meshes ?? [])]) mesh.removeFromParent();
     // The geometry and the skeleton are the model's; only the materials are the hulls' own, kept for the next hulls.
-    const { flashMaterial, outlineMaterial, thickness } = hulls;
+    const { flashMaterial, outlineMaterial, thickness, ink } = hulls;
     this.spareHullMaterials.push({ flashMaterial, outlineMaterial, thickness });
+    if (ink !== undefined) this.spareInks.push({ material: ink.material, uniforms: ink.uniforms });
     this.hulls.delete(entityId);
   }
 }
@@ -3999,12 +5185,221 @@ const ARC_GEOMETRIES = {
 } as const;
 
 function arcMesh(kind: ArcKind): THREE.Mesh {
-  const shape = ARC_SHAPES[kind];
-  const material = ARC_MATERIAL.clone();
-  material.uniforms['uInner']!.value = shape.inner;
-  material.uniforms['uOuter']!.value = shape.outer;
-  material.uniforms['uTrail']!.value = shape.trail;
-  const mesh = new THREE.Mesh(ARC_GEOMETRIES[kind], material);
+  const mesh = bandMesh(ARC_GEOMETRIES[kind]);
+  setBand(mesh.material, ARC_SHAPES[kind]);
+  return mesh;
+}
+
+/** A band drawn in the arc's material, so every arc and blade trail shares its program. */
+function bandMesh(geometry: THREE.BufferGeometry): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const mesh = new THREE.Mesh(geometry, ARC_MATERIAL.clone());
+  mesh.renderOrder = 5;
+  return mesh;
+}
+
+/**
+ * Sets the arc's material for a band whose rims stand at `inner` and `outer`, washed `trail` of the
+ * sweep behind its leading edge, and, where given, swept through `span` radians, else the arc's.
+ */
+function setBand(material: THREE.ShaderMaterial, band: { inner: number; outer: number; trail: number; span?: number }): void {
+  material.uniforms['uInner']!.value = band.inner;
+  material.uniforms['uOuter']!.value = band.outer;
+  material.uniforms['uTrail']!.value = band.trail;
+  if (band.span !== undefined) material.uniforms['uSpan']!.value = band.span;
+}
+
+/** A blade's tip and grip at one moment, in its body model's own frame: `[tipX, tipY, tipZ, gripX, gripY, gripZ]`. */
+type BladeSample = readonly [number, number, number, number, number, number];
+
+/** A blade's trail as `bladeTrail` reads it from its samples, which `showBladeTrail` lays along the blade's tip. */
+interface BladeTrail {
+  /** Seconds into its clip as the trail starts. */
+  startsAt: number;
+  height: number;
+  sweep: number;
+  hold: number;
+  fade: number;
+  trail: number;
+  /** The tip's path and the grip's, in the model's own frame. */
+  tips: readonly THREE.Vector3[];
+  grips: readonly THREE.Vector3[];
+  /** How wide the band is, from the tip toward the grip, in the model's own units. */
+  width: number;
+  inner: number;
+  outer: number;
+  span: number;
+}
+
+/** How many samples every blade trail holds: a quarter frame apart over the 4 frames its blade strikes through. */
+const BLADE_TRAIL_SAMPLES = 17;
+
+/** How wide a blade's trail is, as a share of the blade from its tip to its grip. */
+const BLADE_TRAIL_WIDTH = 0.5;
+
+/**
+ * The trail of a blade whose tip and grip pass `samples`, a quarter frame apart from `fromFrame` at
+ * the pack's 24 frames a second, sweeping as the blade passes and holding and fading as a swing's
+ * arc does. Its band runs along the tip's path and reaches from it toward the grip, so its outer rim
+ * is where the tip passes. The arc's material reads a band round a center, so the tip is read as far
+ * from one as its path is long, through a radian, which keeps the leading edge as wide as the arc's.
+ */
+function bladeTrail(fromFrame: number, samples: readonly BladeSample[]): BladeTrail {
+  const tips = samples.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  const grips = samples.map(([, , , x, y, z]) => new THREE.Vector3(x, y, z));
+  const outer = tips.slice(1).reduce((sum, tip, index) => sum + tip.distanceTo(tips[index]!), 0);
+  const width = BLADE_TRAIL_WIDTH * tips[0]!.distanceTo(grips[0]!);
+  const { hold, fade, trail } = ARC_SHAPES.swing;
+  return {
+    startsAt: fromFrame / 24,
+    height: 0,
+    sweep: (samples.length - 1) / 4 / 24,
+    hold,
+    fade,
+    trail,
+    tips,
+    grips,
+    width,
+    inner: outer - width,
+    outer,
+    span: 1,
+  };
+}
+
+/**
+ * A blade trail's band, `BLADE_TRAIL_SAMPLES` steps along the tip's path, each with a vertex on the
+ * path and one toward the grip, laid for each swing by `showBladeTrail`, with the share of the sweep
+ * at each step and the radius at each vertex for the arc's fragment stage.
+ */
+function bladeTrailGeometry(): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BLADE_TRAIL_SAMPLES * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute(
+    'aShare',
+    new THREE.BufferAttribute(
+      new Float32Array(BLADE_TRAIL_SAMPLES * 2).map((_, index) => Math.floor(index / 2) / (BLADE_TRAIL_SAMPLES - 1)),
+      1,
+    ),
+  );
+  geometry.setAttribute('aRadius', new THREE.BufferAttribute(new Float32Array(BLADE_TRAIL_SAMPLES * 2), 1).setUsage(THREE.DynamicDrawUsage));
+  const indices: number[] = [];
+  for (let sample = 0; sample < BLADE_TRAIL_SAMPLES - 1; sample += 1) {
+    const a = sample * 2;
+    indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+  }
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+/** Where a blade trail's tip passes about the feet, the way it heads there, and the way the band reaches, as `showBladeTrail` lays it. */
+const BLADE_TRAIL_TIPS = Array.from({ length: BLADE_TRAIL_SAMPLES }, () => new THREE.Vector3());
+const BLADE_TRAIL_ALONG = new THREE.Vector3();
+const BLADE_TRAIL_ACROSS = new THREE.Vector3();
+const BLADE_TRAIL_GRIP = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * A Twinblade's swing trails, by the clip whose blade each follows: the tip and the grip of the
+ * pack's sword in the right hand and its dagger in the left, measured off the clips' hand bones over
+ * the frames each blade strikes through, in the model's own frame before its scale (+X its left, +Y
+ * up, +Z its front). The main hand's slice comes from the left across the front and finishes level
+ * on the right, from frame 10 to 14. The off hand's chop comes down on the left, from above the
+ * shoulder to the front, from frame 5 to 9.
+ */
+const BLADE_TRAILS: Readonly<Record<string, BladeTrail>> = {
+  Dualwield_Chop_Main: bladeTrail(10, [
+    [0.431, 0.573, 0.272, -0.145, 0.335, 0.28],
+    [0.428, 0.543, 0.365, -0.154, 0.334, 0.292],
+    [0.413, 0.513, 0.458, -0.164, 0.334, 0.303],
+    [0.384, 0.484, 0.548, -0.174, 0.333, 0.313],
+    [0.343, 0.458, 0.633, -0.183, 0.334, 0.323],
+    [0.242, 0.413, 0.76, -0.198, 0.333, 0.326],
+    [0.11, 0.374, 0.858, -0.212, 0.334, 0.326],
+    [-0.042, 0.347, 0.92, -0.224, 0.336, 0.324],
+    [-0.206, 0.333, 0.944, -0.234, 0.338, 0.321],
+    [-0.339, 0.319, 0.907, -0.243, 0.338, 0.291],
+    [-0.464, 0.312, 0.844, -0.248, 0.338, 0.26],
+    [-0.578, 0.311, 0.758, -0.249, 0.34, 0.23],
+    [-0.675, 0.318, 0.652, -0.246, 0.342, 0.199],
+    [-0.721, 0.317, 0.57, -0.253, 0.338, 0.159],
+    [-0.76, 0.32, 0.485, -0.255, 0.336, 0.119],
+    [-0.789, 0.326, 0.398, -0.253, 0.337, 0.08],
+    [-0.811, 0.334, 0.309, -0.247, 0.339, 0.044],
+  ]),
+  Dualwield_Chop_Off: bladeTrail(5, [
+    [0.257, 0.855, 0.33, 0.216, 0.463, 0.17],
+    [0.253, 0.828, 0.377, 0.208, 0.45, 0.187],
+    [0.246, 0.8, 0.421, 0.199, 0.438, 0.203],
+    [0.236, 0.771, 0.462, 0.189, 0.426, 0.218],
+    [0.223, 0.741, 0.5, 0.179, 0.414, 0.232],
+    [0.229, 0.67, 0.557, 0.175, 0.388, 0.244],
+    [0.223, 0.591, 0.607, 0.168, 0.363, 0.253],
+    [0.204, 0.506, 0.647, 0.156, 0.338, 0.26],
+    [0.171, 0.418, 0.676, 0.142, 0.315, 0.265],
+    [0.171, 0.384, 0.682, 0.14, 0.307, 0.265],
+    [0.169, 0.349, 0.686, 0.138, 0.299, 0.266],
+    [0.166, 0.314, 0.689, 0.134, 0.291, 0.266],
+    [0.16, 0.28, 0.689, 0.131, 0.284, 0.265],
+    [0.166, 0.276, 0.685, 0.132, 0.284, 0.261],
+    [0.172, 0.272, 0.68, 0.133, 0.283, 0.257],
+    [0.178, 0.268, 0.676, 0.134, 0.283, 0.253],
+    [0.183, 0.264, 0.671, 0.135, 0.283, 0.249],
+  ]),
+};
+
+/** Whether the body holds a weapon in each hand, as a Twinblade does, by the outfit it is drawn in. */
+function holdsTwoWeapons(body: EffectBody | undefined): boolean {
+  return HANDS.every((hand) => {
+    const baseId = body?.outfit?.find((piece) => piece.slot === hand)?.baseId;
+    return baseId !== undefined && isBaseItemId(baseId) && baseItem(baseId).weapon !== undefined;
+  });
+}
+
+const CRESCENT_GEOMETRY = arcGeometry(CRESCENT.inner, CRESCENT.outer);
+
+/**
+ * Moonstrike's crescent: the arc's band filled in moonlight `uThick` deep at its middle and tapering
+ * to points at its ends, under a white rim at the reach, its inner edge a moonlit line, and the
+ * sweep's leading edge white. Drawn over the bodies, as the arc is.
+ */
+const CRESCENT_MATERIAL = new THREE.ShaderMaterial({
+  uniforms: {
+    uHead: { value: 0 },
+    uFade: { value: 1 },
+    uOuter: { value: CRESCENT.outer },
+    uRim: { value: 0.05 },
+    uFill: { value: CRESCENT.fill },
+    uThick: { value: CRESCENT.thick },
+    uSpan: { value: THREE.MathUtils.degToRad(COMBAT.swingArcDegrees) },
+    uColor: { value: new THREE.Color(MOONLIGHT) },
+  },
+  vertexShader: /* glsl */ `
+    attribute float aShare; attribute float aRadius; varying float vShare; varying float vRadius;
+    void main() { vShare = aShare; vRadius = aRadius; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform float uHead, uFade, uOuter, uRim, uFill, uSpan, uThick; uniform vec3 uColor;
+    varying float vShare; varying float vRadius;
+    void main() {
+      float behind = uHead - vShare;
+      if (behind < 0.0) discard;
+      float thick = pow(sin(3.14159265 * vShare), 0.6);
+      float inside = vRadius - (uOuter - uThick * thick);
+      if (inside < -uRim) discard;
+      float rimOuter = 1.0 - smoothstep(uRim * 0.5, uRim, uOuter - vRadius);
+      float rimInner = 1.0 - smoothstep(0.0, uRim, abs(inside));
+      float body = smoothstep(-uRim * 0.5, uRim * 0.5, inside);
+      float headLine = (1.0 - smoothstep(uRim * 0.6, uRim * 1.2, behind * uSpan * vRadius)) * body * step(uHead, 0.999);
+      float alpha = max(max(rimOuter * body, rimInner * 0.8), max(headLine, uFill * body));
+      gl_FragColor = vec4(mix(uColor, vec3(1.0), max(rimOuter, headLine)), alpha * uFade);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true,
+  depthWrite: false,
+  depthTest: false,
+  side: THREE.DoubleSide,
+});
+
+function crescentMesh(): THREE.Mesh {
+  const mesh = new THREE.Mesh(CRESCENT_GEOMETRY, CRESCENT_MATERIAL.clone());
   mesh.renderOrder = 5;
   return mesh;
 }
@@ -4550,6 +5945,136 @@ function boltMesh(): THREE.Mesh {
   return mesh;
 }
 
+/** Where the body holds the Moonstone: its off hand's bone, read as a rope reads a hand, or as high as a bolt leaves a body without it. */
+function moonstoneAt(body: EffectBody, out: THREE.Vector3): THREE.Vector3 {
+  const bone = body.modelHolder.getObjectByName(MOONSTONE_BONE);
+  if (bone === undefined) return out.set(body.node.position.x, body.node.position.y + body.headHeight * BOLT_HAND, body.node.position.z);
+  bone.updateWorldMatrix(true, false);
+  return bone.getWorldPosition(out);
+}
+
+const ORB_SAMPLES = 20;
+
+/**
+ * An orb's trail, `ORB_SAMPLES` pairs along it, `aAlong` from its tail to its head and `aSide`
+ * across it, and its glow's quad at the head, marked by `aHead` with its corners at `aCorner`.
+ */
+const ORB_GEOMETRY = (() => {
+  const along: number[] = [];
+  const sides: number[] = [];
+  const heads: number[] = [];
+  const corners: number[] = [];
+  const indices: number[] = [];
+  for (let sample = 0; sample < ORB_SAMPLES; sample += 1) {
+    along.push(sample / (ORB_SAMPLES - 1), sample / (ORB_SAMPLES - 1));
+    sides.push(-1, 1);
+    heads.push(0, 0);
+    corners.push(0, 0, 0, 0);
+    const base = sample * 2;
+    if (sample < ORB_SAMPLES - 1) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  }
+  const head = ORB_SAMPLES * 2;
+  for (const corner of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    along.push(1);
+    sides.push(0);
+    heads.push(1);
+    corners.push(...corner);
+  }
+  indices.push(head, head + 1, head + 2, head + 2, head + 1, head + 3);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Array<number>((head + 4) * 3).fill(0), 3));
+  geometry.setAttribute('aAlong', new THREE.Float32BufferAttribute(along, 1));
+  geometry.setAttribute('aSide', new THREE.Float32BufferAttribute(sides, 1));
+  geometry.setAttribute('aHead', new THREE.Float32BufferAttribute(heads, 1));
+  geometry.setAttribute('aCorner', new THREE.Float32BufferAttribute(corners, 2));
+  geometry.setIndex(indices);
+  return geometry;
+})();
+
+/**
+ * An orb of the Moonstone's light, soft and round, white at its core and moonlight at its rim, so it
+ * never reads as Dream-Bolt's crackling shard. It flies from `uFrom` to `uTo`, bowed `uBow` off the
+ * line at its middle, easing a little in and out. `uHead` and `uTail` are how far through its
+ * flight its head and its trail's tail are, the trail widening from its tail to the head, `uWidth`
+ * across, and the glow `uSize` to each side of the head. Drawn over the bodies.
+ */
+const ORB_MATERIAL = new THREE.ShaderMaterial({
+  uniforms: {
+    uFrom: { value: new THREE.Vector3() },
+    uTo: { value: new THREE.Vector3() },
+    uBow: { value: new THREE.Vector3() },
+    uHead: { value: 0 },
+    uTail: { value: 0 },
+    uSize: { value: SHARED_LIGHT.size },
+    uWidth: { value: SHARED_LIGHT.trailWidth },
+    uAlpha: { value: 1 },
+    uTrailAlpha: { value: 1 },
+    uColor: { value: new THREE.Color(MOONLIGHT) },
+  },
+  vertexShader: /* glsl */ `
+    attribute float aAlong; attribute float aSide; attribute float aHead; attribute vec2 aCorner;
+    uniform vec3 uFrom, uTo, uBow; uniform float uHead, uTail, uSize, uWidth;
+    varying float vAlong; varying float vSide; varying float vHead; varying vec2 vCorner;
+    vec3 flown(float share) {
+      float u = clamp(share, 0.0, 1.0);
+      float inOut = u < 0.5 ? 4.0 * u * u * u : 1.0 - pow(2.0 - 2.0 * u, 3.0) / 2.0;
+      float k = 0.3 * inOut + 0.7 * u;
+      return mix(uFrom, uTo, k) + sin(3.14159265 * k) * uBow;
+    }
+    void main() {
+      float share = aHead > 0.5 ? uHead : mix(uTail, uHead, aAlong);
+      vec4 viewed = viewMatrix * vec4(flown(share), 1.0);
+      if (aHead > 0.5) {
+        viewed.xy += aCorner * uSize;
+      } else {
+        vec2 along = (viewMatrix * vec4(flown(share + 0.01) - flown(share - 0.01), 0.0)).xy;
+        vec2 across = normalize(vec2(-along.y, along.x) + 1e-5);
+        viewed.xy += across * aSide * uWidth * 0.5 * aAlong;
+      }
+      gl_Position = projectionMatrix * viewed;
+      vAlong = aAlong;
+      vSide = aSide;
+      vHead = aHead;
+      vCorner = aCorner;
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform float uAlpha, uTrailAlpha; uniform vec3 uColor;
+    varying float vAlong; varying float vSide; varying float vHead; varying vec2 vCorner;
+    void main() {
+      float alpha;
+      float white;
+      if (vHead > 0.5) {
+        float d = length(vCorner);
+        float core = 1.0 - smoothstep(0.16, 0.4, d);
+        float halo = pow(1.0 - smoothstep(0.0, 1.0, d), 1.6);
+        alpha = max(core, halo * 0.9) * uAlpha;
+        white = core;
+      } else {
+        float core = 1.0 - smoothstep(0.0, 0.8, abs(vSide));
+        alpha = pow(vAlong, 1.1) * (0.45 + 0.55 * core) * uTrailAlpha;
+        white = 0.7 * core * vAlong;
+      }
+      if (alpha <= 0.003) discard;
+      gl_FragColor = vec4(mix(uColor, vec3(1.0), white), alpha);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true,
+  depthWrite: false,
+  depthTest: false,
+  side: THREE.DoubleSide,
+});
+
+function orbMesh(): THREE.Mesh {
+  const mesh = new THREE.Mesh(ORB_GEOMETRY, ORB_MATERIAL.clone());
+  mesh.renderOrder = 8;
+  return mesh;
+}
+
 const CRACK_RAYS = 7;
 const CRACK_JOINTS = 3;
 
@@ -4725,6 +6250,99 @@ const TETHER_MATERIAL = new THREE.ShaderMaterial({
 function tetherMesh(): THREE.Mesh {
   const mesh = new THREE.Mesh(TETHER_GEOMETRY, TETHER_MATERIAL.clone());
   mesh.renderOrder = 6;
+  return mesh;
+}
+
+/**
+ * Shield Wall's panes round +Y: a kite shield each, `WALL_PANES.reach` out from the middle at its
+ * own bearing, its edges leaning back toward the middle as a held shield's do, standing up from
+ * `WALL_PANES.lift`, with `aPane` its number round the ring and its uv across it from -1 to 1 and up
+ * it from 0 to 1.
+ */
+const WALL_PANES_GEOMETRY = (() => {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const panes: number[] = [];
+  const indices: number[] = [];
+  for (let pane = 0; pane < WALL_PANES.count; pane += 1) {
+    const angle = (pane / WALL_PANES.count) * Math.PI * 2;
+    const base = positions.length / 3;
+    for (const [u, v] of [
+      [-1, 0],
+      [1, 0],
+      [-1, 1],
+      [1, 1],
+    ] as const) {
+      const out = WALL_PANES.reach - 0.04 * Math.abs(u);
+      const across = (u * WALL_PANES.width) / 2;
+      positions.push(
+        Math.sin(angle) * out + Math.cos(angle) * across,
+        WALL_PANES.lift + v * WALL_PANES.height,
+        Math.cos(angle) * out - Math.sin(angle) * across,
+      );
+      uvs.push(u, v);
+      panes.push(pane);
+    }
+    indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('aPane', new THREE.Float32BufferAttribute(panes, 1));
+  geometry.setIndex(indices);
+  return geometry;
+})();
+
+/**
+ * A kite shield in line art: a rim, a boss, and a faint fill, all brightening on `uBeat`, raised to
+ * `uRise` of its height. A blow flashes every pane white at half by `uHit` and the pane `uHitPane`
+ * whole, which gives `uGive` of its reach toward the body.
+ */
+const WALL_PANES_MATERIAL = new THREE.ShaderMaterial({
+  uniforms: {
+    uRise: { value: 0 },
+    uAlpha: { value: 0 },
+    uBeat: { value: 0 },
+    uHitPane: { value: -1 },
+    uHit: { value: 0 },
+    uGive: { value: WALL_PANES.give },
+    uColor: { value: new THREE.Color(WALL_COLOR) },
+  },
+  vertexShader: /* glsl */ `
+    attribute float aPane; uniform float uRise, uHitPane, uHit, uGive; varying vec2 vUv; varying float vHit;
+    void main() {
+      vUv = uv;
+      float facing = abs(aPane - uHitPane) < 0.5 ? 1.0 : 0.0;
+      vHit = uHit * mix(0.5, 1.0, facing);
+      vec3 p = position;
+      p.y *= uRise;
+      p.xz *= 1.0 - uGive * uHit * facing;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform float uAlpha, uBeat; uniform vec3 uColor; varying vec2 vUv; varying float vHit;
+    void main() {
+      float u = abs(vUv.x); float v = vUv.y;
+      float w = v > 0.42 ? 1.0 : pow(v / 0.42, 0.75);
+      float inside = w - u;
+      if (inside < 0.0 || v > 1.0) discard;
+      float edge = min(inside * 1.6, (1.0 - v) * 3.0);
+      float rim = 1.0 - smoothstep(0.08, 0.2, edge);
+      float boss = 1.0 - smoothstep(0.08, 0.13, length(vec2(vUv.x, (v - 0.62) * 1.3)));
+      float fill = 0.3 + 0.25 * uBeat;
+      float alpha = max(rim * (0.85 + 0.15 * uBeat), max(fill, boss * 0.7));
+      vec3 color = mix(uColor, vec3(1.0), max(rim * 0.45, vHit));
+      gl_FragColor = vec4(color, clamp(alpha + vHit * 0.6, 0.0, 1.0) * uAlpha);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+});
+
+function wallPanesMesh(): THREE.Mesh {
+  const mesh = new THREE.Mesh(WALL_PANES_GEOMETRY, WALL_PANES_MATERIAL.clone());
+  mesh.renderOrder = 5;
   return mesh;
 }
 
@@ -5053,6 +6671,42 @@ function outlineFor(): Pick<Hulls, 'outlineMaterial' | 'thickness'> {
 }
 
 const BRACE_OUTLINE_NAME = 'somnio-brace-outline';
+
+/**
+ * Creeping Dark's ink: the body's front faces in ink, as dark as `uBase` everywhere, and a band
+ * sweeping up them by their height over the ground from the feet, its crest at `uBand` of the body's
+ * height in the dark's violet, its wake darkening the body below it, as dark as `uPeak` at the crest.
+ * It lies a little nearer than the flash, which draws over it. Every body's ink shares one program by
+ * its cache key, each with uniforms of its own.
+ */
+function inkFor(): Ink {
+  const uniforms = { uFeet: { value: 0 }, uHead: { value: 1 }, uBand: { value: -1 }, uBase: { value: 0 }, uPeak: { value: 0 } };
+  const material = new THREE.MeshBasicMaterial({
+    color: DARK.ink,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const crest = new THREE.Color(DARK.crest);
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { uCrest: { value: crest } });
+    shader.vertexShader = `varying float vHeight;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvHeight = (modelMatrix * vec4(transformed, 1.0)).y;')}`;
+    shader.fragmentShader = `varying float vHeight; uniform float uFeet, uHead, uBand, uBase, uPeak; uniform vec3 uCrest;\n${shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float along = (vHeight - uFeet) / uHead - uBand;
+      float crest = exp(-pow(along / 0.07, 2.0));
+      float wake = (1.0 - smoothstep(-0.05, 0.0, along)) * smoothstep(-0.55, -0.05, along);
+      gl_FragColor = vec4(mix(diffuseColor.rgb, uCrest, crest * 0.85), clamp(uBase + uPeak * max(0.55 * wake, crest), 0.0, 0.9));`,
+    )}`;
+  };
+  material.customProgramCacheKey = () => INK_NAME;
+  return { material, uniforms };
+}
+
+const INK_NAME = 'somnio-creeping-dark-ink';
 
 /** A skinned mesh on one bone, which a hull's skinned program compiles over as over a body's. */
 function skinnedMesh(geometry: THREE.BufferGeometry): THREE.SkinnedMesh {

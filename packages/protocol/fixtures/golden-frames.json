@@ -133,6 +133,45 @@
     },
     "tag": "blow"
   },
+  "blow-off-hand": {
+    "payload": {
+      "attackerId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c",
+      "hand": "offHand",
+      "hit": true,
+      "targetId": "monster:7"
+    },
+    "tag": "blow"
+  },
+  "blow-told-absorbed": {
+    "payload": {
+      "absorbed": 9,
+      "amount": 0,
+      "attackerId": "monster:7",
+      "hit": true,
+      "targetId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c"
+    },
+    "tag": "blow"
+  },
+  "blow-told-critical-shielded": {
+    "payload": {
+      "absorbed": 15,
+      "amount": 31,
+      "attackerId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c",
+      "crit": true,
+      "hit": true,
+      "targetId": "monster:7"
+    },
+    "tag": "blow"
+  },
+  "blow-told-parried": {
+    "payload": {
+      "attackerId": "monster:7",
+      "avoided": "parry",
+      "hit": false,
+      "targetId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c"
+    },
+    "tag": "blow"
+  },
   "bossMoment": {
     "payload": {
       "bossId": "monster:3",
@@ -190,6 +229,13 @@
       ]
     },
     "tag": "characters"
+  },
+  "chooseSpec": {
+    "payload": {
+      "carrierId": "npc:EdariaFighterHall/pugnax",
+      "spec": "fighter-tank"
+    },
+    "tag": "chooseSpec"
   },
   "clientSay": {
     "payload": {
@@ -485,6 +531,7 @@
       "gait": "jog",
       "id": "monster:3",
       "kind": "monster",
+      "level": 18,
       "name": "Necromancer",
       "radius": 0.3,
       "rank": "boss",
@@ -531,6 +578,7 @@
       "gait": "jog",
       "id": "monster:7",
       "kind": "monster",
+      "level": 2,
       "name": "Ghost",
       "radius": 0.3,
       "rank": "elite",
@@ -563,6 +611,7 @@
       "gait": "run",
       "id": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
       "kind": "player",
+      "level": 7,
       "name": "Alice",
       "outfit": [
         {
@@ -605,6 +654,7 @@
       "gait": "walk",
       "id": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
       "kind": "player",
+      "level": 1,
       "name": "Alice",
       "outfit": [
         {
@@ -630,6 +680,23 @@
     },
     "tag": "entity"
   },
+  "entity-summon": {
+    "payload": {
+      "characterModelId": "ghost",
+      "condition": "grazed",
+      "facing": 90,
+      "gait": "run",
+      "id": "summon:f0e1d2c3-b4a5-4697-8a7b-6c5d4e3f2a1b",
+      "kind": "summon",
+      "level": 12,
+      "name": "Shade",
+      "ownerId": "f0e1d2c3-b4a5-4697-8a7b-6c5d4e3f2a1b",
+      "radius": 0.3,
+      "x": 4.5,
+      "z": -2
+    },
+    "tag": "entity"
+  },
   "entity-summoned": {
     "payload": {
       "characterModelId": "skeleton-minion",
@@ -638,6 +705,7 @@
       "gait": "jog",
       "id": "monster:9",
       "kind": "monster",
+      "level": 18,
       "name": "Skeleton",
       "radius": 0.3,
       "summonedBy": "monster:3",
@@ -674,6 +742,12 @@
       "slot": "bracelet2"
     },
     "tag": "equip"
+  },
+  "fight": {
+    "payload": {
+      "on": true
+    },
+    "tag": "fight"
   },
   "follow": {
     "payload": {
@@ -725,7 +799,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 35
+      "protocolVersion": 40
     },
     "tag": "hello"
   },
@@ -755,6 +829,7 @@
             "baseId": "cap",
             "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
             "rarity": "uncommon",
+            "requiredLevel": 1,
             "tier": 1
           },
           "place": 3
@@ -781,6 +856,7 @@
             "baseId": "sword",
             "id": "0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b",
             "rarity": "rare",
+            "requiredLevel": 4,
             "tier": 1
           },
           "slot": "mainHand"
@@ -791,6 +867,7 @@
             "baseId": "moonstone",
             "id": "0190a1b2-c3d5-7a1b-9c2d-3e4f5a6b7c8d",
             "rarity": "common",
+            "requiredLevel": 1,
             "tier": 1
           },
           "slot": "offHand"
@@ -813,6 +890,7 @@
             "baseId": "cap",
             "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
             "rarity": "uncommon",
+            "requiredLevel": 1,
             "tier": 1
           },
           "place": 0
@@ -858,6 +936,7 @@
             "baseId": "cap",
             "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
             "rarity": "uncommon",
+            "requiredLevel": 1,
             "tier": 1
           },
           "place": 3
@@ -888,6 +967,7 @@
           "baseId": "cap",
           "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
           "rarity": "uncommon",
+          "requiredLevel": 1,
           "tier": 1
         }
       ],
@@ -922,7 +1002,7 @@
               "value": 12
             },
             {
-              "affixId": "balance-recovery",
+              "affixId": "steadiness",
               "value": 20
             }
           ],
@@ -930,6 +1010,7 @@
           "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
           "line": "healer",
           "rarity": "epic",
+          "requiredLevel": 18,
           "tier": 3
         }
       ],
@@ -972,6 +1053,7 @@
             "baseId": "cap",
             "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
             "rarity": "rare",
+            "requiredLevel": 13,
             "tier": 3
           },
           "place": 0
@@ -1011,7 +1093,7 @@
                 "value": 12
               },
               {
-                "affixId": "balance-recovery",
+                "affixId": "steadiness",
                 "value": 20
               }
             ],
@@ -1019,6 +1101,7 @@
             "id": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
             "line": "healer",
             "rarity": "epic",
+            "requiredLevel": 18,
             "tier": 3
           },
           "slot": "head"
@@ -1026,6 +1109,25 @@
       ]
     },
     "tag": "inventory"
+  },
+  "landed-harm": {
+    "payload": {
+      "absorbed": 3,
+      "amount": 52,
+      "crit": true,
+      "kind": "harm",
+      "targetId": "monster:7"
+    },
+    "tag": "landed"
+  },
+  "landed-heal": {
+    "payload": {
+      "amount": 3,
+      "kind": "heal",
+      "overheal": 1,
+      "targetId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c"
+    },
+    "tag": "landed"
   },
   "leave": {
     "payload": {
@@ -1060,6 +1162,13 @@
       "leftGame": false
     },
     "tag": "leave"
+  },
+  "levelUp": {
+    "payload": {
+      "entityId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+      "level": 5
+    },
+    "tag": "levelUp"
   },
   "login": {
     "payload": {
@@ -1222,52 +1331,17 @@
     },
     "tag": "lootGone"
   },
-  "lucidity": {
-    "payload": {
-      "ranks": [
-        {
-          "practice": 12.5,
-          "rank": 2,
-          "teachingId": "strike"
-        },
-        {
-          "practice": 0,
-          "rank": 0,
-          "teachingId": "follow-through"
-        }
-      ],
-      "role": "fighter",
-      "study": "strike"
-    },
-    "tag": "lucidity"
-  },
-  "lucidity-empty": {
-    "payload": {
-      "ranks": []
-    },
-    "tag": "lucidity"
-  },
-  "lucidity-mystic": {
-    "payload": {
-      "ranks": [
-        {
-          "practice": 4.5,
-          "rank": 2,
-          "teachingId": "ward"
-        },
-        {
-          "practice": 0,
-          "rank": 1,
-          "teachingId": "sense-the-fallen"
-        }
-      ],
-      "role": "mystic",
-      "study": "ward"
-    },
-    "tag": "lucidity"
-  },
   "mend": {
     "payload": {
+      "targetId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+    },
+    "tag": "mend"
+  },
+  "mend-told-critical": {
+    "payload": {
+      "amount": 15,
+      "crit": true,
+      "overheal": 4,
       "targetId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
     },
     "tag": "mend"
@@ -1337,6 +1411,12 @@
       ]
     },
     "tag": "moves"
+  },
+  "noExperience": {
+    "payload": {
+      "monsterKind": "wolf"
+    },
+    "tag": "noExperience"
   },
   "notice": {
     "payload": {
@@ -1415,6 +1495,26 @@
       "z": 8.5
     },
     "tag": "placed"
+  },
+  "poolOfLight": {
+    "payload": {
+      "id": "pool-2",
+      "radius": 2,
+      "seconds": 3.25,
+      "x": 9,
+      "z": 4.5
+    },
+    "tag": "poolOfLight"
+  },
+  "poolOfLight-ended": {
+    "payload": {
+      "id": "pool-2",
+      "radius": 2,
+      "seconds": 0,
+      "x": 9,
+      "z": 4.5
+    },
+    "tag": "poolOfLight"
   },
   "posture": {
     "payload": {
@@ -1525,6 +1625,76 @@
       "posture": {}
     },
     "tag": "posture"
+  },
+  "progression": {
+    "payload": {
+      "bar": [
+        {
+          "abilityId": "cleave"
+        },
+        {},
+        {},
+        {},
+        {}
+      ],
+      "experience": 812.5,
+      "level": 12,
+      "role": "fighter",
+      "spec": "fighter-blades",
+      "talents": [
+        {
+          "rank": 2,
+          "talentId": "strike"
+        },
+        {
+          "rank": 1,
+          "talentId": "cleave"
+        }
+      ]
+    },
+    "tag": "progression"
+  },
+  "progression-mystic": {
+    "payload": {
+      "bar": [
+        {
+          "abilityId": "ward"
+        },
+        {},
+        {},
+        {},
+        {}
+      ],
+      "experience": 0,
+      "level": 6,
+      "role": "mystic",
+      "talents": [
+        {
+          "rank": 2,
+          "talentId": "ward"
+        },
+        {
+          "rank": 1,
+          "talentId": "sense-the-fallen"
+        }
+      ]
+    },
+    "tag": "progression"
+  },
+  "progression-no-role": {
+    "payload": {
+      "bar": [
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      "experience": 40,
+      "level": 1,
+      "talents": []
+    },
+    "tag": "progression"
   },
   "push": {
     "payload": {
@@ -1727,6 +1897,12 @@
       "result": "emailExists"
     },
     "tag": "registerResult"
+  },
+  "resetTalents": {
+    "payload": {
+      "carrierId": "npc:EdariaFighterHall/pugnax"
+    },
+    "tag": "resetTalents"
   },
   "revokeOtherSessions": {
     "payload": {},
@@ -1981,6 +2157,22 @@
     },
     "tag": "sessionToken"
   },
+  "setBar": {
+    "payload": {
+      "places": [
+        {},
+        {
+          "abilityId": "lunge"
+        },
+        {},
+        {
+          "abilityId": "cleave"
+        },
+        {}
+      ]
+    },
+    "tag": "setBar"
+  },
   "shareQuest": {
     "payload": {
       "questId": "follow-through-task"
@@ -1997,6 +2189,12 @@
     "payload": {},
     "tag": "sheathe"
   },
+  "spendTalent": {
+    "payload": {
+      "talentId": "follow-through"
+    },
+    "tag": "spendTalent"
+  },
   "stand": {
     "payload": {},
     "tag": "stand"
@@ -2006,13 +2204,6 @@
       "entry": 3
     },
     "tag": "stand"
-  },
-  "study": {
-    "payload": {
-      "carrierId": "npc:EdariaFighterHall/pugnax",
-      "teachingId": "follow-through"
-    },
-    "tag": "study"
   },
   "swap": {
     "payload": {
@@ -2052,6 +2243,23 @@
       "z": 4.5
     },
     "tag": "telegraph"
+  },
+  "threat": {
+    "payload": {
+      "monsterId": "monster:7",
+      "share": 108,
+      "status": 2,
+      "targetId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c"
+    },
+    "tag": "threat"
+  },
+  "threat-off-the-table": {
+    "payload": {
+      "monsterId": "monster:7",
+      "status": 0,
+      "targetId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+    },
+    "tag": "threat"
   },
   "turn": {
     "payload": {

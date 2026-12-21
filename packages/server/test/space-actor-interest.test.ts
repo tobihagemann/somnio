@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SomnioMessage } from '@somnio/protocol';
+import { PATHS, SPEC_GRANTS } from '@somnio/core';
 import type { Sector } from '@somnio/core';
-import type { SpaceActorOptions } from '../src/world/spaceActor.ts';
-import { MOONSTONE, energy, energyOf, engage, lucidity, wearing } from './support/combat.ts';
+import type { SpaceActor, SpaceActorOptions } from '../src/world/spaceActor.ts';
+import { MOONSTONE, energy, energyOf, engage, payloads, progression, wearing } from './support/combat.ts';
 import { collectMessages, entities, entityMoves, vitalsOutbox } from './support/frames.ts';
 import { attachPlayer, landsAtCenter, makeClockedSpace, makeMonsterGround, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
 
@@ -93,6 +94,58 @@ describe('interest on a line of three sectors', () => {
   });
 });
 
+describe('a Pool of Light on a line of three sectors', () => {
+  /** A Moonmender holding Pool of Light at x 5 in West, who lays one at their own feet with Shared Light, and its frame as laid. */
+  function laid(space: SpaceActor) {
+    const bar = SPEC_GRANTS['healer-mender'].abilities;
+    const healer = attachPlayer(space, { x: 5, z: 10 }, 'healer', {
+      character: {
+        progression: progression(
+          'healer',
+          { 'pool-of-light': 1 },
+          { level: 10, spec: 'healer-mender', bars: { 'healer-mender': [0, 1, 2, 3, 4].map((place) => bar[place]) } },
+        ),
+      },
+      inventory: wearing(MOONSTONE),
+    });
+    space.handleTarget(healer.entityId, healer.entityId);
+    space.handleUseAbility('shared-light', healer.entityId);
+    return { healer, pool: { id: 'pool-1', x: 5, z: 10, radius: PATHS.poolOfLight.meters, seconds: PATHS.poolOfLight.seconds } };
+  }
+
+  it('is sent as it is laid to everyone who sees its sector, and to no one else', async () => {
+    const { space, join } = line();
+    const near = join('near', 25);
+    const far = join('far', 45);
+    const { pool } = laid(space);
+    expect(payloads(await collectMessages(near.outbox), 'poolOfLight')).toEqual([pool]);
+    expect(payloads(await collectMessages(far.outbox), 'poolOfLight')).toEqual([]);
+  });
+
+  it('is sent with its seconds left to a dreamer who comes into view of it, and with none as it leaves their view', async () => {
+    const { clock, space, join, walk } = line();
+    const walker = join('walker', 45);
+    const { pool } = laid(space);
+    clock.ms += 1000;
+    const late = join('late', 25);
+    walk(walker.entityId, 39);
+    walk(walker.entityId, 42);
+    expect(payloads(await collectMessages(late.outbox), 'poolOfLight')).toEqual([{ ...pool, seconds: 5 }]);
+    expect(payloads(await collectMessages(walker.outbox), 'poolOfLight')).toEqual([
+      { ...pool, seconds: 1 },
+      { ...pool, seconds: 0 },
+    ]);
+  });
+
+  it('ends for everyone who sees it as its caster leaves the space', async () => {
+    const { space, join } = line();
+    const near = join('near', 25);
+    const { healer, pool } = laid(space);
+    space.handOver(healer.entityId, true);
+    expect(payloads(await collectMessages(near.outbox), 'poolOfLight')).toEqual([pool, { ...pool, seconds: 0 }]);
+  });
+});
+
 describe('a target on a line of three sectors', () => {
   it('drops a target standing out of view', () => {
     const { clock, space, join } = line();
@@ -110,7 +163,7 @@ describe('a target on a line of three sectors', () => {
     const watcher = vitalsOutbox(clock);
     const watcherId = attachPlayer(space, { x: 5, z: 10 }, 'watcher', { outbox: watcher.outbox }).entityId;
     const walker = attachPlayer(space, { x: 25, z: 10 }, 'walker', {
-      character: { lucidity: lucidity('healer', { touch: 2 }), energy: energy({ healthCurrent: 50 }) },
+      character: { progression: progression('healer', { touch: 2 }), energy: energy({ healthCurrent: 50 }) },
       inventory: wearing(MOONSTONE),
     });
     space.handleTarget(walker.entityId, watcherId);
@@ -128,7 +181,7 @@ describe('a target on a line of three sectors', () => {
   it('switches Mend off once its target leaves view, so the Healer mends them no more when they are back and targeted again', () => {
     const { space, walk } = line();
     const healerId = attachPlayer(space, { x: 5, z: 10 }, 'healer', {
-      character: { lucidity: lucidity('healer', { touch: 2 }) },
+      character: { progression: progression('healer', { touch: 2 }) },
       inventory: wearing(MOONSTONE),
     }).entityId;
     const patient = attachPlayer(space, { x: 6, z: 10 }, 'patient', { character: { energy: energy({ healthCurrent: 50 }) } });

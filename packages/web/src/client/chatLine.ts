@@ -1,5 +1,5 @@
-import type { EliteTraitId, QuestId, QuestOrBountyId, TeachingId } from '@somnio/core';
-import type { Emote, ForcedMove, LootContentsMessage, QuestShareOutcome, Role, SpeechKind } from '@somnio/protocol';
+import type { EliteTraitId, MonsterKindId, QuestId, QuestOrBountyId, TalentId } from '@somnio/core';
+import type { Emote, ForcedMove, LootContentsMessage, QuestShareOutcome, Role, Spec, SpeechKind } from '@somnio/protocol';
 import type { CompassPoint } from './compass';
 
 /**
@@ -51,7 +51,12 @@ export type ChatLine =
   | { kind: 'rewarded'; contents: LootContentsMessage }
   | { kind: 'bagFull' }
   | { kind: 'becameRole'; role: Role }
-  | { kind: 'rankGained'; teachingId: TeachingId; rank: number }
+  | { kind: 'becamePath'; spec: Spec }
+  | { kind: 'rankGained'; talentId: TalentId; rank: number }
+  /** A master took back the `points` talent points spent in the role's tree and the tree of the path in use. */
+  | { kind: 'talentsReset'; master: string; points: number }
+  | { kind: 'levelReached'; level: number }
+  | { kind: 'noExperience'; monsterKind: MonsterKindId }
   | { kind: 'placeFound'; found: number; total: number }
   | { kind: 'questDone'; questId: QuestId; turnIn: string }
   /** `turnIn` names the keeper a bounty is turned in to, and is left out for one turned in at the bounty board. */
@@ -61,6 +66,8 @@ export type ChatLine =
   | { kind: 'questTakenFrom'; questId: QuestOrBountyId; fromName: string }
   | { kind: 'bountiesRanOut'; count: number }
   | { kind: 'fell' }
+  /** The player's Shade fell, and Call Shade is ready again `seconds` later. */
+  | { kind: 'shadeFell'; seconds: number }
   | { kind: 'raised'; healerNames: string[] }
   | { kind: 'raiseBroken'; healerNames: string[] }
   | { kind: 'raisedOther'; targetName: string }
@@ -73,6 +80,8 @@ export type ChatLine =
   | { kind: 'followsYou'; name: string }
   | { kind: 'stoppedFollowingYou'; name: string }
   | { kind: 'wokeWeakened' }
+  | { kind: 'walking' }
+  | { kind: 'running' }
   | { kind: 'doorOpensAtNight' }
   | { kind: 'credentialSaveFailed' }
   | { kind: 'loggedOutOtherBrowsers'; count: number }
@@ -132,7 +141,11 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
     case 'rewarded':
     case 'bagFull':
     case 'becameRole':
+    case 'becamePath':
     case 'rankGained':
+    case 'talentsReset':
+    case 'levelReached':
+    case 'noExperience':
     case 'placeFound':
     case 'questDone':
     case 'bountyDone':
@@ -141,6 +154,7 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
     case 'questTakenFrom':
     case 'bountiesRanOut':
     case 'fell':
+    case 'shadeFell':
     case 'raised':
     case 'raiseBroken':
     case 'raisedOther':
@@ -153,6 +167,8 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
     case 'followsYou':
     case 'stoppedFollowingYou':
     case 'wokeWeakened':
+    case 'walking':
+    case 'running':
     case 'doorOpensAtNight':
     case 'loggedOutOtherBrowsers':
       return 'itemInfo';

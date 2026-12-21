@@ -296,7 +296,7 @@ describe('host handlers', () => {
   });
 });
 
-describe('the Run key', () => {
+describe('the Walk key', () => {
   let container: HTMLElement;
 
   beforeEach(() => {
@@ -319,17 +319,17 @@ describe('the Run key', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', cancelable: true, ...init }));
   }
 
-  it('toggles Run on each press of R, and lights the Run button while it is on', () => {
+  it('toggles Walk on each press of R, and lights the Walk button while it is on', () => {
     const app = inWorld();
-    const runButton = container.querySelector<HTMLButtonElement>('button[aria-label="Run"]')!;
+    const walkButton = container.querySelector<HTMLButtonElement>('button[aria-label="Walk"]')!;
 
     pressR();
-    expect(app.session.running).toBe(true);
-    expect(runButton.getAttribute('aria-pressed')).toBe('true');
+    expect(app.session.walking).toBe(true);
+    expect(walkButton.getAttribute('aria-pressed')).toBe('true');
 
     pressR({ key: 'R', shiftKey: true });
-    expect(app.session.running).toBe(false);
-    expect(runButton.getAttribute('aria-pressed')).toBe('false');
+    expect(app.session.walking).toBe(false);
+    expect(walkButton.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('does not toggle again while R is held down and repeats', () => {
@@ -338,28 +338,28 @@ describe('the Run key', () => {
     pressR();
     pressR({ repeat: true });
 
-    expect(app.session.running).toBe(true);
+    expect(app.session.walking).toBe(true);
   });
 
   it.each<[string, (app: AppShell) => void]>([
     ['an overlay is up', (app) => (app.controller.presentedOverlay = { kind: 'gameMenu' })],
     ['the chat input has focus', (app) => app.hud.chatInput.dispatchEvent(new FocusEvent('focus'))],
-  ])('leaves Run alone while %s, where R is typed', (_label, arrange) => {
+  ])('leaves Walk alone while %s, where R is typed', (_label, arrange) => {
     const app = inWorld();
     arrange(app);
 
     pressR();
 
-    expect(app.session.running).toBe(false);
+    expect(app.session.walking).toBe(false);
   });
 
-  it('toggles Run from the button on the HUD too', () => {
+  it('toggles Walk from the button on the HUD too', () => {
     const app = inWorld();
-    const runButton = container.querySelector<HTMLButtonElement>('button[aria-label="Run"]')!;
+    const walkButton = container.querySelector<HTMLButtonElement>('button[aria-label="Walk"]')!;
 
-    runButton.click();
-    expect(app.session.running).toBe(true);
-    runButton.click();
-    expect(app.session.running).toBe(false);
+    walkButton.click();
+    expect(app.session.walking).toBe(true);
+    walkButton.click();
+    expect(app.session.walking).toBe(false);
   });
 });

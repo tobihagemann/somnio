@@ -277,6 +277,7 @@ export class SplashDirector {
       facing: actor.facing,
       gait: actor.gait,
       condition: actor.condition,
+      level: undefined,
       service: undefined,
       people: actor.people,
       outfit: actor.outfit,

@@ -129,6 +129,11 @@ export function fixtureCarrierId(sectorName: string, fixtureId: string): string 
   return `fixture:${sectorName}/${fixtureId}`;
 }
 
+/** The sector a carrier stands in, read from its id (`npcEntityId`, `fixtureCarrierId`), or `undefined` for a service. */
+export function carrierSector(carrierId: string): string | undefined {
+  return /^(?:npc|fixture):(.+)\/[^/]+$/.exec(carrierId)?.[1];
+}
+
 /** A fixture by its carrier id, standing at its placement's center in the coordinates of its sector's space. */
 export interface PlacedFixture {
   id: string;

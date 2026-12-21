@@ -16,6 +16,8 @@ import {
   LOOT_KINDS,
   NIGHTMARE_RANKS,
   POSES,
+  AVOIDANCES,
+  LANDED_KINDS,
   RAISING_STATES,
   RARITIES,
   ABILITY_PHASES,
@@ -23,6 +25,7 @@ import {
   QUEST_SHARE_OUTCOMES,
   REGISTER_RESULTS,
   ROLES,
+  SPECS,
   SECTOR_KINDS,
   SERVICES,
   SPEECH_KINDS,
@@ -36,6 +39,7 @@ import {
   bountyIdParts,
   decodeSomnioMessage,
   encodeSomnioMessage,
+  LEVEL_CAP,
   MAX_WIRE_FRAME_SIZE,
   sameOutfit,
   truncateToUTF8Bytes,
@@ -136,9 +140,18 @@ describe('runtime validation the erased types cannot do', () => {
     facing: 0,
     gait: 'jog',
     condition: 'hale',
+    level: 1,
   };
-  const lucidity = { ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }] };
-  const item = { id: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b', baseId: 'sword', tier: 1, rarity: 'uncommon', affixes: [{ affixId: 'damage', value: 2 }] };
+  const bar = [{ abilityId: 'cleave' }, {}, {}, {}, {}];
+  const progression = { level: 2, experience: 0, talents: [{ talentId: 'strike', rank: 1 }], bar };
+  const item = {
+    id: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
+    baseId: 'sword',
+    tier: 1,
+    rarity: 'uncommon',
+    affixes: [{ affixId: 'damage', value: 2 }],
+    requiredLevel: 1,
+  };
   const bagged = { place: 0, item };
   const inventory = { coins: 100, equipped: [], bag: [bagged] };
   const loot = { lootId: 'loot-1', x: 1, z: 2, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'uncommon' } };
@@ -151,6 +164,7 @@ describe('runtime validation the erased types cannot do', () => {
   const say = { entityId: 'a', name: 'Alice', kind: 'say', text: 'hallo', clarity: 1, x: 0, z: 0 };
   const raising = { targetId: 'b', healerIds: ['a'], state: 'holding', progress: 0, seconds: 6 };
   const telegraph = { id: 'telegraph-1', casterId: 'monster:3', kind: 'wail', x: 4, z: 6, heading: 30, seconds: 2.5, totalSeconds: 3.5 };
+  const poolOfLight = { id: 'pool-1', x: 4, z: 6, radius: 2, seconds: 6 };
   const bounty = { day: 3, land: 'Graveyard', monsterKind: 'ghost', objective: 'collect', count: 4, reward: { coins: 48, gear: 1 } };
   const room = { name: 'Cellar', kind: 'interior', brightness: 50, size: { width: 10, depth: 10 }, ground: { backgroundMaterialId: 'wood-warm', marks: [] } };
 
@@ -295,6 +309,30 @@ describe('runtime validation the erased types cannot do', () => {
       'inventory',
       { ...inventory, bag: [{ place: 0, item: { ...item, line: 'healer' } }] },
       /bag\[0\]\.item\.line: expected no line on an item of rarity "uncommon", got "healer"/,
+    ],
+    [
+      'an item without the level it requires',
+      'inventory',
+      { ...inventory, bag: [{ place: 0, item: { ...item, requiredLevel: undefined } }] },
+      /bag\[0\]\.item\.requiredLevel/,
+    ],
+    [
+      'an item requiring no level',
+      'inventory',
+      { ...inventory, bag: [{ place: 0, item: { ...item, requiredLevel: 0 } }] },
+      /bag\[0\]\.item\.requiredLevel: expected a level from 1 to 30, got 0/,
+    ],
+    [
+      'an item requiring a level past the cap',
+      'inventory',
+      { ...inventory, bag: [{ place: 0, item: { ...item, requiredLevel: 31 } }] },
+      /bag\[0\]\.item\.requiredLevel: expected a level from 1 to 30, got 31/,
+    ],
+    [
+      'an item requiring a part of a level',
+      'inventory',
+      { ...inventory, bag: [{ place: 0, item: { ...item, requiredLevel: 1.5 } }] },
+      /bag\[0\]\.item\.requiredLevel/,
     ],
     [
       'a negative affix value',
@@ -493,6 +531,15 @@ describe('runtime validation the erased types cannot do', () => {
     ['an elite trait that is no id', 'entity', { ...entity, rank: 'elite', trait: 'Stony' }, /trait: expected an id/],
     ['a summoner that is no string', 'entity', { ...entity, summonedBy: 3 }, /summonedBy: expected a string, got number/],
     ['an over-cap summoner', 'entity', { ...entity, summonedBy: overCapEntityId }, /summonedBy: exceeds 320 UTF-8 bytes/],
+    ['a summon without its owner', 'entity', { ...entity, id: 'summon:a', kind: 'summon' }, /ownerId: expected a string, got nothing/],
+    ['an owner on a nightmare', 'entity', { ...entity, ownerId: 'a' }, /ownerId: expected no owner on an entity of kind "monster"/],
+    ['a nightmare without a level', 'entity', { ...entity, level: undefined }, /level: expected Int32, got nothing/],
+    ['a dreamer of level 0', 'entity', { ...entity, id: 'a', kind: 'player', people: 'vigils', level: 0 }, /level: expected a level from 1 to 30, got 0/],
+    ['a level past the cap', 'progression', { ...progression, level: 31 }, /level: expected a level from 1 to 30, got 31/],
+    ['a fractional level', 'levelUp', { entityId: 'a', level: 2.5 }, /level: expected Int32, got fractional 2.5/],
+    ['negative experience', 'progression', { ...progression, experience: -1 }, /experience: expected a non-negative number/],
+    ['a level up without its dreamer', 'levelUp', { level: 2 }, /entityId: expected a string, got nothing/],
+    ['a nightmare kind that is no id', 'noExperience', { monsterKind: 'Wolf' }, /monsterKind: expected an id/],
     ['an unknown telegraph kind', 'telegraph', { ...telegraph, kind: 'roar' }, /kind: unknown value "roar"/],
     ['a telegraph id outside the id alphabet', 'telegraph', { ...telegraph, id: 'Wail 1' }, /id: expected an id/],
     ['a telegraph without its caster', 'telegraph', { ...telegraph, casterId: undefined }, /casterId: expected a string, got nothing/],
@@ -671,7 +718,7 @@ describe('runtime validation the erased types cannot do', () => {
       { entityId: 'a', emoteId: 'wave', line: { name: 'Aurel', target: { ...emoteTarget, trait: 'Stony' } } },
       /target\.trait: expected an id/,
     ],
-    ['an unknown role', 'lucidity', { ...lucidity, role: 'bard' }, /unknown value "bard"/],
+    ['an unknown role', 'progression', { ...progression, role: 'bard' }, /unknown value "bard"/],
     ['a quest id outside the id alphabet', 'acceptQuest', { carrierId: 'npc:a/b', questId: 'Fighter Trial' }, /questId: expected an id/],
     ['a quest to give up without its id', 'abandonQuest', {}, /questId/],
     ['a held quest id outside the id alphabet', 'quests', { active: [{ questId: 'Fighter Trial', progress: [0] }], done: [] }, /questId: expected an id/],
@@ -748,17 +795,49 @@ describe('runtime validation the erased types cannot do', () => {
     ['a share answer from an over-cap name', 'questShareAnswer', { questId: 'a', name: overCapId, outcome: 'took' }, /name: exceeds 64 UTF-8 bytes/],
     ['a share answer without its quest', 'questShareAnswer', { name: 'Mira', outcome: 'took' }, /questId: expected a string, got nothing/],
     ['no bounty running out', 'bountiesRanOut', { count: 0 }, /count: expected a count of 1 or more, got 0/],
-    ['a teaching id outside the id alphabet', 'study', { carrierId: 'npc:a/b', teachingId: 'followThrough' }, /teachingId: expected an id/],
-    ['a studied teaching outside the id alphabet', 'lucidity', { ...lucidity, study: 'Follow Through' }, /study: expected an id/],
-    ['a negative rank', 'lucidity', { ranks: [{ teachingId: 'strike', rank: -1, practice: 0 }] }, /rank: expected a non-negative number/],
-    ['a fractional rank', 'lucidity', { ranks: [{ teachingId: 'strike', rank: 1.5, practice: 0 }] }, /fractional 1.5/],
-    ['negative practice', 'lucidity', { ranks: [{ teachingId: 'strike', rank: 1, practice: -0.5 }] }, /practice: expected a non-negative number/],
+    ['a talent to spend outside the id alphabet', 'spendTalent', { talentId: 'followThrough' }, /talentId: expected an id/],
+    ['a talent to spend without its id', 'spendTalent', {}, /talentId: expected a string, got nothing/],
+    ['a reset without its master', 'resetTalents', {}, /carrierId: expected a string, got nothing/],
+    ['a path no role divides into', 'chooseSpec', { carrierId: 'npc:a/b', spec: 'fighter-mage' }, /spec: unknown value "fighter-mage"/],
+    ['a path asked of no master', 'chooseSpec', { spec: 'fighter-tank' }, /carrierId: expected a string, got nothing/],
+    ['a bar of six places', 'setBar', { places: [...bar, {}] }, /places: exceeds 5 records \(got 6\)/],
+    ['a bar of four places', 'setBar', { places: bar.slice(1) }, /places: expected 5 places, got 4/],
     [
-      'more ranks than the cap',
-      'lucidity',
-      // The first rank is no object, so only a count checked before the ranks reports the cap.
-      { ranks: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxLucidityRanks }, (_, index) => ({ teachingId: `t${index}`, rank: 1, practice: 0 }))] },
-      /ranks: exceeds 32 records \(got 33\)/,
+      'an ability on two places',
+      'setBar',
+      { places: [{ abilityId: 'cleave' }, {}, { abilityId: 'cleave' }, {}, {}] },
+      /places\[2\]\.abilityId: ability "cleave" on two places/,
+    ],
+    ['an ability on a place outside the id alphabet', 'setBar', { places: [{ abilityId: 'Deep Mend' }, {}, {}, {}, {}] }, /abilityId: expected an id/],
+    ['a path no role divides into in progression', 'progression', { ...progression, spec: 'mystic' }, /spec: unknown value "mystic"/],
+    ['progression without its bar', 'progression', { level: 2, experience: 0, talents: [] }, /bar: expected an array, got nothing/],
+    [
+      'a talent held outside the id alphabet',
+      'progression',
+      { ...progression, talents: [{ talentId: 'Follow Through', rank: 1 }] },
+      /talentId: expected an id/,
+    ],
+    ['a talent held at no rank', 'progression', { ...progression, talents: [{ talentId: 'strike', rank: 0 }] }, /rank: expected a rank of 1 or more, got 0/],
+    ['a fractional rank', 'progression', { ...progression, talents: [{ talentId: 'strike', rank: 1.5 }] }, /fractional 1.5/],
+    [
+      'a talent held twice',
+      'progression',
+      {
+        ...progression,
+        talents: [
+          { talentId: 'strike', rank: 1 },
+          { talentId: 'strike', rank: 2 },
+        ],
+      },
+      /talents\[1\]\.talentId: talent "strike" held twice/,
+    ],
+    ['progression without its talents', 'progression', { level: 2, experience: 0 }, /talents: expected an array, got nothing/],
+    [
+      'more talents than the cap',
+      'progression',
+      // The first talent is no object, so only a count checked before the talents reports the cap.
+      { ...progression, talents: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxTalents }, (_, index) => ({ talentId: `t${index}`, rank: 1 }))] },
+      /talents: exceeds 128 records \(got 129\)/,
     ],
     ['an unknown raising state', 'raising', { ...raising, state: 'paused' }, /unknown value "paused"/],
     ['a raise held by no one', 'raising', { ...raising, healerIds: [] }, /healerIds: expected at least one healer/],
@@ -786,7 +865,36 @@ describe('runtime validation the erased types cannot do', () => {
     ['a blow without its outcome', 'blow', { attackerId: 'a', targetId: 'b' }, /hit: expected a bool/],
     ['a blow without its target', 'blow', { attackerId: 'a', hit: false }, /targetId: expected a string, got nothing/],
     ['an evaded blow that is no bool', 'blow', { attackerId: 'a', targetId: 'b', hit: false, evaded: 1 }, /evaded: expected a bool/],
+    ['a blow naming the main hand, which no blow names', 'blow', { attackerId: 'a', targetId: 'b', hit: true, hand: 'mainHand' }, /hand/],
+    ['a miss that says what landed', 'blow', { attackerId: 'a', targetId: 'b', hit: false, amount: 3 }, /amount: expected no amount on a miss/],
+    ['a hit that says how it was avoided', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: 3, avoided: 'dodge' }, /avoided: expected it only/],
+    ['an evaded blow that says how it was avoided', 'blow', { attackerId: 'a', targetId: 'b', hit: false, evaded: true, avoided: 'block' }, /avoided/],
+    ['an unknown way to avoid a blow', 'blow', { attackerId: 'a', targetId: 'b', hit: false, avoided: 'duck' }, /unknown value "duck"/],
+    ['a critical strike without its amount', 'blow', { attackerId: 'a', targetId: 'b', hit: true, crit: true }, /amount: expected the amount/],
+    ['a critical strike of false', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: 3, crit: false }, /crit: expected true or nothing/],
+    [
+      'a shield that took none',
+      'blow',
+      { attackerId: 'a', targetId: 'b', hit: true, amount: 3, absorbed: 0 },
+      /absorbed: expected an absorbed share of 1 or more/,
+    ],
+    ['a negative amount', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: -1 }, /amount: expected a non-negative number/],
+    ['a fractional amount', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: 2.5 }, /amount/],
+    ['a blow that heals past full', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: 3, overheal: 2 }, /overheal: expected nothing here/],
     ['a mend without its target', 'mend', {}, /targetId: expected/],
+    ['a mend a shield took', 'mend', { targetId: 'a', amount: 3, absorbed: 2 }, /absorbed: expected nothing here/],
+    ['a mend past full without its amount', 'mend', { targetId: 'a', overheal: 2 }, /amount: expected the amount/],
+    ['a landing without its amount', 'landed', { targetId: 'a', kind: 'harm' }, /amount: expected the amount that landed/],
+    ['a landing of an unknown kind', 'landed', { targetId: 'a', kind: 'slow', amount: 3 }, /unknown value "slow"/],
+    ['a heal a shield took', 'landed', { targetId: 'a', kind: 'heal', amount: 3, absorbed: 2 }, /absorbed: expected nothing here/],
+    ['a harm past full', 'landed', { targetId: 'a', kind: 'harm', amount: 3, overheal: 2 }, /overheal: expected nothing here/],
+    ['a threat status past 3', 'threat', { monsterId: 'monster:7', status: 4 }, /status: expected a status from 0 to 3, got 4/],
+    ['a threat without its nightmare', 'threat', { status: 1 }, /monsterId: expected a string, got nothing/],
+    ['a negative threat share', 'threat', { monsterId: 'monster:7', status: 1, share: -5 }, /share: expected a non-negative number/],
+    ['a pool of light with no radius', 'poolOfLight', { ...poolOfLight, radius: 0 }, /radius: expected a positive length/],
+    ['a pool of light with negative time left', 'poolOfLight', { ...poolOfLight, seconds: -1 }, /seconds: expected a non-negative number/],
+    ['a pool of light without its id', 'poolOfLight', { ...poolOfLight, id: undefined }, /id: expected/],
+    ['a pool of light past the meter cap', 'poolOfLight', { ...poolOfLight, z: 1e9 }, /z: /],
     ['a notice without its nightmare', 'notice', {}, /monsterId: expected a string, got nothing/],
     ['a sensed bearing without its name', 'sensed', { bearings: [{ x: 1, z: 2 }] }, /name: expected a string, got nothing/],
     ['an over-cap sensed name', 'sensed', { bearings: [{ name: overCapId, x: 1, z: 2 }] }, /name: exceeds 64 UTF-8 bytes/],
@@ -912,8 +1020,9 @@ describe('runtime validation the erased types cannot do', () => {
     expect(() => decodeSomnioMessage(frame('inventory', { ...inventory, equipped: everySlotWorn }))).not.toThrow();
     const atCapMoves = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxMovesPerFrame }, (_, index) => ({ ...move, id: `m${index}` }));
     expect(() => decodeSomnioMessage(frame('moves', { moves: atCapMoves }))).not.toThrow();
-    const atCapRanks = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxLucidityRanks }, (_, index) => ({ teachingId: `t${index}`, rank: 1, practice: 0 }));
-    expect(() => decodeSomnioMessage(frame('lucidity', { ranks: atCapRanks }))).not.toThrow();
+    const atCapTalents = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxTalents }, (_, index) => ({ talentId: `t${index}`, rank: 1 }));
+    expect(() => decodeSomnioMessage(frame('progression', { ...progression, talents: atCapTalents }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('setBar', { places: bar }))).not.toThrow();
     const atCapHealers = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxRaiseHealers }, (_, index) => `h${index}`);
     expect(() => decodeSomnioMessage(frame('raising', { targetId: 'b', healerIds: atCapHealers, state: 'holding', progress: 0, seconds: 0 }))).not.toThrow();
     const atCapCharacters = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxCharactersPerAccount }, (_, index) => ({
@@ -986,9 +1095,11 @@ describe('round trips', () => {
     expect(decoded).toEqual({ tag: 'quests', payload: { active: [], done: [], bounties: [{ ...bounty, reward: { coins: 48 } }] } });
   });
 
-  it('lucidity decodes a dreamer with no role or study without those keys', () => {
-    const decoded = decodeSomnioMessage(frame('lucidity', { role: null, ranks: [], study: null }));
-    expect(decoded).toEqual({ tag: 'lucidity', payload: { ranks: [] } });
+  it('progression decodes a dreamer with no role and no path without the keys, and an empty place without its ability', () => {
+    const decoded = decodeSomnioMessage(
+      frame('progression', { level: 1, experience: 0, role: null, spec: null, talents: [], bar: [{ abilityId: null }, {}, {}, {}, {}] }),
+    );
+    expect(decoded).toEqual({ tag: 'progression', payload: { level: 1, experience: 0, talents: [], bar: [{}, {}, {}, {}, {}] } });
   });
 
   /** Without a target a `target` clears, so the key must stay absent. */
@@ -1014,6 +1125,7 @@ describe('round trips', () => {
     expect('rank' in decoded.payload).toBe(false);
     expect('trait' in decoded.payload).toBe(false);
     expect('posture' in decoded.payload).toBe(false);
+    expect('level' in decoded.payload).toBe(false);
   });
 
   /** A standing dreamer with drawn hands is told by keys left out, so a frame sending them as null must decode without them. */
@@ -1037,6 +1149,7 @@ describe('round trips', () => {
         facing: 0,
         gait: 'walk',
         condition: 'hale',
+        level: 1,
         outfit: [],
         posture: { attacking: true },
       },
@@ -1068,7 +1181,7 @@ describe('round trips', () => {
 
   /** The golden frames carry an Epic's line on each item frame and outfit piece. A neutral one sent with `line: null` decodes without the key. */
   it('decodes a neutral item, trade, drop, and outfit piece without a line key', () => {
-    const item = { id: 'cap-1', baseId: 'cap', tier: 3, rarity: 'rare', line: null, affixes: [] };
+    const item = { id: 'cap-1', baseId: 'cap', tier: 3, rarity: 'rare', line: null, affixes: [], requiredLevel: 13 };
     const contents = { kind: 'item', baseId: 'cap', tier: 3, rarity: 'rare', line: null };
     const inventory = decodeSomnioMessage(
       frame('inventory', {
@@ -1183,7 +1296,7 @@ describe('UTF-8 byte counting', () => {
  */
 describe('string literal sets', () => {
   it('pins EntityKind', () => {
-    expect(ENTITY_KINDS).toEqual(['player', 'npc', 'monster']);
+    expect(ENTITY_KINDS).toEqual(['player', 'npc', 'monster', 'summon']);
   });
 
   it('pins Gait', () => {
@@ -1238,6 +1351,10 @@ describe('string literal sets', () => {
     expect(ROLES).toEqual(['fighter', 'healer', 'mystic']);
   });
 
+  it('pins Spec', () => {
+    expect(SPECS).toEqual(['fighter-tank', 'fighter-blades', 'healer-mender', 'healer-warden', 'mystic-shadow', 'mystic-summoner']);
+  });
+
   it('pins Service', () => {
     expect(SERVICES).toEqual(['fighterMaster', 'healerMaster', 'mysticMaster', 'shopkeeper', 'bountyBoard']);
   });
@@ -1260,6 +1377,14 @@ describe('string literal sets', () => {
 
   it('pins SpeechKind', () => {
     expect(SPEECH_KINDS).toEqual(['whisper', 'say', 'yell']);
+  });
+
+  it('pins Avoidance', () => {
+    expect(AVOIDANCES).toEqual(['dodge', 'parry', 'block']);
+  });
+
+  it('pins LandedKind', () => {
+    expect(LANDED_KINDS).toEqual(['harm', 'heal']);
   });
 
   it('pins TradeKind', () => {
@@ -1301,7 +1426,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(35);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(40);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1339,12 +1464,14 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxDoneQuests).toBe(256);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBounties).toBe(64);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxItemAffixes).toBe(8);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxLucidityRanks).toBe(32);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxTalents).toBe(128);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.barPlaces).toBe(5);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxEntityEffects).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxAbilityCooldowns).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSensedBearings).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxCharactersPerAccount).toBe(4);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxMovesPerFrame).toBe(256);
+    expect(LEVEL_CAP).toBe(30);
   });
 });
 

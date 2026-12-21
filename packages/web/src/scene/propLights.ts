@@ -13,13 +13,33 @@ export const PROP_LIGHT_COLOR = 0xffa24f;
 export const PROP_LIGHT_DISTANCE = 4.2;
 export const PROP_LIGHT_DECAY = 1.4;
 
-/** Each kind's pool intensity, in three.js units, and the size of its halo, in meters. */
-export const PROP_LIGHT_PRESETS: Record<LightKind, { intensity: number; halo: number }> = {
+/** The kinds of flame a prop carries: every light kind but the skylight. */
+export type FlameKind = Exclude<LightKind, 'skylight'>;
+
+/** Each kind of flame's pool intensity, in three.js units, and the size of its halo, in meters. */
+export const PROP_LIGHT_PRESETS: Record<FlameKind, { intensity: number; halo: number }> = {
   candle: { intensity: 1.3, halo: 0.35 },
   hearth: { intensity: 3.2, halo: 0.75 },
   lamp: { intensity: 1.6, halo: 0.4 },
   torch: { intensity: 2.4, halo: 0.55 },
 };
+
+/**
+ * Light falling from the ceiling over a prop, as through an opening over the Queen's dais. It hangs
+ * where the prop's `light` says, shows no flame and no halo, holds steady, and is a paler white than
+ * the flames. It reaches only a little further than it hangs high, so it pools on the floor under
+ * it, brightest at the middle, and leaves the walls to the flames.
+ */
+export const SKYLIGHT = { color: 0xfff0d2, intensity: 9, distance: 4.6, decay: PROP_LIGHT_DECAY };
+
+/**
+ * How many of the pool's lights a room's flames share (`shareLights`) once each of its skylights has
+ * taken one of its own, first. The flames always keep one, so a room's skylights past the pool's
+ * size less one go unlit.
+ */
+export function flameLights(skylights: number, lights: number = PROP_LIGHT_POOL_SIZE): number {
+  return lights - Math.min(skylights, lights - 1);
+}
 
 /** A flame's two waves: a slow swell and a quick ripple, the ripple turned twice as far by a flame's phase. */
 const SWELL = { amplitude: 0.06, rate: 11 };

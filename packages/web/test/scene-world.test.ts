@@ -14,8 +14,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { HttpModelAssets, prototypeMeshesOf } from '@/scene/modelAssets';
 import type { ModelAssets, PrototypeMesh } from '@/scene/modelAssets';
 import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection, scaleForZoomFactor } from '@/scene/cameraRig';
-import { SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
-import { PROP_LIGHT_PRESETS } from '@/scene/propLights';
+import { BOSS_FIGHT_LIGHT, SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
+import { PROP_LIGHT_COLOR, PROP_LIGHT_DECAY, PROP_LIGHT_DISTANCE, PROP_LIGHT_PRESETS, SKYLIGHT } from '@/scene/propLights';
 import { MOVING_SHADOW_LAYER } from '@/scene/sunSnapshots';
 import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA } from '@/scene/animation';
 import { MAX_SHAKE_METERS, STRIKE_AT } from '@/scene/combatEffects';
@@ -1806,6 +1806,117 @@ describe('the world clock', () => {
   });
 });
 
+describe("a boss's fight lights the room", () => {
+  const boss = (overrides: Partial<ClientEntity> = {}): ClientEntity =>
+    player({ id: 'monster:1', kind: 'monster', characterModelId: 'hive-queen', position: { x: 12, z: 10 }, ...overrides });
+  /** The key light of a room of `brightness` at noon, the hour a scene with no clock shows. */
+  const keyOf = (brightness: number | undefined): number => sunState(12, brightness).sunIntensity;
+  /** Runs the scene on by `seconds`, a tenth of a second a frame. */
+  const run = (scene: WorldScene, seconds: number): void => {
+    for (let frame = 0; frame < Math.round(seconds * 10); frame += 1) scene.tick(0.1);
+  };
+  /** The Queen's cell at its own brightness, with the player and the boss standing in it. */
+  const cell = (options: { reducedMotion?: boolean; kind?: string } = {}): WorldScene => {
+    const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, 1, options.reducedMotion ?? false);
+    scene.addSector(interiorSector('QueensCell', { brightness: 55 }));
+    scene.placeEntity(player());
+    scene.placeEntity(boss({ characterModelId: options.kind ?? 'hive-queen' }));
+    return scene;
+  };
+
+  it('rises over the rise as a boss fights the player, and holds while it does', () => {
+    const scene = cell();
+    scene.showFight(true);
+
+    run(scene, BOSS_FIGHT_LIGHT.riseSeconds / 2);
+    expect(sunIntensity(scene)).toBeGreaterThan(keyOf(55));
+    expect(sunIntensity(scene)).toBeLessThan(keyOf(BOSS_FIGHT_LIGHT.brightness));
+
+    run(scene, BOSS_FIGHT_LIGHT.riseSeconds / 2);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(BOSS_FIGHT_LIGHT.brightness), 12);
+    expect(hemisphere(scene).intensity).toBeCloseTo(sunState(12, BOSS_FIGHT_LIGHT.brightness).hemisphereIntensity, 12);
+
+    run(scene, 30);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(BOSS_FIGHT_LIGHT.brightness), 12);
+  });
+
+  it.each([
+    ['the fight ends', (scene: WorldScene) => scene.showFight(false)],
+    ['the boss is driven off', (scene: WorldScene) => scene.updateCondition('monster:1', 'fallen')],
+  ])('eases back over the fall once %s', (_, end) => {
+    const scene = cell();
+    scene.showFight(true);
+    run(scene, BOSS_FIGHT_LIGHT.riseSeconds);
+
+    end(scene);
+    run(scene, BOSS_FIGHT_LIGHT.fallSeconds / 2);
+    expect(sunIntensity(scene)).toBeGreaterThan(keyOf(55));
+    expect(sunIntensity(scene)).toBeLessThan(keyOf(BOSS_FIGHT_LIGHT.brightness));
+
+    run(scene, BOSS_FIGHT_LIGHT.fallSeconds / 2);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(55), 12);
+  });
+
+  it('switches at once under reduced motion', () => {
+    const scene = cell({ reducedMotion: true });
+
+    scene.showFight(true);
+    scene.tick(0.016);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(BOSS_FIGHT_LIGHT.brightness), 12);
+
+    scene.showFight(false);
+    scene.tick(0.016);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(55), 12);
+  });
+
+  it('shows a fight told before the reveal at once, and keeps the held space as it was until then', () => {
+    const scene = makeScene();
+    scene.addSector(interiorSector('HiveCombs', { brightness: 40 }));
+    scene.placeEntity(player());
+
+    scene.enterSpace(world('QueensCell'));
+    scene.addSector(interiorSector('QueensCell', { brightness: 55 }));
+    scene.placeEntity(boss());
+    scene.showFight(true);
+    run(scene, 0.5);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(40), 12);
+
+    scene.placeEntity(player());
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(BOSS_FIGHT_LIGHT.brightness), 12);
+  });
+
+  it('starts the next room at its own light, its fight untold', () => {
+    const scene = cell();
+    scene.showFight(true);
+    run(scene, BOSS_FIGHT_LIGHT.riseSeconds);
+
+    scene.enterSpace(world('QueensCell'));
+    scene.addSector(interiorSector('QueensCell', { brightness: 55 }));
+    scene.placeEntity(boss());
+    scene.placeEntity(player());
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(55), 12);
+
+    run(scene, BOSS_FIGHT_LIGHT.riseSeconds);
+    expect(sunIntensity(scene)).toBeCloseTo(keyOf(55), 12);
+  });
+
+  it('changes nothing in a room with no boss standing, nor outdoors', () => {
+    const lair = cell({ kind: 'skeleton-minion' });
+    lair.showFight(true);
+    run(lair, BOSS_FIGHT_LIGHT.riseSeconds);
+    expect(sunIntensity(lair)).toBeCloseTo(keyOf(55), 12);
+
+    const outdoors = makeScene();
+    outdoors.addSector(sector());
+    outdoors.placeEntity(player());
+    outdoors.placeEntity(boss());
+    outdoors.showFight(true);
+    run(outdoors, BOSS_FIGHT_LIGHT.riseSeconds);
+    expect(sunIntensity(outdoors)).toBeCloseTo(keyOf(undefined), 12);
+    expect(hemisphere(outdoors).intensity).toBeCloseTo(sunState(12, undefined).hemisphereIntensity, 12);
+  });
+});
+
 function lightTypes(scene: WorldScene): string[] {
   return scene.scene.children
     .filter((child) => (child as THREE.Light).isLight)
@@ -1815,7 +1926,7 @@ function lightTypes(scene: WorldScene): string[] {
 
 describe('room lights', () => {
   const prop = (stem: string) => ({ stem, expectedClips: [] });
-  /** A candle, a lamp, and a torch, and a threshold whose door opens into the room it stands in. */
+  /** A candle, a lamp, a torch, a dais lit from the ceiling, and a threshold whose door opens into the room it stands in. */
   const registry = parseModelRegistry({
     characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: ['Idle'] } }],
     peoples: PEOPLES.map((people) => ({ people, model: 'hero', scale: [1, 1, 1] })),
@@ -1823,6 +1934,7 @@ describe('room lights', () => {
       { id: 'candle', model: prop('Candle'), footprint: { width: 0.2, depth: 0.2 }, colliders: [], light: { x: 0.05, y: 0.4, z: 0, kind: 'candle' } },
       { id: 'lamp', model: prop('Lamp'), footprint: { width: 0.4, depth: 0.4 }, light: { x: 0, y: 0.9, z: 0, kind: 'lamp' } },
       { id: 'torch', model: prop('Torch'), footprint: { width: 0.2, depth: 0.3 }, colliders: [], light: { x: 0, y: 0.4, z: 0.1, kind: 'torch' } },
+      { id: 'dais', model: prop('Dais'), footprint: { width: 3, depth: 3 }, colliders: [], light: { x: 0, y: 3, z: 0, kind: 'skylight' } },
       {
         id: 'threshold',
         model: prop('Threshold'),
@@ -1930,6 +2042,46 @@ describe('room lights', () => {
     expect(halos(scene)).toHaveLength(12);
     expect(lit(scene)).toHaveLength(8);
     expect(lit(scene).reduce((sum, light) => sum + light.intensity, 0)).toBeCloseTo(12 * PROP_LIGHT_PRESETS.candle.intensity);
+  });
+
+  it('lights a skylight from the ceiling, steady and with no halo, and has the flames share the rest of the pool', () => {
+    const scene = litScene();
+    const candles = Array.from({ length: 8 }, (_, index) => placement(`candle-${index}`, 'candle', { x: 1 + index, z: 1 }));
+    scene.addSector(room('EdariaInn', { placements: [...candles, placement('dais-1', 'dais', { x: 5, z: 6 })] }));
+    expect(halos(scene)).toHaveLength(8);
+    const skylit = (): THREE.PointLight[] => lit(scene).filter((light) => light.position.equals(new THREE.Vector3(5, 3, 6)));
+    for (const dt of [0.2, 0.2, 0.2]) {
+      scene.tick(dt);
+      expect(lit(scene)).toHaveLength(8);
+      expect(skylit()).toHaveLength(1);
+      expect(skylit()[0]!.intensity).toBe(SKYLIGHT.intensity);
+      expect(skylit()[0]!.color.getHex()).toBe(SKYLIGHT.color);
+      expect(skylit()[0]!.distance).toBe(SKYLIGHT.distance);
+    }
+    const flames = lit(scene).filter((light) => !skylit().includes(light));
+    expect(flames.every((light) => light.color.getHex() === PROP_LIGHT_COLOR && light.decay === PROP_LIGHT_DECAY)).toBe(true);
+
+    const outdoors = litScene();
+    outdoors.addSector(sector({ placements: [placement('dais-1', 'dais', { x: 5, z: 6 })] }));
+    outdoors.tick(0.016);
+    expect(lit(outdoors)).toEqual([]);
+  });
+
+  it("gives the flames of a room the flames' own light where a skylight lit the last one", () => {
+    const scene = litScene({ reducedMotion: true });
+    scene.enterSpace(world('QueensCell'));
+    scene.addSector(room('QueensCell', { placements: [placement('dais-1', 'dais', { x: 5, z: 6 }), placement('candle-1', 'candle')] }));
+    scene.placeEntity(player({ position: { x: 5, z: 5 } }));
+    scene.enterSpace(world('EdariaInn'));
+    scene.addSector(room('EdariaInn'));
+    scene.placeEntity(player({ position: { x: 5, z: 5 } }));
+    scene.tick(0.016);
+    expect(lit(scene)).toHaveLength(3);
+    for (const light of lit(scene)) {
+      expect(light.color.getHex()).toBe(PROP_LIGHT_COLOR);
+      expect(light.decay).toBe(PROP_LIGHT_DECAY);
+      expect(light.distance).toBe(PROP_LIGHT_DISTANCE);
+    }
   });
 
   it('keeps the halo of a placement drawn as a placeholder once its model resolves', async () => {
@@ -6805,6 +6957,8 @@ describe('speech balloon art', () => {
     stroked: RecordedPath[];
     fills: RecordedPath[];
     fillAlphas: number[];
+    fillStyles: unknown[];
+    textStyles: unknown[];
     clips: { path: RecordedPath; rule: string | undefined }[];
     clears: number[][];
     transforms: number[][];
@@ -6815,6 +6969,8 @@ describe('speech balloon art', () => {
     const stroked: RecordedPath[] = [];
     const fills: RecordedPath[] = [];
     const fillAlphas: number[] = [];
+    const fillStyles: unknown[] = [];
+    const textStyles: unknown[] = [];
     const clips: { path: RecordedPath; rule: string | undefined }[] = [];
     const clears: number[][] = [];
     const transforms: number[][] = [];
@@ -6824,6 +6980,7 @@ describe('speech balloon art', () => {
     const context = {
       canvas: { width: 0, height: 0 },
       strokeStyle: '',
+      fillStyle: '',
       lineWidth: 1,
       globalAlpha: 1,
       save() {
@@ -6845,6 +7002,7 @@ describe('speech balloon art', () => {
         events.push('clear');
       },
       fillText() {
+        textStyles.push(context.fillStyle);
         events.push('text');
       },
       drawImage(image: unknown, ...rects: number[]) {
@@ -6854,6 +7012,7 @@ describe('speech balloon art', () => {
       fill(path: RecordedPath) {
         fills.push(path);
         fillAlphas.push(context.globalAlpha);
+        fillStyles.push(context.fillStyle);
         events.push('fill');
       },
       setLineDash(next: number[]) {
@@ -6865,7 +7024,20 @@ describe('speech balloon art', () => {
       },
     };
     vi.stubGlobal('Path2D', RecordedPath);
-    return { context: context as unknown as CanvasRenderingContext2D, strokes, stroked, fills, fillAlphas, clips, clears, transforms, copies, events };
+    return {
+      context: context as unknown as CanvasRenderingContext2D,
+      strokes,
+      stroked,
+      fills,
+      fillAlphas,
+      fillStyles,
+      textStyles,
+      clips,
+      clears,
+      transforms,
+      copies,
+      events,
+    };
   }
 
   it.each([
@@ -6884,6 +7056,16 @@ describe('speech balloon art', () => {
     paintSpeechBubble(recorded.context, ['Hallo'], kind, undefined);
 
     expect(recorded.strokes).toEqual(strokes);
+  });
+
+  /** The world shows through the fill a little, as through the HUD's panels, while the lines stay solid black. */
+  it.each(['whisper', 'say', 'yell'] as const)('fills a %s balloon slightly translucent under solid text', (kind) => {
+    const recorded = recordingContext();
+
+    paintSpeechBubble(recorded.context, ['Hallo'], kind, undefined);
+
+    expect(recorded.fillStyles).toEqual(['rgba(255, 255, 255, 0.85)']);
+    expect(recorded.textStyles).toEqual(['#000000']);
   });
 
   it("bursts a yell's outline into teeth", () => {
@@ -7000,7 +7182,7 @@ describe('speech balloon art', () => {
   });
 
   /** Painted straight onto the layer at its opacity, the outline and the text would each show what is painted under them through. */
-  it('paints a faint bubble opaque and lays the picture down at its opacity', () => {
+  it('paints a faint bubble at full strength and lays the picture down at its opacity', () => {
     const layer = recordingContext();
     const scratch = recordingContext();
 

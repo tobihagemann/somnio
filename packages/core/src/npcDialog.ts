@@ -4,7 +4,7 @@ import dialogJSON from '../data/dialog.json' with { type: 'json' };
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import type { Character } from './domain/character.ts';
 import { lookupIn, readCatalog } from './i18n/catalog.ts';
-import { masterRole } from './lucidity.ts';
+import { masterRole } from './progression.ts';
 import type { People } from './people.ts';
 import { mayAccept } from './quests.ts';
 import type { QuestId } from './quests.ts';
@@ -39,27 +39,27 @@ export interface DialogStep {
 }
 
 /** What of a dreamer a step's condition reads. A listener whose people is `undefined` is of none a step names. */
-type Listener = Pick<Character, 'lucidity' | 'quests'> & { people: Character['people'] | undefined };
+type Listener = Pick<Character, 'progression' | 'quests'> & { people: Character['people'] | undefined };
 
 /** Whether a step is for the dreamer who asked an NPC offering `service`. */
 export function dialogStepFits(when: DialogCondition | undefined, listener: Listener, service: Service | undefined): boolean {
   if (when === undefined) return true;
-  const { lucidity, quests, people } = listener;
+  const { progression, quests, people } = listener;
   if ('people' in when) return people === when.people;
   if ('role' in when) {
-    if (when.role === 'none') return lucidity.role === undefined;
+    if (when.role === 'none') return progression.role === undefined;
     const npcRole = service === undefined ? undefined : masterRole(service);
-    if (npcRole === undefined || lucidity.role === undefined) return false;
+    if (npcRole === undefined || progression.role === undefined) return false;
     switch (when.role) {
       case 'own':
-        return lucidity.role === npcRole;
+        return progression.role === npcRole;
       case 'other':
-        return lucidity.role !== npcRole;
+        return progression.role !== npcRole;
     }
   }
   switch (when.state) {
     case 'offered':
-      return mayAccept(when.quest, quests, { ...lucidity, people });
+      return mayAccept(when.quest, quests, { ...progression, people });
     case 'held':
       return quests.active.some((held) => held.questId === when.quest);
     case 'done':

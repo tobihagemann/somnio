@@ -35,6 +35,11 @@
           "Lie_StandUp",
           "Push_Ups",
           "Sit_Ups",
+          "Dualwield_Chop_Main",
+          "Dualwield_Chop_Off",
+          "Flurry",
+          "Shared_Light",
+          "Recall_Shade",
           "Sheathe",
           "Draw",
           "Sit_Shuffle_Left",
@@ -91,6 +96,11 @@
           "Lie_StandUp",
           "Push_Ups",
           "Sit_Ups",
+          "Dualwield_Chop_Main",
+          "Dualwield_Chop_Off",
+          "Flurry",
+          "Shared_Light",
+          "Recall_Shade",
           "Sheathe",
           "Draw",
           "Sit_Shuffle_Left",
@@ -147,6 +157,11 @@
           "Lie_StandUp",
           "Push_Ups",
           "Sit_Ups",
+          "Dualwield_Chop_Main",
+          "Dualwield_Chop_Off",
+          "Flurry",
+          "Shared_Light",
+          "Recall_Shade",
           "Sheathe",
           "Draw",
           "Sit_Shuffle_Left",
@@ -203,6 +218,11 @@
           "Lie_StandUp",
           "Push_Ups",
           "Sit_Ups",
+          "Dualwield_Chop_Main",
+          "Dualwield_Chop_Off",
+          "Flurry",
+          "Shared_Light",
+          "Recall_Shade",
           "Sheathe",
           "Draw",
           "Sit_Shuffle_Left",
@@ -259,6 +279,11 @@
           "Lie_StandUp",
           "Push_Ups",
           "Sit_Ups",
+          "Dualwield_Chop_Main",
+          "Dualwield_Chop_Off",
+          "Flurry",
+          "Shared_Light",
+          "Recall_Shade",
           "Sheathe",
           "Draw",
           "Sit_Shuffle_Left",
@@ -873,6 +898,22 @@
           "HitReact"
         ],
         "stem": "VerBud"
+      }
+    },
+    {
+      "id": "shade",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death",
+          "Arrive",
+          "Recall"
+        ],
+        "stem": "Shade"
       }
     }
   ],
@@ -4144,6 +4185,12 @@
         "width": 3.64
       },
       "id": "queen-dais",
+      "light": {
+        "kind": "skylight",
+        "x": 0,
+        "y": 3,
+        "z": 0
+      },
       "model": {
         "expectedClips": [],
         "stem": "QueenDais"

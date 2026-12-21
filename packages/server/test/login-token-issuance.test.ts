@@ -95,7 +95,7 @@ describe('session token issuance', () => {
       'entity',
       'inventory',
       'energy',
-      'lucidity',
+      'progression',
       'quests',
       'cooldowns',
     ]);

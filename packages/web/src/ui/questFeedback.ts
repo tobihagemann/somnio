@@ -33,11 +33,11 @@ export interface QuestTurnIn {
 
 /**
  * What moved in the quests held, said over the world under the target frame: one line as a count
- * moves, and a banner, larger and in gold, as a quest is taken on, done, or turned in. One shows
- * at a time. A newer count replaces the line and starts it over, and a banner cuts it short. A
- * banner arriving while another shows waits its turn, and so does a count, behind every banner
- * waiting, the newest replacing any count that waits. Each is timed on the HUD's clock and ends on
- * its tick.
+ * moves, and a banner, larger and in gold, as a quest is taken on, done, or turned in, a level is
+ * risen, a path is taken, or a master resets the talents. One shows at a time. A newer count
+ * replaces the line and starts it over, and a banner cuts it short. A banner arriving while another
+ * shows waits its turn, and so does a count, behind every banner waiting, the newest replacing any
+ * count that waits. Each is timed on the HUD's clock and ends on its tick.
  */
 export class QuestFeedback {
   readonly line: HTMLElement;
@@ -79,6 +79,31 @@ export class QuestFeedback {
       [
         ...(paid === '' ? [] : [element('p', { className: 'hud-quest-banner__line', text: paid })]),
         ...items.map(({ name, rarity }) => element('p', { className: `hud-quest-banner__line hud-quest-banner__item hud-rarity--${rarity}`, text: name })),
+      ],
+      nowMs,
+    );
+  }
+
+  /** Says a path taken over the world, its name in gold under a small `kicker`, at once unless another banner shows. */
+  showPathTaken(kicker: string, title: string, lines: readonly string[], nowMs: number): void {
+    this.showBanner(
+      title,
+      lines.map((text) => element('p', { className: 'hud-quest-banner__line', text })),
+      nowMs,
+      kicker,
+    );
+  }
+
+  /**
+   * Says a level risen or a tree reset over the world, at once unless another banner shows: `title`
+   * over `lines`, then what the level gave the pools, small, where there is room for it.
+   */
+  showLevelUp(title: string, lines: readonly string[], gains: string | undefined, nowMs: number): void {
+    this.showBanner(
+      title,
+      [
+        ...lines.map((line) => element('p', { className: 'hud-quest-banner__line', text: line })),
+        ...(gains === undefined ? [] : [element('p', { className: 'hud-quest-banner__line hud-quest-banner__line--small', text: gains })]),
       ],
       nowMs,
     );

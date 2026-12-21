@@ -249,7 +249,10 @@ describe('renderChatLine', () => {
     { kind: 'rewarded', contents: { kind: 'item', baseId: 'tunic', tier: 1, rarity: 'rare' } },
     { kind: 'bagFull' },
     { kind: 'becameRole', role: 'healer' },
-    { kind: 'rankGained', teachingId: 'follow-through', rank: 2 },
+    { kind: 'rankGained', talentId: 'follow-through', rank: 2 },
+    { kind: 'levelReached', level: 10 },
+    { kind: 'noExperience', monsterKind: 'wolf' },
+    { kind: 'noExperience', monsterKind: 'ver' },
     { kind: 'placeFound', found: 1, total: 3 },
     { kind: 'questDone', questId: 'healer-trial', turnIn: 'Sana' },
     { kind: 'questDone', questId: 'word-for-memor-fighter', turnIn: 'Memor' },
@@ -305,9 +308,12 @@ describe('renderChatLine', () => {
   });
 
   /** Two placeholders and two names looked up on the way: swapped or left unlocalized, each still renders something. */
-  it('names the teaching and then its rank, the role by its name, and the Healer who raised', () => {
-    expect(renderChatLine({ kind: 'rankGained', teachingId: 'strike', rank: 2 }, catalogTables, 'en')).toBe('Your Strike deepens: rank 2.');
-    expect(renderChatLine({ kind: 'rankGained', teachingId: 'strike', rank: 2 }, catalogTables, 'de')).toBe('Schlag steigt auf Rang 2.');
+  it('names the talent learned and its rank where it has more than one, the master who reset the talents, the role by its name, and the Healer who raised', () => {
+    expect(renderChatLine({ kind: 'rankGained', talentId: 'strike', rank: 2 }, catalogTables, 'en')).toBe('You learned Strike, rank 2.');
+    expect(renderChatLine({ kind: 'rankGained', talentId: 'strike', rank: 2 }, catalogTables, 'de')).toBe('Du hast Schlag gelernt, Rang 2.');
+    expect(renderChatLine({ kind: 'rankGained', talentId: 'challenge', rank: 1 }, catalogTables, 'en')).toBe('You learned Challenge.');
+    expect(renderChatLine({ kind: 'talentsReset', master: 'Pugnax', points: 9 }, catalogTables, 'en')).toBe('Pugnax gave you back 9 talent points.');
+    expect(renderChatLine({ kind: 'talentsReset', master: 'Pugnax', points: 1 }, catalogTables, 'de')).toBe('Pugnax hat dir 1 Talentpunkt zurückgegeben.');
     expect(renderChatLine({ kind: 'becameRole', role: 'fighter' }, catalogTables, 'en')).toBe('You are now a Fighter.');
     expect(renderChatLine({ kind: 'raised', healerNames: ['Lumi'] }, catalogTables, 'en')).toBe('Lumi draws you back into the dream.');
     expect(renderChatLine({ kind: 'raiseBroken', healerNames: ['Lumi'] }, catalogTables, 'en')).toBe('Lumi loses hold of you.');

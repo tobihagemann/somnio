@@ -11,6 +11,7 @@ import type {
   CharactersMessage,
   ClientSayMessage,
   CarrierQuestMessage,
+  ChooseSpecMessage,
   ConditionMessage,
   CooldownsMessage,
   CorrectionMessage,
@@ -36,20 +37,24 @@ import type {
   InteractMessage,
   InventoryMessage,
   LeaveMessage,
+  LevelUpMessage,
   LoginMessage,
   LoginResultMessage,
   LootGoneMessage,
   LootMessage,
-  LucidityMessage,
   QuestOfferMessage,
   QuestShareAnswerMessage,
   QuestSharedMessage,
   QuestsMessage,
+  LandedMessage,
   MendMessage,
+  PoolOfLightMessage,
   MoveItemMessage,
   MoveMessage,
   MovedMessage,
   MovesMessage,
+  NoExperienceMessage,
+  FightMessage,
   NoticeMessage,
   OtherSessionsMessage,
   OtherSessionsRevokedMessage,
@@ -57,24 +62,28 @@ import type {
   PickUpMessage,
   PlacedMessage,
   PostureMessage,
+  ProgressionMessage,
   RaisingMessage,
   RedeemSessionMessage,
   RegisterMessage,
   RegisterResultMessage,
+  ResetTalentsMessage,
   RevokeSessionMessage,
   SayMessage,
   SectorMessage,
   SelectCharacterMessage,
   SellMessage,
+  SetBarMessage,
   SensedMessage,
   SessionRevokedMessage,
   SessionTokenMessage,
   ShareQuestMessage,
+  SpendTalentMessage,
   StandMessage,
-  StudyMessage,
   TakeSeatMessage,
   TargetMessage,
   TelegraphMessage,
+  ThreatMessage,
   BudOutcomeMessage,
   BossMomentMessage,
   TurnMessage,
@@ -122,7 +131,10 @@ export type SomnioMessage =
   | { tag: 'abandonQuest'; payload: AbandonQuestMessage }
   | { tag: 'shareQuest'; payload: ShareQuestMessage }
   | { tag: 'answerQuestOffer'; payload: AnswerQuestOfferMessage }
-  | { tag: 'study'; payload: StudyMessage }
+  | { tag: 'spendTalent'; payload: SpendTalentMessage }
+  | { tag: 'resetTalents'; payload: ResetTalentsMessage }
+  | { tag: 'chooseSpec'; payload: ChooseSpecMessage }
+  | { tag: 'setBar'; payload: SetBarMessage }
   | { tag: 'buy'; payload: BuyMessage }
   | { tag: 'sell'; payload: SellMessage }
   | { tag: 'buyBack'; payload: BuyBackMessage }
@@ -147,7 +159,10 @@ export type SomnioMessage =
   | { tag: 'loot'; payload: LootMessage }
   | { tag: 'lootGone'; payload: LootGoneMessage }
   | { tag: 'leave'; payload: LeaveMessage }
-  | { tag: 'lucidity'; payload: LucidityMessage }
+  | { tag: 'progression'; payload: ProgressionMessage }
+  | { tag: 'levelUp'; payload: LevelUpMessage }
+  | { tag: 'noExperience'; payload: NoExperienceMessage }
+  | { tag: 'fight'; payload: FightMessage }
   | { tag: 'quests'; payload: QuestsMessage }
   | { tag: 'questOffer'; payload: QuestOfferMessage }
   | { tag: 'questShared'; payload: QuestSharedMessage }
@@ -162,12 +177,15 @@ export type SomnioMessage =
   | { tag: 'placed'; payload: PlacedMessage }
   | { tag: 'followed'; payload: FollowedMessage }
   | { tag: 'vitals'; payload: VitalsMessage }
+  | { tag: 'threat'; payload: ThreatMessage }
   | { tag: 'effects'; payload: EffectsMessage }
   | { tag: 'blow'; payload: BlowMessage }
   | { tag: 'ability'; payload: AbilityMessage }
   | { tag: 'cooldowns'; payload: CooldownsMessage }
   | { tag: 'raising'; payload: RaisingMessage }
   | { tag: 'mend'; payload: MendMessage }
+  | { tag: 'landed'; payload: LandedMessage }
+  | { tag: 'poolOfLight'; payload: PoolOfLightMessage }
   | { tag: 'sensed'; payload: SensedMessage }
   | { tag: 'telegraph'; payload: TelegraphMessage }
   | { tag: 'budOutcome'; payload: BudOutcomeMessage }

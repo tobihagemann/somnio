@@ -11,6 +11,7 @@ import {
   inventoryMessage,
   inventoryOf,
   moveItem,
+  stowedFor,
   unequipItem,
   withItem,
 } from '../src/domain/inventory.ts';
@@ -32,26 +33,30 @@ describe('the bag', () => {
 
   it('takes a granted item into its empty slot, else into the bag, else nowhere', () => {
     const wand: Inventory['equipped'] = { offHand: commonInstance('wand') };
-    expect(grantPlace({ coins: 0, equipped: {}, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, 'moonstone')).toBe('offHand');
-    expect(grantPlace({ coins: 0, equipped: wand, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1) }, 'moonstone')).toBe('bag');
-    expect(grantPlace({ coins: 0, equipped: wand, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, 'moonstone')).toBeUndefined();
-    expect(grantPlace({ coins: 0, equipped: { bracelet1: commonInstance('bracelet') }, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, 'bracelet')).toBe(
-      'bracelet2',
-    );
+    expect(grantPlace({ coins: 0, equipped: {}, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, commonInstance('moonstone'), 1)).toBe('offHand');
+    expect(grantPlace({ coins: 0, equipped: wand, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1) }, commonInstance('moonstone'), 1)).toBe('bag');
+    expect(grantPlace({ coins: 0, equipped: wand, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, commonInstance('moonstone'), 1)).toBeUndefined();
+    expect(
+      grantPlace(
+        { coins: 0, equipped: { bracelet1: commonInstance('bracelet') }, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) },
+        commonInstance('bracelet'),
+        1,
+      ),
+    ).toBe('bracelet2');
   });
 
   it('gives an item into its empty slot with the bag full and leaves the bag as it was, into the bag else, and nowhere with room in neither', () => {
     const full = capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems);
     const moonstone = item('moonstone', 'moonstone');
-    const intoHand = grantItem({ coins: 0, equipped: {}, bag: full }, moonstone)!;
+    const intoHand = grantItem({ coins: 0, equipped: {}, bag: full }, moonstone, 1)!;
     expect(intoHand.equipped).toEqual({ offHand: moonstone });
     expect(intoHand.bag).toBe(full);
     const wand: Inventory['equipped'] = { offHand: item('wand', 'wand') };
-    expect(placesOf(grantItem({ coins: 0, equipped: wand, bag: [{ place: 1, item: item('cap', 'a') }] }, moonstone)!)).toEqual([
+    expect(placesOf(grantItem({ coins: 0, equipped: wand, bag: [{ place: 1, item: item('cap', 'a') }] }, moonstone, 1)!)).toEqual([
       [0, 'moonstone'],
       [1, 'a'],
     ]);
-    expect(grantItem({ coins: 0, equipped: wand, bag: full }, moonstone)).toBeUndefined();
+    expect(grantItem({ coins: 0, equipped: wand, bag: full }, moonstone, 1)).toBeUndefined();
   });
 
   it('puts a new item at the first free place, past the places taken', () => {
@@ -83,20 +88,20 @@ describe('arranging the bag', () => {
   };
 
   it('moves an item to a free place, and onto an occupied one swaps the two', () => {
-    expect(placesOf(moveItem(inventory, undefined, 'cap', 9)!)).toEqual([
+    expect(placesOf(moveItem(inventory, undefined, undefined, 1, 'cap', 9)!)).toEqual([
       [5, 'boots'],
       [9, 'cap'],
     ]);
-    expect(placesOf(moveItem(inventory, undefined, 'cap', 5)!)).toEqual([
+    expect(placesOf(moveItem(inventory, undefined, undefined, 1, 'cap', 5)!)).toEqual([
       [0, 'boots'],
       [5, 'cap'],
     ]);
-    expect(moveItem(inventory, undefined, 'cap', 0)).toBe(inventory);
+    expect(moveItem(inventory, undefined, undefined, 1, 'cap', 0)).toBe(inventory);
   });
 
   it('refuses an item the dreamer does not have and a place outside the bag', () => {
-    expect(moveItem(inventory, undefined, 'nothing', 3)).toBeUndefined();
-    expect([-1, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, 1.5].map((place) => moveItem(inventory, undefined, 'cap', place))).toEqual([
+    expect(moveItem(inventory, undefined, undefined, 1, 'nothing', 3)).toBeUndefined();
+    expect([-1, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, 1.5].map((place) => moveItem(inventory, undefined, undefined, 1, 'cap', place))).toEqual([
       undefined,
       undefined,
       undefined,
@@ -106,7 +111,7 @@ describe('arranging the bag', () => {
   it('puts a worn item away at the place it is moved to, while the bag has room', () => {
     const sword = item('sword', 'sword');
     const wearing: Inventory = { ...inventory, equipped: { mainHand: sword } };
-    const moved = moveItem(wearing, undefined, 'sword', 7)!;
+    const moved = moveItem(wearing, undefined, undefined, 1, 'sword', 7)!;
     expect([moved.equipped, placesOf(moved)]).toEqual([
       {},
       [
@@ -115,16 +120,16 @@ describe('arranging the bag', () => {
         [7, 'sword'],
       ],
     ]);
-    expect(moveItem({ ...wearing, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, undefined, 'sword', 7)).toBeUndefined();
+    expect(moveItem({ ...wearing, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, undefined, undefined, 1, 'sword', 7)).toBeUndefined();
   });
 
   it('swaps a worn item with the item at the place it is moved to when that one fits its slot, even in a full bag, and else puts it at the first free place', () => {
     const sword = item('sword', 'sword');
     const dagger = item('dagger', 'dagger');
     const full = capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems).map((bagged) => (bagged.place === 4 ? { place: 4, item: dagger } : bagged));
-    const swapped = moveItem({ coins: 0, equipped: { mainHand: sword }, bag: full }, undefined, 'sword', 4)!;
+    const swapped = moveItem({ coins: 0, equipped: { mainHand: sword }, bag: full }, undefined, undefined, 1, 'sword', 4)!;
     expect([swapped.equipped.mainHand, swapped.bag.find(({ place }) => place === 4)?.item]).toEqual([dagger, sword]);
-    const apart = moveItem({ ...inventory, equipped: { mainHand: sword } }, undefined, 'sword', 5)!;
+    const apart = moveItem({ ...inventory, equipped: { mainHand: sword } }, undefined, undefined, 1, 'sword', 5)!;
     expect([apart.equipped, placesOf(apart)]).toEqual([
       {},
       [
@@ -140,33 +145,39 @@ describe('equipping and unequipping', () => {
   it('wears an item from the bag, what the slot wore taking its place there', () => {
     const sword = item('sword', 'sword');
     const dagger = item('dagger', 'dagger');
-    const worn = equipItem({ coins: 0, equipped: { mainHand: dagger }, bag: [{ place: 6, item: sword }] }, undefined, 'sword')!;
+    const worn = equipItem({ coins: 0, equipped: { mainHand: dagger }, bag: [{ place: 6, item: sword }] }, undefined, undefined, 1, 'sword')!;
     expect([worn.equipped.mainHand, placesOf(worn)]).toEqual([sword, [[6, 'dagger']]]);
   });
 
   it('wears a bracelet in the slot asked for, and moves a worn bracelet to the other bracelet slot, the two changing slots', () => {
     const [first, second, third] = [item('bracelet', 'first'), item('bracelet', 'second'), item('bracelet', 'third')];
-    expect(equipItem({ coins: 0, equipped: {}, bag: bagOf([first]) }, undefined, 'first', 'bracelet2')!.equipped).toEqual({ bracelet2: first });
-    expect(equipItem({ coins: 0, equipped: { bracelet1: first }, bag: [] }, undefined, 'first', 'bracelet2')!.equipped).toEqual({ bracelet2: first });
-    expect(equipItem({ coins: 0, equipped: { bracelet1: first, bracelet2: second }, bag: [] }, undefined, 'first', 'bracelet2')!.equipped).toEqual({
+    expect(equipItem({ coins: 0, equipped: {}, bag: bagOf([first]) }, undefined, undefined, 1, 'first', 'bracelet2')!.equipped).toEqual({ bracelet2: first });
+    expect(equipItem({ coins: 0, equipped: { bracelet1: first }, bag: [] }, undefined, undefined, 1, 'first', 'bracelet2')!.equipped).toEqual({
+      bracelet2: first,
+    });
+    expect(
+      equipItem({ coins: 0, equipped: { bracelet1: first, bracelet2: second }, bag: [] }, undefined, undefined, 1, 'first', 'bracelet2')!.equipped,
+    ).toEqual({
       bracelet1: second,
       bracelet2: first,
     });
-    expect(equipItem({ coins: 0, equipped: { bracelet1: first, bracelet2: second }, bag: bagOf([third]) }, undefined, 'third')!.equipped).toEqual({
-      bracelet1: third,
-      bracelet2: second,
-    });
+    expect(equipItem({ coins: 0, equipped: { bracelet1: first, bracelet2: second }, bag: bagOf([third]) }, undefined, undefined, 1, 'third')!.equipped).toEqual(
+      {
+        bracelet1: third,
+        bracelet2: second,
+      },
+    );
   });
 
   it('refuses a slot the base does not fit and an item the dreamer does not have', () => {
     const bracelet = item('bracelet', 'bracelet');
-    expect(equipItem({ coins: 0, equipped: {}, bag: bagOf([bracelet]) }, undefined, 'bracelet', 'neck')).toBeUndefined();
-    expect(equipItem({ coins: 0, equipped: {}, bag: [] }, undefined, 'bracelet')).toBeUndefined();
+    expect(equipItem({ coins: 0, equipped: {}, bag: bagOf([bracelet]) }, undefined, undefined, 1, 'bracelet', 'neck')).toBeUndefined();
+    expect(equipItem({ coins: 0, equipped: {}, bag: [] }, undefined, undefined, 1, 'bracelet')).toBeUndefined();
   });
 
   it('puts a worn item at the first free place, and refuses in a full bag', () => {
     const cap = item('cap', 'cap');
-    const off = unequipItem({ coins: 0, equipped: { head: cap }, bag: [{ place: 0, item: item('boots', 'boots') }] }, undefined, 'head')!;
+    const off = unequipItem({ coins: 0, equipped: { head: cap }, bag: [{ place: 0, item: item('boots', 'boots') }] }, undefined, undefined, 1, 'head')!;
     expect([off.equipped, placesOf(off)]).toEqual([
       {},
       [
@@ -174,64 +185,136 @@ describe('equipping and unequipping', () => {
         [1, 'cap'],
       ],
     ]);
-    expect(unequipItem({ coins: 0, equipped: { head: cap }, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, undefined, 'head')).toBeUndefined();
-    expect(unequipItem({ coins: 0, equipped: {}, bag: [] }, undefined, 'head')).toBeUndefined();
+    expect(
+      unequipItem({ coins: 0, equipped: { head: cap }, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, undefined, undefined, 1, 'head'),
+    ).toBeUndefined();
+    expect(unequipItem({ coins: 0, equipped: {}, bag: [] }, undefined, undefined, 1, 'head')).toBeUndefined();
   });
 });
 
 describe('the wear rule', () => {
   const cap = item('cap', 'cap');
-  const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer') };
+  const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer', 1) };
   const inventory: Inventory = { coins: 0, equipped: { head: cap }, bag: [{ place: 4, item: wimple }] };
   const swapped = { coins: 0, equipped: { head: wimple }, bag: [{ place: 4, item: cap }] };
 
   it("wears a set piece only for its line's role, from the bag and in a worn piece's swap alike", () => {
     for (const role of ['fighter', 'mystic', undefined] as const) {
-      expect([equipItem(inventory, role, 'wimple'), unequipItem(inventory, role, 'head', 4), moveItem(inventory, role, 'cap', 4)]).toEqual([
-        undefined,
-        undefined,
-        undefined,
-      ]);
+      expect([
+        equipItem(inventory, role, undefined, 1, 'wimple'),
+        unequipItem(inventory, role, undefined, 1, 'head', 4),
+        moveItem(inventory, role, undefined, 1, 'cap', 4),
+      ]).toEqual([undefined, undefined, undefined]);
     }
-    expect([equipItem(inventory, 'healer', 'wimple'), unequipItem(inventory, 'healer', 'head', 4), moveItem(inventory, 'healer', 'cap', 4)]).toEqual([
-      swapped,
-      swapped,
-      swapped,
-    ]);
+    expect([
+      equipItem(inventory, 'healer', undefined, 1, 'wimple'),
+      unequipItem(inventory, 'healer', undefined, 1, 'head', 4),
+      moveItem(inventory, 'healer', undefined, 1, 'cap', 4),
+    ]).toEqual([swapped, swapped, swapped]);
+  });
+
+  it("wears an item only from the level it requires, from the bag, in a worn piece's swap, and as a grant alike", () => {
+    const helm = { ...item('cap', 'helm'), requiredLevel: 13 };
+    const below: Inventory = { coins: 0, equipped: { head: cap }, bag: [{ place: 4, item: helm }] };
+    const worn = { coins: 0, equipped: { head: helm }, bag: [{ place: 4, item: cap }] };
+    expect([
+      equipItem(below, undefined, undefined, 12, 'helm'),
+      unequipItem(below, undefined, undefined, 12, 'head', 4),
+      moveItem(below, undefined, undefined, 12, 'cap', 4),
+    ]).toEqual([undefined, undefined, undefined]);
+    expect([
+      equipItem(below, undefined, undefined, 13, 'helm'),
+      unequipItem(below, undefined, undefined, 13, 'head', 4),
+      moveItem(below, undefined, undefined, 13, 'cap', 4),
+    ]).toEqual([worn, worn, worn]);
+    expect([grantPlace({ coins: 0, equipped: {}, bag: [] }, helm, 12), grantPlace({ coins: 0, equipped: {}, bag: [] }, helm, 13)]).toEqual(['bag', 'head']);
+  });
+
+  it('keeps an item worn above the level through a change of path', () => {
+    const helm = { ...item('cap', 'helm'), requiredLevel: 13 };
+    const worn: Inventory = { coins: 0, equipped: { head: helm }, bag: [] };
+    expect(stowedFor(worn, 'fighter', 'fighter-tank')).toEqual(worn);
   });
 
   it('moves a set piece between bag places for any role', () => {
-    for (const role of ['fighter', 'healer', 'mystic', undefined] as const) expect(placesOf(moveItem(inventory, role, 'wimple', 9)!)).toEqual([[9, 'wimple']]);
+    for (const role of ['fighter', 'healer', 'mystic', undefined] as const)
+      expect(placesOf(moveItem(inventory, role, undefined, 1, 'wimple', 9)!)).toEqual([[9, 'wimple']]);
   });
 });
 
 describe('the slots', () => {
-  it('wear a bracelet on either bracelet slot and every other base in the one slot of its kind', () => {
-    expect((['bracelet', 'amulet', 'shoulders', 'tunic', 'trousers', 'sword'] as const).map((baseId) => slotsFor(baseId))).toEqual([
+  it('wear a bracelet on either bracelet slot, a weapon in either hand, and every other base in the one slot of its kind', () => {
+    expect((['bracelet', 'amulet', 'shoulders', 'tunic', 'trousers', 'sword', 'shield'] as const).map((baseId) => slotsFor(baseId))).toEqual([
       ['bracelet1', 'bracelet2'],
       ['neck'],
       ['shoulders'],
       ['chest'],
       ['legs'],
-      ['mainHand'],
+      ['mainHand', 'offHand'],
+      ['offHand'],
     ]);
   });
 
   it('equip a bracelet into the free bracelet slot, else into the first, and any other base into its own slot', () => {
     const bracelet = commonInstance('bracelet');
     expect([
-      equipSlot({}, 'bracelet'),
-      equipSlot({ bracelet1: bracelet }, 'bracelet'),
-      equipSlot({ bracelet1: bracelet, bracelet2: bracelet }, 'bracelet'),
-      equipSlot({ bracelet2: bracelet }, 'bracelet'),
+      equipSlot({}, 'bracelet', undefined),
+      equipSlot({ bracelet1: bracelet }, 'bracelet', undefined),
+      equipSlot({ bracelet1: bracelet, bracelet2: bracelet }, 'bracelet', undefined),
+      equipSlot({ bracelet2: bracelet }, 'bracelet', undefined),
     ]).toEqual(['bracelet1', 'bracelet2', 'bracelet1', 'bracelet1']);
-    expect(equipSlot({ neck: commonInstance('amulet') }, 'amulet')).toBe('neck');
+    expect(equipSlot({ neck: commonInstance('amulet') }, 'amulet', undefined)).toBe('neck');
+  });
+});
+
+describe('the hands', () => {
+  const sword = item('sword', 'sword');
+  const dagger = item('dagger', 'dagger');
+  const shield = item('shield', 'shield');
+
+  it('put a weapon into a free off hand only for a Fighter of two weapons, and into the main hand for anyone else', () => {
+    const inventory: Inventory = { coins: 0, equipped: { mainHand: dagger }, bag: bagOf([sword]) };
+    expect(
+      (['fighter-tank', 'healer-mender', undefined, 'fighter-blades'] as const).map((spec) => equipItem(inventory, 'fighter', spec, 1, 'sword')!.equipped),
+    ).toEqual([{ mainHand: sword }, { mainHand: sword }, { mainHand: sword }, { mainHand: dagger, offHand: sword }]);
+    expect(equipItem(inventory, 'fighter', 'fighter-tank', 1, 'sword', 'offHand')).toBeUndefined();
+  });
+
+  it('refuse a swap that would put the item it displaces in a slot the dreamer may not wear it in', () => {
+    const inventory: Inventory = { coins: 0, equipped: { mainHand: sword, offHand: shield }, bag: [] };
+    expect(equipItem(inventory, 'fighter', 'fighter-blades', 1, 'sword', 'offHand')).toBeUndefined();
+    expect(equipItem({ ...inventory, equipped: { mainHand: sword, offHand: dagger } }, 'fighter', 'fighter-blades', 1, 'sword', 'offHand')!.equipped).toEqual({
+      mainHand: dagger,
+      offHand: sword,
+    });
+  });
+
+  it("put a worn off hand away onto a weapon's place for anyone but a Fighter of two weapons, who takes the weapon into that hand", () => {
+    const inventory: Inventory = { coins: 0, equipped: { offHand: shield }, bag: bagOf([sword]) };
+    expect([
+      moveItem(inventory, 'fighter', 'fighter-tank', 1, 'shield', 0)!.equipped,
+      placesOf(moveItem(inventory, 'fighter', 'fighter-tank', 1, 'shield', 0)!),
+    ]).toEqual([
+      {},
+      [
+        [0, 'sword'],
+        [1, 'shield'],
+      ],
+    ]);
+    expect(moveItem(inventory, 'fighter', 'fighter-blades', 1, 'shield', 0)!.equipped).toEqual({ offHand: sword });
+  });
+
+  it('put the off hand’s weapon in the bag on leaving the path of two weapons, and refuse it with no room', () => {
+    const twoWeapons: Inventory = { coins: 0, equipped: { mainHand: sword, offHand: dagger }, bag: [] };
+    expect(stowedFor(twoWeapons, 'fighter', 'fighter-blades')).toEqual(twoWeapons);
+    expect(stowedFor(twoWeapons, 'fighter', 'fighter-tank')).toEqual({ coins: 0, equipped: { mainHand: sword }, bag: [{ place: 0, item: dagger }] });
+    expect(stowedFor({ ...twoWeapons, bag: capsOf(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems) }, 'fighter', 'fighter-tank')).toBeUndefined();
   });
 });
 
 describe('the inventory frame', () => {
   const sword = { ...commonInstance('sword'), rarity: 'uncommon' as const, affixes: [{ affixId: 'damage' as const, value: 2 }] };
-  const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer') };
+  const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer', 1) };
   const inventory: Inventory = {
     coins: 42,
     equipped: { bracelet2: commonInstance('bracelet'), offHand: commonInstance('moonstone'), mainHand: sword },

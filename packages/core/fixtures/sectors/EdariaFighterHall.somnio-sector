@@ -40,7 +40,7 @@
           }
         },
         {
-          "text": "You walk another path now. Walk it upright.",
+          "text": "You learn elsewhere now. Stand up straight all the same.",
           "when": {
             "role": "other"
           }

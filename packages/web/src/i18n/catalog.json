@@ -27,9 +27,49 @@
     "en": "%1$@ can't take %2$@ yet.",
     "de": "%1$@ kann %2$@ noch nicht annehmen."
   },
-  "%1$@ damage, %2$@ balance a swing": {
-    "en": "%1$@ damage, %2$@ balance a swing",
-    "de": "%1$@ Schaden, %2$@ Gleichgewicht pro Schlag"
+  "%@ damage a second": {
+    "en": "%@ damage a second",
+    "de": "%@ Schaden pro Sekunde"
+  },
+  "A swing every %@ s": {
+    "en": "A swing every %@ s",
+    "de": "Ein Schlag alle %@ s"
+  },
+  "%@ damage a swing": {
+    "en": "%@ damage a swing",
+    "de": "%@ Schaden pro Schlag"
+  },
+  "Adds nothing until you reach level %@.": {
+    "en": "Adds nothing until you reach level %@.",
+    "de": "Wirkt erst, wenn du Stufe %@ erreichst."
+  },
+  "Requires level %@": {
+    "en": "Requires level %@",
+    "de": "Erfordert Stufe %@"
+  },
+  "You need level %@ to wear this.": {
+    "en": "You need level %@ to wear this.",
+    "de": "Du brauchst Stufe %@, um das zu tragen."
+  },
+  "Your Balance keeps up, so you don't stumble.": {
+    "en": "Your Balance keeps up, so you don't stumble.",
+    "de": "Dein Gleichgewicht hält mit, also stolperst du nicht."
+  },
+  "You stumble only after more than %@ swings in a row.": {
+    "en": "You stumble only after more than %@ swings in a row.",
+    "de": "Du stolperst erst nach mehr als %@ Schlägen in Folge."
+  },
+  "You stumble on your first swing.": {
+    "en": "You stumble on your first swing.",
+    "de": "Du stolperst schon beim ersten Schlag."
+  },
+  "You stumble on your second swing.": {
+    "en": "You stumble on your second swing.",
+    "de": "Du stolperst beim zweiten Schlag."
+  },
+  "You stumble after about %@ swings in a row.": {
+    "en": "You stumble after about %@ swings in a row.",
+    "de": "Du stolperst nach etwa %@ Schlägen in Folge."
   },
   "%1$@ didn't take %2$@.": {
     "en": "%1$@ didn't take %2$@.",
@@ -55,13 +95,9 @@
     "en": "%1$@ of %2$@",
     "de": "%1$@ von %2$@"
   },
-  "%1$@ of %2$@ practice toward rank %3$@": {
-    "en": "%1$@ of %2$@ practice toward rank %3$@",
-    "de": "%1$@ von %2$@ Übung bis Rang %3$@"
-  },
-  "%1$@ practice toward %2$@": {
-    "en": "%1$@ practice toward %2$@",
-    "de": "%1$@ Übung für %2$@"
+  "%1$@ of %2$@ experience to level %3$@.": {
+    "en": "%1$@ of %2$@ experience to level %3$@.",
+    "de": "%1$@ von %2$@ Erfahrung bis Stufe %3$@."
   },
   "%1$@ says from the %2$@, \"%3$@\"": {
     "en": "%1$@ says from the %2$@, \"%3$@\"",
@@ -115,13 +151,21 @@
     "en": "%1$@: %2$@",
     "de": "%1$@: %2$@"
   },
+  "%@ experience": {
+    "en": "%@ experience",
+    "de": "%@ Erfahrung"
+  },
   "(%1$@) %2$@": {
     "en": "(%1$@) %2$@",
     "de": "(%1$@) %2$@"
   },
-  "%@ Balance": {
-    "en": "%@ Balance",
-    "de": "%@ Gleichgewicht"
+  "%1$@ of %2$@ pieces worn": {
+    "en": "%1$@ of %2$@ pieces worn",
+    "de": "%1$@ von %2$@ Teilen getragen"
+  },
+  "%1$@ of %2$@ pieces worn · %3$@ more for (%4$@)": {
+    "en": "%1$@ of %2$@ pieces worn · %3$@ more for (%4$@)",
+    "de": "%1$@ von %2$@ Teilen getragen · noch %3$@ für (%4$@)"
   },
   "%@ Spirit": {
     "en": "%@ Spirit",
@@ -163,6 +207,18 @@
     "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.",
     "de": "%@ ist kein Befehl. Schreib /w zum Flüstern oder /y zum Schreien. Für Gesten schreib /gesten oder halte E gedrückt."
   },
+  "+%@ talents": {
+    "en": "+%@ talents",
+    "de": "+%@ Talente"
+  },
+  "...outside a fight": {
+    "en": "...outside a fight",
+    "de": "...außerhalb eines Kampfes"
+  },
+  "Each level from 2 gives you a talent point. %@ takes back every point you spent, free of charge.": {
+    "en": "Each level from 2 gives you a talent point. %@ takes back every point you spent, free of charge.",
+    "de": "Ab Stufe 2 gibt dir jede Stufe einen Talentpunkt. %@ nimmt jeden ausgegebenen Punkt kostenlos zurück."
+  },
   "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.": {
     "en": "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.",
     "de": "Gesten: /winken, /jubeln, /verbeugen, /salutieren, /zeigen, /lachen, /weinen, /tanzen, /knien, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Halte E gedrückt, um eine zu wählen."
@@ -170,6 +226,54 @@
   "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.": {
     "en": "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.",
     "de": "Gesten: /winken, /jubeln, /verbeugen, /salutieren, /zeigen, /lachen, /weinen, /tanzen, /knien, /sitzen, /liegen, /liegestütze, /situps, /aufstehen. Auf dein Ziel: /tauschen, /schubsen, /schleppen, /folgen. Öffne ≡ › Gesten."
+  },
+  "Level %1$@ %2$@": {
+    "en": "Level %1$@ %2$@",
+    "de": "Stufe %1$@ %2$@"
+  },
+  "Level %@": {
+    "en": "Level %@",
+    "de": "Stufe %@"
+  },
+  "Rallied": {
+    "en": "Rallied",
+    "de": "Sammelruf"
+  },
+  "Reset talents": {
+    "en": "Reset talents",
+    "de": "Talente zurücksetzen"
+  },
+  "Spirit a second in a fight": {
+    "en": "Spirit a second in a fight",
+    "de": "Willenskraft pro Sekunde im Kampf"
+  },
+  "Swings cost no Balance.": {
+    "en": "Swings cost no Balance.",
+    "de": "Schläge kosten kein Gleichgewicht."
+  },
+  "Takes half the harm and moves slowly.": {
+    "en": "Takes half the harm and moves slowly.",
+    "de": "Nimmt nur halben Schaden und bewegt sich langsam."
+  },
+  "Walk": {
+    "en": "Walk",
+    "de": "Gehen"
+  },
+  "You run.": {
+    "en": "You run.",
+    "de": "Du rennst."
+  },
+  "You run. Press to walk instead.": {
+    "en": "You run. Press to walk instead.",
+    "de": "Du rennst. Drücke, um stattdessen zu gehen."
+  },
+  "You walk.": {
+    "en": "You walk.",
+    "de": "Du gehst."
+  },
+  "You walk. Press again to run.": {
+    "en": "You walk. Press again to run.",
+    "de": "Du gehst. Drücke erneut, um zu rennen."
   },
   "You wave.": {
     "en": "You wave.",
@@ -511,10 +615,6 @@
     "en": "%@ picked up.",
     "de": "%@ aufgehoben."
   },
-  "%@ practice": {
-    "en": "%@ practice",
-    "de": "%@ Übung"
-  },
   "%@ received.": {
     "en": "%@ received.",
     "de": "%@ erhalten."
@@ -546,10 +646,6 @@
   "%@ strikes land": {
     "en": "%@ strikes land",
     "de": "Treffer durch %@"
-  },
-  "%@ teaches its first rank for a task.": {
-    "en": "%@ teaches its first rank for a task.",
-    "de": "Den ersten Rang lehrt %@ für eine Aufgabe."
   },
   "%@ will be gone for good, with every rank and everything they carry.": {
     "en": "%@ will be gone for good, with every rank and everything they carry.",
@@ -591,13 +687,37 @@
     "en": "+%@ Spirit",
     "de": "+%@ Willenskraft"
   },
-  "+%@ Damage": {
-    "en": "+%@ Damage",
-    "de": "+%@ Schaden"
+  "+%@ experience": {
+    "en": "+%@ experience",
+    "de": "+%@ Erfahrung"
   },
   "+%@ gear": {
     "en": "+%@ gear",
     "de": "+%@ Ausrüstung"
+  },
+  "+%1$@ %2$@": {
+    "en": "+%1$@ %2$@",
+    "de": "+%1$@ %2$@"
+  },
+  "Health a second in a fight": {
+    "en": "Health a second in a fight",
+    "de": "Gesundheit pro Sekunde im Kampf"
+  },
+  "When you give up and wake at the inn, you wake with half of each pool instead of a quarter.": {
+    "en": "When you give up and wake at the inn, you wake with half of each pool instead of a quarter.",
+    "de": "Wenn du aufgibst und im Gasthaus aufwachst, wachst du mit der Hälfte jeder Reserve auf statt mit einem Viertel."
+  },
+  "Other dreamers within %@ m of you get Health back a quarter faster while no nightmare fights them.": {
+    "en": "Other dreamers within %@ m of you get Health back a quarter faster while no nightmare fights them.",
+    "de": "Andere Träumer bis %@ m um dich herum bekommen ihre Gesundheit ein Viertel schneller zurück, solange kein Albtraum gegen sie kämpft."
+  },
+  "Nightmares notice you from %@ m less far away.": {
+    "en": "Nightmares notice you from %@ m less far away.",
+    "de": "Albträume bemerken dich erst, wenn du %@ m näher bist."
+  },
+  "Out of a fight, your Health comes back half again as fast.": {
+    "en": "Out of a fight, your Health comes back half again as fast.",
+    "de": "Außerhalb eines Kampfes kehrt deine Gesundheit um die Hälfte schneller zurück."
   },
   "+%@ Health a Mend": {
     "en": "+%@ Health a Mend",
@@ -607,9 +727,9 @@
     "en": "+%@ more",
     "de": "+%@ weitere"
   },
-  "+%@ ranks": {
-    "en": "+%@ ranks",
-    "de": "+%@ Ränge"
+  "+%@ level": {
+    "en": "+%@ level",
+    "de": "+%@ Stufe"
   },
   "+%@%% Balance Recovery": {
     "en": "+%@%% Balance Recovery",
@@ -627,9 +747,25 @@
     "en": "+%@%% Ward Strength",
     "de": "+%@ %% Stärke des Schutzzaubers"
   },
-  "...with no Balance left": {
-    "en": "...with no Balance left",
-    "de": "...ohne Gleichgewicht"
+  "+%@%% Critical Strike": {
+    "en": "+%@%% Critical Strike",
+    "de": "+%@ %% kritische Trefferchance"
+  },
+  "+%@%% Critical Mends": {
+    "en": "+%@%% Critical Mends",
+    "de": "+%@ %% kritische Heilungen"
+  },
+  "...from behind": {
+    "en": "...from behind",
+    "de": "...von hinten"
+  },
+  "Guard counts only against strikes from the front": {
+    "en": "Guard counts only against strikes from the front",
+    "de": "Deckung zählt nur gegen Schläge von vorn"
+  },
+  "...while stumbling": {
+    "en": "...while stumbling",
+    "de": "...beim Stolpern"
   },
   "3D characters and props by KayKit.": {
     "en": "3D characters and props by KayKit.",
@@ -675,9 +811,9 @@
     "en": "Ambience",
     "de": "Umgebungs\u00adgeräusche"
   },
-  "An ability you learn takes this slot.": {
-    "en": "An ability you learn takes this slot.",
-    "de": "Eine Fähigkeit, die du lernst, kommt in dieses Feld."
+  "An even match.": {
+    "en": "An even match.",
+    "de": "Ebenbürtig."
   },
   "Another account already uses that email.": {
     "en": "Another account already uses that email.",
@@ -991,6 +1127,10 @@
     "en": "Crypt",
     "de": "Gruft"
   },
+  "Damage a second": {
+    "en": "Damage a second",
+    "de": "Schaden pro Sekunde"
+  },
   "Damage a swing": {
     "en": "Damage a swing",
     "de": "Schaden pro Schlag"
@@ -1026,38 +1166,6 @@
   "Drop": {
     "en": "Drop",
     "de": "Fallen lassen"
-  },
-  "Each rank adds to every hit you land.": {
-    "en": "Each rank adds to every hit you land.",
-    "de": "Jeder Rang verstärkt jeden Treffer, den du landest."
-  },
-  "Each rank brings your balance back faster.": {
-    "en": "Each rank brings your balance back faster.",
-    "de": "Mit jedem Rang kehrt dein Gleichgewicht schneller zurück."
-  },
-  "Each rank makes nightmares miss you more often.": {
-    "en": "Each rank makes nightmares miss you more often.",
-    "de": "Mit jedem Rang verfehlen Albträume dich öfter."
-  },
-  "Each rank mends more with every touch.": {
-    "en": "Each rank mends more with every touch.",
-    "de": "Jeder Rang heilt mit jeder Berührung mehr."
-  },
-  "Each rank raises your health by %@.": {
-    "en": "Each rank raises your health by %@.",
-    "de": "Jeder Rang erhöht deine Gesundheit um %@."
-  },
-  "Each rank raises your spirit by %@.": {
-    "en": "Each rank raises your spirit by %@.",
-    "de": "Jeder Rang erhöht deine Willenskraft um %@."
-  },
-  "Each rank shortens the pause between your swings.": {
-    "en": "Each rank shortens the pause between your swings.",
-    "de": "Jeder Rang verkürzt die Pause zwischen deinen Schlägen."
-  },
-  "Earned by a task": {
-    "en": "Earned by a task",
-    "de": "Durch eine Aufgabe verdient"
   },
   "Edaria Square": {
     "en": "Edaria Square",
@@ -1114,6 +1222,14 @@
   "Falling starts the count over.": {
     "en": "Falling starts the count over.",
     "de": "Wirst du kampfunfähig, beginnt die Zählung von vorn."
+  },
+  "Far stronger than you.": {
+    "en": "Far stronger than you.",
+    "de": "Weit stärker als du."
+  },
+  "Far weaker than you. Driving it off gives no experience.": {
+    "en": "Far weaker than you. Driving it off gives no experience.",
+    "de": "Weit schwächer als du. Vertreiben bringt keine Erfahrung."
   },
   "Feet": {
     "en": "Feet",
@@ -1179,10 +1295,6 @@
     "en": "Give up that trial",
     "de": "Diese Prüfung abbrechen"
   },
-  "Give up the task": {
-    "en": "Give up the task",
-    "de": "Aufgabe abbrechen"
-  },
   "Give up the trial": {
     "en": "Give up the trial",
     "de": "Prüfung abbrechen"
@@ -1219,29 +1331,9 @@
     "en": "Health a mend",
     "de": "Gesundheit pro Heilung"
   },
-  "Health a second": {
-    "en": "Health a second",
-    "de": "Gesundheit pro Sekunde"
-  },
   "Hide quests": {
     "en": "Hide quests",
     "de": "Quests ausblenden"
-  },
-  "Hide yourself and every dreamer near you from the nightmares for a few seconds. They forget you were there.": {
-    "en": "Hide yourself and every dreamer near you from the nightmares for a few seconds. They forget you were there.",
-    "de": "Verbirg dich und jeden Träumer in deiner Nähe ein paar Sekunden lang vor den Albträumen. Sie vergessen, dass ihr da wart."
-  },
-  "Hold the nightmare you target where it stands for a few seconds. It still strikes whoever is in its reach. Each rank holds it longer.": {
-    "en": "Hold the nightmare you target where it stands for a few seconds. It still strikes whoever is in its reach. Each rank holds it longer.",
-    "de": "Halte den Albtraum, den du als Ziel gewählt hast, ein paar Sekunden lang fest, wo er steht. Wer in seiner Reichweite ist, den schlägt er trotzdem. Jeder Rang hält ihn länger."
-  },
-  "Holding the Moonstone, target a dreamer or yourself and turn on Mend. Your spirit mends them while they stay near.": {
-    "en": "Holding the Moonstone, target a dreamer or yourself and turn on Mend. Your spirit mends them while they stay near.",
-    "de": "Wähle mit dem Mondstein in der Hand einen Träumer oder dich selbst als Ziel und schalte Heilen ein. Deine Willenskraft heilt ihn, solange er in der Nähe bleibt."
-  },
-  "Holding the Moonstone, turn on Mend at a fallen dreamer and stay beside them to raise them.": {
-    "en": "Holding the Moonstone, turn on Mend at a fallen dreamer and stay beside them to raise them.",
-    "de": "Schalte mit dem Mondstein in der Hand Heilen bei einem kampfunfähigen Träumer ein und bleib dicht bei ihm, um ihn zurückzuholen."
   },
   "If you don't have an account, click here!": {
     "en": "If you don't have an account, click here!",
@@ -1274,14 +1366,6 @@
   "Laugh": {
     "en": "Laugh",
     "de": "Lachen"
-  },
-  "Leap to the nightmare you target. Each rank readies it sooner.": {
-    "en": "Leap to the nightmare you target. Each rank readies it sooner.",
-    "de": "Spring zu dem Albtraum, den du als Ziel gewählt hast. Mit jedem Rang ist der Sprung früher wieder bereit."
-  },
-  "Learn %@": {
-    "en": "Learn %@",
-    "de": "%@ lernen"
   },
   "Leave Game": {
     "en": "Leave Game",
@@ -1363,10 +1447,6 @@
     "en": "Master of the Mystics",
     "de": "Meisterin der Mystiker"
   },
-  "Mastered": {
-    "en": "Mastered",
-    "de": "Gemeistert"
-  },
   "Meet me at the inn.": {
     "en": "Meet me at the inn.",
     "de": "Wir treffen uns im Gasthaus."
@@ -1374,14 +1454,6 @@
   "Mend": {
     "en": "Mend",
     "de": "Heilen"
-  },
-  "Mend every dreamer near you at once, yourself included. Each rank mends more.": {
-    "en": "Mend every dreamer near you at once, yourself included. Each rank mends more.",
-    "de": "Heile jeden Träumer in deiner Nähe auf einmal, dich selbst eingeschlossen. Jeder Rang heilt mehr."
-  },
-  "Mend the dreamer you target, or yourself, a little every second for a while. Each rank mends more.": {
-    "en": "Mend the dreamer you target, or yourself, a little every second for a while. Each rank mends more.",
-    "de": "Heile den Träumer, den du als Ziel gewählt hast, oder dich selbst eine Weile lang jede Sekunde ein wenig. Jeder Rang heilt mehr."
   },
   "Mending": {
     "en": "Mending",
@@ -1418,10 +1490,6 @@
   "Neck": {
     "en": "Neck",
     "de": "Hals"
-  },
-  "Needs %1$@ at rank %2$@": {
-    "en": "Needs %1$@ at rank %2$@",
-    "de": "Benötigt %1$@ auf Rang %2$@"
   },
   "Needs a wand or a staff in your off hand": {
     "en": "Needs a wand or a staff in your off hand",
@@ -1479,10 +1547,6 @@
     "en": "North Wood",
     "de": "Nordwald"
   },
-  "Not enough Balance": {
-    "en": "Not enough Balance",
-    "de": "Nicht genug Gleichgewicht"
-  },
   "Not enough Spirit": {
     "en": "Not enough Spirit",
     "de": "Nicht genug Willenskraft"
@@ -1538,6 +1602,10 @@
   "Only Mystics can wear this.": {
     "en": "Only Mystics can wear this.",
     "de": "Nur Mystiker können das tragen."
+  },
+  "Only Twinblades can hold a weapon in the off hand.": {
+    "en": "Only Twinblades can hold a weapon in the off hand.",
+    "de": "Nur Zwillingsklingen können eine Waffe in der Nebenhand führen."
   },
   "Only the fallen can be dragged.": {
     "en": "Only the fallen can be dragged.",
@@ -1635,10 +1703,6 @@
     "en": "Raise",
     "de": "Zurückholen"
   },
-  "Rank %1$@ of %2$@": {
-    "en": "Rank %1$@ of %2$@",
-    "de": "Rang %1$@ von %2$@"
-  },
   "Rare": {
     "en": "Rare",
     "de": "Selten"
@@ -1699,10 +1763,6 @@
     "en": "Right-click or double-click to unequip.",
     "de": "Rechtsklick oder Doppelklick zum Ablegen."
   },
-  "Run": {
-    "en": "Run",
-    "de": "Rennen"
-  },
   "Runs out in %@": {
     "en": "Runs out in %@",
     "de": "Verfällt in %@"
@@ -1731,10 +1791,6 @@
     "en": "Sells for %@c",
     "de": "Verkaufswert: %@c"
   },
-  "Send a bolt of dream at the nightmare you target, even from afar. Each rank hits harder.": {
-    "en": "Send a bolt of dream at the nightmare you target, even from afar. Each rank hits harder.",
-    "de": "Schleudere ein Traumgeschoss auf den Albtraum, den du als Ziel gewählt hast, auch aus der Ferne. Jeder Rang trifft härter."
-  },
   "Settings": {
     "en": "Settings",
     "de": "Einstellungen"
@@ -1751,10 +1807,6 @@
     "en": "Sheathe",
     "de": "Weg\u00adstecken"
   },
-  "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.": {
-    "en": "Shield the dreamer you target, or yourself. The shield takes the harm of the next blows until it breaks. Each rank holds more.",
-    "de": "Schütze den Träumer, den du als Ziel gewählt hast, oder dich selbst mit einem Schild. Er fängt den Schaden der nächsten Schläge ab, bis er bricht. Jeder Rang hält mehr aus."
-  },
   "Shielded": {
     "en": "Shielded",
     "de": "Schildbewehrt"
@@ -1770,10 +1822,6 @@
   "Shoulders": {
     "en": "Shoul\u00adders",
     "de": "Schultern"
-  },
-  "Shout to give balance back to every dreamer who hears you. Each rank gives back more.": {
-    "en": "Shout to give balance back to every dreamer who hears you. Each rank gives back more.",
-    "de": "Ruf, und jeder Träumer, der dich hört, gewinnt Gleichgewicht zurück. Jeder Rang gibt mehr zurück."
   },
   "Show quests (%@)": {
     "en": "Show quests (%@)",
@@ -1815,14 +1863,6 @@
     "en": "Spirit",
     "de": "Willenskraft"
   },
-  "Spirit a second": {
-    "en": "Spirit a second",
-    "de": "Willenskraft pro Sekunde"
-  },
-  "Stand still and pour a deep mend into the dreamer you target, or into yourself. Moving breaks it off. Each rank mends more, and sooner.": {
-    "en": "Stand still and pour a deep mend into the dreamer you target, or into yourself. Moving breaks it off. Each rank mends more, and sooner.",
-    "de": "Steh still und lass tiefe Heilung in den Träumer strömen, den du als Ziel gewählt hast, oder in dich selbst. Bewegung bricht sie ab. Jeder Rang heilt mehr und schneller."
-  },
   "Stand up": {
     "en": "Stand up",
     "de": "Aufstehen"
@@ -1851,25 +1891,13 @@
     "en": "Stony",
     "de": "Steinern"
   },
-  "Strike every nightmare in front of you at once. Each rank hits harder.": {
-    "en": "Strike every nightmare in front of you at once. Each rank hits harder.",
-    "de": "Triff jeden Albtraum vor dir auf einmal. Jeder Rang trifft härter."
-  },
   "Strikes softer.": {
     "en": "Strikes softer.",
     "de": "Schlägt schwächer zu."
   },
-  "Study this": {
-    "en": "Study this",
-    "de": "Lernen"
-  },
-  "Studying %1$@ · %2$@%%": {
-    "en": "Studying %1$@ · %2$@%%",
-    "de": "Du lernst %1$@ · %2$@ %%"
-  },
-  "Studying nothing": {
-    "en": "Studying nothing",
-    "de": "Du lernst nichts"
+  "Stronger than you. It gives more experience.": {
+    "en": "Stronger than you. It gives more experience.",
+    "de": "Stärker als du. Bringt mehr Erfahrung."
   },
   "Swap": {
     "en": "Swap",
@@ -1879,17 +1907,9 @@
     "en": "Take %1$@. %2$@",
     "de": "%1$@ annehmen. %2$@"
   },
-  "Take half the harm for a few seconds, but you cannot run. Each rank holds it longer.": {
-    "en": "Take half the harm for a few seconds, but you cannot run. Each rank holds it longer.",
-    "de": "Nimm ein paar Sekunden lang nur halben Schaden, kannst aber nicht rennen. Jeder Rang hält länger."
-  },
   "Take the quest": {
     "en": "Take the quest",
     "de": "Quest annehmen"
-  },
-  "Take the task": {
-    "en": "Take the task",
-    "de": "Aufgabe annehmen"
   },
   "Taken": {
     "en": "Taken",
@@ -1898,10 +1918,6 @@
   "Taken before the board changed": {
     "en": "Taken before the board changed",
     "de": "Angenommen, bevor die Tafel wechselte"
-  },
-  "Takes half the harm and cannot run.": {
-    "en": "Takes half the harm and cannot run.",
-    "de": "Nimmt nur halben Schaden und kann nicht rennen."
   },
   "Takes less harm.": {
     "en": "Takes less harm.",
@@ -1931,6 +1947,10 @@
     "en": "Target yourself",
     "de": "Dich selbst als Ziel wählen"
   },
+  "Target · Boss": {
+    "en": "Target · Boss",
+    "de": "Ziel · Boss"
+  },
   "Target, %@": {
     "en": "Target, %@",
     "de": "Ziel, %@"
@@ -1954,10 +1974,6 @@
   "The dreamer you target, up to %@ m away, or yourself": {
     "en": "The dreamer you target, up to %@ m away, or yourself",
     "de": "Dein Ziel, ein Träumer bis %@ m entfernt, oder du selbst"
-  },
-  "The nightmare you target strikes softer for a while. Each rank makes it last longer.": {
-    "en": "The nightmare you target strikes softer for a while. Each rank makes it last longer.",
-    "de": "Der Albtraum, den du als Ziel gewählt hast, schlägt eine Weile schwächer zu. Jeder Rang lässt es länger anhalten."
   },
   "The nightmare you target, up to %@ m away": {
     "en": "The nightmare you target, up to %@ m away",
@@ -1999,10 +2015,6 @@
     "en": "Try Again",
     "de": "Erneut versuchen"
   },
-  "Turn every nightmare near you on yourself.": {
-    "en": "Turn every nightmare near you on yourself.",
-    "de": "Zieh alle Albträume in deiner Nähe auf dich."
-  },
   "Turn in": {
     "en": "Turn in",
     "de": "Abgeben"
@@ -2027,10 +2039,6 @@
     "en": "Turn the bounty in to %@.",
     "de": "Gib das Kopfgeld bei %@ ab."
   },
-  "Turn the nightmares' anger from you: they forget half of it, and your mending stirs them less for a while.": {
-    "en": "Turn the nightmares' anger from you: they forget half of it, and your mending stirs them less for a while.",
-    "de": "Lenk den Zorn der Albträume von dir ab: Sie vergessen die Hälfte davon, und dein Heilen reizt sie eine Weile weniger."
-  },
   "Turn your phone sideways.": {
     "en": "Turn your phone sideways.",
     "de": "Dreh dein Handy quer."
@@ -2038,6 +2046,10 @@
   "Turned in": {
     "en": "Turned in",
     "de": "Abgegeben"
+  },
+  "Twinblades only": {
+    "en": "Twinblades only",
+    "de": "Nur Zwillingsklingen"
   },
   "UI borders by Kenney.": {
     "en": "UI borders by Kenney.",
@@ -2091,6 +2103,10 @@
     "en": "Weakened",
     "de": "Geschwächt"
   },
+  "Weaker than you. It gives less experience.": {
+    "en": "Weaker than you. It gives less experience.",
+    "de": "Schwächer als du. Bringt weniger Erfahrung."
+  },
   "Welcome to Somnio!": {
     "en": "Welcome to Somnio!",
     "de": "Willkommen in Somnio!"
@@ -2098,10 +2114,6 @@
   "West Meadow": {
     "en": "West Meadow",
     "de": "Westwiese"
-  },
-  "Winded": {
-    "en": "Winded",
-    "de": "Außer Atem"
   },
   "You and dreamers up to %@ m around you": {
     "en": "You and dreamers up to %@ m around you",
@@ -2118,14 +2130,6 @@
   "You are now a %@.": {
     "en": "You are now a %@.",
     "de": "Du bist jetzt %@."
-  },
-  "You are studying": {
-    "en": "You are studying",
-    "de": "Das lernst du"
-  },
-  "You can study": {
-    "en": "You can study",
-    "de": "Das kannst du lernen"
   },
   "You cannot move, but you can still speak. A Healer can draw you back.": {
     "en": "You cannot move, but you can still speak. A Healer can draw you back.",
@@ -2187,6 +2191,14 @@
     "en": "You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterwards.",
     "de": "Du hast die Prüfung bestanden. Nimmst du an, bist du für immer %@. Das lässt sich nicht rückgängig machen, und die anderen Meister lehren dich danach nicht mehr."
   },
+  "You reached level %@.": {
+    "en": "You reached level %@.",
+    "de": "Du hast Stufe %@ erreicht."
+  },
+  "%@ is too weak to teach you anything.": {
+    "en": "%@ is too weak to teach you anything.",
+    "de": "%@ ist zu schwach, um dir noch etwas beizubringen."
+  },
   "You receive %@c.": {
     "en": "You receive %@c.",
     "de": "Du erhältst %@c."
@@ -2199,14 +2211,6 @@
     "en": "You shared a quest with one dreamer near you.",
     "de": "Du hast eine Quest mit einem Träumer in deiner Nähe geteilt."
   },
-  "You study nothing. Choose a teaching below.": {
-    "en": "You study nothing. Choose a teaching below.",
-    "de": "Du lernst nichts. Wähle unten eine Lehre."
-  },
-  "You study one teaching at a time. What you do out there fills its practice, and full practice is its next rank.": {
-    "en": "You study one teaching at a time. What you do out there fills its practice, and full practice is its next rank.",
-    "de": "Du lernst immer nur eine Lehre. Was du draußen tust, zählt als Übung. Ist sie voll, steigt die Lehre einen Rang."
-  },
   "You took on %1$@ from %2$@.": {
     "en": "You took on %1$@ from %2$@.",
     "de": "Du hast %1$@ von %2$@ angenommen."
@@ -2218,10 +2222,6 @@
   "You're speaking too fast.": {
     "en": "You're speaking too fast.",
     "de": "Du sprichst zu schnell."
-  },
-  "Your %1$@ deepens: rank %2$@.": {
-    "en": "Your %1$@ deepens: rank %2$@.",
-    "de": "%1$@ steigt auf Rang %2$@."
   },
   "Your %@ bounties ran out as the board turned.": {
     "en": "Your %@ bounties ran out as the board turned.",
@@ -2279,6 +2279,30 @@
     "en": "Your swings land",
     "de": "Deine Schläge treffen"
   },
+  "Critical strikes": {
+    "en": "Critical strikes",
+    "de": "Kritische Treffer"
+  },
+  "Critical mends": {
+    "en": "Critical mends",
+    "de": "Kritische Heilungen"
+  },
+  "%@%% base": {
+    "en": "%@%% base",
+    "de": "%@ %% Grundwert"
+  },
+  "+%@%% talents": {
+    "en": "+%@%% talents",
+    "de": "+%@ %% Talente"
+  },
+  "+%@%% gear": {
+    "en": "+%@%% gear",
+    "de": "+%@ %% Ausrüstung"
+  },
+  "at most +%@%% from both": {
+    "en": "at most +%@%% from both",
+    "de": "höchstens +%@ %% aus beiden"
+  },
   "Your target has fallen or is out of range": {
     "en": "Your target has fallen or is out of range",
     "de": "Dein Ziel ist kampfunfähig oder außer Reichweite"
@@ -2327,21 +2351,109 @@
     "en": "hale",
     "de": "unversehrt"
   },
-  "held off": {
-    "en": "held off",
-    "de": "gesperrt"
-  },
   "hurt": {
     "en": "hurt",
     "de": "schwer verwundet"
   },
-  "miss": {
-    "en": "miss",
-    "de": "daneben"
+  "Miss": {
+    "en": "Miss",
+    "de": "Verfehlen"
   },
-  "evaded": {
-    "en": "evaded",
-    "de": "ausgewichen"
+  "Evade": {
+    "en": "Evade",
+    "de": "Entrinnen"
+  },
+  "Dodge": {
+    "en": "Dodge",
+    "de": "Ausweichen"
+  },
+  "Parry": {
+    "en": "Parry",
+    "de": "Parieren"
+  },
+  "Block": {
+    "en": "Block",
+    "de": "Blocken"
+  },
+  "Absorbed": {
+    "en": "Absorbed",
+    "de": "Absorbieren"
+  },
+  "Health Low": {
+    "en": "Health Low",
+    "de": "Gesundheit niedrig"
+  },
+  "%1$@ (%2$@ absorbed)": {
+    "en": "%1$@ (%2$@ absorbed)",
+    "de": "%1$@ (%2$@ absorbiert)"
+  },
+  "%1$@ (%2$@ overheal)": {
+    "en": "%1$@ (%2$@ overheal)",
+    "de": "%1$@ (%2$@ Überheilung)"
+  },
+  "Threat": {
+    "en": "Threat",
+    "de": "Bedrohung"
+  },
+  "Threat %@": {
+    "en": "Threat %@",
+    "de": "Bedrohung %@"
+  },
+  "It is after you.": {
+    "en": "It is after you.",
+    "de": "Es hat es auf dich abgesehen."
+  },
+  "It is after you, but someone is close behind.": {
+    "en": "It is after you, but someone is close behind.",
+    "de": "Es hat es auf dich abgesehen, doch jemand ist dir dicht auf den Fersen."
+  },
+  "It is after someone else, and you are close behind.": {
+    "en": "It is after someone else, and you are close behind.",
+    "de": "Es hat es auf jemand anderen abgesehen, und du bist dicht dahinter."
+  },
+  "It is after someone else.": {
+    "en": "It is after someone else.",
+    "de": "Es hat es auf jemand anderen abgesehen."
+  },
+  "It is after no one.": {
+    "en": "It is after no one.",
+    "de": "Es hat es auf niemanden abgesehen."
+  },
+  "Target of target": {
+    "en": "Target of target",
+    "de": "Ziel des Ziels"
+  },
+  "Your target's target": {
+    "en": "Your target's target",
+    "de": "Das Ziel deines Ziels"
+  },
+  "Casting %@": {
+    "en": "Casting %@",
+    "de": "Wirkt %@"
+  },
+  "Wail": {
+    "en": "Wail",
+    "de": "Wehklage"
+  },
+  "Sting": {
+    "en": "Sting",
+    "de": "Stich"
+  },
+  "Wing Gust": {
+    "en": "Wing Gust",
+    "de": "Flügelböe"
+  },
+  "Choke": {
+    "en": "Choke",
+    "de": "Würgen"
+  },
+  "Bloom": {
+    "en": "Bloom",
+    "de": "Blüte"
+  },
+  "Bud": {
+    "en": "Bud",
+    "de": "Knospe"
   },
   "north": {
     "en": "north",
@@ -2371,10 +2483,6 @@
     "en": "west",
     "de": "Westen"
   },
-  "winded": {
-    "en": "winded",
-    "de": "außer Atem"
-  },
   "wounded": {
     "en": "wounded",
     "de": "verwundet"
@@ -2399,6 +2507,10 @@
     "en": "Royal Jelly",
     "de": "Gelée royale"
   },
+  "Stumbling": {
+    "en": "Stumbling",
+    "de": "Stolpernd"
+  },
   "Takes more harm.": {
     "en": "Takes more harm.",
     "de": "Nimmt mehr Schaden."
@@ -2418,5 +2530,1073 @@
   "Deals more harm and mends a little every second.": {
     "en": "Deals more harm and mends a little every second.",
     "de": "Richtet mehr Schaden an und heilt jede Sekunde ein wenig."
+  },
+  "%1$@ Health after %2$@ s.": {
+    "en": "%1$@ Health after %2$@ s.",
+    "de": "%1$@ Gesundheit nach %2$@ s."
+  },
+  "%1$@ after %2$@ s.": {
+    "en": "%1$@ after %2$@ s.",
+    "de": "%1$@ nach %2$@ s."
+  },
+  "%1$@ gave you back %2$@ talent points.": {
+    "en": "%1$@ gave you back %2$@ talent points.",
+    "de": "%1$@ hat dir %2$@ Talentpunkte zurückgegeben."
+  },
+  "%1$@ points for your %2$@ talents": {
+    "en": "%1$@ points for your %2$@ talents",
+    "de": "%1$@ Punkte für deine %2$@-Talente"
+  },
+  "%1$@, rank %2$@ of %3$@": {
+    "en": "%1$@, rank %2$@ of %3$@",
+    "de": "%1$@, Rang %2$@ von %3$@"
+  },
+  "%@ Health each.": {
+    "en": "%@ Health each.",
+    "de": "Je %@ Gesundheit."
+  },
+  "%@ Health in all.": {
+    "en": "%@ Health in all.",
+    "de": "Insgesamt %@ Gesundheit."
+  },
+  "%@ Spirit.": {
+    "en": "%@ Spirit.",
+    "de": "%@ Willenskraft."
+  },
+  "%@ can show you two new ways to fight": {
+    "en": "%@ can show you two new ways to fight",
+    "de": "%@ kann dir zwei neue Kampfweisen zeigen"
+  },
+  "%@ each.": {
+    "en": "%@ each.",
+    "de": "Je %@."
+  },
+  "%@ gave you back 1 talent point.": {
+    "en": "%@ gave you back 1 talent point.",
+    "de": "%@ hat dir 1 Talentpunkt zurückgegeben."
+  },
+  "%@ harm.": {
+    "en": "%@ harm.",
+    "de": "%@ Schaden."
+  },
+  "%@ in all.": {
+    "en": "%@ in all.",
+    "de": "Insgesamt %@."
+  },
+  "%@ more Health.": {
+    "en": "%@ more Health.",
+    "de": "%@ mehr Gesundheit."
+  },
+  "%@ more Spirit.": {
+    "en": "%@ more Spirit.",
+    "de": "%@ mehr Willenskraft."
+  },
+  "%@ more points to open": {
+    "en": "%@ more points to open",
+    "de": "Öffnet nach %@ weiteren Punkten"
+  },
+  "%@ more.": {
+    "en": "%@ more.",
+    "de": "%@ mehr."
+  },
+  "%@ points to spend": {
+    "en": "%@ points to spend",
+    "de": "%@ Punkte zu vergeben"
+  },
+  "%@ points wait for the path you choose": {
+    "en": "%@ points wait for the path you choose",
+    "de": "%@ Punkte warten auf den Pfad, den du wählst"
+  },
+  "%@ points waiting": {
+    "en": "%@ points waiting",
+    "de": "%@ Punkte warten"
+  },
+  "%@ s.": {
+    "en": "%@ s.",
+    "de": "%@ s."
+  },
+  "%@ spent": {
+    "en": "%@ spent",
+    "de": "%@ vergeben"
+  },
+  "%@ times more.": {
+    "en": "%@ times more.",
+    "de": "%@-mal öfter."
+  },
+  "%@ with every touch.": {
+    "en": "%@ with every touch.",
+    "de": "%@ mit jeder Berührung."
+  },
+  "%@%% shorter.": {
+    "en": "%@%% shorter.",
+    "de": "%@%% kürzer."
+  },
+  "%@ times.": {
+    "en": "%@ times.",
+    "de": "%@-fach."
+  },
+  "%@.": {
+    "en": "%@.",
+    "de": "%@."
+  },
+  "1 more point to open": {
+    "en": "1 more point to open",
+    "de": "Öffnet nach 1 weiteren Punkt"
+  },
+  "1 point for your %@ talents": {
+    "en": "1 point for your %@ talents",
+    "de": "1 Punkt für deine %@-Talente"
+  },
+  "1 point to spend": {
+    "en": "1 point to spend",
+    "de": "1 Punkt zu vergeben"
+  },
+  "1 point waiting": {
+    "en": "1 point waiting",
+    "de": "1 Punkt wartet"
+  },
+  "1 point waits for the path you choose": {
+    "en": "1 point waits for the path you choose",
+    "de": "1 Punkt wartet auf den Pfad, den du wählst"
+  },
+  "A shield takes the harm of the next blows for %@ s.": {
+    "en": "A shield takes the harm of the next blows for %@ s.",
+    "de": "Ein Schild fängt %@ s lang den Schaden der nächsten Schläge ab."
+  },
+  "After %@ s.": {
+    "en": "After %@ s.",
+    "de": "Nach %@ s."
+  },
+  "After a miss, your next swing always lands.": {
+    "en": "After a miss, your next swing always lands.",
+    "de": "Nach einem Fehlschlag trifft dein nächster Schlag immer."
+  },
+  "Ask %@ to take one. Your point waits until you do, and you can change paths for free.": {
+    "en": "Ask %@ to take one. Your point waits until you do, and you can change paths for free.",
+    "de": "Wähle bei %@ einen. Dein Punkt wartet so lange, und du kannst den Pfad kostenlos wechseln."
+  },
+  "Ask %@ to take one. Your points wait until you do, and you can change paths for free.": {
+    "en": "Ask %@ to take one. Your points wait until you do, and you can change paths for free.",
+    "de": "Wähle bei %@ einen. Deine Punkte warten so lange, und du kannst den Pfad kostenlos wechseln."
+  },
+  "At level 10, %@ lets you take one. You can change paths for free.": {
+    "en": "At level 10, %@ lets you take one. You can change paths for free.",
+    "de": "Ab Stufe 10 lässt %@ dich einen wählen. Du kannst den Pfad kostenlos wechseln."
+  },
+  "Balance comes back a quarter faster, so you stumble less.": {
+    "en": "Balance comes back a quarter faster, so you stumble less.",
+    "de": "Gleichgewicht kehrt ein Viertel schneller zurück, also stolperst du seltener."
+  },
+  "Click to learn rank %@.": {
+    "en": "Click to learn rank %@.",
+    "de": "Klicken, um Rang %@ zu lernen."
+  },
+  "Click to learn.": {
+    "en": "Click to learn.",
+    "de": "Klicken, um es zu lernen."
+  },
+  "Does nothing until you learn %@.": {
+    "en": "Does nothing until you learn %@.",
+    "de": "Wirkt erst, wenn du %@ gelernt hast."
+  },
+  "Driving off a nightmare gives back %@ Spirit.": {
+    "en": "Driving off a nightmare gives back %@ Spirit.",
+    "de": "Einen Albtraum zu vertreiben gibt dir %@ Willenskraft zurück."
+  },
+  "Each Dream-Bolt gives back %@ Spirit as it lands.": {
+    "en": "Each Dream-Bolt gives back %@ Spirit as it lands.",
+    "de": "Jedes Traumgeschoss gibt dir %@ Willenskraft zurück, sobald es trifft."
+  },
+  "Each swing that lands gives back %@ Spirit.": {
+    "en": "Each swing that lands gives back %@ Spirit.",
+    "de": "Jeder Schlag, der trifft, gibt dir %@ Willenskraft zurück."
+  },
+  "Each touch mends %@ more.": {
+    "en": "Each touch mends %@ more.",
+    "de": "Jede Berührung heilt %@ mehr."
+  },
+  "Either this or %@.": {
+    "en": "Either this or %@.",
+    "de": "Entweder dies oder %@."
+  },
+  "Your swings do %@ more damage a second.": {
+    "en": "Your swings do %@ more damage a second.",
+    "de": "Deine Schläge machen %@ Schaden pro Sekunde mehr."
+  },
+  "For %@ s.": {
+    "en": "For %@ s.",
+    "de": "%@ s lang."
+  },
+  "For %@ times a swing.": {
+    "en": "For %@ times a swing.",
+    "de": "Mit dem %@-Fachen eines Schlags."
+  },
+  "From %@ m.": {
+    "en": "From %@ m.",
+    "de": "Aus %@ m."
+  },
+  "Gives %@ Balance.": {
+    "en": "Gives %@ Balance.",
+    "de": "Gibt %@ Gleichgewicht."
+  },
+  "Half again as fast.": {
+    "en": "Half again as fast.",
+    "de": "Um die Hälfte schneller."
+  },
+  "Hide everyone near you for %@ s. The nightmares forget you were there.": {
+    "en": "Hide everyone near you for %@ s. The nightmares forget you were there.",
+    "de": "Verbirg %@ s lang jeden in deiner Nähe. Die Albträume vergessen, dass ihr da wart."
+  },
+  "Hold it where it stands. It still strikes whoever is in reach.": {
+    "en": "Hold it where it stands. It still strikes whoever is in reach.",
+    "de": "Halte ihn fest, wo er steht. Wer in seiner Reichweite ist, den schlägt er trotzdem."
+  },
+  "Holds %@ harm.": {
+    "en": "Holds %@ harm.",
+    "de": "Fängt %@ Schaden ab."
+  },
+  "Holds for %@ s.": {
+    "en": "Holds for %@ s.",
+    "de": "Hält %@ s."
+  },
+  "It also readies %@ at once.": {
+    "en": "It also readies %@ at once.",
+    "de": "Außerdem ist %@ sofort wieder bereit."
+  },
+  "It strikes %@%% softer.": {
+    "en": "It strikes %@%% softer.",
+    "de": "Er schlägt %@%% schwächer zu."
+  },
+  "Leap to the nightmare you target.": {
+    "en": "Leap to the nightmare you target.",
+    "de": "Spring zu dem Albtraum, den du als Ziel gewählt hast."
+  },
+  "Learn": {
+    "en": "Learn",
+    "de": "Lernen"
+  },
+  "Learn rank %@": {
+    "en": "Learn rank %@",
+    "de": "Rang %@ lernen"
+  },
+  "Mend a little every second for %@ s.": {
+    "en": "Mend a little every second for %@ s.",
+    "de": "Heile %@ s lang jede Sekunde ein wenig."
+  },
+  "Mend everyone near you at once.": {
+    "en": "Mend everyone near you at once.",
+    "de": "Heile jeden in deiner Nähe auf einmal."
+  },
+  "Mend from %@ m away.": {
+    "en": "Mend from %@ m away.",
+    "de": "Heile aus %@ m Entfernung."
+  },
+  "Mending another dreamer mends you %@ with every touch.": {
+    "en": "Mending another dreamer mends you %@ with every touch.",
+    "de": "Heilst du einen anderen Träumer, heilt dich jede Berührung um %@."
+  },
+  "Needs %1$@ at rank %2$@.": {
+    "en": "Needs %1$@ at rank %2$@.",
+    "de": "Braucht %1$@ auf Rang %2$@."
+  },
+  "Needs %@.": {
+    "en": "Needs %@.",
+    "de": "Braucht %@."
+  },
+  "Nightmares forget half their anger at you, and you stir them half as much for %@ s.": {
+    "en": "Nightmares forget half their anger at you, and you stir them half as much for %@ s.",
+    "de": "Albträume vergessen die Hälfte ihres Zorns auf dich, und %@ s lang reizt du sie nur halb so sehr."
+  },
+  "Nightmares miss you %@ times more in 100.": {
+    "en": "Nightmares miss you %@ times more in 100.",
+    "de": "Albträume verfehlen dich bei 100 Schlägen %@-mal öfter."
+  },
+  "%@ in 100 more of your swings and strikes are critical.": {
+    "en": "%@ in 100 more of your swings and strikes are critical.",
+    "de": "Bei 100 Schlägen und Hieben sind %@ mehr kritisch."
+  },
+  "%@ in 100 more of your mends are critical.": {
+    "en": "%@ in 100 more of your mends are critical.",
+    "de": "Bei 100 Heilungen sind %@ mehr kritisch."
+  },
+  "%@ in 100 more.": {
+    "en": "%@ in 100 more.",
+    "de": "%@ von 100 mehr."
+  },
+  "%1$@ is critical %2$@ times more in 100 at a bound nightmare.": {
+    "en": "%1$@ is critical %2$@ times more in 100 at a bound nightmare.",
+    "de": "Gegen einen gefesselten Albtraum ist %1$@ bei 100 Treffern %2$@-mal öfter kritisch."
+  },
+  "In a %1$@, your swings and strikes are critical %2$@ times more in 100.": {
+    "en": "In a %1$@, your swings and strikes are critical %2$@ times more in 100.",
+    "de": "In einem %1$@ sind deine Schläge und Hiebe bei 100 Treffern %2$@-mal öfter kritisch."
+  },
+  "A critical %@ also makes its mend critical.": {
+    "en": "A critical %@ also makes its mend critical.",
+    "de": "Ein kritischer %@ macht auch seine Heilung kritisch."
+  },
+  "No point left for %@ talents.": {
+    "en": "No point left for %@ talents.",
+    "de": "Kein Punkt mehr für %@-Talente."
+  },
+  "Not while a nightmare fights you.": {
+    "en": "Not while a nightmare fights you.",
+    "de": "Nicht, solange ein Albtraum dich bekämpft."
+  },
+  "Opens after %1$@ points in %2$@ talents. %3$@ points to go.": {
+    "en": "Opens after %1$@ points in %2$@ talents. %3$@ points to go.",
+    "de": "Öffnet nach %1$@ Punkten in %2$@-Talenten. Noch %3$@ Punkte."
+  },
+  "Opens after %1$@ points in %2$@ talents. 1 point to go.": {
+    "en": "Opens after %1$@ points in %2$@ talents. 1 point to go.",
+    "de": "Öffnet nach %1$@ Punkten in %2$@-Talenten. Noch 1 Punkt."
+  },
+  "Pass a master's trial to take up a role. Its talents grow with your level.": {
+    "en": "Pass a master's trial to take up a role. Its talents grow with your level.",
+    "de": "Bestehe die Prüfung eines Meisters, um eine Rolle anzunehmen. Ihre Talente wachsen mit deiner Stufe."
+  },
+  "Ready again after %@ s.": {
+    "en": "Ready again after %@ s.",
+    "de": "Nach %@ s wieder bereit."
+  },
+  "Send a bolt of dream that never misses.": {
+    "en": "Send a bolt of dream that never misses.",
+    "de": "Schleudere ein Traumgeschoss, das nie verfehlt."
+  },
+  "Shout to steady yourself and every dreamer who hears you. For %@ s after, their swings cost no Balance and never stumble.": {
+    "en": "Shout to steady yourself and every dreamer who hears you. For %@ s after, their swings cost no Balance and never stumble.",
+    "de": "Rufe, um dich und jeden Träumer, der dich hört, zu festigen. %@ s lang danach kosten ihre Schläge kein Gleichgewicht und stolpern nie."
+  },
+  "Stand still and pour out a deep mend. Moving breaks it off.": {
+    "en": "Stand still and pour out a deep mend. Moving breaks it off.",
+    "de": "Steh still und lass tiefe Heilung strömen. Bewegung bricht sie ab."
+  },
+  "Stand still for %@ s in a fight, and Spirit comes back twice as fast until you move.": {
+    "en": "Stand still for %@ s in a fight, and Spirit comes back twice as fast until you move.",
+    "de": "Stehst du im Kampf %@ s still, kehrt deine Willenskraft doppelt so schnell zurück, bis du dich bewegst."
+  },
+  "Strike every nightmare in front of you at once.": {
+    "en": "Strike every nightmare in front of you at once.",
+    "de": "Triff jeden Albtraum vor dir auf einmal."
+  },
+  "Take back all %1$@ points you spent as a %2$@, to spend them anew. It is free.": {
+    "en": "Take back all %1$@ points you spent as a %2$@, to spend them anew. It is free.",
+    "de": "Nimm alle %1$@ Punkte zurück, die du als %2$@ vergeben hast, um sie neu zu vergeben. Es ist kostenlos."
+  },
+  "Take back the 1 point you spent as a %@, to spend it anew. It is free.": {
+    "en": "Take back the 1 point you spent as a %@, to spend it anew. It is free.",
+    "de": "Nimm den 1 Punkt zurück, den du als %@ vergeben hast, um ihn neu zu vergeben. Es ist kostenlos."
+  },
+  "Take half the harm, but you move slowly.": {
+    "en": "Take half the harm, but you move slowly.",
+    "de": "Nimm nur halben Schaden, bewegst dich aber langsam."
+  },
+  "Talents": {
+    "en": "Talents",
+    "de": "Talente"
+  },
+  "Talents reset": {
+    "en": "Talents reset",
+    "de": "Talente zurückgesetzt"
+  },
+  "That swing also costs no Balance, so it never stumbles.": {
+    "en": "That swing also costs no Balance, so it never stumbles.",
+    "de": "Dieser Schlag kostet außerdem kein Gleichgewicht, also stolperst du dabei nie."
+  },
+  "The pause between swings is %@%% shorter.": {
+    "en": "The pause between swings is %@%% shorter.",
+    "de": "Die Pause zwischen den Schlägen ist %@%% kürzer."
+  },
+  "Three quarters faster.": {
+    "en": "Three quarters faster.",
+    "de": "Drei Viertel schneller."
+  },
+  "Three times as fast.": {
+    "en": "Three times as fast.",
+    "de": "Dreimal so schnell."
+  },
+  "Turn every nightmare near you on yourself for %@ s.": {
+    "en": "Turn every nightmare near you on yourself for %@ s.",
+    "de": "Zieh %@ s lang alle Albträume in deiner Nähe auf dich."
+  },
+  "Turn on Mend at a fallen dreamer and stay beside them to raise them.": {
+    "en": "Turn on Mend at a fallen dreamer and stay beside them to raise them.",
+    "de": "Schalte Heilen bei einem kampfunfähigen Träumer ein und bleib dicht bei ihm, um ihn zurückzuholen."
+  },
+  "Two paths for a %@": {
+    "en": "Two paths for a %@",
+    "de": "Zwei Pfade für einen %@"
+  },
+  "With the Moonstone in hand, Mend heals the dreamer you target, or you.": {
+    "en": "With the Moonstone in hand, Mend heals the dreamer you target, or you.",
+    "de": "Mit dem Mondstein in der Hand heilst du den Träumer, den du als Ziel gewählt hast, oder dich selbst."
+  },
+  "You chose %1$@. %2$@ can reset your talents for free.": {
+    "en": "You chose %1$@. %2$@ can reset your talents for free.",
+    "de": "Du hast %1$@ gewählt. %2$@ kann deine Talente kostenlos zurücksetzen."
+  },
+  "You learned %1$@, rank %2$@.": {
+    "en": "You learned %1$@, rank %2$@.",
+    "de": "Du hast %1$@ gelernt, Rang %2$@."
+  },
+  "You learned %@.": {
+    "en": "You learned %@.",
+    "de": "Du hast %@ gelernt."
+  },
+  "or": {
+    "en": "or",
+    "de": "oder"
+  },
+  "Needs a shield in your off hand": {
+    "en": "Needs a shield in your off hand",
+    "de": "Benötigt einen Schild in deiner Nebenhand"
+  },
+  "Needs a weapon in each hand": {
+    "en": "Needs a weapon in each hand",
+    "de": "Benötigt eine Waffe in jeder Hand"
+  },
+  "Needs a weapon and the Moonstone": {
+    "en": "Needs a weapon and the Moonstone",
+    "de": "Benötigt eine Waffe und den Mondstein"
+  },
+  "The nightmare you target, in reach": {
+    "en": "The nightmare you target, in reach",
+    "de": "Dein Ziel, ein Albtraum in Reichweite"
+  },
+  "Everyone it covers takes %1$@%% less harm for %2$@ s.": {
+    "en": "Everyone it covers takes %1$@%% less harm for %2$@ s.",
+    "de": "Jeder, den er deckt, nimmt %2$@ s lang %1$@%% weniger Schaden."
+  },
+  "Both hands swing a ninth faster for %@ s.": {
+    "en": "Both hands swing a ninth faster for %@ s.",
+    "de": "Beide Hände schlagen %@ s lang um ein Neuntel schneller zu."
+  },
+  "Mend your target and the two most hurt within %1$@ m of them, %2$@ Health each.": {
+    "en": "Mend your target and the two most hurt within %1$@ m of them, %2$@ Health each.",
+    "de": "Heile dein Ziel und die zwei am schwersten Verletzten bis %1$@ m um es herum, je %2$@ Gesundheit."
+  },
+  "One blow for 2.3 times the harm, which mends the most hurt dreamer near you by all of it.": {
+    "en": "One blow for 2.3 times the harm, which mends the most hurt dreamer near you by all of it.",
+    "de": "Ein Hieb mit 2,3-fachem Schaden, der den am schwersten verletzten Träumer in deiner Nähe um den ganzen Schaden heilt."
+  },
+  "It takes %1$@ harm over %2$@ s.": {
+    "en": "It takes %1$@ harm over %2$@ s.",
+    "de": "Er nimmt über %2$@ s hinweg %1$@ Schaden."
+  },
+  "Shield Wall reaches %@ m, as far as a Mystic stands.": {
+    "en": "Shield Wall reaches %@ m, as far as a Mystic stands.",
+    "de": "Schildwall reicht %@ m weit, so weit, wie ein Mystiker steht."
+  },
+  "Shield Wall reaches %@ m.": {
+    "en": "Shield Wall reaches %@ m.",
+    "de": "Schildwall reicht %@ m weit."
+  },
+  "%@ m.": {
+    "en": "%@ m.",
+    "de": "%@ m."
+  },
+  "Challenge reaches %@ m.": {
+    "en": "Challenge reaches %@ m.",
+    "de": "Herausfordern reicht %@ m weit."
+  },
+  "You move at full speed while you Brace.": {
+    "en": "You move at full speed while you Brace.",
+    "de": "Während du dich wappnest, bewegst du dich mit voller Geschwindigkeit."
+  },
+  "While you Brace, each blow you take gives you %@ Spirit.": {
+    "en": "While you Brace, each blow you take gives you %@ Spirit.",
+    "de": "Während du dich wappnest, gibt dir jeder Schlag, der dich trifft, %@ Willenskraft."
+  },
+  "When a nightmare misses you, your next swing comes at once.": {
+    "en": "When a nightmare misses you, your next swing comes at once.",
+    "de": "Verfehlt dich ein Albtraum, kommt dein nächster Schlag sofort."
+  },
+  "It also costs no Balance, so it never stumbles.": {
+    "en": "It also costs no Balance, so it never stumbles.",
+    "de": "Er kostet außerdem kein Gleichgewicht, also stolperst du dabei nie."
+  },
+  "You take a fifth of the harm done to dreamers within %@ m in their place.": {
+    "en": "You take a fifth of the harm done to dreamers within %@ m in their place.",
+    "de": "Du nimmst an ihrer Stelle ein Fünftel des Schadens, den Träumer bis %@ m um dich herum erleiden."
+  },
+  "Two fifths.": {
+    "en": "Two fifths.",
+    "de": "Zwei Fünftel."
+  },
+  "A blow that would fell you leaves you 1 Health and raises Shield Wall. Once every %@ minutes.": {
+    "en": "A blow that would fell you leaves you 1 Health and raises Shield Wall. Once every %@ minutes.",
+    "de": "Ein Schlag, der dich kampfunfähig machen würde, lässt dir 1 Gesundheit und errichtet Schildwall. Einmal alle %@ Minuten."
+  },
+  "Shield Wall gives %@ Balance to everyone it covers.": {
+    "en": "Shield Wall gives %@ Balance to everyone it covers.",
+    "de": "Schildwall gibt jedem, den er deckt, %@ Gleichgewicht."
+  },
+  "After your main hand lands, the off-hand swing costs half its Balance.": {
+    "en": "After your main hand lands, the off-hand swing costs half its Balance.",
+    "de": "Trifft deine Haupthand, kostet der Schlag der Nebenhand nur die Hälfte seines Gleichgewichts."
+  },
+  "It costs none.": {
+    "en": "It costs none.",
+    "de": "Er kostet keines."
+  },
+  "A Lunge starts a Flurry for %@ s as you arrive.": {
+    "en": "A Lunge starts a Flurry for %@ s as you arrive.",
+    "de": "Ein Ansturm löst bei deiner Ankunft %@ s lang einen Schlaghagel aus."
+  },
+  "Cleave strikes with both hands, one after the other.": {
+    "en": "Cleave strikes with both hands, one after the other.",
+    "de": "Rundhieb schlägt mit beiden Händen zu, eine nach der anderen."
+  },
+  "Each hit in a row on the same nightmare lands %1$@ harder, up to %2$@. A miss or another target starts it over.": {
+    "en": "Each hit in a row on the same nightmare lands %1$@ harder, up to %2$@. A miss or another target starts it over.",
+    "de": "Jeder Treffer in Folge auf denselben Albtraum trifft %1$@ härter, bis zu %2$@. Ein Fehlschlag oder ein anderes Ziel fängt von vorn an."
+  },
+  "Each nightmare driven off in a Flurry makes it last %@ s longer.": {
+    "en": "Each nightmare driven off in a Flurry makes it last %@ s longer.",
+    "de": "Jeder während eines Schlaghagels vertriebene Albtraum verlängert ihn um %@ s."
+  },
+  "%@ s longer.": {
+    "en": "%@ s longer.",
+    "de": "Um %@ s."
+  },
+  "The first strike at you after a Lunge misses.": {
+    "en": "The first strike at you after a Lunge misses.",
+    "de": "Der erste Schlag gegen dich nach einem Ansturm verfehlt dich."
+  },
+  "The first two miss.": {
+    "en": "The first two miss.",
+    "de": "Die ersten zwei verfehlen dich."
+  },
+  "Swings in a Flurry cost no Balance and never stumble. For %@ s after it, none comes back.": {
+    "en": "Swings in a Flurry cost no Balance and never stumble. For %@ s after it, none comes back.",
+    "de": "Schläge während eines Schlaghagels kosten kein Gleichgewicht und stolpern nie. %@ s lang danach kehrt keines zurück."
+  },
+  "Against a nightmare below a fifth of its health, both hands swing together and always land.": {
+    "en": "Against a nightmare below a fifth of its health, both hands swing together and always land.",
+    "de": "Gegen einen Albtraum unter einem Fünftel seiner Gesundheit schlagen beide Hände zugleich zu und treffen immer."
+  },
+  "Mend and every mending ability reach %@ m further.": {
+    "en": "Mend and every mending ability reach %@ m further.",
+    "de": "Heilen und jede heilende Fähigkeit reichen %@ m weiter."
+  },
+  "%@ m further.": {
+    "en": "%@ m further.",
+    "de": "%@ m weiter."
+  },
+  "Shared Light and Deep Mend leave a Renewal behind for %@ s.": {
+    "en": "Shared Light and Deep Mend leave a Renewal behind for %@ s.",
+    "de": "Geteiltes Licht und Tiefenheilung hinterlassen %@ s lang eine Erneuerung."
+  },
+  "You can walk while you pour out a Deep Mend.": {
+    "en": "You can walk while you pour out a Deep Mend.",
+    "de": "Du kannst gehen, während du Tiefenheilung strömen lässt."
+  },
+  "Deep Mend lands at once on a dreamer below a third of their Health. Once every %@ s.": {
+    "en": "Deep Mend lands at once on a dreamer below a third of their Health. Once every %@ s.",
+    "de": "Tiefenheilung wirkt sofort auf einen Träumer unter einem Drittel seiner Gesundheit. Einmal alle %@ s."
+  },
+  "Mending past full Health becomes a shield of up to %1$@ for %2$@ s.": {
+    "en": "Mending past full Health becomes a shield of up to %1$@ for %2$@ s.",
+    "de": "Heilung über die volle Gesundheit hinaus wird %2$@ s lang zu einem Schild von bis zu %1$@."
+  },
+  "Up to %@.": {
+    "en": "Up to %@.",
+    "de": "Bis zu %@."
+  },
+  "You raise the fallen from %@ m away.": {
+    "en": "You raise the fallen from %@ m away.",
+    "de": "Du holst Kampfunfähige aus %@ m Entfernung zurück."
+  },
+  "They stand up with half their Health.": {
+    "en": "They stand up with half their Health.",
+    "de": "Sie stehen mit der Hälfte ihrer Gesundheit auf."
+  },
+  "Shared Light mends every dreamer within %@ m of your target.": {
+    "en": "Shared Light mends every dreamer within %@ m of your target.",
+    "de": "Geteiltes Licht heilt jeden Träumer bis %@ m um dein Ziel herum."
+  },
+  "Shared Light leaves a light on the ground for %@ s that mends whoever stands in it.": {
+    "en": "Shared Light leaves a light on the ground for %@ s that mends whoever stands in it.",
+    "de": "Geteiltes Licht hinterlässt %@ s lang ein Licht auf dem Boden, das jeden heilt, der darin steht."
+  },
+  "Moonlit Edge also mends a second dreamer, half as much.": {
+    "en": "Moonlit Edge also mends a second dreamer, half as much.",
+    "de": "Mondschneide heilt außerdem einen zweiten Träumer, halb so viel."
+  },
+  "And a third.": {
+    "en": "And a third.",
+    "de": "Und einen dritten."
+  },
+  "Each swing that lands readies Moonstrike %@ s sooner.": {
+    "en": "Each swing that lands readies Moonstrike %@ s sooner.",
+    "de": "Jeder Schlag, der trifft, macht Mondhieb %@ s früher bereit."
+  },
+  "%@ s sooner.": {
+    "en": "%@ s sooner.",
+    "de": "%@ s früher."
+  },
+  "Moonstrike hits every nightmare in front of you.": {
+    "en": "Moonstrike hits every nightmare in front of you.",
+    "de": "Mondhieb trifft jeden Albtraum vor dir."
+  },
+  "What Moonstrike mends past full Health becomes a shield of up to %@.": {
+    "en": "What Moonstrike mends past full Health becomes a shield of up to %@.",
+    "de": "Was Mondhieb über die volle Gesundheit hinaus heilt, wird zu einem Schild von bis zu %@."
+  },
+  "While a dreamer within %1$@ m is below half Health, your swings come %2$@%% faster.": {
+    "en": "While a dreamer within %1$@ m is below half Health, your swings come %2$@%% faster.",
+    "de": "Solange ein Träumer bis %1$@ m um dich herum unter der Hälfte seiner Gesundheit ist, kommen deine Schläge %2$@%% schneller."
+  },
+  "%@%% faster.": {
+    "en": "%@%% faster.",
+    "de": "%@%% schneller."
+  },
+  "Each swing that lands makes your Renewals within %@ m last half a second longer.": {
+    "en": "Each swing that lands makes your Renewals within %@ m last half a second longer.",
+    "de": "Jeder Schlag, der trifft, verlängert deine Erneuerungen bis %@ m um dich herum um eine halbe Sekunde."
+  },
+  "A whole second longer.": {
+    "en": "A whole second longer.",
+    "de": "Um eine ganze Sekunde."
+  },
+  "When a dreamer within %1$@ m falls below a quarter of their Health, Moonstrike is ready at once. Once every %2$@ s.": {
+    "en": "When a dreamer within %1$@ m falls below a quarter of their Health, Moonstrike is ready at once. Once every %2$@ s.",
+    "de": "Fällt ein Träumer bis %1$@ m um dich herum unter ein Viertel seiner Gesundheit, ist Mondhieb sofort bereit. Einmal alle %2$@ s."
+  },
+  "After three swings in a row that land, your next Moonstrike costs no Spirit.": {
+    "en": "After three swings in a row that land, your next Moonstrike costs no Spirit.",
+    "de": "Nach drei Treffern in Folge kostet dein nächster Mondhieb keine Willenskraft."
+  },
+  "Creeping Dark stirs half as much anger at you.": {
+    "en": "Creeping Dark stirs half as much anger at you.",
+    "de": "Kriechendes Dunkel weckt nur halb so viel Zorn auf dich."
+  },
+  "It stirs none.": {
+    "en": "It stirs none.",
+    "de": "Es weckt keinen."
+  },
+  "When its nightmare is driven off, Creeping Dark moves on to the nearest one within %@ m for the time left.": {
+    "en": "When its nightmare is driven off, Creeping Dark moves on to the nearest one within %@ m for the time left.",
+    "de": "Wird sein Albtraum vertrieben, zieht Kriechendes Dunkel für die restliche Zeit zum nächsten bis %@ m entfernt weiter."
+  },
+  "To the nearest two.": {
+    "en": "To the nearest two.",
+    "de": "Zu den nächsten zwei."
+  },
+  "Dream-Bolt also hits a second nightmare under your Creeping Dark, for half.": {
+    "en": "Dream-Bolt also hits a second nightmare under your Creeping Dark, for half.",
+    "de": "Traumgeschoss trifft außerdem einen zweiten Albtraum unter deinem Kriechenden Dunkel, mit halbem Schaden."
+  },
+  "Dream-Bolt slows a nightmare under your Creeping Dark to a walk for %@ s.": {
+    "en": "Dream-Bolt slows a nightmare under your Creeping Dark to a walk for %@ s.",
+    "de": "Traumgeschoss bremst einen Albtraum unter deinem Kriechenden Dunkel %@ s lang auf Schritttempo."
+  },
+  "Each Creeping Dark gives you 1 Spirit every %@ s.": {
+    "en": "Each Creeping Dark gives you 1 Spirit every %@ s.",
+    "de": "Jedes Kriechende Dunkel gibt dir alle %@ s 1 Willenskraft."
+  },
+  "Every %@ s.": {
+    "en": "Every %@ s.",
+    "de": "Alle %@ s."
+  },
+  "Dreamers who hit a nightmare under your Creeping Dark get %@ Spirit back with each hit.": {
+    "en": "Dreamers who hit a nightmare under your Creeping Dark get %@ Spirit back with each hit.",
+    "de": "Träumer, die einen Albtraum unter deinem Kriechenden Dunkel treffen, erhalten mit jedem Treffer %@ Willenskraft zurück."
+  },
+  "Dream-Bolt starts Creeping Dark over on the nightmare it hits.": {
+    "en": "Dream-Bolt starts Creeping Dark over on the nightmare it hits.",
+    "de": "Traumgeschoss lässt Kriechendes Dunkel auf dem getroffenen Albtraum von vorn beginnen."
+  },
+  "Weaken brings down all the harm your Creeping Dark has left at once.": {
+    "en": "Weaken brings down all the harm your Creeping Dark has left at once.",
+    "de": "Schwächen lässt allen Schaden, den dein Kriechendes Dunkel noch hat, auf einmal wirken."
+  },
+  "Swings come faster.": {
+    "en": "Swings come faster.",
+    "de": "Schläge kommen schneller."
+  },
+  "No Balance comes back.": {
+    "en": "No Balance comes back.",
+    "de": "Kein Gleichgewicht kehrt zurück."
+  },
+  "Nightmares hit more often.": {
+    "en": "Nightmares hit more often.",
+    "de": "Albträume treffen öfter."
+  },
+  "Takes harm a little every second.": {
+    "en": "Takes harm a little every second.",
+    "de": "Nimmt jede Sekunde ein wenig Schaden."
+  },
+  "Slowed to a walk.": {
+    "en": "Slowed to a walk.",
+    "de": "Auf Schritttempo gebremst."
+  },
+  "Shade": {
+    "en": "Shade",
+    "de": "Schatten"
+  },
+  "A Shade with %@%% of your Health fights at your side. Nightmares turn on it.": {
+    "en": "A Shade with %@%% of your Health fights at your side. Nightmares turn on it.",
+    "de": "Ein Schatten mit %@%% deiner Gesundheit kämpft an deiner Seite. Albträume wenden sich gegen ihn."
+  },
+  "It lets go of every nightmare and comes back to your side until you strike again.": {
+    "en": "It lets go of every nightmare and comes back to your side until you strike again.",
+    "de": "Er lässt jeden Albtraum los und kehrt an deine Seite zurück, bis du wieder zuschlägst."
+  },
+  "A Ward on yourself also shields your Shade for half of what it holds.": {
+    "en": "A Ward on yourself also shields your Shade for half of what it holds.",
+    "de": "Ein Schutzzauber auf dir schützt auch deinen Schatten, mit der Hälfte dessen, was er hält."
+  },
+  "For all of it.": {
+    "en": "For all of it.",
+    "de": "Mit allem."
+  },
+  "When you recall your Shade, the nightmares fighting it stay where they stand for %@ s.": {
+    "en": "When you recall your Shade, the nightmares fighting it stay where they stand for %@ s.",
+    "de": "Rufst du deinen Schatten zurück, bleiben die Albträume, die gegen ihn kämpfen, %@ s lang stehen."
+  },
+  "Each strike your Shade lands gives you %@ Spirit.": {
+    "en": "Each strike your Shade lands gives you %@ Spirit.",
+    "de": "Jeder Treffer deines Schattens gibt dir %@ Willenskraft."
+  },
+  "Your Shade stirs twice the anger, so nightmares stay on it.": {
+    "en": "Your Shade stirs twice the anger, so nightmares stay on it.",
+    "de": "Dein Schatten weckt doppelt so viel Zorn, sodass Albträume bei ihm bleiben."
+  },
+  "Your Shade leaps to your target from up to %@ m away.": {
+    "en": "Your Shade leaps to your target from up to %@ m away.",
+    "de": "Dein Schatten springt aus bis zu %@ m Entfernung zu deinem Ziel."
+  },
+  "From up to %@ m.": {
+    "en": "From up to %@ m.",
+    "de": "Aus bis zu %@ m."
+  },
+  "When your Shade falls, every nightmare within %1$@ m is Weakened for %2$@ s.": {
+    "en": "When your Shade falls, every nightmare within %1$@ m is Weakened for %2$@ s.",
+    "de": "Fällt dein Schatten, ist jeder Albtraum bis %1$@ m um ihn %2$@ s lang geschwächt."
+  },
+  "A blow that would fell you fells your Shade instead, if it stands within %@ m.": {
+    "en": "A blow that would fell you fells your Shade instead, if it stands within %@ m.",
+    "de": "Ein Schlag, der dich kampfunfähig machen würde, fällt stattdessen deinen Schatten, wenn er bis %@ m bei dir steht."
+  },
+  "When your Dream-Bolt hits the nightmare your Shade is fighting, the Shade strikes at once.": {
+    "en": "When your Dream-Bolt hits the nightmare your Shade is fighting, the Shade strikes at once.",
+    "de": "Trifft dein Traumgeschoss den Albtraum, gegen den dein Schatten kämpft, schlägt der Schatten sofort zu."
+  },
+  "Your Shade is already here": {
+    "en": "Your Shade is already here",
+    "de": "Dein Schatten ist schon da"
+  },
+  "Call your Shade first": {
+    "en": "Call your Shade first",
+    "de": "Ruf zuerst deinen Schatten"
+  },
+  "Abilities": {
+    "en": "Abilities",
+    "de": "Fähigkeiten"
+  },
+  "Yours already": {
+    "en": "Yours already",
+    "de": "Schon deins"
+  },
+  "Comes with being a %@.": {
+    "en": "Comes with being a %@.",
+    "de": "Gehört zum Pfad %@."
+  },
+  "Stand in front with a shield. Nightmares stay on you, and the dreamers behind you take less harm.": {
+    "en": "Stand in front with a shield. Nightmares stay on you, and the dreamers behind you take less harm.",
+    "de": "Steh mit einem Schild vorn. Albträume bleiben bei dir, und die Träumer hinter dir nehmen weniger Schaden."
+  },
+  "Fight with a weapon in each hand. Nothing falls faster, and nothing shields you.": {
+    "en": "Fight with a weapon in each hand. Nothing falls faster, and nothing shields you.",
+    "de": "Kämpfe mit einer Waffe in jeder Hand. Nichts fällt schneller, und nichts schützt dich."
+  },
+  "Keep everyone standing from further back. No one mends more, and no one swings less.": {
+    "en": "Keep everyone standing from further back. No one mends more, and no one swings less.",
+    "de": "Halte alle von weiter hinten auf den Beinen. Niemand heilt mehr, und niemand schlägt seltener zu."
+  },
+  "Strike with a weapon while the Moonstone glows in your other hand. Every hit mends someone.": {
+    "en": "Strike with a weapon while the Moonstone glows in your other hand. Every hit mends someone.",
+    "de": "Schlag mit einer Waffe zu, während der Mondstein in deiner anderen Hand leuchtet. Jeder Treffer heilt jemanden."
+  },
+  "Lay a slow dark on nightmares and let it work unseen. Others wonder why they falter.": {
+    "en": "Lay a slow dark on nightmares and let it work unseen. Others wonder why they falter.",
+    "de": "Leg ein langsames Dunkel auf Albträume und lass es ungesehen wirken. Andere fragen sich, warum sie wanken."
+  },
+  "Call a Shade out of your own dream. It walks with you, fights what you fight, and takes the blows.": {
+    "en": "Call a Shade out of your own dream. It walks with you, fights what you fight, and takes the blows.",
+    "de": "Rufe einen Schatten aus deinem eigenen Traum. Er geht mit dir, kämpft gegen das, was du bekämpfst, und fängt die Schläge ab."
+  },
+  "While you hold a shield, nightmares mind you twice as much, and you take %@%% less harm.": {
+    "en": "While you hold a shield, nightmares mind you twice as much, and you take %@%% less harm.",
+    "de": "Solange du einen Schild hältst, achten Albträume doppelt so sehr auf dich, und du nimmst %@%% weniger Schaden."
+  },
+  "A weapon in your off hand swings between the swings of the other, for about a third of its harm. Each swing costs Balance.": {
+    "en": "A weapon in your off hand swings between the swings of the other, for about a third of its harm. Each swing costs Balance.",
+    "de": "Eine Waffe in deiner Nebenhand schlägt zwischen den Schlägen der anderen zu, mit etwa einem Drittel des Schadens. Jeder Schlag kostet Gleichgewicht."
+  },
+  "Mend, Deep Mend, and Renewal give a fifth more to a dreamer below half Health.": {
+    "en": "Mend, Deep Mend, and Renewal give a fifth more to a dreamer below half Health.",
+    "de": "Heilen, Tiefen\u00adheilung und Erneuerung geben einem Träumer unter halber Gesundheit ein Fünftel mehr."
+  },
+  "Each swing that lands mends the most hurt dreamer within %1$@ m, you included, by %2$@%% of its harm.": {
+    "en": "Each swing that lands mends the most hurt dreamer within %1$@ m, you included, by %2$@%% of its harm.",
+    "de": "Jeder Schlag, der trifft, heilt den am schwersten verletzten Träumer bis %1$@ m um dich herum, dich eingeschlossen, um %2$@%% seines Schadens."
+  },
+  "Dream-Bolt harms a nightmare under your Creeping Dark 2.6 times as much.": {
+    "en": "Dream-Bolt harms a nightmare under your Creeping Dark 2.6 times as much.",
+    "de": "Traumgeschoss richtet an einem Albtraum unter deinem Kriechenden Dunkel 2,6-mal so viel Schaden an."
+  },
+  "Drag an ability onto slots 2 to 6. Drag it off a slot to clear it.": {
+    "en": "Drag an ability onto slots 2 to 6. Drag it off a slot to clear it.",
+    "de": "Zieh eine Fähigkeit auf die Felder 2 bis 6. Zieh sie von einem Feld, um es zu leeren."
+  },
+  "Now click a slot, or press 2 to 6.": {
+    "en": "Now click a slot, or press 2 to 6.",
+    "de": "Klicke jetzt auf ein Feld, oder drücke 2 bis 6."
+  },
+  "Drag an ability onto a slot, or tap it and then the slot.": {
+    "en": "Drag an ability onto a slot, or tap it and then the slot.",
+    "de": "Zieh eine Fähigkeit auf ein Feld, oder tippe sie an und dann das Feld."
+  },
+  "Now tap a slot.": {
+    "en": "Now tap a slot.",
+    "de": "Tippe jetzt auf ein Feld."
+  },
+  "%@ is new and your slots are full. Put it where you want it.": {
+    "en": "%@ is new and your slots are full. Put it where you want it.",
+    "de": "%@ ist neu, und deine Felder sind voll. Leg die Fähigkeit dorthin, wo du sie haben willst."
+  },
+  "Not learned": {
+    "en": "Not learned",
+    "de": "Nicht gelernt"
+  },
+  "Not on a slot": {
+    "en": "Not on a slot",
+    "de": "In keinem Feld"
+  },
+  "Slot %@": {
+    "en": "Slot %@",
+    "de": "Feld %@"
+  },
+  "Clear slot": {
+    "en": "Clear slot",
+    "de": "Feld leeren"
+  },
+  "Not in a fight": {
+    "en": "Not in a fight",
+    "de": "Nicht im Kampf"
+  },
+  "Put an ability here from Talents, under Abilities.": {
+    "en": "Put an ability here from Talents, under Abilities.",
+    "de": "Leg hier eine Fähigkeit ab, aus den Talenten unter Fähigkeiten."
+  },
+  "Choose your path": {
+    "en": "Choose your path",
+    "de": "Wähle deinen Pfad"
+  },
+  "Your path": {
+    "en": "Your path",
+    "de": "Dein Pfad"
+  },
+  "From level 10 you can fight in one of two ways. You are level %@.": {
+    "en": "From level 10 you can fight in one of two ways. You are level %@.",
+    "de": "Ab Stufe 10 kannst du auf eine von zwei Weisen kämpfen. Du bist auf Stufe %@."
+  },
+  "You can fight in one of two ways. 1 talent point waits for your choice, and you can change paths here for free.": {
+    "en": "You can fight in one of two ways. 1 talent point waits for your choice, and you can change paths here for free.",
+    "de": "Du kannst auf eine von zwei Weisen kämpfen. 1 Talentpunkt wartet auf deine Wahl, und du kannst den Pfad hier kostenlos wechseln."
+  },
+  "You can fight in one of two ways. %@ talent points wait for your choice, and you can change paths here for free.": {
+    "en": "You can fight in one of two ways. %@ talent points wait for your choice, and you can change paths here for free.",
+    "de": "Du kannst auf eine von zwei Weisen kämpfen. %@ Talentpunkte warten auf deine Wahl, und du kannst den Pfad hier kostenlos wechseln."
+  },
+  "You can change paths here for free. Each path keeps its own talents and slots.": {
+    "en": "You can change paths here for free. Each path keeps its own talents and slots.",
+    "de": "Du kannst den Pfad hier kostenlos wechseln. Jeder Pfad behält seine eigenen Talente und Felder."
+  },
+  "You have 1 point spent here.": {
+    "en": "You have 1 point spent here.",
+    "de": "Hier hast du 1 Punkt vergeben."
+  },
+  "You have %@ points spent here.": {
+    "en": "You have %@ points spent here.",
+    "de": "Hier hast du %@ Punkte vergeben."
+  },
+  "Your bag is full. A %1$@ cannot wear the %2$@ in your off hand. Make room for it first.": {
+    "en": "Your bag is full. A %1$@ cannot wear the %2$@ in your off hand. Make room for it first.",
+    "de": "Deine Tasche ist voll. Als %1$@ kannst du „%2$@“ nicht in der Nebenhand tragen. Schaffe zuerst Platz dafür."
+  },
+  "Take back the 1 point you spent as a %1$@ and a %2$@, to spend it anew. It is free.": {
+    "en": "Take back the 1 point you spent as a %1$@ and a %2$@, to spend it anew. It is free.",
+    "de": "Nimm den 1 Punkt zurück, den du als %1$@ und %2$@ vergeben hast, um ihn neu zu vergeben. Es ist kostenlos."
+  },
+  "Take back all %1$@ points you spent as a %2$@ and a %3$@, to spend them anew. It is free.": {
+    "en": "Take back all %1$@ points you spent as a %2$@ and a %3$@, to spend them anew. It is free.",
+    "de": "Nimm alle %1$@ Punkte zurück, die du als %2$@ und %3$@ vergeben hast, um sie neu zu vergeben. Es ist kostenlos."
+  },
+  "Your %@ talents stay.": {
+    "en": "Your %@ talents stay.",
+    "de": "Deine %@-Talente bleiben."
+  },
+  "You are now a": {
+    "en": "You are now a",
+    "de": "Du bist jetzt"
+  },
+  "You learned %1$@ and %2$@.": {
+    "en": "You learned %1$@ and %2$@.",
+    "de": "Du hast %1$@ und %2$@ gelernt."
+  },
+  "Your %@ went into your bag.": {
+    "en": "Your %@ went into your bag.",
+    "de": "„%@“ liegt jetzt in deiner Tasche."
+  },
+  "Your slots are full. %@ waits in Talents, under Abilities.": {
+    "en": "Your slots are full. %@ waits in Talents, under Abilities.",
+    "de": "Deine Felder sind voll. %@ wartet in den Talenten unter Fähigkeiten."
+  },
+  "Your talents and your slots are as you left them.": {
+    "en": "Your talents and your slots are as you left them.",
+    "de": "Deine Talente und Felder sind so, wie du sie verlassen hast."
+  },
+  "Your Shade": {
+    "en": "Your Shade",
+    "de": "Dein Schatten"
+  },
+  "It fights what you fight. Out of a fight it heals by itself.": {
+    "en": "It fights what you fight. Out of a fight it heals by itself.",
+    "de": "Er kämpft gegen das, was du bekämpfst. Außerhalb eines Kampfes heilt er sich selbst."
+  },
+  "Your Shade fell. You can call it again in %@ s.": {
+    "en": "Your Shade fell. You can call it again in %@ s.",
+    "de": "Dein Schatten ist verblasst. Du kannst ihn in %@ s wieder rufen."
+  },
+  "−%@ Health": {
+    "en": "−%@ Health",
+    "de": "−%@ Gesundheit"
+  },
+  "−%@ Balance": {
+    "en": "−%@ Balance",
+    "de": "−%@ Gleichgewicht"
+  },
+  "−%@ Spirit": {
+    "en": "−%@ Spirit",
+    "de": "−%@ Willenskraft"
+  },
+  "−%@ Damage": {
+    "en": "−%@ Damage",
+    "de": "−%@ Schaden"
+  },
+  "−%@ Guard": {
+    "en": "−%@ Guard",
+    "de": "−%@ Deckung"
+  },
+  "−%@%% Swing Speed": {
+    "en": "−%@%% Swing Speed",
+    "de": "−%@ %% Angriffstempo"
+  },
+  "−%@%% Spirit Recovery": {
+    "en": "−%@%% Spirit Recovery",
+    "de": "−%@ %% Erholung der Willenskraft"
+  },
+  "−%@ Health a Mend": {
+    "en": "−%@ Health a Mend",
+    "de": "−%@ Gesundheit pro Heilung"
+  },
+  "−%@%% Ward Strength": {
+    "en": "−%@%% Ward Strength",
+    "de": "−%@ %% Stärke des Schutzzaubers"
+  },
+  "−%@%% Critical Strike": {
+    "en": "−%@%% Critical Strike",
+    "de": "−%@ %% kritische Trefferchance"
+  },
+  "−%@%% Critical Mends": {
+    "en": "−%@%% Critical Mends",
+    "de": "−%@ %% kritische Heilungen"
+  },
+  "+%@ Damage a second": {
+    "en": "+%@ Damage a second",
+    "de": "+%@ Schaden pro Sekunde"
+  },
+  "−%@ Damage a second": {
+    "en": "−%@ Damage a second",
+    "de": "−%@ Schaden pro Sekunde"
+  },
+  "A swing every %1$@ s instead of %2$@ s": {
+    "en": "A swing every %1$@ s instead of %2$@ s",
+    "de": "Ein Schlag alle %1$@ s statt %2$@ s"
+  },
+  "1 more swing before you stumble": {
+    "en": "1 more swing before you stumble",
+    "de": "1 Schlag mehr, bevor du stolperst"
+  },
+  "%@ more swings before you stumble": {
+    "en": "%@ more swings before you stumble",
+    "de": "%@ Schläge mehr, bevor du stolperst"
+  },
+  "1 fewer swing before you stumble": {
+    "en": "1 fewer swing before you stumble",
+    "de": "1 Schlag weniger, bevor du stolperst"
+  },
+  "%@ fewer swings before you stumble": {
+    "en": "%@ fewer swings before you stumble",
+    "de": "%@ Schläge weniger, bevor du stolperst"
+  },
+  "Nothing worn · %@": {
+    "en": "Nothing worn · %@",
+    "de": "Nichts getragen · %@"
+  },
+  "Instead of your %1$@ on %2$@": {
+    "en": "Instead of your %1$@ on %2$@",
+    "de": "Anstelle von %1$@ an %2$@"
+  },
+  "Instead of your %@": {
+    "en": "Instead of your %@",
+    "de": "Anstelle von %@"
+  },
+  "Instead of your %@ in your main hand": {
+    "en": "Instead of your %@ in your main hand",
+    "de": "Anstelle von %@ in der Haupthand"
+  },
+  "Instead of your %@ in your off hand": {
+    "en": "Instead of your %@ in your off hand",
+    "de": "Anstelle von %@ in der Nebenhand"
+  },
+  "No change.": {
+    "en": "No change.",
+    "de": "Keine Änderung."
+  },
+  "Who drops its pieces": {
+    "en": "Who drops its pieces",
+    "de": "Wer seine Teile fallen lässt"
+  },
+  "You have %1$@ of %2$@": {
+    "en": "You have %1$@ of %2$@",
+    "de": "Du hast %1$@ von %2$@"
+  },
+  "The quest %@ gives its neck piece or a bracelet.": {
+    "en": "The quest %@ gives its neck piece or a bracelet.",
+    "de": "Die Quest %@ gibt sein Halsstück oder ein Armband."
+  },
+  "The quests %@ each give its neck piece or a bracelet.": {
+    "en": "The quests %@ each give its neck piece or a bracelet.",
+    "de": "Die Quests %@ geben je sein Halsstück oder ein Armband."
+  },
+  "Hold Shift to see who drops the set.": {
+    "en": "Hold Shift to see who drops the set.",
+    "de": "Halte Umschalt, um zu sehen, wer das Set fallen lässt."
+  },
+  "Worn · %@": {
+    "en": "Worn · %@",
+    "de": "Getragen · %@"
+  },
+  "Compare": {
+    "en": "Compare",
+    "de": "Vergleichen"
+  },
+  "Who drops it": {
+    "en": "Who drops it",
+    "de": "Wer es fallen lässt"
   }
 }

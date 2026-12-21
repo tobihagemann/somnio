@@ -10,7 +10,7 @@ import type { Logger } from '../../src/logging.ts';
 import { WorldClockService } from '../../src/services/worldClockService.ts';
 import { WorldRouter } from '../../src/world/worldRouter.ts';
 import { testLogger } from './logger.ts';
-import { makeWorld } from './sectorFactory.ts';
+import { NO_CRITS, makeWorld } from './sectorFactory.ts';
 import { StubAccountRepository, StubCharacterRepository, StubItemRepository, StubQuestRepository, StubSessionRepository } from './stubRepositories.ts';
 
 export function enabledAttemptLimiter(): AttemptLimiter<AttemptKind> {
@@ -59,7 +59,9 @@ export function makeStubConnectionDependencies(options: StubDependencyOptions = 
   const worldClock = new WorldClockService(undefined, wallNow);
   const worldRouter =
     options.worldRouter ??
-    WorldRouter.create(makeWorld(options.sectors, options.registry), characters, logger, logger, options.now, wallNow, () => worldClock.currentWorldSeconds());
+    WorldRouter.create(makeWorld(options.sectors, options.registry), characters, logger, logger, options.now, wallNow, () => worldClock.currentWorldSeconds(), {
+      critRandom: NO_CRITS,
+    });
   return {
     accounts: options.accounts ?? new StubAccountRepository(),
     characters,

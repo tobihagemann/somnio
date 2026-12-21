@@ -22,7 +22,10 @@ import type { Budgets } from './attemptLimiter.ts';
  *   burst holds two quick sweeps. Each turn taken shows everyone who sees the sitter a `posture`. A
  *   sitter's look itself rides `move`.
  * - `items` is one budget over every frame that can change what others see the dreamer hold or
- *   what lies on the ground, sheathing and drawing included, so interleaving them buys nothing.
+ *   what lies on the ground, sheathing and drawing included. It also covers a change of path, which
+ *   puts away what the new path may not wear, and a talent spent or the talents reset. A change of
+ *   path and a change of talents can both change the dreamer's maxima, and so the condition others
+ *   see. Interleaving them buys nothing.
  * - `share` paces the quest offers a dreamer puts before everyone near them: four shares, then one
  *   every 5 s. It is a budget of its own, so sharing never spends what the speech budget holds for
  *   the client's own pace.
@@ -90,7 +93,10 @@ export const FRAME_KINDS: Record<ClientToServerTag, FrameKind | undefined> = {
   abandonQuest: undefined,
   shareQuest: 'share',
   answerQuestOffer: undefined,
-  study: undefined,
+  spendTalent: 'items',
+  resetTalents: 'items',
+  chooseSpec: 'items',
+  setBar: undefined,
   buy: undefined,
   sell: undefined,
   buyBack: undefined,

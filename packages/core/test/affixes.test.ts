@@ -18,7 +18,7 @@ const DROPPED_TIERS = [1, 2, 3] as const satisfies readonly Tier[];
 function sample(tier: Tier): Item[] {
   const random = seededSequence(hashString(`affixes ${tier}`));
   return ROLLED_BASES.flatMap((baseId) =>
-    NEUTRAL_RARITIES.flatMap((rarity) => Array.from({ length: SAMPLES_PER_BASE }, () => rollItem(baseId, tier, rarity, random))),
+    NEUTRAL_RARITIES.flatMap((rarity) => Array.from({ length: SAMPLES_PER_BASE }, () => rollItem(baseId, tier, rarity, 1, random))),
   );
 }
 
@@ -68,24 +68,24 @@ describe.each(DROPPED_TIERS)('rollItem at tier %i', (tier) => {
   });
 
   it('never rolls the Moonstone', () => {
-    expect(() => rollItem('moonstone', tier, 'common', seededSequence(1))).toThrow();
+    expect(() => rollItem('moonstone', tier, 'common', 1, seededSequence(1))).toThrow();
   });
 });
 
 /** The lines each role puts to use. */
 const ROLE_LINES: Record<Role, readonly AffixId[]> = {
-  fighter: ['health', 'balance', 'guard', 'balance-recovery', 'damage', 'swing-speed'],
-  healer: ['health', 'balance', 'guard', 'balance-recovery', 'spirit', 'spirit-recovery', 'mend-depth'],
-  mystic: ['health', 'balance', 'guard', 'balance-recovery', 'spirit', 'spirit-recovery', 'ward-strength'],
+  fighter: ['health', 'balance', 'guard', 'steadiness', 'spirit', 'spirit-recovery', 'damage', 'swing-speed'],
+  healer: ['health', 'balance', 'guard', 'steadiness', 'spirit', 'spirit-recovery', 'mend-depth'],
+  mystic: ['health', 'balance', 'guard', 'steadiness', 'spirit', 'spirit-recovery', 'ward-strength'],
 };
 
 describe('setPieceItem', () => {
   it("makes an epic of the role's line at the tier, with no rolled lines saved", () => {
-    expect(setPieceItem('cap', 3, 'healer')).toEqual({ baseId: 'cap', tier: 3, rarity: 'epic', affixes: [], line: 'healer' });
+    expect(setPieceItem('cap', 3, 'healer', 18)).toEqual({ baseId: 'cap', tier: 3, rarity: 'epic', affixes: [], line: 'healer', requiredLevel: 18 });
   });
 
   it("names a set piece by its line's design alone, without the suffix of its strongest roll", () => {
-    expect(itemNameKeys(setPieceItem('cap', 3, 'healer'))).toEqual({ labelKey: 'Linen Wimple' });
+    expect(itemNameKeys(setPieceItem('cap', 3, 'healer', 1))).toEqual({ labelKey: 'Linen Wimple' });
   });
 });
 
@@ -95,7 +95,7 @@ describe('itemAffixes', () => {
   it('gives every set piece five lines of use to its role, none twice, each at the most it rolls at the tier', () => {
     expect(designs).toHaveLength(24);
     for (const { baseId, role } of designs) {
-      const lines = itemAffixes(setPieceItem(baseId, 3, role));
+      const lines = itemAffixes(setPieceItem(baseId, 3, role, 1));
       expect(new Set(lines.map((line) => line.affixId)).size, `${role} ${baseId}`).toBe(5);
       for (const { affixId, value } of lines) {
         expect(ROLE_LINES[role], `${role} ${baseId}`).toContain(affixId);
@@ -107,13 +107,13 @@ describe('itemAffixes', () => {
   it('gives every set piece each line a rare of its slot rolls that its role uses, so it outdoes the best such rare', () => {
     for (const { baseId, role } of designs) {
       const rolledThere = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot) && ROLE_LINES[role].includes(affixId));
-      const carried = itemAffixes(setPieceItem(baseId, 3, role)).map((line) => line.affixId);
+      const carried = itemAffixes(setPieceItem(baseId, 3, role, 1)).map((line) => line.affixId);
       expect(carried, `${role} ${baseId}`).toEqual(expect.arrayContaining(rolledThere));
     }
   });
 
   it('gives any other item the lines it rolled', () => {
-    const rolled: Item = { baseId: 'amulet', tier: 3, rarity: 'rare', affixes: [{ affixId: 'damage', value: 5 }] };
+    const rolled: Item = { baseId: 'amulet', tier: 3, rarity: 'rare', affixes: [{ affixId: 'damage', value: 5 }], requiredLevel: 13 };
     expect(itemAffixes(rolled)).toEqual([{ affixId: 'damage', value: 5 }]);
   });
 });
@@ -140,11 +140,11 @@ describe('AFFIXES', () => {
 });
 
 describe('itemNameKeys', () => {
-  const trousers = (tier: Tier, affixes: Item['affixes']): Item => ({ baseId: 'trousers', tier, rarity: 'uncommon', affixes });
+  const trousers = (tier: Tier, affixes: Item['affixes']): Item => ({ baseId: 'trousers', tier, rarity: 'uncommon', affixes, requiredLevel: 1 });
 
   it('names a common item after its base alone, by its design at its tier', () => {
-    expect(itemNameKeys({ baseId: 'trousers', tier: 1, rarity: 'common', affixes: [] })).toEqual({ labelKey: 'Field Pants' });
-    expect(itemNameKeys({ baseId: 'trousers', tier: 3, rarity: 'common', affixes: [] })).toEqual({ labelKey: 'Wader Pants' });
+    expect(itemNameKeys({ baseId: 'trousers', tier: 1, rarity: 'common', affixes: [], requiredLevel: 1 })).toEqual({ labelKey: 'Field Pants' });
+    expect(itemNameKeys({ baseId: 'trousers', tier: 3, rarity: 'common', affixes: [], requiredLevel: 13 })).toEqual({ labelKey: 'Wader Pants' });
   });
 
   it('adds the suffix of the line rolled nearest the most it rolls at the item tier', () => {

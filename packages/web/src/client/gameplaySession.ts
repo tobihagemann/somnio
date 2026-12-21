@@ -11,14 +11,15 @@ import type {
   EntityMove,
   EquipSlot,
   ForcedMove,
+  Hand,
   HeldMessage,
   LeaveMessage,
   LootContentsMessage,
   LootMessage,
-  LucidityMessage,
   MoveCooldownsMessage,
   MovedMessage,
   PlacedMessage,
+  ProgressionMessage,
   QuestOfferMessage,
   Pose,
   Posture,
@@ -28,7 +29,9 @@ import type {
   SensedBearingMessage,
   Service,
   SomnioMessage,
+  Spec,
   TelegraphMessage,
+  ThreatMessage,
   TradeMessage,
   UseDoorMessage,
 } from '@somnio/protocol';
@@ -36,6 +39,7 @@ import {
   BODY_CLEARANCE,
   COMBAT,
   EMOTE_POSES,
+  EMPTY_BAR,
   FOLLOW_COOLDOWN_SECONDS,
   GLOBAL_COOLDOWN_SECONDS,
   PICKUP_REACH,
@@ -44,31 +48,45 @@ import {
   SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
   SWAP_COOLDOWN_SECONDS,
+  PATHS,
+  SPEC_GRANTS,
   SpeechPace,
-  abilitiesTaught,
   ability,
+  abilityAt,
   abilityChannelSeconds,
   abilityCooldownSeconds,
+  abilityCost,
   abilityRefusal,
+  effectSecondsFor,
+  freeAbilityUses,
   abilityRank,
+  abilitiesTaught,
+  activeBuild,
   angularDistance,
   attackRefusal,
   bagFreePlaces,
   bagHasRoom,
+  barMessage,
+  mayPlace,
+  moonlitEdgeMends,
   buyBackOf,
   bountiesOf,
   bountyIdOf,
   bountyKeeper,
   canStand,
+  countingSetBonuses,
   designOf,
   distance,
   doorContains,
   doorOpenAt,
   droppableItem,
+  effect,
   engageAction,
   entryAt,
+  experienceBetween,
+  footingAfterBlow,
+  FRESH_FOOTING,
   floorSitTurns,
-  gaitAllowed,
   handAllows,
   heading,
   headingFromVector,
@@ -80,22 +98,32 @@ import {
   isEffectId,
   isEliteTraitId,
   isLegalMove,
+  isMonsterKindId,
   isQuestId,
-  isTeachingId,
+  isTalentId,
   looksAround,
+  MASTER_NAMES,
+  mayTake,
+  pointsLeft,
+  pointsSpent,
+  pointsSpentInBuild,
+  progressionOf,
   moveItem,
   NO_INVENTORY,
   NO_QUESTS,
   markerFor,
+  moveBreaksChannel,
   moveRefusal,
   objectiveLines,
   offeredBounty,
   outsideMargins,
   pointAhead,
   poolShare,
+  conditionMidpoint,
   pushLanding,
   quest,
   questComplete,
+  raiseReach,
   reachDistance,
   reachedFrom,
   questsOf,
@@ -104,24 +132,29 @@ import {
   samePlacement,
   seatExit,
   seatOf,
-  setBonusesOf,
+  specRefusal,
   speechReadSeconds,
+  stowedFor,
   straightLegClear,
+  sureStepped,
+  swingFreed,
+  turnInExperience,
   turnInGrant,
   turnedFacing,
-  windedAfter,
-  windedOnJoin,
   withinSpeakingDistance,
   worldToModel,
 } from '@somnio/core';
 import type {
+  Ability,
   AbilityId,
   AbilityRefusal,
   ActiveQuest,
   AttackRefusal,
   Body,
+  Bar,
   Bounty,
   BountyId,
+  Build,
   CueId,
   EffectId,
   EngageAction,
@@ -144,6 +177,8 @@ import type {
   SetBonuses,
   SoundRegistry,
   SpaceCollision,
+  SwingFooting,
+  TalentId,
 } from '@somnio/core';
 import { canvasWidthMeasurer, wrapSpeech } from '@/scene/speechBubbleText';
 import { wheelDeltaToZoomDelta } from '@/scene/cameraRig';
@@ -197,8 +232,8 @@ export interface ServiceCarrier {
   service: Service | undefined;
 }
 
-/** The lucidity frame of a dreamer who has grown into nothing yet, until the server sends theirs. */
-export const NO_LUCIDITY_MESSAGE: LucidityMessage = { ranks: [] };
+/** The progression of a dreamer at the first level with nothing gathered, no role, no talent, and an empty bar, until the server sends theirs. */
+export const NO_PROGRESSION_MESSAGE: ProgressionMessage = { level: 1, experience: 0, talents: [], bar: barMessage(EMPTY_BAR) };
 
 /** A cooldown on the session's clock, as the server last told of it: when it began and when it ends. */
 export interface CooldownSpan {
@@ -211,6 +246,12 @@ export interface CooldownSpan {
 /** What an ability's slot on the belt shows. */
 export interface AbilitySlotState {
   abilityId: AbilityId;
+  /** The ability as the player's build makes it reach (`abilityAt`): Broad Wall's, Carrying Voice's, and Far Light's further reach included. */
+  used: Ability;
+  /** The rank of the talent that teaches it the player holds, or the first for one their path gives. */
+  rank: number;
+  /** The Spirit it costs, with the set the player wears. */
+  cost: number;
   /** Its cooldown, at the rank the player holds and with the set they wear. */
   cooldownSeconds: number;
   /** How long it channels, the same way, or `undefined` for one that lands at once. */
@@ -275,12 +316,12 @@ export type ClientQuestOffer = { offerId: number; fromName: string; endsAtMs: nu
 );
 
 /**
- * A quest turned in and what it paid, from the frames that answered the turn-in: the coins gained
- * and each item given, with the teaching studied as it was turned in, which its practice went toward.
+ * A quest turned in and what it paid, from the frames that answered the turn-in: the experience it
+ * gave, the coins gained, and each item given.
  */
 export interface QuestTurnedIn {
   held: ActiveQuest;
-  study: string | undefined;
+  experience: number;
   coins: number | undefined;
   items: Extract<LootContentsMessage, { kind: 'item' }>[];
 }
@@ -294,6 +335,24 @@ export type QuestNews =
   | { kind: 'progress'; held: ActiveQuest; line: ObjectiveLine }
   | { kind: 'done'; held: ActiveQuest }
   | ({ kind: 'turnedIn' } & QuestTurnedIn);
+
+/**
+ * A path taken at the master, for the HUD to show over the world: the path, whether it was taken
+ * before (`again`), whose talents and slots come back as they were left, the worn pieces it put in
+ * the bag, and an ability of it the bar had no empty place for.
+ */
+export interface PathTaken {
+  spec: Spec;
+  again: boolean;
+  stowed: readonly ItemInstance[];
+  waiting: AbilityId | undefined;
+}
+
+/** The player's Shade, while one stands: the share of its health, and whether it has fallen. */
+export interface ShadeState {
+  health: number;
+  fallen: boolean;
+}
 
 /** An effect an entity holds, as the client keeps it: when it ends on the session's clock, or never while its holder lasts. */
 export interface ClientEffect {
@@ -498,6 +557,11 @@ const TRADE_ANSWER_TIMEOUT_MS = 1500;
 const TRADE_SETTLE_MS = 500;
 /** How long an ability use waits for the server's `cooldowns` answer. A refused use gets none, so the wait gives way on its own. */
 const ABILITY_ANSWER_TIMEOUT_MS = 1000;
+/** How long after the player's own Cleave or Moonstrike its blows still arrive, all in the frames right after its `ability`. */
+const STRIKE_BLOWS_MS = 100;
+
+/** The share of their Health at which the player reads "Health Low" over themselves, as it falls through it. */
+const HEALTH_LOW_SHARE = 0.2;
 /** How long a `stand` waits for the posture frame that answers it before a walk held on a pose sends another, so a lost one never strands the walk. */
 const STAND_RESEND_MS = 1500;
 /** How long the facing a pose was asked at holds while its posture frame has not come. A refused pose gets none, so the hold gives way on its own. */
@@ -539,15 +603,24 @@ export class GameplaySession {
   inventory: Inventory = NO_INVENTORY;
   /** What the shopkeeper holds for the player to buy back, newest first, as the last `inventory` frame said. */
   buyBackItems: readonly ItemInstance[] = [];
-  lucidity: LucidityMessage = NO_LUCIDITY_MESSAGE;
+  /** The player's level, the experience gathered since, their role, their path, their talents, and their bar, as the last `progression` frame said. */
+  progression: ProgressionMessage = NO_PROGRESSION_MESSAGE;
+  /** The build the last `progression` frame put in use, kept with the frame it was read from. */
+  private shownBuild: { progression: ProgressionMessage; build: Build } | undefined;
+  /** The set bonuses of what the player wears, kept with the frames they were read from. */
+  private shownBonuses: { inventory: Inventory; progression: ProgressionMessage; bonuses: SetBonuses } | undefined;
+  /** An ability newly learned that found no empty place on the bar, which waits in the book. */
+  private unplaced: AbilityId | undefined;
+  /** The paths the player has had in use this session, whose talents and bars come back as they were left. */
+  private readonly pathsInUse = new Set<Spec>();
+  /** The path asked of the master and the worn pieces that go to the bag with it, until a `progression` puts a path in use. */
+  private askedPath: { spec: Spec; stowed: readonly ItemInstance[] } | undefined;
   /** The quests the player holds and turned in, as the last `quests` frame said. */
   quests: QuestLog = NO_QUESTS;
   /** The bounties of the day, as the last `quests` frame said. */
   bounties: Bounty[] = [];
   /** The marker each carrier shows the player, by its id, as the scene was last told: in view or not. */
   questMarkers: ReadonlyMap<string, QuestMarker> = new Map();
-  /** Whether the player's balance gave out. Kept as the server keeps it: from each `energy` frame, in order. */
-  winded = false;
   /** The carrier whose service panel is open. It does not close the input gate: the player walks away from it. */
   servicePanel: ServiceCarrier | undefined;
   /** The entity the player acts on, as the server was last told. */
@@ -567,21 +640,27 @@ export class GameplaySession {
   queue: readonly string[] = [];
   /** The Tab cycle under way, while the target is still the one it made. */
   private targetCycle: TargetCycle | undefined;
-  /** Whether Run is on. A winded player walks whatever it says, and one an effect holds below a run jogs. */
-  running = false;
+  /** Whether Walk is on: the player walks rather than runs. An effect that slows them, or a body they drag, holds them slower whatever it says. */
+  walking = false;
   /**
    * Whether slot 1 is on, as the server keeps it. The server sends nothing when it switches slot 1
    * off, so the client applies the same rule: on at a new target it can act on, off at any other, at
    * the target lost, at a fall, and at a new space.
    */
   engaged = false;
+  /**
+   * Whether a nightmare fights the player, as the last `fight` frame said: while one does, no talent is spent, no tree reset, no path
+   * taken, and no bar set. Every space is entered out of a fight.
+   */
+  inFight = false;
 
   /**
-   * What has arrived since `enterSpace`. The first frame of each kind in a space states what is,
-   * so it sets `winded` from the balance alone and announces nothing; every later one is compared
-   * with the one before.
+   * What has arrived since `enterSpace`. The first frame of each kind in a space states what is, so
+   * it announces nothing; every later one is compared with the one before.
    */
-  private seen = { energy: false, inventory: false, lucidity: false, quests: false, cooldowns: false };
+  private seen = { energy: false, inventory: false, progression: false, quests: false, cooldowns: false };
+  /** When the player's own last ability that strikes with the swing arrived, whose blows give no Balance back. */
+  private ownStrikeAtMs = Number.NEGATIVE_INFINITY;
   /** A quest turned in whose news waits for the `inventory` frame of what it paid. */
   private turningIn: Omit<QuestTurnedIn, 'coins' | 'items'> | undefined;
   /** The fallen dreamers whose raise this player was last told they hold on to. */
@@ -624,6 +703,14 @@ export class GameplaySession {
   /** The turn last asked of a sitter's body, and when, until the player's own posture shows it or starts a new pose or seat. */
   private turnAsked: { quarters: number; atMs: number } | undefined;
   private slowedUntilMs = 0;
+  /** The player's swings in a row that landed, as the server counts them for Heavy Moon (`freeAbilityUses`). */
+  private landedInRow = 0;
+  /** What the player's own last blows leave for their next swing, as the server holds it (`footingAfterBlow`). */
+  private footing: SwingFooting = FRESH_FOOTING;
+  /** The nightmares the player loosed a Dream-Bolt at in this space, from their own `ability` frames, which a set's `firstBoltFree` reads. */
+  private readonly boltedAt = new Set<string>();
+  /** When each Creeping Dark the player cast in this space runs out, by the nightmare it holds, which a set's `secondDarkFree` reads. */
+  private readonly darkEndsAtMs = new Map<string, number>();
   /** When the shop's trades give way, or 0 once the tick has redrawn them free. */
   private tradeLockedUntilMs = 0;
 
@@ -638,6 +725,8 @@ export class GameplaySession {
   private cursorFacing: Point | undefined;
   /** The health share last sent of the target. */
   private targetHealth: number | undefined;
+  /** The share of its health the server last sent of the player's own summon, which it sends whomever they target. */
+  private summonVitals: { entityId: string; health: number } | undefined;
   /** The effects the server last sent of the player and of their target, the only ones it sends. */
   private readonly heldEffects = new Map<string, ClientEffect[]>();
   /**
@@ -661,7 +750,7 @@ export class GameplaySession {
    */
   private walkWaitsForChannel = false;
   /** Each ability slot's refusal and whether a cooldown runs, as the tick last saw them, so the tick runs the state hook again only when one changes. */
-  private shownAbilitySlots = '[]';
+  private shownAbilitySlots = JSON.stringify(EMPTY_BAR.map(() => null));
   /** The channels under way that the server has shown, by their user, until each lands or breaks. */
   private readonly channels = new Map<string, ClientChannel>();
   /** The raises under way in view, by the fallen dreamer, from each `raising` snapshot until it ends or they leave view. */
@@ -679,6 +768,8 @@ export class GameplaySession {
    * leaving view, and one that struck as the next arrives; `telegraphsUnderWay` reads only those still running.
    */
   private readonly telegraphs = new Map<string, TelegraphMessage & { endsAtMs: number }>();
+  /** Where the player last stood in the mind of a nightmare they target, as the server last said it. */
+  private threat: ThreatMessage | undefined;
   /** The drops lying on the ground for the player, or for anyone, by id, from each `loot` frame until its `lootGone` or a new space. */
   readonly loot = new Map<string, LootMessage>();
   /** The player's own drops the pickup key reserved, in the order they are walked to and picked up. */
@@ -714,14 +805,14 @@ export class GameplaySession {
       interpolation: this.interpolation,
       send: this.send,
       lookAt: (travelling) => this.lookAt(travelling),
-      // A follower matches the leader's gait: a run while they run, and otherwise a jog, whatever the follower's own Run says.
-      running: () => (this.following === undefined ? this.running : this.controller.entities.get(this.following.leaderId)?.gait === 'run'),
-      winded: () => this.winded,
+      // A follower matches the leader's gait, whatever the follower's own Walk says.
+      gait: () => (this.following === undefined ? (this.walking ? 'jog' : 'run') : (this.controller.entities.get(this.following.leaderId)?.gait ?? 'run')),
       effects: () => this.ownEffects,
       fallen: () => this.fallen,
       slowed: (nowMs) => nowMs < this.slowedUntilMs,
       heldStill: () => this.walkWaitsForChannel || this.posedOrDrawnPosed || this.drawnMoving,
       dragging: () => this.holding,
+      sureStepped: () => sureStepped(this.build.talents),
     });
 
     this.controller.onGameplayMessage = (message) => this.dispatch(message);
@@ -785,6 +876,10 @@ export class GameplaySession {
       if (entityId === this.controller.selfId) this.onStateChanged?.();
     };
     this.controller.onSelfConditionChanged = (condition) => this.handleOwnCondition(condition);
+    // The player's Shade falls before it leaves, which a dismissal never does.
+    this.controller.onConditionChanged = (entityId, condition) => {
+      if (condition === 'fallen' && entityId === this.ownSummon()?.id) this.controller.appendChat({ kind: 'shadeFell', seconds: PATHS.shade.callAgainSeconds });
+    };
     this.controller.onPeerLeft = (leave) => this.leaderLeft(leave);
     this.controller.onPostureChanged = (entityId, previous, next, seatMove) => this.handlePostureChanged(entityId, previous, next, seatMove);
     this.controller.onSectorArrived = () => this.showQuestMarkers();
@@ -795,17 +890,19 @@ export class GameplaySession {
       this.following = undefined;
       this.followReadyAt = 0;
       this.followers.clear();
-      this.running = false;
+      this.walking = false;
       this.facingFree = false;
       this.energy = ZERO_ENERGY;
       this.inventory = NO_INVENTORY;
       this.buyBackItems = [];
-      this.lucidity = NO_LUCIDITY_MESSAGE;
+      this.progression = NO_PROGRESSION_MESSAGE;
+      this.pathsInUse.clear();
+      this.unplaced = undefined;
+      this.askedPath = undefined;
       this.quests = NO_QUESTS;
       this.bounties = [];
       this.questMarkers = new Map();
       this.controller.renderSurface.showQuestMarkers(this.questMarkers);
-      this.winded = false;
       this.waking = false;
     };
   }
@@ -823,13 +920,18 @@ export class GameplaySession {
     this.liftDestinationMarker();
     this.predictor.releaseDoor(true);
     this.interpolation.clear();
-    this.seen = { energy: false, inventory: false, lucidity: false, quests: false, cooldowns: false };
+    this.seen = { energy: false, inventory: false, progression: false, quests: false, cooldowns: false };
+    this.inFight = false;
     this.turningIn = undefined;
     this.servicePanel = undefined;
     this.heldRaises.clear();
     this.offer = undefined;
     this.takenOffer = undefined;
     this.slowedUntilMs = 0;
+    this.landedInRow = 0;
+    this.footing = FRESH_FOOTING;
+    this.boltedAt.clear();
+    this.darkEndsAtMs.clear();
     this.tradeLockedUntilMs = 0;
     // The server holds the target per space, so a new space starts with nothing targeted there either.
     this.target = undefined;
@@ -843,6 +945,7 @@ export class GameplaySession {
     this.raises.clear();
     this.sensed = [];
     this.telegraphs.clear();
+    this.threat = undefined;
     // A join sends again the dreamer's own drops lying in the space they enter and what lies for anyone in view.
     this.loot.clear();
     this.clearPickupQueue();
@@ -896,7 +999,7 @@ export class GameplaySession {
       this.onStateChanged?.();
     }
     // An ability comes in range or out of it as bodies move, and leaves its cooldown with time.
-    const abilitySlots = JSON.stringify(this.abilitySlots().map(({ refusal, cooldown }) => [refusal ?? null, cooldown !== undefined]));
+    const abilitySlots = JSON.stringify(this.abilitySlots().map((slot) => (slot === undefined ? null : [slot.refusal ?? null, slot.cooldown !== undefined])));
     if (abilitySlots !== this.shownAbilitySlots) {
       this.shownAbilitySlots = abilitySlots;
       this.onStateChanged?.();
@@ -926,8 +1029,9 @@ export class GameplaySession {
    * A left press on an entity's body makes it the target. On an NPC it walks the player up beside it,
    * and asks it to go on as they come within speaking distance, which opens what it offers. On a body
    * slot 1 can act on, it holds the facing on it, switches slot 1 on, and walks the player up beside it,
-   * into touch. On another dreamer slot 1 cannot act on, it walks the player up beside them all the
-   * same. Any other body it only selects. A press on another body than the target clears the queue.
+   * into touch, or for a raise as near as the player's Moonstone reaches to raise them (`raiseReach`).
+   * On another dreamer slot 1 cannot act on, it walks the player up beside them all the same. Any
+   * other body it only selects. A press on another body than the target clears the queue.
    */
   pressEntity(entityId: string): void {
     const entity = this.controller.entities.get(entityId);
@@ -944,7 +1048,10 @@ export class GameplaySession {
       return;
     }
     this.engageBody(entityId);
-    this.approachEntity(entityId, reachDistance(entity.radius));
+    this.approachEntity(
+      entityId,
+      entity.condition === 'fallen' && this.engageAction() === 'mend' ? raiseReach(this.build.talents) : reachDistance(entity.radius),
+    );
   }
 
   /**
@@ -986,7 +1093,7 @@ export class GameplaySession {
     return (
       entity?.kind === 'monster' &&
       !drivenOff(entity) &&
-      engageAction('nightmare', this.lucidity.role, this.inventory.equipped, this.quests.active) === 'attack'
+      engageAction('nightmare', this.progression.role, this.inventory.equipped, this.quests.active) === 'attack'
     );
   }
 
@@ -2324,7 +2431,9 @@ export class GameplaySession {
     if (self === undefined || world === undefined) return undefined;
     const { npcs } = entityBlockers(this.controller.entities.values(), self);
     const bodies = [...this.controller.entities.values()].flatMap((entity) =>
-      entity.id === self.id || entity.id === target.id || entity.kind === 'npc' || drivenOff(entity) ? [] : [{ ...entity.position, radius: entity.radius }],
+      entity.id === self.id || entity.id === target.id || entity.kind === 'npc' || entity.kind === 'summon' || drivenOff(entity)
+        ? []
+        : [{ ...entity.position, radius: entity.radius }],
     );
     return pushLanding(world.collision, npcs, bodies, self.position, target.position, self.facing);
   }
@@ -2354,28 +2463,33 @@ export class GameplaySession {
     this.heldFacing = held ? this.self?.facing : undefined;
   }
 
-  /** Run on or off. It holds across spaces until the session ends. */
-  toggleRun(): void {
-    this.running = !this.running;
+  /** Walk on or off, said in chat. It holds across spaces until the session ends. */
+  toggleWalk(): void {
+    this.walking = !this.walking;
+    this.controller.appendChat({ kind: this.walking ? 'walking' : 'running' });
     this.onStateChanged?.();
-  }
-
-  /** Whether an effect the player holds, or a body they drag, keeps them from running, whatever Run says. */
-  get runHeldOff(): boolean {
-    return gaitAllowed('run', this.ownEffects, this.holding) !== 'run';
   }
 
   private get ownEffects(): EffectId[] {
     return this.effectsOf(this.controller.selfId).map(({ effectId }) => effectId);
   }
 
+  /** Whether a swing of the player's hand that lands gives Balance back, as the server settles it: not one freed of Balance (`swingFreed`), nor while an effect keeps it from coming back. */
+  private givesBalanceBack(hand: Hand): boolean {
+    const effects = this.ownEffects;
+    return !swingFreed(hand, this.footing, this.build.talents, effects) && !effects.some((effectId) => effect(effectId).noBalanceBack === true);
+  }
+
   /**
-   * Whether the player's own channel runs, or a use of one waits for the server's answer. A refused
-   * use gets no answer, so the wait ends with the use's own, after `ABILITY_ANSWER_TIMEOUT_MS`.
+   * Whether the player's own channel that a move would break runs, or a use of one waits for the
+   * server's answer. A refused use gets no answer, so the wait ends with the use's own, after
+   * `ABILITY_ANSWER_TIMEOUT_MS`. A channel the build lets them walk through (`moveBreaksChannel`, a
+   * Moonmender's Deep Mend with Unhurried) holds no walk still.
    */
   private get channelUnderWay(): boolean {
     const selfId = this.controller.selfId;
-    return (selfId !== undefined && this.channels.has(selfId)) || this.now() < this.awaitingChannelUntilMs;
+    const own = selfId === undefined ? undefined : this.channels.get(selfId);
+    return (own !== undefined && moveBreaksChannel(own.abilityId, this.build.talents)) || this.now() < this.awaitingChannelUntilMs;
   }
 
   /** The channel the entity has under way, as far as the server has shown it. */
@@ -2412,6 +2526,23 @@ export class GameplaySession {
       const caster = this.controller.entities.get(telegraph.casterId);
       return telegraph.endsAtMs > now && caster !== undefined && !drivenOff(caster);
     });
+  }
+
+  /** The telegraph under way that the entity cast, the one that strikes first, which its cast bar shows. */
+  castOf(entityId: string | undefined): (TelegraphMessage & { endsAtMs: number }) | undefined {
+    return this.telegraphsUnderWay()
+      .filter((telegraph) => telegraph.casterId === entityId)
+      .reduce<(TelegraphMessage & { endsAtMs: number }) | undefined>(
+        (first, telegraph) => (first === undefined || telegraph.endsAtMs < first.endsAtMs ? telegraph : first),
+        undefined,
+      );
+  }
+
+  /** Where the player stands in the mind of the nightmare they target, while it stands not driven off: its `threat` frame, `undefined` before one comes. */
+  get targetThreat(): ThreatMessage | undefined {
+    const target = this.target === undefined ? undefined : this.controller.entities.get(this.target);
+    if (target === undefined || target.kind !== 'monster' || drivenOff(target)) return undefined;
+    return this.threat?.monsterId === target.id ? this.threat : undefined;
   }
 
   /** The raise under way on the fallen dreamer, as its last snapshot states it. */
@@ -2456,7 +2587,7 @@ export class GameplaySession {
    */
   engageAction(): EngageAction | undefined {
     const target = this.standingTarget();
-    return target === undefined ? undefined : engageAction(engageKind(target), this.lucidity.role, this.inventory.equipped, this.quests.active);
+    return target === undefined ? undefined : engageAction(engageKind(target), this.progression.role, this.inventory.equipped, this.quests.active);
   }
 
   /** What keeps slot 1 from attacking the target, a nightmare, by the `attackRefusal` rule `engageAction` reads; `undefined` at anything else. */
@@ -2493,29 +2624,61 @@ export class GameplaySession {
     }
   }
 
-  /** What the set the player wears changes in their abilities, as the server reads it. */
-  private get setBonuses(): SetBonuses {
-    return setBonusesOf(this.inventory.equipped, this.lucidity.role);
+  /** What the set the player wears changes in their abilities, as the server reads it (`countingSetBonuses`), kept until the next `inventory` or `progression` frame. */
+  get setBonuses(): SetBonuses {
+    const shown = this.shownBonuses;
+    if (shown?.inventory === this.inventory && shown.progression === this.progression) return shown.bonuses;
+    const { role, spec, level } = this.progression;
+    const bonuses = countingSetBonuses(this.inventory.equipped, { role, spec, level });
+    this.shownBonuses = { inventory: this.inventory, progression: this.progression, bonuses };
+    return bonuses;
   }
 
-  /** The abilities on the belt, in its order: those the player's ranks teach. */
-  get abilities(): AbilityId[] {
-    return abilitiesTaught(this.lucidity.ranks);
+  /**
+   * The abilities whose next use costs the player no Spirit, as the server judges them
+   * (`freeAbilityUses`), from their own frames: a Creeping Dark of theirs holds while its seconds
+   * run and its nightmare is still in view.
+   */
+  private freeUses(): AbilityId[] {
+    const now = this.now();
+    return freeAbilityUses({
+      talents: this.build.talents,
+      landedInRow: this.landedInRow,
+      bonuses: this.setBonuses,
+      boltedTarget: this.target === undefined || this.boltedAt.has(this.target),
+      darkHolds: [...this.darkEndsAtMs].some(([monsterId, endsAtMs]) => now < endsAtMs && this.controller.entities.has(monsterId)),
+    });
   }
 
-  /** What each ability slot on the belt shows, in the belt's order. */
-  abilitySlots(): AbilitySlotState[] {
+  /** The player's build in use (`activeBuild`), which every rule reads their talents and their bar through, kept until the next `progression` frame. */
+  get build(): Build {
+    if (this.shownBuild?.progression !== this.progression)
+      this.shownBuild = { progression: this.progression, build: activeBuild(progressionOf(this.progression)) };
+    return this.shownBuild.build;
+  }
+
+  /** The bar in use, the abilities on slots 2 to 6 in their order, an empty place left empty. */
+  get bar(): Bar {
+    return this.build.bar;
+  }
+
+  /** What each slot from 2 to 6 shows, in their order: the ability on its place of the bar, or nothing for an empty one. */
+  abilitySlots(): (AbilitySlotState | undefined)[] {
     const now = this.now();
     const running = (span: CooldownSpan | undefined): CooldownSpan | undefined => (span !== undefined && now < span.endsAtMs ? span : undefined);
     const global = running(this.cooldowns.global);
     const bonuses = this.setBonuses;
-    return this.abilities.map((abilityId) => {
+    return this.bar.map((abilityId) => {
+      if (abilityId === undefined) return undefined;
       const own = running(this.cooldowns.abilities[abilityId]);
       const cooldown = own === undefined || (global !== undefined && global.endsAtMs > own.endsAtMs) ? global : own;
       const refusal = this.abilityRefusal(abilityId, { globalReadyAt: now, readyAt: {} });
-      const rank = abilityRank(this.lucidity.ranks, abilityId);
+      const rank = abilityRank(this.build, abilityId);
       return {
         abilityId,
+        used: abilityAt(abilityId, this.build.talents),
+        rank,
+        cost: abilityCost(abilityId, bonuses),
         cooldownSeconds: abilityCooldownSeconds(abilityId, rank, bonuses),
         channelSeconds: abilityChannelSeconds(abilityId, rank, bonuses),
         refusal,
@@ -2537,6 +2700,7 @@ export class GameplaySession {
     const state = {
       channeling: this.channels.has(self.id),
       dragging: this.holding,
+      summoned: this.ownSummon() !== undefined,
       leapsFrom: this.poseFrom(self),
       // Core asks only for a leap with a recipient, so the obstacles are gathered only then.
       clearLine: (from: Point, to: Point) => {
@@ -2544,9 +2708,11 @@ export class GameplaySession {
         return collision !== undefined && straightLegClear(collision, from, to, npcs);
       },
       caster: abilityBody(self, self.position),
-      ranks: this.lucidity.ranks,
+      build: this.build,
       hands: this.inventory.equipped,
       energy: this.energy,
+      bonuses: this.setBonuses,
+      freeUses: this.freeUses(),
       now: this.now(),
       ...(cooldowns ?? {
         globalReadyAt: Math.max(this.cooldowns.global?.endsAtMs ?? 0, this.awaitingUseUntilMs),
@@ -2561,14 +2727,23 @@ export class GameplaySession {
    * stood, so the report the heartbeat holds back goes first. The global cooldown starts here too.
    * No ability is used again until the server's `cooldowns` answer, or for `ABILITY_ANSWER_TIMEOUT_MS`
    * without one, so a second press inside the round trip sends nothing. A leap waits for the
-   * server's yes, the player's own `ability` frame. A channel breaks once the player moves, so the
-   * walk under way, a held press's steer included, waits until it lands or breaks and then goes on.
-   * A new press ends that walk, and the walk it makes breaks the channel.
+   * server's yes, the player's own `ability` frame. A channel breaks once the player moves, unless
+   * their build lets them walk through it (`moveBreaksChannel`), so the walk under way, a held press's
+   * steer included, waits until it lands or breaks and then goes on. A new press ends that walk, and
+   * the walk it makes breaks the channel. A use the player's Spirit
+   * is short of says so over their head, with the error cue.
    */
   useAbility(abilityId: AbilityId): void {
-    if (this.abilityRefusal(abilityId) !== undefined || this.predictor.doorPending) return;
+    const refusal = this.abilityRefusal(abilityId);
+    if (refusal === 'cost' && !this.predictor.doorPending) {
+      const self = this.self;
+      if (self !== undefined) this.controller.renderSurface.showRefusal({ kind: 'noSpirit', entityId: self.id });
+      this.onInterfaceSound?.('ui-error');
+    }
+    if (refusal !== undefined || this.predictor.doorPending) return;
     this.predictor.flush();
-    const channels = ability(abilityId).channelSeconds !== undefined;
+    // A channel the build lets the player walk through holds no walk still, since the server breaks it on no move.
+    const channels = ability(abilityId).channelSeconds !== undefined && moveBreaksChannel(abilityId, this.build.talents);
     if (channels) this.walkWaitsForChannel = true;
     this.send({ tag: 'useAbility', payload: { abilityId } });
     const now = this.now();
@@ -2623,6 +2798,20 @@ export class GameplaySession {
     this.select(undefined);
   }
 
+  /** The player's own summon while it stands in their view, which it always does beside them. */
+  private ownSummon(): ClientEntity | undefined {
+    const selfId = this.controller.selfId;
+    return [...this.controller.entities.values()].find((entity) => entity.kind === 'summon' && entity.ownerId === selfId);
+  }
+
+  /** The player's own Shade while it stands in their view: the share of its health the server last sent, whole before it has, and whether it has fallen. */
+  get shade(): ShadeState | undefined {
+    const summon = this.ownSummon();
+    if (summon === undefined) return undefined;
+    const health = this.summonVitals?.entityId === summon.id ? this.summonVitals.health : 1;
+    return summon.condition === 'fallen' ? { health: 0, fallen: true } : { health, fallen: false };
+  }
+
   /**
    * The share of its health the server last sent for the target, or `undefined` before it has. The
    * server sends none of the player's own, so when they target themselves it comes from their own pools.
@@ -2631,6 +2820,14 @@ export class GameplaySession {
     if (entityId !== this.controller.selfId) return entityId === this.target ? this.targetHealth : undefined;
     if (!this.seen.energy || entityId !== this.target) return undefined;
     return poolShare(this.energy.healthCurrent, this.energy.healthMax);
+  }
+
+  /** The share of its health the client knows of an entity: the player's own from their pools, the target's and their Shade's from `vitals`, and anyone else's the middle of its condition's band. */
+  healthShareOf(entity: ClientEntity): number {
+    if (entity.id === this.controller.selfId && this.seen.energy) return poolShare(this.energy.healthCurrent, this.energy.healthMax);
+    if (entity.id === this.target && this.targetHealth !== undefined) return this.targetHealth;
+    if (entity.id === this.summonVitals?.entityId) return this.summonVitals.health;
+    return conditionMidpoint(entity.condition);
   }
 
   private openServicePanel(carrier: ServiceCarrier): void {
@@ -2860,8 +3057,8 @@ export class GameplaySession {
   }
 
   /**
-   * Wears an item in `slot`, or in the slot the server chooses for its base; from the bag, whatever
-   * that slot wore takes its place there, and a worn bracelet changes wrists.
+   * Wears an item in `slot`, or in the slot the server chooses for it; from the bag, whatever that
+   * slot wore takes its place there, and a worn bracelet or weapon changes slots with the other's.
    */
   equip(itemId: string, slot?: EquipSlot): void {
     if (this.controller.connectionState !== 'attached') return;
@@ -2876,7 +3073,11 @@ export class GameplaySession {
 
   /** Moves an item to a place in the bag, a worn one put away there, as `moveItem` rules it on both sides. */
   moveItem(itemId: string, place: number): void {
-    if (this.controller.connectionState !== 'attached' || moveItem(this.inventory, this.lucidity.role, itemId, place) === undefined) return;
+    if (
+      this.controller.connectionState !== 'attached' ||
+      moveItem(this.inventory, this.progression.role, this.progression.spec, this.progression.level, itemId, place) === undefined
+    )
+      return;
     this.send({ tag: 'moveItem', payload: { itemId, place } });
   }
 
@@ -2951,8 +3152,44 @@ export class GameplaySession {
     this.onStateChanged?.();
   }
 
-  study(teachingId: string): void {
-    if (this.servicePanel !== undefined) this.send({ tag: 'study', payload: { carrierId: this.servicePanel.id, teachingId } });
+  /** Spends a point on the talent's next rank, which the server answers with a new `progression`. Sends nothing for a rank the rules refuse, or in a fight. */
+  spendTalent(talentId: TalentId): void {
+    if (this.inFight || !mayTake(this.build, talentId)) return;
+    this.send({ tag: 'spendTalent', payload: { talentId } });
+  }
+
+  /** Asks the master whose panel is open to take back every talent point the player spent in their role's tree and the tree of the path in use, outside a fight. */
+  resetTalents(): void {
+    if (this.servicePanel !== undefined && !this.inFight) this.send({ tag: 'resetTalents', payload: { carrierId: this.servicePanel.id } });
+  }
+
+  /**
+   * Asks the master whose panel is open to make one of the role's paths the one in use, which the
+   * server answers with a new `progression`, an `inventory` before it where a worn piece went to the
+   * bag. Sends nothing for a path the rules refuse, the one in use, in a fight, or while a worn piece
+   * the path may not wear has no room in the bag.
+   */
+  chooseSpec(spec: Spec): void {
+    const progression = progressionOf(this.progression);
+    if (this.servicePanel === undefined || this.inFight || progression.spec === spec || specRefusal(progression, spec) !== undefined) return;
+    const stowed = stowedFor(this.inventory, progression.role, spec);
+    if (stowed === undefined) return;
+    const kept = new Set(Object.values(stowed.equipped).map(({ id }) => id));
+    this.askedPath = { spec, stowed: Object.values(this.inventory.equipped).filter(({ id }) => !kept.has(id)) };
+    this.send({ tag: 'chooseSpec', payload: { carrierId: this.servicePanel.id, spec } });
+  }
+
+  /** Puts the bar's five places, which the server answers with a new `progression`. Sends nothing in a fight, or for places the build may not put there. */
+  setBar(places: Bar): void {
+    if (this.inFight || !mayPlace(this.build, places)) return;
+    this.send({ tag: 'setBar', payload: { places: barMessage(places) } });
+  }
+
+  /** An ability newly learned that found no empty place on the bar, while the build knows it and it is on no place yet. */
+  get unplacedAbility(): AbilityId | undefined {
+    const unplaced = this.unplaced;
+    if (unplaced === undefined || this.bar.includes(unplaced) || !abilitiesTaught(this.build).includes(unplaced)) return undefined;
+    return unplaced;
   }
 
   /** Asks the shopkeeper whose panel is open to sell one of a ware. */
@@ -3009,12 +3246,17 @@ export class GameplaySession {
       case 'serverSay':
         this.handleServerSay(message.payload);
         return;
-      case 'energy':
-        this.winded = this.seen.energy ? windedAfter(this.winded, message.payload.balanceCurrent) : windedOnJoin(message.payload.balanceCurrent);
+      case 'energy': {
+        const before = this.seen.energy ? poolShare(this.energy.healthCurrent, this.energy.healthMax) : undefined;
+        const after = poolShare(message.payload.healthCurrent, message.payload.healthMax);
         this.seen.energy = true;
         this.energy = message.payload;
+        if (before !== undefined && before > HEALTH_LOW_SHARE && after <= HEALTH_LOW_SHARE && message.payload.healthCurrent > 0) {
+          this.controller.renderSurface.showHealthLow();
+        }
         this.onStateChanged?.();
         return;
+      }
       case 'inventory': {
         const { trade, dropped, pickedUp, rewarded } = message.payload;
         const inventory = inventoryOf(message.payload);
@@ -3055,13 +3297,34 @@ export class GameplaySession {
         this.controller.renderSurface.removeLoot(message.payload.lootId, message.payload.taken === true);
         this.forgetPickup(message.payload.lootId);
         return;
-      case 'lucidity':
-        if (this.seen.lucidity) this.announceLucidity(this.lucidity, message.payload);
-        this.seen.lucidity = true;
-        this.lucidity = message.payload;
+      case 'progression': {
+        const before = this.progression;
+        const seen = this.seen.progression;
+        this.seen.progression = true;
+        const beforeBuild = this.build;
+        this.progression = message.payload;
+        if (seen) this.announceTalents(before, this.progression, beforeBuild);
+        if (this.progression.spec !== undefined) this.pathsInUse.add(this.progression.spec);
+        // The reminder ends once the server puts the ability on the bar, never on a placing it may still refuse.
+        if (this.unplaced !== undefined && this.bar.includes(this.unplaced)) this.unplaced = undefined;
         this.showQuestMarkers();
+        const rose = seen && this.progression.level > before.level;
+        if (rose) this.controller.appendChat({ kind: 'levelReached', level: this.progression.level });
+        this.onStateChanged?.();
+        const gathered = seen ? experienceBetween(before, this.progression) : 0;
+        if (gathered > 0) this.onExperienceGained?.(gathered, rose ? { from: before.level, to: this.progression.level } : undefined);
+        return;
+      }
+      case 'fight':
+        this.inFight = message.payload.on;
+        this.controller.renderSurface.showFight(this.inFight);
         this.onStateChanged?.();
         return;
+      case 'noExperience': {
+        const { monsterKind } = message.payload;
+        if (isMonsterKindId(monsterKind)) this.controller.appendChat({ kind: 'noExperience', monsterKind });
+        return;
+      }
       case 'quests': {
         const quests = questsOf(message.payload);
         if (this.seen.quests) this.announceQuests(this.quests, quests);
@@ -3088,17 +3351,45 @@ export class GameplaySession {
       case 'bountiesRanOut':
         this.controller.appendChat({ kind: 'bountiesRanOut', count: message.payload.count });
         return;
-      case 'blow':
+      case 'blow': {
+        let edgeMends = 0;
+        const selfId = this.controller.selfId;
+        // An ability's blows come in the frames right after its `ability`, give nothing back, and are no swing.
+        const swing = this.now() - this.ownStrikeAtMs > STRIKE_BLOWS_MS;
         // The server chooses the moment of a swing, so its slow starts when the swing is shown.
-        if (message.payload.attackerId === this.controller.selfId) this.slowedUntilMs = this.now() + COMBAT.swingSlow.seconds * 1000;
-        this.controller.renderSurface.showBlow(message.payload.attackerId, message.payload.targetId, message.payload.hit, message.payload.evaded === true);
+        if (message.payload.attackerId === selfId) {
+          this.slowedUntilMs = this.now() + COMBAT.swingSlow.seconds * 1000;
+          if (swing) {
+            this.landedInRow = message.payload.hit ? this.landedInRow + 1 : 0;
+            if (message.payload.hit && this.givesBalanceBack(message.payload.hand ?? 'mainHand')) this.onBalanceGivenBack?.();
+            // Only the player's own path is known here, so only their own swings show Moonlit Edge.
+            if (message.payload.hit) edgeMends = moonlitEdgeMends(this.build);
+          }
+        }
+        if (selfId !== undefined) this.footing = footingAfterBlow(this.footing, message.payload, selfId, swing, this.build.talents);
+        this.controller.renderSurface.showBlow(
+          message.payload.attackerId,
+          message.payload.targetId,
+          message.payload.hit,
+          message.payload.evaded === true,
+          message.payload.hand,
+          edgeMends,
+          message.payload,
+        );
         this.answerStrike(message.payload.attackerId, message.payload.targetId);
         return;
+      }
       case 'raising':
         this.handleRaising(message.payload);
         return;
       case 'mend':
-        this.controller.renderSurface.showMend(message.payload.targetId);
+        this.controller.renderSurface.showMend(message.payload.targetId, message.payload);
+        return;
+      case 'landed':
+        this.controller.renderSurface.showLanded(message.payload);
+        return;
+      case 'poolOfLight':
+        this.controller.renderSurface.showPoolOfLight(message.payload);
         return;
       case 'sensed':
         this.sensed = message.payload.bearings;
@@ -3146,8 +3437,10 @@ export class GameplaySession {
         return;
       case 'vitals': {
         const { entityId, health } = message.payload;
-        if (entityId !== this.target) return;
-        this.targetHealth = health;
+        const summon = entityId === this.ownSummon()?.id;
+        if (summon) this.summonVitals = { entityId, health };
+        if (entityId === this.target) this.targetHealth = health;
+        else if (!summon) return;
         this.onStateChanged?.();
         return;
       }
@@ -3166,7 +3459,16 @@ export class GameplaySession {
       case 'ability': {
         const { entityId, abilityId, targetId, phase, seconds, evaded } = message.payload;
         if (!isAbilityId(abilityId)) return;
-        if (entityId === this.controller.selfId) this.leapOnAnswer(abilityId, targetId);
+        if (entityId === this.controller.selfId) {
+          this.leapOnAnswer(abilityId, targetId);
+          const { kind } = ability(abilityId).does;
+          if (kind === 'strike' || kind === 'mendingBlow') this.ownStrikeAtMs = this.now();
+          if (abilityId === 'moonstrike' && this.freeUses().includes(abilityId)) this.landedInRow = 0;
+          if (abilityId === 'dream-bolt' && targetId !== undefined) this.boltedAt.add(targetId);
+          if (abilityId === 'creeping-dark' && targetId !== undefined) {
+            this.darkEndsAtMs.set(targetId, this.now() + effectSecondsFor('creeping-dark', 1, this.setBonuses) * 1000);
+          }
+        }
         if (phase === undefined) {
           this.controller.renderSurface.showAbility(entityId, abilityId, targetId, evaded === true ? { evaded } : undefined);
           return;
@@ -3188,6 +3490,10 @@ export class GameplaySession {
       case 'adminSay':
         this.controller.appendChat({ kind: 'adminBroadcast', message: message.payload.text });
         return;
+      case 'threat':
+        this.threat = message.payload;
+        this.onStateChanged?.();
+        return;
       default:
         // Exhaustive over `GameplayMessage`, so a tag added to that union without a case here is a
         // compile error rather than a silently dropped frame.
@@ -3200,6 +3506,14 @@ export class GameplaySession {
   onQuestNews: ((news: QuestNews) => void) | undefined;
   /** Hears each interface cue what the player did or was told calls for. */
   onInterfaceSound: ((cue: CueId) => void) | undefined;
+  /** Hears each swing of the player's that lands and gives back part of the Balance it cost (`givesBalanceBack`). */
+  onBalanceGivenBack: (() => void) | undefined;
+  /** Hears the experience each `progression` after the first of a space gathered, with the levels the player rose from and to where it raised them. */
+  onExperienceGained: ((gathered: number, rose: { from: number; to: number } | undefined) => void) | undefined;
+  /** Hears a master take back the talent points the player spent, with the points they then have to spend. */
+  onTalentsReset: ((pointsToSpend: number) => void) | undefined;
+  /** Hears a path taken at the master. */
+  onPathTaken: ((taken: PathTaken) => void) | undefined;
 
   /**
    * The cooldowns a `cooldowns` frame tells of, on the session's clock. One already running keeps
@@ -3224,7 +3538,7 @@ export class GameplaySession {
         continue;
       }
       // Ranks count from 1, so one the client does not hold yet reads as the first.
-      const rank = Math.max(1, abilityRank(this.lucidity.ranks, abilityId));
+      const rank = Math.max(1, abilityRank(this.build, abilityId));
       abilities[abilityId] = span(seconds, abilityCooldownSeconds(abilityId, rank, bonuses), false);
     }
     return { global: globalSeconds > 0 ? span(globalSeconds, GLOBAL_COOLDOWN_SECONDS, true) : undefined, abilities };
@@ -3257,15 +3571,44 @@ export class GameplaySession {
     this.controller.renderSurface.showRefusal({ kind: 'doorClosed', sector: door.sector, doorId: door.doorId });
   }
 
-  /** The chat lines and the cues for what changed from one `lucidity` frame to the next: a teaching learned, or a rank gained in one held. */
-  private announceLucidity(before: LucidityMessage, after: LucidityMessage): void {
+  /**
+   * The chat lines and the cues for what changed from one `progression` frame to the next: a role
+   * taken, a path taken, a talent learned, a rank gained in one held, or the points spent in the
+   * role's tree and the tree of the path in use taken back by its master. An ability the new build
+   * knows that found no empty place on the bar waits in the book.
+   */
+  private announceTalents(before: ProgressionMessage, after: ProgressionMessage, beforeBuild: Build): void {
     if (before.role === undefined && after.role !== undefined) this.controller.appendChat({ kind: 'becameRole', role: after.role });
-    for (const held of after.ranks) {
-      const had = before.ranks.find((other) => other.teachingId === held.teachingId)?.rank ?? 0;
-      if (held.rank <= had || !isTeachingId(held.teachingId)) continue;
-      this.controller.appendChat({ kind: 'rankGained', teachingId: held.teachingId, rank: held.rank });
+    const role = after.role;
+    const known = new Set(abilitiesTaught(beforeBuild));
+    const newlyKnown = abilitiesTaught(this.build).filter((abilityId) => !known.has(abilityId));
+    const waiting = newlyKnown.find((abilityId) => !this.bar.includes(abilityId));
+    if (waiting !== undefined) this.unplaced = waiting;
+    if (after.spec !== undefined && after.spec !== before.spec) this.announcePath(after, waiting);
+    const spentIn = (progression: ProgressionMessage): number => (role === undefined ? 0 : pointsSpentInBuild(progression.talents, role, after.spec));
+    const givenBack = role === undefined || before.role !== role || before.spec !== after.spec ? 0 : spentIn(before) - spentIn(after);
+    if (role !== undefined && givenBack > 0) {
+      this.controller.appendChat({ kind: 'talentsReset', master: MASTER_NAMES[role], points: givenBack });
+      this.onTalentsReset?.(pointsLeft(after.talents, role, after.spec, after.level));
+    }
+    for (const held of after.talents) {
+      const had = before.talents.find((other) => other.talentId === held.talentId)?.rank ?? 0;
+      if (held.rank <= had || !isTalentId(held.talentId)) continue;
+      this.controller.appendChat({ kind: 'rankGained', talentId: held.talentId, rank: held.rank });
       this.onInterfaceSound?.(had === 0 ? 'ui-learn' : 'ui-rank-up');
     }
+  }
+
+  /** A path taken at the master: said in chat and over the world, with what went to the bag and an ability of it the bar had no room for. */
+  private announcePath(after: ProgressionMessage, waiting: AbilityId | undefined): void {
+    const spec = after.spec!;
+    const asked = this.askedPath?.spec === spec ? this.askedPath : undefined;
+    this.askedPath = undefined;
+    const again = this.pathsInUse.has(spec) || pointsSpent(after.talents, spec) > 0;
+    const granted = SPEC_GRANTS[spec].abilities;
+    this.controller.appendChat({ kind: 'becamePath', spec });
+    this.onInterfaceSound?.('ui-learn');
+    this.onPathTaken?.({ spec, again, stowed: asked?.stowed ?? [], waiting: waiting !== undefined && granted.includes(waiting) ? waiting : undefined });
   }
 
   /**
@@ -3316,12 +3659,13 @@ export class GameplaySession {
 
   /**
    * A quest turned in, told to the HUD once what it paid is known. The server answers a turn-in with
-   * the `quests` frame that marks it done, then any `lucidity` frames, and last, when it pays coins
-   * or an item, the `inventory` frame carrying them, so such a turn-in waits for that frame. What it
-   * teaches follows from the quest, and its practice goes toward the teaching studied now.
+   * the `quests` frame that marks it done, then the `progression` frames of what it teaches and the
+   * experience it gives, and last, when it pays coins or an item, the `inventory` frame carrying
+   * them, so such a turn-in waits for that frame. What it teaches follows from the quest, and the
+   * experience from the quest and the level the player turns it in at.
    */
   private announceTurnIn(held: ActiveQuest): void {
-    const turnedIn = { held, study: this.lucidity.study };
+    const turnedIn = { held, experience: turnInExperience(held.definition === undefined ? held.questId : held.definition, this.progression.level) };
     if (turnInGrant(held).paysInventory) this.turningIn = turnedIn;
     else this.tellQuestNews({ kind: 'turnedIn', ...turnedIn, coins: undefined, items: [] });
   }
@@ -3345,7 +3689,7 @@ export class GameplaySession {
     ];
     const markers = new Map<string, QuestMarker>();
     for (const carrier of carriers) {
-      const marker = markerFor(carrier, this.quests, { ...this.lucidity, people: this.controller.selfPeople }, this.bounties);
+      const marker = markerFor(carrier, this.quests, { ...this.progression, people: this.controller.selfPeople }, this.bounties);
       if (marker !== undefined) markers.set(carrier.id, marker);
     }
     this.questMarkers = markers;

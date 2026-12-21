@@ -428,7 +428,8 @@ export const SPLASH_REEL: readonly SplashShot[] = [
         facing: 270,
         gait: 'jog',
         path: [
-          { x: 2.1, z: 7.1 },
+          { x: 4.25, z: 7.1 },
+          { x: 4.0, z: 6.25 },
           { x: 1.7, z: 5.7 },
         ],
         faces: QUIETA,

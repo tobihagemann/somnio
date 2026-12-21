@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { COMBAT, PRACTICE, monsterKind } from '@somnio/core';
+import { COMBAT, killExperience, monsterKind } from '@somnio/core';
 import type { Character, Inventory, ItemInstance, Point } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Energy, SomnioMessage } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
+import { NO_TRANSIENT } from '../src/world/spaceActor.ts';
 import {
   BESIDE_GHOST,
   CUDGEL,
   FALLEN_BESIDE_GHOST,
+  FULL_VIGIL,
   GHOST,
   MOONSTONE,
   STRIKER,
@@ -20,21 +22,31 @@ import {
   energy,
   energyOf,
   engage,
-  lucidity,
+  progression,
   payloads,
   runSwings,
   wearing,
 } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
-import { attachPlayer, makeSectorLine } from './support/sectorFactory.ts';
+import { attachPlayer, makeCharacter, makeMonsterSpawn, makeSectorLine } from './support/sectorFactory.ts';
 
 const HEALER_AT: Point = { x: 5, z: 5 };
 /** Within a Moonstone's touch of `HEALER_AT`. */
 const TARGET_AT: Point = { x: 5, z: 5.7 };
-const HEALER: Partial<Character> = { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) };
+const HEALER: Partial<Character> = { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) };
 const FALLEN: Partial<Character> = { energy: energy({ healthCurrent: 0 }) };
 
 type Arena = ReturnType<typeof arena>;
+
+/**
+ * A Ghost at `at` that misses every strike, so the Healer standing nearest it raises in a fight,
+ * where Spirit comes back slowly. Only the dreamer it chases is in its fight.
+ */
+function inAFight(at: Point): Arena {
+  const field = arena({ monsterSpawns: [makeMonsterSpawn(at)] });
+  field.dice.hit = false;
+  return field;
+}
 
 /** Steps until the dreamer stands and returns how many steps that took. Mend mends them from the step after. */
 function stepsUntilRaised({ space, steps }: Arena, entityId: string): number {
@@ -61,24 +73,24 @@ describe('mending', () => {
     steps(1);
     expect(energyOf(space, target.entityId).healthCurrent).toBe(60);
     expect(energyOf(space, healer.entityId).spiritCurrent).toBe(92);
+    // A unit recovered by the second's end, and the next mend after it.
     steps(19);
-    expect(energyOf(space, target.entityId).healthCurrent).toBe(60);
+    expect(energyOf(space, target.entityId).healthCurrent).toBe(61);
     steps(2);
-    expect(energyOf(space, target.entityId).healthCurrent).toBe(70);
+    expect(energyOf(space, target.entityId).healthCurrent).toBe(71);
     space.handleEngage(false, healer.entityId);
     steps(22);
     expect(energyOf(space, target.entityId).healthCurrent).toBeLessThan(80);
   });
 
-  it('shows each mend, with no amount, to everyone who sees the mended dreamer', async () => {
+  it('shows each mend to everyone who sees the mended dreamer, how much it gave to the Healer and the dreamer mended alone', async () => {
     const { space, steps } = arena({}, { ghost: false });
     const { healer, target } = pair(space, HEALER, { energy: energy({ healthCurrent: 50 }) });
     const bystander = attachPlayer(space, { x: 8, z: 8 }, 'bystander');
     engage(space, target.entityId, healer.entityId);
     steps(1);
-    for (const player of [healer, target, bystander]) {
-      expect(payloads(await collectMessages(player.outbox), 'mend')).toEqual([{ targetId: target.entityId }]);
-    }
+    for (const player of [healer, target]) expect(payloads(await collectMessages(player.outbox), 'mend')).toEqual([{ targetId: target.entityId, amount: 10 }]);
+    expect(payloads(await collectMessages(bystander.outbox), 'mend')).toEqual([{ targetId: target.entityId }]);
   });
 
   /** The arena is the west of a line of three sectors, so a player in the east sees the mended dreamer's sector and not the Healer's. */
@@ -111,10 +123,13 @@ describe('mending', () => {
     expect(energyOf(space, healer.entityId)).toMatchObject({ healthCurrent: 60, spiritCurrent: 92 });
     expect(energyOf(space, target.entityId).healthCurrent).toBe(50);
     steps(19);
-    expect(energyOf(space, healer.entityId).healthCurrent).toBe(60);
+    expect(energyOf(space, healer.entityId).healthCurrent).toBe(61);
     steps(2);
-    expect(energyOf(space, healer.entityId).healthCurrent).toBe(70);
-    expect(payloads(await collectMessages(healer.outbox), 'mend')).toEqual([{ targetId: healer.entityId }, { targetId: healer.entityId }]);
+    expect(energyOf(space, healer.entityId).healthCurrent).toBe(71);
+    expect(payloads(await collectMessages(healer.outbox), 'mend')).toEqual([
+      { targetId: healer.entityId, amount: 10 },
+      { targetId: healer.entityId, amount: 10 },
+    ]);
   });
 
   it('refuses Mend to a Healer who targets themselves with the Moonstone put away', () => {
@@ -125,16 +140,17 @@ describe('mending', () => {
     });
     engage(space, healer.entityId, healer.entityId);
     steps(22);
-    expect(energyOf(space, healer.entityId)).toMatchObject({ healthCurrent: 50, spiritCurrent: 100 });
+    // Only the unit recovered meanwhile.
+    expect(energyOf(space, healer.entityId)).toMatchObject({ healthCurrent: 51, spiritCurrent: FULL_VIGIL.spiritMax });
   });
 
   it('mends more with Depth, and no further than full', () => {
     const { space, steps } = arena({}, { ghost: false });
-    const deep = { lucidity: lucidity('healer', { touch: 1, depth: 2 }) };
+    const deep = { progression: progression('healer', { touch: 1, depth: 2 }) };
     const { healer, target } = pair(space, deep, { energy: energy({ healthCurrent: 85 }) });
     engage(space, target.entityId, healer.entityId);
     steps(1);
-    expect(energyOf(space, target.entityId).healthCurrent).toBe(100);
+    expect(energyOf(space, target.entityId).healthCurrent).toBe(FULL_VIGIL.healthMax);
   });
 
   it('mends more by the mend depth of what the Healer wears', () => {
@@ -152,7 +168,7 @@ describe('mending', () => {
   });
 
   it.each<[string, Partial<Character>, Inventory, Partial<Energy>]>([
-    ['from anyone but a Healer', { lucidity: lucidity('fighter', { strike: 1 }) }, wearing(MOONSTONE), {}],
+    ['from anyone but a Healer', { progression: progression('fighter', { strike: 1 }) }, wearing(MOONSTONE), {}],
     ['from a Healer with the Moonstone put away', HEALER, carrying({ bag: [MOONSTONE] }), {}],
     [
       'from a Healer with the Moonstone in the main hand, which holds it nowhere but the off hand',
@@ -161,7 +177,7 @@ describe('mending', () => {
       {},
     ],
     ['from a Healer with too little spirit', { ...HEALER, energy: energy({ spiritCurrent: 7 }) }, wearing(MOONSTONE), {}],
-    ['for a dreamer at full health', HEALER, wearing(MOONSTONE), { healthCurrent: 100 }],
+    ['for a dreamer at full health', HEALER, wearing(MOONSTONE), FULL_VIGIL],
   ])('does nothing %s', async (_label, healerCharacter, inventory, targetEnergy) => {
     const { space, steps } = arena({}, { ghost: false });
     const { healer, target } = pair(space, healerCharacter, { energy: energy({ healthCurrent: 50, ...targetEnergy }) }, inventory);
@@ -173,11 +189,15 @@ describe('mending', () => {
   });
 
   it.each([
-    [COMBAT.mend.reach, 60],
-    [COMBAT.mend.reach + 0.05, 50],
-  ])('mends a standing dreamer %f m away, center to center, to %i health', (apart, health) => {
+    [1, 3, 60],
+    [1, 3.05, 50],
+    [2, 4, 60],
+    [2, 4.05, 50],
+    [3, 5, 60],
+    [3, 5.05, 50],
+  ])('mends a standing dreamer, with Touch at rank %i, %f m away, center to center, to %i health', (touch, apart, health) => {
     const { space, steps } = arena({}, { ghost: false });
-    const healer = attachPlayer(space, HEALER_AT, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
+    const healer = attachPlayer(space, HEALER_AT, 'healer', { character: { progression: progression('healer', { touch }) }, inventory: wearing(MOONSTONE) });
     const target = attachPlayer(space, { x: HEALER_AT.x, z: HEALER_AT.z + apart }, 'target', { character: { energy: energy({ healthCurrent: 50 }) } });
     engage(space, target.entityId, healer.entityId);
     steps(1);
@@ -191,8 +211,8 @@ describe('mending', () => {
     engage(space, target.entityId, healer.entityId);
     steps(1);
     expect(energyOf(space, target.entityId).healthCurrent).toBe(50);
-    // Spirit recovers a unit a second, so the mend's worth is back within a second and a step.
-    steps(21);
+    // Outside a fight spirit comes back 10 a second, so the mend's worth is back in the next step.
+    steps(1);
     expect(energyOf(space, target.entityId).healthCurrent).toBe(60);
     expect(energyOf(space, healer.entityId).spiritCurrent).toBe(0);
   });
@@ -221,7 +241,7 @@ describe('raising', () => {
   }
 
   it.each<[string, Partial<Character>]>([
-    ['a Healer who has not learned Drawing Back', { lucidity: lucidity('healer', { touch: 3 }) }],
+    ['a Healer who has not learned Drawing Back', { progression: progression('healer', { touch: 3 }) }],
     ['a Healer short of the full spirit cost', { ...HEALER, energy: energy({ spiritCurrent: COMBAT.raise.spiritCost - 1 }) }],
   ])('does not begin for %s', async (_label, healerCharacter) => {
     const { space, steps } = arena({}, { ghost: false });
@@ -240,7 +260,8 @@ describe('raising', () => {
     steps(119);
     expect(space.isFallen(target.entityId)).toBe(true);
     expect(stepsUntilRaised(field, target.entityId)).toBeLessThanOrEqual(2);
-    expect(energyOf(space, target.entityId).healthCurrent).toBe(25);
+    // A quarter of a Vigil's 103 Health, whole.
+    expect(energyOf(space, target.entityId).healthCurrent).toBe(26);
 
     const raising = { targetId: target.entityId, healerIds: [healer.entityId] };
     // The Moonstone reaches the dreamer again on every step, and takes hold no more.
@@ -349,7 +370,7 @@ describe('raising', () => {
   });
 
   it('drops a Healer who joined with little spirit once it runs out, and goes on with the other', async () => {
-    const field = arena({}, { ghost: false });
+    const field = inAFight({ x: 6.7, z: 5.7 });
     const { space } = field;
     const { healer, target } = pair(space);
     const other = addHealer(space, BESIDE_TARGET[0]!, 'other', { ...HEALER, energy: energy({ spiritCurrent: COMBAT.mend.spiritCost }) });
@@ -426,9 +447,10 @@ describe('raising', () => {
   ])('hands no raise its last Healer let go on to a Healer engaging with %i spirit, who has to begin anew', async (spiritCurrent, begins) => {
     const { space, steps } = arena({}, { ghost: false });
     const { healer, target } = pair(space);
-    const other = addHealer(space, BESIDE_TARGET[0]!, 'other', { ...HEALER, energy: energy({ spiritCurrent }) });
     engage(space, target.entityId, healer.entityId);
     steps(10);
+    // Joining just now, the step's half a unit of Spirit is not a whole one.
+    const other = addHealer(space, BESIDE_TARGET[0]!, 'other', { ...HEALER, energy: energy({ spiritCurrent }) });
     space.handleEngage(false, healer.entityId);
     engage(space, target.entityId, other.entityId);
     steps(1);
@@ -676,8 +698,8 @@ describe('raising', () => {
 
   /** The whole cost is there at the start, and a Healer can still spend it elsewhere while the raise runs. */
   it("breaks off when the Healer's spirit runs out", async () => {
-    const { space, steps } = arena({}, { ghost: false });
-    const spent = { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1, calm: 1 }), energy: energy({ spiritCurrent: COMBAT.raise.spiritCost }) };
+    const { space, steps } = inAFight({ x: 4, z: 5 });
+    const spent = { progression: progression('healer', { touch: 2, 'drawing-back': 1, calm: 1 }), energy: energy({ spiritCurrent: COMBAT.raise.spiritCost }) };
     const { healer, target } = pair(space, spent);
     engage(space, target.entityId, healer.entityId);
     steps(1);
@@ -747,51 +769,38 @@ describe('raising', () => {
     expect(clock.ms - raisedAt).toBeGreaterThanOrEqual(COMBAT.raise.graceSeconds * 1000);
   });
 
-  it('adds practice for a mend on another, half as much for one on oneself, and for a completed raise', () => {
-    const field = arena({}, { ghost: false });
-    const { clock, space, steps } = field;
-    const studying = { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }, { study: 'depth' }), energy: energy({ healthCurrent: 80 }) };
-    const { healer, target } = pair(space, studying, { energy: energy({ healthCurrent: 50 }) });
-    const practice = () => characterOf(space, healer.entityId).lucidity.ranks.find((held) => held.teachingId === 'depth')?.practice;
-    engage(space, target.entityId, healer.entityId);
-    steps(1);
-    expect(practice()).toBe(2.5);
-    space.handleEngage(false, healer.entityId);
-    clock.ms += 1000;
-    engage(space, healer.entityId, healer.entityId);
-    steps(1);
-    expect(practice()).toBe(3.75);
+  describe('experience by share', () => {
+    /** What a raise of a dreamer a level-1 nightmare felled pays its level-1 Healers in all. */
+    const RAISE_EXPERIENCE = killExperience(1);
 
-    const fallen = attachPlayer(space, { x: 5.6, z: 5 }, 'fallen', { character: FALLEN });
-    clock.ms += 1000;
-    engage(space, fallen.entityId, healer.entityId);
-    expect(stepsUntilRaised(field, fallen.entityId)).toBeLessThanOrEqual(121);
-    expect(practice()).toBe(13.75);
-  });
-
-  describe('practice by share', () => {
-    const STUDYING: Partial<Character> = { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }, { study: 'depth' }) };
-
-    function practiceOf(space: Arena['space'], entityId: string): number | undefined {
-      return characterOf(space, entityId).lucidity.ranks.find((held) => held.teachingId === 'depth')?.practice;
+    /** The Healer at `HEALER_AT`, and a dreamer lying fallen in their touch whom a level-1 nightmare felled. */
+    function pairFelled(space: Arena['space']) {
+      const healer = attachPlayer(space, HEALER_AT, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
+      const target = { ...makeCharacter(TARGET_AT, 'target'), ...FALLEN };
+      space.attach(target, carrying(), new ConnectionOutbox(4096), 0, 'en', { ...NO_TRANSIENT, felledLevel: 1 });
+      return { healer, target: { entityId: target.id } };
     }
 
-    it('splits the practice evenly between two Healers who held on throughout', () => {
+    function experienceOf(space: Arena['space'], entityId: string): number {
+      return characterOf(space, entityId).progression.experience;
+    }
+
+    it('splits the experience evenly between two Healers who held on throughout', () => {
       const field = arena({}, { ghost: false });
-      const { healer, target } = pair(field.space, STUDYING);
-      const other = addHealer(field.space, BESIDE_TARGET[0]!, 'other', STUDYING);
+      const { healer, target } = pairFelled(field.space);
+      const other = addHealer(field.space, BESIDE_TARGET[0]!, 'other', HEALER);
       engage(field.space, target.entityId, healer.entityId);
       engage(field.space, target.entityId, other.entityId);
       stepsUntilRaised(field, target.entityId);
-      for (const one of [healer, other]) expect(practiceOf(field.space, one.entityId)).toBeCloseTo(PRACTICE.raise / 2, 9);
+      for (const one of [healer, other]) expect(experienceOf(field.space, one.entityId)).toBeCloseTo(RAISE_EXPERIENCE / 2, 9);
     });
 
     /** Both hold for a second, the healer alone for one step, then both again for what is left. */
     it('pays a Healer who dropped out and took hold again for both stints', () => {
       const field = arena({}, { ghost: false });
       const { space, steps } = field;
-      const { healer, target } = pair(space, STUDYING);
-      const other = addHealer(space, BESIDE_TARGET[0]!, 'other', STUDYING);
+      const { healer, target } = pairFelled(space);
+      const other = addHealer(space, BESIDE_TARGET[0]!, 'other', HEALER);
       engage(space, target.entityId, healer.entityId);
       engage(space, target.entityId, other.entityId);
       steps(20);
@@ -800,8 +809,8 @@ describe('raising', () => {
       engage(space, target.entityId, other.entityId);
       stepsUntilRaised(field, target.entityId);
       const together = (COMBAT.raise.seconds - 2.05) / 2;
-      expect(practiceOf(space, other.entityId)).toBeCloseTo((PRACTICE.raise * (1 + together)) / COMBAT.raise.seconds, 9);
-      expect(practiceOf(space, healer.entityId)).toBeCloseTo((PRACTICE.raise * (1.05 + together)) / COMBAT.raise.seconds, 9);
+      expect(experienceOf(space, other.entityId)).toBeCloseTo((RAISE_EXPERIENCE * (1 + together)) / COMBAT.raise.seconds, 9);
+      expect(experienceOf(space, healer.entityId)).toBeCloseTo((RAISE_EXPERIENCE * (1.05 + together)) / COMBAT.raise.seconds, 9);
     });
 
     /**
@@ -810,20 +819,20 @@ describe('raising', () => {
      * five of six. One who leaves goes at once, after 0.95 s, so the healer holds the other 5.05.
      */
     it.each<[string, (space: Arena['space'], otherId: string) => void, number, number | undefined]>([
-      ['who dropped out and stayed earns their share', (space, otherId) => space.handleEngage(false, otherId), 5, 10 / 6],
+      ['who dropped out and stayed earns their share', (space, otherId) => space.handleEngage(false, otherId), 5, RAISE_EXPERIENCE / 6],
       ['who left before the end earns nothing, and the rest is not scaled up', (space, otherId) => space.handOver(otherId, true), 5.05, undefined],
-    ])('pays each Healer their seconds held: one %s', (_label, act, healerSeconds, otherPractice) => {
+    ])('pays each Healer their seconds held: one %s', (_label, act, healerSeconds, otherExperience) => {
       const field = arena({}, { ghost: false });
       const { space, steps } = field;
-      const { healer, target } = pair(space, STUDYING);
-      const other = addHealer(space, BESIDE_TARGET[0]!, 'other', STUDYING);
+      const { healer, target } = pairFelled(space);
+      const other = addHealer(space, BESIDE_TARGET[0]!, 'other', HEALER);
       engage(space, target.entityId, healer.entityId);
       engage(space, target.entityId, other.entityId);
       steps(20);
       act(space, other.entityId);
       stepsUntilRaised(field, target.entityId);
-      expect(practiceOf(space, healer.entityId)).toBeCloseTo((PRACTICE.raise * healerSeconds) / COMBAT.raise.seconds, 9);
-      if (otherPractice !== undefined) expect(practiceOf(space, other.entityId)).toBeCloseTo(otherPractice, 9);
+      expect(experienceOf(space, healer.entityId)).toBeCloseTo((RAISE_EXPERIENCE * healerSeconds) / COMBAT.raise.seconds, 9);
+      if (otherExperience !== undefined) expect(experienceOf(space, other.entityId)).toBeCloseTo(otherExperience, 9);
     });
   });
 });

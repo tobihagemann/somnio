@@ -7,7 +7,7 @@ import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SoundSubject } from '@/scene/worldScene';
 
-/** The bodies in view: a dreamer of each hand's kind, a wolf, a Ghost, a Necromancer, and a Skeleton it called up. */
+/** The bodies in view: a dreamer of each hand's kind, a wolf, a Ghost, a Necromancer, a Skeleton it called up, and a Shadecaller's Shade. */
 const SUBJECTS: Record<string, SoundSubject> = {
   swordsman: { kind: 'player', monsterKind: undefined, mainHand: 'sword', offHand: 'shield' },
   axeman: { kind: 'player', monsterKind: undefined, mainHand: 'war-axe', offHand: 'buckler' },
@@ -21,6 +21,7 @@ const SUBJECTS: Record<string, SoundSubject> = {
   warden: { kind: 'monster', monsterKind: 'thorn-warden', mainHand: undefined, offHand: undefined },
   guard: { kind: 'monster', monsterKind: 'hive-guard', mainHand: undefined, offHand: undefined },
   bee: { kind: 'monster', monsterKind: 'field-bee', mainHand: undefined, offHand: undefined },
+  shade: { kind: 'monster', monsterKind: 'shade', mainHand: undefined, offHand: undefined },
 };
 
 /** The bindings over a recording engine, the cuts each voice was given, what the fliers' wings were told, and the cues each event plays. */
@@ -94,6 +95,15 @@ describe('the sounds of combat', () => {
     expect(cues(landing('axeman', 'wolf', 'hit'))).toEqual(['hit-blade-flesh', 'creature-wolf-hurt']);
     expect(cues(landing('clubber', 'ghost', 'hit'))).toEqual(['hit-blunt-ethereal', 'creature-ghost-hurt']);
     expect(cues(landing('unarmed', 'minion', 'hit'))).toEqual(['hit-blunt-bone', 'creature-skeleton-minion-hurt']);
+  });
+
+  it('hears a Shade by its own body: its punch, its hurt on an ethereal body, its spectral blow, and its fall, but no aggro', () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'swing', entityId: 'shade', landsIn: 0.27 })).toEqual(['creature-shade-attack']);
+    expect(cues(landing('swordsman', 'shade', 'hit'))).toEqual(['hit-blade-ethereal', 'creature-shade-hurt']);
+    expect(cues(landing('shade', 'swordsman', 'hit'))).toEqual(['body-hurt-spectral']);
+    expect(cues({ kind: 'fall', entityId: 'shade', landsIn: 0, fallSeconds: 1.5 })).toEqual(['creature-shade-death']);
+    expect(cues({ kind: 'notice', entityId: 'shade', landsIn: 0, fromStart: true })).toEqual([]);
   });
 
   it('lets the death cry answer the blow that fells a nightmare, with no hurt', () => {

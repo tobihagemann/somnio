@@ -16,7 +16,7 @@ export type AnimationPose = 'idle' | 'combatIdle' | 'sneaking' | 'walking' | 'ru
  */
 export function movementPose(kind: WorldEntityKind, gait: Gait, direction: RelativeDirection): AnimationPose {
   if (kind === 'npc') return 'walking';
-  if (kind === 'monster') return gait === 'run' ? 'running' : 'walking';
+  if (kind === 'monster' || kind === 'summon') return gait === 'run' ? 'running' : 'walking';
   switch (direction) {
     case 'forward':
       return gait === 'walk' ? 'sneaking' : gait === 'run' ? 'running' : 'walking';
@@ -66,10 +66,11 @@ export function isGesture(emote: Emote): emote is Gesture {
 
 /**
  * Clips that play once, over whatever pose is looping: the fall, which then holds its last frame
- * for as long as the entity lies fallen, a blow given or taken, an item thrown to the ground, an
- * ability used, a gesture, a reach for another dreamer to swap places with and a shove of one, a
- * boss's telegraphed move, its call to its summons, its waking as a fight begins and its rousing at a
- * phase, its slump while spent in three parts, and a summon feeding it, after which the entity
+ * for as long as the entity lies fallen, a blow given or taken, either half of a Twinblade's chop
+ * among them, an item thrown to the ground, an ability used, a gesture, a reach for another dreamer
+ * to swap places with and a shove of one, a boss's telegraphed move, its call to its summons, its
+ * waking as a fight begins and its rousing at a phase, its slump while spent in three parts, a summon
+ * feeding it, and a Shade arriving beside its owner and recalled to them, after which the entity
  * returns to its looping pose.
  *
  * A table of its own rather than more poses: a pose is what an entity is doing and has to reach a
@@ -77,7 +78,24 @@ export function isGesture(emote: Emote): emote is Gesture {
  * clips keeps its looping pose.
  */
 export type OneShot =
-  'fallen' | 'swing' | 'flinch' | 'throw' | TelegraphKind | 'summon' | 'wake' | 'rouse' | SlumpPart | 'feed' | 'reach' | 'shove' | Gesture | AbilityId;
+  | 'fallen'
+  | 'swing'
+  | 'mainHandChop'
+  | 'offHandChop'
+  | 'flinch'
+  | 'throw'
+  | TelegraphKind
+  | 'summon'
+  | 'wake'
+  | 'rouse'
+  | SlumpPart
+  | 'feed'
+  | 'arrive'
+  | 'recalled'
+  | 'reach'
+  | 'shove'
+  | Gesture
+  | AbilityId;
 
 /** A spent boss's slump: down into it, held, and back up. */
 type SlumpPart = 'spentEnter' | 'spentHold' | 'spentRecover';
@@ -85,6 +103,8 @@ type SlumpPart = 'spentEnter' | 'spentHold' | 'spentRecover';
 export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   fallen: ['Death_A', 'Death', 'Soothed'],
   swing: ['Melee_1H_Attack_Slice_Horizontal', 'Punch'],
+  mainHandChop: ['Dualwield_Chop_Main'],
+  offHandChop: ['Dualwield_Chop_Off'],
   flinch: ['Hit_A', 'HitReact'],
   throw: ['Throw'],
   wail: ['Ranged_Magic_Spellcasting_Long'],
@@ -100,6 +120,8 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   spentHold: ['SpentHold'],
   spentRecover: ['SpentRecover'],
   feed: ['Feed'],
+  arrive: ['Arrive'],
+  recalled: ['Recall'],
   reach: ['Interact'],
   shove: ['Melee_Block'],
   wave: ['Waving'],
@@ -121,6 +143,13 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   bind: ['Ranged_Magic_Spellcasting'],
   'dream-bolt': ['Ranged_Magic_Shoot'],
   veil: ['Ranged_Magic_Raise'],
+  'shield-wall': ['Melee_Block'],
+  flurry: ['Flurry'],
+  'shared-light': ['Shared_Light'],
+  moonstrike: ['Melee_1H_Attack_Slice_Horizontal'],
+  'creeping-dark': ['Ranged_Magic_Spellcasting'],
+  'call-shade': ['Ranged_Magic_Raise'],
+  'recall-shade': ['Recall_Shade'],
 };
 
 /**

@@ -3,7 +3,7 @@ import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import { inventoryMessage, setPieceItem } from '@somnio/core';
 import type { Character, Inventory, ItemInstance, Point, Sector } from '@somnio/core';
 import { common } from '../../core/test/support/items.ts';
-import { COINS, CUDGEL, MOONSTONE, arena, carrying, characterOf, energy, lucidity, payloads } from './support/combat.ts';
+import { COINS, CUDGEL, MOONSTONE, arena, carrying, characterOf, energy, progression, payloads } from './support/combat.ts';
 import { collectMessages } from './support/frames.ts';
 import { attachPlayer, makeNPC } from './support/sectorFactory.ts';
 
@@ -174,7 +174,7 @@ describe('buying back from the shopkeeper', () => {
   });
 
   it("says a set piece's line on what was sold and bought back, and gives it back with its line", async () => {
-    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000009', ...setPieceItem('cap', 3, 'healer') };
+    const wimple: ItemInstance = { id: '00000000-0000-7000-8000-000000000009', ...setPieceItem('cap', 3, 'healer', 1) };
     const s = shop(AT_MERCUS, { inventory: carrying({ coins: COINS, bag: [wimple] }) });
     s.world.space.handleSell(MERCUS, wimple.id, s.dreamer.entityId);
     s.world.space.handleBuyBack(MERCUS, wimple.id, s.dreamer.entityId);
@@ -257,11 +257,15 @@ describe('the shopkeeper', () => {
   it.each<[string, Partial<Character>, (space: Shop['world']['space'], entityId: string) => void]>([
     ['gives no trial', {}, (space, entityId) => space.handleAcceptQuest(MERCUS, 'fighter-trial', entityId)],
     ['takes no trial in', passed, (space, entityId) => space.handleTurnInQuest(MERCUS, 'fighter-trial', entityId)],
-    ['sets no teaching to study', { lucidity: lucidity('fighter', { strike: 1 }) }, (space, entityId) => space.handleStudy(MERCUS, 'guard', entityId)],
+    [
+      'resets no talents',
+      { progression: progression('fighter', { strike: 1, guard: 1 }, { level: 2 }) },
+      (space, entityId) => space.handleResetTalents(MERCUS, entityId),
+    ],
   ])('%s', (_label, character, request) => {
     const s = shop(AT_MERCUS, { character });
-    const { lucidity: before, quests } = characterOf(s.world.space, s.dreamer.entityId);
+    const { progression: before, quests } = characterOf(s.world.space, s.dreamer.entityId);
     request(s.world.space, s.dreamer.entityId);
-    expect(characterOf(s.world.space, s.dreamer.entityId)).toMatchObject({ lucidity: before, quests });
+    expect(characterOf(s.world.space, s.dreamer.entityId)).toMatchObject({ progression: before, quests });
   });
 });

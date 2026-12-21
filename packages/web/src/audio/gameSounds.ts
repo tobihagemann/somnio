@@ -3,7 +3,7 @@
  * what their hands hold, and what each nightmare's body, blow, and fall sound like, played at the
  * body it sounds at, and the fliers' wings, which the moments and the nightmares standing move.
  */
-import { BOSS_KIND_IDS, BOSS_MOVES, hitClassOf, isBaseItemId, isBossKindId } from '@somnio/core';
+import { BOSS_KIND_IDS, BOSS_MOVES, hitClassOf, isBaseItemId, isBossKindId, isMonsterKindId } from '@somnio/core';
 import type { AbilityId, BossKindId, BossMoves, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SceneSoundSink, SoundSubject } from '@/scene/worldScene';
@@ -90,7 +90,7 @@ export class GameSounds implements SceneSoundSink {
     const plain = this.cuesOf(event).map((cueId) => ({ cueId }));
     if (event.kind === 'fall') {
       const kind = this.subjectOf(event.entityId)?.monsterKind;
-      const sounds = kind === undefined ? undefined : this.registry.falls[kind];
+      const sounds = kind === undefined || !isMonsterKindId(kind) ? undefined : this.registry.falls[kind];
       return (
         sounds?.map(({ cue, at, until, gain }) => ({
           cueId: cue,
@@ -205,9 +205,12 @@ export class GameSounds implements SceneSoundSink {
     return monsterKind !== undefined && isBossKindId(monsterKind) ? [cue(monsterKind)] : [];
   }
 
+  /** A body's cry by its kind. A companion notices nothing, so only a nightmare cries out as it notices. */
   private cry(entityId: string, cry: 'aggro' | 'death'): CueId[] {
     const monsterKind = this.subjectOf(entityId)?.monsterKind;
-    return monsterKind === undefined ? [] : [`creature-${monsterKind}-${cry}`];
+    if (monsterKind === undefined) return [];
+    if (cry === 'death') return [`creature-${monsterKind}-death`];
+    return isMonsterKindId(monsterKind) ? [`creature-${monsterKind}-aggro`] : [];
   }
 
   private equipOf(baseId: string | undefined): EquipKind | undefined {

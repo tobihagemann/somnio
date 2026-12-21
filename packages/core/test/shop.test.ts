@@ -56,12 +56,12 @@ describe('the shop', () => {
   });
 
   it("values a set piece at one and a half times its base and its design's lines", () => {
-    const eye = setPieceItem('amulet', 3, 'mystic');
+    const eye = setPieceItem('amulet', 3, 'mystic', 1);
     const lines =
       18 * AFFIXES.spirit.worth +
       30 * AFFIXES['spirit-recovery'].worth +
       30 * AFFIXES['ward-strength'].worth +
-      30 * AFFIXES['balance-recovery'].worth +
+      18 * AFFIXES.steadiness.worth +
       18 * AFFIXES.health.worth;
     expect(itemValue(eye)).toBe((70 + lines) * 1.5);
     expect(salePrice(eye)).toBe(390);
@@ -74,7 +74,7 @@ describe('the shop', () => {
         .map((affixId) => AFFIXES[affixId].tiers[3][1] * AFFIXES[affixId].worth)
         .sort((a, b) => b - a);
       const bestRare = baseItem(baseId).value + tops.slice(0, 4).reduce((sum, worth) => sum + worth, 0);
-      for (const role of ROLES) expect(itemValue(setPieceItem(baseId, 3, role)), `${role} ${baseId}`).toBeGreaterThan(bestRare);
+      for (const role of ROLES) expect(itemValue(setPieceItem(baseId, 3, role, 1)), `${role} ${baseId}`).toBeGreaterThan(bestRare);
     }
   });
 

@@ -1,5 +1,5 @@
 /**
- * A number that deepens with the rank of the teaching behind it: `atRank1` at the first rank, and
+ * A number that deepens with the rank of the talent behind it: `atRank1` at the first rank, and
  * `perRank` more for each rank after. A plain number holds at every rank.
  */
 export type Scaled = number | { atRank1: number; perRank: number };
@@ -25,8 +25,12 @@ export interface Effect {
   damageTaken?: number;
   /** The share of its holder's harm that lands. */
   damageDealt?: number;
-  /** The limit on how its holder moves. `gaitAllowed` holds a holder of either limit to a jog. */
-  movement?: 'noRun' | 'rooted';
+  /**
+   * The limit on how its holder moves. `gaitAllowed` holds a dreamer holding any limit to a jog, but
+   * Brace on a dreamer of Sure Step. A `rooted` nightmare holds where it stands, and a `slowed` one
+   * chases no faster than it strolls.
+   */
+  movement?: 'noRun' | 'rooted' | 'slowed';
   /** The share of the threat its holder's deeds raise. */
   threatGenerated?: number;
   /** Its holder, a nightmare, turns on the dreamer who applied it, whoever else it holds threat against. */
@@ -41,24 +45,46 @@ export interface Effect {
   absorb?: Scaled;
   /** Nightmares leave its holder alone: off their tables, and out of whom they chase and strike, while it holds. */
   unseen?: true;
+  /** Its holder's swings cost no Balance while it holds. */
+  freeSwings?: true;
+  /** The share of the pause between its holder's swings that runs while it holds. */
+  swingPause?: number;
+  /** The harm a second it does its holder, a nightmare, from its caster: a harm over time. Each caster's runs on its own. */
+  harmPerSecond?: number;
+  /** No Balance comes back to its holder while it holds, by recovery or by a swing that lands. */
+  noBalanceBack?: true;
+  /** What it adds to the chance that a nightmare's strike lands on its holder, a dreamer. */
+  hitChanceTaken?: number;
+  /** What it adds to the chance that a nightmare's strike at its holder, a dreamer, is a critical strike. */
+  critChanceTaken?: number;
 }
 
 /**
  * The effects, by id: the abilities' timed ones, the elites' traits, which hold as long as their
  * holder, and the states a boss's fight lays, which come from the world rather than a dreamer's
  * ability (see `BOSS_MOVES`): `spent`, `hungry`, the `gorged` stacks, and `overgrown` on a boss, and
- * `royal-jelly` on a dreamer. An id travels the wire, so it is kebab-case like a teaching id. An
- * effect applied again to a holder that has it starts its seconds over rather than stacking.
+ * `royal-jelly` on a dreamer. `stumbling` comes from a dreamer's own swing made short of Balance.
+ * An id travels the wire, so it is kebab-case like a record id. An effect applied again to a
+ * holder that has it starts its seconds over rather than stacking, but for a harm over time from
+ * another caster, which runs beside it (`harmPerSecond`).
  */
 export const EFFECTS = {
   braced: { seconds: { atRank1: 4, perRank: 1 }, damageTaken: 0.5, movement: 'noRun' },
   challenged: { seconds: 6, turnsOnSource: true },
+  rallied: { seconds: 4, freeSwings: true },
   renewing: { seconds: 10, healthPerSecond: { atRank1: 2.5, perRank: 0.75 } },
   calmed: { seconds: 8, threatGenerated: 0.5 },
   warded: { seconds: 12, absorb: { atRank1: 12, perRank: 5 } },
   weakened: { seconds: { atRank1: 8, perRank: 2 }, damageDealt: 0.6 },
   bound: { seconds: { atRank1: 3, perRank: 1 }, movement: 'rooted' },
   veiled: { seconds: 5, unseen: true },
+  'shield-walled': { seconds: 6, damageTaken: 0.7 },
+  flurrying: { seconds: 6, swingPause: 0.9 },
+  'borrowed-time': { seconds: 4, noBalanceBack: true },
+  stumbling: { seconds: 1, hitChanceTaken: 0.15, critChanceTaken: 0.25 },
+  overflow: { seconds: 8, absorb: { atRank1: 10, perRank: 10 } },
+  'creeping-dark': { seconds: 12, harmPerSecond: 26 },
+  'cold-grasp': { seconds: 2, movement: 'slowed' },
   stony: { damageTaken: 0.6 },
   shielded: { absorb: 15 },
   spent: { seconds: 5, damageTaken: 1.5 },
@@ -88,6 +114,11 @@ export function effectSeconds(effectId: EffectId, rank: number): number {
 /** The harm the effect takes in its holder's place when an ability of the rank given applies it, or an elite's trait at rank 1; 0 for an effect that is no shield. */
 export function effectAbsorb(effectId: EffectId, rank: number): number {
   return scaledOr(effect(effectId).absorb, rank, 0);
+}
+
+/** The harm a second the effect does its holder; 0 for an effect that harms nothing. */
+export function effectHarmPerSecond(effectId: EffectId): number {
+  return effect(effectId).harmPerSecond ?? 0;
 }
 
 /** The health a second the effect gives its holder when an ability of the rank given applies it; 0 for an effect that heals nothing. */

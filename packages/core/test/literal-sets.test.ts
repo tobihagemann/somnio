@@ -9,7 +9,9 @@ import { BOUNTY_KINDS, BOUNTY_KINDS_FOR_ONE } from '../src/bounties.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { BASE_ITEMS, BRACELET_SLOTS, NEUTRAL_RARITIES, SET_TIERS, TIERS } from '../src/items.ts';
 import { SEASONS } from '../src/lands.ts';
-import { FIRST_TEACHING, TEACHINGS, TEACHING_IDS, TRIAL_QUESTS, isTeachingId, teaching } from '../src/lucidity.ts';
+import { CON_COLORS } from '../src/levels.ts';
+import { TRIAL_QUESTS } from '../src/progression.ts';
+import { FIRST_TALENT, TALENT_IDS, talent } from '../src/talents.ts';
 import {
   BOSS_MOVES,
   ELITE_TRAITS,
@@ -24,6 +26,7 @@ import {
   isSummonedKindId,
   monsterKind,
 } from '../src/monsterKinds.ts';
+import type { MonsterKindId } from '../src/monsterKinds.ts';
 import { MOVE_KINDS, isMoveKind } from '../src/moves.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS } from '../src/npcDialog.ts';
 import { PEOPLES } from '../src/people.ts';
@@ -32,6 +35,8 @@ import { SPAWN_HOURS } from '../src/sector.ts';
 import { SET_BONUSES, SET_TITLE_KEYS } from '../src/sets.ts';
 import {
   BOSS_SOUND_MOMENTS,
+  COMPANION_CRIES,
+  COMPANION_KINDS,
   CREATURE_CRIES,
   EQUIP_KINDS,
   FALL_CUES,
@@ -58,6 +63,10 @@ describe('literal sets', () => {
     expect(SEASONS).toEqual(['spring', 'summer', 'autumn', 'winter']);
   });
 
+  it('pins the colors a level reads in, from far below to far above', () => {
+    expect(CON_COLORS).toEqual(['gray', 'green', 'yellow', 'orange', 'red']);
+  });
+
   it('pins the tiers, the set tiers, the neutral rarities, and the bracelet slots', () => {
     expect(TIERS).toEqual([1, 2, 3, 4, 5]);
     expect(SET_TIERS).toEqual([1, 3]);
@@ -67,19 +76,19 @@ describe('literal sets', () => {
 
   it('pins the base items', () => {
     expect(BASE_ITEMS).toEqual({
-      dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 10 } },
-      cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18 } },
-      sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 11, balanceCost: 24 } },
-      mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 14, balanceCost: 32 } },
-      buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, implicit: { guard: 2 } },
-      shield: { labelKey: 'Round Shield', slot: 'offHand', tier: 1, value: 90, implicit: { guard: 4 } },
+      dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 8, seconds: 0.8 } },
+      cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18, seconds: 1 } },
+      sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 12, balanceCost: 26, seconds: 1.1 } },
+      mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 18, balanceCost: 42, seconds: 1.3 } },
+      buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, shield: true, implicit: { guard: 2 } },
+      shield: { labelKey: 'Round Shield', slot: 'offHand', tier: 1, value: 90, shield: true, implicit: { guard: 4 } },
       moonstone: { labelKey: 'Moonstone', slot: 'offHand', tier: 1, value: 0, trialOnly: true },
       wand: { labelKey: 'Wand', slot: 'offHand', tier: 1, value: 80, focus: true },
-      'bone-dagger': { labelKey: 'Bone Dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 10, balanceCost: 12 } },
-      sabre: { labelKey: 'Saber', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26 } },
-      'war-axe': { labelKey: 'War Axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 24, balanceCost: 36 } },
-      'iron-buckler': { labelKey: 'Iron Buckler', slot: 'offHand', tier: 3, value: 100, implicit: { guard: 5 } },
-      'skull-shield': { labelKey: 'Skull Shield', slot: 'offHand', tier: 3, value: 225, implicit: { guard: 9 } },
+      'bone-dagger': { labelKey: 'Bone Dagger', slot: 'mainHand', tier: 3, value: 150, weapon: { damage: 9, balanceCost: 10, seconds: 0.85 } },
+      sabre: { labelKey: 'Saber', slot: 'mainHand', tier: 3, value: 360, weapon: { damage: 18, balanceCost: 26, seconds: 1 } },
+      'war-axe': { labelKey: 'War Axe', slot: 'mainHand', tier: 3, value: 600, weapon: { damage: 36, balanceCost: 54, seconds: 1.5 } },
+      'iron-buckler': { labelKey: 'Iron Buckler', slot: 'offHand', tier: 3, value: 100, shield: true, implicit: { guard: 5 } },
+      'skull-shield': { labelKey: 'Skull Shield', slot: 'offHand', tier: 3, value: 225, shield: true, implicit: { guard: 9 } },
       'skull-staff': { labelKey: 'Skull Staff', slot: 'offHand', tier: 3, value: 200, focus: true, implicit: { spiritMax: 10 } },
       cap: {
         tierLabelKeys: { 1: 'Courier Straw Hat', 2: "Forester's Feather Band", 3: 'Tarred Reed Brim', 4: "Trapper's Hide Band", 5: 'Oiled Storm Brim' },
@@ -103,7 +112,7 @@ describe('literal sets', () => {
         slot: 'shoulders',
         tier: 1,
         value: 40,
-        implicit: { balanceRecovery: 10 },
+        implicit: { balanceMax: 6 },
       },
       tunic: {
         tierLabelKeys: { 1: 'Courier Tunic', 2: 'Trail Cape', 3: "Ferryman's Raincoat", 4: "Trapper's Baldric", 5: 'Shore Coat' },
@@ -212,12 +221,12 @@ describe('literal sets', () => {
         tiers: { 1: [1, 3], 2: [2, 5], 3: [4, 7] },
       },
       'swing-speed': { stat: 'swingSpeed', worth: 5, nameKey: '%@ of Haste', slots: ['mainHand', 'hands'], tiers: { 1: [3, 8], 2: [6, 11], 3: [9, 14] } },
-      'balance-recovery': {
-        stat: 'balanceRecovery',
-        worth: 3,
+      steadiness: {
+        stat: 'balanceMax',
+        worth: 5,
         nameKey: '%@ of Steadiness',
         slots: ['mainHand', 'head', 'shoulders', 'chest', 'legs', 'feet', 'neck', 'bracelet'],
-        tiers: { 1: [5, 15], 2: [10, 22], 3: [16, 30] },
+        tiers: { 1: [3, 9], 2: [6, 13], 3: [10, 18] },
       },
       'spirit-recovery': {
         stat: 'spiritRecovery',
@@ -240,13 +249,20 @@ describe('literal sets', () => {
         slots: ['offHand', 'neck', 'bracelet'],
         tiers: { 1: [5, 15], 2: [10, 22], 3: [16, 30] },
       },
+      crit: {
+        stat: 'critChance',
+        worth: 22,
+        nameKey: '%@ of Precision',
+        slots: ['mainHand', 'hands', 'neck', 'bracelet'],
+        tiers: { 1: [1, 2], 2: [2, 3], 3: [3, 4] },
+      },
     });
   });
 
   /** An `inventory` frame carries every affix of each item, and its decoder refuses more than the cap. */
   it('fits every affix a rare item rolls in one inventory frame', () => {
     const random = seededSequence(hashString('affix cap'));
-    const most = Math.max(...Array.from({ length: 100 }, () => rollItem('amulet', 1, 'rare', random).affixes.length));
+    const most = Math.max(...Array.from({ length: 100 }, () => rollItem('amulet', 1, 'rare', 1, random).affixes.length));
     expect(most).toBeLessThanOrEqual(SOMNIO_PROTOCOL_CONSTANTS.maxItemAffixes);
   });
 
@@ -289,6 +305,7 @@ describe('literal sets', () => {
       ghost: {
         name: 'Ghost',
         tier: 1,
+        level: 2,
         characterModelId: 'ghost',
         radius: 0.3,
         chaseMetersPerSecond: 2.4,
@@ -306,6 +323,7 @@ describe('literal sets', () => {
       'petal-wisp': {
         name: 'Petal Wisp',
         tier: 1,
+        level: 1,
         characterModelId: 'petal-wisp',
         radius: 0.25,
         chaseMetersPerSecond: 2.2,
@@ -313,50 +331,53 @@ describe('literal sets', () => {
         aggroRadius: 3.5,
         leashMeters: 12,
         respawnSeconds: 45,
-        health: 40,
+        health: 55,
         strikeSeconds: 1.6,
         hitChance: 0.55,
-        damage: 6,
+        damage: 3,
         balanceDamage: 3,
         bounty: 8,
       },
       'meadow-hare': {
         name: 'Meadow Hare',
         tier: 1,
+        level: 1,
         characterModelId: 'meadow-hare',
         radius: 0.25,
-        chaseMetersPerSecond: 2.6,
+        chaseMetersPerSecond: 3.6,
         strollMetersPerSecond: 1.3,
         aggroRadius: 3.8,
         leashMeters: 12,
         respawnSeconds: 50,
-        health: 50,
+        health: 70,
         strikeSeconds: 1.3,
         hitChance: 0.6,
-        damage: 7,
+        damage: 3,
         balanceDamage: 4,
         bounty: 10,
       },
       'field-bee': {
         name: 'Field Bee',
         tier: 1,
+        level: 2,
         characterModelId: 'field-bee',
         radius: 0.25,
-        chaseMetersPerSecond: 2.8,
+        chaseMetersPerSecond: 3.6,
         strollMetersPerSecond: 1.4,
         aggroRadius: 4.5,
         leashMeters: 12,
         respawnSeconds: 45,
-        health: 60,
+        health: 85,
         strikeSeconds: 1.3,
         hitChance: 0.6,
-        damage: 8,
+        damage: 4,
         balanceDamage: 4,
         bounty: 12,
       },
       'bloom-mantis': {
         name: 'Bloom Mantis',
         tier: 1,
+        level: 2,
         characterModelId: 'bloom-mantis',
         radius: 0.3,
         chaseMetersPerSecond: 2,
@@ -364,16 +385,17 @@ describe('literal sets', () => {
         aggroRadius: 3.2,
         leashMeters: 13,
         respawnSeconds: 60,
-        health: 80,
+        health: 110,
         strikeSeconds: 1.8,
         hitChance: 0.65,
-        damage: 10,
+        damage: 5,
         balanceDamage: 10,
         bounty: 16,
       },
       'nettle-sprite': {
         name: 'Nettle Sprite',
         tier: 1,
+        level: 2,
         characterModelId: 'nettle-sprite',
         radius: 0.25,
         chaseMetersPerSecond: 2.7,
@@ -381,16 +403,17 @@ describe('literal sets', () => {
         aggroRadius: 4,
         leashMeters: 12,
         respawnSeconds: 50,
-        health: 65,
+        health: 90,
         strikeSeconds: 1.2,
         hitChance: 0.6,
-        damage: 8,
+        damage: 4,
         balanceDamage: 3,
         bounty: 13,
       },
       'blossom-stag': {
         name: 'Blossom Stag',
         tier: 1,
+        level: 2,
         characterModelId: 'blossom-stag',
         radius: 0.4,
         chaseMetersPerSecond: 2.4,
@@ -398,50 +421,53 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 15,
         respawnSeconds: 120,
-        health: 85,
+        health: 120,
         strikeSeconds: 1.9,
         hitChance: 0.65,
-        damage: 10,
+        damage: 5,
         balanceDamage: 14,
         bounty: 17,
       },
       werewolf: {
         name: 'Werewolf',
         tier: 1,
+        level: 2,
         characterModelId: 'werewolf',
         radius: 0.35,
-        chaseMetersPerSecond: 2.8,
+        chaseMetersPerSecond: 3.6,
         strollMetersPerSecond: 1,
         aggroRadius: 5,
         leashMeters: 14,
         respawnSeconds: 90,
-        health: 85,
+        health: 120,
         strikeSeconds: 1.3,
         hitChance: 0.65,
-        damage: 10,
+        damage: 5,
         balanceDamage: 6,
         bounty: 17,
       },
       'hive-guard': {
         name: 'Hive Guard',
         tier: 1,
+        level: 3,
         characterModelId: 'hive-guard',
         radius: 0.3,
-        chaseMetersPerSecond: 2.7,
+        chaseMetersPerSecond: 3.5,
         strollMetersPerSecond: 1.35,
         aggroRadius: 4.5,
         leashMeters: 13,
         respawnSeconds: 50,
-        health: 70,
+        health: 100,
         strikeSeconds: 1.4,
         hitChance: 0.62,
-        damage: 9,
+        damage: 4,
         balanceDamage: 5,
         bounty: 14,
       },
       'wax-golem': {
         name: 'Wax Golem',
         tier: 1,
+        level: 3,
         characterModelId: 'wax-golem',
         radius: 0.4,
         chaseMetersPerSecond: 1.8,
@@ -449,33 +475,35 @@ describe('literal sets', () => {
         aggroRadius: 3.5,
         leashMeters: 15,
         respawnSeconds: 120,
-        health: 85,
+        health: 120,
         strikeSeconds: 2.2,
         hitChance: 0.65,
-        damage: 10,
+        damage: 5,
         balanceDamage: 12,
         bounty: 17,
       },
       'comb-drone': {
         name: 'Comb Drone',
         tier: 1,
+        level: 4,
         characterModelId: 'comb-drone',
         radius: 0.3,
-        chaseMetersPerSecond: 2.3,
+        chaseMetersPerSecond: 3.3,
         strollMetersPerSecond: 1.15,
         aggroRadius: 4,
         leashMeters: 13,
         respawnSeconds: 60,
-        health: 75,
+        health: 125,
         strikeSeconds: 1.6,
         hitChance: 0.62,
-        damage: 9,
+        damage: 5,
         balanceDamage: 6,
         bounty: 15,
       },
       'nurse-bee': {
         name: 'Nurse Bee',
         tier: 1,
+        level: 4,
         characterModelId: 'nurse-bee',
         radius: 0.25,
         chaseMetersPerSecond: 0.65,
@@ -493,6 +521,7 @@ describe('literal sets', () => {
       'hive-queen': {
         name: 'Hive Queen',
         tier: 1,
+        level: 4,
         characterModelId: 'hive-queen',
         radius: 0.6,
         chaseMetersPerSecond: 1.8,
@@ -500,7 +529,7 @@ describe('literal sets', () => {
         aggroRadius: 6,
         leashMeters: 0,
         respawnSeconds: 600,
-        health: 1500,
+        health: 3800,
         strikeSeconds: 2,
         hitChance: 0.6,
         damage: 6,
@@ -510,23 +539,25 @@ describe('literal sets', () => {
       'orchard-crow': {
         name: 'Orchard Crow',
         tier: 1,
+        level: 4,
         characterModelId: 'orchard-crow',
         radius: 0.25,
-        chaseMetersPerSecond: 2.9,
+        chaseMetersPerSecond: 3.8,
         strollMetersPerSecond: 1.45,
         aggroRadius: 5,
         leashMeters: 12,
         respawnSeconds: 50,
-        health: 95,
-        strikeSeconds: 1.2,
+        health: 135,
+        strikeSeconds: 1.3,
         hitChance: 0.6,
-        damage: 11,
+        damage: 6,
         balanceDamage: 4,
         bounty: 19,
       },
       'melt-newt': {
         name: 'Melt Newt',
         tier: 1,
+        level: 4,
         characterModelId: 'melt-newt',
         radius: 0.3,
         chaseMetersPerSecond: 2.5,
@@ -534,16 +565,17 @@ describe('literal sets', () => {
         aggroRadius: 4.2,
         leashMeters: 13,
         respawnSeconds: 55,
-        health: 100,
+        health: 140,
         strikeSeconds: 1.4,
         hitChance: 0.62,
-        damage: 11,
+        damage: 6,
         balanceDamage: 5,
         bounty: 20,
       },
       'mud-toad': {
         name: 'Mud Toad',
         tier: 1,
+        level: 4,
         characterModelId: 'mud-toad',
         radius: 0.35,
         chaseMetersPerSecond: 1.9,
@@ -551,16 +583,17 @@ describe('literal sets', () => {
         aggroRadius: 3.8,
         leashMeters: 14,
         respawnSeconds: 100,
-        health: 120,
+        health: 170,
         strikeSeconds: 2.1,
         hitChance: 0.65,
-        damage: 12,
-        balanceDamage: 14,
+        damage: 6,
+        balanceDamage: 10,
         bounty: 24,
       },
       'bud-shaman': {
         name: 'Bud Shaman',
         tier: 1,
+        level: 5,
         characterModelId: 'bud-shaman',
         radius: 0.3,
         chaseMetersPerSecond: 2.4,
@@ -568,33 +601,35 @@ describe('literal sets', () => {
         aggroRadius: 5,
         leashMeters: 13,
         respawnSeconds: 60,
-        health: 130,
+        health: 180,
         strikeSeconds: 1.3,
         hitChance: 0.6,
-        damage: 13,
+        damage: 9,
         balanceDamage: 5,
         bounty: 26,
       },
       'lantern-moth': {
         name: 'Lantern Moth',
         tier: 1,
+        level: 5,
         characterModelId: 'lantern-moth',
         radius: 0.3,
-        chaseMetersPerSecond: 2.8,
+        chaseMetersPerSecond: 3.4,
         strollMetersPerSecond: 1.4,
         aggroRadius: 5.5,
         leashMeters: 13,
         respawnSeconds: 60,
-        health: 135,
+        health: 190,
         strikeSeconds: 1.2,
         hitChance: 0.6,
-        damage: 13,
+        damage: 9,
         balanceDamage: 4,
         bounty: 27,
       },
       'troll-raider': {
         name: 'Troll Raider',
         tier: 1,
+        level: 5,
         characterModelId: 'troll-raider',
         radius: 0.4,
         chaseMetersPerSecond: 2.5,
@@ -602,16 +637,17 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 15,
         respawnSeconds: 100,
-        health: 140,
+        health: 195,
         strikeSeconds: 1.5,
         hitChance: 0.63,
-        damage: 14,
+        damage: 9,
         balanceDamage: 6,
         bounty: 28,
       },
       'thorn-warden': {
         name: 'Thorn Warden',
         tier: 1,
+        level: 5,
         characterModelId: 'thorn-warden',
         radius: 0.35,
         chaseMetersPerSecond: 2.3,
@@ -619,16 +655,17 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 14,
         respawnSeconds: 90,
-        health: 150,
+        health: 210,
         strikeSeconds: 1.7,
         hitChance: 0.65,
-        damage: 14,
+        damage: 10,
         balanceDamage: 8,
         bounty: 30,
       },
       'moss-troll': {
         name: 'Moss Troll',
         tier: 1,
+        level: 5,
         characterModelId: 'moss-troll',
         radius: 0.45,
         chaseMetersPerSecond: 2,
@@ -636,16 +673,17 @@ describe('literal sets', () => {
         aggroRadius: 4.2,
         leashMeters: 15,
         respawnSeconds: 120,
-        health: 165,
+        health: 230,
         strikeSeconds: 2.3,
         hitChance: 0.68,
-        damage: 15,
+        damage: 10,
         balanceDamage: 16,
         bounty: 33,
       },
       'plume-warden': {
         name: 'Plume Warden',
         tier: 1,
+        level: 6,
         characterModelId: 'plume-warden',
         radius: 0.35,
         chaseMetersPerSecond: 2.8,
@@ -653,16 +691,17 @@ describe('literal sets', () => {
         aggroRadius: 5,
         leashMeters: 14,
         respawnSeconds: 90,
-        health: 180,
+        health: 250,
         strikeSeconds: 1.3,
         hitChance: 0.65,
-        damage: 16,
+        damage: 11,
         balanceDamage: 6,
         bounty: 36,
       },
       'bloom-thrall': {
         name: 'Bloom Thrall',
         tier: 1,
+        level: 6,
         characterModelId: 'bloom-thrall',
         radius: 0.4,
         chaseMetersPerSecond: 2.2,
@@ -670,16 +709,17 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 15,
         respawnSeconds: 110,
-        health: 200,
+        health: 280,
         strikeSeconds: 1.8,
         hitChance: 0.68,
-        damage: 17,
+        damage: 11,
         balanceDamage: 10,
         bounty: 40,
       },
       'strangler-vine': {
         name: 'Strangler Vine',
         tier: 1,
+        level: 6,
         characterModelId: 'strangler-vine',
         radius: 0.45,
         chaseMetersPerSecond: 1.6,
@@ -687,16 +727,17 @@ describe('literal sets', () => {
         aggroRadius: 3.5,
         leashMeters: 15,
         respawnSeconds: 120,
-        health: 220,
+        health: 310,
         strikeSeconds: 2.4,
         hitChance: 0.7,
-        damage: 18,
+        damage: 12,
         balanceDamage: 18,
         bounty: 44,
       },
       thornling: {
         name: 'Thornling',
         tier: 1,
+        level: 6,
         characterModelId: 'thornling',
         radius: 0.3,
         chaseMetersPerSecond: 2,
@@ -715,6 +756,7 @@ describe('literal sets', () => {
         name: 'Ver',
         properName: true,
         tier: 1,
+        level: 6,
         characterModelId: 'ver',
         radius: 0.5,
         chaseMetersPerSecond: 1.8,
@@ -732,9 +774,10 @@ describe('literal sets', () => {
       wolf: {
         name: 'Wolf',
         tier: 2,
+        level: 8,
         characterModelId: 'wolf',
         radius: 0.3,
-        chaseMetersPerSecond: 2.8,
+        chaseMetersPerSecond: 3.8,
         strollMetersPerSecond: 1.4,
         aggroRadius: 4.2,
         leashMeters: 14,
@@ -749,6 +792,7 @@ describe('literal sets', () => {
       boar: {
         name: 'Boar',
         tier: 2,
+        level: 10,
         characterModelId: 'boar',
         radius: 0.35,
         chaseMetersPerSecond: 2.3,
@@ -756,16 +800,17 @@ describe('literal sets', () => {
         aggroRadius: 3.6,
         leashMeters: 13,
         respawnSeconds: 70,
-        health: 130,
+        health: 380,
         strikeSeconds: 1.7,
-        hitChance: 0.62,
-        damage: 15,
+        hitChance: 0.7,
+        damage: 20,
         balanceDamage: 12,
         bounty: 24,
       },
       bogey: {
         name: 'Bogey',
         tier: 2,
+        level: 12,
         characterModelId: 'bogey',
         radius: 0.4,
         chaseMetersPerSecond: 1.9,
@@ -773,16 +818,17 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 12,
         respawnSeconds: 240,
-        health: 260,
+        health: 500,
         strikeSeconds: 2.2,
-        hitChance: 0.65,
-        damage: 20,
+        hitChance: 0.72,
+        damage: 26,
         balanceDamage: 9,
         bounty: 45,
       },
       'skeleton-minion': {
         name: 'Skeleton',
         tier: 3,
+        level: 14,
         characterModelId: 'skeleton-minion',
         radius: 0.3,
         chaseMetersPerSecond: 2.6,
@@ -790,16 +836,17 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 15,
         respawnSeconds: 45,
-        health: 70,
+        health: 300,
         strikeSeconds: 1.2,
-        hitChance: 0.6,
-        damage: 12,
+        hitChance: 0.65,
+        damage: 14,
         balanceDamage: 5,
         bounty: 14,
       },
       'skeleton-warrior': {
         name: 'Skeleton Warrior',
         tier: 3,
+        level: 18,
         characterModelId: 'skeleton-warrior',
         radius: 0.3,
         chaseMetersPerSecond: 2.2,
@@ -807,16 +854,17 @@ describe('literal sets', () => {
         aggroRadius: 4.5,
         leashMeters: 15,
         respawnSeconds: 75,
-        health: 160,
+        health: 720,
         strikeSeconds: 1.8,
-        hitChance: 0.65,
-        damage: 20,
+        hitChance: 0.8,
+        damage: 27,
         balanceDamage: 10,
         bounty: 30,
       },
       necromancer: {
         name: 'Necromancer',
         tier: 3,
+        level: 18,
         characterModelId: 'necromancer',
         radius: 0.3,
         chaseMetersPerSecond: 2,
@@ -824,10 +872,10 @@ describe('literal sets', () => {
         aggroRadius: 6,
         leashMeters: 0,
         respawnSeconds: 600,
-        health: 900,
+        health: 10900,
         strikeSeconds: 2,
         hitChance: 0.7,
-        damage: 24,
+        damage: 20,
         balanceDamage: 12,
         bounty: 200,
       },
@@ -835,10 +883,12 @@ describe('literal sets', () => {
     expect(monsterKind('ghost')).toBe(MONSTER_KINDS.ghost);
   });
 
-  it('holds every kind to the speed rules', () => {
+  it('holds every kind to the speed rules: the quick kinds outrun a running dreamer, and every other kind stays slower', () => {
+    const quick: readonly MonsterKindId[] = ['meadow-hare', 'field-bee', 'werewolf', 'hive-guard', 'comb-drone', 'orchard-crow', 'lantern-moth', 'wolf'];
     for (const id of MONSTER_KIND_IDS) {
       const { chaseMetersPerSecond, strollMetersPerSecond } = monsterKind(id);
-      expect(chaseMetersPerSecond, id).toBeLessThan(gaitMetersPerSecond('run'));
+      if (quick.includes(id)) expect(chaseMetersPerSecond, id).toBeGreaterThan(gaitMetersPerSecond('run'));
+      else expect(chaseMetersPerSecond, id).toBeLessThan(gaitMetersPerSecond('run'));
       expect(strollMetersPerSecond, id).toBeGreaterThan(0);
       expect(strollMetersPerSecond, id).toBeLessThan(chaseMetersPerSecond);
     }
@@ -1045,86 +1095,224 @@ describe('literal sets', () => {
     expect(isEliteTraitId('toString')).toBe(false);
   });
 
-  /** A teaching id is stored with every rank a character holds, beside the character's one role. */
-  it('pins the teachings with their roles', () => {
-    expect(Object.fromEntries(TEACHING_IDS.map((id) => [id, TEACHINGS[id].role]))).toEqual({
+  /** A talent id is stored with every rank a character holds, and its tree says whose it is. */
+  it('pins the talents with their trees', () => {
+    expect(Object.fromEntries(TALENT_IDS.map((id) => [id, talent(id).tree]))).toEqual({
       strike: 'fighter',
       guard: 'fighter',
-      'follow-through': 'fighter',
       'balance-recovery': 'fighter',
       toughening: 'fighter',
+      lunge: 'fighter',
+      brace: 'fighter',
+      rally: 'fighter',
       cleave: 'fighter',
       challenge: 'fighter',
-      brace: 'fighter',
-      lunge: 'fighter',
-      rally: 'fighter',
+      'follow-through': 'fighter',
+      'keen-eye': 'fighter',
+      momentum: 'fighter',
+      'true-aim': 'fighter',
       touch: 'healer',
       depth: 'healer',
-      'drawing-back': 'healer',
-      'spirit-deepening': 'healer',
-      'deep-mend': 'healer',
       renewal: 'healer',
+      'healer-spirit-deepening': 'healer',
+      'drawing-back': 'healer',
       radiance: 'healer',
+      'drawn-breath': 'healer',
+      'giving-hands': 'healer',
+      'deep-mend': 'healer',
       calm: 'healer',
+      'welling-light': 'healer',
       ward: 'mystic',
-      weaken: 'mystic',
-      bind: 'mystic',
       'dream-bolt': 'mystic',
-      veil: 'mystic',
+      'gathered-dreams': 'mystic',
+      listening: 'mystic',
+      weaken: 'mystic',
       'sense-the-fallen': 'mystic',
       'mystic-spirit-deepening': 'mystic',
+      bind: 'mystic',
+      veil: 'mystic',
+      'no-escape': 'mystic',
+      'broad-wall': 'fighter-tank',
+      'carrying-voice': 'fighter-tank',
+      'sure-step': 'fighter-tank',
+      'dig-in': 'fighter-tank',
+      riposte: 'fighter-tank',
+      'stand-between': 'fighter-tank',
+      'last-stand': 'fighter-tank',
+      'rousing-wall': 'fighter-tank',
+      'alternating-hands': 'fighter-blades',
+      'running-start': 'fighter-blades',
+      'whirling-cleave': 'fighter-blades',
+      'single-minded': 'fighter-blades',
+      unbroken: 'fighter-blades',
+      sidestep: 'fighter-blades',
+      'heat-of-battle': 'fighter-blades',
+      'borrowed-time': 'fighter-blades',
+      'finishing-blows': 'fighter-blades',
+      'far-light': 'healer-mender',
+      afterglow: 'healer-mender',
+      unhurried: 'healer-mender',
+      'swift-light': 'healer-mender',
+      overflow: 'healer-mender',
+      'swift-return': 'healer-mender',
+      'full-moon': 'healer-mender',
+      'pool-of-light': 'healer-mender',
+      'wide-moonlight': 'healer-warden',
+      'rising-moon': 'healer-warden',
+      'shining-arc': 'healer-warden',
+      'silver-skin': 'healer-warden',
+      'strength-in-need': 'healer-warden',
+      'renewing-blows': 'healer-warden',
+      moonflare: 'healer-warden',
+      'last-light': 'healer-warden',
+      'heavy-moon': 'healer-warden',
+      'unseen-hand': 'mystic-shadow',
+      'wandering-dark': 'mystic-shadow',
+      'split-bolt': 'mystic-shadow',
+      'cold-grasp': 'mystic-shadow',
+      'gift-of-the-dark': 'mystic-shadow',
+      'shared-secret': 'mystic-shadow',
+      'long-night': 'mystic-shadow',
+      'sudden-night': 'mystic-shadow',
+      'shared-ward': 'mystic-summoner',
+      'parting-grip': 'mystic-summoner',
+      'giving-shade': 'mystic-summoner',
+      'defiant-shade': 'mystic-summoner',
+      'leaping-shade': 'mystic-summoner',
+      'last-farewell': 'mystic-summoner',
+      'in-your-place': 'mystic-summoner',
+      'one-mind': 'mystic-summoner',
     });
-    expect(FIRST_TEACHING).toEqual({ fighter: 'strike', healer: 'touch', mystic: 'ward' });
+    expect(FIRST_TALENT).toEqual({ fighter: 'strike', healer: 'touch', mystic: 'ward' });
   });
 
-  it('pins the ability each teaching teaches', () => {
-    expect(Object.fromEntries(TEACHING_IDS.flatMap((id) => (teaching(id).ability === undefined ? [] : [[id, teaching(id).ability]])))).toEqual({
+  it('pins the ability each talent teaches', () => {
+    expect(Object.fromEntries(TALENT_IDS.flatMap((id) => (talent(id).ability === undefined ? [] : [[id, talent(id).ability]])))).toEqual({
+      lunge: 'lunge',
+      brace: 'brace',
+      rally: 'rally',
       cleave: 'cleave',
       challenge: 'challenge',
-      brace: 'brace',
-      lunge: 'lunge',
-      rally: 'rally',
-      'deep-mend': 'deep-mend',
       renewal: 'renewal',
       radiance: 'radiance',
+      'deep-mend': 'deep-mend',
       calm: 'calm',
       ward: 'ward',
+      'dream-bolt': 'dream-bolt',
       weaken: 'weaken',
       bind: 'bind',
-      'dream-bolt': 'dream-bolt',
       veil: 'veil',
     });
   });
 
   /** Each step's text is a catalog key the client renders, so a text swapped with another step's would promise the wrong bonus. */
-  it("pins each role's set steps and each of its sets' titles", () => {
+  it("pins each set's steps for its role and each of its paths, and each set's title", () => {
     expect(SET_BONUSES).toEqual({
-      fighter: [
-        { pieces: 2, textKey: 'Cleave strikes each nightmare a fifth harder.', sets: { cleaveShare: 1.2 } },
-        { pieces: 4, textKey: 'Brace lasts 2 s longer.', sets: { bracedSeconds: 2 } },
-        { pieces: 6, textKey: "Lunge's cooldown is a third shorter, and each Lunge gives back 10 Balance.", sets: { lungeCooldown: 2 / 3, lungeBalance: 10 } },
-      ],
-      healer: [
-        { pieces: 2, textKey: 'Renewal lasts 4 s longer.', sets: { renewingSeconds: 4 } },
-        { pieces: 4, textKey: "Deep Mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
-        { pieces: 6, textKey: 'Radiance heals a third more.', sets: { radianceHeal: 4 / 3 } },
-      ],
-      mystic: [
-        { pieces: 2, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
-        { pieces: 4, textKey: 'Dream-Bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
-        { pieces: 6, textKey: 'Bind also Weakens its nightmare.', sets: { bindWeakens: true } },
-      ],
+      1: {
+        fighter: [
+          { pieces: 2, textKey: 'Your first swing at each nightmare always lands.', sets: { firstSwingLands: true } },
+          { pieces: 4, textKey: 'Driving off a nightmare gives back 15 Spirit.', sets: { driveOffSpirit: 15 } },
+          { pieces: 6, textKey: 'Every fifth swing that lands hits twice as hard.', sets: { doubledEvery: 5 } },
+        ],
+        'fighter-tank': [
+          { pieces: 2, textKey: 'Shield Wall is ready 10 s sooner.', sets: { readySooner: { 'shield-wall': 10 } } },
+          { pieces: 4, textKey: 'As Shield Wall ends, everyone it covered gets 10 Spirit back.', sets: { wallEndSpirit: 10 } },
+          { pieces: 6, textKey: 'While Shield Wall holds, every nightmare you hit turns on you.', sets: { wallTurnsStruck: true } },
+        ],
+        'fighter-blades': [
+          { pieces: 2, textKey: 'Flurry is ready 6 s sooner.', sets: { readySooner: { flurry: 6 } } },
+          { pieces: 4, textKey: 'The first swing of each hand in a Flurry always lands.', sets: { flurryFirstSwingsLand: true } },
+          { pieces: 6, textKey: 'Flurry lasts 2 s longer.', sets: { longerSeconds: { flurrying: 2 } } },
+        ],
+        healer: [
+          { pieces: 2, textKey: 'Every third touch of Mend costs no Spirit.', sets: { freeTouchEvery: 3 } },
+          { pieces: 4, textKey: 'The first touch on a dreamer below half Health mends twice as much.', sets: { lowFirstTouch: 2 } },
+          { pieces: 6, textKey: 'Each touch of Mend goes on mending 2 Health a second for 3 s.', sets: { lingerHealth: 2, lingerSeconds: 3 } },
+        ],
+        'healer-mender': [
+          { pieces: 2, textKey: 'Renewal lasts 4 s longer.', sets: { longerSeconds: { renewing: 4 } } },
+          { pieces: 4, textKey: "Deep Mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
+          { pieces: 6, textKey: 'Shared Light gives back 3 Spirit for each dreamer it finds below half Health.', sets: { sharedLightSpirit: 3 } },
+        ],
+        'healer-warden': [
+          { pieces: 2, textKey: 'Moonstrike always lands.', sets: { moonstrikeLands: true } },
+          { pieces: 4, textKey: 'Moonstrike also starts a Renewal for 3 s on the dreamer it mends.', sets: { moonstrikeRenewSeconds: 3 } },
+          { pieces: 6, textKey: 'Moonlit Edge mends by half of a swing, not 40%.', sets: { moonlitEdgeMend: 1.25 } },
+        ],
+        mystic: [
+          { pieces: 2, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
+          { pieces: 4, textKey: 'When your Ward breaks, 8 Spirit come back to you.', sets: { wardBreakSpirit: 8 } },
+          { pieces: 6, textKey: 'Your first Dream-Bolt at each nightmare costs no Spirit.', sets: { firstBoltFree: true } },
+        ],
+        'mystic-shadow': [
+          { pieces: 2, textKey: 'Creeping Dark lasts 3 s longer.', sets: { longerSeconds: { 'creeping-dark': 3 } } },
+          { pieces: 4, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
+          { pieces: 6, textKey: 'A second Creeping Dark costs no Spirit while the first still holds.', sets: { secondDarkFree: true } },
+        ],
+        'mystic-summoner': [
+          { pieces: 2, textKey: 'After your Shade falls, you can call it 10 s sooner.', sets: { shadeCallSooner: 10 } },
+          { pieces: 4, textKey: 'Your Shade meets each fight behind a Ward that holds 10 harm.', sets: { shadeWard: 10 } },
+          { pieces: 6, textKey: "Your Shade's first strike at each nightmare hits twice as hard.", sets: { shadeFirstStrike: 2 } },
+        ],
+      },
+      3: {
+        fighter: [
+          { pieces: 2, textKey: 'Cleave strikes each nightmare a fifth harder.', sets: { cleaveShare: 1.2 } },
+          { pieces: 4, textKey: 'Brace lasts 2 s longer.', sets: { longerSeconds: { braced: 2 } } },
+          { pieces: 6, textKey: "Lunge's cooldown is a third shorter, and it costs half the Spirit.", sets: { lungeCooldown: 2 / 3, lungeCost: 0.5 } },
+        ],
+        'fighter-tank': [
+          { pieces: 2, textKey: 'Brace lasts 2 s longer.', sets: { longerSeconds: { braced: 2 } } },
+          { pieces: 4, textKey: 'Each blow Shield Wall softens readies it 1 s sooner.', sets: { wallSoftenSeconds: 1 } },
+          { pieces: 6, textKey: 'Challenge also raises Shield Wall for 2 s.', sets: { challengeWallSeconds: 2 } },
+        ],
+        'fighter-blades': [
+          { pieces: 2, textKey: 'Cleave strikes each nightmare a fifth harder.', sets: { cleaveShare: 1.2 } },
+          { pieces: 4, textKey: "Lunge's cooldown is a third shorter, and it costs half the Spirit.", sets: { lungeCooldown: 2 / 3, lungeCost: 0.5 } },
+          { pieces: 6, textKey: 'Each Lunge readies Flurry 3 s sooner.', sets: { lungeReadiesFlurry: 3 } },
+        ],
+        healer: [
+          { pieces: 2, textKey: 'Renewal lasts 4 s longer.', sets: { longerSeconds: { renewing: 4 } } },
+          { pieces: 4, textKey: "Deep Mend's channel is a third shorter.", sets: { deepMendChannel: 2 / 3 } },
+          { pieces: 6, textKey: 'Radiance heals a third more.', sets: { radianceHeal: 4 / 3 } },
+        ],
+        'healer-mender': [
+          { pieces: 2, textKey: 'Radiance heals a third more.', sets: { radianceHeal: 4 / 3 } },
+          { pieces: 4, textKey: 'Shared Light is ready 3 s sooner.', sets: { readySooner: { 'shared-light': 3 } } },
+          { pieces: 6, textKey: 'Shared Light also starts a Renewal on your target.', sets: { sharedLightRenews: true } },
+        ],
+        'healer-warden': [
+          { pieces: 2, textKey: 'A swing that lands gives back all the Balance it cost.', sets: { swingRefund: true } },
+          { pieces: 4, textKey: 'While a Renewal is on you, your swings land 3 harder.', sets: { renewedSwingDamage: 3 } },
+          { pieces: 6, textKey: 'Moonstrike mends every dreamer within 5 m of you for half as much.', sets: { moonstrikeAround: 0.5 } },
+        ],
+        mystic: [
+          { pieces: 2, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
+          { pieces: 4, textKey: 'Dream-Bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
+          { pieces: 6, textKey: 'Bind also Weakens its nightmare.', sets: { bindWeakens: true } },
+        ],
+        'mystic-shadow': [
+          { pieces: 2, textKey: 'Dream-Bolt harms a fifth more.', sets: { boltHarm: 1.2 } },
+          { pieces: 4, textKey: 'Bind also Weakens its nightmare.', sets: { bindWeakens: true } },
+          { pieces: 6, textKey: 'A nightmare driven off under your Creeping Dark gives you back the Spirit it cost.', sets: { darkKillRefund: true } },
+        ],
+        'mystic-summoner': [
+          { pieces: 2, textKey: 'Ward holds a quarter more.', sets: { wardAbsorb: 1.25 } },
+          { pieces: 4, textKey: 'Your Shade strikes a fifth harder.', sets: { shadeHarm: 1.2 } },
+          { pieces: 6, textKey: 'Your Shade takes no harm from the ground a boss marks.', sets: { shadeIgnoresMarks: true } },
+        ],
+      },
     });
     expect(SET_TITLE_KEYS).toEqual({
-      fighter: { 1: 'The Dawn Watch (%1$@/6)', 3: 'The Crypt Warden (%1$@/6)' },
-      healer: { 1: 'The First Garden (%1$@/6)', 3: 'The Votive Flame (%1$@/6)' },
-      mystic: { 1: 'The Green Oracle (%1$@/6)', 3: 'The Marsh Witch (%1$@/6)' },
+      fighter: { 1: 'The Dawn Watch', 3: 'The Crypt Warden' },
+      healer: { 1: 'The First Garden', 3: 'The Votive Flame' },
+      mystic: { 1: 'The Green Oracle', 3: 'The Marsh Witch' },
     });
   });
 
-  /** A `lucidity` frame carries a rank for each teaching held, and its decoder refuses more than the cap. */
-  it('fits a rank of every teaching in one lucidity frame', () => {
-    expect(TEACHING_IDS.length).toBeLessThanOrEqual(SOMNIO_PROTOCOL_CONSTANTS.maxLucidityRanks);
+  /** A `progression` frame carries each talent held at its rank, and its decoder refuses more than the cap. */
+  it('fits every talent in one progression frame', () => {
+    expect(TALENT_IDS.length).toBeLessThanOrEqual(SOMNIO_PROTOCOL_CONSTANTS.maxTalents);
   });
 
   /** An `effects` frame lists each effect its holder holds, and a `cooldowns` frame each cooldown running; their decoders refuse more than the caps. */
@@ -1134,7 +1322,7 @@ describe('literal sets', () => {
   });
 
   /** A quest's id is persisted with the progress of each of its objectives, which means something only against the kind of objective it counts. */
-  it('pins every quest by id with the kinds of its objectives, and the trial and gate each names', () => {
+  it('pins every quest by id with the kinds of its objectives, and the trial each role names', () => {
     expect(Object.fromEntries(Object.entries(QUESTS).map(([id, quest]) => [id, quest.objectives.map((objective) => objective.kind)]))).toEqual({
       'fighter-trial': ['driveOff'],
       'healer-trial': ['reach'],
@@ -1171,19 +1359,6 @@ describe('literal sets', () => {
       'into-the-crypt': ['driveOff'],
     });
     expect(TRIAL_QUESTS).toEqual({ fighter: 'fighter-trial', healer: 'healer-trial', mystic: 'mystic-trial' });
-    const gated = TEACHING_IDS.filter((id) => teaching(id).gate !== undefined);
-    expect(Object.fromEntries(gated.map((id) => [id, teaching(id).gate]))).toEqual({
-      'follow-through': 'follow-through-task',
-      'drawing-back': 'drawing-back-task',
-    });
-  });
-
-  it('names only its own teachings in what a teaching needs, each of the same role', () => {
-    for (const id of TEACHING_IDS) {
-      const needs = teaching(id).needs;
-      if (needs === undefined) continue;
-      expect(isTeachingId(needs.teachingId) && teaching(needs.teachingId).role).toBe(teaching(id).role);
-    }
   });
 
   it('pins how far each kind of speech carries', () => {
@@ -1248,6 +1423,8 @@ describe('literal sets', () => {
     expect(MONSTER_MATERIALS).toEqual(['flesh', 'bone', 'wood', 'ethereal']);
     expect(MONSTER_BLOWS).toEqual(['bite', 'tusk', 'branch', 'blade', 'spectral']);
     expect(CREATURE_CRIES).toEqual(['aggro', 'attack', 'hurt', 'death']);
+    expect(COMPANION_KINDS).toEqual(['shade']);
+    expect(COMPANION_CRIES).toEqual(['attack', 'hurt', 'death']);
     expect(BOSS_SOUND_MOMENTS).toEqual(['spent', 'feed', 'jelly', 'full-bloom', 'bud-swell', 'bud-opened', 'bud-burst']);
     expect(FOOTSTEP_SURFACES).toEqual(['grass', 'stone', 'wood']);
   });

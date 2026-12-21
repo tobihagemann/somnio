@@ -8,8 +8,10 @@ import type {
   Emote,
   ForcedMove,
   Gait,
+  LandedMessage,
   LootMessage,
   Outfit,
+  PoolOfLightMessage,
   Posture,
   RaisingState,
   SeatRef,
@@ -18,6 +20,7 @@ import type {
   SpeechKind,
   TelegraphMessage,
 } from '@somnio/protocol';
+import type { BlowTold, MendTold } from '@/scene/combatText';
 import type { ClientEntity, ClientWorld } from './clientWorld';
 
 /** A line to show as a bubble: round its speaker's head while that is drawn on screen, and placed toward the voice otherwise. */
@@ -65,13 +68,15 @@ export interface RaiseProgress {
 /**
  * What the client refused or saw refused, shown where the player looks: a drop its full bag cannot
  * take, a door shut for the day, a place to sit that another dreamer holds or blocks every way to,
- * or a pose with no room for the player's body on the floor.
+ * a pose with no room for the player's body on the floor, or an ability the player's Spirit is
+ * short of.
  */
 export type Refusal =
   | { kind: 'bagFull'; lootId: string }
   | { kind: 'doorClosed'; sector: string; doorId: string }
   | { kind: 'seatTaken'; seat: SeatRef }
-  | { kind: 'noRoom'; entityId: string };
+  | { kind: 'noRoom'; entityId: string }
+  | { kind: 'noSpirit'; entityId: string };
 
 /** How a raise ended: the body rose, or the raise broke off. */
 export type RaiseOutcome = Exclude<RaisingState, 'holding'>;
@@ -140,9 +145,12 @@ export interface WorldRenderSurface {
   ownBodyDressed(): boolean;
   /**
    * One swing or strike: the attacker swings, and as the swing lands the target flinches or is
-   * missed, or, with `evaded`, is evaded by the nightmare struck.
+   * missed, or, with `evaded`, is evaded by the nightmare struck. `hand` `offHand` is a Twinblade's
+   * off-hand swing. `edgeMends` is how many dreamers the player's own swing mends by Moonlit Edge at
+   * most, whose `mend` frames follow it, 0 for any other blow. `told` is what the attacker's or the
+   * target's own copy says landed, which floats over the target as the swing lands.
    */
-  showBlow(attackerId: string, targetId: string, hit: boolean, evaded?: boolean): void;
+  showBlow(attackerId: string, targetId: string, hit: boolean, evaded?: boolean, hand?: 'offHand', edgeMends?: number, told?: BlowTold): void;
   /**
    * An ability used: its user plays it, and it shows where it lands. `targetId` is whom it landed
    * on, `undefined` for its user or an ability that lands round them. A channeled one comes once
@@ -157,20 +165,30 @@ export interface WorldRenderSurface {
   showEmote(entityId: string, emoteId: Emote): void;
   /** A raise under way on a fallen entity; `undefined` ends it, with `outcome` when the server ended it. */
   showRaising(targetId: string, raise: RaiseProgress | undefined, outcome?: RaiseOutcome): void;
-  /** A mend landing on an entity: a ring swells from its feet and fades. */
-  showMend(targetId: string): void;
+  /** A mend landing on an entity: a ring swells from its feet and fades, and what the Healer's or the mended dreamer's own copy says it gave (`told`) floats over it. */
+  showMend(targetId: string, told?: MendTold): void;
+  /** Harm or health that landed with no blow or mend, told to the dreamer who did it and the dreamer it landed on: it floats over whom it landed on. */
+  showLanded(landed: LandedMessage): void;
+  /** The player's Health fell through a fifth: "Health Low" floats over them. */
+  showHealthLow(): void;
+  /** A dreamer risen a level: two rings of light run out from their feet and light rises through them. */
+  showLevelUp(entityId: string): void;
   /**
    * An area its caster strikes once its seconds have run: it fills over its whole warning, and ends
    * with its caster, driven off or gone from view. A bud is flung to its point and fills until its
    * outcome comes.
    */
   showTelegraph(telegraph: TelegraphMessage): void;
+  /** A Pool of Light lying for its seconds left, drawn again in place of one told before by its id, and gone at once when none are left. */
+  showPoolOfLight(pool: PoolOfLightMessage): void;
   /** How a bud ended as it filled, by its telegraph's id: opened by a dreamer standing in it, or burst. */
   showBudOutcome(budId: string, outcome: BudOutcome): void;
   /** A moment of a boss's fight: its call beginning, its rousing at a phase, or a whole flight of its buds opened. */
   showBossMoment(bossId: string, moment: BossMoment): void;
   /** A nightmare that stirred, which cries out: as it began a fight, or set off after the leader of the pack that stirred it. */
   showNotice(monsterId: string): void;
+  /** Whether a nightmare fights the player, from the `fight` frames: in a room where a boss stands, its light rises to a fight's while one does. */
+  showFight(on: boolean): void;
   /** A summon arriving at its boss's call: one that rises from the ground does so in grave light. */
   showSummoned(minionId: string): void;
   /** The mark each carrier of a quest shows the player, by its carrier id, over an NPC's head or a fixture's model while it is drawn; one not named shows none. */
@@ -237,10 +255,15 @@ export const noopRenderSurface: WorldRenderSurface = {
   showEmote: () => {},
   showRaising: () => {},
   showMend: () => {},
+  showLanded: () => {},
+  showHealthLow: () => {},
+  showLevelUp: () => {},
   showTelegraph: () => {},
+  showPoolOfLight: () => {},
   showBudOutcome: () => {},
   showBossMoment: () => {},
   showNotice: () => {},
+  showFight: () => {},
   showSummoned: () => {},
   showQuestMarkers: () => {},
   showSensed: () => {},

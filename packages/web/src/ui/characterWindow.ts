@@ -1,28 +1,32 @@
 import { EQUIP_SLOTS, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { EquipSlot, LucidityMessage } from '@somnio/protocol';
+import type { EquipSlot, ProgressionMessage } from '@somnio/protocol';
 import {
   NO_INVENTORY,
   bagHasRoom,
   baseItem,
   droppableItem,
+  equipSlot,
+  fitsSlot,
   isBraceletSlot,
   itemAtPlace,
+  mayWear,
+  ownedItems,
   salePrice,
   sellable,
   slotsFor,
   unequipItem,
-  wearableBy,
 } from '@somnio/core';
-import type { Inventory, ItemInstance } from '@somnio/core';
-import { NO_LUCIDITY_MESSAGE, TAP_SLOP_PX } from '@/client';
+import type { Inventory, ItemInstance, People } from '@somnio/core';
+import { NO_PROGRESSION_MESSAGE, TAP_SLOP_PX } from '@/client';
 import { t } from '@/i18n';
 import type { PageRect } from '@/scene/portraits';
 import { element, prefersReducedMotion, setHidden } from './dom';
 import { HUDWindow, ItemCard } from './hudWindows';
 import type { ItemAction } from './hudWindows';
 import { placeBeside, setTip } from './hudTooltip';
+import type { Tip } from './hudTooltip';
 import { itemIcon } from './itemIcons';
-import { itemTip, itemTitle, lineRefusal, slotName } from './itemText';
+import { comparable, compareSlots, itemTip, itemTitle, levelRefusal, lineRefusal, slotName } from './itemText';
 import type { ItemReader } from './itemText';
 import { statGroups } from './characterStats';
 
@@ -50,14 +54,14 @@ type ItemSource = { place: number } | { slot: EquipSlot };
 /** The bag's columns, which the doll's places line up with: its outer places in the first and the last. `hud.css` sizes the window by the same count. */
 const COLUMNS = { fine: 8, coarse: 6 } as const;
 
-/** How far a press moves before it lifts its item, in CSS pixels: a mouse's at once, a finger's past a tap. */
-const LIFT_SLOP_PX = { mouse: 4, other: TAP_SLOP_PX } as const;
+/** How far a press moves before it lifts what it carries, an item or an ability, in CSS pixels: a mouse's at once, a finger's past a tap. */
+export const LIFT_SLOP_PX = { mouse: 4, other: TAP_SLOP_PX } as const;
 
 /** How long an item carried over a tab waits there before the tab opens, so a finger can carry an item from Items to Gear. */
 export const TAB_SPRING_MS = 450;
 
 /** How long a refusal's line and its shake show. */
-const REFUSAL_MS = 1800;
+export const REFUSAL_MS = 1800;
 
 /** The body's turn by a drag: radians per CSS pixel across. */
 const TURN_PER_PX = 0.012;
@@ -173,9 +177,10 @@ export class CharacterWindow {
   private readonly reducedMotion: boolean;
   private tab: CharacterTab;
   private inventory: Inventory = NO_INVENTORY;
-  private lucidity: LucidityMessage = NO_LUCIDITY_MESSAGE;
+  private progression: ProgressionMessage = NO_PROGRESSION_MESSAGE;
   private shopLocked: boolean | undefined;
-  private shown: { inventory: Inventory; lucidity: LucidityMessage; shopLocked: boolean | undefined } | undefined;
+  private people: People | undefined;
+  private shown: { inventory: Inventory; progression: ProgressionMessage; people: People | undefined; shopLocked: boolean | undefined } | undefined;
   /** The totals the Stats tab last showed, by line, so one that changed since is marked. */
   private shownStats: Map<string, string> | undefined;
   private statsStale = true;
@@ -259,6 +264,8 @@ export class CharacterWindow {
     const tablist = element('div', { className: 'hud-tabs', attributes: { role: 'tablist' }, children: [...this.tabs.values()] });
     this.window = new HUDWindow(t('Character'), onClose, [tablist, ...this.pages.values()]);
     this.window.root.classList.add('hud-window--character');
+    // On a mouse an item's tip stands beside the window, top level with the item, with what its slot holds beside it.
+    if (!coarse) this.window.root.setAttribute('data-tip-beside', '');
     this.showTab(this.tab);
 
     const root = this.window.root;
@@ -278,15 +285,17 @@ export class CharacterWindow {
     return this.window.root;
   }
 
-  /** `shopLocked` is whether the shop's trades are locked while the shop is open, and `undefined` with no shop open. */
-  render(inventory: Inventory, lucidity: LucidityMessage, shopLocked: boolean | undefined): void {
+  /** `people` is the player's, `undefined` for one this build does not know, and `shopLocked` whether the shop's trades are locked while the shop is open, `undefined` with no shop open. */
+  render(inventory: Inventory, progression: ProgressionMessage, people: People | undefined, shopLocked: boolean | undefined): void {
     // The shell renders on every `energy` frame. An item rebuilt between the two clicks of a double
     // click, or while it holds the keyboard focus, would lose the press.
-    if (this.shown?.inventory === inventory && this.shown.lucidity === lucidity && this.shown.shopLocked === shopLocked) return;
+    const { shown } = this;
+    if (shown?.inventory === inventory && shown.progression === progression && shown.people === people && shown.shopLocked === shopLocked) return;
     this.inventory = inventory;
-    this.lucidity = lucidity;
+    this.progression = progression;
+    this.people = people;
     this.shopLocked = shopLocked;
-    this.shown = { inventory, lucidity, shopLocked };
+    this.shown = { inventory, progression, people, shopLocked };
     const opened = this.card.itemId;
     const refocus = this.card.root.contains(document.activeElement);
     const items = new Map<string, HTMLButtonElement>();
@@ -368,16 +377,17 @@ export class CharacterWindow {
     const before = this.shownStats;
     const now = new Map<string, string>();
     this.stats.replaceChildren(
-      ...statGroups(this.inventory, this.lucidity).map((group) =>
+      ...statGroups(this.inventory, this.progression, this.people).map((group) =>
         element('section', {
           className: 'hud-stats__group',
           children: [
             element('h3', { className: 'hud-stats__title', text: group.title }),
-            ...group.rows.map(({ key, label, value, note }) => {
+            ...group.rows.map(({ key, label, value, note, long, off }) => {
               now.set(key, value);
               const changed = before !== undefined && before.has(key) && before.get(key) !== value;
+              const modifiers = [changed ? ' hud-stat--changed' : '', long ? ' hud-stat--long' : '', off ? ' hud-stat--off' : ''].join('');
               return element('div', {
-                className: changed ? 'hud-stat hud-stat--changed' : 'hud-stat',
+                className: `hud-stat${modifiers}`,
                 attributes: { 'data-stat': key },
                 children: [
                   element('span', { className: 'hud-stat__label', text: label }),
@@ -413,10 +423,26 @@ export class CharacterWindow {
     let hint: string | undefined = t('Right-click or double-click to equip.');
     if (worn) hint = t('Right-click or double-click to unequip.');
     else if (this.sellsAtShop(item)) hint = t('Right-click or double-click to sell.');
-    else if (this.wearRefusal(item) !== undefined) hint = undefined;
-    setTip(node, () => itemTip(item, { lines: this.coarse || hint === undefined ? [] : [hint], ...warning }, this.reader));
+    else if (this.equipRefusal(item) !== undefined) hint = undefined;
+    setTip(node, (_nowMs, shift) => this.itemTipOf(item, worn, { lines: this.coarse || hint === undefined ? [] : [hint], ...warning }, shift));
     items.set(item.id, node);
     return node;
+  }
+
+  /**
+   * An item's tip as it shows on its part: on a mouse, a bag piece the reader's role can wear compares
+   * with what each slot it compares with holds, whose own tips stand beside it, and a set piece shows
+   * who drops its pieces while Shift is held, and else says so.
+   */
+  private itemTipOf(item: ItemInstance, worn: boolean, after: { lines: readonly string[]; warning?: string }, shift: boolean): Tip {
+    const reader = this.reader;
+    const compares = !this.coarse && !worn && comparable(item, reader);
+    const tip = itemTip(item, after, reader, { compare: compares, sources: shift, shiftHint: !this.coarse });
+    const beside = (compares ? compareSlots(item, reader) : []).flatMap((slot) => {
+      const there = reader.equipped[slot];
+      return there === undefined ? [] : [{ caption: t('Worn · %@', slotName(slot)), tip: itemTip(there, {}, reader) }];
+    });
+    return beside.length === 0 ? tip : { ...tip, beside };
   }
 
   private itemAt(source: ItemSource): ItemInstance | undefined {
@@ -442,9 +468,35 @@ export class CharacterWindow {
     return this.shopLocked !== undefined && sellable(item);
   }
 
-  /** Why the reader cannot wear the item, another role's set piece, as `wearableBy` rules it; `undefined` for one they can. */
-  private wearRefusal(item: ItemInstance): Refusal | undefined {
-    return item.line === undefined || wearableBy(item, this.lucidity.role) ? undefined : lineRefusal(item.line);
+  /**
+   * Why the reader cannot wear the item in the slot, as `mayWear` rules it: another role's set piece,
+   * a slot its base does not fit, a weapon in the off hand of anyone but a Twinblade, or a level they
+   * have not reached; `undefined` where they can.
+   */
+  private wearRefusal(item: ItemInstance, slot: EquipSlot): Refusal | undefined {
+    const { role, spec, level } = this.progression;
+    if (mayWear(item, slot, role, spec, level)) return undefined;
+    if (item.line !== undefined && item.line !== role) return lineRefusal(item.line);
+    if (!slotsFor(item.baseId).includes(slot)) {
+      const fits = slotName(baseItem(item.baseId).slot);
+      return { caption: t('%@ only', fits), notice: t('Fits only the %@ slot.', fits) };
+    }
+    if (!fitsSlot(item.baseId, slot, spec)) return { caption: t('Twinblades only'), notice: t('Only Twinblades can hold a weapon in the off hand.') };
+    return levelRefusal(item.requiredLevel);
+  }
+
+  /** Why the reader cannot put the item on where equipping it puts it (`equipSlot`); `undefined` where they can. */
+  private equipRefusal(item: ItemInstance): Refusal | undefined {
+    return this.wearRefusal(item, equipSlot(this.inventory.equipped, item.baseId, this.progression.spec));
+  }
+
+  /**
+   * Why the carried item cannot go into the slot: the reader cannot wear it there, or, carried from
+   * another slot, cannot wear the item the slot holds in the slot it leaves; `undefined` where it goes.
+   */
+  private slotRefusal({ item, source }: Carry, slot: EquipSlot): Refusal | undefined {
+    const there = this.inventory.equipped[slot];
+    return this.wearRefusal(item, slot) ?? ('slot' in source && there !== undefined ? this.wearRefusal(there, source.slot) : undefined);
   }
 
   /**
@@ -469,7 +521,7 @@ export class CharacterWindow {
           },
         }
       : {};
-    const refusal = this.wearRefusal(item);
+    const refusal = this.equipRefusal(item);
     const equip = refusal === undefined ? { run: () => this.callbacks.onEquip(item.id) } : { run: undefined, warning: refusal.notice };
     return { label: t('Equip'), ...equip, ...drop, ...sell };
   }
@@ -478,12 +530,14 @@ export class CharacterWindow {
     const source = this.sourceOf(node);
     const item = source === undefined ? undefined : this.itemAt(source);
     if (source === undefined || item === undefined) return;
-    this.card.open(node, item, this.actionFor(item, source), focus, this.reader);
+    const reader = this.reader;
+    this.card.open(node, item, this.actionFor(item, source), focus, reader, !('slot' in source) && comparable(item, reader));
   }
 
   /** The dreamer as an item's tip reads them. */
   private get reader(): ItemReader {
-    return { role: this.lucidity.role, equipped: this.inventory.equipped };
+    const { role, spec, level, talents } = this.progression;
+    return { role, spec, level, talents, people: this.people, equipped: this.inventory.equipped, owned: ownedItems(this.inventory) };
   }
 
   /** A finger's tap, or Enter, opens an item's card, and a second closes it. A mouse's single click does nothing. */
@@ -516,7 +570,7 @@ export class CharacterWindow {
       if (bagHasRoom(this.inventory)) this.callbacks.onUnequip(source.slot);
       else this.refuse(node.parentElement ?? node, t('Your bag is full.'));
     } else if (!this.sellsAtShop(item)) {
-      const refusal = this.wearRefusal(item);
+      const refusal = this.equipRefusal(item);
       if (refusal === undefined) this.callbacks.onEquip(item.id);
       else this.refuse(node.parentElement ?? node, refusal.notice);
     } else if (this.shopLocked === false) this.callbacks.onSell(item.id);
@@ -596,8 +650,7 @@ export class CharacterWindow {
 
   private markCarry(carry: Carry): void {
     this.root.querySelector(`[data-source="${sourceKey(carry.source)}"]`)?.classList.add('hud-item--lifted');
-    if (this.wearRefusal(carry.item) !== undefined) return;
-    for (const slot of slotsFor(carry.item.baseId)) this.places[slot].classList.add('hud-place--fits');
+    for (const slot of EQUIP_SLOTS) if (this.slotRefusal(carry, slot) === undefined) this.places[slot].classList.add('hud-place--fits');
   }
 
   private endCarry(carry: Carry): void {
@@ -647,23 +700,20 @@ export class CharacterWindow {
 
   /**
    * Why the carried item cannot go where it is held, which both the ghost and the letting go read.
-   * A slot refuses an item the reader cannot wear or whose base does not fit it. A bag place refuses
-   * a worn item when the item there would take its slot but the reader cannot wear it, or when the
-   * bag is full and the item there does not fit its slot. The world refuses an item that stays.
+   * A slot refuses an item the reader cannot wear there (`slotRefusal`). A bag place refuses a worn
+   * item when the item there would take its slot but the reader cannot wear it, or when the bag is
+   * full and the item there does not fit its slot. The world refuses an item that stays.
    */
-  private refusalAt({ item, source }: Carry, target: DropTarget): Refusal | undefined {
+  private refusalAt(carry: Carry, target: DropTarget): Refusal | undefined {
+    const { item, source } = carry;
     switch (target.kind) {
-      case 'slot': {
-        const refusal = this.wearRefusal(item);
-        if (refusal !== undefined) return refusal;
-        if (slotsFor(item.baseId).includes(target.slot)) return undefined;
-        const fits = slotName(baseItem(item.baseId).slot);
-        return { caption: t('%@ only', fits), notice: t('Fits only the %@ slot.', fits) };
-      }
+      case 'slot':
+        return this.slotRefusal(carry, target.slot);
       case 'place': {
-        if (!('slot' in source) || unequipItem(this.inventory, this.lucidity.role, source.slot, target.place) !== undefined) return undefined;
+        const { role, spec, level } = this.progression;
+        if (!('slot' in source) || unequipItem(this.inventory, role, spec, level, source.slot, target.place) !== undefined) return undefined;
         const there = itemAtPlace(this.inventory, target.place);
-        const swapRefusal = there !== undefined && slotsFor(there.baseId).includes(source.slot) ? this.wearRefusal(there) : undefined;
+        const swapRefusal = there !== undefined && fitsSlot(there.baseId, source.slot, spec) ? this.wearRefusal(there, source.slot) : undefined;
         return swapRefusal ?? { caption: t('Bag full'), notice: t('Your bag is full.') };
       }
       case 'world':

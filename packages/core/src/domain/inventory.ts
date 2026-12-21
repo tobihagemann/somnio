@@ -1,8 +1,8 @@
 import { EQUIP_SLOTS, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { InventoryMessage, ItemMessage, Role } from '@somnio/protocol';
+import type { InventoryMessage, ItemMessage, Role, Spec } from '@somnio/protocol';
 import { isAffixId } from '../affixes.ts';
-import { designOf, equipSlot, isBaseItemId, isTier, itemOf, slotsFor } from '../items.ts';
-import type { BaseItemId, EquipSlot, Item, ItemInstance } from '../items.ts';
+import { designOf, equipSlot, fitsSlot, isBaseItemId, isTier, itemOf, mayKeep, mayWear, slotsFor } from '../items.ts';
+import type { EquipSlot, Item, ItemInstance } from '../items.ts';
 
 /** An item in the bag, at the place the dreamer keeps it, from 0 to one less than `maxBagItems`. */
 export interface BaggedItem {
@@ -42,19 +42,27 @@ export function itemAtPlace(inventory: Inventory, place: number): ItemInstance |
   return inventory.bag.find((bagged) => bagged.place === place)?.item;
 }
 
+/** Every item the dreamer owns: what they wear, in slot order, then their bag. */
+export function ownedItems(inventory: Inventory): ItemInstance[] {
+  return [...EQUIP_SLOTS.flatMap((slot) => inventory.equipped[slot] ?? []), ...inventory.bag.map(({ item }) => item)];
+}
+
 /** Everything a dreamer carries before the first `inventory` frame says otherwise: nothing. */
 export const NO_INVENTORY: Inventory = { coins: 0, equipped: {}, bag: [] };
 
-/** Where an item of the base given to the dreamer goes: the first slot it fits that is empty, else the bag while it has room, else nowhere. */
-export function grantPlace(inventory: Inventory, baseId: BaseItemId): EquipSlot | 'bag' | undefined {
-  const slot = slotsFor(baseId).find((fits) => inventory.equipped[fits] === undefined);
+/**
+ * Where an item given to a dreamer of the level goes, as a trial gives one to a dreamer on no path:
+ * the first empty slot they may wear it in (`mayWear`), else the bag while it has room, else nowhere.
+ */
+export function grantPlace(inventory: Inventory, item: Item, level: number): EquipSlot | 'bag' | undefined {
+  const slot = slotsFor(item.baseId).find((fits) => mayWear(item, fits, undefined, undefined, level) && inventory.equipped[fits] === undefined);
   if (slot !== undefined) return slot;
   return bagHasRoom(inventory) ? 'bag' : undefined;
 }
 
-/** The inventory with the item given to the dreamer where `grantPlace` puts it; `undefined` with room in neither a slot nor the bag. */
-export function grantItem(inventory: Inventory, item: ItemInstance): Inventory | undefined {
-  const place = grantPlace(inventory, item.baseId);
+/** The inventory with the item given to the dreamer of the level where `grantPlace` puts it; `undefined` with room in neither a slot nor the bag. */
+export function grantItem(inventory: Inventory, item: ItemInstance, level: number): Inventory | undefined {
+  const place = grantPlace(inventory, item, level);
   if (place === undefined) return undefined;
   return place === 'bag' ? withItem(inventory, item) : { ...inventory, equipped: { ...inventory.equipped, [place]: item } };
 }
@@ -70,30 +78,52 @@ export function withoutItem(inventory: Inventory, itemId: string): Inventory {
   return { ...inventory, equipped, bag: inventory.bag.filter(({ item }) => item.id !== itemId) };
 }
 
-/** Whether a dreamer of the role, or of none, may wear the item: a set piece only by its line's role, anything else by anyone. */
-export function wearableBy(item: Item, role: Role | undefined): boolean {
-  return item.line === undefined || item.line === role;
+/**
+ * The inventory with each worn item the dreamer of `role` on `spec` may not keep where it is worn
+ * (`mayKeep`) put in the bag at its first free place, as a change of path asks, so leaving the path
+ * of two weapons puts the off hand's weapon away; `undefined` when the bag has no room for them all.
+ */
+export function stowedFor(inventory: Inventory, role: Role | undefined, spec: Spec | undefined): Inventory | undefined {
+  let stowed = inventory;
+  for (const slot of EQUIP_SLOTS) {
+    const worn = inventory.equipped[slot];
+    if (worn === undefined || mayKeep(worn, slot, role, spec)) continue;
+    if (!bagHasRoom(stowed)) return undefined;
+    const equipped = { ...stowed.equipped };
+    delete equipped[slot];
+    stowed = withItem({ ...stowed, equipped }, worn);
+  }
+  return stowed;
 }
 
 /**
- * Wears an item the dreamer of `role` has in `slot`, one its base fits, or else in the slot
- * `equipSlot` chooses. From the bag, whatever the slot wore takes the item's place there. Worn in
- * the other bracelet slot, the two bracelets change slots. `undefined` when the dreamer has no such
- * item, cannot wear it, or the base does not fit the slot.
+ * Wears an item the dreamer of `role` on `spec` at `level` has in `slot`, or else in the slot `equipSlot`
+ * chooses. From the bag, whatever the slot wore takes the item's place there. Worn in the other of
+ * its slots, as a bracelet on the other wrist or a weapon in the other hand, the two items change
+ * slots. `undefined` when the dreamer has no such item, or may not wear it in the slot, or may not
+ * wear the item it displaces in the slot it leaves (`mayWear`), as a shield in the main hand.
  */
-export function equipItem(inventory: Inventory, role: Role | undefined, itemId: string, slot?: EquipSlot): Inventory | undefined {
+export function equipItem(
+  inventory: Inventory,
+  role: Role | undefined,
+  spec: Spec | undefined,
+  level: number,
+  itemId: string,
+  slot?: EquipSlot,
+): Inventory | undefined {
   const bagged = inventory.bag.find(({ item }) => item.id === itemId);
   const wornIn = (Object.keys(inventory.equipped) as EquipSlot[]).find((worn) => inventory.equipped[worn]!.id === itemId);
   const item = bagged?.item ?? (wornIn === undefined ? undefined : inventory.equipped[wornIn]);
-  if (item === undefined || !wearableBy(item, role)) return undefined;
-  const into = slot ?? equipSlot(inventory.equipped, item.baseId);
-  if (!slotsFor(item.baseId).includes(into)) return undefined;
+  if (item === undefined) return undefined;
+  const into = slot ?? equipSlot(inventory.equipped, item.baseId, spec);
+  if (!mayWear(item, into, role, spec, level)) return undefined;
   if (into === wornIn) return inventory;
   const displaced = inventory.equipped[into];
   const equipped = { ...inventory.equipped, [into]: item };
   if (wornIn !== undefined) {
     if (displaced === undefined) delete equipped[wornIn];
-    else equipped[wornIn] = displaced;
+    else if (mayWear(displaced, wornIn, role, spec, level)) equipped[wornIn] = displaced;
+    else return undefined;
     return { ...inventory, equipped };
   }
   const bag = inventory.bag.filter((entry) => entry !== bagged);
@@ -102,16 +132,23 @@ export function equipItem(inventory: Inventory, role: Role | undefined, itemId: 
 
 /**
  * Puts what the slot wears into the bag: at `place` when it is free, else at the first free place.
- * Onto a place holding an item that fits the slot, the two change places, the bag's item worn in
- * the slot, which the dreamer of `role` must be able to wear. `undefined` when the slot is empty,
- * the dreamer cannot wear the item that would change places, or the bag is full and no item changes
- * places.
+ * Onto a place holding an item that fits the slot for the dreamer's path (`fitsSlot`), the two
+ * change places, the bag's item worn in the slot, which the dreamer of `role` on `spec` at `level`
+ * must be able to wear. `undefined` when the slot is empty, the dreamer cannot wear the item that would change
+ * places, or the bag is full and no item changes places.
  */
-export function unequipItem(inventory: Inventory, role: Role | undefined, slot: EquipSlot, place?: number): Inventory | undefined {
+export function unequipItem(
+  inventory: Inventory,
+  role: Role | undefined,
+  spec: Spec | undefined,
+  level: number,
+  slot: EquipSlot,
+  place?: number,
+): Inventory | undefined {
   const worn = inventory.equipped[slot];
   if (worn === undefined) return undefined;
   const there = place === undefined ? undefined : itemAtPlace(inventory, place);
-  if (there !== undefined && slotsFor(there.baseId).includes(slot)) return equipItem(inventory, role, there.id, slot);
+  if (there !== undefined && fitsSlot(there.baseId, slot, spec)) return equipItem(inventory, role, spec, level, there.id, slot);
   if (!bagHasRoom(inventory)) return undefined;
   const equipped = { ...inventory.equipped };
   delete equipped[slot];
@@ -121,12 +158,19 @@ export function unequipItem(inventory: Inventory, role: Role | undefined, slot: 
 /**
  * Moves an item the dreamer has to a place in the bag. From another place, onto an occupied place
  * the two change places. A worn item is put away as `unequipItem` puts it at that place for the
- * dreamer of `role`.
+ * dreamer of `role` on `spec` at `level`.
  */
-export function moveItem(inventory: Inventory, role: Role | undefined, itemId: string, place: number): Inventory | undefined {
+export function moveItem(
+  inventory: Inventory,
+  role: Role | undefined,
+  spec: Spec | undefined,
+  level: number,
+  itemId: string,
+  place: number,
+): Inventory | undefined {
   if (!isBagPlace(place)) return undefined;
   const wornIn = (Object.keys(inventory.equipped) as EquipSlot[]).find((slot) => inventory.equipped[slot]!.id === itemId);
-  if (wornIn !== undefined) return unequipItem(inventory, role, wornIn, place);
+  if (wornIn !== undefined) return unequipItem(inventory, role, spec, level, wornIn, place);
   const moved = inventory.bag.find(({ item }) => item.id === itemId);
   if (moved === undefined) return undefined;
   if (moved.place === place) return inventory;
@@ -181,7 +225,13 @@ export function buyBackOf(message: InventoryMessage): ItemInstance[] {
 }
 
 function itemMessage(item: ItemInstance): ItemMessage {
-  return { id: item.id, ...designOf(item), rarity: item.rarity, affixes: item.affixes.map(({ affixId, value }) => ({ affixId, value })) };
+  return {
+    id: item.id,
+    ...designOf(item),
+    rarity: item.rarity,
+    affixes: item.affixes.map(({ affixId, value }) => ({ affixId, value })),
+    requiredLevel: item.requiredLevel,
+  };
 }
 
 /**
@@ -189,10 +239,10 @@ function itemMessage(item: ItemInstance): ItemMessage {
  * so every item past it has a design. An epic's lines are its design's, so the affixes it is sent
  * with are passed over unread.
  */
-function knownItem({ id, baseId, tier, rarity, affixes, line }: ItemMessage): ItemInstance | undefined {
+function knownItem({ id, baseId, tier, rarity, affixes, line, requiredLevel }: ItemMessage): ItemInstance | undefined {
   const rolled = rarity === 'epic' ? [] : affixes;
   const known = rolled.flatMap(({ affixId, value }) => (isAffixId(affixId) ? [{ affixId, value }] : []));
   if (!isBaseItemId(baseId) || !isTier(tier) || known.length < rolled.length) return undefined;
-  const item = itemOf({ baseId, tier, rarity, affixes: known, line });
+  const item = itemOf({ baseId, tier, rarity, affixes: known, line, requiredLevel });
   return item === undefined ? undefined : { id, ...item };
 }

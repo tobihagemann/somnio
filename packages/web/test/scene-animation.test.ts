@@ -124,6 +124,16 @@ describe('one-shot clips', () => {
     }
   });
 
+  it.each([
+    ['mainHandChop', 'Dualwield_Chop_Main'],
+    ['offHandChop', 'Dualwield_Chop_Off'],
+  ] as const)("resolves a Twinblade's %s to %s on every people's body, as the registry expects of it", (oneShot, clip) => {
+    const registry = bundledModelRegistry();
+    for (const people of PEOPLES) {
+      expect(resolveOneShotClipName(oneShot, modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips ?? []), people).toBe(clip);
+    }
+  });
+
   /** Every emote that plays once is a gesture, so one added without its clip fails here. */
   it.each(EMOTES.filter(isGesture))("finds every clip of the %s gesture on every people's body, as the registry expects of it, and plays one", (gesture) => {
     const registry = bundledModelRegistry();
@@ -148,6 +158,17 @@ describe('one-shot clips', () => {
   it.each(['wail', 'summon'] as const)("resolves the Necromancer's %s, as the registry expects of it", (oneShot) => {
     const clips = modelForCharacter(bundledModelRegistry(), 'necromancer')?.expectedClips ?? [];
     expect(resolveOneShotClipName(oneShot, clips)).toBeDefined();
+  });
+
+  it.each([
+    ['swing', 'Punch'],
+    ['flinch', 'HitReact'],
+    ['fallen', 'Death'],
+    ['arrive', 'Arrive'],
+    ['recalled', 'Recall'],
+  ] as const)("resolves the Shade's %s to its own %s, as the registry expects of it", (oneShot, clip) => {
+    const clips = modelForCharacter(bundledModelRegistry(), 'shade')?.expectedClips ?? [];
+    expect(resolveOneShotClipName(oneShot, clips)).toBe(clip);
   });
 
   /** An event has no fallback: a model without the clip keeps the pose it is looping. */

@@ -127,6 +127,14 @@ const NIGHT: LightAnchor = { sun: 0.9, sunColor: 0xa9bcff, sky: 0x5a70b0, ground
  */
 const INTERIOR: LightAnchor = { sun: 1.26, sunColor: 0xffdfba, sky: 0xf3dfc6, ground: 0x645143, hemisphere: 0.55, backdrop: 0x24282c };
 
+/**
+ * A room's light while a boss fights the player there: its key and fill rise to those of a room of
+ * this brightness, so the whole floor reads about as brightly as the Queen's dais does under its
+ * skylight in her cell's own 55. It rises over `riseSeconds` as the fight begins and eases back over
+ * `fallSeconds` once it ends.
+ */
+export const BOSS_FIGHT_LIGHT = { brightness: 100, riseSeconds: 1.2, fallSeconds: 3 };
+
 /** Keys the hour table, so the outdoor light and the light through a room's door each give the day's three lights values of their own. */
 type DayLight = 'night' | 'twilight' | 'noon';
 

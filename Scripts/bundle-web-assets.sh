@@ -73,7 +73,6 @@ UI_FILES=(
   "divider.png"
   "icon-sword.png"
   "icon-raise.png"
-  "icon-run.png"
   "icon-players.png"
   "icon-character.png"
   "icon-quests.png"

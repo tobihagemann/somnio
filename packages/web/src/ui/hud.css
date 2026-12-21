@@ -10,14 +10,18 @@
   --hud-pool-spirit: rgb(40 86 186);
   --hud-pool-spirit-surface: rgb(120 164 255);
   --hud-pool-balance: rgb(216 180 68);
-  --hud-winded: rgb(255 138 42);
+  /* Experience: the level bar's fill and a gain beside it. */
+  --hud-experience: rgb(178 150 255);
   --hud-key: rgb(255 217 138);
+  /* A gain, and a target a few levels below the player: the level's green. */
+  --hud-gain: #7fe05c;
   /* The chrome's line art is pure white. */
   --hud-line: #fff;
   /* A well under the line art: the plate of a button. */
   --hud-well: rgb(0 0 0 / 0.8);
   /* A control that is on: its plate tinted and a second line just inside its edge, both in its color. */
-  --hud-lit-plate: rgb(64 52 28 / 0.94);
+  --hud-lit-base: rgb(64 52 28);
+  --hud-lit-plate: color-mix(in srgb, var(--hud-lit-base) 94%, transparent);
   --hud-lit-line: var(--hud-key);
   /* How far down the windows and the quest tracker start, clear of the clock above them, so a window and the tracker beside it line up. */
   --hud-under-clock-top: 104px;
@@ -132,6 +136,51 @@
   height: var(--hud-portrait-size);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--hud-tint, var(--hud-line));
+}
+
+/* A target's level against the player's (`conColorOf`): its chip, its name, and its tip's line take it. */
+[data-con='gray'] {
+  --hud-con: #a5a5a5;
+}
+
+[data-con='green'] {
+  --hud-con: var(--hud-gain);
+}
+
+[data-con='yellow'] {
+  --hud-con: #ffe352;
+}
+
+[data-con='orange'] {
+  --hud-con: #ff9c3f;
+}
+
+[data-con='red'] {
+  --hud-con: #ff5d50;
+}
+
+/* The level on the portrait's ring, at its foot on the left: the player's in white, a nightmare's in its color. */
+.hud-level-chip {
+  position: absolute;
+  bottom: -5px;
+  left: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: 2px solid var(--hud-con, var(--hud-line));
+  border-radius: 11px;
+  background: var(--somnio-plate-opaque);
+  color: var(--hud-con, #fff);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+
+.hud-unit--target[data-con] .hud-unit__name,
+.hud-tip__line[data-con] {
+  color: var(--hud-con);
 }
 
 .hud-unit--target {
@@ -305,6 +354,212 @@
   }
 }
 
+/*
+ * A cast bar, named, with the seconds left at its right: a boss's under the target frame, filling
+ * toward its strike in the telegraph's red, and the player's own channel above the belt, draining in
+ * the Moonstone's light.
+ */
+.hud-cast {
+  position: absolute;
+  display: block;
+  height: 18px;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  background: rgb(0 0 0 / 0.55);
+}
+
+.hud-cast--cast {
+  top: calc(100% + 4px);
+  right: 18px;
+  left: 18px;
+}
+
+.hud-cast__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.hud-cast__fill--cast {
+  background: var(--hud-telegraph);
+  animation-name: hud-timed-fill;
+}
+
+.hud-cast__fill--channel {
+  background: var(--hud-moonlight);
+  animation-name: hud-timed-drain;
+}
+
+.hud-cast__name,
+.hud-cast__left {
+  position: absolute;
+  top: 0;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000,
+    0 1px 2px #000;
+  white-space: nowrap;
+}
+
+.hud-cast__name {
+  left: 6px;
+}
+
+.hud-cast__left {
+  right: 6px;
+}
+
+/* Above the belt's panel, clear of a gain of experience rising at its top right. */
+.hud--fine .hud-cast--channel {
+  bottom: calc(100% + 30px);
+  left: 50%;
+  width: 220px;
+  transform: translateX(-50%);
+}
+
+/*
+ * The player's threat on the target frame's top edge, over its name: the share in a small box whose
+ * line and plate take its status's color, World of Warcraft's, dim while the nightmare is after
+ * another and the player is not close.
+ */
+.hud-threat {
+  position: absolute;
+  top: -9px;
+  left: calc(var(--hud-portrait-left) + var(--hud-portrait-size) + 12px + 75px);
+  min-width: 46px;
+  height: 20px;
+  padding: 0 6px;
+  border: 2px solid var(--hud-threat, rgb(255 255 255 / 0.7));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hud-threat, transparent) 30%, var(--somnio-plate-opaque));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.hud-threat[data-threat='1'] {
+  --hud-threat: #ffff78;
+}
+
+.hud-threat[data-threat='2'] {
+  --hud-threat: #ff9900;
+}
+
+.hud-threat[data-threat='3'] {
+  --hud-threat: #ff0000;
+}
+
+/* Whom the target is after, in a small frame beside it on the right. */
+.hud-tot {
+  --hud-portrait-size: 30px;
+  --hud-portrait-left: 8px;
+  --somnio-cap-inset: 12px;
+
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 150px;
+  padding: 7px 14px 7px var(--hud-portrait-left);
+  transform: translateY(-50%);
+}
+
+.hud-tot.fantasy-panel {
+  background-image: radial-gradient(
+    circle at calc(var(--hud-portrait-left) + var(--hud-portrait-size) / 2 - var(--somnio-plate-inset)) 50%,
+    transparent calc(var(--hud-portrait-size) / 2),
+    var(--somnio-plate) calc(var(--hud-portrait-size) / 2)
+  );
+}
+
+.hud-tot__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hud-tot__name {
+  width: 84px;
+  overflow: hidden;
+  color: var(--somnio-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud .hud-tot .hud-bar {
+  width: 84px;
+  height: 6px;
+}
+
+/*
+ * World of Warcraft's red screen edge while the player's Health is low: a beat every 0.52 s from a
+ * faint 0.15 up to whole, its peaks falling to half over the third second. Under every other part.
+ */
+.hud > .hud-low-health {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgb(200 0 0 / 0.35) 78%, rgb(220 0 0 / 0.85) 100%);
+  pointer-events: none;
+  animation:
+    hud-low-health-strong 0.52s ease-in-out 4,
+    hud-low-health-easing 1.04s ease-in-out 2.08s 1,
+    hud-low-health-soft 0.52s ease-in-out 3.12s infinite;
+}
+
+@keyframes hud-low-health-strong {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes hud-low-health-easing {
+  0%,
+  50%,
+  100% {
+    opacity: 0.15;
+  }
+
+  25% {
+    opacity: 0.83;
+  }
+
+  75% {
+    opacity: 0.57;
+  }
+}
+
+@keyframes hud-low-health-soft {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
 /* ---------- The fallen a Mystic senses ---------- */
 
 /* Laid out by the scene with the speech bubbles, so it keeps clear of every HUD part; it takes no pointer. */
@@ -440,8 +695,8 @@
  * banner say what would otherwise go unseen. The pointer passes through all but the prompt.
  */
 .hud-under-target {
-  /* While the quest tracker shows, the column narrows on both sides by the tracker's width and what stands beside it (`--hud-tracker-beside`). While its list is hidden, that width is what the tracker takes with its heading alone (`--hud-tracker-across`). `GameHUD.placeTracker` sets both. */
-  --hud-under-target-tracker: 0px;
+  /* The column narrows on both sides by what stands down the right edge (`--hud-tracker-beside`), and while the quest tracker shows by its width too. While its list is hidden, that width is what the tracker takes with its heading alone (`--hud-tracker-across`). `GameHUD.placeTracker` sets both. */
+  --hud-under-target-beside: var(--hud-tracker-beside, 0px);
 
   position: absolute;
   top: 122px;
@@ -450,7 +705,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: calc(100% - 2 * (var(--somnio-edge-right) + var(--hud-under-target-tracker) + 8px));
+  width: calc(100% - 2 * (var(--somnio-edge-right) + var(--hud-under-target-beside) + 8px));
   height: max(calc(100% - 122px - var(--somnio-edge-bottom) - 170px), 232px);
   pointer-events: none;
   transform: translateX(-50%);
@@ -458,7 +713,20 @@
 }
 
 .hud--tracker-shown .hud-under-target {
-  --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)));
+  --hud-under-target-beside: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)));
+}
+
+/*
+ * Where that leaves the column no room beside the target frame (`hud--said-at-foot`), it spans the
+ * window again, and the line and the banners stand at its foot, over the windows' feet, clear of
+ * every window's heading and a tree's head.
+ */
+.hud--said-at-foot .hud-under-target {
+  --hud-under-target-beside: 0px;
+}
+
+.hud.hud--said-at-foot .hud-under-target > :is(.hud-quest-line, .hud-quest-banner) {
+  margin-top: auto;
 }
 
 /*
@@ -586,6 +854,12 @@
 .hud-quest-banner__line {
   margin: 4px 0 0;
   font-size: 16px;
+}
+
+/* What a level risen gave the pools, under the level. */
+.hud-quest-banner__line--small {
+  color: #e8e2f4;
+  font-size: 13px;
 }
 
 /* An item a turn-in gave, named in its rarity's color. */
@@ -822,7 +1096,7 @@
   inset: 2px;
   overflow: hidden;
   border-radius: 50%;
-  background: rgb(12 10 16 / 0.94);
+  background: var(--somnio-plate-solid);
 }
 
 /* The pool's level, flat, with its surface a lighter line of the same color. */
@@ -925,35 +1199,25 @@
 }
 
 .hud-balance__track {
-  stroke: rgb(12 10 16);
+  stroke: var(--somnio-plate-opaque);
   stroke-width: 6;
 }
 
 .hud-balance__fill {
   stroke: var(--hud-pool-balance);
   stroke-width: 6;
-  transition: stroke 0.3s;
 }
 
-/* Winded: the arc turns orange until the balance is back to where the slow gait ends. */
-.hud-balance--winded .hud-balance__fill {
-  stroke: var(--hud-winded);
+/* A swing that lands flashes what it gives back. */
+.hud-balance--given-back .hud-balance__fill,
+.hud-balance--given-back .hud-bar__fill {
+  animation: hud-balance-given-back 0.45s ease-out;
 }
 
-.hud-winded {
-  position: absolute;
-  top: -24px;
-  left: 50%;
-  padding: 1px 8px;
-  border-radius: 3px;
-  background: rgb(30 14 4 / 0.9);
-  box-shadow: 0 0 0 1px var(--hud-winded);
-  color: var(--hud-winded);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  transform: translateX(-50%);
+@keyframes hud-balance-given-back {
+  from {
+    filter: brightness(1.9);
+  }
 }
 
 .hud-slots {
@@ -1015,13 +1279,12 @@
 }
 
 .hud-slot--empty .hud-slot__key {
-  color: rgb(255 217 138 / 0.45);
+  color: color-mix(in srgb, var(--hud-key) 45%, transparent);
 }
 
 /* Lit in gold while the facing is held. */
 .hud-slot--lock,
 .hud-orb--lock {
-  --hud-lit-plate: rgb(64 52 28 / 0.94);
   --hud-lit-line: rgb(255 207 64);
 }
 
@@ -1074,26 +1337,6 @@
   pointer-events: none;
 }
 
-/* Held off, Run is dimmed and struck through, lit or not, and stays pressable. */
-.hud-run--held {
-  opacity: 0.5;
-}
-
-.hud-run--held::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    135deg,
-    transparent calc(50% - 1px),
-    var(--hud-line) calc(50% - 1px),
-    var(--hud-line) calc(50% + 1px),
-    transparent calc(50% + 1px)
-  );
-  content: '';
-  pointer-events: none;
-}
-
 /* Slot 1 takes Attack's ember, Mend's green, or Raise's silver, by its look. */
 .hud-slot--act[data-look='attack'],
 .hud-orb--act[data-look='attack'] {
@@ -1117,18 +1360,107 @@
   color: rgb(226 232 255);
 }
 
-.hud-study {
-  min-height: 1.35em;
-  margin: 0;
+/* The level bar at the foot of the belt's panel: "Level 9" before a track of ten segments in the experience color. */
+.hud-level {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+  align-self: stretch;
+  height: 15px;
   color: var(--somnio-ink-dim);
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 15px;
   white-space: nowrap;
 }
 
-.hud-study b {
+.hud-level b {
   color: var(--somnio-ink);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-level__track {
+  position: relative;
+  height: 8px;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  background: rgb(0 0 0 / 0.55);
+}
+
+/* A gain moves the light fill at once, and the experience color follows it. */
+.hud-level__fill,
+.hud-level__light {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--hud-experience);
+}
+
+.hud-level__fill {
+  transition: width 0.7s 0.25s ease-out;
+}
+
+.hud-level__light {
+  background: #efe8ff;
+  transition: width 0.2s ease-out;
+}
+
+.hud-level__ticks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgb(0 0 0 / 0.55) calc(10% - 1px) 10%);
+}
+
+.hud-level--risen .hud-level__track {
+  animation: hud-level-risen 1.4s ease-out;
+}
+
+@keyframes hud-level-risen {
+  0% {
+    background: #fff;
+    box-shadow: 0 0 0 3px #fff;
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* A gain rises by the belt's panel, top right, the bar itself standing in the panel's flow. */
+.hud-level__gain {
+  position: absolute;
+  top: -20px;
+  right: 34px;
+  color: #e4dafe;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 3px #000;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hud-level-gain ease-out forwards;
+}
+
+@keyframes hud-level-gain {
+  0% {
+    opacity: 0;
+    translate: 0 6px;
+  }
+
+  12% {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    translate: 0 -6px;
+  }
 }
 
 /* Beside the Spirit globe. */
@@ -1229,7 +1561,7 @@
 
 /* Opaque, like a master's panel: what lies under a text panel would show through. */
 .hud-window {
-  --somnio-plate: rgb(12 10 16);
+  --somnio-plate: var(--somnio-plate-opaque);
 
   position: absolute;
   top: var(--hud-under-clock-scaled-top);
@@ -1244,6 +1576,7 @@
   max-height: calc(100% - var(--hud-under-clock-scaled-top) - 10px - var(--hud-belt-reach) * var(--hud-scale));
 }
 
+/* Beside the Character window, where the window has room for both (`GameHUD.placeWindows`). */
 .hud-window--beside {
   right: calc(var(--hud-windows-right) + var(--hud-character-width) + 8px);
 }
@@ -1297,7 +1630,7 @@
   height: 30px;
   min-width: 0;
   padding: 0;
-  background-image: linear-gradient(rgb(12 10 16), rgb(12 10 16));
+  background-image: linear-gradient(var(--somnio-plate-opaque), var(--somnio-plate-opaque));
   background-position: 2px 2px;
   background-size: calc(100% - 4px) calc(100% - 4px);
 }
@@ -1479,7 +1812,7 @@
   place-items: center;
   border: 2px solid var(--hud-line);
   border-radius: 50%;
-  background: rgb(12 10 16 / 0.88);
+  background: color-mix(in srgb, var(--somnio-plate-opaque) 88%, transparent);
   text-align: center;
 }
 
@@ -1764,7 +2097,7 @@
   display: block;
   padding: 0;
   border: 2px solid var(--hud-rarity);
-  background: color-mix(in srgb, var(--hud-rarity) 16%, rgb(12 10 16));
+  background: color-mix(in srgb, var(--hud-rarity) 16%, var(--somnio-plate-opaque));
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -1847,7 +2180,7 @@
   left: 0;
   z-index: 1000;
   border: 2px solid var(--hud-rarity);
-  background: color-mix(in srgb, var(--hud-rarity) 16%, rgb(12 10 16));
+  background: color-mix(in srgb, var(--hud-rarity) 16%, var(--somnio-plate-opaque));
   opacity: 0.92;
   box-shadow: 0 6px 14px rgb(0 0 0 / 0.5);
   pointer-events: none;
@@ -1945,6 +2278,19 @@
   white-space: nowrap;
 }
 
+/* A note that says what the line does wraps whole under its name, across the line. */
+.hud-stat--long .hud-stat__note {
+  grid-column: 1 / -1;
+  overflow: visible;
+  text-align: left;
+  white-space: normal;
+}
+
+/* A line not in effect, as a set's step not reached, is dimmed as in a set piece's tip. */
+.hud-stat--off .hud-stat__label {
+  opacity: 0.5;
+}
+
 /* A total that changed since it was last shown flashes in the key's gold. */
 .hud-stat--changed .hud-stat__value {
   animation: hud-stat-changed 1.8s ease-out;
@@ -1962,7 +2308,7 @@
  * Fully opaque, since it lies over the window's own text.
  */
 .hud > .hud-tip.hud-item-card {
-  --somnio-plate: rgb(12 10 16);
+  --somnio-plate: var(--somnio-plate-opaque);
 
   max-height: calc(100% - 16px);
   pointer-events: auto;
@@ -1996,7 +2342,7 @@
   flex: none;
   padding: 3px;
   border: 2px solid var(--hud-rarity, var(--hud-line));
-  background: color-mix(in srgb, var(--hud-rarity, #fff) 16%, rgb(12 10 16));
+  background: color-mix(in srgb, var(--hud-rarity, #fff) 16%, var(--somnio-plate-opaque));
   object-fit: contain;
 }
 
@@ -2059,18 +2405,25 @@
   --hud-under-target-top: calc(var(--somnio-edge-padding) + (122px - var(--somnio-edge-padding)) * var(--hud-scale));
 
   top: var(--hud-under-target-top);
-  width: calc((100% - 2 * (var(--somnio-edge-right) + var(--hud-under-target-tracker) + 8px)) / var(--hud-scale));
+  width: calc((100% - 2 * (var(--somnio-edge-right) + var(--hud-under-target-beside) + 8px)) / var(--hud-scale));
   height: max(calc((100% - var(--hud-under-target-top) - var(--somnio-edge-bottom)) / var(--hud-scale) - 170px), 232px);
   transform: translateX(-50%) scale(var(--hud-scale));
 }
 
 .hud--fine.hud--tracker-shown .hud-under-target {
-  --hud-under-target-tracker: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale));
+  --hud-under-target-beside: calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale));
 }
 
 .hud--fine .hud-tracker {
   transform: scale(var(--hud-scale));
   transform-origin: 100% 0;
+}
+
+/* Too narrow for whom the target is after beside the target frame and clear of the clock: it gives way. */
+@media (max-width: 899px) {
+  .hud--fine .hud-tot {
+    display: none;
+  }
 }
 
 /* Too narrow for the chat beside the belt: it stands above it. */
@@ -2092,19 +2445,652 @@
     left: auto;
     right: 0;
   }
-}
 
-/* Too narrow for two windows side by side: the newer covers the older. */
-@media (max-width: 720px) {
-  .hud--fine .hud-window--beside {
-    right: var(--hud-windows-right);
+  /* The menu stands over the panel's right corner, so a gain rises over its middle. */
+  .hud--fine .hud-level__gain {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
   }
 }
 
-/* Too narrow for two windows side by side beside a carrier's panel, 12 + 340 + 8 + 388 + 8 + 280 + 12 px: the newer covers the older. */
-@media (max-width: 1047px) {
-  .hud--beside-carrier-panel .hud-window--beside {
-    right: var(--hud-windows-right);
+/* ---------- The Talents window ---------- */
+
+/*
+ * The role's tree on the left and its paths on the right, a rule between them. A tree is four
+ * columns and an inset either side (`TREE` in `talentWindow.ts`): 4 x 78 + 2 x 2 on a mouse, and a
+ * finger's wider 4 x 92 + 2 x 4. `RIGHT_EDGE.windows.talents` in `hud.ts` counts the mouse's window width.
+ */
+.hud {
+  --tw-tree: 316px;
+}
+
+.hud.hud--coarse {
+  --tw-tree: 376px;
+}
+
+.hud-window--talents {
+  width: calc(2 * var(--tw-tree) + 24px + 2 * var(--somnio-content-padding));
+}
+
+.hud-window--talents .hud-page {
+  gap: 0;
+  margin-right: 0;
+  scrollbar-gutter: auto;
+}
+
+.hud-window--talents .hud-page > * {
+  max-width: none;
+}
+
+.tw__trees {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tw-tree) var(--tw-tree);
+  gap: 24px;
+}
+
+.tw__trees::before {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  width: 1px;
+  background: rgb(255 255 255 / 0.18);
+  content: '';
+}
+
+/* A tree's name, and the points left to spend in it in gold, or those spent once none is left. */
+.tw__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  margin-top: 4px;
+}
+
+.tw__head strong {
+  color: #fff;
+  font-size: 14px;
+}
+
+.tw__points {
+  color: var(--somnio-ink-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tw__points--open {
+  color: var(--hud-quest-gold);
+  font-weight: 700;
+}
+
+.tw__note {
+  margin: 6px 0 0;
+  color: var(--somnio-ink);
+  line-height: 1.45;
+}
+
+/* Points waiting for a path to take them. */
+.tw__note--wait {
+  padding: 8px 10px;
+  border-left: 3px solid var(--hud-quest-gold);
+  background: rgb(255 207 64 / 0.1);
+}
+
+/* Every part of a tree is placed by `talentWindow.ts` in px from the tree's top left. */
+.tw__tree {
+  position: relative;
+}
+
+.tw__tree > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tw__link {
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 2;
+}
+
+.tw__link--met {
+  stroke: var(--hud-key);
+}
+
+/* The line over a row that opens later, saying how many points it still asks for while it is shut. */
+.tw__gate {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+  color: var(--somnio-ink);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.tw__gate::before,
+.tw__gate::after {
+  flex: 1;
+  height: 1px;
+  background: rgb(255 255 255 / 0.12);
+  content: '';
+}
+
+.tw__gate:empty {
+  gap: 0;
+}
+
+/* On the plate, so a line from a talent to the one it needs passes behind it. */
+.tw__gate-text {
+  padding: 0 4px;
+  background: var(--somnio-plate-opaque);
+}
+
+/* An either-or: its two talents in one dashed frame, "or" between them. */
+.tw__either {
+  position: absolute;
+  border: 1.5px dashed rgb(255 255 255 / 0.4);
+  border-radius: 12px;
+}
+
+.tw__or {
+  position: absolute;
+  width: 22px;
+  margin-left: -11px;
+  color: var(--somnio-ink);
+  font-size: 11px;
+  font-style: italic;
+  text-align: center;
+}
+
+.tw__node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--somnio-ink);
+  font: inherit;
+  translate: -50% 0;
+  cursor: pointer;
+}
+
+.tw__node[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* A circle for a talent that works by itself, a square for one that teaches an ability. */
+.tw__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  background: var(--somnio-plate-opaque);
+  color: #fff;
+}
+
+.tw__node--ability .tw__cell {
+  border-radius: 3px;
+}
+
+.tw__cell .hud-glyph {
+  --hud-glyph-size: 100%;
+
+  width: 22px;
+  height: 22px;
+}
+
+.tw__name {
+  width: 78px;
+  background: var(--somnio-plate-opaque);
+  font-size: 10.5px;
+  line-height: 12px;
+  text-align: center;
+  hyphens: manual;
+}
+
+.tw__node--either .tw__name {
+  width: 72px;
+}
+
+.tw__rank {
+  position: absolute;
+  right: -9px;
+  bottom: -6px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--somnio-plate-opaque);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+  color: var(--somnio-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shut: its row, its need, or its points keep it from being learned. */
+.tw__node--shut {
+  color: var(--somnio-ink-dim);
+}
+
+.tw__node--shut .tw__cell {
+  border-color: rgb(255 255 255 / 0.28);
+  color: rgb(255 255 255 / 0.38);
+}
+
+.tw__node--shut .tw__rank {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+  color: rgb(255 255 255 / 0.5);
+}
+
+/* Lit gold where its next rank can be learned. */
+.tw__node--open .tw__cell {
+  border-color: var(--hud-key);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hud-key) 25%, transparent);
+}
+
+.tw__node--open .tw__rank {
+  box-shadow: 0 0 0 1px var(--hud-key);
+  color: var(--hud-key);
+}
+
+/* White where held, filled gold once full. */
+.tw__node--held .tw__cell {
+  border-color: #fff;
+  background: var(--hud-lit-base);
+}
+
+.tw__node--held.tw__node--open .tw__cell {
+  border-color: var(--hud-key);
+}
+
+.tw__node--full .tw__cell {
+  border-color: var(--hud-key);
+  background: var(--hud-lit-base);
+  box-shadow:
+    inset 0 0 0 2px var(--somnio-plate-opaque),
+    inset 0 0 0 3px var(--hud-key);
+  color: var(--hud-key);
+}
+
+.tw__node--full .tw__rank {
+  background: var(--hud-key);
+  box-shadow: none;
+  color: #1a1408;
+}
+
+/* Faded where the other of its either-or was taken. */
+.tw__node--passed {
+  opacity: 0.4;
+}
+
+.tw__node:hover .tw__cell,
+.tw__node:focus-visible .tw__cell {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.tw__node:focus-visible {
+  outline: none;
+}
+
+.tw__node--learned .tw__cell {
+  animation: tw-learned 0.45s ease-out;
+}
+
+@keyframes tw-learned {
+  35% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--hud-key) 50%, transparent);
+    scale: 1.22;
+  }
+}
+
+/* The points left to spend, gold on each part that opens Talents, pulsing as one arrives. */
+.hud-menu__item,
+.hud-sheet-toggle,
+.hud-sheet__item {
+  position: relative;
+}
+
+.hud-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--hud-quest-gold);
+  color: #1a1408;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.hud-badge--new {
+  animation: hud-badge 0.5s ease-out;
+}
+
+@keyframes hud-badge {
+  40% {
+    scale: 1.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-badge--new,
+  .tw__node--learned .tw__cell {
+    animation: none;
+  }
+}
+
+/* A path's strip of the pieces that come with it, over its tree, held already and drawn full. */
+.tw__grants {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border: 1px solid color-mix(in srgb, var(--hud-key) 35%, transparent);
+  background: color-mix(in srgb, var(--hud-lit-base) 35%, transparent);
+}
+
+.tw__grants-label {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  width: 64px;
+  color: var(--hud-key);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.tw__node--granted {
+  cursor: default;
+}
+
+.tw__node--granted .tw__name {
+  width: 92px;
+  background: none;
+}
+
+/* The two paths before one is taken, each with its name, how it plays, and what comes with it. */
+.tw__paths {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.tw__path {
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+}
+
+.tw__path-name {
+  color: #fff;
+  font-size: 14px;
+}
+
+.tw__path-line {
+  margin: 4px 0 0;
+  line-height: 1.4;
+}
+
+.tw__sig {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.teaching-row .tw__sig {
+  margin-top: 6px;
+}
+
+.tw__sig .tw__cell {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.tw__sig--ability .tw__cell {
+  border-radius: 3px;
+}
+
+.tw__sig .hud-glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.tw__sig-text small {
+  display: block;
+  color: var(--somnio-ink-dim);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+/* The ability book: a row for each ability, the path's and then the role's, two columns on a mouse. */
+.tw__book {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+}
+
+.tw__book > .tw__note {
+  grid-column: 1 / -1;
+}
+
+.tw__book h3 {
+  grid-column: 1 / -1;
+  margin: 12px 0 2px;
+  color: var(--somnio-ink-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tw__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 4px;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  background: none;
+  color: var(--somnio-ink);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.tw__row:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.tw__row .tw__cell {
+  border-radius: 3px;
+  touch-action: none;
+}
+
+.tw__row-text strong {
+  display: block;
+  color: #fff;
+}
+
+.tw__row-text small {
+  display: block;
+  color: var(--somnio-ink-dim);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.tw__row[aria-pressed='true'] {
+  background: var(--hud-lit-plate);
+  outline: 1.5px solid var(--hud-lit-line);
+}
+
+.tw__row--off {
+  cursor: default;
+}
+
+.tw__row--off .tw__cell {
+  border-color: rgb(255 255 255 / 0.28);
+  color: rgb(255 255 255 / 0.38);
+}
+
+.tw__where {
+  color: var(--somnio-ink-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tw__where b {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--hud-key);
+  color: var(--hud-key);
+  text-align: center;
+}
+
+/* An ability carried to the bar: its glyph in a slot's square, which a slot it is over takes. */
+.hud > .hud-ghost--ability {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-color: #fff;
+  background: var(--somnio-plate-opaque);
+  color: #fff;
+}
+
+.hud-ghost--ability .hud-glyph {
+  --hud-glyph-size: 100%;
+
+  width: 24px;
+  height: 24px;
+}
+
+.hud-ghost--ability.hud-ghost--refuse {
+  border-color: var(--somnio-chat-red);
+}
+
+.hud-bar-place--lifted {
+  opacity: 0.4;
+}
+
+/* While an ability is carried or picked up, the slots it may go to are ringed gold, and the one under it lit. */
+.hud-bar-place--fits {
+  box-shadow: 0 0 0 2px var(--hud-key);
+  cursor: pointer;
+}
+
+.hud-bar-place--fits .hud-slot__key {
+  color: var(--hud-key);
+}
+
+.hud-bar-place--over {
+  background-image: linear-gradient(var(--hud-lit-plate), var(--hud-lit-plate));
+  box-shadow: 0 0 0 4px var(--hud-key);
+}
+
+/* A slot drags off its ability, so a finger's press on it is no scroll. */
+.hud-slot--ability,
+.hud-orb--ability {
+  touch-action: none;
+}
+
+/* ---------- The Shade's frame ---------- */
+
+/* Under the player's own frame, smaller: a portrait in the dream color, its name, and its Health. */
+.hud-unit.hud-shade {
+  --hud-portrait-size: 32px;
+  --hud-portrait-left: 9px;
+  --somnio-cap-inset: 12px;
+
+  top: calc(var(--somnio-edge-padding) + 94px);
+  left: var(--somnio-edge-left);
+  gap: 9px;
+  width: 176px;
+  padding: 7px 14px 7px var(--hud-portrait-left);
+  transition: opacity 0.8s ease-out;
+}
+
+.hud-shade .hud-unit__name {
+  width: 100px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.hud-shade .hud-bar {
+  width: 108px;
+  height: 7px;
+}
+
+.hud-shade__portrait {
+  --hud-tint: var(--hud-dream);
+
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--hud-dream) 35%, var(--somnio-plate-opaque));
+  color: #fff;
+}
+
+.hud-shade__portrait .hud-glyph {
+  --hud-glyph-size: 100%;
+
+  width: 18px;
+  height: 18px;
+}
+
+.hud-shade--low {
+  animation: hud-shade-low 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes hud-shade-low {
+  to {
+    --somnio-plate: rgb(120 20 20 / 0.75);
+
+    background-color: rgb(140 24 20 / 0.45);
+  }
+}
+
+.hud-shade--gone {
+  opacity: 0;
+}
+
+.hud--fine .hud-shade {
+  top: calc(var(--somnio-edge-padding) + 94px * var(--hud-scale));
+  transform: scale(var(--hud-scale));
+  transform-origin: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-shade--low {
+    animation: none;
+  }
+
+  .hud-unit.hud-shade {
+    transition: none;
   }
 }
 
@@ -2159,13 +3145,9 @@
   font-weight: 600;
 }
 
-.hud-tip__fact--balance {
-  color: var(--hud-pool-balance);
-  font-weight: 600;
-}
-
-/* Who alone can wear a set piece, for a reader who cannot. */
-.hud-tip__fact--refused {
+/* Who alone can wear a set piece, or the level an item requires, for a reader who cannot wear it: in an item's tip, and the level in a row of Mercus's panel. */
+.hud-tip__fact--refused,
+.service-text--refused {
   color: var(--somnio-chat-red);
 }
 
@@ -2196,6 +3178,104 @@
 .hud-tip__warning {
   margin: 0;
   color: var(--somnio-chat-red);
+}
+
+/* A talent's ranks, numbered: the one held lit, the one learned next in gold. */
+.hud-tip__rank {
+  display: grid;
+  grid-template-columns: 1em 1fr;
+  gap: 0 6px;
+  margin: 0;
+  color: var(--somnio-ink-dim);
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-tip__rank--held {
+  color: #fff;
+  opacity: 1;
+}
+
+.hud-tip__rank--next {
+  color: var(--hud-key);
+  opacity: 1;
+}
+
+/* How to act on the part, last. */
+.hud-tip__hint {
+  margin: 2px 0 0;
+  color: var(--hud-key);
+}
+
+/* A caption heading a part of an item's tip: the differences it makes, or who drops its set's pieces. */
+.hud-tip__line--caption {
+  margin-top: 4px;
+  color: var(--somnio-ink);
+  font-weight: 600;
+}
+
+/* A difference an item would make worn: a gain in the level's green, a loss in the warning's red. */
+.hud-tip__diff {
+  font-weight: 600;
+}
+
+.hud-tip__diff--up {
+  color: var(--hud-gain);
+}
+
+.hud-tip__diff--down {
+  color: var(--somnio-chat-red);
+}
+
+/* The small dim line that says Shift shows who drops a set. */
+.hud-tip__note {
+  font-style: italic;
+  opacity: 0.85;
+}
+
+/* Who drops a set's pieces: the boss and how many of its slots the reader holds, then its slots, those held struck through. */
+.hud-tip__source {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+}
+
+.hud-tip__source-name {
+  color: var(--hud-key);
+  font-weight: 600;
+}
+
+.hud-tip__source-have {
+  color: var(--somnio-ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-tip__source-slots {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--somnio-ink-dim);
+}
+
+.hud-tip__slot {
+  color: #fff;
+  font-weight: 600;
+}
+
+.hud-tip__slot--held {
+  color: var(--somnio-ink-dim);
+  font-weight: 400;
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+/* What is worn in a bag item's slot, beside the item's tip, under its caption. */
+.hud-tip__worn {
+  margin: 0 0 2px;
+  color: var(--hud-key);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /* ---------- A finger's layout, on a phone on its side ---------- */
@@ -2350,16 +3430,10 @@
   text-align: left;
 }
 
-.hud-sheet .hud-study {
-  margin-top: 4px;
-  text-align: center;
-  white-space: normal;
-}
-
-/* Lower and smaller than a mouse's, clear of the strip along the top, and ending above the chat's icon and Balance at the foot. */
+/* Lower and smaller than a mouse's, clear of the strip along the top, and ending above the chat's icon, the level bar, and Balance at the foot. */
 .hud--coarse .hud-under-target {
   top: 92px;
-  height: calc(100% - 92px - var(--somnio-edge-bottom) - 44px);
+  height: calc(100% - 92px - var(--somnio-edge-bottom) - 56px);
 }
 
 .hud--coarse :is(.hud-quest-line__said, .hud-quest-banner__said) {
@@ -2409,7 +3483,7 @@
   width: auto;
 }
 
-/* Slot 1 under the right thumb, slots 2 to 6 on an arc round it, and Run at the arc's end. */
+/* Slot 1 under the right thumb, slots 2 to 6 on an arc round it, and Walk at the arc's end. */
 .hud-thumb {
   position: absolute;
   right: var(--somnio-edge-right);
@@ -2479,19 +3553,19 @@
 
 .hud-orb--empty .hud-slot__key {
   position: static;
-  color: rgb(255 217 138 / 0.6);
+  color: color-mix(in srgb, var(--hud-key) 60%, transparent);
   font-size: 13px;
   font-weight: 700;
 }
 
-.hud-orb--run {
+.hud-orb--walk {
   width: 52px;
   height: 52px;
   font-size: 12px;
   font-weight: 600;
 }
 
-/* The lock, and the next-target and pickup orbs over it and Run: Run's size, with a glyph. */
+/* The lock, and the next-target and pickup orbs over it and Walk: Walk's size, with a glyph. */
 .hud-orb--lock,
 .hud-orb--next-target,
 .hud-orb--pickup {
@@ -2510,11 +3584,11 @@
   outline-offset: -6px;
 }
 
-/* Balance as a thin bar at the bottom, between the chat icon and Run. */
+/* Balance as a thin bar near the bottom, over the level bar, between the chat icon and Walk. */
 .hud-balance--bar {
   position: absolute;
   right: calc(var(--somnio-edge-right) + 280px + 16px);
-  bottom: calc(var(--somnio-edge-bottom) + 2px);
+  bottom: calc(var(--somnio-edge-bottom) + 24px);
   left: calc(var(--somnio-edge-left) + 44px + 16px);
   display: flex;
   justify-content: center;
@@ -2525,16 +3599,67 @@
   height: 6px;
 }
 
-.hud-balance--bar.hud-balance--winded .hud-bar {
-  border-color: var(--hud-winded);
+/* The player's own channel over Balance, as wide as it. */
+.hud--coarse .hud-cast--channel {
+  right: calc(var(--somnio-edge-right) + 280px + 16px);
+  bottom: calc(var(--somnio-edge-bottom) + 40px);
+  left: calc(var(--somnio-edge-left) + 44px + 16px);
+  width: 200px;
+  max-width: calc(100% - var(--somnio-edge-left) - 44px - 16px - var(--somnio-edge-right) - 280px - 16px);
+  height: 16px;
+  margin: 0 auto;
 }
 
-.hud-balance--bar.hud-balance--winded .hud-bar__fill {
-  background: var(--hud-winded);
+.hud--coarse .hud-cast__name,
+.hud--coarse .hud-cast__left {
+  font-size: 10px;
+  line-height: 14px;
 }
 
-.hud-balance--bar .hud-winded {
-  top: -22px;
+.hud--coarse .hud-threat {
+  top: -6px;
+  left: calc(var(--hud-portrait-left) + var(--hud-portrait-size) + 8px + 50px);
+}
+
+/* A phone too narrow for whom the target is after in the strip, clear of the clock: it gives way. */
+@media (max-width: 699px) {
+  .hud--coarse .hud-tot {
+    display: none;
+  }
+}
+
+/* The level bar at the bottom, under Balance and as wide as it, over the world with no panel. */
+.hud--coarse .hud-level {
+  position: absolute;
+  right: calc(var(--somnio-edge-right) + 280px + 16px);
+  bottom: calc(var(--somnio-edge-bottom) + 2px);
+  left: calc(var(--somnio-edge-left) + 44px + 16px);
+  width: 200px;
+  max-width: calc(100% - var(--somnio-edge-left) - 44px - 16px - var(--somnio-edge-right) - 280px - 16px);
+  height: 14px;
+  margin: 0 auto;
+  color: var(--somnio-ink);
+  font-size: 10px;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 3px #000;
+}
+
+/* A gain rises beside the bar. */
+.hud--coarse .hud-level__gain {
+  top: 0;
+  right: auto;
+  left: 100%;
+  margin-left: 6px;
+}
+
+.hud--coarse .hud-level-chip {
+  bottom: -6px;
+  left: -6px;
+  min-width: 20px;
+  height: 20px;
+  font-size: 10px;
+  line-height: 16px;
 }
 
 /* The chat's icon bottom left, the newest lines peeking above it, and the chat itself once opened. */
@@ -2590,6 +3715,37 @@
   padding: 16px 20px;
 }
 
+/* Talents takes the screen's width, two trees side by side, and scrolls down them. */
+.hud--coarse .hud-window--talents {
+  left: var(--somnio-edge-left);
+  width: auto;
+}
+
+/* Its book stands left of the thumb's arc, so the slots it fills show beside it, one row to a line. */
+.hud--coarse .hud-window--talents.hud-window--book {
+  right: auto;
+  width: 424px;
+}
+
+.hud--coarse .tw__book {
+  grid-template-columns: 1fr;
+}
+
+/* The Shade's frame under the strip. */
+.hud--coarse .hud-unit.hud-shade {
+  top: 74px;
+  width: 156px;
+}
+
+.hud--coarse .hud-shade .hud-bar {
+  width: 92px;
+  height: 6px;
+}
+
+.hud--coarse .tw__name {
+  width: 86px;
+}
+
 /* Wide enough that the longest German name of the body's own places ("Wegstecken") stands on one line, three to a row. */
 .hud--coarse .hud-window--emotes {
   width: min(320px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
@@ -2626,11 +3782,6 @@
   min-height: 38px;
 }
 
-/* The window covers the thumb's slots, which would show through the plate's opening over the body. */
-.hud--coarse.hud--character-open .hud-thumb {
-  visibility: hidden;
-}
-
 .hud--coarse .hud-list__row {
   align-items: center;
   min-height: 44px;
@@ -2646,10 +3797,20 @@
     opacity: 0.6;
   }
 
-  /* The line and the banner show and go, and nothing slides, pops, or flashes. */
+  /* The red screen edge holds still. */
+  .hud > .hud-low-health {
+    animation: none;
+    opacity: 0.4;
+  }
+
+  /* The line, the banner, and a gain of experience show and go, and nothing slides, pops, or flashes. */
   .hud-quest-line__said,
   .hud-quest-banner__said,
-  .hud-tracker__quest--moved .hud-tracker__title {
+  .hud-tracker__quest--moved .hud-tracker__title,
+  .hud-balance--given-back .hud-balance__fill,
+  .hud-balance--given-back .hud-bar__fill,
+  .hud-level__gain,
+  .hud-level--risen .hud-level__track {
     animation: none;
   }
 
@@ -2658,6 +3819,8 @@
   }
 
   .hud-bar__fill,
+  .hud-level__fill,
+  .hud-level__light,
   .hud-globe__level,
   .hud-globe__value,
   .hud-chat .chat-scrollback,

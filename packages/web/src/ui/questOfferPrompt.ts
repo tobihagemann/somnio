@@ -1,4 +1,4 @@
-import { bountyQuest, heldOrDone, quest } from '@somnio/core';
+import { bountyQuest, heldOrDone, quest, turnInExperience } from '@somnio/core';
 import type { QuestLog } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 import { wholeSecondsLeft } from '@/client';
@@ -46,15 +46,15 @@ export class QuestOfferPrompt {
     });
   }
 
-  /** `study` is the teaching the player studies, which the quest's practice would go toward, and `role` the player's, which a set piece it pays would be of. */
-  render(offer: ClientQuestOffer | undefined, quests: QuestLog, study: string | undefined, role: Role | undefined, nowMs: number): void {
+  /** `level` is the player's, which a bounty's experience is read against, and `role` the player's, which a set piece it pays would be of. */
+  render(offer: ClientQuestOffer | undefined, quests: QuestLog, level: number, role: Role | undefined, nowMs: number): void {
     this.offer = offer;
     // A button replaced between press and release is never pressed, so the prompt is built anew only
     // when what it says changes, and each button answers the offer it was built for.
-    const shown = offer === undefined ? undefined : JSON.stringify([offer.offerId, offer.questId, study, role]);
+    const shown = offer === undefined ? undefined : JSON.stringify([offer.offerId, offer.questId, level, role]);
     if (shown !== this.shown) {
       this.shown = shown;
-      if (offer !== undefined) this.say(offer, study, role);
+      if (offer !== undefined) this.say(offer, level, role);
     }
     // A quest the player took on elsewhere while the prompt shows, or has turned in, is not theirs
     // to take again, so its Take goes rather than waiting on a remedy.
@@ -79,7 +79,7 @@ export class QuestOfferPrompt {
     if (this.secondsLeft.textContent !== text) this.secondsLeft.textContent = text;
   }
 
-  private say(offer: ClientQuestOffer, study: string | undefined, role: Role | undefined): void {
+  private say(offer: ClientQuestOffer, level: number, role: Role | undefined): void {
     const said = offer.bounty === undefined ? quest(offer.questId) : bountyQuest(offer.bounty);
     const heading = t('%@ shares a quest', offer.fromName);
     this.root.setAttribute('aria-label', heading);
@@ -89,7 +89,7 @@ export class QuestOfferPrompt {
     this.body.replaceChildren(
       element('p', { className: 'quest-offer-prompt__quest', children: [element('strong', { text: questTitle(said, offer.bounty) })] }),
       ...questLines(said, undefined),
-      ...rewardNote(said.reward, study, role),
+      ...rewardNote(said.reward, turnInExperience(offer.bounty ?? offer.questId, level), role),
       element('p', { className: 'form-note', text: turnIn }),
     );
     this.take = button(t('Take the quest'), () => this.onAnswer(offer.offerId, true));

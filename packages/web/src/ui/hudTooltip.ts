@@ -1,4 +1,4 @@
-import type { AbilityPool, ItemDesign } from '@somnio/core';
+import type { ConColor, ItemDesign } from '@somnio/core';
 import type { Rarity } from '@somnio/protocol';
 import { FINGER_HOLD_MS, TAP_SLOP_PX } from '@/client';
 import { element, setHidden } from './dom';
@@ -11,10 +11,10 @@ import { itemIcon } from './itemIcons';
  * presses nothing. A tap, or a hold that slides past `TAP_SLOP_PX` first, presses as usual.
  */
 
-/** One fact in a row of them, in its pool's color when it is a cost, and in the warning's red when it rules the reader out. */
+/** One fact in a row of them, in Spirit's color when it is an ability's cost, and in the warning's red when it rules the reader out. */
 interface TipFact {
   text: string;
-  pool?: AbilityPool;
+  pool?: 'spirit';
   refused?: true;
 }
 
@@ -23,6 +23,52 @@ export interface TipSetLine {
   text: string;
   on: boolean;
 }
+
+/** A line in the color of a target's level against the reader's. */
+interface TipConLine {
+  text: string;
+  con: ConColor;
+}
+
+/** What a rank of a talent does, numbered: lit where it is the rank held, and marked where it is the one learned next. */
+interface TipRankLine {
+  text: string;
+  rank: number;
+  state: 'held' | 'next' | 'other';
+}
+
+/** A line in the warning's red that is no reason the part cannot act now. */
+interface TipWarningLine {
+  text: string;
+  warning: true;
+}
+
+/** A caption heading a part of a tip, as the differences an item makes and who drops a set's pieces. */
+interface TipCaptionLine {
+  text: string;
+  caption: true;
+}
+
+/** A difference an item would make worn in its slot: a gain in green, a loss in red. */
+interface TipDiffLine {
+  text: string;
+  better: boolean;
+}
+
+/** A small dim line that says how to see more, as Shift shows who drops a set. */
+interface TipNoteLine {
+  text: string;
+  note: true;
+}
+
+/** Who drops pieces of a set: their name, how many of their pieces the reader holds, and each piece's slot, those held marked. */
+interface TipSourceLine {
+  source: string;
+  have: string;
+  slots: readonly { name: string; held: boolean }[];
+}
+
+export type TipLine = string | TipSetLine | TipConLine | TipRankLine | TipWarningLine | TipCaptionLine | TipDiffLine | TipNoteLine | TipSourceLine;
 
 export interface Tip {
   title: string;
@@ -33,14 +79,24 @@ export interface Tip {
   /** Beside the title: the key that works the part, or the seconds an effect has left. */
   aside?: string;
   facts?: readonly TipFact[];
-  /** Each a plain line, or a set piece's set line, which can be dimmed. */
-  lines?: readonly (string | TipSetLine)[];
+  /**
+   * Each a plain line, a set piece's set line, which can be dimmed, a line in a level's color, a
+   * talent's rank, a line in red, a caption, a difference, a small dim note, or who drops a set's pieces.
+   */
+  lines?: readonly TipLine[];
   /** Why the part cannot act now. */
   warning?: string;
+  /** How to act on the part, last and in gold. */
+  hint?: string;
+  /** Tips that stand beside this one, each under its caption, as what is worn in each slot a bag item compares with. */
+  beside?: readonly { caption: string; tip: Tip }[];
 }
 
-/** What a part's tip says at a moment on the HUD's clock, read when it shows and on every tick while it does. */
-export type TipSource = (nowMs: number) => Tip;
+/**
+ * What a part's tip says at a moment on the HUD's clock, read when it shows and on every tick while
+ * it does, and whether Shift is held, which may show more.
+ */
+export type TipSource = (nowMs: number, shift: boolean) => Tip;
 
 const TIPS = new WeakMap<Element, TipSource>();
 
@@ -61,9 +117,14 @@ let tipSequence = 0;
 
 export class HUDTooltip {
   readonly root: HTMLElement;
+  /** The tips that stand beside the tip, each under its caption (`Tip.beside`): two, as many slots as a piece compares with. */
+  readonly besideRoots: readonly HTMLElement[];
   private readonly container: HTMLElement;
+  private readonly now: () => number;
   private anchor: HTMLElement | undefined;
   private shown: string | undefined;
+  /** Whether Shift is held, which a tip may read to show more. */
+  private shift = false;
   /** A finger's press on a part, before it has been held long enough to show the part's tip. */
   private hold: { pointerId: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
   /** A finger whose hold showed a tip, whose press then presses nothing. */
@@ -73,14 +134,34 @@ export class HUDTooltip {
   /** `container` is the HUD's root, which holds the tip and every part with one. */
   constructor(container: HTMLElement, now: () => number) {
     this.container = container;
+    this.now = now;
     tipSequence += 1;
     this.root = element('div', {
       className: 'fantasy-panel fantasy-panel--opaque hud-tip hidden',
       attributes: { role: 'tooltip', id: `somnio-hud-tip-${tipSequence}` },
     });
+    this.besideRoots = [0, 1].map(() =>
+      element('div', {
+        className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-tip--beside hidden',
+        attributes: { 'aria-hidden': 'true' },
+      }),
+    );
+    const holdShift = (held: boolean): void => {
+      if (held === this.shift) return;
+      this.shift = held;
+      this.refresh(this.now());
+    };
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Shift') holdShift(true);
+    });
+    window.addEventListener('keyup', (event) => {
+      if (event.key === 'Shift') holdShift(false);
+    });
+    window.addEventListener('blur', () => holdShift(false));
     container.addEventListener('pointerover', (event) => {
       // A finger's tip waits for a hold, and a press held from the play field is a drag or a steer.
       if (event.pointerType === 'touch' || event.buttons !== 0) return;
+      this.shift = event.shiftKey;
       const anchor = this.anchorOf(event.target);
       if (anchor !== undefined && anchor !== this.anchor) this.show(anchor, now());
     });
@@ -139,7 +220,9 @@ export class HUDTooltip {
 
   /**
    * Follows what the shown tip's part says now, touching the tip only when that changed, and hides
-   * it once the part is gone or hidden.
+   * it once the part is gone or hidden. It is placed by the height of what it says with Shift held,
+   * so Shift only moves its bottom edge, and each tip beside it stands on the side away from its part,
+   * the second beyond the first, top level with it.
    */
   refresh(nowMs: number): void {
     const anchor = this.anchor;
@@ -148,13 +231,25 @@ export class HUDTooltip {
       this.hide();
       return;
     }
-    const tip = TIPS.get(anchor)!(nowMs);
+    const source = TIPS.get(anchor)!;
+    const tip = source(nowMs, this.shift);
     const shown = JSON.stringify(tip);
     if (shown === this.shown) return;
     this.shown = shown;
-    this.root.replaceChildren(...tipNodes(tip));
     setHidden(this.root, false);
-    placeBeside(this.root, anchor, this.container);
+    const tall = this.shift ? tip : source(nowMs, true);
+    this.root.replaceChildren(...tipNodes(tall));
+    const tallHeight = this.root.offsetHeight;
+    this.root.replaceChildren(...tipNodes(tip));
+    placeTip(this.root, anchor, this.container, tallHeight);
+    this.besideRoots.forEach((root, index) => {
+      const beside = tip.beside?.[index];
+      setHidden(root, beside === undefined);
+      if (beside === undefined) return;
+      root.replaceChildren(element('p', { className: 'hud-tip__worn', text: beside.caption }), ...tipNodes(beside.tip));
+      if (index === 0) placeAside(root, this.root, anchor, this.container);
+      else placeBeyond(root, this.besideRoots[index - 1]!, this.root, this.container);
+    });
   }
 
   hide(): void {
@@ -162,6 +257,7 @@ export class HUDTooltip {
     this.anchor = undefined;
     this.shown = undefined;
     setHidden(this.root, true);
+    for (const root of this.besideRoots) setHidden(root, true);
   }
 
   private show(anchor: HTMLElement, nowMs: number): void {
@@ -188,13 +284,14 @@ export class HUDTooltip {
 /**
  * Places `node`, shown in `container`, centered over `anchor`, or under it where there is no room
  * above, and inside the container: where it fits neither way, it rises over the anchor rather than
- * past the container's foot.
+ * past the container's foot. It is placed as though `tallest` high where that is more than its own
+ * height, so a taller version of it fits in the same place.
  */
-export function placeBeside(node: HTMLElement, anchor: HTMLElement, container: HTMLElement): void {
+export function placeBeside(node: HTMLElement, anchor: HTMLElement, container: HTMLElement, tallest = 0): void {
   const bounds = container.getBoundingClientRect();
   const part = anchor.getBoundingClientRect();
   const width = node.offsetWidth;
-  const height = node.offsetHeight;
+  const height = Math.max(node.offsetHeight, tallest);
   const centered = part.left + part.width / 2 - width / 2 - bounds.left;
   const left = Math.max(TIP_GAP_PX, Math.min(centered, bounds.width - width - TIP_GAP_PX));
   const above = part.top - bounds.top - TIP_GAP_PX - height;
@@ -202,6 +299,78 @@ export function placeBeside(node: HTMLElement, anchor: HTMLElement, container: H
   const top = above >= TIP_GAP_PX ? above : Math.max(TIP_GAP_PX, Math.min(below, bounds.height - height - TIP_GAP_PX));
   node.style.left = `${Math.round(left)}px`;
   node.style.top = `${Math.round(top)}px`;
+}
+
+/**
+ * Places a tip or a card shown in `container` for `anchor`: beside the part of the HUD that holds the
+ * anchor and says so (`data-tip-beside`), so a talent's tip never covers a tree, and else over the
+ * anchor (`placeBeside`). Beside stands left of that part, or right of it where there is no room on
+ * the left, its top level with the anchor's. Where there is room on neither side, it stands beside
+ * the anchor itself, inside the container. Either way it is placed as though `tallest` high where
+ * that is more than its own height.
+ */
+export function placeTip(node: HTMLElement, anchor: HTMLElement, container: HTMLElement, tallest = 0): void {
+  const part = anchor.closest<HTMLElement>('[data-tip-beside]');
+  if (part === null) {
+    placeBeside(node, anchor, container, tallest);
+    return;
+  }
+  const bounds = container.getBoundingClientRect();
+  const box = part.getBoundingClientRect();
+  const at = anchor.getBoundingClientRect();
+  const width = node.offsetWidth;
+  const height = Math.max(node.offsetHeight, tallest);
+  let left = box.left - bounds.left - TIP_GAP_PX - width;
+  if (left < TIP_GAP_PX) left = box.right - bounds.left + TIP_GAP_PX;
+  if (left + width > bounds.width - TIP_GAP_PX) {
+    const right = at.right - bounds.left + TIP_GAP_PX;
+    left = right + width <= bounds.width - TIP_GAP_PX ? right : at.left - bounds.left - TIP_GAP_PX - width;
+  }
+  left = Math.max(TIP_GAP_PX, Math.min(left, bounds.width - width - TIP_GAP_PX));
+  const top = Math.max(TIP_GAP_PX, Math.min(at.top - bounds.top, bounds.height - height - TIP_GAP_PX));
+  node.style.left = `${Math.round(left)}px`;
+  node.style.top = `${Math.round(top)}px`;
+}
+
+/**
+ * Places `node` beside `tip`, the tip of `anchor`, all shown in `container`: on the side of the tip
+ * away from the anchor, so away from a window the tip stands beside, or away from the container's
+ * middle for a tip centered over its anchor, and on the other side where it does not fit, its top
+ * level with the tip's.
+ */
+function placeAside(node: HTMLElement, tip: HTMLElement, anchor: HTMLElement, container: HTMLElement): void {
+  const bounds = container.getBoundingClientRect();
+  const box = tip.getBoundingClientRect();
+  const part = anchor.getBoundingClientRect();
+  const width = node.offsetWidth;
+  const leftOf = box.left - bounds.left - TIP_GAP_PX - width;
+  const rightOf = box.right - bounds.left + TIP_GAP_PX;
+  const center = box.left + box.width / 2;
+  const off = center - (part.left + part.width / 2);
+  const towardLeft = Math.abs(off) > part.width / 2 ? off < 0 : center - bounds.left > bounds.width / 2;
+  const fitsLeft = leftOf >= TIP_GAP_PX;
+  const fitsRight = rightOf + width <= bounds.width - TIP_GAP_PX;
+  const left = towardLeft ? (fitsLeft || !fitsRight ? leftOf : rightOf) : fitsRight || !fitsLeft ? rightOf : leftOf;
+  const top = Math.min(box.top - bounds.top, bounds.height - node.offsetHeight - TIP_GAP_PX);
+  node.style.left = `${Math.round(Math.max(TIP_GAP_PX, Math.min(left, bounds.width - width - TIP_GAP_PX)))}px`;
+  node.style.top = `${Math.round(Math.max(TIP_GAP_PX, top))}px`;
+}
+
+/**
+ * Places `node` beyond `prior`, a tip standing beside `tip`, all shown in `container`: on the side of
+ * `prior` away from `tip`, its top level with it, and where it does not fit there, under `prior`, so
+ * it never covers `tip`.
+ */
+function placeBeyond(node: HTMLElement, prior: HTMLElement, tip: HTMLElement, container: HTMLElement): void {
+  const bounds = container.getBoundingClientRect();
+  const box = prior.getBoundingClientRect();
+  const width = node.offsetWidth;
+  const beyond = box.left < tip.getBoundingClientRect().left ? box.left - bounds.left - TIP_GAP_PX - width : box.right - bounds.left + TIP_GAP_PX;
+  const fits = beyond >= TIP_GAP_PX && beyond + width <= bounds.width - TIP_GAP_PX;
+  const left = fits ? beyond : box.left - bounds.left;
+  const top = fits ? box.top - bounds.top : box.bottom - bounds.top + TIP_GAP_PX;
+  node.style.left = `${Math.round(Math.max(TIP_GAP_PX, Math.min(left, bounds.width - width - TIP_GAP_PX)))}px`;
+  node.style.top = `${Math.round(Math.max(TIP_GAP_PX, Math.min(top, bounds.height - node.offsetHeight - TIP_GAP_PX)))}px`;
 }
 
 /** What a tip says, as the elements that show it. */
@@ -232,11 +401,36 @@ export function tipNodes(tip: Tip): HTMLElement[] {
         ];
   return [
     ...top,
-    ...(tip.lines ?? []).map((line) =>
-      typeof line === 'string'
-        ? element('p', { className: 'hud-tip__line', text: line })
-        : element('p', { className: line.on ? 'hud-tip__line' : 'hud-tip__line hud-tip__line--off', text: line.text }),
-    ),
+    ...(tip.lines ?? []).map((line) => {
+      if (typeof line === 'string') return element('p', { className: 'hud-tip__line', text: line });
+      if ('con' in line) return element('p', { className: 'hud-tip__line', attributes: { 'data-con': line.con }, text: line.text });
+      if ('rank' in line) {
+        return element('p', {
+          className: `hud-tip__rank hud-tip__rank--${line.state}`,
+          children: [element('span', { className: 'hud-tip__rank-number', text: String(line.rank) }), element('span', { text: line.text })],
+        });
+      }
+      if ('warning' in line) return element('p', { className: 'hud-tip__warning', text: line.text });
+      if ('caption' in line) return element('p', { className: 'hud-tip__line hud-tip__line--caption', text: line.text });
+      if ('better' in line) return element('p', { className: `hud-tip__line hud-tip__diff hud-tip__diff--${line.better ? 'up' : 'down'}`, text: line.text });
+      if ('note' in line) return element('p', { className: 'hud-tip__line hud-tip__note', text: line.text });
+      if ('source' in line) {
+        const slots = line.slots.flatMap(({ name, held }, index) => [
+          ...(index === 0 ? [] : [document.createTextNode(', ')]),
+          element('span', { className: held ? 'hud-tip__slot hud-tip__slot--held' : 'hud-tip__slot', text: name }),
+        ]);
+        return element('div', {
+          className: 'hud-tip__source',
+          children: [
+            element('span', { className: 'hud-tip__source-name', text: line.source }),
+            element('span', { className: 'hud-tip__source-have', text: line.have }),
+            element('p', { className: 'hud-tip__source-slots', children: slots }),
+          ],
+        });
+      }
+      return element('p', { className: line.on ? 'hud-tip__line' : 'hud-tip__line hud-tip__line--off', text: line.text });
+    }),
     ...(tip.warning === undefined ? [] : [element('p', { className: 'hud-tip__warning', text: tip.warning })]),
+    ...(tip.hint === undefined ? [] : [element('p', { className: 'hud-tip__hint', text: tip.hint })]),
   ];
 }

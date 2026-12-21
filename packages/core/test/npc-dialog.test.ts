@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import { catalogViolations, readCatalog } from '../src/i18n/catalog.ts';
-import { NO_LUCIDITY } from '../src/lucidity.ts';
+import { NO_PROGRESSION } from '../src/progression.ts';
 import { BOSS_MOVES, bossLines } from '../src/monsterKinds.ts';
-import type { Lucidity } from '../src/lucidity.ts';
+import type { Progression } from '../src/progression.ts';
 import { dialogLine, dialogLineFits, dialogLineInBudget, dialogStepFits, listenerRolesFor, localizedDialogLine, npcReadSeconds } from '../src/npcDialog.ts';
 import type { DialogCondition } from '../src/npcDialog.ts';
 import { PEOPLES } from '../src/people.ts';
@@ -19,8 +19,8 @@ const SAY = SOMNIO_PROTOCOL_CONSTANTS.maxSayUTF8Bytes;
 const NAME = SOMNIO_PROTOCOL_CONSTANTS.maxIdentifierUTF8Bytes;
 
 describe('whom a dialog step is for', () => {
-  const fighter: Lucidity = { ...NO_LUCIDITY, role: 'fighter' };
-  const healer: Lucidity = { ...NO_LUCIDITY, role: 'healer' };
+  const fighter: Progression = { ...NO_PROGRESSION, role: 'fighter' };
+  const healer: Progression = { ...NO_PROGRESSION, role: 'healer' };
   const holding = (questId: 'fighter-trial' | 'healer-trial'): QuestLog => ({ active: [{ questId, progress: [0] }], done: [] });
   const fullLog: QuestLog = {
     active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'restless-graves' as const, progress: [0] })),
@@ -36,33 +36,36 @@ describe('whom a dialog step is for', () => {
   ];
 
   it.each([
-    ['no role', NO_LUCIDITY, NO_QUESTS, [true, false, false, true, false, false]],
+    ['no role', NO_PROGRESSION, NO_QUESTS, [true, false, false, true, false, false]],
     ['a Fighter, their trial done', fighter, { active: [], done: ['fighter-trial'] }, [false, true, false, false, false, true]],
     ['a Healer, their trial done', healer, { active: [], done: ['healer-trial'] }, [false, false, true, false, false, false]],
-    ['no role, holding the trial', NO_LUCIDITY, holding('fighter-trial'), [true, false, false, false, true, false]],
-    ['no role, holding another trial', NO_LUCIDITY, holding('healer-trial'), [true, false, false, false, false, false]],
-    ['no role, the quest log full', NO_LUCIDITY, fullLog, [true, false, false, false, false, false]],
-  ] satisfies [string, Lucidity, QuestLog, boolean[]][])("fits a step at the Fighters' master to %s by its condition", (_case, lucidity, quests, fits) => {
-    expect(conditions.map((when) => dialogStepFits(when, { lucidity, quests, people: undefined }, 'fighterMaster'))).toEqual(fits);
-  });
+    ['no role, holding the trial', NO_PROGRESSION, holding('fighter-trial'), [true, false, false, false, true, false]],
+    ['no role, holding another trial', NO_PROGRESSION, holding('healer-trial'), [true, false, false, false, false, false]],
+    ['no role, the quest log full', NO_PROGRESSION, fullLog, [true, false, false, false, false, false]],
+  ] satisfies [string, Progression, QuestLog, boolean[]][])(
+    "fits a step at the Fighters' master to %s by its condition",
+    (_case, progression, quests, fits) => {
+      expect(conditions.map((when) => dialogStepFits(when, { progression, quests, people: undefined }, 'fighterMaster'))).toEqual(fits);
+    },
+  );
 
   it('fits a step for a people to a dreamer of that people alone', () => {
     const sopors = { people: 'sopors' } as const;
     expect([
-      dialogStepFits(sopors, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: 'sopors' }, undefined),
-      dialogStepFits(sopors, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: 'vigils' }, undefined),
-      dialogStepFits(sopors, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people: undefined }, undefined),
+      dialogStepFits(sopors, { progression: NO_PROGRESSION, quests: NO_QUESTS, people: 'sopors' }, undefined),
+      dialogStepFits(sopors, { progression: NO_PROGRESSION, quests: NO_QUESTS, people: 'vigils' }, undefined),
+      dialogStepFits(sopors, { progression: NO_PROGRESSION, quests: NO_QUESTS, people: undefined }, undefined),
     ]).toEqual([true, false, false]);
   });
 
   it('fits a step for everyone to anyone', () => {
-    expect(dialogStepFits(undefined, { lucidity: fighter, quests: NO_QUESTS, people: undefined }, undefined)).toBe(true);
+    expect(dialogStepFits(undefined, { progression: fighter, quests: NO_QUESTS, people: undefined }, undefined)).toBe(true);
   });
 
   it.each([undefined, 'shopkeeper' as const])('fits a step for the own or another role to no one at an NPC offering %s', (service) => {
-    for (const lucidity of [NO_LUCIDITY, fighter]) {
-      expect(dialogStepFits({ role: 'own' }, { lucidity, quests: NO_QUESTS, people: undefined }, service)).toBe(false);
-      expect(dialogStepFits({ role: 'other' }, { lucidity, quests: NO_QUESTS, people: undefined }, service)).toBe(false);
+    for (const progression of [NO_PROGRESSION, fighter]) {
+      expect(dialogStepFits({ role: 'own' }, { progression, quests: NO_QUESTS, people: undefined }, service)).toBe(false);
+      expect(dialogStepFits({ role: 'other' }, { progression, quests: NO_QUESTS, people: undefined }, service)).toBe(false);
     }
   });
 
@@ -85,21 +88,21 @@ describe('the committed scripts', () => {
     libus: npcEntityId('EdariaLibrary', 'libus'),
     memor: npcEntityId('Graveyard', 'memor'),
   } as const;
-  const heard = (entityId: string, lucidity: Lucidity, quests: QuestLog): string[] => {
+  const heard = (entityId: string, progression: Progression, quests: QuestLog): string[] => {
     const npc = npcs.get(entityId)!;
-    return npc.dialog.filter((step) => dialogStepFits(step.when, { lucidity, quests, people: undefined }, npc.service)).map((step) => step.text);
+    return npc.dialog.filter((step) => dialogStepFits(step.when, { progression, quests, people: undefined }, npc.service)).map((step) => step.text);
   };
   const log = (active: QuestId[], done: QuestId[] = []): QuestLog => ({ active: active.map((questId) => ({ questId, progress: [0] })), done });
-  const fighter: Lucidity = { ...NO_LUCIDITY, role: 'fighter' };
-  const healer: Lucidity = { ...NO_LUCIDITY, role: 'healer' };
-  const mystic: Lucidity = { ...NO_LUCIDITY, role: 'mystic' };
+  const fighter: Progression = { ...NO_PROGRESSION, role: 'fighter' };
+  const healer: Progression = { ...NO_PROGRESSION, role: 'healer' };
+  const mystic: Progression = { ...NO_PROGRESSION, role: 'mystic' };
 
   const handOff = 'Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.';
   const pugnax = {
     offer: 'Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.',
     held: 'Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.',
     own: 'Meet a blow with your guard, not your face. Then strike back harder.',
-    other: 'You walk another path now. Walk it upright.',
+    other: 'You learn elsewhere now. Stand up straight all the same.',
     lore: 'In the north the dream frays. Go and see for yourself, but do not go alone.',
   };
   const sana = {
@@ -151,7 +154,7 @@ describe('the committed scripts', () => {
   it.each([
     [
       'a newcomer with no role, offered the errand',
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       NO_QUESTS,
       {
         pugnax: [pugnax.offer, pugnax.lore],
@@ -163,7 +166,7 @@ describe('the committed scripts', () => {
     ],
     [
       "no role, holding the Fighters' trial",
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log(['fighter-trial']),
       {
         pugnax: [pugnax.held, pugnax.lore],
@@ -175,7 +178,7 @@ describe('the committed scripts', () => {
     ],
     [
       "no role, holding the Healers' trial",
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log(['healer-trial']),
       {
         pugnax: [pugnax.lore],
@@ -187,7 +190,7 @@ describe('the committed scripts', () => {
     ],
     [
       "no role, holding the Mystics' trial",
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log(['mystic-trial']),
       {
         pugnax: [pugnax.lore],
@@ -199,7 +202,7 @@ describe('the committed scripts', () => {
     ],
     [
       'no role, the quest log full',
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log(Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => 'restless-graves' as const)),
       {
         pugnax: [pugnax.lore],
@@ -283,7 +286,7 @@ describe('the committed scripts', () => {
     ],
     [
       'no role, on the errand',
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log(['newcomer-errand']),
       {
         pugnax: [pugnax.offer, pugnax.lore],
@@ -295,7 +298,7 @@ describe('the committed scripts', () => {
     ],
     [
       'no role, the errand done',
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log([], ['newcomer-errand']),
       {
         pugnax: [pugnax.offer, pugnax.lore],
@@ -307,7 +310,7 @@ describe('the committed scripts', () => {
     ],
     [
       'no role, sent east of the gate',
-      NO_LUCIDITY,
+      NO_PROGRESSION,
       log(['east-of-the-gate'], ['newcomer-errand']),
       {
         pugnax: [pugnax.offer, pugnax.lore],
@@ -347,20 +350,20 @@ describe('the committed scripts', () => {
       log([], [...broughtWord, 'restless-graves', 'cracked-skulls', 'into-the-crypt']),
       { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.gone] },
     ],
-  ] satisfies [string, Lucidity, QuestLog, Record<keyof typeof SCRIPTED, string[]>][])(
+  ] satisfies [string, Progression, QuestLog, Record<keyof typeof SCRIPTED, string[]>][])(
     'says to %s exactly the steps that fit them',
-    (_case, lucidity, quests, expected) => {
-      expect(Object.fromEntries(Object.entries(SCRIPTED).map(([npc, entityId]) => [npc, heard(entityId, lucidity, quests)]))).toEqual(expected);
+    (_case, progression, quests, expected) => {
+      expect(Object.fromEntries(Object.entries(SCRIPTED).map(([npc, entityId]) => [npc, heard(entityId, progression, quests)]))).toEqual(expected);
     },
   );
 });
 
 describe("Edaria's townsfolk", () => {
   const square = loadSectorFixtures().find((sector) => sector.name === 'EdariaSquare')!;
-  const listeners: [Lucidity, QuestLog][] = [
-    [NO_LUCIDITY, NO_QUESTS],
+  const listeners: [Progression, QuestLog][] = [
+    [NO_PROGRESSION, NO_QUESTS],
     [
-      { ...NO_LUCIDITY, role: 'healer' },
+      { ...NO_PROGRESSION, role: 'healer' },
       { active: [], done: ['healer-trial', 'newcomer-errand'] },
     ],
   ];
@@ -370,8 +373,8 @@ describe("Edaria's townsfolk", () => {
     for (const npc of square.npcs) {
       expect(npc.greeting, npc.id).toBeDefined();
       expect(npc.dialog.length, npc.id).toBeGreaterThan(0);
-      for (const [lucidity, quests] of listeners) {
-        expect(npc.dialog.filter((step) => dialogStepFits(step.when, { lucidity, quests, people: undefined }, npc.service)).length, npc.id).toBe(
+      for (const [progression, quests] of listeners) {
+        expect(npc.dialog.filter((step) => dialogStepFits(step.when, { progression, quests, people: undefined }, npc.service)).length, npc.id).toBe(
           npc.dialog.length,
         );
       }
@@ -399,7 +402,7 @@ describe("spring's keepers", () => {
       .get(entityId)!
       .dialog.filter(
         (step) =>
-          step.when !== undefined && 'people' in step.when && dialogStepFits(step.when, { lucidity: NO_LUCIDITY, quests: NO_QUESTS, people }, undefined),
+          step.when !== undefined && 'people' in step.when && dialogStepFits(step.when, { progression: NO_PROGRESSION, quests: NO_QUESTS, people }, undefined),
       )
       .map((step) => step.text);
 

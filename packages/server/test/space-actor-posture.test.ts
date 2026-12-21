@@ -8,6 +8,7 @@ import { NO_TRANSIENT } from '../src/world/spaceActor.ts';
 import {
   BESIDE_GHOST,
   CUDGEL,
+  FULL_VIGIL,
   GHOST,
   GHOST_AT,
   MOONSTONE,
@@ -18,7 +19,7 @@ import {
   energy,
   engage,
   face,
-  lucidity,
+  progression,
   payloads,
   runSwings,
   wearing,
@@ -177,7 +178,7 @@ describe('a posture', () => {
     const { space, chair } = chairArena();
     const { outbox, sent } = recordingOutbox();
     const entry = chair.entries[0]!.point;
-    const alice = attachPlayer(space, entry, 'alice', { outbox, character: { lucidity: lucidity('fighter', { brace: 1 }) } });
+    const alice = attachPlayer(space, entry, 'alice', { outbox, character: { progression: progression('fighter', { brace: 1 }) } });
     space.handleSheathe(alice.entityId);
     space.handleTakeSeat(chair.ref, alice.entityId);
     const before = sent.length;
@@ -200,7 +201,7 @@ describe('a posture', () => {
     const { outbox, sent } = recordingOutbox();
     const entry = chair.entries[0]!.point;
     const alice = makeCharacter(entry, 'alice');
-    const fighter = { ...alice, lucidity: lucidity('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) };
+    const fighter = { ...alice, progression: progression('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) };
     space.attach(fighter, carrying(), outbox, 0, 'en', { ...NO_TRANSIENT, allowance: 0 });
     space.handleTarget(GHOST, alice.id);
     space.handleTakeSeat(chair.ref, alice.id);
@@ -222,7 +223,7 @@ describe('a posture', () => {
     const entry = chair.entries[0]!.point;
     const healer = attachPlayer(space, entry, 'healer', {
       outbox,
-      character: { lucidity: lucidity('healer', { touch: 2 }) },
+      character: { progression: progression('healer', { touch: 2 }) },
       inventory: wearing(MOONSTONE),
     });
     const bob = attachPlayer(space, { x: 6.5, z: 5.05 }, 'bob', { character: wounded(50) });
@@ -241,7 +242,7 @@ describe('a posture', () => {
     const { outbox, sent } = recordingOutbox();
     const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', {
       outbox,
-      character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
+      character: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) },
       inventory: wearing(MOONSTONE),
     });
     const bob = attachPlayer(space, { x: 5, z: 5.7 }, 'bob', { character: { energy: energy({ healthCurrent: 0 }) } });
@@ -324,7 +325,7 @@ describe('a posture', () => {
     const { outbox, sent } = recordingOutbox();
     const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', {
       outbox,
-      character: { lucidity: lucidity('healer', { touch: 2 }) },
+      character: { progression: progression('healer', { touch: 2 }) },
       inventory: wearing(MOONSTONE),
     });
     const bob = attachPlayer(space, { x: 5, z: 5.7 }, 'bob', { character: wounded(50) });
@@ -456,7 +457,10 @@ describe('the stance squared up to strike', () => {
   it('never comes to a Healer mending a dreamer', () => {
     const { space, steps } = arena({}, { ghost: false });
     const { outbox, sent } = recordingOutbox();
-    const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', { character: { lucidity: lucidity('healer', { touch: 2 }) }, inventory: wearing(MOONSTONE) });
+    const healer = attachPlayer(space, { x: 5, z: 5 }, 'healer', {
+      character: { progression: progression('healer', { touch: 2 }) },
+      inventory: wearing(MOONSTONE),
+    });
     const bob = attachPlayer(space, { x: 5, z: 5.7 }, 'bob', { outbox, character: wounded(50) });
     engage(space, bob.entityId, healer.entityId);
     steps(5);
@@ -501,7 +505,7 @@ describe('a nightmare reaching a posed dreamer', () => {
       options.shield === undefined
         ? NO_TRANSIENT
         : { ...NO_TRANSIENT, effects: [{ effectId: 'warded' as const, seconds: 60, sourceId: alice.id, rank: 1, shield: options.shield }] };
-    space.attach({ ...alice, energy: energy({ healthCurrent: options.health ?? 100 }) }, carrying(), outbox, 0, 'en', transient);
+    space.attach({ ...alice, energy: energy({ healthCurrent: options.health ?? FULL_VIGIL.healthMax }) }, carrying(), outbox, 0, 'en', transient);
     space.handleEmote('sit', alice.id);
     const from = sent.length;
     for (let step = 0; step < 100 && !payloads(sent.slice(from), 'blow').some((blow) => blow.targetId === alice.id); step += 1) steps(1);
@@ -543,7 +547,7 @@ describe('a nightmare reaching a posed dreamer', () => {
 
   it.each([
     ['surviving it', 100, ['energy', 'condition', 'posture']],
-    ['felled by it', 40, ['energy', 'condition', 'correction', 'posture']],
+    ['felled by it', 35, ['energy', 'condition', 'correction', 'posture']],
   ] as const)('stands a dreamer caught in the wail up last, %s, with no blow', (_label, health, tags) => {
     const { space, steps } = lair();
     const { outbox, sent } = recordingOutbox();
@@ -1001,7 +1005,7 @@ describe('a seat', () => {
     for (let step = 0; step < 100 && !space.isFallen(alice); step += 1) steps(1);
     const raise = (): void => {
       const healer = attachPlayer(space, offset(entry, 0.7), 'healer', {
-        character: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) },
+        character: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) },
         inventory: wearing(MOONSTONE),
       });
       engage(space, alice, healer.entityId);

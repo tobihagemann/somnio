@@ -7,7 +7,7 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    * Strict equality at the hello gate on both sides: a mismatch in either direction rejects the
    * connection rather than degrading it. Bump it when the wire breaks.
    */
-  helloVersion: 35,
+  helloVersion: 40,
   maxFrameLength: 1 << 20,
 
   /** UTF-8 byte cap for `email` on login/registration, for a character's name, for item ids, and for the record ids inside a sector. */
@@ -82,8 +82,10 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxBounties: 64,
   /** The most stat lines an item carries, generous over the four a rare item rolls. */
   maxItemAffixes: 8,
-  /** The most ranks a `lucidity` frame carries, generous over the teachings there are. */
-  maxLucidityRanks: 32,
+  /** The most talents a `progression` frame carries, generous over the talents there are. */
+  maxTalents: 128,
+  /** The places of a bar, one for each of slots 2 to 6: a `progression` frame and a `setBar` carry every one. */
+  barPlaces: 5,
   /** The most effects an `effects` frame carries, generous over the effects there are. */
   maxEntityEffects: 32,
   /** The most cooldowns a `cooldowns` frame carries, generous over the abilities there are. */
@@ -101,6 +103,9 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    */
   frameSizeSlack: 64,
 } as const;
+
+/** The highest level a dreamer reaches, which bounds every level a frame carries. */
+export const LEVEL_CAP = 30;
 
 /** The WebSocket-layer frame ceiling (`ws`'s `maxPayload`): the encoder guard plus the slack. */
 export const MAX_WIRE_FRAME_SIZE = SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength + SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack;

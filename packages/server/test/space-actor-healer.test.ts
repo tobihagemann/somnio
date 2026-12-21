@@ -15,7 +15,7 @@ import {
   energy,
   energyOf,
   engage,
-  lucidity,
+  progression,
   payloads,
   setWorn,
   wearing,
@@ -26,11 +26,11 @@ import { attachPlayer, makeMonsterSpawn } from './support/sectorFactory.ts';
 
 /**
  * A Healer who has learned every bar ability at rank 1, and the raise: Deep Mend lands 35 after a
- * 1.5 s channel, Renewal heals 2.5 a second for 10 s, Radiance heals 15 round them, and Calm halves
- * their threat.
+ * 1.5 s channel, Renewal heals 2.5 a second for 10 s, Radiance heals 55 round them, and Calm halves
+ * their threat. A dreamer outside a fight recovers a unit of health each second besides.
  */
 const HEALER: Partial<Character> = {
-  lucidity: lucidity('healer', { touch: 2, depth: 1, 'drawing-back': 1, 'deep-mend': 1, renewal: 1, radiance: 1, calm: 1 }),
+  progression: progression('healer', { touch: 2, depth: 1, 'drawing-back': 1, 'deep-mend': 1, renewal: 1, radiance: 1, calm: 1 }),
 };
 const ALICE_AT: Point = { x: 5, z: 5 };
 /** In Deep Mend's and Renewal's range of `ALICE_AT`, and in mend reach of it. */
@@ -68,9 +68,9 @@ describe('Deep Mend', () => {
     space.handleUseAbility('deep-mend', alice.entityId);
     expect(energyOf(space, alice.entityId).spiritCurrent).toBe(82);
     steps(CHANNEL_STEPS - 1);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(50);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(51);
     steps(1);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(85);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(86);
     expect(payloads(await collectMessages(bob.outbox), 'ability')).toEqual([
       { entityId: alice.entityId, abilityId: 'deep-mend', targetId: bob.entityId, phase: 'start', seconds: 1.5 },
       { entityId: alice.entityId, abilityId: 'deep-mend', targetId: bob.entityId, phase: 'done' },
@@ -82,7 +82,7 @@ describe('Deep Mend', () => {
     const alice = attachPlayer(field.space, ALICE_AT, 'alice', { character: { ...HEALER, ...wounded(50) }, inventory: wearing(MOONSTONE) });
     field.space.handleUseAbility('deep-mend', alice.entityId);
     field.steps(CHANNEL_STEPS);
-    expect(energyOf(field.space, alice.entityId).healthCurrent).toBe(85);
+    expect(energyOf(field.space, alice.entityId).healthCurrent).toBe(86);
     expect(phases(await collectMessages(alice.outbox))).toEqual([
       ['start', 1.5],
       ['done', undefined],
@@ -96,7 +96,7 @@ describe('Deep Mend', () => {
     space.handleUseAbility('deep-mend', alice.entityId);
     space.handleMove({ ...ALICE_AT, facing: 90, gait: 'jog', placementRevision: 0 }, alice.entityId);
     steps(CHANNEL_STEPS);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(85);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(86);
 
     steps(120);
     space.handleUseAbility('deep-mend', alice.entityId);
@@ -168,10 +168,10 @@ describe('Deep Mend', () => {
     space.handleEngage(true, alice.entityId);
     space.handleUseAbility('deep-mend', alice.entityId);
     steps(CHANNEL_STEPS - 1);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(20);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(21);
     steps(1);
     // Deep Mend's 35, and a mend's 15 at the first rank of Depth.
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(70);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(71);
     expect(payloads(await collectMessages(bob.outbox), 'mend')).toHaveLength(1);
   });
 
@@ -188,7 +188,7 @@ describe('Deep Mend', () => {
     const later = attachPlayer(space, { x: 6, z: 6 }, 'later');
     steps(1);
     expect(payloads(await collectMessages(later.outbox), 'raising').map(({ state }) => state)).toEqual(['holding']);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(85);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(86);
   });
 
   it('holds a raise its Healer already holds on to at its pace while it runs, and adds their pace again once it lands', async () => {
@@ -215,13 +215,15 @@ describe('Deep Mend', () => {
     const landed = await raiseNow(space);
     expect(landed.progress).toBe(before.progress);
     expect(landed.pausedSeconds).toBeUndefined();
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(85);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(86);
     steps(1);
     expect((await raiseNow(space)).progress).toBeCloseTo(before.progress + 0.05 / COMBAT.raise.seconds, 9);
   });
 
   it('charges a Healer no raise spirit for the seconds their channel holds their pace back, while the other pays for theirs', () => {
-    const field = arena({}, { ghost: false });
+    // A Ghost beside Dave that misses every strike, so he raises in a fight, where Spirit comes back slowly.
+    const field = arena({ monsterSpawns: [makeMonsterSpawn({ x: 5.7, z: 6.7 })] });
+    field.dice.hit = false;
     const { space, steps } = field;
     const { alice, bob } = healerAndBob(field);
     const carol = attachPlayer(space, { x: 5, z: 5.7 }, 'carol', { character: wounded(0) });
@@ -236,8 +238,8 @@ describe('Deep Mend', () => {
     const [aliceBefore, daveBefore] = spirit();
     steps(CHANNEL_STEPS - 1);
     const [aliceAfter, daveAfter] = spirit();
-    // Dave pays for the 1.45 s he paced, and Alice, channeling throughout, only recovers.
-    expect(daveBefore! - daveAfter!).toBeGreaterThanOrEqual(Math.floor((COMBAT.raise.spiritCost * 1.4) / COMBAT.raise.seconds));
+    // Dave pays for the 1.45 s he paced, less the unit he gets back in the fight meanwhile, and Alice, channeling throughout, only recovers.
+    expect(daveBefore! - daveAfter!).toBeGreaterThanOrEqual(Math.floor((COMBAT.raise.spiritCost * 1.4) / COMBAT.raise.seconds) - 1);
     expect(aliceAfter).toBeGreaterThanOrEqual(aliceBefore!);
   });
 
@@ -416,7 +418,7 @@ describe('a heal over time through a door', () => {
   function renewed(rank: number) {
     const field = arena({}, { ghost: false });
     const alice = attachPlayer(field.space, ALICE_AT, 'alice', {
-      character: { lucidity: lucidity('healer', { touch: 2, renewal: rank }) },
+      character: { progression: progression('healer', { touch: 2, renewal: rank }) },
       inventory: wearing(MOONSTONE),
     });
     const bob = attachPlayer(field.space, BOB_AT, 'bob', { character: wounded(40) });
@@ -439,7 +441,9 @@ describe('a heal over time through a door', () => {
     const first = renewed(3);
     first.steps(6 * 20);
     const carried = first.space.handOver(first.bob.entityId, false)!.transient;
-    expect(carried.effects).toEqual([{ effectId: 'renewing', seconds: 4, sourceId: first.alice.entityId, rank: 3, heal: { seconds: 1, owed: 0 } }]);
+    expect(carried.effects).toEqual([
+      { effectId: 'renewing', seconds: 4, sourceId: first.alice.entityId, rank: 3, heal: { seconds: 1, owed: 0, perSecond: 4 } },
+    ]);
 
     const second = arrive(first.bob, carried);
     second.steps(100);
@@ -457,7 +461,7 @@ describe('a heal over time through a door', () => {
     const before = first.given();
     expect(before).toBe(7);
     const carried = first.space.handOver(first.bob.entityId, false)!.transient;
-    expect(carried.effects.map(({ heal }) => heal)).toEqual([{ seconds: 0.5, owed: 0.5 }]);
+    expect(carried.effects.map(({ heal }) => heal)).toEqual([{ seconds: 0.5, owed: 0.5, perSecond: 2.5 }]);
     const second = arrive(first.bob, carried);
     second.steps(12 * 20);
     expect(before + second.given()).toBe(25);
@@ -469,7 +473,7 @@ describe('a heal over time through a door', () => {
     const carried = first.space.handOver(first.bob.entityId, false)!.transient;
     const given = payloads(await collectMessages(first.bob.outbox), 'energy').at(-1)!.healthCurrent - 40;
     expect(given).toBe(2);
-    expect(carried.effects.map(({ heal }) => heal)).toEqual([{ seconds: 0.99, owed: 0.5 }]);
+    expect(carried.effects.map(({ heal }) => heal)).toEqual([{ seconds: 0.99, owed: 0.5, perSecond: 2.5 }]);
     const second = arrive(first.bob, carried);
     second.steps(12 * 20);
     expect(given + second.given()).toBe(25);
@@ -479,22 +483,22 @@ describe('a heal over time through a door', () => {
 describe('Radiance', () => {
   it('heals every standing dreamer within five meters of the Healer, the Healer included, and none further or fallen', () => {
     const { space } = arena({}, { ghost: false });
-    const alice = attachPlayer(space, ALICE_AT, 'alice', { character: { ...HEALER, ...wounded(50) }, inventory: wearing(MOONSTONE) });
-    const near = attachPlayer(space, { x: 9.9, z: 5 }, 'near', { character: wounded(50) });
-    const far = attachPlayer(space, { x: 10.1, z: 5 }, 'far', { character: wounded(50) });
+    const alice = attachPlayer(space, ALICE_AT, 'alice', { character: { ...HEALER, ...wounded(40) }, inventory: wearing(MOONSTONE) });
+    const near = attachPlayer(space, { x: 9.9, z: 5 }, 'near', { character: wounded(40) });
+    const far = attachPlayer(space, { x: 10.1, z: 5 }, 'far', { character: wounded(40) });
     const fallen = attachPlayer(space, { x: 6, z: 5 }, 'fallen', { character: wounded(0) });
     space.handleUseAbility('radiance', alice.entityId);
-    expect([alice, near, far, fallen].map(({ entityId }) => energyOf(space, entityId).healthCurrent)).toEqual([65, 65, 50, 0]);
+    expect([alice, near, far, fallen].map(({ entityId }) => energyOf(space, entityId).healthCurrent)).toEqual([95, 95, 40, 0]);
     expect(energyOf(space, alice.entityId).spiritCurrent).toBe(78);
   });
 });
 
 describe("the Votive Flame, the Healers' set at tier 3", () => {
-  /** A Healer at `ALICE_AT` with the Moonstone in hand and the pieces given, targeting a dreamer at `BOB_AT` at 50 health. */
+  /** A Healer at `ALICE_AT` with the Moonstone in hand and the pieces given, targeting a dreamer at `BOB_AT` at 20 health. */
   function setHealer(worn: ItemInstance[]) {
     const field = arena({}, { ghost: false });
     const alice = attachPlayer(field.space, ALICE_AT, 'alice', { character: HEALER, inventory: wearing(MOONSTONE, ...worn) });
-    const bob = attachPlayer(field.space, BOB_AT, 'bob', { character: wounded(50) });
+    const bob = attachPlayer(field.space, BOB_AT, 'bob', { character: wounded(20) });
     field.space.handleTarget(bob.entityId, alice.entityId);
     return { ...field, alice, bob };
   }
@@ -509,16 +513,17 @@ describe("the Votive Flame, the Healers' set at tier 3", () => {
   });
 
   it.each([
-    ['no set', undefined, 1.5, 30],
-    // A third shorter, and its heal untouched by the step that strengthens Radiance's.
-    ['six pieces', 'healer', 1, 20],
-  ] as const)('channels Deep Mend for its seconds and heals its 35: %s', async (_label, line, seconds, channelSteps) => {
+    // A unit recovered within the channel's second and a half.
+    ['no set', undefined, 1.5, 30, 21],
+    // A third shorter, the unit recovered in the step it lands, and its heal untouched by the step that strengthens Radiance's.
+    ['six pieces', 'healer', 1, 20, 20],
+  ] as const)('channels Deep Mend for its seconds and heals its 35: %s', async (_label, line, seconds, channelSteps, before) => {
     const { space, steps, alice, bob } = setHealer(setWorn(6, line));
     space.handleUseAbility('deep-mend', alice.entityId);
     steps(channelSteps - 1);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(50);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(before);
     steps(1);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(85);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(21 + 35);
     expect(phases(await collectMessages(alice.outbox))).toEqual([
       ['start', seconds],
       ['done', undefined],
@@ -526,13 +531,13 @@ describe("the Votive Flame, the Healers' set at tier 3", () => {
   });
 
   it.each([
-    ['no set', undefined, 15],
-    // A third more.
-    ['six pieces', 'healer', 20],
+    ['no set', undefined, 55],
+    // A third more, to the nearest unit.
+    ['six pieces', 'healer', 73],
   ] as const)('heals with Radiance: %s', (_label, line, healed) => {
     const { space, alice, bob } = setHealer(setWorn(6, line));
     space.handleUseAbility('radiance', alice.entityId);
-    expect(energyOf(space, bob.entityId).healthCurrent).toBe(50 + healed);
+    expect(energyOf(space, bob.entityId).healthCurrent).toBe(20 + healed);
   });
 });
 
@@ -547,7 +552,7 @@ describe("a Healer's threat", () => {
     const { space, dice, steps } = withGround();
     // One landed swing raises 11 threat; Deep Mend's 35 raises 17.5, and Calm leaves 8.75 of it.
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 1 }), ...wounded(60) },
+      character: { progression: progression('fighter', { strike: 1 }), ...wounded(60) },
       inventory: wearing(CUDGEL),
     });
     const healer = attachPlayer(space, NEARER, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
@@ -566,7 +571,7 @@ describe("a Healer's threat", () => {
   it('rises at half the rate for what the Healer heals while Calm holds', async () => {
     const { space, dice, steps } = withGround();
     const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
-      character: { lucidity: lucidity('fighter', { strike: 1 }), ...wounded(60) },
+      character: { progression: progression('fighter', { strike: 1 }), ...wounded(60) },
       inventory: wearing(CUDGEL),
     });
     const healer = attachPlayer(space, NEARER, 'healer', { character: HEALER, inventory: wearing(MOONSTONE) });
@@ -580,8 +585,8 @@ describe("a Healer's threat", () => {
     steps(15);
     space.handleUseAbility('deep-mend', healer.entityId);
     steps(CHANNEL_STEPS + 30);
-    // Mended: 51 after the Ghost's one landed strike, then Deep Mend's 35, and a unit recovered.
-    expect(energyOf(space, fighter.entityId).healthCurrent).toBe(87);
+    // Mended: 51 after the Ghost's one landed strike, then Deep Mend's 35, and three units recovered.
+    expect(energyOf(space, fighter.entityId).healthCurrent).toBe(89);
     expect(struckBy(await collectMessages(healer.outbox))).toEqual([fighter.entityId, fighter.entityId, fighter.entityId]);
   });
 });

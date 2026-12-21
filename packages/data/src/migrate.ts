@@ -11,6 +11,12 @@ import { down as wardrobeSlotsDown, up as wardrobeSlotsUp } from './migrations/0
 import { down as itemLinesDown, up as itemLinesUp } from './migrations/0007_item_lines.ts';
 import { down as dropWorldClockDown, up as dropWorldClockUp } from './migrations/0008_drop_world_clock.ts';
 import { down as autumnWoodMovedDown, up as autumnWoodMovedUp } from './migrations/0009_autumn_wood_moved.ts';
+import { down as levelsDown, up as levelsUp } from './migrations/0010_levels.ts';
+import { down as talentsDown, up as talentsUp } from './migrations/0011_talents.ts';
+import { down as specsDown, up as specsUp } from './migrations/0012_specs.ts';
+import { down as luckDown, up as luckUp } from './migrations/0013_luck.ts';
+import { down as steadinessPoolDown, up as steadinessPoolUp } from './migrations/0014_steadiness_pool.ts';
+import { down as requiredLevelDown, up as requiredLevelUp } from './migrations/0015_required_level.ts';
 
 /** The migration list, in order. In memory rather than a filesystem walk: nothing compiles the tree. */
 const MIGRATIONS: Record<string, Migration> = {
@@ -23,6 +29,12 @@ const MIGRATIONS: Record<string, Migration> = {
   '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
   '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
   '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
+  '0010_levels': { up: levelsUp, down: levelsDown },
+  '0011_talents': { up: talentsUp, down: talentsDown },
+  '0012_specs': { up: specsUp, down: specsDown },
+  '0013_luck': { up: luckUp, down: luckDown },
+  '0014_steadiness_pool': { up: steadinessPoolUp, down: steadinessPoolDown },
+  '0015_required_level': { up: requiredLevelUp, down: requiredLevelDown },
 };
 
 const provider: MigrationProvider = {

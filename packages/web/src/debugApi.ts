@@ -6,10 +6,10 @@ import type {
   Energy,
   InventoryMessage,
   LootContentsMessage,
-  LucidityMessage,
   NightmareRank,
   Outfit,
   Posture,
+  ProgressionMessage,
   QuestsMessage,
   SeatRef,
   TelegraphKind,
@@ -24,7 +24,7 @@ import type { PlaceVoiceState } from '@/audio/placeSound';
  *
  * It reads through `_`-prefixed test seams on `WorldScene` (`scene/worldScene.ts`) and adds
  * controller and session state the scene never sees — connection state, the space and sector, the
- * chat scrollback, the presented overlay, the zoom factor, the player's own pools, lucidity,
+ * chat scrollback, the presented overlay, the zoom factor, the player's own pools, progression,
  * inventory, and quests, the quest markers in view, what the quest tracker says, where the
  * Character window draws their body, what each dreamer's hands hold, the walk under way, the
  * target, the belt's abilities with their cooldowns, the frames' effects, channels, and raises, the
@@ -57,7 +57,7 @@ export interface SomnioDebugAPI {
    * the way a floor sit sat down facing, the quarter turns a sitter's body has taken, sheathed hands,
    * and whether they stand with slot 1 on as Attack. It is absent while they stand with their hands
    * drawn and slot 1 not attacking. `rank` is an elite's or a boss's, and `trait` an elite's; absent
-   * for any other entity.
+   * for any other entity. `level` is a dreamer's or a nightmare's, or a summon's owner's, and absent for an NPC.
    */
   entities(): {
     id: string;
@@ -66,6 +66,7 @@ export interface SomnioDebugAPI {
     x: number;
     z: number;
     condition: string;
+    level?: number;
     people?: People;
     outfit?: Outfit;
     posture?: Posture;
@@ -74,7 +75,8 @@ export interface SomnioDebugAPI {
   }[];
   /** The player's own pools, as last sent. */
   energy(): Energy;
-  lucidity(): LucidityMessage;
+  /** The player's level, the experience gathered since, their role, their path, their talents, and their bar, as last sent. */
+  progression(): ProgressionMessage;
   /** What the player carries, as last sent, the bag at its places, without the items this build does not know. */
   inventory(): InventoryMessage;
   /**
@@ -106,9 +108,8 @@ export interface SomnioDebugAPI {
    * is turned from its usual view, in degrees; `undefined` while it is not shown.
    */
   characterBody(): { left: number; top: number; width: number; height: number; turnDegrees: number } | undefined;
-  winded(): boolean;
-  /** Whether Run is on. */
-  running(): boolean;
+  /** Whether Walk is on. */
+  walking(): boolean;
   /** Whether slot 1 is on. */
   engaged(): boolean;
   /** What slot 1 does at the target, or `undefined` while it cannot be switched on. */
@@ -243,6 +244,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         x: entity.position.x,
         z: entity.position.z,
         condition: entity.condition,
+        ...(entity.level === undefined ? {} : { level: entity.level }),
         ...(entity.people === undefined ? {} : { people: entity.people }),
         ...(entity.outfit === undefined ? {} : { outfit: entity.outfit.map((piece) => ({ ...piece })) }),
         ...(entity.posture === undefined ? {} : { posture: structuredClone(entity.posture) }),
@@ -250,7 +252,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         ...(entity.trait === undefined ? {} : { trait: entity.trait }),
       })),
     energy: () => shell.session.energy,
-    lucidity: () => shell.session.lucidity,
+    progression: () => shell.session.progression,
     inventory: () => inventoryMessage(shell.session.inventory),
     quests: () => questsMessage(shell.session.quests, shell.session.bounties),
     questMarkers: () => {
@@ -278,8 +280,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
       if (width === 0 || height === 0) return undefined;
       return { left, top, width, height, turnDegrees: (shell.hud.bodyTurn(performance.now()) * 180) / Math.PI };
     },
-    winded: () => shell.session.winded,
-    running: () => shell.session.running,
+    walking: () => shell.session.walking,
     engaged: () => shell.session.engaged,
     engageAction: () => shell.session.engageAction(),
     servicePanel: () => shell.session.servicePanel?.id,
@@ -288,11 +289,17 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
     queue: () => [...shell.session.queue],
     vitals: (entityId) => shell.session.vitalsOf(entityId),
     abilities: () =>
-      shell.session.abilitySlots().map(({ abilityId, refusal, cooldown }) => ({
-        abilityId,
-        usable: refusal === undefined,
-        cooldownSeconds: cooldown === undefined ? 0 : secondsUntil(cooldown.endsAtMs),
-      })),
+      shell.session.abilitySlots().flatMap((slot) =>
+        slot === undefined
+          ? []
+          : [
+              {
+                abilityId: slot.abilityId,
+                usable: slot.refusal === undefined,
+                cooldownSeconds: slot.cooldown === undefined ? 0 : secondsUntil(slot.cooldown.endsAtMs),
+              },
+            ],
+      ),
     effects: (entityId) =>
       shell.session.effectsOf(entityId).map(({ effectId, endsAtMs }) => ({ effectId, ...(endsAtMs === undefined ? {} : { seconds: secondsUntil(endsAtMs) }) })),
     channel: (entityId) => {

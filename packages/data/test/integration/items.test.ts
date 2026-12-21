@@ -42,7 +42,7 @@ describe('item repository', () => {
     await harness.stop();
   });
 
-  it('saves and reloads the coins, the items worn in their slots with their affixes, shoulders among them, a bracelet on each bracelet slot, and the bag at its places', async () => {
+  it('saves and reloads the coins, the items worn in their slots with their affixes and the level each requires, shoulders among them, a bracelet on each bracelet slot, and the bag at its places', async () => {
     const character = await newCharacter();
     const [first, second, third] = [newItemId(), newItemId(), newItemId()].sort();
     const dagger: ItemInstance = { ...commonInstance('dagger'), id: first! };
@@ -54,13 +54,20 @@ describe('item repository', () => {
       affixes: [
         { affixId: 'damage', value: 2 },
         { affixId: 'swing-speed', value: 5 },
-        { affixId: 'balance-recovery', value: 12 },
+        { affixId: 'steadiness', value: 12 },
       ],
+      requiredLevel: 6,
     };
     const amulet: ItemInstance = { ...commonInstance('amulet'), rarity: 'uncommon', affixes: [{ affixId: 'spirit', value: 4 }] };
     const bracelet = commonInstance('bracelet');
     const secondBracelet: ItemInstance = { ...commonInstance('bracelet'), rarity: 'uncommon', affixes: [{ affixId: 'mend-depth', value: 2 }] };
-    const shoulders: ItemInstance = { ...commonInstance('shoulders'), tier: 3, rarity: 'uncommon', affixes: [{ affixId: 'guard', value: 5 }] };
+    const shoulders: ItemInstance = {
+      ...commonInstance('shoulders'),
+      tier: 3,
+      rarity: 'uncommon',
+      affixes: [{ affixId: 'guard', value: 5 }],
+      requiredLevel: 30,
+    };
     const inventory: Inventory = {
       coins: 137,
       equipped: { mainHand: sword, neck: amulet, head: cap, shoulders, bracelet1: bracelet, bracelet2: secondBracelet },
@@ -73,9 +80,16 @@ describe('item repository', () => {
     expect(await items.load(character.id)).toEqual(inventory);
   });
 
+  it('saves and reloads a weapon in each hand', async () => {
+    const character = await newCharacter();
+    const inventory: Inventory = { coins: 0, equipped: { mainHand: commonInstance('sword'), offHand: commonInstance('dagger') }, bag: [] };
+    await checkpoint(character, inventory);
+    expect(await items.load(character.id)).toEqual(inventory);
+  });
+
   it('saves and reloads a set piece with its line', async () => {
     const character = await newCharacter();
-    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer') };
+    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer', 1) };
     const inventory: Inventory = { coins: 0, equipped: { head: wimple }, bag: [] };
     await checkpoint(character, inventory);
     expect(await items.load(character.id)).toEqual(inventory);
@@ -83,7 +97,7 @@ describe('item repository', () => {
 
   it('loads a set piece saved with rolled lines, one no longer known included, without them, and saves it so', async () => {
     const character = await newCharacter();
-    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer') };
+    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer', 1) };
     await checkpoint(character, { coins: 0, equipped: { head: wimple }, bag: [] });
     await sql`UPDATE items SET affixes = ${JSON.stringify([
       { affixId: 'health', value: 14 },
@@ -129,11 +143,20 @@ describe('item repository', () => {
   it.each([
     [
       'two items worn in one slot',
-      sql`INSERT INTO items (id, character_id, base_id, tier, rarity, affixes, equipped_slot)
-      SELECT gen_random_uuid(), id, 'dagger', 1, 'common', '[]', 'mainHand' FROM characters WHERE name = 'Odd'`,
+      sql`INSERT INTO items (id, character_id, base_id, tier, rarity, affixes, required_level, equipped_slot)
+      SELECT gen_random_uuid(), id, 'dagger', 1, 'common', '[]', 1, 'mainHand' FROM characters WHERE name = 'Odd'`,
     ],
     ['coins below zero', sql`UPDATE characters SET coins = -1 WHERE name = 'Odd'`],
     ['a tier past the fifth', sql`UPDATE items SET tier = 6 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
+    ['no required level', sql`UPDATE items SET required_level = NULL FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
+    [
+      'a required level below the first',
+      sql`UPDATE items SET required_level = 0 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`,
+    ],
+    [
+      'a required level past the cap',
+      sql`UPDATE items SET required_level = 31 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`,
+    ],
     ['an unknown rarity', sql`UPDATE items SET rarity = 'legendary' FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
     ['an epic without a line', sql`UPDATE items SET rarity = 'epic' FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
     ['a line on an item not epic', sql`UPDATE items SET line = 'healer' FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
@@ -148,8 +171,8 @@ describe('item repository', () => {
     ],
     [
       'two items at one bag place',
-      sql`INSERT INTO items (id, character_id, base_id, tier, rarity, affixes, bag_place)
-      SELECT gen_random_uuid(), id, 'dagger', 1, 'common', '[]', place FROM characters, (VALUES (5), (5)) AS places (place) WHERE name = 'Odd'`,
+      sql`INSERT INTO items (id, character_id, base_id, tier, rarity, affixes, required_level, bag_place)
+      SELECT gen_random_uuid(), id, 'dagger', 1, 'common', '[]', 1, place FROM characters, (VALUES (5), (5)) AS places (place) WHERE name = 'Odd'`,
     ],
     [
       'an item both worn and in the bag',
@@ -170,7 +193,7 @@ describe('item repository', () => {
     ['a base', sql`UPDATE items SET base_id = 'lantern'`],
     ['an affix', sql`UPDATE items SET affixes = '[{"affixId": "luck", "value": 3}]'`],
     ['a value that is no whole number', sql`UPDATE items SET affixes = '[{"affixId": "damage", "value": 1.5}]'`],
-    ['an item worn in a slot its base does not fit', sql`UPDATE items SET equipped_slot = 'offHand'`],
+    ['an item worn in a slot its base does not fit', sql`UPDATE items SET equipped_slot = 'head'`],
     ['a bracelet worn round the neck', sql`UPDATE items SET base_id = 'bracelet', equipped_slot = 'neck'`],
     ['a set piece at a tier no set is made at', sql`UPDATE items SET base_id = 'cap', tier = 2, equipped_slot = 'head', rarity = 'epic', line = 'healer'`],
     ['a set piece of a base no set is made of', sql`UPDATE items SET tier = 3, rarity = 'epic', line = 'healer'`],

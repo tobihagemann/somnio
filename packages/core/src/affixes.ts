@@ -20,7 +20,7 @@ interface Affix {
  * The stat lines items roll, by id. Every kind of slot offers at least the four a rare item rolls at
  * each tier a nightmare drops, since `rollItem` refuses a count its pool cannot fill. Both bounds of
  * a line rise from each tier to the next, though neighboring ranges may overlap. An id is saved with
- * every item that rolled it, so it is kebab-case like a teaching id. The ranges are tuned in play,
+ * every item that rolled it, so it is kebab-case like a record id. The ranges are tuned in play,
  * as `COMBAT`'s numbers are.
  */
 export const AFFIXES = {
@@ -39,6 +39,13 @@ export const AFFIXES = {
     tiers: { 1: [3, 8], 2: [6, 13], 3: [10, 18] },
   },
   spirit: { stat: 'spiritMax', worth: 5, nameKey: '%@ of Reverie', slots: ['offHand', 'neck', 'bracelet'], tiers: { 1: [3, 8], 2: [6, 13], 3: [10, 18] } },
+  crit: {
+    stat: 'critChance',
+    worth: 22,
+    nameKey: '%@ of Precision',
+    slots: ['mainHand', 'hands', 'neck', 'bracelet'],
+    tiers: { 1: [1, 2], 2: [2, 3], 3: [3, 4] },
+  },
   damage: { stat: 'damage', worth: 13, nameKey: '%@ of Might', slots: ['mainHand', 'hands', 'neck', 'bracelet'], tiers: { 1: [1, 3], 2: [2, 5], 3: [4, 7] } },
   guard: {
     stat: 'guard',
@@ -48,12 +55,12 @@ export const AFFIXES = {
     tiers: { 1: [1, 3], 2: [2, 5], 3: [4, 7] },
   },
   'swing-speed': { stat: 'swingSpeed', worth: 5, nameKey: '%@ of Haste', slots: ['mainHand', 'hands'], tiers: { 1: [3, 8], 2: [6, 11], 3: [9, 14] } },
-  'balance-recovery': {
-    stat: 'balanceRecovery',
-    worth: 3,
+  steadiness: {
+    stat: 'balanceMax',
+    worth: 5,
     nameKey: '%@ of Steadiness',
     slots: ['mainHand', 'head', 'shoulders', 'chest', 'legs', 'feet', 'neck', 'bracelet'],
-    tiers: { 1: [5, 15], 2: [10, 22], 3: [16, 30] },
+    tiers: { 1: [3, 9], 2: [6, 13], 3: [10, 18] },
   },
   'spirit-recovery': {
     stat: 'spiritRecovery',
@@ -91,30 +98,46 @@ function rollWithin([least, most]: readonly [number, number], random: () => numb
   return least + Math.floor(random() * (most - least + 1));
 }
 
+/** The share of an item's lines that are one of the lines it leans to, where its slot still offers one. */
+const FAVORED_SHARE = 0.5;
+
 /**
  * As many affixes as the rarity rolls for an item of the base at the tier, each one allowed on the
- * base's slot at that tier and none twice, each with a value in its range.
+ * base's slot at that tier and none twice, each with a value in its range. Each is, by
+ * `FAVORED_SHARE`, one of the `favored` lines the slot offers and the item has not taken yet, where
+ * there is one, and otherwise any line left.
  */
-function rollAffixes(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, random: () => number): RolledAffix[] {
+function rollAffixes(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, random: () => number, favored: readonly AffixId[]): RolledAffix[] {
   const base = baseItem(baseId);
   const pool = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(base.slot) && affix(affixId).tiers[tier] !== undefined);
   const count = rollWithin(AFFIX_COUNTS[rarity], random);
   if (count > pool.length) throw new Error(`${baseId} rolls at most ${pool.length} affixes at tier ${tier}`);
   const affixes: RolledAffix[] = [];
   for (let index = 0; index < count; index += 1) {
-    const affixId = pool.splice(Math.floor(random() * pool.length), 1)[0]!;
+    const offered = pool.filter((affixId) => favored.includes(affixId));
+    const from = offered.length > 0 && random() < FAVORED_SHARE ? offered : pool;
+    const affixId = from[Math.floor(random() * from.length)]!;
+    pool.splice(pool.indexOf(affixId), 1);
     affixes.push({ affixId, value: rollWithin(affix(affixId).tiers[tier]!, random) });
   }
   return affixes;
 }
 
 /**
- * An item of the base rolled at the tier and rarity, with the affixes the rarity rolls. `random`
- * gives rolls in `[0, 1)`. The Moonstone is never rolled.
+ * An item of the base rolled at the tier and rarity, requiring the level, with the affixes the
+ * rarity rolls, leaning to the `favored` lines. `random` gives rolls in `[0, 1)`. The Moonstone is
+ * never rolled.
  */
-export function rollItem(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, random: () => number): NeutralItem {
+export function rollItem(
+  baseId: BaseItemId,
+  tier: Tier,
+  rarity: NeutralRarity,
+  requiredLevel: number,
+  random: () => number,
+  favored: readonly AffixId[] = [],
+): NeutralItem {
   if (baseItem(baseId).trialOnly === true) throw new Error(`${baseId} is never rolled`);
-  return { baseId, tier, rarity, affixes: rollAffixes(baseId, tier, rarity, random) };
+  return { baseId, tier, rarity, affixes: rollAffixes(baseId, tier, rarity, random, favored), requiredLevel };
 }
 
 type WardrobeSlot = (typeof BASE_ITEMS)[WardrobeBaseId]['slot'];
@@ -137,23 +160,23 @@ const SET_PIECE_GROUPS: Record<WardrobeSlot, SetPieceGroup> = {
  * The stat lines a role's set piece carries, by its kind of slot: every line a rare of that slot
  * rolls that the role uses, then more of the role's own, five in all. Each is carried at the most
  * it rolls at the piece's tier, so a set piece outdoes every rare of its slot and tier for its role
- * on its lines alone.
+ * on its lines alone. No set carries Precision (`crit`), which a rare may hold over a set piece.
  */
 const SET_PIECE_AFFIXES: Record<Role, Record<SetPieceGroup, readonly AffixId[]>> = {
   fighter: {
-    armor: ['health', 'balance', 'guard', 'balance-recovery', 'damage'],
+    armor: ['health', 'balance', 'guard', 'steadiness', 'damage'],
     hands: ['health', 'balance', 'guard', 'damage', 'swing-speed'],
-    jewelry: ['damage', 'balance-recovery', 'health', 'balance', 'guard'],
+    jewelry: ['damage', 'steadiness', 'spirit', 'spirit-recovery', 'health'],
   },
   healer: {
-    armor: ['health', 'balance', 'guard', 'balance-recovery', 'mend-depth'],
+    armor: ['health', 'balance', 'guard', 'steadiness', 'mend-depth'],
     hands: ['health', 'balance', 'guard', 'mend-depth', 'spirit'],
-    jewelry: ['spirit', 'spirit-recovery', 'mend-depth', 'balance-recovery', 'health'],
+    jewelry: ['spirit', 'spirit-recovery', 'mend-depth', 'steadiness', 'health'],
   },
   mystic: {
-    armor: ['health', 'balance', 'guard', 'balance-recovery', 'ward-strength'],
+    armor: ['health', 'balance', 'guard', 'steadiness', 'ward-strength'],
     hands: ['health', 'balance', 'guard', 'ward-strength', 'spirit'],
-    jewelry: ['spirit', 'spirit-recovery', 'ward-strength', 'balance-recovery', 'health'],
+    jewelry: ['spirit', 'spirit-recovery', 'ward-strength', 'steadiness', 'health'],
   },
 };
 

@@ -51,6 +51,8 @@ const SPEECH_BUBBLE = {
   /** Above and below the lines; the sides keep `BUBBLE_TEXT_INSET`. */
   verticalPadding: 7,
   cornerRadius: 8,
+  /** Slightly translucent, so the world shows through a little as it does through the HUD's panels; the outline and the text stay solid. */
+  fill: 'rgba(255, 255, 255, 0.85)',
   /** `casing` is the width of a black edge stroked under the line, so a yellow outline still reads against the world. */
   outline: {
     whisper: { lineWidth: 1, dash: [3, 2], color: '#000000', casing: 0 },
@@ -275,13 +277,13 @@ function outlineInset(kind: SpeechKind): number {
 
 /**
  * The comic balloon, with its frame's top-left corner at the context's origin, in overlay pixels:
- * white, outlined by kind as one shape with its tail ending at `tail`, and centered black text inside
+ * a slightly translucent white, outlined by kind as one shape with its tail ending at `tail`, and centered black text inside
  * it. All but the tail lies inside the frame.
  */
 export function paintSpeechBubble(context: CanvasRenderingContext2D, lines: readonly string[], kind: SpeechKind, tail: OverlayPoint | undefined): void {
   const { width, height } = speechBubbleFrameSize(lines, kind);
   const balloon = balloonPath(width, height, kind, tail === undefined ? undefined : tailMouth(width, height, kind, tail));
-  context.fillStyle = '#ffffff';
+  context.fillStyle = SPEECH_BUBBLE.fill;
   context.fill(balloon);
   strokeOutline(context, balloon, kind);
   const { body } = balloonFrame(width, height, kind, 0);
@@ -346,9 +348,6 @@ export const QUEST_MARK = { fontSize: 26, edge: 3 } as const;
 /** How the "!" over a challenged nightmare is drawn: a quest mark's glyph in white. */
 export const CHALLENGE_MARK = { ...QUEST_MARK, ink: 'rgb(255, 255, 255)' } as const;
 
-/** How the word over a body a blow missed is drawn: bare, so it never reads as a name plaque. */
-export const MISS_WORD = { fontSize: NAME_PLAQUE.fontSize, edge: 2, ink: 'rgb(255, 255, 255)' } as const;
-
 /** Overlay art as a texture, with its size in world meters. */
 export interface OverlayTexture {
   texture: THREE.CanvasTexture;
@@ -374,28 +373,48 @@ export function footPlate(art: RasterArt): FootPlate {
 }
 
 /** What an overlay plate draws with: untouched by the scene's lighting, so its painted colors stay as rasterized, and hiding nothing behind it. */
-export function overlayMaterial(map: THREE.Texture): THREE.MeshBasicMaterial {
+export function overlayMaterial(map: THREE.Texture | null): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
 }
 
+/** How outlined text is drawn: bold at `fontSize` in `ink`, inside a dark edge `edge` pixels wide. */
+export interface OutlinedText {
+  fontSize: number;
+  edge: number;
+  ink: string;
+}
+
+function outlinedFont(fontSize: number): string {
+  return `bold ${fontSize}px system-ui, sans-serif`;
+}
+
+/** The overlay pixels outlined text takes, its edge included. */
+export function outlinedTextSize(text: string, { fontSize, edge }: Omit<OutlinedText, 'ink'>): { width: number; height: number } {
+  return {
+    width: Math.max(Math.ceil(measureTextWidth(text, outlinedFont(fontSize)) + 2 * edge), 1),
+    height: Math.max(Math.ceil(lineBoxHeight(fontSize) + 2 * edge), 1),
+  };
+}
+
+/** Paints outlined text centered in a box `width` by `height` overlay pixels from the context's origin. */
+export function paintOutlinedText(context: CanvasRenderingContext2D, text: string, { fontSize, edge, ink }: OutlinedText, width: number, height: number): void {
+  context.font = outlinedFont(fontSize);
+  context.textBaseline = 'alphabetic';
+  context.textAlign = 'center';
+  context.lineJoin = 'round';
+  context.lineWidth = 2 * edge;
+  context.strokeStyle = '#000000';
+  const baseline = baselineInCenteredBox(height, fontSize);
+  context.strokeText(text, width / 2, baseline);
+  context.fillStyle = ink;
+  context.fillText(text, width / 2, baseline);
+}
+
 /** Bold text in `ink` inside a dark edge `edge` pixels wide, with no plate behind it, as the HUD draws its line art. */
-export function renderOutlinedText(text: string, { fontSize, edge, ink }: { fontSize: number; edge: number; ink: string }): RasterArt {
-  const font = `bold ${fontSize}px system-ui, sans-serif`;
-  const width = Math.max(Math.ceil(measureTextWidth(text, font) + 2 * edge), 1);
-  const height = Math.max(Math.ceil(lineBoxHeight(fontSize) + 2 * edge), 1);
+export function renderOutlinedText(text: string, style: OutlinedText): RasterArt {
+  const { width, height } = outlinedTextSize(text, style);
   const { canvas, context } = rasterCanvas(width, height);
-  if (context !== null) {
-    context.font = font;
-    context.textBaseline = 'alphabetic';
-    context.textAlign = 'center';
-    context.lineJoin = 'round';
-    context.lineWidth = 2 * edge;
-    context.strokeStyle = '#000000';
-    const baseline = baselineInCenteredBox(height, fontSize);
-    context.strokeText(text, width / 2, baseline);
-    context.fillStyle = ink;
-    context.fillText(text, width / 2, baseline);
-  }
+  if (context !== null) paintOutlinedText(context, text, style, width, height);
   return { canvas, widthPixels: width, heightPixels: height };
 }
 

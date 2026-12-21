@@ -1,64 +1,90 @@
-import { ROLES } from '@somnio/protocol';
+import { LEVEL_CAP, ROLES, SPECS } from '@somnio/protocol';
+import type { Role, Spec } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import { affix } from '../src/affixes.ts';
 import { buildSpaceCollision, isLegalMove } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
-import { NEUTRAL_RARITIES, SET_TIERS, baseItem, isSetTier, isWardrobeBase } from '../src/items.ts';
+import { NEUTRAL_RARITIES, SET_TIERS, baseItem, isSetTier, setPieceItem } from '../src/items.ts';
+import type { Item } from '../src/items.ts';
 import { distance } from '../src/geometry.ts';
 import { headingFromVector } from '../src/heading.ts';
 import {
   DROP_ODDS,
+  FAVORED_LINES,
   PICKUP_REACH,
   QUEST_GEAR_RARITIES,
+  RARE_CERTAIN_AT,
+  SET_CERTAIN_AFTER,
   SCATTER_DISTANCE,
-  SET_PIECE_CHANCE,
+  BOSS_SET_SLOTS,
+  NO_LUCK,
   THROW_DISTANCE,
   droppableBases,
+  heldSetSlots,
+  meanWait,
+  missesFor,
+  rareChance,
   rollDrops,
   rollQuestGear,
   scatterLandings,
+  setBosses,
+  setChance,
+  setQuests,
+  setSlotBase,
   throwLanding,
   usableBy,
+  withMisses,
   withinPickupReach,
 } from '../src/loot.ts';
+import type { DropRoll, Luck, SetSlot } from '../src/loot.ts';
+import type { BossKindId } from '../src/monsterKinds.ts';
 import { BOSS_MOVES, MONSTER_KINDS, MONSTER_KIND_IDS, bossMoves } from '../src/monsterKinds.ts';
 import { PATHFINDING } from '../src/pathfinding.ts';
 import { QUESTS } from '../src/quests.ts';
+import { specRole } from '../src/specs.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
 
 const SAMPLES = 20_000;
 const OPEN_FIELD = buildSpaceCollision({ id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 })] }, TEST_REGISTRY);
 
-describe.each(['nightmare', 'elite', 'boss'] as const)('rollDrops for a foe of rank %s', (rank) => {
-  const odds = DROP_ODDS[rank];
-  const random = seededSequence(hashString(`drops ${rank}`));
-  const rolled = Array.from({ length: SAMPLES }, () => rollDrops(1, rank, undefined, random));
-  const drops = rolled.flat();
+/** Every kind of dreamer drops are rolled for: one with no role, each role with no path, and each path. */
+const DREAMERS: readonly (readonly [Role | undefined, Spec | undefined])[] = [
+  [undefined, undefined],
+  ...ROLES.map((role) => [role, undefined] as const),
+  ...SPECS.map((spec) => [specRole(spec), spec] as const),
+];
 
-  it("drops on each roll by the rank's chance, at most once a roll", () => {
-    expect(rolled.every((found) => found.length <= odds.rolls)).toBe(true);
-    expect(drops.length / SAMPLES).toBeCloseTo(odds.rolls * odds.chance, 1);
+/** The drops of each of `count` foes one dreamer who owns `owned` drives off one after another, their misses carried from each to the next. */
+function killsOf(count: number, roll: Omit<DropRoll, 'misses' | 'owned'>, random: () => number, owned: readonly Item[] = []): Item[][] {
+  let misses = 0;
+  return Array.from({ length: count }, () => {
+    const rolled = rollDrops({ ...roll, misses, owned }, random);
+    misses = rolled.misses;
+    return rolled.items;
   });
+}
 
-  it('weighs each rarity as the odds say', () => {
-    const total = NEUTRAL_RARITIES.reduce((sum, rarity) => sum + odds.rarities[rarity], 0);
-    for (const rarity of NEUTRAL_RARITIES) {
-      expect(drops.filter((drop) => drop.rarity === rarity).length / drops.length, rarity).toBeCloseTo(odds.rarities[rarity] / total, 1);
-    }
-  });
+/** Every base of tier 1 among the drops, each at tier 1, and never the Moonstone. */
+function expectEveryTierOneBase(drops: readonly Item[]): void {
+  expect(new Set(drops.map((drop) => drop.baseId))).toEqual(new Set(droppableBases(1)));
+  expect(droppableBases(1)).not.toContain('moonstone');
+  expect(droppableBases(1)).toEqual(expect.arrayContaining(['shoulders', 'bracelet']));
+  expect(drops.every((drop) => drop.tier === 1 && baseItem(drop.baseId).tier === 1)).toBe(true);
+}
+
+describe('rollDrops for a foe of rank nightmare', () => {
+  const random = seededSequence(hashString('drops nightmare'));
+  const drops = killsOf(SAMPLES, { tier: 1, level: 1, rank: 'nightmare', role: undefined, spec: undefined }, random).flat();
 
   it('drops every base of the tier at the tier, and never the Moonstone', () => {
-    expect(new Set(drops.map((drop) => drop.baseId))).toEqual(new Set(droppableBases(1)));
-    expect(droppableBases(1)).not.toContain('moonstone');
-    expect(droppableBases(1)).toEqual(expect.arrayContaining(['shoulders', 'bracelet']));
-    expect(drops.every((drop) => drop.tier === 1 && baseItem(drop.baseId).tier === 1)).toBe(true);
+    expectEveryTierOneBase(drops);
   });
 });
 
 describe('rollDrops for a foe of tier 3', () => {
   const random = seededSequence(hashString('drops tier 3'));
-  const drops = Array.from({ length: SAMPLES }, () => rollDrops(3, 'elite', undefined, random)).flat();
+  const drops = killsOf(SAMPLES, { tier: 3, level: 1, rank: 'elite', role: undefined, spec: undefined }, random).flat();
 
   it('drops the bases of tier 3 and of every lower tier, and never the Moonstone', () => {
     expect(new Set(drops.map((drop) => drop.baseId))).toEqual(new Set(droppableBases(3)));
@@ -75,15 +101,100 @@ describe('rollDrops for a foe of tier 3', () => {
   });
 });
 
+describe.each(['elite', 'boss'] as const)('rollDrops for a foe of rank %s', (rank) => {
+  const odds = DROP_ODDS[rank];
+  const random = seededSequence(hashString(`drops ${rank}`));
+  const rolled = Array.from({ length: SAMPLES }, () => rollDrops({ tier: 1, level: 1, rank, role: undefined, spec: undefined, misses: 7, owned: [] }, random));
+  const drops = rolled.flatMap(({ items }) => items);
+
+  it('drops every base of the tier at the tier, and never the Moonstone', () => {
+    expectEveryTierOneBase(drops);
+  });
+
+  it("drops on each roll by the rank's chance, at most once a roll", () => {
+    expect(rolled.every(({ items }) => items.length <= odds.rolls)).toBe(true);
+    expect(drops.length / SAMPLES).toBeCloseTo(odds.rolls * odds.chance, 1);
+  });
+
+  it('weighs each rarity as the odds say', () => {
+    const total = NEUTRAL_RARITIES.reduce((sum, rarity) => sum + odds.rarities[rarity], 0);
+    for (const rarity of NEUTRAL_RARITIES) {
+      expect(drops.filter((drop) => drop.rarity === rarity).length / drops.length, rarity).toBeCloseTo(odds.rarities[rarity] / total, 1);
+    }
+  });
+
+  it('leaves the misses toward a rare as they were', () => {
+    expect(rolled.every(({ misses }) => misses === 7)).toBe(true);
+  });
+});
+
+describe('rollDrops for an ordinary nightmare', () => {
+  /**
+   * Two dreamers sharing every foe, ordinary nightmares interleaved with an elite and now and then a
+   * boss, each roll from one stream. Each wait is the ordinary nightmares a dreamer drove off up to
+   * and including the one that gave them a rare.
+   */
+  const random = seededSequence(hashString('rare waits'));
+  const dreamers: { role: Role; spec: Spec | undefined; luck: Luck; waiting: number; waits: number[]; ordinary: Item[][] }[] = [
+    { role: 'fighter', spec: undefined, luck: NO_LUCK, waiting: 0, waits: [], ordinary: [] },
+    { role: 'mystic', spec: 'mystic-shadow', luck: NO_LUCK, waiting: 0, waits: [], ordinary: [] },
+  ];
+  for (let kill = 0; kill < SAMPLES; kill += 1) {
+    const rank = kill % 50 === 49 ? 'boss' : kill % 7 === 6 ? 'elite' : 'nightmare';
+    const bossKind = rank === 'boss' ? 'hive-queen' : undefined;
+    for (const dreamer of dreamers) {
+      const misses = missesFor(dreamer.luck, rank, bossKind);
+      const rolled = rollDrops({ tier: 1, level: 1, rank, bossKind, role: dreamer.role, spec: dreamer.spec, misses, owned: [] }, random);
+      dreamer.luck = withMisses(dreamer.luck, rank, bossKind, rolled.misses);
+      if (rank !== 'nightmare') continue;
+      dreamer.ordinary.push(rolled.items);
+      dreamer.waiting += 1;
+      if (rolled.items.some((item) => item.rarity === 'rare')) {
+        dreamer.waits.push(dreamer.waiting);
+        dreamer.waiting = 0;
+      }
+    }
+  }
+
+  it('gives a rare by a chance that rises with each one that gave none, and is certain at the 60th', () => {
+    expect(rareChance(0)).toBe(0.02);
+    expect(rareChance(1)).toBeCloseTo(0.0203, 10);
+    expect(rareChance(RARE_CERTAIN_AT - 2)).toBeLessThan(1);
+    expect(rareChance(RARE_CERTAIN_AT - 1)).toBe(1);
+  });
+
+  it('keeps each wait for a rare to 60, the 60th arising, and gives within a tenth of 3% a kill, each dreamer apart', () => {
+    expect(1 / meanWait(rareChance)).toBeGreaterThan(0.027);
+    expect(1 / meanWait(rareChance)).toBeLessThan(0.033);
+    for (const { waits, ordinary } of dreamers) {
+      expect(Math.max(...waits)).toBe(RARE_CERTAIN_AT);
+      expect(waits.length / ordinary.length).toBeCloseTo(1 / meanWait(rareChance), 2);
+    }
+  });
+
+  it('gives at most one item, a rare or by its odds a Common or Magic one, Common under 6% a kill', () => {
+    for (const { ordinary } of dreamers) {
+      expect(ordinary.every((items) => items.length <= 1)).toBe(true);
+      const drops = ordinary.flat();
+      expect(drops.every((drop) => drop.rarity !== 'epic')).toBe(true);
+      expect(drops.filter((drop) => drop.rarity === 'common').length / ordinary.length).toBeLessThan(0.06);
+      const lesser = drops.filter((drop) => drop.rarity !== 'rare');
+      const withoutRare = ordinary.length - (drops.length - lesser.length);
+      expect(Math.abs(lesser.length / withoutRare - DROP_ODDS.nightmare.chance)).toBeLessThan(0.01);
+      expect(lesser.filter((drop) => drop.rarity === 'uncommon').length / lesser.length).toBeCloseTo(0.75, 1);
+    }
+  });
+});
+
 describe('DROP_ODDS', () => {
   const rareShare = (rank: keyof typeof DROP_ODDS): number => {
     const { rarities } = DROP_ODDS[rank];
     return rarities.rare / NEUTRAL_RARITIES.reduce((sum, rarity) => sum + rarities[rarity], 0);
   };
 
-  it('gives an elite more drops than an ordinary nightmare, and more of them rare', () => {
+  it('gives an elite more drops than an ordinary nightmare, and more rares', () => {
     expect(DROP_ODDS.elite.rolls * DROP_ODDS.elite.chance).toBeGreaterThan(DROP_ODDS.nightmare.rolls * DROP_ODDS.nightmare.chance);
-    expect(rareShare('elite')).toBeGreaterThan(rareShare('nightmare'));
+    expect(DROP_ODDS.elite.rolls * DROP_ODDS.elite.chance * rareShare('elite')).toBeGreaterThan(1 / meanWait(rareChance));
   });
 
   it('gives a boss more drops than an elite, and more of them rare', () => {
@@ -93,91 +204,251 @@ describe('DROP_ODDS', () => {
 });
 
 describe('smart loot', () => {
-  it('keeps from each role the off hands its kit has no use for', () => {
-    const unusable = (role: (typeof ROLES)[number] | undefined) => droppableBases(3).filter((baseId) => !usableBy(baseId, role));
+  it('keeps from each role and path the off hands its kit has no use for', () => {
+    const unusable = (role: Role | undefined, spec?: Spec) => droppableBases(3).filter((baseId) => !usableBy(baseId, role, spec));
+    const offHands = ['buckler', 'shield', 'wand', 'iron-buckler', 'skull-shield', 'skull-staff'];
     expect(unusable('fighter')).toEqual(['wand', 'skull-staff']);
-    expect(unusable('healer')).toEqual(['buckler', 'shield', 'wand', 'iron-buckler', 'skull-shield', 'skull-staff']);
+    expect(unusable('fighter', 'fighter-tank')).toEqual(['wand', 'skull-staff']);
+    expect(unusable('fighter', 'fighter-blades')).toEqual(offHands);
+    expect(unusable('healer')).toEqual(offHands);
+    expect(unusable('healer', 'healer-warden')).toEqual(offHands);
     expect(unusable('mystic')).toEqual(['buckler', 'shield', 'iron-buckler', 'skull-shield']);
+    expect(unusable('mystic', 'mystic-summoner')).toEqual(['buckler', 'shield', 'iron-buckler', 'skull-shield']);
     expect(unusable(undefined)).toEqual([]);
   });
 
   it.each([...new Set(Object.values(MONSTER_KINDS).map((kind) => kind.tier))])(
-    'has bases of tier %i for every role and none, so a roll always finds one',
+    'has bases of tier %i for every role, path, and none, so a roll always finds one',
     (tier) => {
       const bases = droppableBases(tier);
       expect(bases.length).toBeGreaterThan(0);
-      for (const role of [...ROLES, undefined]) expect(bases.filter((baseId) => usableBy(baseId, role)).length).toBeGreaterThan(0);
+      for (const [role, spec] of DREAMERS) expect(bases.filter((baseId) => usableBy(baseId, role, spec)).length).toBeGreaterThan(0);
     },
   );
 
-  it.each(ROLES)('rolls a %s what they cannot use only by the open share', (role) => {
-    const random = seededSequence(hashString(`drops-${role}`));
-    const drops = Array.from({ length: SAMPLES }, () => rollDrops(3, 'nightmare', role, random)).flat();
+  it.each(DREAMERS.filter(([role]) => role !== undefined))('rolls a %s of path %s what they cannot use only by the open share', (role, spec) => {
+    const random = seededSequence(hashString(`drops-${role}-${spec}`));
+    const drops = killsOf(SAMPLES, { tier: 3, level: 1, rank: 'nightmare', role, spec }, random).flat();
     const bases = droppableBases(3);
-    const unusable = bases.filter((baseId) => !usableBy(baseId, role));
+    const unusable = bases.filter((baseId) => !usableBy(baseId, role, spec));
     const rate = drops.filter((drop) => unusable.includes(drop.baseId)).length / drops.length;
     expect(Math.abs(rate - (DROP_ODDS.nightmare.openShare * unusable.length) / bases.length)).toBeLessThan(0.01);
   });
+
+  it.each(DREAMERS.filter(([role]) => role !== undefined))(
+    'leans the lines a %s of path %s finds to their favored lines, each on more of the items they can use than with no lean',
+    (role, spec) => {
+      /** How often each line comes on an item of a base the dreamer can use, so a dreamer with no role, who finds every base, compares by the same bases. */
+      const linesPerItem = (dreamerRole: Role | undefined, dreamerSpec: Spec | undefined): Map<string, number> => {
+        const random = seededSequence(hashString(`lean-${dreamerRole}-${dreamerSpec}`));
+        const items = killsOf(SAMPLES, { tier: 1, level: 1, rank: 'elite', role: dreamerRole, spec: dreamerSpec }, random)
+          .flat()
+          .filter((item) => usableBy(item.baseId, role, spec));
+        const counts = new Map<string, number>();
+        for (const { affixId } of items.flatMap((item) => item.affixes)) counts.set(affixId, (counts.get(affixId) ?? 0) + 1 / items.length);
+        return counts;
+      };
+      const leaning = linesPerItem(role, spec);
+      const plain = linesPerItem(undefined, undefined);
+      for (const line of FAVORED_LINES[spec ?? role!]) expect(leaning.get(line)! / plain.get(line)!, line).toBeGreaterThan(1.1);
+    },
+  );
 });
 
+/** The set pieces of the kills of a boss of the kind by a dreamer of the role who owns `owned`, their misses carried, and each kill's misses after it. */
+function bossKills(
+  count: number,
+  bossKind: BossKindId,
+  role: Role | undefined,
+  random: () => number,
+  owned: readonly Item[] = [],
+): { pieces: Item[]; misses: number }[] {
+  let misses = 0;
+  return Array.from({ length: count }, () => {
+    const rolled = rollDrops(
+      { tier: MONSTER_KINDS[bossKind].tier, level: MONSTER_KINDS[bossKind].level, rank: 'boss', bossKind, role, spec: undefined, misses, owned },
+      random,
+    );
+    misses = rolled.misses;
+    return { pieces: rolled.items.filter((item) => item.rarity === 'epic'), misses };
+  });
+}
+
+/** The set pieces of the slots, of the role's set at the tier. */
+const piecesOf = (slots: readonly SetSlot[], role: Role, tier: 1 | 3): Item[] => slots.map((slot) => ({ ...setPieceItem(setSlotBase(slot), tier, role, 1) }));
+
 describe('set pieces', () => {
-  it.each(SET_TIERS.flatMap((tier) => ROLES.map((role) => [tier, role] as const)))(
-    "makes about half a tier-%i boss's armor and jewelry for a %s an epic of their line's set of the tier, and never a weapon",
-    (tier, role) => {
-      const random = seededSequence(hashString(`set pieces ${tier} ${role}`));
-      const drops = Array.from({ length: SAMPLES }, () => rollDrops(tier, 'boss', role, random)).flat();
-      const wardrobe = drops.filter((drop) => isWardrobeBase(drop.baseId));
-      const epics = drops.filter((drop) => drop.rarity === 'epic');
-      expect(epics.length / wardrobe.length).toBeCloseTo(SET_PIECE_CHANCE, 1);
-      expect(epics.every((drop) => isWardrobeBase(drop.baseId) && drop.tier === tier && drop.line === role && drop.affixes.length === 0)).toBe(true);
-      expect(drops.filter((drop) => drop.rarity !== 'epic').every((drop) => drop.line === undefined)).toBe(true);
+  it('gives a set piece by a chance that rises a tenth from a quarter with each kill without one, and is certain at the ninth', () => {
+    expect([0, 1, SET_CERTAIN_AFTER - 1, SET_CERTAIN_AFTER, SET_CERTAIN_AFTER + 1].map(setChance)).toEqual([0.25, 0.35, expect.closeTo(0.95, 10), 1, 1]);
+    expect(SET_CERTAIN_AFTER).toBe(8);
+  });
+
+  it.each(Object.keys(BOSS_SET_SLOTS) as BossKindId[])(
+    "gives each sharer with a role at most one piece a %s kill, of the boss's own slots, its tier, and their line",
+    (bossKind) => {
+      for (const role of ROLES) {
+        const random = seededSequence(hashString(`boss set ${bossKind} ${role}`));
+        const kills = bossKills(SAMPLES / 4, bossKind, role, random);
+        const tier = MONSTER_KINDS[bossKind].tier;
+        expect(kills.every(({ pieces }) => pieces.length <= 1)).toBe(true);
+        const pieces = kills.flatMap(({ pieces: given }) => given);
+        expect(pieces.every((piece) => piece.tier === tier && piece.line === role && piece.affixes.length === 0)).toBe(true);
+        const slots: readonly SetSlot[] = BOSS_SET_SLOTS[bossKind];
+        expect(new Set(pieces.map((piece) => piece.baseId))).toEqual(new Set(slots.map(setSlotBase)));
+      }
     },
   );
 
-  it('makes none for a dreamer with no role, nor from any foe but a boss', () => {
+  it("starts a boss's count over with a piece, counts one more with a kill that gives none, and gives one for certain at the ninth", () => {
+    const random = seededSequence(hashString('set waits'));
+    const kills = bossKills(SAMPLES, 'ver', 'healer', random);
+    let waiting = 0;
+    const waits: number[] = [];
+    for (const { pieces, misses } of kills) {
+      waiting += 1;
+      expect(misses).toBe(pieces.length === 1 ? 0 : waiting);
+      if (pieces.length === 1) {
+        waits.push(waiting);
+        waiting = 0;
+      }
+    }
+    expect(Math.max(...waits)).toBe(9);
+    const unlucky = rollDrops({ tier: 1, level: 1, rank: 'boss', bossKind: 'ver', role: 'healer', spec: undefined, misses: 8, owned: [] }, () => 0.999_999);
+    expect(unlucky.items.filter((item) => item.rarity === 'epic')).toHaveLength(1);
+    expect(unlucky.misses).toBe(0);
+  });
+
+  it('gives a slot the dreamer lacks first, worn or in the bag alike, and a second bracelet while they own one', () => {
+    const random = seededSequence(hashString('lacked slots'));
+    const allButHands = piecesOf(['head', 'shoulders', 'bracelet1', 'bracelet2'], 'fighter', 1);
+    expect(new Set(bossKills(500, 'hive-queen', 'fighter', random, allButHands).flatMap(({ pieces }) => pieces.map((piece) => piece.baseId)))).toEqual(
+      new Set(['gloves']),
+    );
+    const oneBracelet = piecesOf(['head', 'shoulders', 'hands', 'bracelet1'], 'fighter', 1);
+    expect(new Set(bossKills(500, 'hive-queen', 'fighter', random, oneBracelet).flatMap(({ pieces }) => pieces.map((piece) => piece.baseId)))).toEqual(
+      new Set(['bracelet']),
+    );
+    const otherSets = [...piecesOf(['chest'], 'fighter', 3), ...piecesOf(['chest'], 'mystic', 1)];
+    expect(
+      new Set(
+        bossKills(500, 'ver', 'fighter', random, [...otherSets, ...piecesOf(['legs', 'feet', 'neck'], 'fighter', 1)]).flatMap(({ pieces }) =>
+          pieces.map((piece) => piece.baseId),
+        ),
+      ),
+    ).toEqual(new Set(['tunic']));
+    const whole = piecesOf(BOSS_SET_SLOTS.ver, 'fighter', 1);
+    expect(new Set(bossKills(500, 'ver', 'fighter', random, whole).flatMap(({ pieces }) => pieces.map((piece) => piece.baseId)))).toEqual(
+      new Set(BOSS_SET_SLOTS.ver.map(setSlotBase)),
+    );
+  });
+
+  it('holds the slots of what a dreamer owns, one bracelet holding the first and two both', () => {
+    expect(heldSetSlots(piecesOf(['bracelet1'], 'mystic', 3), 'mystic', 3)).toEqual(new Set(['bracelet1']));
+    expect(heldSetSlots(piecesOf(['bracelet1', 'bracelet2', 'neck'], 'mystic', 3), 'mystic', 3)).toEqual(new Set(['bracelet1', 'bracelet2', 'neck']));
+    expect(heldSetSlots(piecesOf(['neck'], 'mystic', 3), 'mystic', 1)).toEqual(new Set());
+    expect(heldSetSlots(piecesOf(['neck'], 'mystic', 3), 'healer', 3)).toEqual(new Set());
+  });
+
+  it("rolls no set piece among a boss's own drops, and none for a dreamer with no role, nor from any foe but a boss", () => {
     const random = seededSequence(hashString('no set pieces'));
+    expect(bossKills(SAMPLES, 'necromancer', undefined, random).some(({ pieces }) => pieces.length > 0)).toBe(false);
     const rolls = [
-      () => rollDrops(3, 'boss', undefined, random),
-      ...ROLES.flatMap((role) => [() => rollDrops(3, 'nightmare', role, random), () => rollDrops(3, 'elite', role, random)]),
-    ];
+      { tier: 3, level: 1, rank: 'boss', role: 'fighter', spec: undefined },
+      ...ROLES.flatMap((role) => [
+        { tier: 3, level: 1, rank: 'nightmare', role, spec: undefined } as const,
+        { tier: 3, level: 1, rank: 'elite', role, spec: undefined } as const,
+      ]),
+    ] as const satisfies readonly Omit<DropRoll, 'misses' | 'owned'>[];
     for (const roll of rolls) {
       expect(
-        Array.from({ length: SAMPLES }, roll)
+        killsOf(SAMPLES, roll, random)
           .flat()
           .some((drop) => drop.rarity === 'epic' || drop.line !== undefined),
       ).toBe(false);
     }
   });
+
+  it("names the sources of each set: its tier's bosses and their slots, and the quests that give a piece", () => {
+    expect(setBosses(1)).toEqual([
+      { bossKind: 'hive-queen', slots: BOSS_SET_SLOTS['hive-queen'] },
+      { bossKind: 'ver', slots: BOSS_SET_SLOTS.ver },
+    ]);
+    expect(setBosses(3)).toEqual([{ bossKind: 'necromancer', slots: BOSS_SET_SLOTS.necromancer }]);
+    expect(new Set(setBosses(1).flatMap(({ slots }) => slots)).size).toBe(9);
+    expect(setQuests(1)).toEqual(['the-queen-in-the-comb', 'soothing-ver']);
+    expect(setQuests(3)).toEqual(['into-the-crypt']);
+  });
+});
+
+describe('the level what a foe or a quest gives requires', () => {
+  it("is the foe's or the quest's level, held to 1 to the cap, a set piece's and a rolled item's alike", () => {
+    const random = seededSequence(hashString('required levels'));
+    const levelsOf = (level: number) =>
+      new Set(
+        [
+          ...killsOf(200, { tier: 3, level, rank: 'boss', bossKind: 'necromancer', role: 'healer', spec: undefined }, random).flat(),
+          rollQuestGear(3, level, 'healer', undefined, [], random),
+          rollQuestGear(3, level, 'healer', undefined, [], random, { setPiece: true }),
+        ].map((item) => item.requiredLevel),
+      );
+    expect([levelsOf(18), levelsOf(0), levelsOf(LEVEL_CAP + 5)]).toEqual([new Set([18]), new Set([1]), new Set([LEVEL_CAP])]);
+  });
 });
 
 describe('rollQuestGear', () => {
   it.each(SET_TIERS.flatMap((tier) => ROLES.map((role) => [tier, role] as const)))(
-    "pays a tier-%i set piece reward to a %s as an epic armor or jewelry piece of their line's set of the tier",
+    "pays a tier-%i set piece reward to a %s as their line's neck piece while they lack it, then a bracelet they lack, then either",
     (tier, role) => {
       const random = seededSequence(hashString(`quest set piece ${tier} ${role}`));
-      const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(tier, role, random, { setPiece: true }));
-      expect(rolled.every((item) => item.rarity === 'epic' && item.line === role && item.tier === tier && isWardrobeBase(item.baseId))).toBe(true);
+      const given = (owned: readonly Item[]) =>
+        new Set(Array.from({ length: 500 }, () => rollQuestGear(tier, 1, role, undefined, owned, random, { setPiece: true }).baseId));
+      const pieces = (slots: readonly SetSlot[]) => piecesOf(slots, role, tier);
+      expect(given([])).toEqual(new Set(['amulet']));
+      expect(given(pieces(['neck']))).toEqual(new Set(['bracelet']));
+      expect(given(pieces(['neck', 'bracelet1']))).toEqual(new Set(['bracelet']));
+      expect(given(pieces(['neck', 'bracelet1', 'bracelet2']))).toEqual(new Set(['amulet', 'bracelet']));
+      const item = rollQuestGear(tier, 1, role, undefined, [], random, { setPiece: true });
+      expect(item).toEqual(setPieceItem('amulet', tier, role, 1));
     },
   );
 
   it('pays a dreamer with no role a set piece reward as any other gear', () => {
     const random = seededSequence(hashString('quest set piece without a role'));
-    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, undefined, random, { setPiece: true }));
+    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, 1, undefined, undefined, [], random, { setPiece: true }));
     expect(rolled.some((item) => item.rarity === 'epic' || item.line !== undefined)).toBe(false);
   });
 
-  it('rolls an item at the tier, of a base the role can use, at a rarity by the weights, never common', () => {
+  it('rolls an item at the tier, of a base the role and path can use, at a rarity by the weights, never common', () => {
     const random = seededSequence(hashString('quest gear'));
-    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, 'mystic', random));
-    expect(rolled.every((item) => item.tier === 3 && usableBy(item.baseId, 'mystic') && droppableBases(3).includes(item.baseId))).toBe(true);
+    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, 1, 'fighter', 'fighter-blades', [], random));
+    expect(rolled.every((item) => item.tier === 3 && usableBy(item.baseId, 'fighter', 'fighter-blades') && droppableBases(3).includes(item.baseId))).toBe(true);
     expect(rolled.filter((item) => item.rarity === 'rare').length / SAMPLES).toBeCloseTo(QUEST_GEAR_RARITIES.rare / 100, 1);
     expect(rolled.some((item) => item.rarity === 'common')).toBe(false);
   });
 
+  it.each(DREAMERS.filter(([role]) => role !== undefined))(
+    'leans the lines of the gear a %s of path %s is given to their favored lines, as a drop leans them',
+    (role, spec) => {
+      /** How often each line comes on quest gear of a base the dreamer can use, so a dreamer with no role compares by the same bases. */
+      const linesPerItem = (dreamerRole: Role | undefined, dreamerSpec: Spec | undefined): Map<string, number> => {
+        const random = seededSequence(hashString(`quest lean-${dreamerRole}-${dreamerSpec}`));
+        const items = Array.from({ length: SAMPLES }, () => rollQuestGear(1, 1, dreamerRole, dreamerSpec, [], random)).filter((item) =>
+          usableBy(item.baseId, role, spec),
+        );
+        const counts = new Map<string, number>();
+        for (const { affixId } of items.flatMap((item) => item.affixes)) counts.set(affixId, (counts.get(affixId) ?? 0) + 1 / items.length);
+        return counts;
+      };
+      const leaning = linesPerItem(role, spec);
+      const plain = linesPerItem(undefined, undefined);
+      for (const line of FAVORED_LINES[spec ?? role!]) expect(leaning.get(line)! / plain.get(line)!, line).toBeGreaterThan(1.1);
+    },
+  );
+
   it('rolls at the rarity given in place of the weights, as a bounty pays an uncommon item', () => {
     const random = seededSequence(hashString('bounty gear'));
-    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, 'fighter', random, { gearRarity: 'uncommon' }));
-    expect(rolled.every((item) => item.tier === 3 && item.rarity === 'uncommon' && usableBy(item.baseId, 'fighter'))).toBe(true);
+    const rolled = Array.from({ length: SAMPLES }, () => rollQuestGear(3, 1, 'fighter', undefined, [], random, { gearRarity: 'uncommon' }));
+    expect(rolled.every((item) => item.tier === 3 && item.rarity === 'uncommon' && usableBy(item.baseId, 'fighter', undefined))).toBe(true);
   });
 });
 

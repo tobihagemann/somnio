@@ -13,7 +13,7 @@ import {
   sectorView,
 } from '@somnio/core';
 import type { EffectId, Point } from '@somnio/core';
-import type { SectorView, SomnioMessage } from '@somnio/protocol';
+import type { Gait, SectorView, SomnioMessage } from '@somnio/protocol';
 import {
   ClientWorld,
   FACING_EMIT_THRESHOLD_DEGREES,
@@ -74,8 +74,8 @@ interface Rig {
   moveTimes: number[];
   /** What the player faces; `undefined` faces the way they walk. */
   lookAt: Point | undefined;
-  running: boolean;
-  winded: boolean;
+  /** The gait the player asks for. */
+  gait: Gait;
   effects: EffectId[];
   fallen: boolean;
   /** Whether a swing is slowing the player. */
@@ -84,6 +84,8 @@ interface Rig {
   heldStill: boolean;
   /** Whether the player drags a body. */
   dragging: boolean;
+  /** Whether the player's build holds Sure Step. */
+  sureStepped: boolean;
   /** The timestamp of the latest tick, or `undefined` before the first. */
   lastTickMs: number | undefined;
   self(): ClientEntity;
@@ -121,13 +123,13 @@ function makeRig(options: { sector?: Partial<SectorView>; entities?: ClientEntit
     moveTimes,
     leaps: [],
     lookAt: undefined,
-    running: false,
-    winded: false,
+    gait: 'jog',
     effects: [],
     fallen: false,
     slowed: false,
     heldStill: false,
     dragging: false,
+    sureStepped: false,
     lastTickMs: undefined,
     self: () => {
       const found = entities.get('self');
@@ -147,13 +149,13 @@ function makeRig(options: { sector?: Partial<SectorView>; entities?: ClientEntit
       if (message.tag === 'move') moveTimes.push(rig.lastTickMs ?? 0);
     },
     lookAt: () => rig.lookAt,
-    running: () => rig.running,
-    winded: () => rig.winded,
+    gait: () => rig.gait,
     effects: () => rig.effects,
     fallen: () => rig.fallen,
     slowed: () => rig.slowed,
     heldStill: () => rig.heldStill,
     dragging: () => rig.dragging,
+    sureStepped: () => rig.sureStepped,
   });
   rig.predictor = predictor;
   const runTick = predictor.runTick.bind(predictor);
@@ -238,9 +240,9 @@ describe('elapsed-time handling', () => {
     expect(clamped.self().position).toEqual(stalled.self().position);
   });
 
-  it('runs three meters a second while Run is on', () => {
+  it('runs three meters a second at a run', () => {
     const rig = makeRig();
-    rig.running = true;
+    rig.gait = 'run';
     rig.steer(UP_SCREEN);
 
     runTicks(rig, 3, 100);
@@ -249,9 +251,9 @@ describe('elapsed-time handling', () => {
     expect(rig.self().gait).toBe('run');
   });
 
-  it('jogs when standing still with Run on, and reports no run', () => {
+  it('jogs when standing still at a run, and reports no run', () => {
     const rig = makeRig();
-    rig.running = true;
+    rig.gait = 'run';
     rig.lookAt = toward(90);
 
     runTicks(rig, 2, 100);
@@ -510,7 +512,7 @@ describe('a path through the committed square', () => {
     const world = new ClientWorld('outdoors', registry);
     for (const sector of sent) world.addSector(sectorView(sector));
     const rig = makeRig({ world, entities: [self({ position: from })] });
-    rig.running = true;
+    rig.gait = 'run';
     rig.predictor.walkTo(to);
 
     tickUntilWalkEnds(rig, 16);
@@ -857,23 +859,10 @@ describe('a swing', () => {
   });
 });
 
-describe('a balance that gave out, and a fall', () => {
-  it('moves a winded player at the slow gait whether Run is on or not', () => {
+describe('a drag, Brace, and a fall', () => {
+  it('walks a player who drags a body whatever gait they ask for', () => {
     const rig = makeRig();
-    rig.running = true;
-    rig.winded = true;
-    rig.steer(UP_SCREEN);
-
-    runTicks(rig, 1, 100);
-
-    expectAt(rig.self().position, along(UP_SCREEN, 0.1));
-    expect(rig.self().gait).toBe('walk');
-    expect(rig.sent.at(-1)).toMatchObject({ tag: 'move', payload: { gait: 'walk' } });
-  });
-
-  it('walks a player who drags a body whether Run is on or not', () => {
-    const rig = makeRig();
-    rig.running = true;
+    rig.gait = 'run';
     rig.dragging = true;
     rig.steer(UP_SCREEN);
 
@@ -883,9 +872,9 @@ describe('a balance that gave out, and a fall', () => {
     expect(rig.sent.at(-1)).toMatchObject({ tag: 'move', payload: { gait: 'walk' } });
   });
 
-  it('jogs a braced player whether Run is on or not', () => {
+  it('jogs a braced player who asks for a run', () => {
     const rig = makeRig();
-    rig.running = true;
+    rig.gait = 'run';
     rig.effects = ['braced'];
     rig.steer(UP_SCREEN);
 
@@ -893,6 +882,18 @@ describe('a balance that gave out, and a fall', () => {
 
     expectAt(rig.self().position, along(UP_SCREEN, 0.2));
     expect(rig.sent.at(-1)).toMatchObject({ tag: 'move', payload: { gait: 'jog' } });
+  });
+
+  it('runs a braced player whose build holds Sure Step', () => {
+    const rig = makeRig();
+    rig.gait = 'run';
+    rig.effects = ['braced'];
+    rig.sureStepped = true;
+    rig.steer(UP_SCREEN);
+
+    runTicks(rig, 1, 100);
+
+    expect(rig.sent.at(-1)).toMatchObject({ tag: 'move', payload: { gait: 'run' } });
   });
 
   it('neither moves nor reports while the player lies fallen, and the fall ends the walk', () => {
@@ -1147,7 +1148,7 @@ describe('autorun', () => {
     runTicks(rig, 2, 100);
     expectAt(rig.self().position, along(EAST, 0.4));
     expect(rig.self().facing).toBe(90);
-    rig.running = true;
+    rig.gait = 'run';
     runTicks(rig, 1, 100);
     expectAt(rig.self().position, along(EAST, 0.7));
     expect(rig.predictor.walk).toEqual({ kind: 'autorun', heading: 90 });
@@ -1208,7 +1209,7 @@ describe('waypoint reports', () => {
 
   function slideRoundCorner(frameMs: number): { rig: Rig; reports: Point[] } {
     const rig = makeRig({ sector: { blockers: [box] }, entities: [self({ position: start })] });
-    rig.running = true;
+    rig.gait = 'run';
     rig.steer(UP_SCREEN);
     runTicks(rig, Math.ceil(1000 / frameMs), frameMs);
     // The slide really went round the corner, to the box's west side.
@@ -1246,7 +1247,7 @@ describe('waypoint reports', () => {
   it.each([16, 50, 99, 150])('reports a slide round an NPC so that every report is a legal move from the last, at %i ms frames', (frameMs) => {
     const npc = clientEntity({ id: 'npc:Meadow/wirt', kind: 'npc', position: { x: START.x - 0.15, z: START.z - 0.8 } });
     const rig = makeRig({ entities: [self(), npc] });
-    rig.running = true;
+    rig.gait = 'run';
     rig.steer(UP_SCREEN);
 
     runTicks(rig, Math.ceil(1000 / frameMs), frameMs);

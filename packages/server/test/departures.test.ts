@@ -19,7 +19,6 @@ describe('Departures', () => {
       followSeconds: 3,
       swingSeconds: 1,
       mendSeconds: 0.875,
-      runningSeconds: 0.25,
     });
     clock.ms = 500;
     expect(departures.takeReturning('dreamer')).toEqual({
@@ -30,7 +29,6 @@ describe('Departures', () => {
       followSeconds: 2.5,
       swingSeconds: 0.5,
       mendSeconds: 0.375,
-      runningSeconds: 0,
       awaySeconds: 0.5,
     });
   });
@@ -66,9 +64,7 @@ describe('Departures', () => {
     ['a push cooldown', { pushSeconds: 2 }],
     ['a follow cooldown', { followSeconds: 2 }],
     ['the touch', { mendSeconds: 2 }],
-    ['a running hold', { runningSeconds: 2 }],
     ['a spent allowance', { allowance: 0 }],
-    ['a spent pace credit', { paceCredit: 0 }],
   ];
 
   it.each(stillRunning)('keeps, through a later departure, a dreamer who left %s running', (_, running) => {
@@ -79,19 +75,28 @@ describe('Departures', () => {
     expect(departures.takeReturning('dreamer').awaySeconds).toBe(1.5);
   });
 
-  /** The time away refills a spent allowance in 2 s and a spent pace credit in 6 s, as `attach` refills them, and not before. */
-  it.each([
-    ['a spent allowance', { allowance: 0 }, 2000],
-    ['a spent pace credit', { paceCredit: 0 }, 6000],
-  ] as const)('forgets a dreamer who left %s only once the time away has refilled it', (_, spent, refilledMs) => {
+  it('gives a dreamer who left wounded or fallen their wounds and the level that felled them back, however long away', () => {
     const { clock, departures } = ledger();
-    departures.leave('early', { ...NO_TRANSIENT, ...spent });
-    clock.ms = refilledMs - 100;
+    const left = { ...NO_TRANSIENT, wounds: { health: 9, level: 2 }, felledLevel: 2 };
+    departures.leave('dreamer', left);
+    clock.ms = 3_600_000;
     departures.leave('other', NO_TRANSIENT);
-    expect(departures.takeReturning('early').awaySeconds).toBe((refilledMs - 100) / 1000);
-    departures.leave('late', { ...NO_TRANSIENT, ...spent });
-    clock.ms += refilledMs + 100;
-    departures.leave('other', NO_TRANSIENT);
-    expect(departures.takeReturning('late')).toEqual(NO_TRANSIENT);
+    expect(departures.takeReturning('dreamer')).toEqual({ ...left, awaySeconds: 3600 });
   });
+
+  /** The time away refills a spent allowance in 2 s, as `attach` refills it, and not before. */
+  it.each([['a spent allowance', { allowance: 0 }, 2000]] as const)(
+    'forgets a dreamer who left %s only once the time away has refilled it',
+    (_, spent, refilledMs) => {
+      const { clock, departures } = ledger();
+      departures.leave('early', { ...NO_TRANSIENT, ...spent });
+      clock.ms = refilledMs - 100;
+      departures.leave('other', NO_TRANSIENT);
+      expect(departures.takeReturning('early').awaySeconds).toBe((refilledMs - 100) / 1000);
+      departures.leave('late', { ...NO_TRANSIENT, ...spent });
+      clock.ms += refilledMs + 100;
+      departures.leave('other', NO_TRANSIENT);
+      expect(departures.takeReturning('late')).toEqual(NO_TRANSIENT);
+    },
+  );
 });

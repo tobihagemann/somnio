@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NO_LUCIDITY, NO_QUESTS, NO_STATS, fullPools, headingFromCardinal, commonInstance } from '@somnio/core';
-import type { Character, Inventory, Lucidity, QuestLog } from '@somnio/core';
+import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_STATS, fullPools, headingFromCardinal, commonInstance } from '@somnio/core';
+import type { Character, Inventory, Progression, QuestLog } from '@somnio/core';
 import { PostgresAccountRepository } from '../../src/repositories/accounts.ts';
 import { CharacterNameTakenError, PostgresCharacterRepository, hasBeenPlayed } from '../../src/repositories/characters.ts';
 import { RepositoryDecodingError } from '../../src/repositories/errors.ts';
@@ -43,15 +43,16 @@ describe('character repository', () => {
     expect(fetched?.space).toBe('EdariaLibrary');
     expect(fetched?.position).toEqual({ x: 0, z: 0 });
     expect(fetched?.facing).toBe(headingFromCardinal('south'));
+    // Full pools, with the Lumina's lean of 2 Health and 6 Spirit.
     expect(fetched?.energy).toEqual({
-      healthCurrent: 100,
-      healthMax: 100,
+      healthCurrent: 102,
+      healthMax: 102,
       balanceCurrent: 100,
       balanceMax: 100,
-      spiritCurrent: 100,
-      spiritMax: 100,
+      spiritCurrent: 106,
+      spiritMax: 106,
     });
-    expect(fetched?.lucidity).toEqual(NO_LUCIDITY);
+    expect(fetched?.progression).toEqual(NO_PROGRESSION);
   });
 
   it('surfaces a taken name and a confusable one as a taken name, leaving no starting items behind', async () => {
@@ -93,10 +94,10 @@ describe('character repository', () => {
     await expect(
       sql`INSERT INTO characters (
         id, account_id, name, people, space, position_x, position_z, facing,
-        health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, coins
+        health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, coins, level, experience
       ) VALUES (
         ${crypto.randomUUID()}, ${account.id}, ${`over-${label}`}, 'vigils', 'EdariaLibrary', 0, 0, 0,
-        ${sql.raw(energy)}, NOW(), ${`over-${label}`}, 0
+        ${sql.raw(energy)}, NOW(), ${`over-${label}`}, 0, 1, 0
       )`.execute(harness.db),
     ).rejects.toThrow();
   });
@@ -110,8 +111,9 @@ describe('character repository', () => {
       position: { x: 0, z: 0 },
       facing: 0,
       energy: fullPools(NO_STATS),
-      lucidity: NO_LUCIDITY,
+      progression: NO_PROGRESSION,
       quests: NO_QUESTS,
+      luck: NO_LUCK,
       lastSeen: new Date(),
     };
     expect(await characters.snapshot(phantom)).toBe(false);
@@ -153,29 +155,33 @@ describe('character repository', () => {
     expect((await characters.findByName('Checkpoint'))?.position).toEqual({ x: 8, z: 8 });
   });
 
-  it('round-trips role, ranks with practice, and study through a checkpoint, by name and by account', async () => {
+  it('round-trips the role, the path, the talents, and every bar through a checkpoint, by name and by account', async () => {
     const account = await accounts.create('lucid@example.com', 'stub');
     const original = await characters.create(account.id, 'Lucid', 'lumina', NOTHING);
-    const lucidity: Lucidity = {
+    const progression: Progression = {
+      level: 12,
+      experience: 40,
       role: 'healer',
-      ranks: [
-        { teachingId: 'depth', rank: 0, practice: 7.25 },
-        { teachingId: 'touch', rank: 2, practice: 12.5 },
+      spec: 'healer-mender',
+      talents: [
+        { talentId: 'depth', rank: 2 },
+        { talentId: 'renewal', rank: 1 },
+        { talentId: 'touch', rank: 2 },
       ],
-      study: 'depth',
+      bars: { 'healer-mender': [undefined, 'renewal', undefined, undefined, undefined], own: [undefined, undefined, undefined, undefined, undefined] },
     };
-    const grown = { ...original, lucidity, lastSeen: new Date(original.lastSeen.getTime() + 60_000) };
+    const grown = { ...original, progression, lastSeen: new Date(original.lastSeen.getTime() + 60_000) };
     expect(await characters.persistCheckpoint(grown, NOTHING)).toBe(true);
     expect(await characters.findByName('Lucid')).toEqual(grown);
     expect(await characters.findByAccount(account.id)).toEqual([grown]);
 
-    // A later checkpoint replaces the rank rows rather than adding to them.
+    // A later checkpoint replaces the talent rows rather than adding to them.
     const later = {
       ...grown,
-      lucidity: {
-        ...lucidity,
-        ranks: [{ teachingId: 'touch' as const, rank: 3, practice: 0 }],
-        study: undefined,
+      progression: {
+        ...progression,
+        talents: [{ talentId: 'touch', rank: 1 }],
+        bars: { own: ['renewal' as const, undefined, undefined, undefined, undefined] },
       },
       lastSeen: new Date(grown.lastSeen.getTime() + 60_000),
     };
@@ -183,14 +189,32 @@ describe('character repository', () => {
     expect(await characters.findByName('Lucid')).toEqual(later);
   });
 
-  it('leaves the rank rows alone when a checkpoint is skipped as stale', async () => {
+  it('round-trips the luck through a checkpoint, a count of none leaving no row and loading as none', async () => {
+    const account = await accounts.create('lucky@example.com', 'stub');
+    const original = await characters.create(account.id, 'Lucky', 'umbrae', NOTHING);
+    expect(original.luck).toEqual({ rare: 0, sets: {} });
+    const lucky = { ...original, luck: { rare: 17, sets: { 'hive-queen': 3, ver: 1 } }, lastSeen: new Date(original.lastSeen.getTime() + 60_000) };
+    expect(await characters.persistCheckpoint(lucky, NOTHING)).toBe(true);
+    expect((await characters.findByName('Lucky'))?.luck).toEqual(lucky.luck);
+    const later = { ...lucky, luck: { rare: 0, sets: { 'hive-queen': 0, ver: 2 } }, lastSeen: new Date(lucky.lastSeen.getTime() + 60_000) };
+    expect(await characters.persistCheckpoint(later, NOTHING)).toBe(true);
+    expect((await characters.findByName('Lucky'))?.luck).toEqual({ rare: 0, sets: { ver: 2 } });
+    const rows = await sql<{ key: string }>`SELECT key FROM character_luck WHERE character_id = ${original.id} ORDER BY key`.execute(harness.db);
+    expect(rows.rows.map(({ key }) => key)).toEqual(['set:ver']);
+  });
+
+  it('leaves the talent rows alone when a checkpoint is skipped as stale', async () => {
     const account = await accounts.create('stale-ranks@example.com', 'stub');
     const original = await characters.create(account.id, 'StaleRanks', 'vigils', NOTHING);
-    const ranks = [{ teachingId: 'strike' as const, rank: 1, practice: 3 }];
-    const fresh = { ...original, lucidity: { ...NO_LUCIDITY, role: 'fighter' as const, ranks }, lastSeen: new Date(original.lastSeen.getTime() + 60_000) };
+    const talents = [{ talentId: 'strike', rank: 1 }];
+    const fresh = {
+      ...original,
+      progression: { ...NO_PROGRESSION, role: 'fighter' as const, talents },
+      lastSeen: new Date(original.lastSeen.getTime() + 60_000),
+    };
     expect(await characters.persistCheckpoint(fresh, NOTHING)).toBe(true);
     expect(await characters.persistCheckpoint({ ...original, lastSeen: original.lastSeen }, NOTHING)).toBe(false);
-    expect((await characters.findByName('StaleRanks'))?.lucidity.ranks).toEqual(ranks);
+    expect((await characters.findByName('StaleRanks'))?.progression.talents).toEqual(talents);
   });
 
   it('leaves the quest rows alone when a checkpoint is skipped as stale', async () => {
@@ -205,11 +229,13 @@ describe('character repository', () => {
   });
 
   it.each([
-    ['a studied teaching', sql`UPDATE characters SET study = 'fireball' WHERE name = 'Odd'`],
-    [
-      "a rank's teaching",
-      sql`INSERT INTO character_ranks (character_id, teaching_id, rank, practice) SELECT id, 'fireball', 1, 0 FROM characters WHERE name = 'Odd'`,
-    ],
+    ['a talent', sql`INSERT INTO character_talents (character_id, talent_id, rank) SELECT id, 'fireball', 1 FROM characters WHERE name = 'Odd'`],
+    ['a level past the cap', sql`UPDATE characters SET level = 31 WHERE name = 'Odd'`],
+    ['an experience that is not a number', sql`UPDATE characters SET experience = 'NaN' WHERE name = 'Odd'`],
+    ['an endless experience', sql`UPDATE characters SET experience = 'Infinity' WHERE name = 'Odd'`],
+    ['a path', sql`UPDATE characters SET role = 'fighter', spec = 'fighter-mage' WHERE name = 'Odd'`],
+    ['a path of another role', sql`UPDATE characters SET role = 'fighter', spec = 'healer-mender' WHERE name = 'Odd'`],
+    ['a bar', sql`INSERT INTO character_bars (character_id, bar_key, place, ability_id) SELECT id, 'fighter', 0, 'cleave' FROM characters WHERE name = 'Odd'`],
   ])('throws on %s it does not know', async (_label, corrupt) => {
     const account = await accounts.create(`odd-${crypto.randomUUID().slice(0, 6)}@example.com`, 'h');
     await characters.create(account.id, 'Odd', 'vigils', NOTHING);
@@ -218,12 +244,48 @@ describe('character repository', () => {
     await sql`DELETE FROM characters WHERE name = 'Odd'`.execute(harness.db);
   });
 
+  it('loads a talent held past its last rank at its last rank, so the points past it are free again', async () => {
+    const account = await accounts.create('past-last@example.com', 'h');
+    await characters.create(account.id, 'PastLast', 'vigils', NOTHING);
+    await sql`UPDATE characters SET role = 'fighter' WHERE name = 'PastLast'`.execute(harness.db);
+    await sql`INSERT INTO character_talents (character_id, talent_id, rank) SELECT id, 'toughening', 5 FROM characters WHERE name = 'PastLast'`.execute(
+      harness.db,
+    );
+    expect((await characters.findByName('PastLast'))?.progression.talents).toEqual([{ talentId: 'toughening', rank: 3 }]);
+  });
+
+  it('reads a place holding an ability it does not know, and a place with no row, as empty', async () => {
+    const account = await accounts.create('old-bar@example.com', 'h');
+    await characters.create(account.id, 'OldBar', 'vigils', NOTHING);
+    await sql`INSERT INTO character_bars (character_id, bar_key, place, ability_id) SELECT id, 'own', 1, 'fireball' FROM characters WHERE name = 'OldBar'`.execute(
+      harness.db,
+    );
+    await sql`INSERT INTO character_bars (character_id, bar_key, place, ability_id) SELECT id, 'own', 3, 'cleave' FROM characters WHERE name = 'OldBar'`.execute(
+      harness.db,
+    );
+    expect((await characters.findByName('OldBar'))?.progression.bars).toEqual({ own: [undefined, undefined, undefined, 'cleave', undefined] });
+  });
+
   it('admits the three roles and refuses any other role and a pool below zero through the CHECK constraints', async () => {
     const account = await accounts.create('checks@example.com', 'h');
     await characters.create(account.id, 'Checked', 'vigils', NOTHING);
     for (const role of ['fighter', 'healer', 'mystic']) await sql`UPDATE characters SET role = ${role} WHERE name = 'Checked'`.execute(harness.db);
     await expect(sql`UPDATE characters SET role = 'heiler' WHERE name = 'Checked'`.execute(harness.db)).rejects.toThrow();
     await expect(sql`UPDATE characters SET health_current = -1 WHERE name = 'Checked'`.execute(harness.db)).rejects.toThrow();
+    await expect(sql`UPDATE characters SET level = 0 WHERE name = 'Checked'`.execute(harness.db)).rejects.toThrow();
+    await expect(sql`UPDATE characters SET experience = -1 WHERE name = 'Checked'`.execute(harness.db)).rejects.toThrow();
+  });
+
+  it('saves the level and the experience gathered since, and loads a row holding more than its level asks levels higher, never lower', async () => {
+    const account = await accounts.create('levels@example.com', 'h');
+    const created = await characters.create(account.id, 'Climber', 'vigils', NOTHING);
+    expect(await characters.findByName('Climber')).toMatchObject({ progression: { level: 1, experience: 0 } });
+    const climbed = { ...created, progression: { ...created.progression, level: 2, experience: 12.5 }, lastSeen: new Date() };
+    expect(await characters.persistCheckpoint(climbed, NOTHING)).toBe(true);
+    expect(await characters.findByName('Climber')).toMatchObject({ progression: { level: 2, experience: 12.5 } });
+    // Level 2 asks 1,815 and level 3 2,040, as a retuned curve might ask less than the row was saved against.
+    await sql`UPDATE characters SET experience = 5000 WHERE name = 'Climber'`.execute(harness.db);
+    expect(await characters.findByName('Climber')).toMatchObject({ progression: { level: 4, experience: 5000 - 1815 - 2040 } });
   });
 
   it('resolves nothing for an unknown name', async () => {
@@ -239,10 +301,10 @@ describe('character repository', () => {
     const account = await accounts.create('weird@example.com', 'h');
     await sql`INSERT INTO characters (
       id, account_id, name, people, space, position_x, position_z, facing,
-      health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, coins
+      health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, coins, level, experience
     ) VALUES (
       ${crypto.randomUUID()}, ${account.id}, 'WeirdPeople', 'elves', 'EdariaLibrary', 0, 0, 0,
-      100, 100, 100, 100, 100, 100, NOW(), 'weirdpeople', 0
+      100, 100, 100, 100, 100, 100, NOW(), 'weirdpeople', 0, 1, 0
     )`.execute(harness.db);
     await expect(characters.findByName('WeirdPeople')).rejects.toThrow(RepositoryDecodingError);
   });
@@ -266,7 +328,7 @@ describe('character repository', () => {
     const kept = await characters.create(owner.id, 'Kept', 'vigils', keptKit);
     const grown = {
       ...doomed,
-      lucidity: { ...NO_LUCIDITY, role: 'fighter' as const, ranks: [{ teachingId: 'strike' as const, rank: 1, practice: 0 }] },
+      progression: { ...NO_PROGRESSION, role: 'fighter' as const, talents: [{ talentId: 'strike', rank: 1 }] },
       quests: { active: [{ questId: 'follow-through-task' as const, progress: [1] }], done: ['fighter-trial' as const] },
       lastSeen: new Date(),
     };
@@ -280,8 +342,8 @@ describe('character repository', () => {
     const doomedItems = await sql<{ count: string }>`SELECT COUNT(*) AS count FROM items WHERE character_id = ${doomed.id}`.execute(harness.db);
     expect(doomedItems.rows[0]?.count).toBe('0');
     expect(await items.load(kept.id)).toEqual(keptKit);
-    const ranks = await sql<{ count: string }>`SELECT COUNT(*) AS count FROM character_ranks WHERE character_id = ${doomed.id}`.execute(harness.db);
-    expect(ranks.rows[0]?.count).toBe('0');
+    const talents = await sql<{ count: string }>`SELECT COUNT(*) AS count FROM character_talents WHERE character_id = ${doomed.id}`.execute(harness.db);
+    expect(talents.rows[0]?.count).toBe('0');
     const quests = await sql<{ count: string }>`SELECT COUNT(*) AS count FROM character_quests WHERE character_id = ${doomed.id}`.execute(harness.db);
     expect(quests.rows[0]?.count).toBe('0');
   });

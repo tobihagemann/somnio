@@ -42,6 +42,13 @@ describe('structural invariants the JSON shape cannot express', () => {
 
   it.each([
     ['a missing derived cue', (registry: Raw) => delete registry['cues']!['creature-wolf-aggro'], /registry\.cues: no cue "creature-wolf-aggro"/],
+    ['a missing companion cue', (registry: Raw) => delete registry['cues']!['creature-shade-hurt'], /registry\.cues: no cue "creature-shade-hurt"/],
+    [
+      'a companion aggro cue, which no binding plays',
+      (registry: Raw) => (registry['cues']!['creature-shade-aggro'] = { clips: ['creature-shade-hurt-1'], vary: 'pitch' }),
+      /cues\.creature-shade-aggro: no binding plays it/,
+    ],
+    ['a companion without its body', (registry: Raw) => delete registry['monsters']!['shade'], /registry\.monsters: nothing for "shade"/],
     ['a missing fixed cue', (registry: Raw) => delete registry['cues']!['ui-open'], /registry\.cues: no cue "ui-open"/],
     [
       'a cue no binding plays',
@@ -66,12 +73,12 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'an unknown monster kind',
       (registry: Raw) => (registry['monsters']!['dragon'] = { material: 'flesh', blow: 'bite' }),
-      /monsters\.dragon: no nightmare kind/,
+      /monsters\.dragon: no nightmare or companion kind/,
     ],
     ['an unmapped monster kind', (registry: Raw) => delete registry['monsters']!['ghost'], /registry\.monsters: nothing for "ghost"/],
     [
       'a flight of an unknown kind',
-      (registry: Raw) => (registry['flights']!['dragon'] = { hover: 'flight-field-bee-5', stop: 0.2 }),
+      (registry: Raw) => (registry['flights']!['dragon'] = { hover: 'flight-field-bee', stop: 0.2 }),
       /flights\.dragon: no nightmare kind/,
     ],
     [

@@ -16,18 +16,18 @@ import type { Bounty, BountyId, BountyLand } from './bounties.ts';
 import { distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import type { BaseItemId, NeutralRarity, Tier } from './items.ts';
-import { FIRST_TEACHING, TEACHING_IDS, TRIAL_QUESTS, TRIAL_REWARDS, teaching, teachingStanding } from './lucidity.ts';
-import type { HeldRank, TeachingId } from './lucidity.ts';
+import { TRIAL_QUESTS, TRIAL_REWARDS } from './progression.ts';
 import { isMonsterKindId } from './monsterKinds.ts';
 import type { MonsterKindId, SummonedKindId } from './monsterKinds.ts';
 import type { People } from './people.ts';
 import { sectorPointInSpace } from './sector.ts';
+import { FIRST_TALENT } from './talents.ts';
+import type { TalentId } from './talents.ts';
 
 /**
  * What a dreamer is asked to do, by a carrier (an NPC or a fixture, by its carrier id), and turned
  * in at one for what it pays. A master's trial is a quest, whose turn-in makes the role
- * (`TRIAL_QUESTS`). So is the task that gates a teaching, whose turn-in teaches its first rank
- * (`Teaching.gate`). A bounty is a quest held by its stored definition (`bountyQuest`).
+ * (`TRIAL_QUESTS`). A bounty is a quest held by its stored definition (`bountyQuest`).
  */
 
 /** What a quest asks for, each with the catalog key of the line that says it. */
@@ -47,10 +47,9 @@ export type QuestObjective = { labelKey: string } & (
   | { kind: 'mend'; amount: number }
 );
 
-/** What a turn-in pays besides what a trial or a gate grants: coins, practice to the teaching studied, and an item rolled at a tier. */
+/** What a turn-in pays besides what a trial grants and the experience it gives (`turnInExperience`): coins and an item rolled at a tier. */
 export interface QuestReward {
   coins?: number;
-  practice?: number;
   gear?: Tier;
   /** The one rarity the item is rolled at, as a bounty's is uncommon; without it, `QUEST_GEAR_RARITIES` rolls one. */
   gearRarity?: NeutralRarity;
@@ -156,17 +155,12 @@ export function trialRole(questId: QuestOrBountyId): Role | undefined {
   return ROLES.find((role) => TRIAL_QUESTS[role] === questId);
 }
 
-/** The teaching whose first rank a quest's turn-in teaches: set for a gate alone. */
-export function gatedTeaching(questId: QuestOrBountyId): TeachingId | undefined {
-  return TEACHING_IDS.find((id) => teaching(id).gate === questId);
-}
-
-/** What a turn-in grants besides the practice it pays: the role and first teaching a trial gives, the teaching a gate teaches, and items and coins. */
+/** What a turn-in grants besides the experience it gives: the role and first talent a trial gives, and items and coins. */
 export interface TurnInGrant {
   /** The role a trial makes the dreamer's. */
   role: Role | undefined;
-  /** The teaching whose first rank it teaches: a trial's role's first, or a gate's. */
-  teaches: TeachingId | undefined;
+  /** The talent whose first rank it teaches: a trial's role's first. */
+  teaches: TalentId | undefined;
   /** The common item a trial gives. */
   trialItem: BaseItemId | undefined;
   /** Whether it pays coins or gives an item, which one `inventory` frame carries to the dreamer. */
@@ -180,20 +174,19 @@ export function turnInGrant(held: ActiveQuest): TurnInGrant {
   const trialItem = role === undefined ? undefined : TRIAL_REWARDS[role];
   return {
     role,
-    teaches: role === undefined ? gatedTeaching(held.questId) : FIRST_TEACHING[role],
+    teaches: role === undefined ? undefined : FIRST_TALENT[role],
     trialItem,
     paysInventory: reward?.coins !== undefined || reward?.gear !== undefined || trialItem !== undefined,
   };
 }
 
 /**
- * What of a dreamer the quest rules read: their lucidity, which a `lucidity` frame satisfies too,
- * and their people, which every caller states. A reader whose people is `undefined` meets no
- * quest's need of one.
+ * What of a dreamer the quest rules read: their role, which a `progression` frame satisfies too, and
+ * their people, which every caller states. A reader whose people is `undefined` meets no quest's
+ * need of one.
  */
 interface QuestReader {
   role?: Role | undefined;
-  ranks: readonly HeldRank[];
   people: People | undefined;
 }
 
@@ -204,14 +197,11 @@ export function questLogFull(log: QuestLog): boolean {
 
 /**
  * Whether a dreamer may take the quest on: one they neither hold nor turned in, with room in the
- * log, its needs met, and for a trial no role and no other trial held, or for a gate its teaching
- * waiting on it.
+ * log, its needs met, and for a trial no role and no other trial held.
  */
-export function mayAccept(questId: QuestId, log: QuestLog, lucidity: QuestReader): boolean {
-  if (questLogFull(log) || heldOrDone(questId, log) || !needsMet(quest(questId).needs, log, lucidity)) return false;
-  if (trialRole(questId) !== undefined) return lucidity.role === undefined && !log.active.some((held) => trialRole(held.questId) !== undefined);
-  const taught = gatedTeaching(questId);
-  return taught === undefined || teachingStanding(lucidity.ranks, taught) === 'task';
+export function mayAccept(questId: QuestId, log: QuestLog, reader: QuestReader): boolean {
+  if (questLogFull(log) || heldOrDone(questId, log) || !needsMet(quest(questId).needs, log, reader)) return false;
+  return trialRole(questId) === undefined || (reader.role === undefined && !log.active.some((held) => trialRole(held.questId) !== undefined));
 }
 
 /** Whether a dreamer meets every part of a quest's needs. */
@@ -255,10 +245,10 @@ export function heldOrDone(questId: QuestOrBountyId, log: QuestLog): boolean {
 }
 
 /** The held quest a dreamer may turn in: every objective met, and for a trial no role yet. */
-export function turnInFor(questId: QuestOrBountyId, log: QuestLog, lucidity: Pick<QuestReader, 'role'>): ActiveQuest | undefined {
+export function turnInFor(questId: QuestOrBountyId, log: QuestLog, reader: Pick<QuestReader, 'role'>): ActiveQuest | undefined {
   const held = log.active.find((candidate) => candidate.questId === questId);
   if (held === undefined || !questComplete(held)) return undefined;
-  return trialRole(questId) !== undefined && lucidity.role !== undefined ? undefined : held;
+  return trialRole(questId) !== undefined && reader.role !== undefined ? undefined : held;
 }
 
 /** The `quests` frame of what the dreamer holds and turned in, and of the day's bounties. */
@@ -346,11 +336,11 @@ export function unofferedBounties(log: QuestLog, bounties: readonly Bounty[]): B
  * it, turned it in, have a full log, or may not take it on yet. `bounty` is the day's bounty the id
  * names offered anywhere (`offeredBounty`), `undefined` for a committed quest or a bounty offered nowhere.
  */
-export function shareOutcomeFor(questId: QuestOrBountyId, bounty: Bounty | undefined, log: QuestLog, lucidity: QuestReader): QuestShareOutcome | undefined {
+export function shareOutcomeFor(questId: QuestOrBountyId, bounty: Bounty | undefined, log: QuestLog, reader: QuestReader): QuestShareOutcome | undefined {
   if (log.active.some((held) => held.questId === questId)) return 'holds';
   if (log.done.includes(questId)) return 'done';
   if (questLogFull(log)) return 'logFull';
-  const mayTake = bounty === undefined ? isQuestId(questId) && mayAccept(questId, log, lucidity) : mayTakeBounty(bounty, log);
+  const mayTake = bounty === undefined ? isQuestId(questId) && mayAccept(questId, log, reader) : mayTakeBounty(bounty, log);
   return mayTake ? undefined : 'cannotYet';
 }
 
@@ -410,12 +400,12 @@ export function turnedInAt(held: ActiveQuest, carrier: QuestCarrier): boolean {
  * there, else none. Readiness is judged as the turn-in judges it, once asking there has counted
  * as a visit, so a quest whose only step left is to speak to its turn-in is ready there.
  */
-export function markerFor(carrier: QuestCarrier, log: QuestLog, lucidity: QuestReader, bounties: readonly Bounty[]): QuestMarker | undefined {
+export function markerFor(carrier: QuestCarrier, log: QuestLog, reader: QuestReader, bounties: readonly Bounty[]): QuestMarker | undefined {
   const returnedTo = log.active.filter((held) => turnedInAt(held, carrier));
   const asked = returnedTo.length === 0 ? log : advancedQuests(log, visiting(carrier.id));
-  if (returnedTo.some((held) => turnInFor(held.questId, asked, lucidity) !== undefined)) return 'turnIn';
+  if (returnedTo.some((held) => turnInFor(held.questId, asked, reader) !== undefined)) return 'turnIn';
   const offers =
-    QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, log, lucidity)) ||
+    QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, log, reader)) ||
     bountiesOfferedAt(carrier, bounties).some((bounty) => mayTakeBounty(bounty, log));
   if (offers) return 'offer';
   return returnedTo.some((held) => !questComplete(held)) ? 'inProgress' : undefined;

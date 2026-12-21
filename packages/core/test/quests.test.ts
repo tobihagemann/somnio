@@ -1,8 +1,8 @@
 import { ROLES, SERVICES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { QuestShareOutcome } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
-import { NO_LUCIDITY, TRIAL_QUESTS, teaching } from '../src/lucidity.ts';
-import type { Lucidity } from '../src/lucidity.ts';
+import { NO_PROGRESSION, TRIAL_QUESTS } from '../src/progression.ts';
+import type { Progression } from '../src/progression.ts';
 import {
   NO_QUESTS,
   QUEST_IDS,
@@ -10,7 +10,6 @@ import {
   collectsTrophy,
   drivesOff,
   forbidsStriking,
-  gatedTeaching,
   markerFor,
   mayAccept,
   mayShare,
@@ -45,12 +44,11 @@ import { fixtureCarrierId, npcEntityId, sectorPointInSpace, sectorRect } from '.
 import { OUTDOOR_SPACE_ID } from '../src/world.ts';
 import { PEOPLES } from '../src/people.ts';
 import { NOBODY } from './support/questReader.ts';
-import { ranks } from './support/ranks.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { outdoorSector } from './support/worldFixture.ts';
 
-function lucidity(role: Lucidity['role'], held: Parameters<typeof ranks>[0] = {}): typeof NOBODY {
-  return { ...NOBODY, role, ranks: ranks(held) };
+function ofRole(role: Progression['role']): typeof NOBODY {
+  return { ...NOBODY, role };
 }
 
 function holding(...active: [QuestId, number[]][]): QuestLog {
@@ -58,14 +56,9 @@ function holding(...active: [QuestId, number[]][]): QuestLog {
 }
 
 describe('the quest table', () => {
-  it("gives each role's trial to no need, and each gate to its teaching's role", () => {
+  it("gives each role's trial to no need", () => {
     for (const role of ROLES) {
       expect([trialRole(TRIAL_QUESTS[role]), quest(TRIAL_QUESTS[role]).needs]).toEqual([role, undefined]);
-    }
-    for (const questId of QUEST_IDS) {
-      const taught = gatedTeaching(questId);
-      if (taught === undefined) continue;
-      expect(quest(questId).needs).toEqual({ role: teaching(taught).role });
     }
   });
 
@@ -154,12 +147,12 @@ describe('the quest table', () => {
 
   /**
    * A dreamer of the people, holding the role or none, takes on every quest they may, turns each in,
-   * and goes on until nothing more opens. A gate opens by study, not by quests, so none is taken.
+   * and goes on until nothing more opens.
    */
-  function playedThrough(people: (typeof PEOPLES)[number], role: Lucidity['role']): QuestId[] {
+  function playedThrough(people: (typeof PEOPLES)[number], role: Progression['role']): QuestId[] {
     const done: QuestId[] = [];
     for (;;) {
-      const open = QUEST_IDS.filter((questId) => gatedTeaching(questId) === undefined && mayAccept(questId, { active: [], done }, { ...NOBODY, role, people }));
+      const open = QUEST_IDS.filter((questId) => mayAccept(questId, { active: [], done }, { ...NOBODY, role, people }));
       if (open.length === 0) return done;
       done.push(...open);
     }
@@ -171,7 +164,7 @@ describe('the quest table', () => {
       expect([played.includes('soothing-ver'), played.includes('half-remembered')], people).toEqual([true, people === 'vigils']);
     }
     const reached = new Set(PEOPLES.flatMap((people) => [undefined, ...ROLES].flatMap((role) => playedThrough(people, role))));
-    expect(QUEST_IDS.filter((questId) => gatedTeaching(questId) === undefined && !reached.has(questId))).toEqual([]);
+    expect(QUEST_IDS.filter((questId) => !reached.has(questId))).toEqual([]);
   });
 
   it('offers Half-Remembered to a Vigil alone once A Word to the Orchards is turned in, needed by no other quest, each place one a dreamer can stand at inside its land', () => {
@@ -236,14 +229,12 @@ describe('objectives', () => {
 describe('taking a quest on', () => {
   it.each<[string, QuestId, QuestLog, typeof NOBODY, boolean]>([
     ['a trial with no role', 'fighter-trial', NO_QUESTS, NOBODY, true],
-    ['a trial with a role', 'healer-trial', NO_QUESTS, lucidity('fighter', { strike: 1 }), false],
+    ['a trial with a role', 'healer-trial', NO_QUESTS, ofRole('fighter'), false],
     ["a trial while another master's is held", 'healer-trial', holding(['fighter-trial', [0]]), NOBODY, false],
     ['a quest already held', 'fighter-trial', holding(['fighter-trial', [0]]), NOBODY, false],
-    ['a quest turned in before', 'follow-through-task', { active: [], done: ['follow-through-task'] }, lucidity('fighter', { strike: 2 }), false],
-    ["a gate once its teaching's need is met", 'follow-through-task', NO_QUESTS, lucidity('fighter', { strike: 2 }), true],
-    ["a gate while its teaching's need is unmet", 'follow-through-task', NO_QUESTS, lucidity('fighter', { strike: 1 }), false],
-    ["a gate of another role's teaching", 'drawing-back-task', NO_QUESTS, lucidity('fighter', { touch: 2 }), false],
-    ['a gate whose rank is held', 'follow-through-task', NO_QUESTS, lucidity('fighter', { strike: 2, 'follow-through': 1 }), false],
+    ['a quest turned in before', 'follow-through-task', { active: [], done: ['follow-through-task'] }, ofRole('fighter'), false],
+    ["a master's task to a dreamer of the role, whatever talents they hold", 'follow-through-task', NO_QUESTS, ofRole('fighter'), true],
+    ["a master's task to a dreamer of another role", 'drawing-back-task', NO_QUESTS, ofRole('fighter'), false],
     ["the first of the priest's chain, which needs nothing", 'restless-graves', NO_QUESTS, NOBODY, true],
     ['a quest whose needed quest is held, its objectives met', 'cracked-skulls', holding(['restless-graves', [4]]), NOBODY, false],
     ['a quest whose needed quest is turned in', 'cracked-skulls', { active: [], done: ['restless-graves'] }, NOBODY, true],
@@ -272,15 +263,15 @@ describe('taking a quest on', () => {
 
 describe('turning a quest in', () => {
   it('waits on every objective, and refuses a trial to a dreamer who has a role', () => {
-    expect(turnInFor('mystic-trial', holding(['mystic-trial', [1, 0, 1]]), NO_LUCIDITY)).toBeUndefined();
+    expect(turnInFor('mystic-trial', holding(['mystic-trial', [1, 0, 1]]), NO_PROGRESSION)).toBeUndefined();
     expect(questComplete({ questId: 'mystic-trial', progress: [1, 1, 1] })).toBe(true);
-    expect(turnInFor('mystic-trial', holding(['mystic-trial', [1, 1, 1]]), NO_LUCIDITY)).toEqual({ questId: 'mystic-trial', progress: [1, 1, 1] });
-    expect(turnInFor('fighter-trial', holding(['fighter-trial', [1]]), NO_LUCIDITY)).toBeDefined();
-    expect(turnInFor('fighter-trial', holding(['fighter-trial', [1]]), lucidity('healer', { touch: 1 }))).toBeUndefined();
-    expect(turnInFor('fighter-trial', NO_QUESTS, NO_LUCIDITY)).toBeUndefined();
+    expect(turnInFor('mystic-trial', holding(['mystic-trial', [1, 1, 1]]), NO_PROGRESSION)).toEqual({ questId: 'mystic-trial', progress: [1, 1, 1] });
+    expect(turnInFor('fighter-trial', holding(['fighter-trial', [1]]), NO_PROGRESSION)).toBeDefined();
+    expect(turnInFor('fighter-trial', holding(['fighter-trial', [1]]), ofRole('healer'))).toBeUndefined();
+    expect(turnInFor('fighter-trial', NO_QUESTS, NO_PROGRESSION)).toBeUndefined();
   });
 
-  it('grants a trial its role, its first teaching, and its item, a gate its teaching, and an inventory frame only for coins or an item', () => {
+  it("grants a trial its role, its first talent, and its item, a master's task no talent, and an inventory frame only for coins or an item", () => {
     const bounty: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120, gear: 3 } };
     expect(turnInGrant({ questId: 'healer-trial', progress: [1] })).toEqual({ role: 'healer', teaches: 'touch', trialItem: 'moonstone', paysInventory: true });
     expect(turnInGrant({ questId: 'mystic-trial', progress: [1, 1, 1] })).toEqual({ role: 'mystic', teaches: 'ward', trialItem: 'wand', paysInventory: true });
@@ -293,7 +284,7 @@ describe('turning a quest in', () => {
     });
     expect(turnInGrant({ questId: 'follow-through-task', progress: [3] })).toEqual({
       role: undefined,
-      teaches: 'follow-through',
+      teaches: undefined,
       trialItem: undefined,
       paysInventory: false,
     });
@@ -429,30 +420,32 @@ describe('the marker over a carrier', () => {
   const pugnax = { id: quest('fighter-trial').giver };
   const memor = { id: quest('restless-graves').giver };
   const wordPassed = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'word-for-memor-fighter'] });
+  /** Pugnax's task turned in, so with his word passed he offers nothing more. */
+  const taskDone = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'follow-through-task'] });
   /** Verna's own quests turned in, so she offers nothing more. */
   const vernasDone = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'the-first-green', 'a-word-to-the-orchards', 'hares-on-the-road'] });
 
   it('offers what the carrier gives a dreamer who may take it on', () => {
     expect(markerFor(pugnax, NO_QUESTS, NOBODY, [])).toBe('offer');
-    expect(markerFor(pugnax, wordPassed(NO_QUESTS), lucidity('fighter', { strike: 2 }), [])).toBe('offer');
-    expect(markerFor(pugnax, wordPassed(NO_QUESTS), lucidity('fighter', { strike: 1 }), [])).toBeUndefined();
-    expect(markerFor(pugnax, NO_QUESTS, lucidity('healer', { touch: 1 }), [])).toBeUndefined();
+    expect(markerFor(pugnax, wordPassed(NO_QUESTS), ofRole('fighter'), [])).toBe('offer');
+    expect(markerFor(pugnax, taskDone(wordPassed(NO_QUESTS)), ofRole('fighter'), [])).toBeUndefined();
+    expect(markerFor(pugnax, NO_QUESTS, ofRole('healer'), [])).toBeUndefined();
     expect(markerFor(pugnax, holding(['healer-trial', [0]]), NOBODY, [])).toBeUndefined();
   });
 
   it('asks for the turn-in once every objective of a quest held is met, before any offer', () => {
     expect(markerFor(pugnax, holding(['fighter-trial', [1]]), NOBODY, [])).toBe('turnIn');
-    expect(markerFor(pugnax, holding(['follow-through-task', [3]]), lucidity('fighter', { strike: 2 }), [])).toBe('turnIn');
+    expect(markerFor(pugnax, holding(['follow-through-task', [3]]), ofRole('fighter'), [])).toBe('turnIn');
   });
 
   it('shows where to return a quest held that is not finished yet', () => {
     expect(markerFor(pugnax, holding(['fighter-trial', [0]]), NOBODY, [])).toBe('inProgress');
-    expect(markerFor(pugnax, wordPassed(holding(['follow-through-task', [1]])), lucidity('fighter', { strike: 2 }), [])).toBe('inProgress');
+    expect(markerFor(pugnax, wordPassed(holding(['follow-through-task', [1]])), ofRole('fighter'), [])).toBe('inProgress');
     expect(markerFor({ id: quest('healer-trial').turnIn }, holding(['fighter-trial', [0]]), NOBODY, [])).toBeUndefined();
   });
 
   it("hands a master's word on to Verna, where it is turned in", () => {
-    const fighter = lucidity('fighter', { strike: 1 });
+    const fighter = ofRole('fighter');
     const verna = { id: quest('word-for-memor-fighter').turnIn };
     expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBe('turnIn');
     expect(markerFor(verna, vernasDone(NO_QUESTS), fighter, [])).toBeUndefined();
@@ -461,8 +454,8 @@ describe('the marker over a carrier', () => {
       markerFor(memor, { ...holding(['word-for-memor-fighter', [1]]), done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] }, fighter, []),
     ).toBeUndefined();
     expect(markerFor(pugnax, NO_QUESTS, fighter, [])).toBe('offer');
-    expect(markerFor(pugnax, holding(['word-for-memor-fighter', [0]]), fighter, [])).toBeUndefined();
-    expect(markerFor(pugnax, wordPassed(NO_QUESTS), fighter, [])).toBeUndefined();
+    expect(markerFor(pugnax, taskDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBeUndefined();
+    expect(markerFor(pugnax, taskDone(wordPassed(NO_QUESTS)), fighter, [])).toBeUndefined();
     expect(markerFor({ id: quest('healer-trial').giver }, NO_QUESTS, fighter, [])).toBeUndefined();
   });
 

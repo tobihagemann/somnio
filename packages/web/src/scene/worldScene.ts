@@ -28,6 +28,7 @@ import {
   distanceToRect,
   facingToward,
   fixtureCarrierId,
+  isCompanionKind,
   gaitMetersPerSecond,
   groundHeightAt,
   hashString,
@@ -67,17 +68,18 @@ import {
 } from '@somnio/core';
 import type {
   AbilityId,
+  CompanionKind,
   EffectId,
   EliteTraitId,
   FootstepSounds,
   FootstepSurface,
   Heading,
-  LightKind,
   ModelRegistry,
   MonsterKindId,
   NPCWearRow,
   People,
   PlacedSeat,
+  SoundBodyKind,
   Point,
   QuestMarker,
   Rect,
@@ -97,10 +99,12 @@ import type {
   ForcedMove,
   Gait,
   Hand,
+  LandedMessage,
   LootMessage,
   Outfit,
   OutfitPiece,
   Placement,
+  PoolOfLightMessage,
   Pose,
   Posture,
   SeatRef,
@@ -164,8 +168,10 @@ import {
   strikeDelay,
 } from './combatEffects';
 import type { BudModel, CombatSound } from './combatEffects';
+import { HEALTH_LOW_TEXT, sayCombatText } from './combatText';
+import type { BlowTold, MendTold } from './combatText';
 import { phraseBag } from './dancePhrases';
-import { SUN_SHADOW, doorLightState, longestShadow, nightFloorHemisphere, sunState } from './dayNightSun';
+import { BOSS_FIGHT_LIGHT, SUN_SHADOW, doorLightState, longestShadow, nightFloorHemisphere, sunState } from './dayNightSun';
 import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
 import { groundFieldChannels, groundFieldKey, rasterizeGround } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
@@ -211,12 +217,14 @@ import {
   PROP_LIGHT_DISTANCE,
   PROP_LIGHT_POOL_SIZE,
   PROP_LIGHT_PRESETS,
+  SKYLIGHT,
   flameFlicker,
+  flameLights,
   flamePhases,
   shareLights,
   sharedLight,
 } from './propLights';
-import type { Flame } from './propLights';
+import type { Flame, FlameKind } from './propLights';
 import { SKINNED_DEPTH_MATERIAL, prototypeMeshesOf } from './modelAssets';
 import type { ModelAssets, PrototypeMesh } from './modelAssets';
 import { PORTRAIT, PORTRAIT_LAYERS, PORTRAIT_SLOTS, PortraitPass, bodyFraming, portraitFraming, setPortraitLayer } from './portraits';
@@ -253,6 +261,8 @@ interface EntityRenderState {
   name: string;
   /** The trait an elite carries, which names it and colors its aura. */
   trait: EliteTraitId | undefined;
+  /** The dreamer whose summon it is, on a summon's alone. */
+  ownerId: string | undefined;
   radius: number;
   facing: Heading;
   gait: Gait;
@@ -545,11 +555,13 @@ interface PlacedModel {
   isPlaceholder: boolean;
   /** The flame it carries in a room; `undefined` for a model with none, and for every placement outdoors. */
   emitter: Emitter | undefined;
+  /** Where the light it carries from the ceiling hangs in a room, drawing nothing; `undefined` for a model with none, and for every placement outdoors. */
+  skylight: THREE.Object3D | undefined;
 }
 
 /** A flame a room's placement carries. Its halo hangs on the placement's node, where the flame burns, so it moves and turns with it. */
 interface Emitter {
-  kind: LightKind;
+  kind: FlameKind;
   halo: THREE.Sprite;
   /** Where in its flicker it is, spread over the space's flames as the pool is given to them (`flamePhases`). */
   phase: number;
@@ -824,13 +836,15 @@ const BUD_MODEL_ID = 'ver-bud';
 /** How much of its feed a summon stays whole for, through frame 15 of its 24 where the mandibles part, before it fades. */
 const FEED_HELD_SHARE = 15 / 24;
 
+/** The companion kind a summon's character model is, which it is heard by. */
+const companionKindOf = (modelId: string): CompanionKind | undefined => (isCompanionKind(modelId) ? modelId : undefined);
 /** The nightmare kind each character model is drawn for. */
 const MONSTER_KIND_BY_MODEL = new Map<string, MonsterKindId>(MONSTER_KIND_IDS.map((id) => [MONSTER_KINDS[id].characterModelId, id]));
 
-/** What a sound at a body goes by: what kind of body it is, a nightmare's kind, and what its hands hold. */
+/** What a sound at a body goes by: what kind of body it is, a nightmare's or a companion's kind, and what its hands hold. */
 export interface SoundSubject {
   kind: ClientEntity['kind'];
-  monsterKind: MonsterKindId | undefined;
+  monsterKind: SoundBodyKind | undefined;
   mainHand: string | undefined;
   offHand: string | undefined;
 }
@@ -880,6 +894,8 @@ export class WorldScene implements WorldRenderSurface {
   private haloMaterial: THREE.SpriteMaterial | undefined;
   /** The flames each pool light lights, which during a held swap are still the outgoing space's. */
   private sharedLights: SharedLight[] = [];
+  /** Where the skylights the pool lights first hang, which during a held swap are still the outgoing space's. */
+  private skylights: THREE.Object3D[] = [];
   /** Whether the space on screen has a door its light falls in through. */
   private litDoor = false;
   /** Holds the flames steady. */
@@ -1002,6 +1018,10 @@ export class WorldScene implements WorldRenderSurface {
   private spaceBrightness: number | undefined;
   /** The level lighting what is on screen, which during a held swap is still the outgoing space's. */
   private litBrightness: number | undefined;
+  /** Whether a nightmare fights the player, as the `fight` frames last said in this space. */
+  private fightOn = false;
+  /** How far the room's light has risen toward a boss's fight's (`BOSS_FIGHT_LIGHT`), from 0 to 1. */
+  private fightLight = 0;
   private sceneClock = 0;
   private cameraFollowId: string | undefined;
   private focus = new THREE.Vector3();
@@ -1044,10 +1064,15 @@ export class WorldScene implements WorldRenderSurface {
   private aspect = 1;
   /** The viewport's height in CSS pixels, once the host has told it. */
   private viewportHeight: number | undefined;
-  /** How many times its size in meters the overlay art is drawn: the plaques, the miss marks, and the bubbles. */
+  /** How many times its size in meters the overlay art is drawn: the plaques, the floating combat text, and the bubbles. */
   private overlayScale = 1;
   /** The entity whose body each portrait of the HUD shows. */
-  private readonly portraitSubjects: Record<PortraitSlot, string | undefined> = { own: undefined, target: undefined, body: undefined };
+  private readonly portraitSubjects: Record<PortraitSlot, string | undefined> = {
+    own: undefined,
+    target: undefined,
+    targetOfTarget: undefined,
+    body: undefined,
+  };
   private portraitPass: PortraitPass | undefined;
   private readonly effects: CombatEffects;
   /** The drops lying on the ground for the player. They hang on the scene and go with each new space. */
@@ -1141,7 +1166,7 @@ export class WorldScene implements WorldRenderSurface {
         },
         oneShotOf: (entityId) => this.entityStates.get(entityId)?.oneShot?.kind,
         budModel: () => this.budModel(),
-        missWordText: (word) => (word === 'evaded' ? t('evaded') : t('miss')),
+        sayCombatText,
         overlayScale: () => this.overlayScale,
         now: () => this.now(),
         sound: (event) => this.soundSink?.sound(event),
@@ -1331,6 +1356,7 @@ export class WorldScene implements WorldRenderSurface {
       disposeSubtree(this.spaceRoot);
       this.previousRoot = undefined;
       this.litBrightness = undefined;
+      this.fightLight = 0;
       // Nothing of the space before shows from here, so no frame may show its shadows either.
       this.sun.markDirty(true);
     }
@@ -1369,6 +1395,7 @@ export class WorldScene implements WorldRenderSurface {
     this.pickupTrail.clear();
     this.cameraFollowId = undefined;
     this.spaceBrightness = undefined;
+    this.fightOn = false;
     this.room = undefined;
     this.spaceRoot = new THREE.Object3D();
     this.spaceRoot.visible = !hold;
@@ -1400,6 +1427,7 @@ export class WorldScene implements WorldRenderSurface {
     // Applied in the same frame the new space becomes visible, so the light change and the geometry
     // change land together rather than one flashing ahead of the other.
     this.litBrightness = this.spaceBrightness;
+    this.fightLight = this.bossFights() ? 1 : 0;
     this.lightDrawnSpace();
     this.relight();
   }
@@ -1960,6 +1988,7 @@ export class WorldScene implements WorldRenderSurface {
 
   placeEntity(entity: ClientEntity): void {
     let state = this.entityStates.get(entity.id);
+    const arriving = state === undefined && entity.kind === 'summon';
     if (state === undefined) {
       const gestureDraws = seededSequence(hashString(entity.id));
       const node = new THREE.Object3D();
@@ -1981,6 +2010,7 @@ export class WorldScene implements WorldRenderSurface {
         people: entity.people,
         name: entity.name,
         trait: entity.trait,
+        ownerId: entity.ownerId,
         radius: entity.radius,
         facing: entity.facing,
         gait: entity.gait,
@@ -2062,6 +2092,7 @@ export class WorldScene implements WorldRenderSurface {
     state.drawnGround = this.groundHeight(entity.position);
     this.placeNode(state);
     state.modelHolder.rotation.y = state.currentYaw;
+    if (arriving) this.effects.arrive(entity.id);
 
     if (entity.kind === 'player') {
       this.cameraFollowId = entity.id;
@@ -2291,8 +2322,8 @@ export class WorldScene implements WorldRenderSurface {
     this.assets.retryWear(this.wornRows(state).flatMap(({ stem }) => (this.wearing.has(stem) ? [stem] : [])));
   }
 
-  showBlow(attackerId: string, targetId: string, hit: boolean, evaded = false): void {
-    this.effects.blow(attackerId, targetId, hit, evaded ? 'evaded' : 'miss');
+  showBlow(attackerId: string, targetId: string, hit: boolean, evaded = false, hand?: 'offHand', edgeMends = 0, told?: BlowTold): void {
+    this.effects.blow(attackerId, targetId, hit, evaded, hand, edgeMends, told);
   }
 
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void {
@@ -2311,16 +2342,36 @@ export class WorldScene implements WorldRenderSurface {
     this.effects.raising(targetId, raise, outcome);
   }
 
-  showMend(targetId: string): void {
-    this.effects.mend(targetId);
+  showMend(targetId: string, told?: MendTold): void {
+    this.effects.mend(targetId, told);
+  }
+
+  showLanded(landed: LandedMessage): void {
+    this.effects.landed(landed);
+  }
+
+  showHealthLow(): void {
+    this.effects.sayOverPlayer(HEALTH_LOW_TEXT);
+  }
+
+  showLevelUp(entityId: string): void {
+    this.effects.levelUp(entityId);
   }
 
   showTelegraph(telegraph: TelegraphMessage): void {
     this.effects.telegraph(telegraph);
   }
 
+  showPoolOfLight(pool: PoolOfLightMessage): void {
+    this.effects.poolOfLight(pool);
+  }
+
   showNotice(monsterId: string): void {
     this.effects.notice(monsterId);
+  }
+
+  showFight(on: boolean): void {
+    this.fightOn = on;
   }
 
   /**
@@ -2472,9 +2523,9 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * A full bag's plate stands `REFUSAL_PLATE.gap` up the screen from the top of the drop's model as
    * drawn, a shut door's at its doorway's top (`doorwayTop`), a taken place's `REFUSAL_PLATE.gap`
-   * over the top of its seat's model, at the place's point, and a pose with no room that gap over the
-   * top of the body's head as drawn (`headPoint`). A drop not drawn, a door or a seat of no drawn
-   * sector, or a body not drawn shows none.
+   * over the top of its seat's model, at the place's point, and a pose with no room or an ability
+   * short of Spirit that gap over the top of the body's head as drawn (`headPoint`). A drop not
+   * drawn, a door or a seat of no drawn sector, or a body not drawn shows none.
    */
   showRefusal(refusal: Refusal): void {
     switch (refusal.kind) {
@@ -2496,7 +2547,8 @@ export class WorldScene implements WorldRenderSurface {
         this.refusals.show(refusal.kind, new THREE.Vector3(seat.point.x, top + REFUSAL_PLATE.gap, seat.point.z), this.now());
         return;
       }
-      case 'noRoom': {
+      case 'noRoom':
+      case 'noSpirit': {
         const state = this.entityStates.get(refusal.entityId);
         if (state === undefined) return;
         const top = this.headPoint(state);
@@ -2827,9 +2879,12 @@ export class WorldScene implements WorldRenderSurface {
   soundSubject(entityId: string): SoundSubject | undefined {
     const state = this.entityStates.get(entityId);
     if (state === undefined) return undefined;
+    // A summon is heard as a nightmare is, by its own body: its model names its companion kind.
+    const kind = state.kind === 'summon' ? 'monster' : state.kind;
     return {
-      kind: state.kind,
-      monsterKind: state.kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(state.characterModelId) : undefined,
+      kind,
+      monsterKind:
+        state.kind === 'summon' ? companionKindOf(state.characterModelId) : kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(state.characterModelId) : undefined,
       mainHand: heldBase(state.outfit, 'mainHand'),
       offHand: heldBase(state.outfit, 'offHand'),
     };
@@ -3116,12 +3171,26 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * A nightmare that leaves without crumbling fades from opaque to clear where it is over
    * `BODY_FADE_SECONDS` (`depart`). Its fade draws it with clones of its materials, so no other body
-   * of its kind changes.
+   * of its kind changes. A body whose fall still waits for its blow, as a Shade felled leaves at once,
+   * falls as the blow lands and fades over its fall from then.
    */
   fadeEntity(entityId: string): void {
-    this.depart(entityId, BODY_FADE_SECONDS, ({ node }) => {
-      const fade = fadeOut(node);
-      return { step: (k) => fade.to(k), end: () => fade.end(false) };
+    const fallsAt = this.entityStates.get(entityId)?.fallsAt;
+    const waits = fallsAt === undefined ? 0 : Math.max(0, fallsAt - this.sceneClock);
+    const seconds = waits + BODY_FADE_SECONDS;
+    this.depart(entityId, seconds, (state) => {
+      const fade = fadeOut(state.node);
+      return {
+        step: (k) => {
+          const elapsed = k * seconds;
+          if (state.fallsAt !== undefined && elapsed >= waits) {
+            state.fallsAt = undefined;
+            this.playOneShot(state, 'fallen');
+          }
+          fade.to(Math.max(0, elapsed - waits) / BODY_FADE_SECONDS);
+        },
+        end: () => fade.end(false),
+      };
     });
   }
 
@@ -3200,6 +3269,7 @@ export class WorldScene implements WorldRenderSurface {
     const since = this.sceneClock;
     this.sceneClock += dt;
     this.ticks += 1;
+    this.stepFightLight(dt);
     this.relight();
     this.updatePropLights();
     const stalled = this.effects.stalled(this.now());
@@ -4480,8 +4550,8 @@ export class WorldScene implements WorldRenderSurface {
     const background = namePlaqueBackground(state.kind, state.condition, targeted);
     if (background === undefined) return;
     const ink = state.kind !== 'npc' && state.condition === 'fallen' ? NAME_PLAQUE.fallenInk : NAME_PLAQUE.ink;
-    // A nightmare's name is its kind's catalog key, or an elite's; a dreamer's or an NPC's is their own.
-    const name = state.kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait)) : state.name;
+    // A nightmare's name is its kind's catalog key, or an elite's, and a summon is a Shade; a dreamer's or an NPC's is their own.
+    const name = state.kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait)) : state.kind === 'summon' ? t('Shade') : state.name;
     const { container, plate } = namePlaqueQuad(name, background, state.kind === 'player', ink);
     container.scale.setScalar(this.overlayScale);
     state.node.add(container);
@@ -5031,7 +5101,7 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * A placement stands at its record's position and yaw; the model's own origin is its
    * ground-footprint center. In a room, a model that carries a flame hangs its halo where the flame
-   * burns. Outdoors it stands unlit.
+   * burns, and one that carries a skylight an empty anchor where its light hangs. Outdoors it stands unlit.
    */
   private buildPlacement(placement: Placement, kind: SectorView['kind'], shadowLayer: number): PlacedModel {
     const rule = objectModel(this.registry, placement.modelId);
@@ -5042,13 +5112,20 @@ export class WorldScene implements WorldRenderSurface {
     node.position.set(placement.x, placementElevation(placement, rule), placement.z);
     node.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
     const light = kind === 'interior' ? rule?.light : undefined;
-    if (light === undefined) return { node, placement, isPlaceholder: model === undefined, emitter: undefined };
+    const isPlaceholder = model === undefined;
+    if (light === undefined) return { node, placement, isPlaceholder, emitter: undefined, skylight: undefined };
+    if (light.kind === 'skylight') {
+      const skylight = new THREE.Object3D();
+      skylight.position.set(light.x, light.y, light.z);
+      node.add(skylight);
+      return { node, placement, isPlaceholder, emitter: undefined, skylight };
+    }
     this.haloMaterial ??= new THREE.SpriteMaterial({ map: flameHaloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const halo = new THREE.Sprite(this.haloMaterial);
     halo.position.set(light.x, light.y, light.z);
     halo.scale.setScalar(PROP_LIGHT_PRESETS[light.kind].halo);
     node.add(halo);
-    return { node, placement, isPlaceholder: model === undefined, emitter: { kind: light.kind, halo, phase: 0 } };
+    return { node, placement, isPlaceholder, emitter: { kind: light.kind, halo, phase: 0 }, skylight: undefined };
   }
 
   /**
@@ -5061,8 +5138,8 @@ export class WorldScene implements WorldRenderSurface {
         if (!placed.isPlaceholder) continue;
         const model = this.assets.object(placed.placement.modelId);
         if (model === undefined) continue;
-        // The placeholder owns its `BoxGeometry`, so it is disposed rather than just unparented. The halo stays.
-        for (const child of [...placed.node.children]) if (child !== placed.emitter?.halo) disposeSubtree(child);
+        // The placeholder owns its `BoxGeometry`, so it is disposed rather than just unparented. The halo and the skylight stay.
+        for (const child of [...placed.node.children]) if (child !== placed.emitter?.halo && child !== placed.skylight) disposeSubtree(child);
         placed.node.add(model);
         enableShadows(model, staticShadowLayer(index));
         placed.isPlaceholder = false;
@@ -5097,7 +5174,13 @@ export class WorldScene implements WorldRenderSurface {
    */
   private lightDrawnSpace(): void {
     const drawn = [...this.sectors.values()];
-    this.shareFlames(drawn.flatMap((sector) => sector.placements.flatMap((placed) => placed.emitter ?? [])));
+    const placements = drawn.flatMap((sector) => sector.placements);
+    const skylights = placements.flatMap((placed) => placed.skylight ?? []);
+    this.skylights = skylights.slice(0, PROP_LIGHT_POOL_SIZE - flameLights(skylights.length));
+    this.shareFlames(
+      placements.flatMap((placed) => placed.emitter ?? []),
+      flameLights(skylights.length),
+    );
     const door = this.spillDoor(drawn);
     this.litDoor = door !== undefined;
     this.doorSpill.shadow.autoUpdate = this.litDoor;
@@ -5120,28 +5203,37 @@ export class WorldScene implements WorldRenderSurface {
     return undefined;
   }
 
-  /** Spreads the flames' flicker over their beats and gives each of the pool's lights the flames it lights (`shareLights`). */
-  private shareFlames(emitters: readonly Emitter[]): void {
+  /** Spreads the flames' flicker over their beats and gives each of the `lights` the pool leaves them the flames it lights (`shareLights`). */
+  private shareFlames(emitters: readonly Emitter[], lights: number): void {
     const flames = emitters.map((emitter): Flame => {
       const { x, y, z } = emitter.halo.getWorldPosition(new THREE.Vector3());
       return { x, y, z, intensity: PROP_LIGHT_PRESETS[emitter.kind].intensity };
     });
     const phases = flamePhases(flames);
     for (const [index, emitter] of emitters.entries()) emitter.phase = phases[index]!;
-    this.sharedLights = shareLights(flames).map((group) => ({
+    this.sharedLights = shareLights(flames, lights).map((group) => ({
       emitters: group.map((index) => emitters[index]!),
       flames: group.map((index) => flames[index]!),
     }));
   }
 
   /**
-   * Each halo flickers on its own beat. Each pool light stands over the halos it lights
-   * (`sharedLight`), so a moved lamp takes its light along, and is as bright as all of them, each as
-   * its own flicker has it.
+   * The pool's first lights hang where the skylights do, steady (`SKYLIGHT`). Each halo flickers on
+   * its own beat. Each pool light after them stands over the halos it lights (`sharedLight`), so a
+   * moved lamp takes its light along, and is as bright as all of them, each as its own flicker has it.
    */
   private updatePropLights(): void {
     this.propLights.forEach((light, index) => {
-      const shared = this.sharedLights[index];
+      const skylight = this.skylights[index];
+      if (skylight !== undefined) {
+        skylight.getWorldPosition(light.position);
+        light.color.setHex(SKYLIGHT.color);
+        light.distance = SKYLIGHT.distance;
+        light.decay = SKYLIGHT.decay;
+        light.intensity = SKYLIGHT.intensity;
+        return;
+      }
+      const shared = this.sharedLights[index - this.skylights.length];
       if (shared === undefined) {
         light.intensity = 0;
         return;
@@ -5157,7 +5249,9 @@ export class WorldScene implements WorldRenderSurface {
       }
       const at = sharedLight(shared.flames);
       light.position.set(at.x, at.y, at.z);
+      light.color.setHex(PROP_LIGHT_COLOR);
       light.distance = at.reach;
+      light.decay = PROP_LIGHT_DECAY;
       light.intensity = intensity;
     });
   }
@@ -5235,10 +5329,43 @@ export class WorldScene implements WorldRenderSurface {
     this.sun.markDirty(atOnce);
   }
 
+  /**
+   * Whether a boss fights the player in the space on screen: a `fight` frame says a nightmare fights
+   * them, and a boss stands there. Only a room's light reads it (`roomBrightness`).
+   */
+  private bossFights(): boolean {
+    if (!this.fightOn) return false;
+    for (const state of this.entityStates.values()) {
+      const kind = state.kind === 'monster' && state.condition !== 'fallen' ? MONSTER_KIND_BY_MODEL.get(state.characterModelId) : undefined;
+      if (kind !== undefined && isBossKindId(kind)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Moves the room's light toward a boss's fight's while one fights the player (`BOSS_FIGHT_LIGHT`),
+   * and back once it ends. Reduced motion switches it at once. A held swap keeps the outgoing space's
+   * light until the reveal, which takes the new space's at once.
+   */
+  private stepFightLight(dt: number): void {
+    if (this.pendingPlayerReveal) return;
+    const target = this.bossFights() ? 1 : 0;
+    if (this.reducedMotion) this.fightLight = target;
+    else if (target > this.fightLight) this.fightLight = Math.min(target, this.fightLight + dt / BOSS_FIGHT_LIGHT.riseSeconds);
+    else this.fightLight = Math.max(target, this.fightLight - dt / BOSS_FIGHT_LIGHT.fallSeconds);
+  }
+
+  /** The brightness lighting the room on screen, risen by a boss's fight as far as it has gone, eased in and out; `undefined` outdoors. */
+  private roomBrightness(): number | undefined {
+    if (this.litBrightness === undefined) return undefined;
+    const risen = this.fightLight * this.fightLight * (3 - 2 * this.fightLight);
+    return this.litBrightness + (BOSS_FIGHT_LIGHT.brightness - this.litBrightness) * risen;
+  }
+
   /** Lights the scene for the world clock as it stands now. */
   private relight(): void {
     const hour = hourOfDay(this.worldSeconds());
-    const state = sunState(hour, this.litBrightness);
+    const state = sunState(hour, this.roomBrightness());
     this.shadowDirection.set(state.shadowDirection.x, state.shadowDirection.y, state.shadowDirection.z);
     this.sun.shine(state.direction, state.shadowStrength);
     this.sunIntensity = state.sunIntensity;
@@ -5427,8 +5554,8 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Test seam: the entity node's own yaw, which must stay identity.
    *
-   * The counterpart to `_yawFor`, and separate from it on purpose — the plaque and the miss mark
-   * hang off this node, so a facing yaw reaching it tilts them with the character. Reading
+   * The counterpart to `_yawFor`, and separate from it on purpose — the plaque hangs off this
+   * node, so a facing yaw reaching it tilts it with the character. Reading
    * the holder cannot see that: both would turn together and the holder's value would look right.
    */
   _nodeYawFor(entityId: string): number | undefined {

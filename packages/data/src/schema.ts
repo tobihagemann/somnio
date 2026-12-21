@@ -31,15 +31,34 @@ export interface CharactersTable {
   last_seen: Date;
   name_skeleton: string;
   role: string | null;
-  study: string | null;
   coins: number;
+  level: number;
+  /** The experience gathered since reaching `level`. */
+  experience: number;
+  /** The path in use, from level 10. */
+  spec: string | null;
 }
 
-export interface CharacterRanksTable {
+/** A talent a character holds, at the rank they hold it. */
+export interface CharacterTalentsTable {
   character_id: string;
-  teaching_id: string;
+  talent_id: string;
   rank: number;
-  practice: number;
+}
+
+/** A place of a bar a character began, by its key (`own`, or a path's id): the ability it holds, or none. */
+export interface CharacterBarsTable {
+  character_id: string;
+  bar_key: string;
+  place: number;
+  ability_id: string | null;
+}
+
+/** One of a character's counts toward a likelier drop: `rare`, or `set:` and a boss's kind. A count with no row is 0. */
+export interface CharacterLuckTable {
+  character_id: string;
+  key: string;
+  misses: number;
 }
 
 /** One item a character has: worn in `equipped_slot`, or at `bag_place` in their bag, exactly one of the two set. */
@@ -55,6 +74,8 @@ export interface ItemsTable {
   affixes: ColumnType<unknown, string, string>;
   equipped_slot: string | null;
   bag_place: number | null;
+  /** The level a dreamer must reach to put the item on, from 1 to 30. */
+  required_level: number;
 }
 
 /** A quest a character holds (`active`) or turned in (`done`), at `place` in the list of its state. */
@@ -79,7 +100,9 @@ export interface SessionsTable {
 export interface Database {
   accounts: AccountsTable;
   characters: CharactersTable;
-  character_ranks: CharacterRanksTable;
+  character_talents: CharacterTalentsTable;
+  character_bars: CharacterBarsTable;
+  character_luck: CharacterLuckTable;
   items: ItemsTable;
   character_quests: CharacterQuestsTable;
   sessions: SessionsTable;

@@ -5,14 +5,14 @@ import type { Character, Inventory, ModelRegistry, Point, Sector } from '@somnio
 import { CLOSE_GOING_AWAY, ConnectionActor } from '../src/connection/connectionActor.ts';
 import { TRANSFER_LOST, handleUseDoor } from '../src/handlers/gameplay.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
-import { MOONSTONE, characterOf, energy, energyOf, engage, face, lucidity, payloads, wearing, wounded } from './support/combat.ts';
+import { MOONSTONE, characterOf, energy, engage, face, progression, payloads, wearing, wounded } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { SEATED_REGISTRY, attachPlayer, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 import { StubCharacterRepository } from './support/stubRepositories.ts';
 
 const WORLD_SECONDS = worldSecondsAtWallTime(NOON_WALL_MS);
-/** The first join of a player alone in a one-sector view: `enterSpace`, `sector`, `entity`, `inventory`, `energy`, `lucidity`, `cooldowns`. */
+/** The first join of a player alone in a one-sector view: `enterSpace`, `sector`, `entity`, `inventory`, `energy`, `progression`, `quests`, `cooldowns`. */
 const JOIN_FRAMES = 8;
 /** Not the fresh character's default, so a join that dropped the character's people would show. */
 const PEOPLE = 'umbrae';
@@ -59,7 +59,7 @@ describe('handleUseDoor', () => {
     const w = attachedAt(town(), { x: 10, z: 9.7 });
     w.useDoor('Town', 'inside');
     const arrival = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
-    expect(arrival.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'lucidity', 'quests', 'cooldowns']);
+    expect(arrival.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'progression', 'quests', 'cooldowns']);
     expect(arrival[0]).toEqual({
       tag: 'enterSpace',
       payload: { spaceId: 'Hall', selfId: w.entityId, people: PEOPLE, worldSeconds: WORLD_SECONDS, placementRevision: 1 },
@@ -161,7 +161,7 @@ describe('handleUseDoor', () => {
     expect(w.snapshotIn('Hall')).toBeUndefined();
     // The restoring `enterSpace` is what releases the client's wait for the transfer.
     const restore = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
-    expect(restore.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'lucidity', 'quests', 'cooldowns']);
+    expect(restore.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'progression', 'quests', 'cooldowns']);
     expect(restore[0]).toMatchObject({ payload: { spaceId: OUTDOOR_SPACE_ID, people: PEOPLE, placementRevision: 1 } });
   });
 
@@ -174,7 +174,7 @@ describe('handleUseDoor', () => {
 
     function braced(sectors: Sector[]) {
       const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
-      const w = attachedAt(sectors, { x: 10, z: 9.7 }, new StubCharacterRepository(), { lucidity: lucidity('fighter', { brace: 1 }) });
+      const w = attachedAt(sectors, { x: 10, z: 9.7 }, new StubCharacterRepository(), { progression: progression('fighter', { brace: 1 }) });
       w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!.handleUseAbility('brace', w.entityId);
       now.mockReturnValue(1500);
       return w;
@@ -192,7 +192,7 @@ describe('handleUseDoor', () => {
         'entity',
         'inventory',
         'energy',
-        'lucidity',
+        'progression',
         'quests',
         'cooldowns',
         'effects',
@@ -201,7 +201,7 @@ describe('handleUseDoor', () => {
       expect(arrival.at(-1)).toEqual({ tag: 'effects', payload: { entityId: w.entityId, ...RUNNING.effects } });
       const hall = w.dependencies.worldRouter.space('Hall')!;
       hall.handleUseAbility('brace', w.entityId);
-      expect(hall.snapshotForPlayer(w.entityId)!.character.energy.balanceCurrent).toBe(85);
+      expect(hall.snapshotForPlayer(w.entityId)!.character.energy.spiritCurrent).toBe(85);
     });
 
     it('shows the effect it carries to a dreamer already standing where it arrives', () => {
@@ -228,7 +228,7 @@ describe('handleUseDoor', () => {
         'entity',
         'inventory',
         'energy',
-        'lucidity',
+        'progression',
         'quests',
         'cooldowns',
         'effects',
@@ -242,10 +242,12 @@ describe('handleUseDoor', () => {
     /** Renewal at its first rank gives 2.5 a second for 10 s, 25 in all. Its first tick, 2 with 0.5 owed, is 10 ms due. */
     function renewed(characters = new StubCharacterRepository()) {
       const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      // Rolls that never make a tick of the Renewal a critical heal.
+      vi.spyOn(Math, 'random').mockReturnValue(0.99);
       const w = attachedAt(town(), { x: 10, z: 9.7 }, characters, wounded(40));
       const square = w.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!;
       const healer = attachPlayer(square, { x: 8, z: 9.7 }, 'healer', {
-        character: { lucidity: lucidity('healer', { touch: 2, renewal: 1 }) },
+        character: { progression: progression('healer', { touch: 2, renewal: 1 }) },
         inventory: wearing(MOONSTONE),
       });
       square.handleTarget(w.entityId, healer.entityId);
@@ -314,29 +316,27 @@ describe('handleUseDoor', () => {
       expect(swings).toHaveLength(2);
     });
 
-    it('refills neither the allowance nor the pace credit on arrival', () => {
+    it('does not refill the allowance on arrival', () => {
       const w = onOneClock(town(), { x: 10, z: 3 });
-      // 6.7 m walked to the door leaves 0.8 m of allowance and 0.8 s of pace credit.
+      // 6.7 m walked to the door leaves 0.8 m of allowance.
       w.town.handleMove({ x: 10, z: 9.7, facing: 180, gait: 'walk', placementRevision: 0 }, w.entityId);
       w.useDoor('Town', 'inside');
       w.hall.handleMove({ x: 5, z: 7, facing: 0, gait: 'walk', placementRevision: 1 }, w.entityId);
       expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 8.2 } });
-      // 2 s refill the allowance to its cap and the credit to 3.3 s, so 6.1 m walked runs 2.8 m of them.
+      // 2 s refill the allowance to its cap, so 6.1 m walked is taken.
       w.clock.ms += 2000;
       w.hall.handleMove({ x: 5, z: 2.1, facing: 0, gait: 'walk', placementRevision: 1 }, w.entityId);
       expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 2.1 } });
-      expect(energyOf(w.hall, w.entityId).balanceCurrent).toBe(91);
     });
 
-    it('counts the rest taken before the door into the allowance and the pace credit', () => {
+    it('counts the rest taken before the door into the allowance', () => {
       const w = onOneClock(town(), { x: 10, z: 3 });
       w.town.handleMove({ x: 10, z: 9.7, facing: 180, gait: 'walk', placementRevision: 0 }, w.entityId);
-      // 2 s at the door refill the allowance to its cap and the credit to 3.3 s, which 3 m walked on arrival fits.
+      // 2 s at the door refill the allowance to its cap, which 3 m walked on arrival fits.
       w.clock.ms += 2000;
       w.useDoor('Town', 'inside');
       w.hall.handleMove({ x: 5, z: 5.2, facing: 0, gait: 'walk', placementRevision: 1 }, w.entityId);
       expect(w.snapshotIn('Hall')).toMatchObject({ position: { x: 5, z: 5.2 } });
-      expect(energyOf(w.hall, w.entityId).balanceCurrent).toBe(100);
     });
   });
 
@@ -514,7 +514,7 @@ describe('handleUseDoor', () => {
     });
 
     it('leaves behind, standing where they lay, a dreamer whose raise the Healer dragging them completes as they go', () => {
-      const d = besideTheFallen({ alice: { lucidity: lucidity('healer', { touch: 2, 'drawing-back': 1 }) }, inventory: wearing(MOONSTONE) });
+      const d = besideTheFallen({ alice: { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) }, inventory: wearing(MOONSTONE) });
       const [alice, bob] = [d.alice.entityId, d.bob.entityId];
       engage(d.square, bob, alice);
       d.square.step(0);

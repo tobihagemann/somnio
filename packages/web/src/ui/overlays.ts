@@ -1,12 +1,13 @@
 import { PROTOCOL_BYTE_CAPS, SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import type { CharacterSummaryMessage } from '@somnio/protocol';
 import type { LoginCredentials, OverlayKind, RegistrationForm, VersionSkew } from '@/client';
-import { PEOPLES, isEmailAddress, isPeople, peopleLabelKey, roleLabelKey } from '@somnio/core';
+import { PEOPLES, isEmailAddress, isPeople, peopleLabelKey } from '@somnio/core';
 import type { People } from '@somnio/core';
 import { t } from '@/i18n';
 import { SOUND_LEVELS } from '@/audio/soundSettings';
 import type { SoundLevel, SoundSettings } from '@/audio/soundSettings';
 import { button, card, checkbox, element, field, replaceChildren, scrim, select, setHidden, slider } from './dom';
+import { roleName } from './talentText';
 
 /**
  * The `OverlayKind` cases. A browser client updates by reloading, so the version-skew overlay
@@ -421,7 +422,7 @@ export class Overlays {
               className: 'character-row__traits',
               children: [
                 element('span', { text: peopleName(character.people) }),
-                element('span', { text: character.role === undefined ? t('No role yet') : t(roleLabelKey(character.role)) }),
+                element('span', { text: character.role === undefined ? t('No role yet') : roleName(character.role) }),
               ],
             }),
           ],

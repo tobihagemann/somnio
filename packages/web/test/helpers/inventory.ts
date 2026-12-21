@@ -4,9 +4,9 @@ import type { Role, SomnioMessage } from '@somnio/protocol';
 
 export { carrying } from '../../../core/test/support/items.ts';
 
-/** A common tier-1 item of the base, under an id named for it. */
+/** A common tier-1 item of the base, requiring the first level, under an id named for it. */
 export function item(baseId: BaseItemId, id = `${baseId}-1`): NeutralInstance {
-  return { id, baseId, tier: 1, rarity: 'common', affixes: [] };
+  return { id, baseId, tier: 1, rarity: 'common', affixes: [], requiredLevel: 1 };
 }
 
 /** A base for each armor and jewelry slot, in the order `carrying` wears them into those slots. */
@@ -14,7 +14,7 @@ const SET_BASES: readonly WardrobeBaseId[] = ['cap', 'shoulders', 'tunic', 'glov
 
 /** The first `count` pieces of the line's set, one for each armor and jewelry slot in turn, under ids named for them. */
 export function setOf(count: number, line: Role): ItemInstance[] {
-  return SET_BASES.slice(0, count).map((baseId, index) => ({ id: `${baseId}-${line}-${index}`, ...setPieceItem(baseId, 3, line) }));
+  return SET_BASES.slice(0, count).map((baseId, index) => ({ id: `${baseId}-${line}-${index}`, ...setPieceItem(baseId, 3, line, 1) }));
 }
 
 /** The `inventory` frame the server sends for the inventory, with what changed hands to produce it and what the shopkeeper holds to buy back. */

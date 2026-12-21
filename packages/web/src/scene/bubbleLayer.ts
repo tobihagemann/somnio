@@ -34,10 +34,10 @@ interface PixelRect {
 }
 
 /**
- * Paints the bubbles on the layer over the world. Each bubble is painted opaque on `scratch`, a
- * canvas kept as large as the layer, and copied onto the layer at its opacity. So a faint bubble
- * fades as one picture, rather than its fill, outline, and text each showing the one under it
- * through.
+ * Paints the bubbles on the layer over the world. Each bubble is painted at full strength on
+ * `scratch`, a canvas kept as large as the layer, and copied onto the layer at its opacity. So a
+ * faint bubble fades as one picture, rather than its fill, outline, and text each showing the one
+ * under it through.
  *
  * Each is copied through two complementary clips on its frame. First every bubble's tail is copied,
  * which is all that lies outside its frame. Then every bubble's frame is copied. So a tail may pass
@@ -92,7 +92,7 @@ export function paintBubbles(
     const corner = topLeft(bubble);
     return { x: (bubble.tail.x - corner.x) / OVERLAY_METERS_PER_PIXEL, y: (corner.y - bubble.tail.y) / OVERLAY_METERS_PER_PIXEL };
   };
-  /** Paints the bubble opaque on the scratch canvas, then copies it onto the layer through `clip`, set in canvas pixels. */
+  /** Paints the bubble at full strength on the scratch canvas, then copies it onto the layer through `clip`, set in canvas pixels. */
   const copyThrough = (bubble: PlacedBubble, clip: Path2D, rule: CanvasFillRule): void => {
     const extent = extentOf(bubble);
     const width = extent.right - extent.left;

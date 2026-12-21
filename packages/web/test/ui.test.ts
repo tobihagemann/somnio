@@ -12,7 +12,7 @@ import { PRE_LOGIN_CARD, WORDMARK_BAND_INSET } from '@/splash/reel';
 import { committedNPCNames } from '@/splash/sectors';
 import { DEFAULT_SOUND_SETTINGS, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { RegistrationForm } from '@/client';
-import { FINGER_HOLD_MS, HOLD_TO_STEER_MS, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
+import { FINGER_HOLD_MS, HOLD_TO_STEER_MS, MAX_TICK_ELAPSED_MS, NO_PROGRESSION_MESSAGE, TAP_SLOP_PX } from '@/client';
 import {
   MOVE_ALLOWANCE_SECONDS,
   NO_QUESTS,
@@ -31,7 +31,7 @@ import {
   quest as questOf,
 } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
-import type { CharacterSummaryMessage, EntityMessage, ItemPiece, LucidityMessage, Posture, Service, SomnioMessage } from '@somnio/protocol';
+import type { CharacterSummaryMessage, EntityMessage, ItemPiece, Posture, ProgressionMessage, Service, SomnioMessage, Spec } from '@somnio/protocol';
 import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
@@ -41,7 +41,7 @@ import { tabTo } from './helpers/visibility';
 import type { FakeSocket } from './helpers/fakeSocket';
 import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
-import { clientEntity, enterSpaceFrame, entityFrame, sectorFrame } from './helpers/worldFixture';
+import { clientEntity, enterSpaceFrame, entityFrame, progressionFrame, sectorFrame } from './helpers/worldFixture';
 import type { ChatLine, ClientEntity, ServiceCarrier } from '@/client';
 import type { PressTarget } from '@/scene/worldScene';
 import type * as Lands from '../../core/src/lands.ts';
@@ -1544,6 +1544,8 @@ describe('overlay focus moves on entry, not on every repaint', () => {
 
 describe('the service panel', () => {
   const NOTHING: Inventory = carrying();
+  /** A dreamer at the first level with no role and no talent. */
+  const NONE: ProgressionMessage = { ...NO_PROGRESSION_MESSAGE, level: 1, experience: 0, talents: [] };
 
   /** `wall` is the time now in epoch milliseconds, by default five hours before the board turns after day 3. */
   function mount(wall = boardTurnsAt(3) - 5 * 60 * 60 * 1000) {
@@ -1553,7 +1555,8 @@ describe('the service panel', () => {
         onAcceptQuest: (questId) => calls.push(`accept:${questId}`),
         onTurnInQuest: (questId) => calls.push(`turnIn:${questId}`),
         onAbandonQuest: (questId) => calls.push(`abandon:${questId}`),
-        onStudy: (teachingId) => calls.push(`study:${teachingId}`),
+        onResetTalents: () => calls.push('resetTalents'),
+        onChooseSpec: (spec) => calls.push(`chooseSpec:${spec}`),
         onBuy: (baseId) => calls.push(`buy:${baseId}`),
         onBuyBack: (itemId) => calls.push(`buyBack:${itemId}`),
         onSellFromBag: () => calls.push('sellFromBag'),
@@ -1565,15 +1568,15 @@ describe('the service panel', () => {
     /** Renders with the windows beside the panel unless `shop` says otherwise. */
     const render = (
       npc: ServiceCarrier | undefined,
-      lucidity: LucidityMessage,
+      progression: ProgressionMessage,
       inventory = NOTHING,
       tradeLocked = false,
       shop: { buyBack?: readonly ItemInstance[]; beside?: boolean; steppedAside?: boolean } = {},
     ): void =>
-      panel.render(npc, lucidity, 'vigils', NO_QUESTS, [], inventory, tradeLocked, shop.buyBack ?? [], shop.beside ?? true, shop.steppedAside ?? false);
+      panel.render(npc, progression, 'vigils', NO_QUESTS, [], inventory, tradeLocked, shop.buyBack ?? [], shop.beside ?? true, shop.steppedAside ?? false);
     /** Renders for a dreamer holding the quest, with that much done toward each of its objectives. */
-    const holding = (npc: ClientEntity, lucidity: LucidityMessage, questId: QuestId, progress: number[], inventory = NOTHING): void =>
-      panel.render(npc, lucidity, 'vigils', { active: [{ questId, progress }], done: [] }, [], inventory, false, [], true, false);
+    const holding = (npc: ClientEntity, progression: ProgressionMessage, questId: QuestId, progress: number[], inventory = NOTHING): void =>
+      panel.render(npc, progression, 'vigils', { active: [{ questId, progress }], done: [] }, [], inventory, false, [], true, false);
     const npc = (service: Service, id = 'npc:EdariaFighterHall/pugnax', name = 'Pugnax') => clientEntity({ id, kind: 'npc', name, service });
     const buttons = (): string[] => [...panel.root.querySelectorAll('button')].map((node) => `${node.textContent}${node.disabled ? ' (disabled)' : ''}`);
     const press = (label: string): void => {
@@ -1582,22 +1585,21 @@ describe('the service panel', () => {
       node.click();
     };
     const text = (): string => panel.root.textContent ?? '';
-    const row = (id: string): string => panel.root.querySelector(`[data-teaching="${id}"]`)?.textContent ?? '';
     const quest = (id: string): string => panel.root.querySelector(`[data-quest="${id}"]`)?.textContent ?? '';
-    return { panel, render, holding, calls, npc, buttons, press, text, row, quest };
+    return { panel, render, holding, calls, npc, buttons, press, text, quest };
   }
 
   beforeEach(() => setLocale('en'));
 
   it('is hidden with no carrier', () => {
     const p = mount();
-    p.render(undefined, { ranks: [] });
+    p.render(undefined, NONE);
     expect(p.panel.root.classList.contains('hidden')).toBe(true);
   });
 
   it('offers a dreamer with no role the trial, with what it asks and the condition it is held under', () => {
     const p = mount();
-    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), { ranks: [] });
+    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), NONE);
     expect(p.panel.root.classList.contains('hidden')).toBe(false);
     expect(p.panel.root.querySelector('h1')?.textContent).toBe('Sana');
     expect(p.text()).toContain('Master of the Healers');
@@ -1614,37 +1616,37 @@ describe('the service panel', () => {
   /** The shell renders on every `energy` frame, and a button replaced under a held pointer never gets its click. */
   it('keeps its controls across a render that changed nothing, and replaces them when the quests or the NPC did', () => {
     const p = mount();
-    const lucidity = { ranks: [] };
+    const progression = NONE;
     const control = (): Element | null => p.panel.root.querySelector('.service-body button');
 
-    p.render(p.npc('fighterMaster'), lucidity);
+    p.render(p.npc('fighterMaster'), progression);
     const first = control();
-    p.render(p.npc('fighterMaster'), lucidity);
+    p.render(p.npc('fighterMaster'), progression);
     expect(control()).toBe(first);
     // A master reads only whether a trial's reward has a place to go, so a bounty landing in the purse leaves the panel standing.
-    p.render(p.npc('fighterMaster'), lucidity, carrying({ coins: 5 }));
+    p.render(p.npc('fighterMaster'), progression, carrying({ coins: 5 }));
     expect(control()).toBe(first);
 
-    p.holding(p.npc('fighterMaster'), lucidity, 'fighter-trial', [0]);
+    p.holding(p.npc('fighterMaster'), progression, 'fighter-trial', [0]);
     expect(control()?.textContent).toBe('Give up the trial');
 
-    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), lucidity);
+    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), progression);
     const asked = control();
     expect(asked?.textContent).toBe('Ask for the trial');
     // Another master, with nothing else changed.
-    p.render(p.npc('fighterMaster'), lucidity);
+    p.render(p.npc('fighterMaster'), progression);
     expect(p.panel.root.querySelector('h1')?.textContent).toBe('Pugnax');
     expect(p.text()).toContain('Master of the Fighters');
-    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), lucidity);
-    p.render(undefined, lucidity);
-    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), lucidity);
+    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), progression);
+    p.render(undefined, progression);
+    p.render(p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana'), progression);
     expect(control()).not.toBe(asked);
     expect(p.buttons()).toEqual(['Ask for the trial', 'Close']);
   });
 
   it('shows a trial under way with its progress and a way to give it up', () => {
     const p = mount();
-    p.holding(p.npc('fighterMaster'), { ranks: [] }, 'fighter-trial', [0]);
+    p.holding(p.npc('fighterMaster'), NONE, 'fighter-trial', [0]);
     expect(p.text()).toContain('Your trial');
     expect(p.text()).toContain('Drive off a nightmare. 0 of 1');
     expect(p.buttons()).toEqual(['Give up the trial', 'Close']);
@@ -1656,18 +1658,18 @@ describe('the service panel', () => {
   it("offers the Mystic's trial and counts the places found without naming one", () => {
     const p = mount();
     const tacita = p.npc('mysticMaster', 'npc:EdariaMysticTower/tacita', 'Tacita');
-    p.render(tacita, { ranks: [] });
+    p.render(tacita, NONE);
     expect(p.text()).toContain('Master of the Mystics');
     expect(p.panel.root.querySelectorAll('.service-body p.form-note')).toHaveLength(1);
     expect(p.text()).toContain('Find the hidden places Tacita speaks of.');
     expect(p.buttons()).toEqual(['Ask for the trial', 'Close']);
 
-    p.holding(tacita, { ranks: [] }, 'mystic-trial', [1, 0, 1]);
+    p.holding(tacita, NONE, 'mystic-trial', [1, 0, 1]);
     expect(p.text()).toContain('Find the hidden places Tacita speaks of. 2 of 3');
     expect(p.text()).not.toMatch(/Meadow|Wood/);
     expect(p.buttons()).toEqual(['Give up the trial', 'Close']);
 
-    p.holding(tacita, { ranks: [] }, 'mystic-trial', [1, 1, 1]);
+    p.holding(tacita, NONE, 'mystic-trial', [1, 1, 1]);
     expect(p.buttons()).toEqual(['Not yet', 'Become a Mystic', 'Close']);
   });
 
@@ -1675,19 +1677,19 @@ describe('the service panel', () => {
     const p = mount();
     const sana = p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana');
     const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-    p.holding(sana, { ranks: [] }, 'healer-trial', [1], carrying({ worn: [item('buckler')], bag: fullBag }));
+    p.holding(sana, NONE, 'healer-trial', [1], carrying({ worn: [item('buckler')], bag: fullBag }));
     expect(p.text()).toContain('Your bag is full. Make room in it before you accept.');
     expect(p.buttons()).toEqual(['Not yet', 'Become a Healer (disabled)', 'Close']);
-    p.holding(sana, { ranks: [] }, 'healer-trial', [1], carrying({ bag: fullBag }));
+    p.holding(sana, NONE, 'healer-trial', [1], carrying({ bag: fullBag }));
     expect(p.text()).not.toContain('Your bag is full.');
     expect(p.buttons()).toEqual(['Not yet', 'Become a Healer', 'Close']);
-    p.holding(p.npc('fighterMaster'), { ranks: [] }, 'fighter-trial', [1], carrying({ worn: [item('buckler')], bag: fullBag }));
+    p.holding(p.npc('fighterMaster'), NONE, 'fighter-trial', [1], carrying({ worn: [item('buckler')], bag: fullBag }));
     expect(p.buttons()).toEqual(['Not yet', 'Become a Fighter', 'Close']);
   });
 
   it('asks a dreamer who passed the trial before making them the role for good', () => {
     const p = mount();
-    p.holding(p.npc('fighterMaster'), { ranks: [] }, 'fighter-trial', [1]);
+    p.holding(p.npc('fighterMaster'), NONE, 'fighter-trial', [1]);
     expect(p.text()).toContain('Become a Fighter?');
     expect(p.text()).toContain('for good');
     expect(p.buttons()).toEqual(['Not yet', 'Become a Fighter', 'Close']);
@@ -1702,130 +1704,136 @@ describe('the service panel', () => {
       active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'drawing-back-task' as const, progress: [0] })),
       done: [],
     };
-    p.panel.render(p.npc('fighterMaster'), { ranks: [] }, 'vigils', full, [], NOTHING, false, [], true, false);
+    p.panel.render(p.npc('fighterMaster'), NONE, 'vigils', full, [], NOTHING, false, [], true, false);
     expect(p.text()).toContain('Your quest log is full. Give up a quest to take this one.');
     expect(p.buttons()).toEqual(['Ask for the trial (disabled)', 'Close']);
-    p.panel.render(
-      p.npc('fighterMaster'),
-      { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 2, practice: 0 }] },
-      'vigils',
-      full,
-      [],
-      NOTHING,
-      false,
-      [],
-      true,
-      false,
-    );
-    expect(p.row('follow-through')).toContain('Your quest log is full.');
-    expect(p.buttons()).toContain('Take the task (disabled)');
   });
 
   it("tells a dreamer on the other master's trial that they hold one", () => {
     const p = mount();
-    p.holding(p.npc('fighterMaster'), { ranks: [] }, 'healer-trial', [1]);
+    p.holding(p.npc('fighterMaster'), NONE, 'healer-trial', [1]);
     expect(p.text()).toContain("You hold another master's trial.");
     expect(p.buttons()).toEqual(['Give up that trial', 'Close']);
     p.press('Give up that trial');
     expect(p.calls).toEqual(['abandon:healer-trial']);
   });
 
-  it('offers a trial and a task only at the carrier that gives it, and takes them in only at the one that takes them, as the server judges both', () => {
+  it('offers a trial only at the carrier that gives it, and takes it in only at the one that takes it, as the server judges both', () => {
     const p = mount();
-    // A second master of the Fighters: the trial and the task are Pugnax's, by his id.
+    // A second master of the Fighters: the trial is Pugnax's, by his id.
     const other = p.npc('fighterMaster', 'npc:Meadow/drillmaster', 'Drillmaster');
-    p.render(other, { ranks: [] });
+    p.render(other, NONE);
     expect(p.text()).toContain('Drive off a nightmare.');
     expect(p.buttons()).toEqual(['Close']);
-    p.holding(other, { ranks: [] }, 'fighter-trial', [1]);
+    p.holding(other, NONE, 'fighter-trial', [1]);
     expect(p.buttons()).toEqual(['Give up the trial', 'Close']);
-    const ready: LucidityMessage = { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 2, practice: 0 }] };
-    p.render(other, ready);
-    expect(p.row('follow-through')).toContain('Drive off 3 nightmares.');
-    expect(p.buttons()).not.toContain('Take the task');
-    p.holding(other, ready, 'follow-through-task', [3]);
-    expect(p.buttons()).not.toContain('Learn Follow-Through');
   });
 
   it('refuses a dreamer of the other role', () => {
     const p = mount();
-    p.render(p.npc('fighterMaster'), { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] });
+    p.render(p.npc('fighterMaster'), { ...NONE, role: 'healer', talents: [{ talentId: 'touch', rank: 1 }] });
     expect(p.text()).toContain('You are a Healer. Pugnax has nothing to teach you.');
     expect(p.buttons()).toEqual(['Close']);
   });
 
   const headings = (panel: ServicePanel): string[] => [...panel.root.querySelectorAll('h2')].map((node) => node.textContent ?? '');
 
-  it("sorts a Fighter's teachings by what can be done with each: studied, open to study, not yet, mastered", () => {
+  it('offers a dreamer of its role to take back the talent points they spent, once they spent any, and keeps that offer across a render that changed nothing', () => {
     const p = mount();
-    const lucidity: LucidityMessage = {
+    const fighter = (talents: ProgressionMessage['talents']): ProgressionMessage => ({
+      ...NO_PROGRESSION_MESSAGE,
+      level: 4,
+      experience: 0,
       role: 'fighter',
-      ranks: [
-        { teachingId: 'strike', rank: 1, practice: 12.5 },
-        { teachingId: 'toughening', rank: 5, practice: 0 },
-      ],
-      study: 'strike',
-    };
-    p.render(p.npc('fighterMaster'), lucidity);
-    expect(p.text()).toContain('You study one teaching at a time.');
-    expect(headings(p.panel)).toEqual(['You are studying', 'You can study', 'Not yet', 'Mastered']);
-    expect([...p.panel.root.querySelectorAll('[data-teaching]')].map((node) => node.getAttribute('data-teaching'))).toEqual([
-      'strike',
-      'guard',
-      'balance-recovery',
-      'cleave',
-      'follow-through',
-      'challenge',
-      'brace',
-      'lunge',
-      'rally',
-      'toughening',
+      talents,
+    });
+    // The trial's free rank of Strike is no point spent.
+    p.render(p.npc('fighterMaster'), fighter([{ talentId: 'strike', rank: 1 }]));
+    expect(p.text()).toContain('Each level from 2 gives you a talent point. Pugnax takes back every point you spent, free of charge.');
+    expect(p.buttons()).toEqual(['Take the quest', 'Take the quest', 'Close']);
+
+    const spent = fighter([
+      { talentId: 'strike', rank: 2 },
+      { talentId: 'guard', rank: 1 },
     ]);
-    expect(p.row('strike')).toContain('Rank 1 of 5');
-    expect(p.row('strike')).toContain('12 of 35 practice toward rank 2');
-    expect(p.row('guard')).toContain('Study this');
-    expect(p.row('follow-through')).toContain('Needs Strike at rank 2');
-    expect(p.row('toughening')).toContain('Rank 5 of 5');
-    // One control per teaching that has something to do, none for the rest, and the quest to take word to Verna.
-    expect(p.buttons()).toEqual(['Take the quest', 'Study this', 'Study this', 'Study this', 'Close']);
-    p.press('Study this');
-    expect(p.calls).toEqual(['study:guard']);
+    p.render(p.npc('fighterMaster'), spent);
+    const before = [...p.panel.root.querySelectorAll('*')];
+    p.render(p.npc('fighterMaster'), spent);
+    expectSameElements([...p.panel.root.querySelectorAll('*')], before);
+    expect(p.buttons()).toEqual(['Take the quest', 'Take the quest', 'Reset talents', 'Close']);
+    p.press('Reset talents');
+    expect(p.calls).toEqual(['resetTalents']);
   });
 
-  it('lists the quests a master gives above its teachings, so they are in view on opening', () => {
+  it('offers a dreamer of its role its two paths from level 10, the one in use marked, and the reset of both trees in use', () => {
     const p = mount();
-    p.render(p.npc('fighterMaster'), { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }] });
+    const fighter = (level: number, spec: Spec | undefined, talents: Record<string, number>): ProgressionMessage => ({
+      ...NO_PROGRESSION_MESSAGE,
+      level,
+      experience: 0,
+      role: 'fighter',
+      ...(spec === undefined ? {} : { spec }),
+      talents: Object.entries(talents).map(([talentId, rank]) => ({ talentId, rank })),
+    });
+    const paths = (): string[] => [...p.panel.root.querySelectorAll('[data-path]')].map((row) => row.textContent ?? '');
+    p.render(p.npc('fighterMaster'), fighter(7, undefined, { strike: 1 }));
+    expect(p.text()).toContain('Choose your pathFrom level 10 you can fight in one of two ways. You are level 7.');
+    expect(paths().map((row) => row.split('.')[0])).toEqual(['ShieldbearerStand in front with a shield', 'TwinbladeFight with a weapon in each hand']);
+    expect(p.buttons().filter((label) => label.startsWith('Become'))).toEqual([]);
+
+    p.render(p.npc('fighterMaster'), fighter(10, undefined, { strike: 1 }));
+    expect(p.text()).toContain('You can fight in one of two ways. 1 talent point waits for your choice, and you can change paths here for free.');
+    p.press('Become a Twinblade');
+    expect(p.calls).toEqual(['chooseSpec:fighter-blades']);
+
+    // On the path of two weapons, with the other's talents kept and a second sword worn.
+    const twinblade = fighter(14, 'fighter-blades', { strike: 2, guard: 1, 'alternating-hands': 2, 'broad-wall': 1 });
+    const swords = carrying({ worn: [item('sword', 'sword-1'), item('sword', 'sword-2')], spec: 'fighter-blades' });
+    p.render(p.npc('fighterMaster'), twinblade, swords);
+    expect(p.text()).toContain('Your pathYou can change paths here for free. Each path keeps its own talents and slots.');
+    expect(paths()[0]).toContain('You have 1 point spent here.');
+    expect(paths()[1]).toContain('Your path');
+    expect(p.text()).toContain('Take back all 4 points you spent as a Fighter and a Twinblade, to spend them anew. It is free.Your Shieldbearer talents stay.');
+    expect(p.buttons().filter((label) => label.startsWith('Become'))).toEqual(['Become a Shieldbearer']);
+
+    const full = carrying({
+      worn: [item('sword', 'sword-1'), item('sword', 'sword-2')],
+      bag: Array.from({ length: 24 }, (_, place) => item('cap', `cap-${place}`)),
+      spec: 'fighter-blades',
+    });
+    p.render(p.npc('fighterMaster'), twinblade, full);
+    expect(paths()[0]).toContain('Your bag is full. A Shieldbearer cannot wear the Short Sword in your off hand. Make room for it first.');
+    expect(p.buttons().filter((label) => label.startsWith('Become'))).toEqual(['Become a Shieldbearer (disabled)']);
+
+    p.panel.render(p.npc('fighterMaster'), twinblade, 'vigils', NO_QUESTS, [], swords, false, [], true, false, true);
+    expect(paths()[0]).toContain('Not while a nightmare fights you.');
+    expect(p.buttons().filter((label) => label.startsWith('Become') || label.startsWith('Reset'))).toEqual([
+      'Become a Shieldbearer (disabled)',
+      'Reset talents (disabled)',
+    ]);
+  });
+
+  it('lists the quests a master gives above its own offer, so they are in view on opening', () => {
+    const p = mount();
+    p.render(p.npc('fighterMaster'), { ...NONE, role: 'fighter', talents: [{ talentId: 'strike', rank: 1 }] });
     const first = p.panel.root.querySelector('.service-body')!.firstElementChild!;
-    expect([first.getAttribute('data-quest'), first.textContent]).toEqual(['word-for-memor-fighter', expect.stringContaining('A Word for Verna')]);
+    expect([first.getAttribute('data-quest'), first.textContent]).toEqual(['follow-through-task', expect.stringContaining('Three Without a Fall')]);
   });
 
-  it('walks a teaching earned by a task from taking the task to learning it, saying what the task is before it is taken', () => {
+  it("offers a master's task as any quest it gives, saying what it asks", () => {
     const p = mount();
-    const ready: LucidityMessage = { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 2, practice: 0 }] };
-    p.render(p.npc('fighterMaster'), ready);
-    expect(p.text()).toContain('You study nothing. Choose a teaching below.');
-    expect(headings(p.panel)).toEqual(['You can study', 'Earned by a task', 'Not yet']);
-    expect(p.row('follow-through')).toContain('Pugnax teaches its first rank for a task.');
-    expect(p.row('follow-through')).toContain('Drive off 3 nightmares.');
-    expect(p.row('follow-through')).toContain('Falling starts the count over.');
-    p.press('Take the task');
-
-    p.holding(p.npc('fighterMaster'), ready, 'follow-through-task', [2]);
-    expect(p.row('follow-through')).toContain('Drive off 3 nightmares. 2 of 3');
-    p.press('Give up the task');
-
-    p.holding(p.npc('fighterMaster'), ready, 'follow-through-task', [3]);
-    expect(p.row('follow-through')).toContain('You did what Pugnax asked.');
-    p.press('Learn Follow-Through');
-    expect(p.calls).toEqual(['accept:follow-through-task', 'abandon:follow-through-task', 'turnIn:follow-through-task']);
+    p.render(p.npc('fighterMaster'), { ...NONE, role: 'fighter', talents: [{ talentId: 'strike', rank: 1 }] });
+    const task = p.panel.root.querySelector('[data-quest="follow-through-task"]')!.textContent;
+    expect(task).toContain('Drive off 3 nightmares.');
+    expect(task).toContain('Falling starts the count over.');
   });
 
   it('renders in German', () => {
     setLocale('de');
     const p = mount();
-    p.render(p.npc('fighterMaster'), { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }], study: 'strike' });
-    expect(headings(p.panel)).toEqual(['Das lernst du', 'Das kannst du lernen', 'Noch nicht']);
-    expect(p.row('follow-through')).toContain('Benötigt Schlag auf Rang 2');
+    p.render(p.npc('fighterMaster'), { ...NONE, role: 'fighter', talents: [{ talentId: 'strike', rank: 2 }] });
+    expect(p.text()).toContain('Nimm den 1 Punkt zurück, den du als Kämpfer vergeben hast, um ihn neu zu vergeben. Es ist kostenlos.');
+    expect(p.buttons()).toContain('Talente zurücksetzen');
   });
 
   describe('of a carrier of quests alone', () => {
@@ -1837,7 +1845,7 @@ describe('the service panel', () => {
 
     it("offers Libus's errand under his name alone, with what it asks and pays, and takes it on", () => {
       const p = mount();
-      p.render(libus(), { ranks: [] });
+      p.render(libus(), NONE);
       expect(p.panel.root.classList.contains('hidden')).toBe(false);
       expect(p.panel.root.querySelector('h1')?.textContent).toBe('Libus');
       expect((p.panel.root.querySelector('.service-subtitle') as HTMLElement).classList.contains('hidden')).toBe(true);
@@ -1853,13 +1861,13 @@ describe('the service panel', () => {
 
     it('shows the errand under way with its progress, then turns it in once done, and has nothing more after', () => {
       const p = mount();
-      p.holding(libus(), { ranks: [] }, 'newcomer-errand', [1, 0, 0, 0, 0]);
+      p.holding(libus(), NONE, 'newcomer-errand', [1, 0, 0, 0, 0]);
       expect(p.quest('newcomer-errand')).toContain('Visit Mercus in his shop. 1 of 1');
       expect(p.quest('newcomer-errand')).toContain('Read the bounty board on the square. 0 of 1');
       expect(p.quest('newcomer-errand')).toContain('Meet Pugnax and Sana in their halls. 0 of 2');
       expect(p.quest('newcomer-errand')).toContain("Find the Mystics' tower on the square. 0 of 1");
       expect(p.buttons()).toEqual(['Close']);
-      p.holding(libus(), { ranks: [] }, 'newcomer-errand', [1, 1, 1, 1, 1]);
+      p.holding(libus(), NONE, 'newcomer-errand', [1, 1, 1, 1, 1]);
       expect(p.quest('newcomer-errand')).toContain('You did what Libus asked.');
       p.press('Turn in');
       expect(p.calls).toEqual(['turnIn:newcomer-errand']);
@@ -1868,7 +1876,7 @@ describe('the service panel', () => {
     it('takes in a quest given elsewhere under the name of the master who gave it, counting the visit asking there makes', () => {
       const p = mount();
       // Its one objective is a visit to Verna, which the turn-in counts first.
-      p.holding(verna(), { role: 'fighter', ranks: [] }, 'word-for-memor-fighter', [0]);
+      p.holding(verna(), { ...NONE, role: 'fighter' }, 'word-for-memor-fighter', [0]);
       expect(p.quest('word-for-memor-fighter')).toContain('You did what Pugnax asked.');
       p.press('Turn in');
       expect(p.calls).toEqual(['turnIn:word-for-memor-fighter']);
@@ -1881,10 +1889,10 @@ describe('the service panel', () => {
       graves.turnIn = 'shopkeeper';
       try {
         const mercus = clientEntity({ id: 'npc:EdariaShop/mercus', kind: 'npc', name: 'Mercus', service: 'shopkeeper' });
-        p.holding(mercus, { ranks: [] }, 'restless-graves', [4]);
+        p.holding(mercus, NONE, 'restless-graves', [4]);
         expect(p.quest('restless-graves')).toContain('You did what Memor asked.');
         expect(p.buttons()).toContain('Turn in');
-        p.holding(memor(), { ranks: [] }, 'restless-graves', [4]);
+        p.holding(memor(), NONE, 'restless-graves', [4]);
         expect(p.buttons()).toEqual(['Close']);
       } finally {
         graves.turnIn = turnIn;
@@ -1893,17 +1901,15 @@ describe('the service panel', () => {
 
     it("offers Memor's chain one quest at a time, and grays out turning in one that pays gear while the bag is full", () => {
       const p = mount();
-      p.render(memor(), { ranks: [] });
+      p.render(memor(), NONE);
       expect(p.panel.root.querySelectorAll('[data-quest]')).toHaveLength(1);
-      expect(p.quest('restless-graves')).toContain('Reward: 60c, 30 practiceTake the quest');
-      // The practice goes toward the teaching the dreamer studies, which the reward names.
-      p.render(memor(), { role: 'fighter', ranks: [{ teachingId: 'toughening', rank: 1, practice: 0 }], study: 'toughening' });
-      expect(p.quest('restless-graves')).toContain('Reward: 60c, 30 practice toward Toughening');
+      // Restless Graves asks for level-14 Skeletons: three kills of 115.
+      expect(p.quest('restless-graves')).toContain('Reward: 60c, 345 experienceTake the quest');
       const done = ['restless-graves', 'cracked-skulls'] as QuestId[];
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
       p.panel.render(
         memor(),
-        { ranks: [] },
+        NONE,
         'vigils',
         { active: [{ questId: 'into-the-crypt', progress: [1] }], done },
         [],
@@ -1913,15 +1919,15 @@ describe('the service panel', () => {
         true,
         false,
       );
-      expect(p.quest('into-the-crypt')).toContain('Reward: 250c, 60 practice, a piece of gear');
+      expect(p.quest('into-the-crypt')).toContain('Reward: 250c, 810 experience, a piece of gear');
       expect(p.text()).toContain('Your bag is full. Make room in it before you turn this in.');
       expect(p.buttons()).toEqual(['Turn in (disabled)', 'Close']);
-      p.panel.render(memor(), { ranks: [] }, 'vigils', { active: [{ questId: 'into-the-crypt', progress: [1] }], done }, [], NOTHING, false, [], true, false);
+      p.panel.render(memor(), NONE, 'vigils', { active: [{ questId: 'into-the-crypt', progress: [1] }], done }, [], NOTHING, false, [], true, false);
       expect(p.buttons()).toEqual(['Turn in', 'Close']);
       // To a dreamer with a role, it pays a piece of that role's set.
       p.panel.render(
         memor(),
-        { role: 'healer', ranks: [] },
+        { ...NONE, role: 'healer' },
         'vigils',
         { active: [{ questId: 'into-the-crypt', progress: [1] }], done },
         [],
@@ -1931,7 +1937,7 @@ describe('the service panel', () => {
         true,
         false,
       );
-      expect(p.quest('into-the-crypt')).toContain("Reward: 250c, 60 practice, a piece of your role's set");
+      expect(p.quest('into-the-crypt')).toContain("Reward: 250c, 810 experience, a piece of your role's set");
     });
   });
 
@@ -1940,12 +1946,12 @@ describe('the service panel', () => {
     const ARENA: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } };
     const GRAVES: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120, gear: 3 } };
     const show = (p: ReturnType<typeof mount>, quests: QuestLog, bounties: readonly Bounty[] = [ARENA, GRAVES], inventory = NOTHING): void =>
-      p.panel.render(board(), { ranks: [] }, 'vigils', quests, bounties, inventory, false, [], true, false);
+      p.panel.render(board(), NONE, 'vigils', quests, bounties, inventory, false, [], true, false);
     const held = (bounty: Bounty, count: number) => ({ questId: bountyIdOf(bounty), progress: [count], definition: bounty });
 
     it('opens under its service as its title, and says so when it has no bounties', () => {
       const p = mount();
-      p.render(board(), { ranks: [] });
+      p.render(board(), NONE);
       expect(p.panel.root.classList.contains('hidden')).toBe(false);
       expect(p.panel.root.querySelector('h1')?.textContent).toBe('Bounty board');
       expect(p.panel.root.getAttribute('aria-label')).toBe('Bounty board');
@@ -1956,7 +1962,7 @@ describe('the service panel', () => {
     it("lists the day's bounties by their land with what each asks and pays, and takes one", () => {
       const p = mount();
       show(p, NO_QUESTS);
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaDrive off 6 Ghosts there.Reward: 72c, a magic itemTake the quest');
+      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaDrive off 6 Ghosts there.Reward: 72c, 173 experience, a magic itemTake the quest');
       expect(p.quest(bountyIdOf(GRAVES))).toContain('Gather 4 Cracked Skulls from Skeleton Warriors.');
       expect(p.panel.root.querySelector('.service-heading')).toBeNull();
       expect(p.panel.root.querySelector('button[aria-label="Take Bounty: Graveyard. Gather 4 Cracked Skulls from Skeleton Warriors."]')).not.toBeNull();
@@ -1967,7 +1973,7 @@ describe('the service panel', () => {
     it('shows one taken with how far it has come, one done with its turn-in, grayed out while the bag is full, and one turned in as such', () => {
       const p = mount();
       show(p, { active: [held(ARENA, 2)], done: [bountyIdOf(GRAVES)] });
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 6 Ghosts there. 2 of 6Reward: 72c, a magic itemGive up');
+      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 6 Ghosts there. 2 of 6Reward: 72c, 173 experience, a magic itemGive up');
       expect(p.quest(bountyIdOf(GRAVES))).toBe('Bounty: GraveyardTurned in');
       expect(p.buttons()).toEqual(['Give up', 'Close']);
       expect(p.panel.root.querySelector('button[aria-label="Give up Bounty: Arena. Drive off 6 Ghosts there."]')).not.toBeNull();
@@ -2002,7 +2008,7 @@ describe('the service panel', () => {
       const taken: Bounty = { ...ARENA, count: 4, reward: { coins: 48, gear: 1 } };
       expect(bountyIdOf(taken)).toBe(bountyIdOf(ARENA));
       show(p, { active: [held(taken, 2)], done: [] });
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 4 Ghosts there. 2 of 4Reward: 48c, a magic itemGive up');
+      expect(p.quest(bountyIdOf(ARENA))).toBe('Bounty: ArenaTakenDrive off 4 Ghosts there. 2 of 4Reward: 48c, 116 experience, a magic itemGive up');
       show(p, { active: [held(taken, 4)], done: [] });
       expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Arena. Drive off 4 Ghosts there."]')).not.toBeNull();
     });
@@ -2020,8 +2026,8 @@ describe('the service panel', () => {
       const p = mount();
       show(p, { active: [held(CRYPT, 8), held(NORTH, 3)], done: [] }, TODAY);
       expect(rows(p)).toEqual([...TODAY.map(bountyIdOf), '# Taken before the board changed', bountyIdOf(CRYPT), bountyIdOf(NORTH)]);
-      expect(p.quest(bountyIdOf(CRYPT))).toBe('Bounty: CryptDoneDrive off 8 Skeletons there. 8 of 8Reward: 32c, a magic itemTurn inGive up');
-      expect(p.quest(bountyIdOf(NORTH))).toBe('Bounty: North WoodTakenDrive off 8 Wolves there. 3 of 8Reward: 48cGive up');
+      expect(p.quest(bountyIdOf(CRYPT))).toBe('Bounty: CryptDoneDrive off 8 Skeletons there. 8 of 8Reward: 32c, 336 experience, a magic itemTurn inGive up');
+      expect(p.quest(bountyIdOf(NORTH))).toBe('Bounty: North WoodTakenDrive off 8 Wolves there. 3 of 8Reward: 48c, 336 experienceGive up');
       p.panel.root.querySelector<HTMLButtonElement>('button[aria-label="Give up Bounty: North Wood. Drive off 8 Wolves there."]')!.click();
       p.panel.root.querySelector<HTMLButtonElement>('button[aria-label="Turn in Bounty: Crypt. Drive off 8 Skeletons there."]')!.click();
       expect(p.calls).toEqual([`abandon:${bountyIdOf(NORTH)}`, `turnIn:${bountyIdOf(CRYPT)}`]);
@@ -2068,7 +2074,7 @@ describe('the service panel', () => {
       const memor = keeper(KEEPERS['Barrow']!, 'Memor');
       const libus = keeper(KEEPERS['Fen']!, 'Libus');
       const at = (p: ReturnType<typeof mount>, carrier: ServiceCarrier, quests: QuestLog): void =>
-        p.panel.render(carrier, { ranks: [] }, 'vigils', quests, [ARENA, BARROW], NOTHING, false, [], true, false);
+        p.panel.render(carrier, NONE, 'vigils', quests, [ARENA, BARROW], NOTHING, false, [], true, false);
 
       it("offers its own land's bounty among its quests, and takes it in once done", () => {
         const p = mount();
@@ -2089,7 +2095,7 @@ describe('the service panel', () => {
         const p = mount();
         show(p, { active: [held(today[0]!, 0)], done: [] }, today);
         expect(rows(p)).toEqual(today.filter((bounty) => posted.includes(bounty)).map(bountyIdOf));
-        p.panel.render(memor, { ranks: [] }, 'vigils', NO_QUESTS, today, NOTHING, false, [], true, false);
+        p.panel.render(memor, NONE, 'vigils', NO_QUESTS, today, NOTHING, false, [], true, false);
         expect(rows(p)).toEqual(['restless-graves', '# Bounties', bountyIdOf(today[0]!)]);
         expect(p.text()).toContain('A new bounty is offered here every day at 00:00 UTC, in ');
       });
@@ -2098,7 +2104,7 @@ describe('the service panel', () => {
         const p = mount();
         show(p, { active: [held(BARROW, 6)], done: [] }, [ARENA, BARROW]);
         expect(p.quest(bountyIdOf(BARROW))).toBe(
-          'Bounty: BarrowDoneDrive off 6 Ghosts there. 6 of 6Reward: 72c, a magic itemTurn the bounty in to Memor.Give up',
+          'Bounty: BarrowDoneDrive off 6 Ghosts there. 6 of 6Reward: 72c, 173 experience, a magic itemTurn the bounty in to Memor.Give up',
         );
         expect(p.buttons()).toEqual(['Take the quest', 'Give up', 'Close']);
         at(p, libus, { active: [held(BARROW, 6)], done: [] });
@@ -2107,15 +2113,15 @@ describe('the service panel', () => {
       });
     });
 
-    it("keeps its elements, a held bounty's Give up among them, while the lucidity, the bounties, and the log are unchanged", () => {
+    it("keeps its elements, a held bounty's Give up among them, while the progression, the bounties, and the log are unchanged", () => {
       const p = mount();
-      const lucidity = { ranks: [] };
+      const progression = NONE;
       const quests: QuestLog = { active: [held(ARENA, 1)], done: [] };
       const bounties = [ARENA, GRAVES];
-      p.panel.render(board(), lucidity, 'vigils', quests, bounties, NOTHING, false, [], true, false);
+      p.panel.render(board(), progression, 'vigils', quests, bounties, NOTHING, false, [], true, false);
       const before = [...p.panel.root.querySelectorAll('*')];
       expect(p.panel.root.querySelector(`[data-quest="${bountyIdOf(ARENA)}"] button`)?.textContent).toBe('Give up');
-      p.panel.render(board(), lucidity, 'vigils', quests, bounties, NOTHING, false, [], true, false);
+      p.panel.render(board(), progression, 'vigils', quests, bounties, NOTHING, false, [], true, false);
       expectSameElements([...p.panel.root.querySelectorAll('*')], before);
     });
   });
@@ -2127,11 +2133,11 @@ describe('the service panel', () => {
     const sold = (panel: ServicePanel): (string | null)[] => [...panel.root.querySelectorAll('[data-item]')].map((node) => node.getAttribute('data-item'));
     const sale = (panel: ServicePanel, id: string): string => panel.root.querySelector(`[data-item="${id}"]`)?.textContent ?? '';
     const rare: ItemInstance = { ...item('amulet', 'amulet-rare'), rarity: 'rare', affixes: [{ affixId: 'spirit', value: 6 }] };
-    const wimple: ItemInstance = { id: 'wimple', baseId: 'cap', tier: 3, rarity: 'epic', affixes: [], line: 'healer' };
+    const wimple: ItemInstance = { id: 'wimple', baseId: 'cap', tier: 3, rarity: 'epic', affixes: [], line: 'healer', requiredLevel: 1 };
 
     it('offers every ware, says what each costs and does, and lists no bag to sell from', () => {
       const p = mount();
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 100, worn: [item('dagger')], bag: [item('cudgel'), rare, item('moonstone')] }));
+      p.render(mercus(), NONE, carrying({ coins: 100, worn: [item('dagger')], bag: [item('cudgel'), rare, item('moonstone')] }));
       expect(p.text()).toContain('Shopkeeper');
       expect(p.text()).toContain('Mercus sells common gear and buys what you find.');
       expect(p.panel.root.querySelector('.shop-purse')?.textContent).toBe('Your purse100c');
@@ -2154,7 +2160,7 @@ describe('the service panel', () => {
         'amulet',
         'bracelet',
       ]);
-      expect(ware(p.panel, 'dagger')).toContain('6 damage, 10 balance a swing');
+      expect(ware(p.panel, 'dagger')).toContain('7.5 damage a secondA swing every 0.8 s6 damage a swing');
       expect(ware(p.panel, 'dagger')).not.toContain('more.');
       expect(ware(p.panel, 'shield')).toContain('+4 Guard');
       expect(ware(p.panel, 'cap')).toContain('+5% Spirit Recovery');
@@ -2172,26 +2178,38 @@ describe('the service panel', () => {
 
     it('lists what the dreamer sold, newest first, each to buy back under its name for what it fetched', () => {
       const p = mount();
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 100 }), false, { buyBack: [rare, item('cudgel')] });
+      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [rare, item('cudgel')] });
       expect(headings(p.panel)).toEqual(['For sale', 'Buy back']);
       expect(sold(p.panel)).toEqual(['amulet-rare', 'cudgel-1']);
       expect(sale(p.panel, 'amulet-rare')).toBe('Wheat-Ear Pendant of ReverieRare+11 SpiritBuy back for 50c');
       expect(p.panel.root.querySelector('[data-item="amulet-rare"] .ware-name')?.classList.contains('hud-rarity--rare')).toBe(true);
-      expect(sale(p.panel, 'cudgel-1')).toBe('Cudgel8 damage, 18 balance a swingBuy back for 15c');
+      expect(sale(p.panel, 'cudgel-1')).toBe(
+        "Cudgel8 damage a secondA swing every 1 s8 damage a swingYour Balance keeps up, so you don't stumble.Buy back for 15c",
+      );
       expect(p.panel.root.querySelector('[data-item="amulet-rare"] button')?.getAttribute('aria-label')).toBe('Buy back Wheat-Ear Pendant of Reverie for 50c');
       p.press('Buy back for 50c');
       expect(p.calls).toEqual(['buyBack:amulet-rare']);
     });
 
+    it('says the level an item to buy back requires after its name, in red while the reader is below it and plain from it', () => {
+      const p = mount();
+      const helm: ItemInstance = { ...item('cap', 'helm-1'), requiredLevel: 13 };
+      const level = () => p.panel.root.querySelector('[data-item="helm-1"] .ware-head + p');
+      p.render(mercus(), { ...NONE, level: 12 }, carrying({ coins: 100 }), false, { buyBack: [helm] });
+      expect([level()?.textContent, level()?.classList.contains('service-text--refused')]).toEqual(['Requires level 13', true]);
+      p.render(mercus(), { ...NONE, level: 13 }, carrying({ coins: 100 }), false, { buyBack: [helm] });
+      expect([level()?.textContent, level()?.classList.contains('service-text--refused')]).toEqual(['Requires level 13', false]);
+    });
+
     it('grays out buying back what the purse does not cover or the bag has no room for, and says why', () => {
       const p = mount();
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 20 }), false, { buyBack: [rare, item('cudgel')] });
+      p.render(mercus(), NONE, carrying({ coins: 20 }), false, { buyBack: [rare, item('cudgel')] });
       expect([sale(p.panel, 'amulet-rare'), p.buttons()]).toEqual([
         'Wheat-Ear Pendant of ReverieRare+11 SpiritYou need 30c more.Buy back for 50c',
         expect.arrayContaining(['Buy back for 50c (disabled)', 'Buy back for 15c']),
       ]);
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 500, bag: fullBag }), false, { buyBack: [rare] });
+      p.render(mercus(), NONE, carrying({ coins: 500, bag: fullBag }), false, { buyBack: [rare] });
       expect([sale(p.panel, 'amulet-rare'), p.buttons()]).toEqual([
         'Wheat-Ear Pendant of ReverieRare+11 SpiritYour bag is full.Buy back for 50c',
         expect.arrayContaining(['Buy back for 50c (disabled)']),
@@ -2200,52 +2218,54 @@ describe('the service panel', () => {
 
     it('offers to sell from the bag only where the windows cannot stand beside it, and steps aside for them', () => {
       const p = mount();
-      p.render(mercus(), { ranks: [] }, NOTHING, false, { beside: false });
+      p.render(mercus(), NONE, NOTHING, false, { beside: false });
       expect(p.buttons().slice(0, 1)).toEqual(['Sell from bag']);
       p.press('Sell from bag');
       expect(p.calls).toEqual(['sellFromBag']);
-      p.render(mercus(), { ranks: [] }, NOTHING, false, { beside: true });
+      p.render(mercus(), NONE, NOTHING, false, { beside: true });
       expect(p.buttons()).not.toContain('Sell from bag');
-      p.render(mercus(), { ranks: [] }, NOTHING, false, { beside: false, steppedAside: true });
+      p.render(mercus(), NONE, NOTHING, false, { beside: false, steppedAside: true });
       expect([p.panel.root.classList.contains('hidden'), p.panel.open]).toEqual([true, true]);
-      p.render(mercus(), { ranks: [] }, NOTHING, false, { beside: false });
+      p.render(mercus(), NONE, NOTHING, false, { beside: false });
       expect([p.panel.root.classList.contains('hidden'), p.panel.open]).toEqual([false, true]);
     });
 
     it("says a set piece's set to buy back, lighting each step a reader of the line's role wears enough for while its set counts", () => {
       const WIMPLE_LINES = [
         ['+18 Health', true],
-        ['+18 Balance', true],
+        ['+36 Balance', true],
         ['+7 Guard', true],
-        ['+30% Balance Recovery', true],
         ['+5% Spirit Recovery', true],
         ['+7 Health a Mend', true],
       ];
       const p = mount();
       const setSays = () =>
         [...p.panel.root.querySelectorAll('[data-item="wimple"] > p')].map((line) => [line.textContent, !line.classList.contains('service-text--off')]);
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
+      p.render(mercus(), NONE, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
-        ['The Votive Flame (3/6)', true],
+        ['The Votive Flame', true],
+        ['3 of 6 pieces worn', true],
         ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
       ]);
-      p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
+      p.render(mercus(), { ...NONE, role: 'healer' }, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
-        ['The Votive Flame (3/6)', true],
+        ['The Votive Flame', true],
+        ['3 of 6 pieces worn · 1 more for (4)', true],
         ['(2) Renewal lasts 4 s longer.', true],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
       ]);
       // Two pieces of its set and three of the line's set at another tier: that set counts, so none of its steps is lit.
       const outnumbered = setOf(5, 'healer').map((piece, index) => (index < 2 ? piece : { ...piece, tier: 1 as const }));
-      p.render(mercus(), { role: 'healer', ranks: [] }, carrying({ coins: 1000, worn: outnumbered }), false, { buyBack: [wimple] });
+      p.render(mercus(), { ...NONE, role: 'healer' }, carrying({ coins: 1000, worn: outnumbered }), false, { buyBack: [wimple] });
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
-        ['The Votive Flame (2/6)', true],
+        ['The Votive Flame', true],
+        ['2 of 6 pieces worn · 2 more for (4)', true],
         ['(2) Renewal lasts 4 s longer.', false],
         ["(4) Deep Mend's channel is a third shorter.", false],
         ['(6) Radiance heals a third more.', false],
@@ -2254,7 +2274,7 @@ describe('the service panel', () => {
 
     it("draws each ware's and each item's to buy back as its icon, edged in its rarity's color, a set piece's as its line's design", () => {
       const p = mount();
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 100 }), false, { buyBack: [rare, { ...item('tunic'), tier: 3 }, wimple] });
+      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [rare, { ...item('tunic'), tier: 3 }, wimple] });
       const icon = (row: string) => {
         const node = p.panel.root.querySelector<HTMLImageElement>(`${row} .ware-head > img`);
         return [
@@ -2275,7 +2295,7 @@ describe('the service panel', () => {
     it('sells nothing into a full bag, and says so', () => {
       const p = mount();
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 500, bag: fullBag }));
+      p.render(mercus(), NONE, carrying({ coins: 500, bag: fullBag }));
       expect(ware(p.panel, 'dagger')).toContain('Your bag is full.');
       expect(
         p
@@ -2287,39 +2307,39 @@ describe('the service panel', () => {
 
     it('sells another of a ware the dreamer carries', () => {
       const p = mount();
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 500, worn: [item('cudgel')], bag: [item('moonstone')] }));
+      p.render(mercus(), NONE, carrying({ coins: 500, worn: [item('cudgel')], bag: [item('moonstone')] }));
       expect(p.buttons()).toContain('Buy for 30c');
     });
 
     it('keeps the purse current through a trade, and hides it at a master', () => {
       const p = mount();
       const purseLine = (): HTMLElement => p.panel.root.querySelector<HTMLElement>('.shop-purse')!;
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 100 }));
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 40, bag: [item('dagger')] }));
+      p.render(mercus(), NONE, carrying({ coins: 100 }));
+      p.render(mercus(), NONE, carrying({ coins: 40, bag: [item('dagger')] }));
       expect(purseLine().textContent).toBe('Your purse40c');
       expect(purseLine().classList.contains('hidden')).toBe(false);
-      p.render(p.npc('fighterMaster'), { ranks: [] }, carrying({ coins: 40 }));
+      p.render(p.npc('fighterMaster'), NONE, carrying({ coins: 40 }));
       expect(purseLine().classList.contains('hidden')).toBe(true);
     });
 
     /** A recovering pool renders the shell several times a second, and a button replaced under a held pointer never gets its click. */
     it('keeps its buttons across a render that changed nothing, and locks every trade while one is under way', () => {
       const p = mount();
-      const lucidity = { ranks: [] };
+      const progression = NONE;
       const inventory = carrying({ coins: 100 });
       const buyBack = [item('cudgel')];
       const back = (): Element | null => p.panel.root.querySelector('[data-item="cudgel-1"] button');
-      p.render(mercus(), lucidity, inventory, false, { buyBack });
+      p.render(mercus(), progression, inventory, false, { buyBack });
       const first = back();
-      p.render(mercus(), lucidity, inventory, false, { buyBack });
+      p.render(mercus(), progression, inventory, false, { buyBack });
       expect(back()).toBe(first);
-      // Of the lucidity the shop reads only the role, so a frame of practice leaves its buttons standing.
-      p.render(mercus(), { ranks: [{ teachingId: 'strike', rank: 1, practice: 1 }] }, inventory, false, { buyBack });
+      // Of the progression the shop reads only the role, so a frame of experience leaves its buttons standing.
+      p.render(mercus(), { ...NONE, experience: 40 }, inventory, false, { buyBack });
       expect(back()).toBe(first);
-      p.render(mercus(), lucidity, inventory, false, { buyBack: [item('cudgel')] });
+      p.render(mercus(), progression, inventory, false, { buyBack: [item('cudgel')] });
       expect(back()).not.toBe(first);
 
-      p.render(mercus(), lucidity, inventory, true, { buyBack });
+      p.render(mercus(), progression, inventory, true, { buyBack });
       expect(
         p
           .buttons()
@@ -2333,7 +2353,7 @@ describe('the service panel', () => {
       setLocale('de');
       const p = mount();
       const cap: ItemInstance = { ...item('cap'), rarity: 'uncommon', affixes: [{ affixId: 'guard', value: 2 }] };
-      p.render(mercus(), { ranks: [] }, carrying({ coins: 100 }), false, { buyBack: [cap] });
+      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [cap] });
       expect(headings(p.panel)).toEqual(['Zu verkaufen', 'Zurückkaufen']);
       expect(ware(p.panel, 'sword')).toContain('Kurzschwert');
       expect(sale(p.panel, 'cap-1')).toBe('Botenstrohhut des BollwerksMagisch+2 Deckung+5 % Erholung der WillenskraftFür 25c zurückkaufen');
@@ -2449,7 +2469,7 @@ describe('the sound through the shell', () => {
       ...EFFECTS_PACK.clips,
       'music-title': { kind: 'music', renditions: [{ file: 'music-title.mp3', codec: 'mp3', rate: 48_000, channels: 2, frames: 6_288_270, gain: 0 }] },
       ...Object.fromEntries(
-        ['ambience-meadows-1', 'ambience-meadows-night-1', 'ambience-tavern-1'].map((clipId) => [
+        ['ambience-meadows', 'ambience-meadows-night', 'ambience-tavern'].map((clipId) => [
           clipId,
           {
             kind: 'ambience',
@@ -2560,7 +2580,7 @@ describe('the sound through the shell', () => {
     const field = { button: 0, clientX: 150, clientY: 30, bubbles: true, pointerType: 'mouse' };
     canvas.dispatchEvent(new PointerEvent('pointerdown', field));
     window.dispatchEvent(new PointerEvent('pointerup', field));
-    container.querySelector('.hud-slot--run')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    container.querySelector('.hud-slot--walk')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
     expect(scheduled()).toEqual([]);
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', cancelable: true }));
@@ -2604,8 +2624,8 @@ describe('the sound through the shell', () => {
   const places = (shell: AppShell): [string, string][] => shell.placeSound.debugState().map(({ clipId, fade }) => [clipId, fade]);
 
   it.each([
-    ['by day', 12 * 3600, 'ambience-meadows-1'],
-    ['by night', 23 * 3600, 'ambience-meadows-night-1'],
+    ['by day', 12 * 3600, 'ambience-meadows'],
+    ['by night', 23 * 3600, 'ambience-meadows-night'],
   ])('plays the bed of the place the player stands in %s, frame by frame', async (_label, worldSeconds, clipId) => {
     const { shell, logIn } = listening('running', PLACES_PACK);
     const deliver = logIn();
@@ -2642,7 +2662,7 @@ describe('the sound through the shell', () => {
     await vi.waitFor(() => {
       frame(shell);
       expect(places(shell)).toEqual([
-        ['ambience-meadows-1', 'in'],
+        ['ambience-meadows', 'in'],
         ['music-title', 'out'],
       ]);
     });
@@ -2683,7 +2703,7 @@ describe('the sound through the shell', () => {
     deliver(entityFrame());
     await vi.waitFor(() => {
       frame(shell);
-      expect(places(shell)).toEqual([['ambience-meadows-1', 'in']]);
+      expect(places(shell)).toEqual([['ambience-meadows', 'in']]);
     });
 
     latest().deliverClose();
@@ -2739,20 +2759,20 @@ describe('the sound through the shell', () => {
     await shell.sound.clips?.prewarmEffects();
     await vi.waitFor(() => {
       frame(shell);
-      expect(places(shell)).toEqual([['ambience-meadows-1', 'in']]);
+      expect(places(shell)).toEqual([['ambience-meadows', 'in']]);
     });
 
     deliver(enterSpaceFrame('inn', 12 * 3600));
     frame(shell);
-    expect(places(shell)).toEqual([['ambience-meadows-1', 'in']]);
+    expect(places(shell)).toEqual([['ambience-meadows', 'in']]);
 
     deliver(sectorFrame(interiorSector('EdariaInn')));
     deliver(entityFrame({ x: 5, z: 5 }));
     await vi.waitFor(() => {
       frame(shell);
       expect(places(shell)).toEqual([
-        ['ambience-meadows-1', 'out'],
-        ['ambience-tavern-1', 'in'],
+        ['ambience-meadows', 'out'],
+        ['ambience-tavern', 'in'],
       ]);
     });
   });
@@ -2854,7 +2874,7 @@ describe('the play field and the panels through the shell', () => {
     deliver(entityFrame({ id: PUGNAX, kind: 'npc', name: 'Pugnax', x: 10, z: 9, service: 'fighterMaster' }));
     deliver(entityFrame({ id: 'bren', name: 'Bren', x: 11, z: 10 }));
     deliver({ tag: 'energy', payload: fullPools(NO_STATS) });
-    deliver({ tag: 'lucidity', payload: { ranks: [] } });
+    deliver(progressionFrame(undefined));
     socket.sent.length = 0;
     const sent = (): SomnioMessage[] => socket.sent.map((text) => decodeSomnioMessage(text));
     const press = (label: string): void => {
@@ -2876,7 +2896,7 @@ describe('the play field and the panels through the shell', () => {
 
   /** A hidden tab draws no frames, and its timer wakes only when the browser lets it, which `wake` stands for. */
   describe('in a hidden tab', () => {
-    const JOG_TICK_METERS = gaitMetersPerSecond('jog') * (MAX_TICK_ELAPSED_MS / 1000);
+    const RUN_TICK_METERS = gaitMetersPerSecond('run') * (MAX_TICK_ELAPSED_MS / 1000);
     const ALLOWANCE_TICKS = (MOVE_ALLOWANCE_SECONDS * 1000) / MAX_TICK_ELAPSED_MS;
     let clock: number;
     let wake: () => void;
@@ -2897,10 +2917,13 @@ describe('the play field and the panels through the shell', () => {
     // Shown here rather than when the test finishes, so the shell stops its timer while the timer mocks still stand.
     afterEach(() => tabTo('visible'));
 
-    /** A player walking a path south from (10, 10) to (10, 16), where they stand, and the moves they have reported. */
+    /**
+     * A player walking a path south from (10, 10) to (10, 19), where they stand, and the moves they have reported. Its 9 m outlast the 6 m a run covers
+     * in one wake, which walks at most the server's move allowance.
+     */
     function walkingSouth() {
       const p = playing();
-      p.shell.session.predictor.walkTo({ x: 10, z: 16 });
+      p.shell.session.predictor.walkTo({ x: 10, z: 19 });
       const self = (): { x: number; z: number } => p.shell.controller.entities.get('self')!.position;
       const moves = (): { x: number; z: number }[] => p.sent().flatMap((message) => (message.tag === 'move' ? [message.payload] : []));
       return { p, self, moves };
@@ -2916,10 +2939,11 @@ describe('the play field and the panels through the shell', () => {
       }
 
       expect(p.shell.session.predictor.walk).toBeUndefined();
-      expect(self()).toEqual({ x: 10, z: 16 });
+      expect(self().x).toBe(10);
+      expect(self().z).toBeCloseTo(19, 9);
       const reported = moves();
-      expect(reported.length).toBeGreaterThanOrEqual(30);
-      for (const [index, move] of reported.slice(1).entries()) expect(distance(reported[index]!, move)).toBeLessThanOrEqual(JOG_TICK_METERS + 1e-9);
+      expect(reported.length).toBeGreaterThanOrEqual(9 / RUN_TICK_METERS);
+      for (const [index, move] of reported.slice(1).entries()) expect(distance(reported[index]!, move)).toBeLessThanOrEqual(RUN_TICK_METERS + 1e-9);
     });
 
     it('walks no more of a minute the timer slept through than the allowance holds', () => {
@@ -2929,7 +2953,7 @@ describe('the play field and the panels through the shell', () => {
       clock += 60_000;
       wake();
 
-      expect(self().z).toBeCloseTo(10 + ALLOWANCE_TICKS * JOG_TICK_METERS, 9);
+      expect(self().z).toBeCloseTo(10 + ALLOWANCE_TICKS * RUN_TICK_METERS, 9);
       expect(moves().length).toBeLessThanOrEqual(ALLOWANCE_TICKS + 1);
     });
 
@@ -2944,12 +2968,12 @@ describe('the play field and the panels through the shell', () => {
 
       tabTo('visible');
       expect(clearInterval).toHaveBeenCalledWith(hiddenTicker);
-      expect(self().z).toBeCloseTo(10 + 15 * JOG_TICK_METERS, 9);
+      expect(self().z).toBeCloseTo(10 + 15 * RUN_TICK_METERS, 9);
       // A frame's timestamp can precede the last tick the timer ran.
       p.shell.session.runTick(clock - 5);
-      expect(self().z).toBeCloseTo(10 + 15 * JOG_TICK_METERS, 9);
+      expect(self().z).toBeCloseTo(10 + 15 * RUN_TICK_METERS, 9);
       p.shell.session.runTick(clock + 16);
-      expect(self().z).toBeCloseTo(10 + 15 * JOG_TICK_METERS + gaitMetersPerSecond('jog') * 0.016, 9);
+      expect(self().z).toBeCloseTo(10 + 15 * RUN_TICK_METERS + gaitMetersPerSecond('run') * 0.016, 9);
     });
 
     it('takes the door a path ends at, and reports nothing more until the server answers', () => {
@@ -3559,7 +3583,7 @@ describe('the play field and the panels through the shell', () => {
         expect(self(p).facing).toBeCloseTo(heading(HERE, upScreen), 6);
       }
 
-      expect(distance(self(p).position, HERE)).toBeCloseTo(5 * gaitMetersPerSecond('jog') * 0.1, 6);
+      expect(distance(self(p).position, HERE)).toBeCloseTo(5 * gaitMetersPerSecond('run') * 0.1, 6);
     });
 
     it('keeps a freed facing with the cursor over their own body, though a body drawn behind it lies under the cursor too', () => {
@@ -4099,7 +4123,7 @@ describe('the play field and the panels through the shell', () => {
       it('offers Sheathe while slot 1 mends a dreamer', () => {
         const p = playing();
         onCanvas(p);
-        p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } });
+        p.deliver(progressionFrame('healer', { touch: 1 }));
         p.deliver(inventoryFrame(carrying({ worn: [item('moonstone')] })));
         p.deliver(entityFrame({ id: 'bren', name: 'Bren', x: 10.8, z: 10, condition: 'wounded' }));
         p.shell.session.selectEntity('bren');
@@ -4356,7 +4380,7 @@ describe('the play field and the panels through the shell', () => {
 
   it('clears the target on Escape, and opens the menu only on the next', () => {
     const p = playing();
-    p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } });
+    p.deliver(progressionFrame('healer', { touch: 1 }));
     p.shell.session.selectEntity('bren');
     const escape = (): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
 
@@ -4568,9 +4592,9 @@ describe('the play field and the panels through the shell', () => {
     const p = playing();
     const enter = (target: EventTarget = window): boolean =>
       target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    const run = container.querySelector<HTMLButtonElement>('button[aria-label="Run"]')!;
+    const walk = container.querySelector<HTMLButtonElement>('button[aria-label="Walk"]')!;
 
-    enter(run);
+    enter(walk);
     expect(p.shell.hud.chatOpen).toBe(false);
     p.shell.controller.presentedOverlay = { kind: 'gameMenu' };
     enter();
@@ -4580,9 +4604,9 @@ describe('the play field and the panels through the shell', () => {
     expect(p.shell.hud.chatOpen).toBe(true);
     expect(document.activeElement).toBe(p.shell.hud.chatInput);
 
-    // R types into the open field rather than toggling Run.
+    // R types into the open field rather than toggling Walk.
     p.shell.hud.chatInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
-    expect(p.shell.session.running).toBe(false);
+    expect(p.shell.session.walking).toBe(false);
     p.shell.hud.chatInput.value = 'hallo';
     p.shell.hud.chatInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(p.sent()).toContainEqual({ tag: 'clientSay', payload: { text: 'hallo', kind: 'say' } });
@@ -4924,7 +4948,7 @@ describe('the play field and the panels through the shell', () => {
         [
           'the 2 key with an ability taught',
           (p) => {
-            p.deliver({ tag: 'lucidity', payload: { role: 'fighter', ranks: [{ teachingId: 'brace', rank: 1, practice: 0 }] } });
+            p.deliver(progressionFrame('fighter', { brace: 1 }));
             window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', code: 'Digit2', cancelable: true }));
           },
         ],
@@ -5136,9 +5160,9 @@ describe('the play field and the panels through the shell', () => {
 
     it('leaves Tab to move the focus from a focused HUD button and from the chat field', () => {
       const p = amongNightmares();
-      const run = container.querySelector<HTMLButtonElement>('button[aria-label="Run"]')!;
-      run.focus();
-      expect(keyDown('Tab', run)).toBe(true);
+      const walk = container.querySelector<HTMLButtonElement>('button[aria-label="Walk"]')!;
+      walk.focus();
+      expect(keyDown('Tab', walk)).toBe(true);
       keyDown('Enter');
       expect(p.shell.controller.isChatInputFocused).toBe(true);
       expect(keyDown('Tab', p.shell.hud.chatInput)).toBe(true);
@@ -5203,14 +5227,14 @@ describe('the play field and the panels through the shell', () => {
     /** A Healer with the Moonstone in the off hand and the main hand empty, beside Bren and a Ghost. */
     function healing() {
       const p = withGhost();
-      p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } });
+      p.deliver(progressionFrame('healer', { touch: 1 }));
       p.deliver(inventoryFrame(carrying({ worn: [item('moonstone')] })));
       return p;
     }
 
-    it('leads the belt as Attack, the gaze lock and Run at its end, grayed out until it can act on the target', () => {
+    it('leads the belt as Attack, the gaze lock and Walk at its end, grayed out until it can act on the target', () => {
       const p = withGhost();
-      expect([...container.querySelectorAll<HTMLElement>('.hud-slots button')].map(named)).toEqual(['Attack', 'Lock facing', 'Run']);
+      expect([...container.querySelectorAll<HTMLElement>('.hud-slots button')].map(named)).toEqual(['Attack', 'Lock facing', 'Walk']);
       expect(engageButton().disabled).toBe(true);
       expect(engageButton().getAttribute('aria-pressed')).toBe('false');
       p.shell.session.selectEntity(PUGNAX);
@@ -5279,15 +5303,15 @@ describe('the play field and the panels through the shell', () => {
       expect(engages(p)).toEqual([{ on: true }, { on: false }, { on: true }, { on: false }]);
     });
 
-    it('switches Run on R, but not on R with Alt, Ctrl, or Cmd held, a chord of the system, nor on Shift alone', () => {
+    it('switches Walk on R, but not on R with Alt, Ctrl, or Cmd held, a chord of the system, nor on Shift alone', () => {
       const p = playing();
       const pressR = (init: KeyboardEventInit = {}): boolean =>
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', cancelable: true, ...init }));
       for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) pressR({ [modifier]: true });
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', shiftKey: true, cancelable: true }));
-      expect(p.shell.session.running).toBe(false);
+      expect(p.shell.session.walking).toBe(false);
       pressR();
-      expect(p.shell.session.running).toBe(true);
+      expect(p.shell.session.walking).toBe(true);
     });
 
     it('stays on from a dreamer to a nightmare for a Healer with the Moonstone, turning from Mend to Attack and keeping its element', () => {
@@ -5344,17 +5368,7 @@ describe('the play field and the panels through the shell', () => {
     /** A Fighter who has learned Brace. */
     function bracing() {
       const p = playing();
-      p.deliver({
-        tag: 'lucidity',
-        payload: {
-          role: 'fighter',
-          ranks: [
-            { teachingId: 'strike', rank: 1, practice: 0 },
-            { teachingId: 'guard', rank: 1, practice: 0 },
-            { teachingId: 'brace', rank: 1, practice: 0 },
-          ],
-        },
-      });
+      p.deliver(progressionFrame('fighter', { strike: 1, guard: 1, brace: 1 }));
       return p;
     }
 
@@ -5364,7 +5378,7 @@ describe('the play field and the panels through the shell', () => {
         'Attack',
         'Brace',
         'Lock facing',
-        'Run',
+        'Walk',
       ]);
       for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) pressKey(2, { [modifier]: true });
       expect(uses(p)).toEqual([]);
@@ -5416,7 +5430,7 @@ describe('the play field and the panels through the shell', () => {
     /** A Healer targeting a Ghost to the south-east. */
     function healing() {
       const p = playing();
-      p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } });
+      p.deliver(progressionFrame('healer', { touch: 1 }));
       p.deliver(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 12, z: 11 }));
       return p;
     }
@@ -5509,12 +5523,12 @@ describe('the play field and the panels through the shell', () => {
       expect(shown()).toEqual([{ name: 'Tester', health: '30.00%' }]);
       expect(p.sent()).toEqual([{ tag: 'target', payload: { targetId: 'self' } }]);
 
-      container.querySelector<HTMLButtonElement>('button[aria-label="Run"]')!.click();
+      container.querySelector<HTMLButtonElement>('button[aria-label="Walk"]')!.click();
       expect(p.sent()).toHaveLength(1);
 
       p.shell.session.select(undefined);
       expect(own.getAttribute('aria-pressed')).toBe('false');
-      p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [{ teachingId: 'touch', rank: 1, practice: 0 }] } });
+      p.deliver(progressionFrame('healer', { touch: 1 }));
       expect(own.querySelector('.hud-unit__traits')?.textContent).toBe('Vigils · Healer');
       p.press('Tester');
       expect(p.shell.session.target).toBe('self');
@@ -5532,7 +5546,7 @@ describe('the play field and the panels through the shell', () => {
     });
   });
 
-  it("sends each of a master's buttons as the request it names, from taking the trial to turning it in and studying a teaching, as the quests frame feeds the panel", () => {
+  it("sends each of a master's buttons as the request it names, from taking the trial to turning it in and taking back the talent points spent, as the frames feed the panel", () => {
     const p = playing();
     const panel = container.querySelector('.service-panel')!;
     expect(panel.classList.contains('hidden')).toBe(true);
@@ -5545,9 +5559,10 @@ describe('the play field and the panels through the shell', () => {
     p.deliver({ tag: 'quests', payload: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [], bounties: [] } });
     p.press('Become a Fighter');
     p.deliver({ tag: 'quests', payload: { active: [], done: ['fighter-trial'], bounties: [] } });
-    p.deliver({ tag: 'lucidity', payload: { role: 'fighter', ranks: [{ teachingId: 'strike', rank: 1, practice: 0 }], study: 'strike' } });
-    expect(container.querySelector('.hud-study')?.textContent).toBe('Studying Strike · 0%');
-    (panel.querySelector('[data-teaching="toughening"] button') as HTMLButtonElement).click();
+    p.deliver(progressionFrame('fighter', { strike: 1 }));
+    expect(panel.textContent).not.toContain('Reset talents');
+    p.deliver(progressionFrame('fighter', { strike: 1, guard: 1 }, 2));
+    p.press('Reset talents');
 
     // The `interact` sends the player's position before it, which is no request to the master.
     expect(p.sent().filter((message) => message.tag !== 'move')).toEqual([
@@ -5555,10 +5570,71 @@ describe('the play field and the panels through the shell', () => {
       { tag: 'interact', payload: { carrierId: PUGNAX } },
       { tag: 'acceptQuest', payload: { carrierId: PUGNAX, questId: 'fighter-trial' } },
       { tag: 'turnInQuest', payload: { carrierId: PUGNAX, questId: 'fighter-trial' } },
-      { tag: 'study', payload: { carrierId: PUGNAX, teachingId: 'toughening' } },
+      { tag: 'resetTalents', payload: { carrierId: PUGNAX } },
     ]);
     p.press('Close');
     expect(panel.classList.contains('hidden')).toBe(true);
+  });
+
+  it('learns a talent from the Talents window, which N opens, only where the tree allows it and outside a fight', () => {
+    const p = playing();
+    // A level-5 Healer has four points: two in Depth open the second row, and two are left.
+    p.deliver(progressionFrame('healer', { touch: 1, depth: 2 }, 5));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', cancelable: true }));
+    expect(p.shell.hud.isWindowOpen('talents')).toBe(true);
+    const click = (talentId: string): void => {
+      container.querySelector(`.hud-window--talents [data-talent="${talentId}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    };
+    const spent = (): SomnioMessage[] => p.sent().filter((message) => message.tag === 'spendTalent');
+    click('drawn-breath');
+    expect(spent()).toEqual([{ tag: 'spendTalent', payload: { talentId: 'drawn-breath' } }]);
+    p.deliver(progressionFrame('healer', { touch: 1, depth: 2, 'drawn-breath': 1 }, 5));
+    // Drawn Breath taken, its either-or partner stays shut.
+    click('giving-hands');
+    expect(spent()).toHaveLength(1);
+    p.deliver({ tag: 'fight', payload: { on: true } });
+    click('depth');
+    expect(spent()).toHaveLength(1);
+    p.deliver({ tag: 'fight', payload: { on: false } });
+    click('depth');
+    expect(spent()).toEqual([
+      { tag: 'spendTalent', payload: { talentId: 'drawn-breath' } },
+      { tag: 'spendTalent', payload: { talentId: 'depth' } },
+    ]);
+  });
+
+  it('keeps the Talents window across energy frames, and rebuilds it for a new inventory or progression', () => {
+    const p = playing();
+    const wearingSet = (): SomnioMessage => inventoryFrame(carrying({ worn: setOf(9, 'healer') }));
+    p.deliver(progressionFrame('healer', { touch: 1, depth: 2 }, 5));
+    p.deliver(wearingSet());
+    p.shell.hud.openWindow('talents');
+    const shown = (): Element[] => [...container.querySelectorAll('.hud-window--talents *')];
+    const depth = (): Element => container.querySelector('.hud-window--talents [data-talent="depth"]')!;
+    const before = shown();
+    p.deliver({ tag: 'energy', payload: fullPools(NO_STATS) });
+    p.shell.render();
+    expectSameElements(shown(), before);
+    const kept = depth();
+    p.deliver(wearingSet());
+    expect(depth()).not.toBe(kept);
+    const worn = depth();
+    p.deliver(progressionFrame('healer', { touch: 1, depth: 2 }, 5));
+    expect(depth()).not.toBe(worn);
+  });
+
+  it("grays a master's Reset in a fight and sends nothing for it", () => {
+    const p = playing();
+    p.deliver(progressionFrame('fighter', { strike: 1, guard: 1 }, 2));
+    p.shell.session.pressEntity(PUGNAX);
+    p.deliver({ tag: 'fight', payload: { on: true } });
+    const reset = [...container.querySelectorAll<HTMLButtonElement>('.service-panel button')].find((node) => node.textContent === 'Reset talents')!;
+    expect([reset.disabled, container.querySelector('.service-panel')!.textContent]).toEqual([
+      true,
+      expect.stringContaining('Not while a nightmare fights you.'),
+    ]);
+    p.shell.session.resetTalents();
+    expect(p.sent().filter((message) => message.tag === 'resetTalents')).toEqual([]);
   });
 
   it('gives a quest up from the master who gave it and from the Quest log, which L opens and closes', () => {
@@ -5943,7 +6019,7 @@ describe('the play field and the panels through the shell', () => {
       window.dispatchEvent(pointer('pointerup', ground, { pointerType: 'mouse' }));
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR' }));
       document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      expect([p.shell.session.predictor.walk, p.shell.session.running, p.sent()]).toEqual([undefined, false, []]);
+      expect([p.shell.session.predictor.walk, p.shell.session.walking, p.sent()]).toEqual([undefined, false, []]);
 
       await arrive(p.shell);
 
@@ -6094,11 +6170,11 @@ describe('the play field and the panels through the shell', () => {
         await arrive(p.shell);
         expect(covering()).toBe(false);
         expect(document.activeElement).not.toBe(p.shell.hud.chatInput);
-        // No key behind the card reaches the world either: Enter opens no chat to send the draft from, and R does not run.
+        // No key behind the card reaches the world either: Enter opens no chat to send the draft from, and R does not switch Walk.
         // On the page, as a browser drops the focus of a hidden cover there.
         for (const key of ['Enter', 'Enter', 'r'])
           document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key === 'r' ? 'KeyR' : 'Enter', bubbles: true }));
-        expect([document.activeElement === p.shell.hud.chatInput, p.shell.session.running]).toEqual([false, false]);
+        expect([document.activeElement === p.shell.hud.chatInput, p.shell.session.walking]).toEqual([false, false]);
         expect(p.sent().filter(({ tag }) => tag !== 'move')).toEqual([]);
       } finally {
         Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
@@ -6123,13 +6199,13 @@ describe('the play field and the panels through the shell', () => {
 
       // No key reaches the HUD behind the loading notice either, since it does not show.
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR' }));
-      expect([p.shell.session.running, p.shell.hud.root.classList.contains('hidden')]).toEqual([false, true]);
+      expect([p.shell.session.walking, p.shell.hud.root.classList.contains('hidden')]).toEqual([false, true]);
 
       warm();
       await warming;
       frame(p.shell);
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR' }));
-      expect([p.shell.session.running, p.shell.hud.root.classList.contains('hidden')]).toEqual([true, false]);
+      expect([p.shell.session.walking, p.shell.hud.root.classList.contains('hidden')]).toEqual([true, false]);
     });
 
     it('shows no cover for an entry whose outfit is drawn already', async () => {
@@ -6160,7 +6236,7 @@ describe('the play field and the panels through the shell', () => {
         'Bren shares a quest',
         'Restless Graves',
         'Drive off 4 Skeletons in the Graveyard.',
-        'Reward: 60c, 30 practice',
+        'Reward: 60c, 345 experience',
         'Turn it in to Memor.',
         '30 s to answer',
       ]);
@@ -6174,9 +6250,9 @@ describe('the play field and the panels through the shell', () => {
       const p = playing();
       const reward = (): string | null | undefined => [...prompt().querySelectorAll('p')].find((node) => node.textContent.startsWith('Reward:'))?.textContent;
       p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: 'into-the-crypt' } });
-      expect(reward()).toBe('Reward: 250c, 60 practice, a piece of gear');
-      p.deliver({ tag: 'lucidity', payload: { role: 'healer', ranks: [] } });
-      expect(reward()).toBe("Reward: 250c, 60 practice, a piece of your role's set");
+      expect(reward()).toBe('Reward: 250c, 810 experience, a piece of gear');
+      p.deliver(progressionFrame('healer'));
+      expect(reward()).toBe("Reward: 250c, 810 experience, a piece of your role's set");
     });
 
     it('answers only the offer a button was shown for, so one replaced as it is pressed answers nothing', () => {

@@ -1,11 +1,12 @@
 /**
  * The plates that say a refusal where the player looks: over a drop their full bag cannot take, at
  * the top of a doorway shut for the day, over a place the player cannot sit on, and over the player's
- * own head where their body has no room to pose. Each is a dark plate like a name plaque, facing the
- * camera as a plaque does. Each kind has one plate, so a newer refusal of a kind moves it and starts
- * its time again. A plate holds `REFUSAL_PLATE.holdSeconds`, fading over the last `fadeSeconds` of them,
- * and under reduced motion holds whole until it goes. It draws through the world, after the drops'
- * names, with their material's settings, so it compiles no program of its own and adds no light.
+ * own head where their body has no room to pose or their Spirit is short of an ability. Each is a
+ * dark plate like a name plaque, facing the camera as a plaque does. Each kind has one plate, so a
+ * newer refusal of a kind moves it and starts its time again. A plate holds
+ * `REFUSAL_PLATE.holdSeconds`, fading over the last `fadeSeconds` of them, and under reduced motion
+ * holds whole until it goes. It draws through the world, after the drops' names, with their
+ * material's settings, so it compiles no program of its own and adds no light.
  */
 import * as THREE from 'three';
 import type { Refusal } from '@/client/renderSurface';
@@ -22,6 +23,7 @@ export const REFUSAL_PLATE_NAMES: Readonly<Record<Refusal['kind'], string>> = {
   doorClosed: 'somnio-refusal-door-closed',
   seatTaken: 'somnio-refusal-seat-taken',
   noRoom: 'somnio-refusal-no-room',
+  noSpirit: 'somnio-refusal-no-spirit',
 };
 
 /** How long a plate shows, the last `fadeSeconds` of it fading, and how far above a drop's model on screen it stands, in meters. */
@@ -41,6 +43,8 @@ function textOf(kind: Refusal['kind']): string {
       return t('Seat taken');
     case 'noRoom':
       return t('No room here');
+    case 'noSpirit':
+      return t('Not enough Spirit');
   }
 }
 

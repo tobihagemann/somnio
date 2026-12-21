@@ -1,4 +1,4 @@
-import { heldQuest, mayShare, offeredBounty, questComplete } from '@somnio/core';
+import { heldQuest, mayShare, offeredBounty, questComplete, turnInExperience } from '@somnio/core';
 import type { Bounty, QuestLog, QuestOrBountyId } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 import { t } from '@/i18n';
@@ -37,11 +37,11 @@ export class QuestLogList {
   }
 
   /**
-   * `bounties` are the day's, `study` is the teaching the player studies, which a quest's practice
-   * goes toward, `role` the player's, which a set piece it pays is of, and `wallMs` the time now in
+   * `bounties` are the day's, `level` is the player's, which a bounty's experience is read against,
+   * `role` the player's, which a set piece it pays is of, and `wallMs` the time now in
    * epoch milliseconds.
    */
-  render(quests: QuestLog, bounties: readonly Bounty[], study: string | undefined, role: Role | undefined, wallMs: number): void {
+  render(quests: QuestLog, bounties: readonly Bounty[], level: number, role: Role | undefined, wallMs: number): void {
     // A button replaced between press and release is never pressed, and the shell renders on every
     // `energy` frame, so the log is rebuilt only when what it says has changed.
     const entries = quests.active.map((held) => ({
@@ -49,7 +49,7 @@ export class QuestLogList {
       returnTo: questComplete(held) ? returnLine(held, this.carrierName) : undefined,
       shareable: mayShare(held.questId, offeredBounty(bounties, held.questId)),
     }));
-    const shown = JSON.stringify([study, role, entries]);
+    const shown = JSON.stringify([level, role, entries]);
     if (shown === this.shown) return;
     this.shown = shown;
     this.count.textContent = questLogCount(entries.length);
@@ -80,7 +80,7 @@ export class QuestLogList {
             element('div', { className: 'hud-quest__head', children: [element('strong', { text: title })] }),
             ...questLines(said, held),
             ...(runsOut === undefined ? [] : [runsOut.node]),
-            ...rewardNote(said.reward, study, role),
+            ...rewardNote(said.reward, turnInExperience(held.definition === undefined ? held.questId : held.definition, level), role),
             ...(returnTo === undefined ? [] : [element('p', { className: 'hud-quest__return', text: returnTo })]),
             element('div', { className: 'hud-quest__actions', children: actions }),
           ],

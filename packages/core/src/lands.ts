@@ -12,7 +12,7 @@ import { sectorOrigin } from './sector.ts';
 
 /** The seasons, in the year's order: east, south, west, and north of Edaria. */
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
-type Season = (typeof SEASONS)[number];
+export type Season = (typeof SEASONS)[number];
 
 /** Where a land belongs: a season, the turn between two neighboring seasons, or the Sleeper's dungeon. */
 export type LandSeason = Season | { turn: readonly [Season, Season] } | 'sleeper';
@@ -93,8 +93,13 @@ export function ringOf(sector: SectorView): number {
   return Math.max(Math.abs(cell.x), Math.abs(cell.z));
 }
 
+/** The land the sector is, or `undefined` for a sector outside `LAND_TABLE`. */
+export function landOf(sector: string): Land | undefined {
+  const lands: Partial<Record<string, Land>> = LAND_TABLE;
+  return lands[sector];
+}
+
 /** The keeper of the land the sector is, or `undefined` for a sector outside `LAND_TABLE`. */
 export function keeperOf(sector: string): string | undefined {
-  const lands: Partial<Record<string, Land>> = LAND_TABLE;
-  return lands[sector]?.keeper;
+  return landOf(sector)?.keeper;
 }

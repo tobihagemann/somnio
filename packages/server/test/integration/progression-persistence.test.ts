@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { SomnioMessage } from '@somnio/protocol';
 import { boardDay, bountyIdOf, bountyLands, dayBounties } from '@somnio/core';
-import type { Bounty, Character, Inventory, ItemInstance, Lucidity, QuestLog } from '@somnio/core';
+import type { Bounty, Character, Inventory, ItemInstance, Progression, QuestLog } from '@somnio/core';
 import { PostgresCharacterRepository, PostgresItemRepository, PostgresQuestRepository } from '@somnio/data';
 import { common } from '../../../core/test/support/items.ts';
 import {
@@ -53,16 +53,19 @@ async function seeded(prefix: string, changes: Partial<Character>, inventory: In
 }
 
 it('what a dreamer has grown into, carries, and has taken on joins as it was stored, and a checkpoint stores what changed and nothing else', async () => {
-  const lucidity: Lucidity = {
+  const progression: Progression = {
+    level: 3,
+    experience: 40.5,
     role: 'healer',
-    ranks: [
-      { teachingId: 'depth', rank: 1, practice: 3 },
-      { teachingId: 'touch', rank: 2, practice: 12.5 },
+    spec: undefined,
+    talents: [
+      { talentId: 'depth', rank: 1 },
+      { talentId: 'touch', rank: 2 },
     ],
-    study: 'depth',
+    bars: {},
   };
-  const energy = { healthCurrent: 40, healthMax: 100, balanceCurrent: 60, balanceMax: 100, spiritCurrent: 30, spiritMax: 100 };
-  // Nothing here adds to a pool, so the stored maxima stand.
+  // The maxima are what level 3, the Vigils' lean (3 Health, 3 Balance, 2 Spirit), and the sword's Steadiness (12 Balance) give, and nothing else here adds to a pool, so they stand.
+  const energy = { healthCurrent: 40, healthMax: 107, balanceCurrent: 60, balanceMax: 117, spiritCurrent: 30, spiritMax: 104 };
   const moonstone: ItemInstance = { id: '00000000-0000-7000-8000-0000000000a1', ...common('moonstone') };
   const sword: ItemInstance = {
     id: '00000000-0000-7000-8000-0000000000a2',
@@ -71,7 +74,7 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
     affixes: [
       { affixId: 'damage', value: 2 },
       { affixId: 'swing-speed', value: 5 },
-      { affixId: 'balance-recovery', value: 12 },
+      { affixId: 'steadiness', value: 12 },
     ],
   };
   const amulet: ItemInstance = {
@@ -82,12 +85,12 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
   };
   const inventory: Inventory = { coins: 137, equipped: { mainHand: sword, offHand: moonstone }, bag: [{ place: 0, item: amulet }] };
   const quests: QuestLog = { active: [{ questId: 'drawing-back-task', progress: [22] }], done: ['healer-trial'] };
-  const stored = await seeded('lucid', { lucidity, energy, quests }, inventory);
+  const stored = await seeded('lucid', { progression, energy, quests }, inventory);
 
   const joined = await loginOverWire(server.url, stored.name);
   const sent = (tag: string) => joined.join.find((message) => message.tag === tag)?.payload;
   expect(sent('energy')).toEqual(energy);
-  expect(sent('lucidity')).toEqual(lucidity);
+  expect(sent('progression')).toEqual({ level: 3, experience: 40.5, role: 'healer', talents: progression.talents, bar: [{}, {}, {}, {}, {}] });
   expect(sent('inventory')).toEqual({
     coins: 137,
     equipped: [
@@ -104,7 +107,7 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
     const row = await characters.findByName(stored.name);
     return row !== undefined && row.lastSeen.getTime() > stored.lastSeen.getTime() ? row : undefined;
   });
-  expect(after).toMatchObject({ lucidity, energy, facing });
+  expect(after).toMatchObject({ progression, energy, facing });
   expect(await new PostgresItemRepository(harness.db).load(stored.id)).toEqual(inventory);
   expect(await new PostgresQuestRepository(harness.db).load(stored.id)).toEqual({ quests, retired: 0 });
 });
@@ -122,21 +125,25 @@ it('a dreamer who left fallen joins fallen, and cannot move', async () => {
 });
 
 it('a Mystic joins as stored, with the spirit their Spirit Deepening gives and the fallen they sense, and leaves as they joined', async () => {
-  const lucidity: Lucidity = {
+  const progression: Progression = {
+    level: 5,
+    experience: 0,
     role: 'mystic',
-    ranks: [
-      { teachingId: 'mystic-spirit-deepening', rank: 2, practice: 0 },
-      { teachingId: 'sense-the-fallen', rank: 1, practice: 0 },
-      { teachingId: 'ward', rank: 2, practice: 4.5 },
+    spec: undefined,
+    talents: [
+      { talentId: 'mystic-spirit-deepening', rank: 2 },
+      { talentId: 'sense-the-fallen', rank: 1 },
+      { talentId: 'ward', rank: 2 },
     ],
-    study: 'ward',
+    bars: { own: [undefined, 'ward', undefined, undefined, undefined] },
   };
-  const energy = { healthCurrent: 100, healthMax: 100, balanceCurrent: 100, balanceMax: 100, spiritCurrent: 115, spiritMax: 120 };
-  const stored = await seeded('mystic', { lucidity, energy });
+  // Level 5 gives 8 Health, 4 Balance, and 4 Spirit, the Vigils' lean 3 Health, 3 Balance, and 2 Spirit, and Spirit Deepening 20 Spirit more.
+  const energy = { healthCurrent: 100, healthMax: 111, balanceCurrent: 100, balanceMax: 107, spiritCurrent: 115, spiritMax: 126 };
+  const stored = await seeded('mystic', { progression, energy });
 
   const joined = await loginOverWire(server.url, stored.name);
   const sent = (tag: string) => joined.join.find((message) => message.tag === tag)?.payload;
-  expect(sent('lucidity')).toEqual({ role: lucidity.role, ranks: lucidity.ranks, study: lucidity.study });
+  expect(sent('progression')).toEqual({ level: 5, experience: 0, role: 'mystic', talents: progression.talents, bar: [{}, { abilityId: 'ward' }, {}, {}, {}] });
   expect(sent('energy')).toEqual(energy);
   expect(sent('sensed')).toEqual({ bearings: [] });
   await closeAndAwaitCleanup(joined, server);
@@ -144,7 +151,7 @@ it('a Mystic joins as stored, with the spirit their Spirit Deepening gives and t
     const row = await characters.findByName(stored.name);
     return row !== undefined && row.lastSeen.getTime() > stored.lastSeen.getTime() ? row : undefined;
   });
-  expect(after).toMatchObject({ lucidity, energy });
+  expect(after).toMatchObject({ progression, energy });
 });
 
 it("a bounty of an earlier day loads, and joining drops it and says so right after the quests, while today's turned-in bounties stay", async () => {
