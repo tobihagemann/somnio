@@ -7,7 +7,7 @@
 !/tsconfig.base.json
 !/tsconfig.json
 !/vitest.config.ts
-!/eslint.config.js
+!/oxlint.config.ts
 !/.prettierrc.json
 packages/*/dist/
 packages/web/public/

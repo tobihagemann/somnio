@@ -25,7 +25,7 @@ export interface CommandIO {
   stdout(line: string): void;
   stderr(line: string): void;
   /** Performs the round trip; the default is the real transport. */
-  send?(request: AdminRequest, url: string, token: string): Promise<AdminResponse>;
+  send?: (request: AdminRequest, url: string, token: string) => Promise<AdminResponse>;
   env?: Record<string, string | undefined>;
 }
 

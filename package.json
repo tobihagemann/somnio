@@ -14,8 +14,8 @@
     "dev": "concurrently -k -n server,web -c green,blue \"SOMNIO_DEV_DEFAULTS=1 node packages/server/src/main.ts\" \"npm run dev --workspace packages/web\"",
     "format": "prettier --experimental-cli --write .",
     "format:check": "prettier --experimental-cli --check .",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit -p packages/web/tsconfig.json && tsc --noEmit -p tsconfig.json",
     "knip": "knip",
     "test": "vitest run",
@@ -26,23 +26,21 @@
     "prepare": "node .husky/install.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "24.19.4",
     "@typescript/native": "npm:typescript@7.0.2",
     "concurrently": "^10.0.7",
-    "eslint": "10.16.0",
     "husky": "^9.1.7",
     "knip": "^6.49.0",
     "lint-staged": "^17.6.3",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.10.1",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   },
   "lint-staged": {
     "*.{ts,js,mjs}": [
-      "eslint --fix",
+      "oxlint --fix --no-error-on-unmatched-pattern",
       "prettier --write"
     ],
     "*.{json,jsonc,md,yml,yaml,css,html}": "prettier --write"
