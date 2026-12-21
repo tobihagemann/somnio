@@ -37,6 +37,7 @@ import { fakeSocketFactory } from './helpers/fakeSocket';
 import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
 import type { FakeGainNode } from './helpers/fakeAudio';
 import { expectSameElements } from './helpers/sameElements';
+import { ownShell } from './helpers/shells';
 import { tabTo } from './helpers/visibility';
 import type { FakeSocket } from './helpers/fakeSocket';
 import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -424,6 +425,10 @@ class ReportingResizeObserver {
     ReportingResizeObserver.observing.add(this);
   }
 
+  disconnect(): void {
+    ReportingResizeObserver.observing.delete(this);
+  }
+
   report(): void {
     this.callback([], this as unknown as ResizeObserver);
   }
@@ -462,7 +467,7 @@ describe('the app shell in a host that cannot render', () => {
   });
 
   it('shows the WebGL notice and never a blank canvas', () => {
-    new AppShell({ container, capabilities: { hasWebGL: false } });
+    ownShell(new AppShell({ container, capabilities: { hasWebGL: false } }));
 
     const notice = container.querySelector('.blocking-notice:not(.hidden)');
     expect(notice).not.toBeNull();
@@ -476,7 +481,7 @@ describe('the app shell in a host that cannot render', () => {
     layOut(390, 844);
     try {
       expect(window.matchMedia(UPRIGHT_PHONE_QUERY).matches).toBe(true);
-      new AppShell({ container, capabilities: { hasWebGL: false } });
+      ownShell(new AppShell({ container, capabilities: { hasWebGL: false } }));
 
       const visible = [...container.querySelectorAll('.blocking-notice:not(.hidden)')];
       expect(visible).toHaveLength(1);
@@ -488,7 +493,7 @@ describe('the app shell in a host that cannot render', () => {
   });
 
   it('builds no scene when the host cannot render one', () => {
-    const shell = new AppShell({ container, capabilities: { hasWebGL: false } });
+    const shell = ownShell(new AppShell({ container, capabilities: { hasWebGL: false } }));
 
     // The controller falls back to the no-op surface, so nothing downstream has to null-check.
     expect(shell.scene).toBeUndefined();
@@ -515,12 +520,14 @@ describe('the login overlay across an authentication attempt', () => {
 
   function loginShell(): { shell: AppShell; socket: () => FakeSocket; dialogVisible: () => boolean } {
     const { factory, latest } = fakeSocketFactory();
-    const shell = new AppShell({
-      container,
-      capabilities: { hasWebGL: true },
-      startRendering: false,
-      socketFactory: factory,
-    });
+    const shell = ownShell(
+      new AppShell({
+        container,
+        capabilities: { hasWebGL: true },
+        startRendering: false,
+        socketFactory: factory,
+      }),
+    );
     const dialogVisible = () => {
       const scrim = container.querySelector('[aria-label="Somnio"]')?.closest('.overlay-scrim');
       return scrim !== null && scrim !== undefined && !scrim.classList.contains('hidden');
@@ -899,7 +906,7 @@ describe('a phone held upright', () => {
   function phone(width: number, height: number): AppShell {
     Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
     layOut(width, height);
-    return new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false });
+    return ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false }));
   }
 
   it('is asked to turn, and plays once it is on its side', () => {
@@ -949,7 +956,7 @@ describe('a phone held upright', () => {
   ])('leaves %s to play', (_label, width, height, touchPoints) => {
     Object.defineProperty(window.navigator, 'maxTouchPoints', { value: touchPoints, configurable: true });
     layOut(width, height);
-    new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false });
+    ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false }));
     expect(container.querySelector('.blocking-notice:not(.hidden)')).toBeNull();
   });
 });
@@ -969,7 +976,7 @@ describe("a mouse's HUD as the window is resized", () => {
   });
 
   it('shrinks to fit a small window and grows back to its size in a large one', () => {
-    const shell = new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false });
+    const shell = ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false }));
     const scale = (): string => shell.hud.root.style.getPropertyValue('--hud-scale');
 
     layOut(560, 360);
@@ -1001,7 +1008,7 @@ describe("the world's flames", () => {
       if (query === '(prefers-reduced-motion: reduce)') Object.defineProperty(list, 'matches', { value: reduceMotion });
       return list;
     });
-    const scene = new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false }).scene!;
+    const scene = ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false })).scene!;
     scene.addSector(interiorSector('EdariaInn', { placements: [{ id: 'candle-1', modelId: 'candle', x: 2, z: 2, yaw: 0, elevation: 0 }] }));
     return [0.2, 0.2, 0.2].map((dt) => {
       scene.tick(dt);
@@ -1039,12 +1046,14 @@ describe('the registration form validates before it sends', () => {
   function registrationRig(container: HTMLElement): RegistrationRig {
     let submissions = 0;
     let lastForm: RegistrationForm | undefined;
-    const shell = new AppShell({
-      container,
-      capabilities: { hasWebGL: true },
-      startRendering: false,
-      socketFactory: fakeSocketFactory().factory,
-    });
+    const shell = ownShell(
+      new AppShell({
+        container,
+        capabilities: { hasWebGL: true },
+        startRendering: false,
+        socketFactory: fakeSocketFactory().factory,
+      }),
+    );
     shell.overlays.present({ kind: 'registration' });
     const rig = {
       shell,
@@ -1168,7 +1177,7 @@ describe('leaving the game clears every credential surface', () => {
    */
   function credentialRig(host: HTMLElement) {
     const { factory, latest } = fakeSocketFactory();
-    const shell = new AppShell({ container: host, startRendering: false, socketFactory: factory });
+    const shell = ownShell(new AppShell({ container: host, startRendering: false, socketFactory: factory }));
     const inputs = [...host.querySelectorAll('input')];
     const filled = inputs.filter((input) => input.type === 'text' || input.type === 'password' || input.type === 'email');
     for (const input of filled) input.value = 'leaked-value';
@@ -1243,7 +1252,7 @@ describe("the game menu's Log Out Other Browsers", () => {
    */
   function joined(placed: boolean, { others = 1, rememberMe = false }: { others?: number; rememberMe?: boolean } = {}) {
     const { factory, latest } = fakeSocketFactory();
-    const shell = new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, socketFactory: factory });
+    const shell = ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, socketFactory: factory }));
     shell.controller.beginSession({ kind: 'login', credentials: { email: 'ida@example.com', password: 'hunter2-long', rememberMe } });
     const socket = latest();
     const deliver = (message: SomnioMessage): void => socket.deliverText(encodeSomnioMessage(message));
@@ -1352,7 +1361,7 @@ describe('the character card', () => {
   /** A login answered up to the card, listing `characters`. */
   function onCard(characters: CharacterSummaryMessage[]) {
     const { factory, latest } = fakeSocketFactory();
-    const shell = new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, socketFactory: factory });
+    const shell = ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, socketFactory: factory }));
     shell.controller.beginSession({ kind: 'login', credentials: { email: 'saibot@example.com', password: 'hunter2-long', rememberMe: false } });
     const socket = latest();
     const deliver = (message: SomnioMessage): void => socket.deliverText(encodeSomnioMessage(message));
@@ -1517,7 +1526,7 @@ describe('overlay focus moves on entry, not on every repaint', () => {
    * hidden, so a fresh instance per assertion would prove nothing about a repaint.
    */
   it('leaves the caret alone when the login card is presented again', () => {
-    const shell = new AppShell({ container, startRendering: false });
+    const shell = ownShell(new AppShell({ container, startRendering: false }));
     shell.overlays.present({ kind: 'login' });
 
     const password = [...container.querySelectorAll('input')].find((input) => input.type === 'password');
@@ -1531,7 +1540,7 @@ describe('overlay focus moves on entry, not on every repaint', () => {
   });
 
   it('focuses the first field on entering an overlay, including the registration card', () => {
-    const shell = new AppShell({ container, startRendering: false });
+    const shell = ownShell(new AppShell({ container, startRendering: false }));
 
     shell.overlays.present({ kind: 'login' });
     expect(document.activeElement).toBe(shell.overlays.loginEmail);
@@ -2487,13 +2496,15 @@ describe('the sound through the shell', () => {
     audio.setState(state);
     const asked = serveAudioPack(pack);
     const { factory, latest } = fakeSocketFactory();
-    const shell = new AppShell({
-      container,
-      capabilities: { hasWebGL: true },
-      startRendering: false,
-      socketFactory: factory,
-      createAudioContext: () => audio.asContext(),
-    });
+    const shell = ownShell(
+      new AppShell({
+        container,
+        capabilities: { hasWebGL: true },
+        startRendering: false,
+        socketFactory: factory,
+        createAudioContext: () => audio.asContext(),
+      }),
+    );
     // These tests hear the title over the splash and never look at it. Its first frame would draw the
     // grounds of every sector its shots frame, inline with no `Worker` here, which takes seconds a test.
     vi.spyOn(shell.splash!, 'update').mockImplementation(() => {});
@@ -2837,6 +2848,19 @@ describe('the sound through the shell', () => {
     expect(stateChanged).not.toHaveBeenCalled();
     expect(shell.sound.audible()).toBe(true);
   });
+
+  it('leaves no timer of its own once disposed in a hidden tab before the fade has run', async () => {
+    const { shell, placed } = listening();
+    await placed();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const timers = vi.getTimerCount();
+    tabTo('hidden');
+    expect(vi.getTimerCount()).toBeGreaterThan(timers);
+
+    shell.dispose();
+
+    expect(vi.getTimerCount()).toBe(timers);
+  });
 });
 
 describe('the play field and the panels through the shell', () => {
@@ -2859,7 +2883,7 @@ describe('the play field and the panels through the shell', () => {
   /** A player in the world beside Pugnax, with another dreamer near, and every frame the client has sent since. */
   function playing(meadow: Sector = outdoorSector('Meadow', { x: 0, z: 0 }), self: Partial<EntityMessage> = {}) {
     const { factory, latest } = fakeSocketFactory();
-    const shell = new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, socketFactory: factory });
+    const shell = ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, socketFactory: factory }));
     shell.overlays.loginEmail.value = 'tester@example.com';
     (container.querySelector('input[type="password"]') as HTMLInputElement).value = 'hunter22';
     container.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -2893,6 +2917,30 @@ describe('the play field and the panels through the shell', () => {
     return (type: string, at: { x: number; y: number }, init: PointerEventInit = {}): PointerEvent =>
       new PointerEvent(type, { button: 0, clientX: at.x, clientY: at.y, bubbles: true, ...init });
   }
+
+  /** Whether a cancelable Esc at the window went unprevented. Every Esc a shell hears is prevented before anything else. */
+  const pressEscape = (): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+
+  it('lets go of every window and document listener and the viewport once disposed', () => {
+    const added = [vi.spyOn(window, 'addEventListener'), vi.spyOn(document, 'addEventListener')];
+    const p = playing();
+    const calls = added.flatMap((spy) => spy.mock.calls);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(pressEscape()).toBe(false);
+
+    p.shell.dispose();
+
+    const held = calls.filter(([, , options]) => typeof options !== 'object' || options.signal?.aborted !== true).map(([type]) => type);
+    expect(held).toEqual([]);
+    expect(pressEscape()).toBe(true);
+    expect(ReportingResizeObserver.observing.size).toBe(0);
+  });
+
+  it('is disposed once the test that built it has finished', () => {
+    onTestFinished(() => expect(pressEscape()).toBe(true));
+    playing();
+    expect(pressEscape()).toBe(false);
+  });
 
   /** A hidden tab draws no frames, and its timer wakes only when the browser lets it, which `wake` stands for. */
   describe('in a hidden tab', () => {
@@ -4657,7 +4705,6 @@ describe('the play field and the panels through the shell', () => {
     expect(requestFullscreen).toHaveBeenCalledWith({ keyboardLock: 'browser' });
     fullscreen = container;
     document.dispatchEvent(new Event('fullscreenchange'));
-    // Earlier tests' shells still listen, and each lets go for a container of its own.
     expect(keyboard.lock.mock.calls).toEqual([[['Escape']]]);
 
     const unlocked = keyboard.unlock.mock.calls.length;
@@ -6140,7 +6187,7 @@ describe('the play field and the panels through the shell', () => {
     it('mutes nothing on M under the cover, and mutes once it lowers', async () => {
       const arrive = slowWardrobe();
       const p = playing();
-      // Every earlier test's shell still listens and writes the store, so this shell's own settings say whether it heard M.
+      // An earlier test may have left the stored settings muted, so this shell's own settings, against where they started, say whether it heard M.
       const muted = (): boolean => (p.shell as unknown as { soundSettings: { muted: boolean } }).soundSettings.muted;
       const pressM = (): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true }));
       const before = muted();

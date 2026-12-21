@@ -195,7 +195,15 @@ export class CharacterWindow {
   private readonly now: () => number;
 
   /** `onLift` hears when an item is lifted, so the HUD's tip gives way to it. */
-  constructor(callbacks: CharacterCallbacks, coarse: boolean, onClose: () => void, onCardClose: () => void, onLift: () => void, now: () => number) {
+  constructor(
+    callbacks: CharacterCallbacks,
+    coarse: boolean,
+    onClose: () => void,
+    onCardClose: () => void,
+    onLift: () => void,
+    now: () => number,
+    signal: AbortSignal,
+  ) {
     this.callbacks = callbacks;
     this.coarse = coarse;
     this.columns = coarse ? COLUMNS.coarse : COLUMNS.fine;
@@ -203,7 +211,7 @@ export class CharacterWindow {
     this.now = now;
     this.reducedMotion = prefersReducedMotion();
     this.turn.swayFromMs = now();
-    this.card = new ItemCard(onCardClose);
+    this.card = new ItemCard(onCardClose, signal);
     this.notice = element('div', { className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-notice hidden', attributes: { role: 'status' } });
     this.ghost = element('div', { className: 'hud-ghost hidden', attributes: { 'aria-hidden': 'true' } });
     this.ghostRefusal = element('span', { className: 'hud-ghost__caption hud-ghost__caption--refuse' });
@@ -276,9 +284,13 @@ export class CharacterWindow {
       event.preventDefault();
       if (this.lastPointerType === 'mouse') this.act(event);
     });
-    window.addEventListener('pointermove', (event) => this.move(event));
-    window.addEventListener('pointerup', (event) => this.release(event, false));
-    window.addEventListener('pointercancel', (event) => this.release(event, true));
+    window.addEventListener('pointermove', (event) => this.move(event), { signal });
+    window.addEventListener('pointerup', (event) => this.release(event, false), { signal });
+    window.addEventListener('pointercancel', (event) => this.release(event, true), { signal });
+    signal.addEventListener('abort', () => {
+      if (this.carry?.tab !== undefined) clearTimeout(this.carry.tab.timer);
+      this.clearRefusal();
+    });
   }
 
   get root(): HTMLElement {

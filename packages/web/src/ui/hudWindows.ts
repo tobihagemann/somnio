@@ -107,7 +107,7 @@ export class HUDCard {
   private shown: { key: string; anchor: HTMLElement } | undefined;
 
   /** `onClose` hears of every close, since a part hidden under the pointer reports no leave. */
-  constructor(onClose: () => void, className = 'hud-item-card') {
+  constructor(onClose: () => void, signal: AbortSignal, className = 'hud-item-card') {
     this.onClose = onClose;
     this.root = element('section', {
       className: `fantasy-panel fantasy-panel--opaque hud-tip ${className} hidden`,
@@ -121,7 +121,7 @@ export class HUDCard {
         if (this.shown === undefined || !(event.target instanceof Node)) return;
         if (!this.root.contains(event.target) && !this.shown.anchor.contains(event.target)) this.close();
       },
-      true,
+      { capture: true, signal },
     );
     // Placed beside its part, it would be left behind by a scroll that moves the part, or a resize.
     window.addEventListener(
@@ -129,9 +129,9 @@ export class HUDCard {
       (event) => {
         if (this.shown !== undefined && event.target instanceof Node && event.target.contains(this.shown.anchor)) this.close();
       },
-      true,
+      { capture: true, signal },
     );
-    window.addEventListener('resize', () => this.close());
+    window.addEventListener('resize', () => this.close(), { signal });
   }
 
   /** What the open card is for, by the key it was opened with. */

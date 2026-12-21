@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GameHUD } from '@/ui/hud';
 import { SHADE_FADE_MS } from '@/ui/unitFrames';
 import { CHAT_IDLE_MS } from '@/ui/chatPane';
-import { TAB_SPRING_MS } from '@/ui/characterWindow';
+import { REFUSAL_MS, TAB_SPRING_MS } from '@/ui/characterWindow';
 import { EXPERIENCE_GAIN_MS } from '@/ui/belt';
 import { HUD_ICONS } from '@/ui/hudIcons';
 import { pathAbilitySays, talentRankLines } from '@/ui/talentText';
@@ -155,13 +155,16 @@ let clock = 0;
 /** The time now in epoch milliseconds, as the HUD reads it, five hours before the board turns after day 3. */
 let wall = 0;
 const mounted: HTMLElement[] = [];
+const lifetimes: AbortController[] = [];
 
 /** A HUD in the document, so focus and blur behave as in a browser, on clocks the test moves. */
 function makeHUD(coarse = false) {
   const record = recording();
   clock = 1000;
   wall = boardTurnsAt(3) - 5 * HOUR_MS;
-  const hud = new GameHUD(record.callbacks, { tables: catalogTables, locale: 'en', coarse, now: () => clock, wallNow: () => wall });
+  const lifetime = new AbortController();
+  lifetimes.push(lifetime);
+  const hud = new GameHUD(record.callbacks, { tables: catalogTables, locale: 'en', coarse, now: () => clock, wallNow: () => wall, signal: lifetime.signal });
   document.body.append(hud.root);
   mounted.push(hud.root);
   hud.setShown(true);
@@ -171,11 +174,12 @@ function makeHUD(coarse = false) {
     return node;
   };
   const button = (label: string): HTMLButtonElement => $(`button[aria-label="${label}"]`);
-  return { hud, $, button, ...record };
+  return { hud, $, button, lifetime, ...record };
 }
 
 afterEach(() => {
   for (const root of mounted.splice(0)) root.remove();
+  for (const lifetime of lifetimes.splice(0)) lifetime.abort();
   document.documentElement.classList.remove('hud-grabbing');
   setLocale('en');
   localStorage.clear();
@@ -2973,6 +2977,26 @@ describe('the Character window', () => {
     ]);
   });
 
+  it("stops a refused move's timer once the HUD's lifetime ends", () => {
+    vi.useFakeTimers();
+    try {
+      const { hud, lifetime } = makeHUD();
+      const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('boots', `piece-${index}`));
+      hud.renderCharacter(carrying({ worn: [item('cap')], bag }), FIGHTER, undefined, undefined);
+      carry(itemIn(slotPlace(hud.root, 'head')), bagPlace(hud.root, 5));
+      expect(refusal(hud.root)).toBe('Your bag is full.');
+      const timers = vi.getTimerCount();
+
+      lifetime.abort();
+      expect(vi.getTimerCount()).toBe(timers - 1);
+      const shown = refusal(hud.root);
+      vi.advanceTimersByTime(REFUSAL_MS);
+      expect(refusal(hud.root)).toBe(shown);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says on a worn item's ghost over a place that the full bag refuses it, marking the place refused, and refuses it there on letting go", () => {
     const { hud, named } = makeHUD();
     const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item(index === 3 ? 'cap' : 'boots', `piece-${index}`));
@@ -3053,6 +3077,26 @@ describe('the Character window', () => {
       // A drag lets go of no tap.
       itemIn(bagPlace(hud.root, 0)).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       expect([named('onEquip'), cardSays(hud.root)]).toEqual([[['cap-1', 'head']], undefined]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens no tab an item is held over once the HUD's lifetime ends", () => {
+    vi.useFakeTimers();
+    try {
+      const { hud, lifetime } = makeHUD(true);
+      hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined, undefined);
+      hud.openWindow('character');
+      hud.root.querySelector<HTMLButtonElement>('[data-tab="items"]')!.click();
+      const tab = hud.root.querySelector<HTMLButtonElement>('[data-tab="gear"]')!;
+      lift(itemIn(bagPlace(hud.root, 0)), tab);
+      const timers = vi.getTimerCount();
+
+      lifetime.abort();
+      expect(vi.getTimerCount()).toBe(timers - 1);
+      vi.advanceTimersByTime(TAB_SPRING_MS);
+      expect(tab.getAttribute('aria-selected')).toBe('false');
     } finally {
       vi.useRealTimers();
     }
@@ -3501,6 +3545,25 @@ describe('the paths and the ability book', () => {
     expect(named('onSetBar')).toEqual([]);
     expect(hud.root.querySelector('.hud-notice:not(.hidden)')?.textContent).toBe('Not while a nightmare fights you.');
     expect(named('onRefused').length).toBe(2);
+  });
+
+  it("stops a refused drop's timer once the HUD's lifetime ends", () => {
+    vi.useFakeTimers();
+    try {
+      const { hud, row, drag, over, lifetime } = book(fighterOn(undefined, ['lunge', undefined, undefined, undefined, undefined]), true);
+      const notice = (): string | null | undefined => hud.root.querySelector('.hud-notice:not(.hidden)')?.textContent;
+      drag(row('rally'), over(2));
+      expect(notice()).toBe('Not while a nightmare fights you.');
+      const timers = vi.getTimerCount();
+
+      lifetime.abort();
+      expect(vi.getTimerCount()).toBe(timers - 1);
+      const shown = notice();
+      vi.advanceTimersByTime(REFUSAL_MS);
+      expect(notice()).toBe(shown);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("drops a finger's ability on the nearest slot within 44 px, and drags it by its glyph alone", () => {
@@ -4011,6 +4074,23 @@ describe("the HUD's tip", () => {
       point(orb, 'pointerdown', { pointerType: 'touch' });
       vi.advanceTimersByTime(FINGER_HOLD_MS);
       expect(tipSays(hud.root)).toEqual(['Lock facing']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a finger's hold once the HUD's lifetime ends, showing no tip", () => {
+    vi.useFakeTimers();
+    try {
+      const { hud, button, lifetime } = makeHUD(true);
+      hud.renderAbilities([ready('cleave')]);
+      point(button('Cleave'), 'pointerdown', { pointerType: 'touch' });
+      const timers = vi.getTimerCount();
+
+      lifetime.abort();
+      expect(vi.getTimerCount()).toBe(timers - 1);
+      vi.advanceTimersByTime(FINGER_HOLD_MS);
+      expect(tipSays(hud.root)).toBeUndefined();
     } finally {
       vi.useRealTimers();
     }

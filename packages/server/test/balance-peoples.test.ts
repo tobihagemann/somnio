@@ -10,7 +10,7 @@ import type { Encounter } from './support/balance.ts';
 
 /**
  * The peoples' parity: no people comes out measurably best for any path. A file of its own beside
- * the playable floor's, since its fights take a while and the two then run side by side.
+ * the other balance files, since its fights take a while and the files then run side by side.
  *
  * Each people fights each seed's fights on the same rolls (`PairedRolls`), so the peoples are
  * compared seed by seed: what parts them is what tells them apart, not each run's luck.

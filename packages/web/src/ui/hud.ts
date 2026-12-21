@@ -123,6 +123,8 @@ export interface HUDOptions {
   now?: () => number;
   /** The time now in epoch milliseconds, which a bounty's time left before the board turns is counted from. */
   wallNow?: () => number;
+  /** Ends the parts' page-wide listeners and timers when it aborts. */
+  signal: AbortSignal;
 }
 
 export type HUDWindowId = 'players' | 'character' | 'talents' | 'quests' | 'emotes';
@@ -399,6 +401,7 @@ export class GameHUD {
       () => this.forgetHover(this.character.card.root),
       () => this.tooltip.hide(),
       now,
+      options.signal,
     );
     this.placer = new BarPlacer(
       {
@@ -411,6 +414,7 @@ export class GameHUD {
         onRefused: () => callbacks.onRefused(),
       },
       this.coarse,
+      options.signal,
     );
     this.talents = new TalentWindow(
       {
@@ -421,6 +425,7 @@ export class GameHUD {
       this.coarse,
       () => this.closeWindow('talents', true),
       () => this.forgetHover(this.talents.card.root),
+      options.signal,
     );
     this.portraits = {
       own: this.ownFrame.portrait,
@@ -641,7 +646,7 @@ export class GameHUD {
         this.placer.ghost,
       ],
     });
-    this.tooltip = new HUDTooltip(this.root, now);
+    this.tooltip = new HUDTooltip(this.root, now, options.signal);
     this.root.append(this.tooltip.root, ...this.tooltip.besideRoots);
     this.root.style.setProperty('--hud-thumb-width', `${THUMB.width}px`);
     this.root.style.setProperty('--hud-thumb-height', `${THUMB.height}px`);

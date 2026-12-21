@@ -7336,6 +7336,41 @@ describe('the device pixel ratio', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
+  it('stops watching the size and the ratio once its signal aborts', () => {
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect = disconnect;
+      },
+    );
+    /** A query that counts its `change` listeners still listening. */
+    class CountingQuery extends EventTarget {
+      listening = 0;
+      override addEventListener(...args: Parameters<EventTarget['addEventListener']>): void {
+        this.listening += 1;
+        super.addEventListener(...args);
+      }
+      override removeEventListener(...args: Parameters<EventTarget['removeEventListener']>): void {
+        this.listening -= 1;
+        super.removeEventListener(...args);
+      }
+    }
+    const query = new CountingQuery();
+    vi.stubGlobal('devicePixelRatio', 1);
+    vi.stubGlobal('matchMedia', () => query);
+    const onChange = vi.fn();
+    const lifetime = new AbortController();
+
+    watchViewport(document.createElement('div'), onChange, lifetime.signal);
+    lifetime.abort();
+
+    expect([disconnect.mock.calls.length, query.listening]).toEqual([1, 0]);
+    query.dispatchEvent(new Event('change'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("draws the world at the display's ratio, up to the cap", () => {
     let pixelRatio = 1;
     const renderer = { getPixelRatio: () => pixelRatio, setPixelRatio: (ratio: number) => (pixelRatio = ratio), setSize: () => {} };

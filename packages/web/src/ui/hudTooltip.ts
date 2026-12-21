@@ -132,7 +132,7 @@ export class HUDTooltip {
   private swallowClick = false;
 
   /** `container` is the HUD's root, which holds the tip and every part with one. */
-  constructor(container: HTMLElement, now: () => number) {
+  constructor(container: HTMLElement, now: () => number, signal: AbortSignal) {
     this.container = container;
     this.now = now;
     tipSequence += 1;
@@ -151,13 +151,21 @@ export class HUDTooltip {
       this.shift = held;
       this.refresh(this.now());
     };
-    window.addEventListener('keydown', (event) => {
-      if (event.key === 'Shift') holdShift(true);
-    });
-    window.addEventListener('keyup', (event) => {
-      if (event.key === 'Shift') holdShift(false);
-    });
-    window.addEventListener('blur', () => holdShift(false));
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Shift') holdShift(true);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'keyup',
+      (event) => {
+        if (event.key === 'Shift') holdShift(false);
+      },
+      { signal },
+    );
+    window.addEventListener('blur', () => holdShift(false), { signal });
     container.addEventListener('pointerover', (event) => {
       // A finger's tip waits for a hold, and a press held from the play field is a drag or a steer.
       if (event.pointerType === 'touch' || event.buttons !== 0) return;
@@ -213,9 +221,10 @@ export class HUDTooltip {
       (event) => {
         if (this.anchor !== undefined && event.target instanceof Node && event.target.contains(this.anchor)) this.hide();
       },
-      true,
+      { capture: true, signal },
     );
-    window.addEventListener('resize', () => this.hide());
+    window.addEventListener('resize', () => this.hide(), { signal });
+    signal.addEventListener('abort', () => this.cancelHold());
   }
 
   /**

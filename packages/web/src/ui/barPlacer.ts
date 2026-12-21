@@ -64,16 +64,17 @@ export class BarPlacer {
   private swallowClick = false;
   private refusal: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(host: BarPlacerHost, coarse: boolean) {
+  constructor(host: BarPlacerHost, coarse: boolean, signal: AbortSignal) {
     this.host = host;
     this.coarse = coarse;
     this.ghost = element('div', { className: 'hud-ghost hud-ghost--ability hidden', attributes: { 'aria-hidden': 'true' } });
     this.notice = element('div', { className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-notice hidden', attributes: { role: 'status' } });
     // Ahead of the slot's own click, which a disabled slot never gets, so a slot cooling down still takes an ability.
-    window.addEventListener('pointerdown', (event) => this.pressSlot(event), true);
-    window.addEventListener('pointermove', (event) => this.move(event));
-    window.addEventListener('pointerup', (event) => this.release(event, false));
-    window.addEventListener('pointercancel', (event) => this.release(event, true));
+    window.addEventListener('pointerdown', (event) => this.pressSlot(event), { capture: true, signal });
+    window.addEventListener('pointermove', (event) => this.move(event), { signal });
+    window.addEventListener('pointerup', (event) => this.release(event, false), { signal });
+    window.addEventListener('pointercancel', (event) => this.release(event, true), { signal });
+    signal.addEventListener('abort', () => this.clearRefusal());
   }
 
   /** The bar in use and whether a nightmare fights the player, as the slots show them. */

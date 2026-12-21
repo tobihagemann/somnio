@@ -264,10 +264,10 @@ export class TalentWindow {
   private readonly nodes = new Map<TalentId, HTMLButtonElement>();
 
   /** `onCardClose` hears the talent's card close. */
-  constructor(callbacks: TalentWindowCallbacks, coarse: boolean, onClose: () => void, onCardClose: () => void) {
+  constructor(callbacks: TalentWindowCallbacks, coarse: boolean, onClose: () => void, onCardClose: () => void, signal: AbortSignal) {
     this.callbacks = callbacks;
     this.coarse = coarse;
-    this.card = new HUDCard(onCardClose);
+    this.card = new HUDCard(onCardClose, signal);
     const label = (tab: TalentTab): string => (tab === 'talents' ? t('Talents') : t('Abilities'));
     this.pages = {
       talents: element('div', { className: 'hud-page', attributes: { role: 'tabpanel', 'aria-label': label('talents') } }),

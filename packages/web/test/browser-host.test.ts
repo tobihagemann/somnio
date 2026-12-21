@@ -5,6 +5,7 @@ import { ORTHO_RIG, PLAYER_ZOOM, WHEEL_NOTCH, frustumBounds, wheelDeltaToZoomDel
 import { WorldScene } from '@/scene/worldScene';
 import { AppShell, element } from '@/ui';
 import { stubModelAssets } from './helpers/modelAssets';
+import { ownShell } from './helpers/shells';
 import { tabTo } from './helpers/visibility';
 
 /**
@@ -50,10 +51,12 @@ describe('scroll zoom', () => {
   it('takes many notches to cross the zoom range rather than one', () => {
     const session = () =>
       new GameplaySession({
-        controller: new AppShell({
-          container: element('div'),
-          capabilities: { hasWebGL: false },
-        }).controller,
+        controller: ownShell(
+          new AppShell({
+            container: element('div'),
+            capabilities: { hasWebGL: false },
+          }),
+        ).controller,
         send: () => {},
         measureText: (line) => line.length * 5,
       });
@@ -73,10 +76,12 @@ describe('scroll zoom', () => {
   });
 
   it('reads Firefox line deltas at the same scale as Chrome pixel deltas', () => {
-    const controller = new AppShell({
-      container: element('div'),
-      capabilities: { hasWebGL: false },
-    }).controller;
+    const controller = ownShell(
+      new AppShell({
+        container: element('div'),
+        capabilities: { hasWebGL: false },
+      }),
+    ).controller;
     const make = () =>
       new GameplaySession({
         controller,
@@ -143,11 +148,13 @@ describe('host handlers', () => {
   });
 
   function shell(): AppShell {
-    return new AppShell({
-      container,
-      capabilities: { hasWebGL: true },
-      startRendering: false,
-    });
+    return ownShell(
+      new AppShell({
+        container,
+        capabilities: { hasWebGL: true },
+        startRendering: false,
+      }),
+    );
   }
 
   function pressEscape(): KeyboardEvent {
@@ -309,7 +316,7 @@ describe('the Walk key', () => {
   });
 
   function inWorld(): AppShell {
-    const app = new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false });
+    const app = ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false }));
     app.controller.presentedOverlay = undefined;
     app.controller.connectionState = 'attached';
     return app;

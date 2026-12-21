@@ -766,22 +766,29 @@ export function sizeWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'getPixelR
  * Chrome, fires `resize` on a turn while `root` still has its old height and fires nothing once it
  * settles (WebKit bug 170595). A window moved to a display with another scale changes no size, so a
  * media query for the current ratio is watched as well. That query only notices leaving its own
- * ratio, so each change re-arms the watch with a query for the new one.
+ * ratio, so each change re-arms the watch with a query for the new one. Both watches end when
+ * `signal` aborts.
  */
-export function watchViewport(root: HTMLElement, onChange: () => void): void {
-  new ResizeObserver(() => onChange()).observe(root);
-  watchPixelRatio(onChange);
+export function watchViewport(root: HTMLElement, onChange: () => void, signal?: AbortSignal): void {
+  const observer = new ResizeObserver(() => onChange());
+  observer.observe(root);
+  signal?.addEventListener('abort', () => observer.disconnect());
+  watchPixelRatio(onChange, signal);
 }
 
-function watchPixelRatio(onChange: () => void): void {
-  window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
-    'change',
-    () => {
-      onChange();
-      watchPixelRatio(onChange);
-    },
-    { once: true },
-  );
+function watchPixelRatio(onChange: () => void, signal?: AbortSignal): void {
+  if (signal?.aborted === true) return;
+  const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  const listener = (): void => {
+    signal?.removeEventListener('abort', stop);
+    onChange();
+    watchPixelRatio(onChange, signal);
+  };
+  // Removed by hand rather than through a `signal` option: happy-dom's `MediaQueryList` drops the
+  // options argument, and there each `change` listener holds a window `resize` listener of its own.
+  const stop = (): void => query.removeEventListener('change', listener);
+  query.addEventListener('change', listener, { once: true });
+  signal?.addEventListener('abort', stop);
 }
 
 /** Disposes a departing body, then what its going made. */

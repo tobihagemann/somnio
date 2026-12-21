@@ -7,6 +7,7 @@ import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixtu
 import { carrying, inventoryFrame, item } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, outfit, sectorFrame } from './helpers/worldFixture';
 import { FakeAudioContext } from './helpers/fakeAudio';
+import { ownShell } from './helpers/shells';
 
 /**
  * The `window.somnio` introspection surface.
@@ -32,11 +33,13 @@ describe('the debug API', () => {
   });
 
   function shell(): AppShell {
-    return new AppShell({
-      container,
-      capabilities: { hasWebGL: true },
-      startRendering: false,
-    });
+    return ownShell(
+      new AppShell({
+        container,
+        capabilities: { hasWebGL: true },
+        startRendering: false,
+      }),
+    );
   }
 
   it('reports a disconnected session without throwing', () => {
@@ -447,7 +450,9 @@ describe('the debug API', () => {
 
   it('reports whether the sound engine can play, its bus levels, the cues it scheduled, the fliers voiced, and the places playing', () => {
     const audio = new FakeAudioContext();
-    const api = makeDebugAPI(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, createAudioContext: () => audio.asContext() }));
+    const api = makeDebugAPI(
+      ownShell(new AppShell({ container, capabilities: { hasWebGL: true }, startRendering: false, createAudioContext: () => audio.asContext() })),
+    );
 
     expect(api.sounds()).toEqual({
       live: false,

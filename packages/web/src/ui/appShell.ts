@@ -265,6 +265,8 @@ export class AppShell {
   private cursorPoint: PagePoint | undefined;
   /** Where on the page any pointer was last seen, where E opens the wheel. */
   private lastPointer: { x: number; y: number } | undefined;
+  /** Ends the shell's hold on the page when it aborts. */
+  private readonly lifetime = new AbortController();
 
   constructor(options: AppShellOptions) {
     setLocale(resolveLocale());
@@ -368,7 +370,7 @@ export class AppShell {
         },
         carrierName: (carrierId) => this.session.carrierName(carrierId),
       },
-      { tables: catalogTables, locale: currentLocale(), coarse: coarsePointer },
+      { tables: catalogTables, locale: currentLocale(), coarse: coarsePointer, signal: this.lifetime.signal },
     );
 
     this.servicePanel = new ServicePanel({
@@ -541,6 +543,19 @@ export class AppShell {
     }
   }
 
+  /**
+   * Ends the shell's hold on the page: its and its HUD's window and document listeners, the viewport
+   * watcher, and their timers, and nothing else. The hidden-tab ticker stops without catching up,
+   * which would run gameplay. The live page's shell lasts as long as the page and never calls it.
+   */
+  dispose(): void {
+    this.lifetime.abort();
+    clearInterval(this.hiddenTicker);
+    this.hiddenTicker = undefined;
+    clearTimeout(this.soundPause);
+    this.soundPause = undefined;
+  }
+
   private aspect(): number {
     const width = this.container.clientWidth || window.innerWidth || 1;
     const height = this.container.clientHeight || window.innerHeight || 1;
@@ -548,111 +563,136 @@ export class AppShell {
   }
 
   private installHostHandlers(): void {
-    watchViewport(this.container, () => {
-      this.handleResize();
-      // Room for the windows beside a carrier's panel decides whether the shop's panel stands aside,
-      // or the Character window opens beside it.
-      this.render();
-    });
+    const signal = this.lifetime.signal;
+    watchViewport(
+      this.container,
+      () => {
+        this.handleResize();
+        // Room for the windows beside a carrier's panel decides whether the shop's panel stands aside,
+        // or the Character window opens beside it.
+        this.render();
+      },
+      signal,
+    );
     this.askToTurnWhileUpright();
 
     // Captured on the document, so a press on the login card's controls lets the sound start too.
-    for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true });
+    for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true, signal });
 
     // Fullscreen is never entered automatically, since a browser that cannot lock Esc takes the key to
     // leave fullscreen. The player enters it by the Options toggle or Alt+Enter.
-    window.addEventListener('keydown', (event) => {
-      // Every Esc is prevented, since Safari's keyboard lock holds only one the page prevents. A held
-      // Esc is how the player leaves a locked fullscreen, so its repeats take no further step.
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        if (!event.repeat) this.handleEscape();
-        return;
-      }
-      // Alt+Enter enters and leaves fullscreen, as in many games, since the browser keeps F11 for its own.
-      // It is the page's, not the world's, so it works under an overlay too, though not in the chat field.
-      if (event.key === 'Enter' && event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !this.controller.isChatInputFocused) {
-        event.preventDefault();
-        this.toggleFullscreen();
-        return;
-      }
-      // M is not the world's alone, so it works under the Options overlay too, though never in a text field.
-      if (plainKey(event) === MUTE_KEY && !event.repeat && this.hearsMuteKey(event.target)) {
-        event.preventDefault();
-        this.toggleMute();
-        return;
-      }
-      // Tab cycles the nightmares on screen while the world has the keys, so the focus never walks from
-      // the world into the HUD, a held Tab's repeats included. From a focused control it moves the focus.
-      if (plainKey(event) === 'tab') {
-        if (!this.worldHasKeys || onControl(event.target)) return;
-        event.preventDefault();
-        if (!event.repeat) this.session.cycleTarget(event.shiftKey ? -1 : 1, this.cursorGround, (entityId) => this.onScreen(entityId));
-        return;
-      }
-      if (event.repeat || !this.worldHasKeys) return;
-      // Enter opens the chat, unless a control has the keyboard and takes Enter itself, as a focused button or an item row does.
-      if (event.key === 'Enter') {
-        if (onControl(event.target) || !this.controller.inWorld) return;
-        event.preventDefault();
-        this.hud.openChat();
-        return;
-      }
-      const key = plainKey(event);
-      if (key === undefined) return;
-      const windowId = windowOnKey(key);
-      if (event.code === 'Digit1') this.toggleEngage();
-      else if (key === GAZE_LOCK_KEY) this.session.toggleGazeLock();
-      else if (key === WALK_KEY) this.session.toggleWalk();
-      else if (key === PICKUP_KEY) this.queuePickup();
-      else if (key === AUTORUN_KEY) {
-        this.session.takeMovement('autorun');
-        this.session.startAutorun(this.cursorGround);
-      } else if (key === CHAIN_TARGET_KEY) this.session.chainTarget(this.cursorGround, (entityId) => this.onScreen(entityId));
-      else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
-      else if (key === SIT_KEY) {
-        this.session.takeMovement('press');
-        this.session.sitOrStand();
-      } else if (SHEATHE_KEYS.includes(key)) this.session.toggleSheathe();
-      else if (windowId !== undefined) this.hud.toggleWindow(windowId);
-      else this.useAbilityOnKey(event.code);
-    });
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        // Every Esc is prevented, since Safari's keyboard lock holds only one the page prevents. A held
+        // Esc is how the player leaves a locked fullscreen, so its repeats take no further step.
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (!event.repeat) this.handleEscape();
+          return;
+        }
+        // Alt+Enter enters and leaves fullscreen, as in many games, since the browser keeps F11 for its own.
+        // It is the page's, not the world's, so it works under an overlay too, though not in the chat field.
+        if (event.key === 'Enter' && event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !this.controller.isChatInputFocused) {
+          event.preventDefault();
+          this.toggleFullscreen();
+          return;
+        }
+        // M is not the world's alone, so it works under the Options overlay too, though never in a text field.
+        if (plainKey(event) === MUTE_KEY && !event.repeat && this.hearsMuteKey(event.target)) {
+          event.preventDefault();
+          this.toggleMute();
+          return;
+        }
+        // Tab cycles the nightmares on screen while the world has the keys, so the focus never walks from
+        // the world into the HUD, a held Tab's repeats included. From a focused control it moves the focus.
+        if (plainKey(event) === 'tab') {
+          if (!this.worldHasKeys || onControl(event.target)) return;
+          event.preventDefault();
+          if (!event.repeat) this.session.cycleTarget(event.shiftKey ? -1 : 1, this.cursorGround, (entityId) => this.onScreen(entityId));
+          return;
+        }
+        if (event.repeat || !this.worldHasKeys) return;
+        // Enter opens the chat, unless a control has the keyboard and takes Enter itself, as a focused button or an item row does.
+        if (event.key === 'Enter') {
+          if (onControl(event.target) || !this.controller.inWorld) return;
+          event.preventDefault();
+          this.hud.openChat();
+          return;
+        }
+        const key = plainKey(event);
+        if (key === undefined) return;
+        const windowId = windowOnKey(key);
+        if (event.code === 'Digit1') this.toggleEngage();
+        else if (key === GAZE_LOCK_KEY) this.session.toggleGazeLock();
+        else if (key === WALK_KEY) this.session.toggleWalk();
+        else if (key === PICKUP_KEY) this.queuePickup();
+        else if (key === AUTORUN_KEY) {
+          this.session.takeMovement('autorun');
+          this.session.startAutorun(this.cursorGround);
+        } else if (key === CHAIN_TARGET_KEY) this.session.chainTarget(this.cursorGround, (entityId) => this.onScreen(entityId));
+        else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
+        else if (key === SIT_KEY) {
+          this.session.takeMovement('press');
+          this.session.sitOrStand();
+        } else if (SHEATHE_KEYS.includes(key)) this.session.toggleSheathe();
+        else if (windowId !== undefined) this.hud.toggleWindow(windowId);
+        else this.useAbilityOnKey(event.code);
+      },
+      { signal },
+    );
     // Letting go of E does the emote the pointer points at, if the world still has the keyboard.
-    window.addEventListener('keyup', (event) => {
-      if (event.key.toLowerCase() === EMOTE_WHEEL_KEY) this.closeEmoteWheel(this.worldHasKeys);
-    });
-    window.addEventListener('pointermove', (event) => {
-      this.lastPointer = { x: event.clientX, y: event.clientY };
-      this.emoteWheel.pointAt(event.clientX, event.clientY);
-    });
+    window.addEventListener(
+      'keyup',
+      (event) => {
+        if (event.key.toLowerCase() === EMOTE_WHEEL_KEY) this.closeEmoteWheel(this.worldHasKeys);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        this.lastPointer = { x: event.clientX, y: event.clientY };
+        this.emoteWheel.pointAt(event.clientX, event.clientY);
+      },
+      { signal },
+    );
 
-    document.addEventListener('fullscreenchange', () => this.followFullscreenKeys());
+    document.addEventListener('fullscreenchange', () => this.followFullscreenKeys(), { signal });
 
     // A `pointerup` missed while hidden would leave a press held and the character steering on
     // return, so a hidden tab lets go of every press. A path walks on, ticked by a timer, since
     // `requestAnimationFrame` does not fire in a hidden tab.
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.visibilityState === 'hidden') {
+          this.closeEmoteWheel(false);
+          this.forgetDownPointers();
+          this.session.handleVisibilityLoss();
+          this.session.endAutorun();
+          this.startHiddenTicks();
+          this.hideSound();
+        } else {
+          this.stopHiddenTicks();
+          this.lastFrameMs = undefined;
+          this.splash?.replayShot();
+          this.showSound();
+        }
+      },
+      { signal },
+    );
+    // A page loaded in a hidden tab, as a remembered session can be, starts quiet as a hide would leave it.
+    if (document.visibilityState === 'hidden') this.hideSound();
+    window.addEventListener(
+      'blur',
+      () => {
         this.closeEmoteWheel(false);
         this.forgetDownPointers();
         this.session.handleVisibilityLoss();
-        this.session.endAutorun();
-        this.startHiddenTicks();
-        this.hideSound();
-      } else {
-        this.stopHiddenTicks();
-        this.lastFrameMs = undefined;
-        this.splash?.replayShot();
-        this.showSound();
-      }
-    });
-    // A page loaded in a hidden tab, as a remembered session can be, starts quiet as a hide would leave it.
-    if (document.visibilityState === 'hidden') this.hideSound();
-    window.addEventListener('blur', () => {
-      this.closeEmoteWheel(false);
-      this.forgetDownPointers();
-      this.session.handleVisibilityLoss();
-    });
+      },
+      { signal },
+    );
 
     this.canvas.addEventListener('pointermove', (event) => {
       this.faceCursorUnder(event);
@@ -710,15 +750,19 @@ export class AppShell {
       this.endPress();
       this.session.release(this.groundUnder(event));
     };
-    window.addEventListener('pointerup', (event) => followDownPointer(event, true));
-    window.addEventListener('pointermove', (event) => followDownPointer(event, (event.buttons & 1) === 0));
-    window.addEventListener('pointercancel', (event) => {
-      this.downPointers.delete(event.pointerId);
-      if (this.pinchSpan !== undefined) this.followPinch();
-      if (event.pointerId !== this.pressPointerId) return;
-      this.endPress();
-      this.session.letGo();
-    });
+    window.addEventListener('pointerup', (event) => followDownPointer(event, true), { signal });
+    window.addEventListener('pointermove', (event) => followDownPointer(event, (event.buttons & 1) === 0), { signal });
+    window.addEventListener(
+      'pointercancel',
+      (event) => {
+        this.downPointers.delete(event.pointerId);
+        if (this.pinchSpan !== undefined) this.followPinch();
+        if (event.pointerId !== this.pressPointerId) return;
+        this.endPress();
+        this.session.letGo();
+      },
+      { signal },
+    );
   }
 
   /**
