@@ -13,7 +13,7 @@ import { createEditorSectorFsHandler, editorSectorFs } from '../vite.editorFs';
 
 /**
  * The editor's file middleware against a real temp directory. A per-file node environment
- * (not a third vitest config): `npm test`, which the `checks` CI job runs, must execute these
+ * (not a third vitest config): `npm test`, which CI's `unit-tests` jobs run, must execute these
  * security-relevant assertions, and a separate config would leave them
  * permanently unexecuted while reporting green.
  */

@@ -12,8 +12,8 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n server,web -c green,blue \"SOMNIO_DEV_DEFAULTS=1 node packages/server/src/main.ts\" \"npm run dev --workspace packages/web\"",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "prettier --experimental-cli --write .",
+    "format:check": "prettier --experimental-cli --check .",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit -p packages/web/tsconfig.json && tsc --noEmit -p tsconfig.json",

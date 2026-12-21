@@ -1,24 +1,23 @@
 #!/usr/bin/env node
-// Lists the external resource URIs a glTF/GLB file references, one per line.
+// Checks that every model under a directory carries the external files it references, printing
+// one line per missing file and exiting 1 if any is missing.
 //
-// A self-contained binary GLB embeds its buffer and prints nothing, which is what every model in
-// today's pack does. A JSON glTF — including one carrying a `.glb` extension, which is legal and
-// which a pipeline change could start emitting — prints each `buffers[].uri` and `images[].uri`
-// that three.js does not decode as a data URI, so `bundle-web-assets.sh` can verify the sidecar
-// shipped: three.js resolves both kinds relative to the model URL at load time, and a missing one
-// is a runtime 404 for the model's geometry or its texture.
+// A self-contained binary GLB embeds its buffer and references nothing, which is what every model
+// in today's pack does. A JSON glTF, including one carrying a `.glb` extension, which is legal and
+// which a pipeline change could start emitting, references each `buffers[].uri` and `images[].uri`
+// that three.js does not decode as a data URI. three.js resolves both kinds relative to the model
+// URL at load time, so a missing one is a runtime 404 for the model's geometry or its texture.
 //
 // Both arrays, because glTF 2.0 declares external file references nowhere else — the pair is the
 // whole surface, not a sample of it. The asset repo's `Pipeline/glb_buffer_uris.py` walks the same
 // two for the producing side.
 //
-// **Each URI is printed as a path, not as the URI it was authored as.** glTF 2.0 *requires* `uri`
-// to be URI-encoded, so a pack correctly shipping `hero mesh.bin` declares it as `hero%20mesh.bin`
-// — and the caller interpolates whatever this prints straight into a `[[ -f ... ]]` test, while
-// nginx percent-decodes the request before hitting the filesystem. Printing the raw string
-// therefore fails the build on a correct pack, and — in the mirror-image arrangement — passes a
-// pack whose file really is named with a literal `%20`, which the served client then 404s. So the
-// normalization here has to be the consumer's: fold backslashes, then percent-decode, mirroring
+// **Each URI is checked as a path, not as the URI it was authored as.** glTF 2.0 *requires* `uri`
+// to be URI-encoded, so a pack correctly shipping `hero mesh.bin` declares it as `hero%20mesh.bin`,
+// and nginx percent-decodes the request before it reaches the filesystem. Checking the raw string
+// would fail the build on a correct pack, and pass a pack whose file really is named with a
+// literal `%20`, which the served client then 404s. So the normalization here has to be the
+// consumer's: fold backslashes, then percent-decode, mirroring
 // Blender's `io/com/path.py:uri_to_path` and the Python twin's `escapes_directory`, which decodes
 // for exactly the same reason (a check that normalized differently from the consumer would pass
 // strings the consumer still escapes with).
@@ -28,9 +27,8 @@
 // Python. The asset repo keeps its own Python copy for the producing side; this repo is public and
 // cannot import from that one.
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 const GLB_MAGIC = 0x46546c67 // 'glTF'
 // three.js's `LoaderUtils.resolveURL` test for a data URI it passes through rather than fetches.
@@ -68,9 +66,9 @@ export function uriToPath(uri) {
 /**
  * The external file paths `document` declares, in `buffers` then `images` order.
  *
- * The order is part of the contract rather than incidental: the caller reports the first missing
- * reference it reads, so a model missing both its geometry and its texture names the geometry —
- * the one that makes the model unloadable rather than merely untextured.
+ * The order is part of the contract rather than incidental: a model missing both its geometry and
+ * its texture names the geometry first, the one that makes the model unloadable rather than
+ * merely untextured.
  */
 export function externalResourcePaths(document) {
   const paths = []
@@ -82,18 +80,42 @@ export function externalResourcePaths(document) {
   return paths
 }
 
-/**
- * Guarded so the test suite can import this module: unguarded, the CLI would read a Vitest
- * argument as its input path and `process.exit(2)` out of the suite.
- */
-const invokedAsCLI =
-  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+function isFile(path) {
+  try {
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
 
-if (invokedAsCLI) {
-  const path = process.argv[2]
-  if (path === undefined) {
-    console.error('usage: glb-buffer-uris.mjs <model.glb>')
+/**
+ * Each external file a `.glb` under `directory`, at any depth, references and the pack lacks.
+ *
+ * A model is found by the file it resolves to, a symlink included, as nginx serves it.
+ */
+export function missingResources(directory) {
+  const models = readdirSync(directory, { recursive: true })
+    .filter((path) => path.endsWith('.glb'))
+    .map((path) => join(directory, path))
+    .filter(isFile)
+    .sort()
+  return models.flatMap((model) =>
+    externalResourcePaths(readGLTF(model))
+      .filter((path) => !isFile(join(dirname(model), path)))
+      .map((path) => ({ model, path })),
+  )
+}
+
+// Guarded so the test suite can import this module without the CLI reading Vitest's arguments.
+if (import.meta.main) {
+  const [directory] = process.argv.slice(2)
+  if (directory === undefined) {
+    console.error('usage: glb-buffer-uris.mjs <models-directory>')
     process.exit(2)
   }
-  for (const resourcePath of externalResourcePaths(readGLTF(path))) console.log(resourcePath)
+  const missing = missingResources(directory)
+  for (const { model, path } of missing) {
+    console.error(`ERROR: ${basename(model)} references '${path}', which is not in the pack.`)
+  }
+  if (missing.length > 0) process.exit(1)
 }

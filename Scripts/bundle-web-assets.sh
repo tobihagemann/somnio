@@ -258,29 +258,9 @@ fi
 # at load time, so a pipeline change that started emitting one would serve a 404 for the geometry
 # or the texture — visible only as a missing or untextured character at runtime, which is why it is
 # caught here instead.
-if [[ -d "${DEST}/Models" ]]; then
-  missing=0
-  while IFS= read -r -d '' model; do
-    # Captured into a variable rather than read through `< <(...)`. A process substitution
-    # discards its child's exit status and `set -euo pipefail` does not reach inside one, so an
-    # enumerator that dies — a syntax error, a missing Node, an unparseable glTF — would produce
-    # an empty read, leave `missing` at 0, and let the script print its success summary with the
-    # gate silently dead. A command substitution in a plain assignment *does* propagate under `set -e`,
-    # which is what makes "this model declares no external URIs" distinguishable from "the
-    # enumerator never ran".
-    uris="$(node "$(dirname "${BASH_SOURCE[0]}")/glb-buffer-uris.mjs" "$model")"
-    while IFS= read -r uri; do
-      [[ -z "$uri" ]] && continue
-      if [[ ! -f "$(dirname "$model")/${uri}" ]]; then
-        echo "ERROR: $(basename "$model") references '${uri}', which is not in the pack." >&2
-        missing=$((missing + 1))
-      fi
-    done <<< "$uris"
-  done < <(find "${DEST}/Models" -type f -name '*.glb' -print0)
-  if [[ $missing -gt 0 ]]; then
-    echo "ERROR: Web asset bundling: ${missing} model(s) reference a file the pack does not carry." >&2
-    exit 1
-  fi
+if [[ -d "${DEST}/Models" ]] && ! node "$(dirname "${BASH_SOURCE[0]}")/glb-buffer-uris.mjs" "${DEST}/Models"; then
+  echo "ERROR: Web asset bundling: a model references a file the pack does not carry." >&2
+  exit 1
 fi
 
 # The model manifest: each model's stem to a short hash of its bytes, which the client asks for each

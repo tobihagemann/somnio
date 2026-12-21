@@ -1,12 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { externalResourcePaths, readGLTF, uriToPath } from '@scripts/glb-buffer-uris.mjs';
+import { externalResourcePaths, missingResources, readGLTF, uriToPath } from '@scripts/glb-buffer-uris.mjs';
 
 /**
- * `Scripts/glb-buffer-uris.mjs` — the enumerator behind `bundle-web-assets.sh`'s
- * self-containment gate.
+ * `Scripts/glb-buffer-uris.mjs`, `bundle-web-assets.sh`'s self-containment gate.
  *
  * It lives outside this package and is reached through the `@scripts` alias rather than being
  * relocated: the script is a build-tool sibling of `bundle-web-assets.sh` and belongs beside it.
@@ -14,10 +13,9 @@ import { externalResourcePaths, readGLTF, uriToPath } from '@scripts/glb-buffer-
  * `allowJs` — its exports arrive here as `any`, so the assertions below are the only contract on
  * its shape.
  *
- * Tested here because its consumer cannot tell it apart from a clean result: the gate's whole
- * output is "printed nothing", which is also what a crashed or mis-parsing enumerator produces.
- * The shell side propagates a non-zero exit; these cases are what pin the *answers* it gives
- * when it does run. The Python twin (`Pipeline/glb_buffer_uris.py`) has a suite over the same
+ * Tested here because a gate that wrongly finds nothing missing reads exactly as a clean pack
+ * does. The script's exit status reaches the shell; these cases pin the *answers* it gives. The
+ * Python twin (`Pipeline/glb_buffer_uris.py`) has a suite over the same
  * branches on the producing side.
  */
 
@@ -94,8 +92,8 @@ describe('glb-buffer-uris', () => {
     });
 
     it('reports buffers before images', () => {
-      // The caller names the first missing reference, and geometry is the one that makes a model
-      // unloadable rather than merely untextured.
+      // A model missing both names its geometry first, the one that makes it unloadable rather
+      // than merely untextured.
       expect(externalResourcePaths({ images: [{ uri: 'skin.png' }], buffers: [{ uri: 'geo.bin' }] })).toEqual(['geo.bin', 'skin.png']);
     });
 
@@ -107,6 +105,27 @@ describe('glb-buffer-uris', () => {
       // glTF 2.0 *requires* `uri` to be URI-encoded, so this is the correct spelling of a file
       // named `hero mesh.bin`. Printing the raw string failed the image build on a correct pack.
       expect(externalResourcePaths({ buffers: [{ uri: 'hero%20mesh.bin' }] })).toEqual(['hero mesh.bin']);
+    });
+  });
+
+  describe('missingResources', () => {
+    it('finds each referenced file the pack lacks, at any depth and through a symlink', () => {
+      const models = join(directory, 'Models');
+      mkdirSync(join(models, 'Sub'), { recursive: true });
+      writeFileSync(join(models, 'binary.glb'), binaryGLB({ asset: { version: '2.0' }, buffers: [{ byteLength: 4 }] }));
+      writeFileSync(join(models, 'Sub', 'geo.bin'), '');
+      writeFileSync(
+        join(models, 'Sub', 'json.glb'),
+        JSON.stringify({ asset: { version: '2.0' }, buffers: [{ uri: 'geo.bin' }], images: [{ uri: 'skin%20tone.png' }] }),
+      );
+      const outside = write('outside.glb', JSON.stringify({ asset: { version: '2.0' }, buffers: [{ uri: 'gone.bin' }] }));
+      symlinkSync(outside, join(models, 'linked.glb'));
+      writeFileSync(join(models, 'notes.txt'), 'not a model');
+
+      expect(missingResources(models)).toEqual([
+        { model: join(models, 'Sub', 'json.glb'), path: 'skin tone.png' },
+        { model: join(models, 'linked.glb'), path: 'gone.bin' },
+      ]);
     });
   });
 

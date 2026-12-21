@@ -115,11 +115,11 @@ npm run lint:fix         # eslint --fix
 npm run knip             # unused files, exports, and dependencies (config in knip.jsonc)
 ```
 
-The root `package.json` scripts are the single definition of every check. The pre-commit hook (husky, installed by `npm ci` through the `prepare` script; `.husky/install.mjs` skips CI and the image builds) runs lint-staged, which applies `eslint --fix` and `prettier --write` to the staged files only, so a commit takes seconds. The full gate is CI's `checks` job, which runs `format:check`, `lint`, `typecheck`, `knip`, `test`, and `build` as those same scripts; nothing in it starts a container, since the integration projects are the `integration-tests` job.
+The root `package.json` scripts are the single definition of every check. The pre-commit hook (husky, installed by `npm ci` through the `prepare` script; `.husky/install.mjs` skips CI and the image builds) runs lint-staged, which applies `eslint --fix` and `prettier --write` to the staged files only, so a commit takes seconds. The full gate is CI's `static-checks` job (`format:check`, `lint`, `typecheck`, `knip`, `build`) together with its `unit-tests` jobs (`test`), all running those same scripts. Neither starts a container, since the integration projects are the `integration-tests` job.
 
 `Scripts/bundle-web-assets.sh` runs inside the web image build on Linux and must not assume macOS: GitHub's Ubuntu runners leave `TMPDIR` unset, so a bare `$TMPDIR` under `set -u` aborts the script. Use `${TMPDIR:-/tmp}`.
 
-CI on GitHub Actions (`.github/workflows/ci.yml`): `checks`, `integration-tests`, `wire-conformance` (compose-built server image), `docker-smoke` (the full topology through the proxy, including the 401 on `/admin`), and `publish`, which runs only on `main` after the other four pass.
+CI on GitHub Actions (`.github/workflows/ci.yml`): `static-checks`, `unit-tests`, `integration-tests`, `wire-conformance` (compose-built server image), `docker-smoke` (the full topology through the proxy, including the 401 on `/admin`), and `publish-server` and `publish-web`, which run only on `main` after the gates pass. A push or pull request that changes only prose for people and agents (`paths-ignore` in `ci.yml`) runs no CI, so it publishes nothing. A run on `main` is never cut off, since one stopped while publishing could leave `latest` naming a different commit for each image. A newer push waits for it and replaces any run still waiting, so images publish in commit order.
 
 ## Code Conventions
 

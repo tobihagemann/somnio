@@ -26,7 +26,7 @@ services:
 
   server:
     # Builds the image locally. To run a published build instead, replace this with
-    # `image: ghcr.io/tobihagemann/somnio-server:sha-<short>` (the `publish` job in ci.yml).
+    # `image: ghcr.io/tobihagemann/somnio-server:sha-<short>` (the `publish-server` job in ci.yml).
     #
     # The build-arg default mirrors `web`'s: both Dockerfiles require BUILD_VERSION with no
     # default of their own, so without it the documented one-step `docker compose up --wait` would
@@ -65,7 +65,7 @@ services:
 
   web:
     # Builds the browser client locally. To run a published build instead, replace this with
-    # `image: ghcr.io/tobihagemann/somnio-web:sha-<short>` (the `publish` job in ci.yml).
+    # `image: ghcr.io/tobihagemann/somnio-web:sha-<short>` (the `publish-web` job in ci.yml).
     #
     # The context is the repository root and the Dockerfile lives under packages/web/ — the client
     # imports its sibling workspace packages. Create an `assets/` directory before building (empty

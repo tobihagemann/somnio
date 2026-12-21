@@ -1,18 +1,29 @@
 name: CI
 
+# A change to only prose for people and agents runs nothing: no check reads those paths and no
+# image copies them. The package AGENTS files are left out of the list, since Prettier checks
+# everything under `packages/`.
 on:
   push:
     branches: [main]
+    paths-ignore: &prose-only ['Docs/**', 'Skills/**', 'AGENTS.md', 'README.md', 'LICENSE', '.claude/**', '.agents/**']
   pull_request:
     branches: [main]
+    paths-ignore: *prose-only
 
+# A pull request's new push cancels its superseded run. Runs on main queue instead: one cut off
+# inside publishing could leave `latest` naming a different commit per image, and two at once could
+# publish out of order. A newer push still replaces a run that is only waiting.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
-    name: Checks
+  # The root `package.json` scripts are the single definition of each check. The pre-commit hook
+  # runs the fixers over staged files only, so `static-checks` and `unit-tests` together are the
+  # full gate.
+  static-checks:
+    name: Static Checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -22,17 +33,41 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: package-lock.json
-      # The root `package.json` scripts are the single definition of each check; the pre-commit
-      # hook runs the fixers over staged files only, so this job is the full gate. The unit
-      # projects never start a container; the integration projects are the `integration-tests` job.
-      - run: npm ci --no-audit --no-fund
+      # Every `npm ci` in this workflow skips install scripts. They compile only testcontainers'
+      # ssh2 and cpu-features, which load inside a try/catch and go unused over the Docker socket.
+      # argon2 loads its shipped prebuild, and the tool binaries come from optional dependencies.
+      - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run knip
-      - run: npm test
       # The build ends with the editor-exclusion assertion (`packages/web/scripts/assertEditorExcluded.mjs`).
       - run: npm run build
+
+  unit-tests:
+    # Runs the server project, whose balance runs are the suite's longest files, beside the other
+    # projects, so neither waits on the other's workers. No unit project starts a container; the
+    # integration projects are the `integration-tests` job.
+    name: Unit Tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: server
+            projects: server
+          - name: other projects
+            projects: '!server'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm test -- --project '${{ matrix.projects }}'
 
   integration-tests:
     name: Integration Tests
@@ -49,7 +84,7 @@ jobs:
         # Fails the job loudly rather than letting testcontainers time out suite by suite.
         run: docker info -f '{{.ServerVersion}}'
       - name: Install
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Run integration tests
         run: npm run test:integration
 
@@ -78,7 +113,7 @@ jobs:
         # `db` in through depends_on; the web and proxy services stay down.
         run: docker compose -f docker-compose.example.yml up --no-build --wait --wait-timeout 180 server
       - name: Install
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Run wire conformance suite
         env:
           SOMNIO_CONFORMANCE_URL: ws://127.0.0.1:17662/ws
@@ -99,7 +134,7 @@ jobs:
       - name: Create an empty asset pack
         # `packages/web/Dockerfile` COPYs `assets/` from the build context. This job deliberately does *not*
         # check out the private pack: it verifies the topology, and an empty pack still yields a
-        # loadable page (placeholder models, unstyled panels). The `publish` job is where the real
+        # loadable page (placeholder models, unstyled panels). The `publish-web` job is where the real
         # pack is required.
         run: mkdir -p assets
       - name: Build images
@@ -146,14 +181,61 @@ jobs:
         if: always()
         run: docker compose -f docker-compose.example.yml down -v
 
-  publish:
-    # Every commit on main that passes the four jobs above is published; there is no release step,
-    # tag, or version number. Both images carry the same `sha-<short>` tag from one commit (plus
-    # `latest`). The deployment runs `latest` for both, and pins both to one `sha-<short>` only to
-    # hold a release back, so the server and the client that reach production come from the same tree.
-    name: Publish Images
+  publish-server:
+    # A run on main that passes every gate publishes its commit; there is no release step, tag, or
+    # version number. This job and `publish-web` push the two images under the same `sha-<short>`
+    # tag (plus `latest`). The deployment runs `latest` for both, and pins both to one `sha-<short>`
+    # only to hold a release back. Where one of the two jobs fails, its image's `latest` stays on
+    # the commit before until a later run publishes both.
+    name: Publish Server Image
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, integration-tests, wire-conformance, docker-smoke]
+    needs: [static-checks, unit-tests, integration-tests, wire-conformance, docker-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes to the repository, so the token stays out of .git/config.
+          persist-credentials: false
+      - name: Resolve the build version
+        id: version
+        # The short sha is what the image bakes in (`SOMNIO_SERVER_VERSION`) and what its tag
+        # carries, so a running container names the commit it was built from.
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish the server image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            BUILD_VERSION=${{ steps.version.outputs.short }}
+          tags: |
+            ghcr.io/${{ github.repository }}-server:sha-${{ steps.version.outputs.short }}
+            ghcr.io/${{ github.repository }}-server:latest
+          # The revision label is what a deployment reads off a pulled `:latest` image to learn which
+          # commit it is about to run (`docker inspect`), before any container exists to ask.
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+  publish-web:
+    # Publishes beside `publish-server`, under the same rules.
+    name: Publish Web Image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [static-checks, unit-tests, integration-tests, wire-conformance, docker-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -174,6 +256,11 @@ jobs:
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
           path: assets
           persist-credentials: false
+          # Only the folders the image serves; the rest of the pack would ride along in the build
+          # context for nothing.
+          sparse-checkout: |
+            Web
+            UI
       - name: Verify the asset pack has what the client needs
         # Fail here rather than shipping a site with unstyled panels, blank HUD icons, no favicon
         # and wordmark, or silent moments. `bundle-web-assets.sh` also hard-fails on a missing UI/
@@ -201,9 +288,8 @@ jobs:
           node Scripts/check-audio-pack.mjs packages/core/data/SoundRegistry.json assets/Web/Audio
       - name: Resolve the build version
         id: version
-        # The short sha is what both Dockerfiles bake in (`SOMNIO_SERVER_VERSION`, the
-        # `somnio-web <version>` stamp) and what the image tag carries, so a running container
-        # names the commit it was built from.
+        # The short sha is what the image bakes in (the `somnio-web <version>` stamp) and what its
+        # tag carries, so a running container names the commit it was built from.
         run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -213,26 +299,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and publish the server image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            BUILD_VERSION=${{ steps.version.outputs.short }}
-          tags: |
-            ghcr.io/${{ github.repository }}-server:sha-${{ steps.version.outputs.short }}
-            ghcr.io/${{ github.repository }}-server:latest
-          # The revision label is what a deployment reads off a pulled `:latest` image to learn which
-          # commit it is about to run (`docker inspect`), before any container exists to ask.
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
       - name: Build and publish the web image
+        # No layer cache may ever hold a stage with the raw pack in it. GitHub lets a pull request,
+        # a fork's included, read the caches its base branch wrote, so the private pack would
+        # become readable from the public repo, which the deploy key exists to prevent.
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           # Repository root, not packages/web/: the client imports its sibling workspace packages
@@ -250,13 +320,3 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          cache-from: type=gha
-          # `mode=min`, unlike the server image's `mode=max`, because this build's context carries
-          # the private somnio-assets checkout: `mode=max` exports *every* stage's layers into the
-          # Actions cache, including the build stage that copies the pack. GitHub grants a pull
-          # request access to caches created on the base branch, including PRs from forks, so
-          # that would make the private pack readable from the public repo, which is the exact
-          # exposure the deploy-key indirection exists to prevent. The pushed image is unaffected
-          # either way (only the nginx stage ships), so this costs only the intermediate-layer
-          # reuse, not the npm-install or Vite-build layers.
-          cache-to: type=gha,mode=min
