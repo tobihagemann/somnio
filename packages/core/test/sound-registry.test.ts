@@ -49,6 +49,9 @@ describe('structural invariants the JSON shape cannot express', () => {
       /cues\.creature-shade-aggro: no binding plays it/,
     ],
     ['a companion without its body', (registry: Raw) => delete registry['monsters']!['shade'], /registry\.monsters: nothing for "shade"/],
+    ["a people's voice left out", (registry: Raw) => delete registry['cues']!['action-laugh-umbrae'], /registry\.cues: no cue "action-laugh-umbrae"/],
+    ['a blade that is no item', (registry: Raw) => (registry['blades'] as unknown as string[]).push('halberd'), /registry\.blades\[3\]: no item "halberd"/],
+    ['a blade named twice', (registry: Raw) => (registry['blades'] as unknown as string[]).push('sword'), /registry\.blades: duplicate id "sword"/],
     ['a missing fixed cue', (registry: Raw) => delete registry['cues']!['ui-open'], /registry\.cues: no cue "ui-open"/],
     [
       'a cue no binding plays',

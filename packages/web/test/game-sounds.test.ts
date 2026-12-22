@@ -1,35 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { bundledSoundRegistry } from '@somnio/core';
 import type { CueId } from '@somnio/core';
+import type { Drag, DragVoices } from '@/audio/dragVoices';
 import type { FlightVoices } from '@/audio/flightVoices';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SoundSubject } from '@/scene/worldScene';
 
-/** The bodies in view: a dreamer of each hand's kind, a wolf, a Ghost, a Necromancer, a Skeleton it called up, and a Shadecaller's Shade. */
+/** The bodies in view: dreamers by what their hands hold, one of a people this build does not know, and nightmares and a Shade by their kind. */
 const SUBJECTS: Record<string, SoundSubject> = {
-  swordsman: { kind: 'player', monsterKind: undefined, mainHand: 'sword', offHand: 'shield' },
-  axeman: { kind: 'player', monsterKind: undefined, mainHand: 'war-axe', offHand: 'buckler' },
-  clubber: { kind: 'player', monsterKind: undefined, mainHand: 'cudgel', offHand: undefined },
-  healer: { kind: 'player', monsterKind: undefined, mainHand: 'cudgel', offHand: 'moonstone' },
-  unarmed: { kind: 'player', monsterKind: undefined, mainHand: undefined, offHand: undefined },
-  wolf: { kind: 'monster', monsterKind: 'wolf', mainHand: undefined, offHand: undefined },
-  ghost: { kind: 'monster', monsterKind: 'ghost', mainHand: undefined, offHand: undefined },
-  necromancer: { kind: 'monster', monsterKind: 'necromancer', mainHand: undefined, offHand: undefined },
-  minion: { kind: 'monster', monsterKind: 'skeleton-minion', mainHand: undefined, offHand: undefined },
-  warden: { kind: 'monster', monsterKind: 'thorn-warden', mainHand: undefined, offHand: undefined },
-  guard: { kind: 'monster', monsterKind: 'hive-guard', mainHand: undefined, offHand: undefined },
-  bee: { kind: 'monster', monsterKind: 'field-bee', mainHand: undefined, offHand: undefined },
-  shade: { kind: 'monster', monsterKind: 'shade', mainHand: undefined, offHand: undefined },
+  swordsman: { kind: 'player', monsterKind: undefined, people: 'umbrae', mainHand: 'sword', offHand: 'shield' },
+  axeman: { kind: 'player', monsterKind: undefined, people: 'umbrae', mainHand: 'war-axe', offHand: 'buckler' },
+  clubber: { kind: 'player', monsterKind: undefined, people: 'umbrae', mainHand: 'cudgel', offHand: undefined },
+  healer: { kind: 'player', monsterKind: undefined, people: 'umbrae', mainHand: 'cudgel', offHand: 'moonstone' },
+  wizard: { kind: 'player', monsterKind: undefined, people: 'lumina', mainHand: undefined, offHand: 'sabre' },
+  boneblade: { kind: 'player', monsterKind: undefined, people: 'sopors', mainHand: 'bone-dagger', offHand: 'dagger' },
+  stranger: { kind: 'player', monsterKind: undefined, people: undefined, mainHand: undefined, offHand: undefined },
+  unarmed: { kind: 'player', monsterKind: undefined, people: 'umbrae', mainHand: undefined, offHand: undefined },
+  wolf: { kind: 'monster', monsterKind: 'wolf', people: undefined, mainHand: undefined, offHand: undefined },
+  ghost: { kind: 'monster', monsterKind: 'ghost', people: undefined, mainHand: undefined, offHand: undefined },
+  necromancer: { kind: 'monster', monsterKind: 'necromancer', people: undefined, mainHand: undefined, offHand: undefined },
+  minion: { kind: 'monster', monsterKind: 'skeleton-minion', people: undefined, mainHand: undefined, offHand: undefined },
+  warden: { kind: 'monster', monsterKind: 'thorn-warden', people: undefined, mainHand: undefined, offHand: undefined },
+  guard: { kind: 'monster', monsterKind: 'hive-guard', people: undefined, mainHand: undefined, offHand: undefined },
+  bee: { kind: 'monster', monsterKind: 'field-bee', people: undefined, mainHand: undefined, offHand: undefined },
+  shade: { kind: 'monster', monsterKind: 'shade', people: undefined, mainHand: undefined, offHand: undefined },
 };
 
-/** The bindings over a recording engine, the cuts each voice was given, what the fliers' wings were told, and the cues each event plays. */
+/** The bindings over a recording engine, the cuts each voice was given, what the fliers' wings were told, the fallen dragged, and the cues each event plays. */
 function bound() {
   const played: [CueId, SoundRequest][] = [];
   const voices: VoiceHandle[] = [];
   const cuts: [CueId, number][] = [];
   const wings: unknown[][] = [];
+  const dragged: Drag[] = [];
   const left = { spaces: 0 };
   const flights = {
     sight: (...args: unknown[]) => wings.push(['sight', ...args]),
@@ -49,6 +54,7 @@ function bound() {
         left.spaces += 1;
       },
       flights: flights as unknown as FlightVoices,
+      drags: { sight: (drags: readonly Drag[]) => dragged.push(...drags) } as unknown as DragVoices,
     },
     bundledSoundRegistry(),
     (entityId) => SUBJECTS[entityId],
@@ -58,7 +64,7 @@ function bound() {
     sounds.sound(event);
     return played.map(([cueId]) => cueId);
   };
-  return { sounds, played, voices, cuts, wings, cues, left };
+  return { sounds, played, voices, cuts, wings, dragged, cues, left };
 }
 
 const landing = (
@@ -223,6 +229,41 @@ describe('the sounds of combat', () => {
       ['dive', 'bee', 0.37],
       ['fall', 'bee', 0.2, 1.25],
     ]);
+  });
+
+  it('speaks in the voice of the dreamer’s people, and not at all for a people this build does not know', () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'voice', entityId: 'swordsman', voice: 'cheer', landsIn: 0, fromStart: true })).toEqual(['action-cheer-umbrae']);
+    expect(cues({ kind: 'voice', entityId: 'boneblade', voice: 'laugh', landsIn: 0, fromStart: true })).toEqual(['action-laugh-sopors']);
+    expect(cues({ kind: 'voice', entityId: 'stranger', voice: 'cry', landsIn: 0, fromStart: true })).toEqual([]);
+  });
+
+  it.each([
+    ['swordsman', 'a sword before its shield', 'blade'],
+    ['wizard', 'a sabre in the off hand alone', 'blade'],
+    ['axeman', 'an axe, though it cuts as a blade', 'gear'],
+    ['boneblade', 'a bone dagger, before the dagger beside it', 'gear'],
+  ])('draws and sheathes what the hands of the %s hold once: %s', (entityId, _label, kind) => {
+    const { cues } = bound();
+    expect(cues({ kind: 'hands', entityId, turn: 'draw', landsIn: 0, fromStart: true })).toEqual([`action-draw-${kind}`]);
+    expect(cues({ kind: 'hands', entityId, turn: 'sheathe', landsIn: 0, fromStart: true })).toEqual([`action-sheathe-${kind}`]);
+  });
+
+  it('draws and sheathes empty hands silently', () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'hands', entityId: 'unarmed', turn: 'draw', landsIn: 0, fromStart: true })).toEqual([]);
+  });
+
+  it('throws a rope with the rope’s tug', () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'ropeThrow', entityId: 'unarmed', landsIn: 0.25, fromStart: true })).toEqual(['action-rope-taut']);
+  });
+
+  it('tells the engine of the fallen dragged', () => {
+    const { sounds, dragged } = bound();
+    const drag: Drag = { heldId: 'clubber', surface: 'stone' };
+    sounds.dragged([drag]);
+    expect(dragged).toEqual([drag]);
   });
 
   it('silences the space the scene leaves through the engine', () => {

@@ -5,8 +5,8 @@ import type { Listener } from '@/audio/hearing';
 import { SoundEngine } from '@/audio/soundEngine';
 import { DEFAULT_SOUND_SETTINGS, levelGain, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { SoundSettings } from '@/audio/soundSettings';
-import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
-import type { FakeBufferSource, FakeGainNode, FakeNode, FakeStereoPannerNode } from './helpers/fakeAudio';
+import { FakeAudioContext, serveAudioPack, only } from './helpers/fakeAudio';
+import type { FakeBufferSource, FakeGainNode, FakeStereoPannerNode } from './helpers/fakeAudio';
 
 function sfx(clipId: string, impact: number, gain = 0): unknown {
   return {
@@ -32,6 +32,7 @@ const MANIFEST = {
     'block-wood-1': sfx('block-wood-1', 9600, -1),
     'mend-tick-1': sfx('mend-tick-1', 0),
     'ui-open-2': sfx('ui-open-2', 16_322),
+    'drag-1': sfx('drag-1', 0),
     'fall-cut-1': { ...(sfx('fall-cut-1', 2400) as object), start: 2400 },
     'flight-bee': {
       kind: 'ambience',
@@ -54,6 +55,7 @@ const REGISTRY: SoundRegistry = {
     'ui-open': { clips: ['ui-open-2'], vary: 'none' },
   },
   equip: {},
+  blades: [],
   monsters: {},
   flights: { 'field-bee': { hover: 'flight-bee', travel: undefined, stop: 0.25 } },
   falls: {},
@@ -90,11 +92,6 @@ async function engineWith(
   if (options.running ?? true) context.setState('running');
   engine.setLive(true);
   return { engine, context, asked };
-}
-
-function only<Node extends FakeNode>(nodes: Set<FakeNode>): Node {
-  expect(nodes.size).toBe(1);
-  return [...nodes][0] as Node;
 }
 
 function faderOf(source: FakeBufferSource): FakeGainNode {
@@ -393,6 +390,40 @@ describe('SoundEngine gate', () => {
       end(engine);
       expect(wings.stopTime).toBeCloseTo(START + 0.2, 9);
       expect(engine.debugState().flights).toEqual([]);
+    }
+  });
+
+  it('drags the fallen only while an effect may start, and stops on a hide, as the session ends, and at a door', async () => {
+    const cues: SoundRegistry['cues'] = { 'action-drag-grass': { clips: ['drag-1'], vary: 'pitch' } };
+    const { engine, context } = await engineWith({ registry: { ...REGISTRY, cues } });
+    const files = (): string[] => context.sources.map((source) => source.buffer!.file);
+    const listener = { position: { x: 0, z: 0 }, right: { x: 1, z: 0 }, self: 'me' };
+    let x = 0;
+    /** Pulls the body for a tenth of a second at walking pace. */
+    const pull = (): void => {
+      for (let frame = 0; frame < 10; frame += 1) {
+        context.currentTime += 0.01;
+        x += 0.01;
+        engine.drags!.sight([{ heldId: 'fallen', surface: 'grass' }]);
+        engine.update(listener, () => ({ x, z: 0 }));
+      }
+    };
+    engine.setLive(false);
+    pull();
+    expect(files()).toEqual([]);
+
+    engine.setLive(true);
+    pull();
+    expect(files()).toEqual(['drag-1.mp3']);
+    expect(engine.debugState().scheduled.map(({ cueId }) => cueId)).toEqual(['action-drag-grass']);
+    for (const stop of [() => engine.silenceSpace(), () => engine.setVisible(false), () => engine.setLive(false)]) {
+      engine.setVisible(true);
+      engine.setLive(true);
+      pull();
+      const scrape = context.sources.findLast((source) => source.buffer!.file === 'drag-1.mp3')!;
+      expect(scrape.stopTime).toBeUndefined();
+      stop();
+      expect(scrape.stopTime).toBeCloseTo(context.currentTime + 0.01, 9);
     }
   });
 

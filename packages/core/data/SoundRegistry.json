@@ -124,6 +124,102 @@
       "clips": ["block-wood-1", "block-wood-2", "block-wood-3"],
       "vary": "pitch"
     },
+    "action-cheer-lumina": {
+      "clips": ["action-cheer-lumina"],
+      "vary": "level"
+    },
+    "action-cheer-sopors": {
+      "clips": ["action-cheer-sopors"],
+      "vary": "level"
+    },
+    "action-cheer-umbrae": {
+      "clips": ["action-cheer-umbrae"],
+      "vary": "level"
+    },
+    "action-cheer-vigils": {
+      "clips": ["action-cheer-vigils"],
+      "vary": "level"
+    },
+    "action-cry-lumina": {
+      "clips": ["action-cry-lumina"],
+      "vary": "level"
+    },
+    "action-cry-sopors": {
+      "clips": ["action-cry-sopors"],
+      "vary": "level"
+    },
+    "action-cry-umbrae": {
+      "clips": ["action-cry-umbrae"],
+      "vary": "level"
+    },
+    "action-cry-vigils": {
+      "clips": ["action-cry-vigils"],
+      "vary": "level"
+    },
+    "action-drag-grass": {
+      "clips": ["action-drag-grass-1", "action-drag-grass-2"],
+      "vary": "pitch"
+    },
+    "action-drag-stone": {
+      "clips": ["action-drag-stone-1", "action-drag-stone-2"],
+      "vary": "pitch"
+    },
+    "action-drag-wood": {
+      "clips": ["action-drag-wood-1", "action-drag-wood-2"],
+      "vary": "pitch"
+    },
+    "action-draw-blade": {
+      "clips": ["action-draw-blade"],
+      "vary": "level"
+    },
+    "action-draw-gear": {
+      "clips": ["action-draw-gear"],
+      "vary": "level"
+    },
+    "action-laugh-lumina": {
+      "clips": ["action-laugh-lumina"],
+      "vary": "level"
+    },
+    "action-laugh-sopors": {
+      "clips": ["action-laugh-sopors"],
+      "vary": "level"
+    },
+    "action-laugh-umbrae": {
+      "clips": ["action-laugh-umbrae"],
+      "vary": "level"
+    },
+    "action-laugh-vigils": {
+      "clips": ["action-laugh-vigils"],
+      "vary": "level"
+    },
+    "action-push-lumina": {
+      "clips": ["action-push-lumina"],
+      "vary": "level"
+    },
+    "action-push-sopors": {
+      "clips": ["action-push-sopors"],
+      "vary": "level"
+    },
+    "action-push-umbrae": {
+      "clips": ["action-push-umbrae"],
+      "vary": "level"
+    },
+    "action-push-vigils": {
+      "clips": ["action-push-vigils"],
+      "vary": "level"
+    },
+    "action-rope-taut": {
+      "clips": ["action-rope-taut"],
+      "vary": "level"
+    },
+    "action-sheathe-blade": {
+      "clips": ["action-sheathe-blade"],
+      "vary": "level"
+    },
+    "action-sheathe-gear": {
+      "clips": ["action-sheathe-gear"],
+      "vary": "level"
+    },
     "body-fall": {
       "clips": ["body-fall-1", "body-fall-2", "body-fall-3"],
       "vary": "pitch"
@@ -929,6 +1025,7 @@
     "amulet": "jewel",
     "bracelet": "jewel"
   },
+  "blades": ["dagger", "sword", "sabre"],
   "monsters": {
     "ghost": {
       "material": "ethereal",

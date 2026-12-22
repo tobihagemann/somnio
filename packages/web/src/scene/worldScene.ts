@@ -9,6 +9,7 @@ import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
 import type { AbilityShown, OwnLeap, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
 import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
 import { HEARING_SILENT_METERS } from '@/audio/hearing';
+import type { Drag } from '@/audio/dragVoices';
 import type { Sighting } from '@/audio/flightVoices';
 import type { VoiceHandle } from '@/audio/soundEngine';
 import {
@@ -68,6 +69,7 @@ import {
   worldToModel,
 } from '@somnio/core';
 import type {
+  ActionVoice,
   AbilityId,
   CompanionKind,
   EffectId,
@@ -156,6 +158,7 @@ import {
   loopShare,
 } from './animation';
 import type { AnimationPose, Gesture, OneShot } from './animation';
+import { ONE_SHOT_VOICES, POSE_VOICES, Utterance } from './actionSounds';
 import { ORTHO_RIG, applyFrustum, cameraPosition, clampedScale, frustumBounds, scaleForZoomFactor } from './cameraRig';
 import {
   CRUMBLE_SECONDS,
@@ -341,6 +344,10 @@ interface EntityRenderState {
   sheathing: THREE.AnimationAction | undefined;
   /** A gesture under way, with what the hands hold put away first where it was drawn, and drawn again after (`gesture`). */
   emoteSequence: EmoteSequence | undefined;
+  /** The voice of the action the body plays, until that action ends (`speak`). */
+  utterance: Utterance | undefined;
+  /** Whether the sheathe or the draw under way stays silent, since it began while no sound could start, or the tab hid or stalled during it. */
+  hushed: boolean;
   /** How a dreamer's body stands, as the last frame said; `undefined` standing with drawn hands. */
   posture: Posture | undefined;
   /** The pose the body is drawn in, and how far along it; `undefined` while it is drawn standing. */
@@ -445,6 +452,8 @@ type Posing = { pose: Pose; seat: PlacedSeat | undefined; way: Heading | undefin
 interface EmoteSequence {
   emote: Gesture;
   phase: 'sheathe' | 'gesture';
+  /** Whether its sounds are heard: not where it began while no sound could start, nor once the tab hid or stalled during it. */
+  audible: boolean;
 }
 
 /** A body waiting to be dressed in what it wore as it was queued (`WorldScene.dressBody`). */
@@ -821,13 +830,18 @@ function enableShadows(root: THREE.Object3D, layer: number): void {
   });
 }
 
-/** Where the scene's sounds go: each combat moment and footstep, the nightmares standing, whether one asked for now could start, and the space left behind. */
+/**
+ * Where the scene's sounds go: each combat moment, footstep, and dreamer's action, the nightmares
+ * standing, the fallen dragged, whether one asked for now could start, and the space left behind.
+ */
 export interface SceneSoundSink {
   /** The bodies that step audibly, and where in each gait clip their feet come down. */
   readonly footsteps: FootstepSounds;
   sound(event: CombatSound): VoiceHandle | undefined;
   /** The nightmares drawn standing this frame, which a flier's wings sound at. */
   standing(sightings: readonly Sighting[]): void;
+  /** The fallen dreamers held on a rope and drawn lying this frame, which a drag's scrape sounds at. */
+  dragged(drags: readonly Drag[]): void;
   audible(): boolean;
   /** Stops every sound at a body, scheduled or playing, as the player leaves the space. */
   silenceSpace(): void;
@@ -850,10 +864,12 @@ const companionKindOf = (modelId: string): CompanionKind | undefined => (isCompa
 /** The nightmare kind each character model is drawn for. */
 const MONSTER_KIND_BY_MODEL = new Map<string, MonsterKindId>(MONSTER_KIND_IDS.map((id) => [MONSTER_KINDS[id].characterModelId, id]));
 
-/** What a sound at a body goes by: what kind of body it is, a nightmare's or a companion's kind, and what its hands hold. */
+/** What a sound at a body goes by: what kind of body it is, a nightmare's or a companion's kind, a dreamer's people, and what its hands hold. */
 export interface SoundSubject {
   kind: ClientEntity['kind'];
   monsterKind: SoundBodyKind | undefined;
+  /** A dreamer's people, whose voice they speak in. */
+  people: People | undefined;
   mainHand: string | undefined;
   offHand: string | undefined;
 }
@@ -1100,7 +1116,7 @@ export class WorldScene implements WorldRenderSurface {
   private readonly fixtureBounds = new THREE.Box3();
   /** Where the screen shake puts the camera off where the rig placed it. */
   private readonly shake = new THREE.Vector3();
-  /** Where the combat moments and footsteps sound; none in the editor. */
+  /** Where the scene's sounds go; none in the editor. */
   private soundSink: SceneSoundSink | undefined;
 
   constructor(
@@ -1179,7 +1195,7 @@ export class WorldScene implements WorldRenderSurface {
         overlayScale: () => this.overlayScale,
         now: () => this.now(),
         sound: (event) => this.soundSink?.sound(event),
-        audible: () => this.soundSink?.audible() === true,
+        audible: () => this.audible(),
         groundHeight: (point) => this.groundHeight(point),
       },
       OVERLAY_ORIENTATION,
@@ -2051,6 +2067,8 @@ export class WorldScene implements WorldRenderSurface {
         heldProps: {},
         sheathing: undefined,
         emoteSequence: undefined,
+        utterance: undefined,
+        hushed: false,
         posture: entity.posture,
         posing: undefined,
         dance: phraseBag(hashString(entity.id)),
@@ -2272,7 +2290,7 @@ export class WorldScene implements WorldRenderSurface {
    * A hold just `taken` has its holder throw the rope, cut short as a drop's throw is so it leaves the
    * hand within `THROW_WINDUP_SECONDS`, and the rope flies out to the wrist from there. Under reduced
    * motion, in a stalled tab, for a hold told again, or for a holder with no throw to play, the rope
-   * hangs at once.
+   * hangs at once. A rope thrown sounds as it leaves the hand.
    */
   showHold(targetId: string, holderId: string | undefined, taken = false): void {
     const holder = holderId === undefined ? undefined : this.entityStates.get(holderId);
@@ -2280,7 +2298,10 @@ export class WorldScene implements WorldRenderSurface {
       taken && holder !== undefined && !this.reducedMotion && !this.effects.stalled(this.now())
         ? this.playOneShot(holder, 'throw', THROW_WINDUP_SECONDS)
         : undefined;
-    this.ropes.show(targetId, holderId, clip === undefined ? undefined : this.sceneClock + Math.min(strikeDelay(clip), THROW_WINDUP_SECONDS));
+    const releaseIn = clip === undefined ? undefined : Math.min(strikeDelay(clip), THROW_WINDUP_SECONDS);
+    if (holderId !== undefined && releaseIn !== undefined)
+      this.soundSink?.sound({ kind: 'ropeThrow', entityId: holderId, landsIn: releaseIn, fromStart: true });
+    this.ropes.show(targetId, holderId, releaseIn === undefined ? undefined : this.sceneClock + releaseIn);
   }
 
   /** Eases the body over `REMOTE_INTERPOLATION_SECONDS` from where it is drawn to its next position, as a remote body's moves are eased, unless a move's draw holds it. */
@@ -2879,9 +2900,10 @@ export class WorldScene implements WorldRenderSurface {
     this.soundSink = sink;
   }
 
-  /** Marks the combat work queued or under way silent, as the tab hides, so none of it sounds on the return. */
+  /** Marks the combat work and the dreamers' actions queued or under way silent, as the tab hides, so none of it sounds on the return. */
   silenceSoundInFlight(): void {
     this.effects.silenceInFlight();
+    for (const state of this.entityStates.values()) this.hushActions(state);
   }
 
   /** What a sound at the entity's body goes by, while it is drawn. */
@@ -2894,6 +2916,7 @@ export class WorldScene implements WorldRenderSurface {
       kind,
       monsterKind:
         state.kind === 'summon' ? companionKindOf(state.characterModelId) : kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(state.characterModelId) : undefined,
+      people: state.people,
       mainHand: heldBase(state.outfit, 'mainHand'),
       offHand: heldBase(state.outfit, 'offHand'),
     };
@@ -3231,6 +3254,7 @@ export class WorldScene implements WorldRenderSurface {
     this.effects.forget(entityId);
     if (this.selection?.id === entityId) this.selection = undefined;
     this.queueRings.delete(entityId);
+    state?.utterance?.cut();
     if (state !== undefined) for (const slot of PORTRAIT_SLOTS) setPortraitLayer(state.modelHolder, PORTRAIT_LAYERS[slot], false);
     return state;
   }
@@ -3282,7 +3306,7 @@ export class WorldScene implements WorldRenderSurface {
     this.relight();
     this.updatePropLights();
     const stalled = this.effects.stalled(this.now());
-    const footstepEar = stalled ? undefined : this.footstepEar();
+    const ear = stalled ? undefined : this.bodyEar();
     const sightings: Sighting[] = [];
 
     for (const [id, state] of this.entityStates) {
@@ -3325,14 +3349,22 @@ export class WorldScene implements WorldRenderSurface {
       if (!this.effects.frozen(id)) {
         const action = state.action;
         const from = action?.time ?? 0;
+        const sheathing = state.sheathing;
+        const handsWereAway = sheathing !== undefined && layerHidesHands(sheathing);
         this.unturnHead(state);
         this.holdLungeStrike(state, dt);
         this.stepDance(state, dt);
         if (state.mixer !== undefined) stepClips(state.mixer, state.clips, dt, this.posesThisFrame(id, state));
         this.passIdleGesture(state, action, from);
         this.turnHead(state, dt);
-        if (footstepEar !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, footstepEar);
+        if (ear !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, ear);
+        if (ear !== undefined && sheathing !== undefined) {
+          const handsAway = layerHidesHands(sheathing);
+          if (handsAway !== handsWereAway) this.soundHands(id, state, handsAway, ear);
+        }
       }
+      if (stalled) this.hushActions(state);
+      this.followUtterance(id, state, ear);
       // After the clips move on, since a shift that rides a clip follows the time they move it to.
       if (this.placeNode(state) && id === this.cameraFollowId) this.focusCamera(state.node.position);
       if (state.sheathing !== undefined) this.stepSheathing(state, state.sheathing);
@@ -3347,6 +3379,7 @@ export class WorldScene implements WorldRenderSurface {
       this.unposed.delete(id);
     }
     this.soundSink?.standing(sightings);
+    this.soundSink?.dragged(this.drags(ear));
     // After the bodies and the focus have moved, so what the view could show is built as it will render.
     const started = this.now();
     const builtInReach = this.buildInReach();
@@ -3423,8 +3456,8 @@ export class WorldScene implements WorldRenderSurface {
     return distance(state.node.position, this.focus) > viewReach(this.camera.right, this.camera.top, this.focus.y) + margin;
   }
 
-  /** Where the player hears footsteps from this frame, their own body, and the sink they go to; `undefined` unless a sound asked for now could start. */
-  private footstepEar(): { at: Point; sink: SceneSoundSink } | undefined {
+  /** Where the player's own body stands, which the bodies' steps and actions are heard from this frame, and the sink they go to; `undefined` unless a sound asked for now could start. */
+  private bodyEar(): { at: Point; sink: SceneSoundSink } | undefined {
     const sink = this.soundSink;
     const at = this.cameraFollowId === undefined ? undefined : this.groundPositionOf(this.cameraFollowId);
     return sink?.audible() === true && at !== undefined ? { at, sink } : undefined;
@@ -3445,6 +3478,58 @@ export class WorldScene implements WorldRenderSurface {
     const surface = this.footstepSurfaceAt(state.position);
     if (surface === undefined) return;
     for (let step = 0; step < steps; step += 1) ear.sink.sound({ kind: 'footstep', entityId: id, surface, landsIn: 0, fromStart: true });
+  }
+
+  /** Sounds what the hands hold, once for both, as a sheathe or a draw changes them at its contact. */
+  private soundHands(id: string, state: EntityRenderState, away: boolean, ear: { at: Point; sink: SceneSoundSink }): void {
+    if (state.hushed || distance(state.node.position, ear.at) > HEARING_SILENT_METERS) return;
+    ear.sink.sound({ kind: 'hands', entityId: id, turn: away ? 'sheathe' : 'draw', landsIn: 0, fromStart: true });
+  }
+
+  /** Cuts the last action's voice, and readies the voice of the one just taken, where it has one and a sound may start now. */
+  private speak(state: EntityRenderState, voice: ActionVoice | undefined, action: THREE.AnimationAction): void {
+    state.utterance?.cut();
+    state.utterance = voice !== undefined && this.audible() ? new Utterance(voice, action) : undefined;
+  }
+
+  /** Whether a sound asked for now could start; never in the editor, which has no sink. */
+  private audible(): boolean {
+    return this.soundSink?.audible() === true;
+  }
+
+  /** Moves the body's voice on with its action's clip, and cuts it once the body plays that action no more. */
+  private followUtterance(id: string, state: EntityRenderState, ear: { sink: SceneSoundSink } | undefined): void {
+    const utterance = state.utterance;
+    if (utterance === undefined) return;
+    const action = voicedAction(state, utterance.voice);
+    if (action === undefined) {
+      utterance.cut();
+      state.utterance = undefined;
+      return;
+    }
+    const speak = ear === undefined ? undefined : () => ear.sink.sound({ kind: 'voice', entityId: id, voice: utterance.voice, landsIn: 0, fromStart: true });
+    utterance.follow(action, speak);
+  }
+
+  /** Keeps the actions under way silent from here on. It does not stop a voice already sounding. */
+  private hushActions(state: EntityRenderState): void {
+    state.utterance?.hush();
+    state.hushed = true;
+    if (state.emoteSequence !== undefined) state.emoteSequence.audible = false;
+  }
+
+  /** The holds within hearing whose body lies as its fall leaves it, so that a fall's own travel is no drag. */
+  private drags(ear: { at: Point } | undefined): Drag[] {
+    if (ear === undefined) return [];
+    const drags: Drag[] = [];
+    for (const heldId of this.ropes.held()) {
+      const state = this.entityStates.get(heldId);
+      if (state?.condition !== 'fallen') continue;
+      const falling = state.fallsAt !== undefined || state.oneShot?.action.isRunning() === true;
+      if (falling || distance(state.node.position, ear.at) > HEARING_SILENT_METERS) continue;
+      drags.push({ heldId, surface: this.footstepSurfaceAt(state.position) });
+    }
+    return drags;
   }
 
   /** What a foot at `at` comes down on, or `undefined` off every sector drawn. */
@@ -3485,6 +3570,7 @@ export class WorldScene implements WorldRenderSurface {
       this.setPosing(state, undefined, fall ? clip.duration : POSE_CUT_SECONDS, fall ? FALL_TRAVEL : WHOLE_CLIP, fall ? playing : undefined);
     else if (fall) this.easeShift(state, this.postureShiftNow(state), clip.duration, FALL_TRAVEL, playing);
     state.oneShot = { action: playing, held: fall, kind: oneShot, torso: false };
+    this.speak(state, ONE_SHOT_VOICES[oneShot], playing);
     return clip;
   }
 
@@ -3893,6 +3979,7 @@ export class WorldScene implements WorldRenderSurface {
     const sitting = this.sittingOf(pose, posture);
     if (down === undefined) this.setPosing(state, { ...sitting, phase: 'idle', action: rising }, fade, WHOLE_CLIP);
     else this.setPosing(state, { ...sitting, phase: 'down', action: rising }, fade, travelOf(pose).down, rising);
+    this.speak(state, POSE_VOICES[pose], rising);
   }
 
   /**
@@ -4420,7 +4507,13 @@ export class WorldScene implements WorldRenderSurface {
       return;
     }
     const past = (layer.time - contact) / (layer.getClip().duration - contact);
-    state.sheathing = blendTo(state.clips, 'hands', next, CLIP_TRANSITION_DURATION, (sheathes ? DRAW_CONTACT_SECONDS : SHEATHE_CONTACT_SECONDS) * (1 - past));
+    this.startHandsLayer(state, next, (sheathes ? DRAW_CONTACT_SECONDS : SHEATHE_CONTACT_SECONDS) * (1 - past));
+  }
+
+  /** Raises a hands clip from `time` seconds into it, silent where no sound could start now. */
+  private startHandsLayer(state: EntityRenderState, action: THREE.AnimationAction, time: number): void {
+    state.hushed = !this.audible();
+    state.sheathing = blendTo(state.clips, 'hands', action, CLIP_TRANSITION_DURATION, time);
   }
 
   /**
@@ -4430,7 +4523,7 @@ export class WorldScene implements WorldRenderSurface {
   private playHandsLayer(state: EntityRenderState, clipName: string): void {
     const action = this.handsLayerAction(state, clipName);
     if (action === undefined) return;
-    state.sheathing = blendTo(state.clips, 'hands', action, CLIP_TRANSITION_DURATION, 0);
+    this.startHandsLayer(state, action, 0);
   }
 
   /**
@@ -4479,27 +4572,29 @@ export class WorldScene implements WorldRenderSurface {
    */
   private gesture(state: EntityRenderState, emote: Gesture): void {
     if (this.oneShotAction(state, emote) === undefined) return;
+    const audible = this.audible();
     if (handPieces(state.outfit).length === 0 || state.posture?.sheathed === true) {
-      this.startGesture(state, emote);
+      this.startGesture(state, emote, audible);
       return;
     }
     if (state.emoteSequence?.phase === 'sheathe') {
-      state.emoteSequence = { emote, phase: 'sheathe' };
+      state.emoteSequence = { emote, phase: 'sheathe', audible };
       return;
     }
     if (this.reducedMotion || this.oneShotIsPlaying(state) || this.handsHidden(state)) {
-      this.startGesture(state, emote);
+      this.startGesture(state, emote, audible);
       return;
     }
-    state.emoteSequence = { emote, phase: 'sheathe' };
+    state.emoteSequence = { emote, phase: 'sheathe', audible };
     if (state.sheathing === undefined) this.playHandsLayer(state, SHEATHE_CLIP);
     else this.turnHands(state, state.sheathing, true);
-    if (state.sheathing === undefined) this.startGesture(state, emote);
+    if (state.sheathing === undefined) this.startGesture(state, emote, audible);
   }
 
-  /** Plays a gesture's clip with the hands drawn empty, until the sequence draws them again. */
-  private startGesture(state: EntityRenderState, emote: Gesture): void {
-    state.emoteSequence = this.playOneShot(state, emote) === undefined ? undefined : { emote, phase: 'gesture' };
+  /** Plays a gesture's clip with the hands drawn empty, until the sequence draws them again. Unless `audible`, it has no voice. */
+  private startGesture(state: EntityRenderState, emote: Gesture, audible: boolean): void {
+    state.emoteSequence = this.playOneShot(state, emote) === undefined ? undefined : { emote, phase: 'gesture', audible };
+    if (!audible) state.utterance?.hush();
     this.showHands(state);
   }
 
@@ -4511,12 +4606,13 @@ export class WorldScene implements WorldRenderSurface {
    */
   private stepEmoteSequence(state: EntityRenderState, sequence: EmoteSequence): void {
     if (sequence.phase === 'sheathe') {
-      if (state.sheathing === undefined) this.startGesture(state, sequence.emote);
+      if (state.sheathing === undefined) this.startGesture(state, sequence.emote, sequence.audible);
       return;
     }
     if (this.oneShotIsPlaying(state)) return;
     state.emoteSequence = undefined;
     if (state.posture?.sheathed !== true && handPieces(state.outfit).length > 0) this.sheatheHands(state, false);
+    if (!sequence.audible) state.hushed = true;
     this.showHands(state);
   }
 
@@ -6642,6 +6738,13 @@ function easeInOutQuad(k: number): number {
 /** How far through its clip an action is, from 0 at its start to 1 at its end. */
 function clipShare(action: THREE.AnimationAction): number {
   return clamp(action.time / action.getClip().duration, 0, 1);
+}
+
+/** The action that carries `voice` while the body still plays it: its one-shot's on whichever layer plays it, or its pose's loop. */
+function voicedAction({ oneShot, posing }: EntityRenderState, voice: ActionVoice): THREE.AnimationAction | undefined {
+  if (oneShot !== undefined && ONE_SHOT_VOICES[oneShot.kind] === voice) return oneShot.action;
+  if (posing?.phase === 'idle' && POSE_VOICES[posing.pose] === voice) return posing.action;
+  return undefined;
 }
 
 /** Whether a sheathe or a draw under way has the hands drawn empty: a sheathe from its contact on, and a draw until its contact. */

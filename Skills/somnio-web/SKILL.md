@@ -198,6 +198,7 @@ Each recipe is a file under `references/`. Read a recipe's file before running i
 - [Relocate the character](references/relocate-the-character.md) (the relocation recipe)
 - [Give a character a role, a level, talents, or pools](references/give-a-character-a-role-a-level-talents-or-pools.md) (the role recipe)
 - [Mend and raise](references/mend-and-raise.md)
+- [Drag a fallen dreamer](references/drag-a-fallen-dreamer.md), and record which sounds play
 - [Set the time of day](references/set-the-time-of-day.md) (the time recipe)
 - [Judge a change to the sun](references/judge-a-change-to-the-sun.md)
 - [A night-only door](references/a-night-only-door.md)

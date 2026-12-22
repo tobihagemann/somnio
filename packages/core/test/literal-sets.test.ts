@@ -38,10 +38,13 @@ import {
   COMPANION_CRIES,
   COMPANION_KINDS,
   CREATURE_CRIES,
+  ACTION_VOICES,
   EQUIP_KINDS,
   FALL_CUES,
   FIXED_CUES,
   FOOTSTEP_SURFACES,
+  HANDLED_KINDS,
+  HAND_TURNS,
   HIT_CLASSES,
   MONSTER_BLOWS,
   MONSTER_MATERIALS,
@@ -1401,6 +1404,7 @@ describe('literal sets', () => {
       'ability-dream-bolt-impact',
       'ability-mend-tick',
       'ability-renewal-tick',
+      'action-rope-taut',
       'ui-open',
       'ui-close',
       'ui-error',
@@ -1427,6 +1431,9 @@ describe('literal sets', () => {
     expect(COMPANION_CRIES).toEqual(['attack', 'hurt', 'death']);
     expect(BOSS_SOUND_MOMENTS).toEqual(['spent', 'feed', 'jelly', 'full-bloom', 'bud-swell', 'bud-opened', 'bud-burst']);
     expect(FOOTSTEP_SURFACES).toEqual(['grass', 'stone', 'wood']);
+    expect(ACTION_VOICES).toEqual(['cheer', 'laugh', 'cry', 'push']);
+    expect(HAND_TURNS).toEqual(['draw', 'sheathe']);
+    expect(HANDLED_KINDS).toEqual(['blade', 'gear']);
   });
 
   it('gives every gait a speed', () => {

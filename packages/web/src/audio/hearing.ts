@@ -31,3 +31,11 @@ export function hearing(listener: Listener, at: Point): { gain: number; pan: num
   const side = (dx * listener.right.x + dz * listener.right.z) / PAN_SPAN_METERS;
   return { gain: falloff(Math.hypot(dx, dz)), pan: clamp(side, -PAN_LIMIT, PAN_LIMIT) };
 }
+
+/** How a sound at a body, or at none, is heard at full level from straight ahead. */
+export const CENTERED = { gain: 1, pan: 0 };
+
+/** The level and the stereo pan of a sound at the entity's body, which stands at `at`: the player's own is heard centered at full level. */
+export function hearingOf(listener: Listener, entityId: string, at: Point): { gain: number; pan: number } {
+  return entityId === listener.self ? CENTERED : hearing(listener, at);
+}

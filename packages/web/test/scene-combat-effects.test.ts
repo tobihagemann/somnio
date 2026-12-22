@@ -5533,7 +5533,12 @@ function fakeVoice(status: VoiceHandle['status']): FakeVoice {
  * spaces the scene left, and `standing` holds the nightmares the last tick drew standing.
  */
 function listening(scene: WorldScene) {
-  const ear = { audible: true, spacesLeft: 0, heard: [] as { event: CombatSound; voice: FakeVoice }[], standing: [] as readonly Sighting[] };
+  const ear = {
+    audible: true,
+    spacesLeft: 0,
+    heard: [] as { event: CombatSound; voice: FakeVoice }[],
+    standing: [] as readonly Sighting[],
+  };
   scene.setSoundSink({
     footsteps: bundledSoundRegistry().footsteps,
     sound: (event) => {
@@ -5542,6 +5547,7 @@ function listening(scene: WorldScene) {
       return voice;
     },
     standing: (sightings) => (ear.standing = sightings),
+    dragged: () => {},
     audible: () => ear.audible,
     silenceSpace: () => (ear.spacesLeft += 1),
   });
@@ -5565,6 +5571,7 @@ function boundSounds(scene: WorldScene): [CueId, SoundRequest][] {
     audible: () => true,
     silenceSpace: () => {},
     flights: undefined,
+    drags: undefined,
   };
   scene.setSoundSink(new GameSounds(engine, bundledSoundRegistry(), (entityId) => scene.soundSubject(entityId)));
   return played;

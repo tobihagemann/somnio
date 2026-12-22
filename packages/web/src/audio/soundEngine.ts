@@ -8,14 +8,16 @@
  * call. A sound asked for otherwise is dropped, never queued, and nothing that completes later (a
  * decode, a resume) starts one.
  */
-import type { CueId, Point, SoundRegistry, SoundVariation } from '@somnio/core';
+import type { CueId, Point, SoundRegistry } from '@somnio/core';
+import { DragVoices } from './dragVoices';
 import { Fader } from './fader';
 import { FlightVoices } from './flightVoices';
-import { hearing } from './hearing';
+import { CENTERED, hearing } from './hearing';
 import type { Listener } from './hearing';
 import { HttpSoundClips, MANIFEST_FRAME_RATE } from './soundClips';
 import { dbGain, levelGain } from './soundSettings';
 import type { SoundSettings } from './soundSettings';
+import { pickTake, variation } from './variation';
 
 const AMBIENCE_BUS_DB = -6;
 const MUSIC_BUS_DB = -12;
@@ -29,8 +31,6 @@ export const VISIBILITY_FADE_SECONDS = 0.3;
 const SETTINGS_RAMP_SECONDS = 0.05;
 /** How many scheduled cues the debug read keeps. */
 const SCHEDULED_KEPT = 32;
-const PITCH_SEMITONES = 1;
-const LEVEL_DB = 1.5;
 
 type VoiceStatus = 'skipped' | 'scheduled' | 'playing' | 'ended' | 'stopped';
 const MIX_BUSES = ['master', 'effects', 'ambience', 'music'] as const;
@@ -103,7 +103,6 @@ const SKIPPED: VoiceHandle = {
   cutIn: () => undefined,
 };
 
-const CENTERED = { gain: 1, pan: 0 };
 const UNHEARD = { gain: 0, pan: 0 };
 
 export class SoundEngine {
@@ -111,6 +110,8 @@ export class SoundEngine {
   readonly clips: HttpSoundClips | undefined;
   /** The fliers' wings, which play through the effects bus under the effects' gates. */
   readonly flights: FlightVoices | undefined;
+  /** The scrapes of the fallen dragged, which play through the effects bus under the effects' gates. */
+  readonly drags: DragVoices | undefined;
   private readonly buses: Record<Bus, Fader> | undefined;
   private readonly registry: SoundRegistry;
   private readonly random: () => number;
@@ -135,6 +136,7 @@ export class SoundEngine {
     this.graph = graph;
     this.clips = new HttpSoundClips(options.registry, context, options.now ?? (() => performance.now()));
     this.flights = new FlightVoices(context, graph.effects, this.clips, options.registry.flights, this.random);
+    this.drags = new DragVoices(context, graph.effects, this.clips, options.registry.cues, this.random, (cue) => this.keepScheduled(cue));
     const levels = busLevels(options.settings);
     const now = context.currentTime;
     this.buses = {
@@ -203,7 +205,7 @@ export class SoundEngine {
   play(cueId: CueId, request: SoundRequest = {}): VoiceHandle {
     const cue = this.registry.cues[cueId];
     if (this.graph === undefined || this.clips === undefined || cue === undefined || !this.audible()) return SKIPPED;
-    const clipId = this.pick(cueId, cue.clips);
+    const clipId = pickTake(cue.clips, this.lastClips.get(cueId), this.random);
     const buffer = this.clips.buffer(clipId);
     const clip = this.clips.clip(clipId);
     if (buffer === undefined || clip === undefined) return SKIPPED;
@@ -220,12 +222,15 @@ export class SoundEngine {
     voice.hear(heard);
     voice.start(startAt, clip.start / MANIFEST_FRAME_RATE + (startAt - due) * rate, clip.start > 0);
     this.voices.add(voice);
-    this.scheduled.push({ cueId, clipId, startAt, landsAt, rate, gainDb, pan: heard.pan });
-    if (this.scheduled.length > SCHEDULED_KEPT) this.scheduled.shift();
+    this.keepScheduled({ cueId, clipId, startAt, landsAt, rate, gainDb, pan: heard.pan });
     return voice;
   }
 
-  /** Each frame: where the player hears from and where each subject stands, so every positional voice follows its subject, and the fliers' wings follow theirs. It also tries the pack's failed reads again once they may be. */
+  /**
+   * Each frame: where the player hears from and where each subject stands. Every voice at a body, the
+   * fliers' wings, and the scrapes of the dragged follow their bodies by it. It also tries the pack's
+   * failed reads again once they may be.
+   */
   update(listener: Listener, locate: (subject: string) => Point | undefined): void {
     this.listener = listener;
     this.locate = locate;
@@ -235,13 +240,15 @@ export class SoundEngine {
       else voice.hear(this.heard(voice));
     }
     this.flights?.update(listener, locate, this.audible());
+    this.drags?.update(listener, locate, this.audible());
   }
 
-  /** Stops every effect voice, scheduled or playing, the fliers' wings included. */
+  /** Stops every effect voice, scheduled or playing, the fliers' wings and the scrapes of the dragged included. */
   silenceEffects(fadeSeconds = CAST_FADE): void {
     for (const voice of this.voices) voice.stop(fadeSeconds);
     this.voices.clear();
     this.flights?.silence();
+    this.drags?.silence();
   }
 
   /** Stops every voice that sounds at a body, scheduled or playing, as the player leaves the space they were asked for in. */
@@ -252,6 +259,7 @@ export class SoundEngine {
       this.voices.delete(voice);
     }
     this.flights?.silence();
+    this.drags?.silence();
   }
 
   /** The debug read: whether the engine can play, the bus levels, the last cues it scheduled, and the fliers a wing loop sounds for. */
@@ -278,10 +286,9 @@ export class SoundEngine {
     };
   }
 
-  private pick(cueId: CueId, clips: readonly string[]): string {
-    const last = this.lastClips.get(cueId);
-    const takes = clips.length > 1 ? clips.filter((clipId) => clipId !== last) : clips;
-    return takes[Math.min(Math.floor(this.random() * takes.length), takes.length - 1)]!;
+  private keepScheduled(cue: ScheduledCue): void {
+    this.scheduled.push(cue);
+    if (this.scheduled.length > SCHEDULED_KEPT) this.scheduled.shift();
   }
 
   /**
@@ -409,16 +416,4 @@ function busLevels(settings: SoundSettings): Record<(typeof MIX_BUSES)[number], 
     ambience: levelGain(settings.ambience) * dbGain(AMBIENCE_BUS_DB),
     music: levelGain(settings.music) * dbGain(MUSIC_BUS_DB),
   };
-}
-
-function variation(vary: SoundVariation, random: () => number): { rate: number; db: number } {
-  const spread = (): number => random() * 2 - 1;
-  switch (vary) {
-    case 'pitch':
-      return { rate: 2 ** ((spread() * PITCH_SEMITONES) / 12), db: spread() * LEVEL_DB };
-    case 'level':
-      return { rate: 1, db: spread() * LEVEL_DB };
-    case 'none':
-      return { rate: 1, db: 0 };
-  }
 }

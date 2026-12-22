@@ -4,8 +4,8 @@ import { FlightVoices } from '@/audio/flightVoices';
 import type { Sighting } from '@/audio/flightVoices';
 import type { Listener } from '@/audio/hearing';
 import type { SoundClip } from '@/audio/soundClips';
-import { FakeAudioContext } from './helpers/fakeAudio';
-import type { FakeAudioParam, FakeBufferSource, FakeGainNode, FakeNode, FakeStereoPannerNode } from './helpers/fakeAudio';
+import { FakeAudioContext, only } from './helpers/fakeAudio';
+import type { FakeAudioParam, FakeBufferSource, FakeGainNode, FakeStereoPannerNode } from './helpers/fakeAudio';
 
 const LOOP_FRAMES = 480_000;
 const START = 10;
@@ -39,11 +39,6 @@ function flying(options: { undecoded?: string[]; rolls?: number[] } = {}) {
     flights.update(LISTENER, (entityId) => places.get(entityId), audible);
   };
   return { context, bus, flights, fly, asked };
-}
-
-function only<Node extends FakeNode>(nodes: Set<FakeNode>): Node {
-  expect(nodes.size).toBe(1);
-  return [...nodes][0] as Node;
 }
 
 /** A voice's nodes from its first source: its mix, its fade, its level by distance, and its pan. */

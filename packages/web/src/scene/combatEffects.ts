@@ -44,7 +44,7 @@ import {
   leapEnd,
   pointAhead,
 } from '@somnio/core';
-import type { AbilityBody, AbilityId, EffectId, FootstepSurface, Heading, Point, TelegraphArea } from '@somnio/core';
+import type { AbilityBody, AbilityId, ActionVoice, EffectId, FootstepSurface, HandTurn, Heading, Point, TelegraphArea } from '@somnio/core';
 import { HANDS, TELEGRAPH_KINDS } from '@somnio/protocol';
 import type { BudOutcome, Condition, LandedMessage, Outfit, PoolOfLightMessage, Posture, TelegraphKind, TelegraphMessage } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
@@ -154,8 +154,9 @@ export interface EffectBody {
 type LandingAnswer = 'miss' | 'absorb' | 'brace' | 'hit';
 
 /**
- * A moment that sounds at the body `entityId`, a combat moment or a foot coming down: its impact
- * lands `landsIn` seconds from now, or, `fromStart`, it starts then.
+ * A moment that sounds at the body `entityId`: a combat moment, a foot coming down, a dreamer's
+ * voice, their hands drawing or sheathing, or a rope they throw. Its impact lands `landsIn` seconds
+ * from now, or, with `fromStart`, it starts then.
  */
 export type CombatSound = { entityId: string; landsIn: number; fromStart?: true } & (
   | { kind: 'swing' }
@@ -185,6 +186,10 @@ export type CombatSound = { entityId: string; landsIn: number; fromStart?: true 
   /** `fallSeconds` long, the fall clip's length, 0 for a body without one. */
   | { kind: 'fall'; fallSeconds: number }
   | { kind: 'footstep'; surface: FootstepSurface }
+  | { kind: 'voice'; voice: ActionVoice }
+  | { kind: 'hands'; turn: HandTurn }
+  /** A rope leaving the hand of the dreamer taking hold of a fallen one. */
+  | { kind: 'ropeThrow' }
 );
 
 /** What sounds of a bud: its swell toward its fill, and how it ended. */

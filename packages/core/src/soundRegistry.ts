@@ -8,15 +8,19 @@ import { bundledModelRegistry } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
 import { BOSS_KIND_IDS, BOSS_MOVES, MONSTER_KIND_IDS, bossCalls, bossTelegraphs, isMonsterKindId } from './monsterKinds.ts';
 import type { BossKindId, BossMoves, MonsterKindId } from './monsterKinds.ts';
+import { PEOPLES } from './people.ts';
+import type { People } from './people.ts';
 import { registryReaders } from './registryReaders.ts';
 
 /**
- * The sound registry: the game's moments to the effect cues they play, each cue to the clips of the
- * published audio pack it picks from, what each item sounds like taken up and what each nightmare's
- * body and blow sound like, the fliers' wings in flight and what each nightmare's fall plays when, the
- * bodies that step audibly and where in each gait clip their feet come down, the title theme over the pre-login screens, and each place's ambience and music by day and
- * night, with the place each sector lies in. It names clip ids, which the pack's manifest describes, so
- * one file binds the browser's sound and the pack's check.
+ * The sound registry: the game's moments to the effect cues they play, and each cue to the clips of
+ * the published audio pack it picks from. It says what each item sounds like taken up, which items
+ * sound as blades drawn or sheathed, and what each nightmare's body and blow sound like. It holds the
+ * fliers' wings in flight, what each nightmare's fall plays when, and the bodies that step audibly
+ * and where in each gait clip their feet come down. It holds the title theme over the pre-login
+ * screens, and each place's ambience and music by day and night, with the place each sector lies in.
+ * It names clip ids, which the pack's manifest describes, so one file binds the browser's sound and
+ * the pack's check.
  */
 
 /** How a cue's takes vary: by pitch and level, by level alone, or not at all. */
@@ -37,6 +41,7 @@ export const FIXED_CUES = [
   'ability-dream-bolt-impact',
   'ability-mend-tick',
   'ability-renewal-tick',
+  'action-rope-taut',
   'ui-open',
   'ui-close',
   'ui-error',
@@ -102,6 +107,17 @@ type CreatureCry = (typeof CREATURE_CRIES)[number];
 export const FOOTSTEP_SURFACES = ['grass', 'stone', 'wood'] as const;
 export type FootstepSurface = (typeof FOOTSTEP_SURFACES)[number];
 
+/** What a dreamer does in the voice of their people. */
+export const ACTION_VOICES = ['cheer', 'laugh', 'cry', 'push'] as const;
+export type ActionVoice = (typeof ACTION_VOICES)[number];
+
+export const HAND_TURNS = ['draw', 'sheathe'] as const;
+export type HandTurn = (typeof HAND_TURNS)[number];
+
+/** What an item sounds like drawn and sheathed: one of the registry's `blades`, or anything else. */
+export const HANDLED_KINDS = ['blade', 'gear'] as const;
+type HandledKind = (typeof HANDLED_KINDS)[number];
+
 export type CueId =
   | FixedCueId
   | FallCueId
@@ -116,7 +132,10 @@ export type CueId =
   | `boss-${BossKindId}-${BossSoundMoment}`
   | `ability-${AbilityId}`
   | `ui-equip-${EquipKind}`
-  | `footstep-${FootstepSurface}`;
+  | `footstep-${FootstepSurface}`
+  | `action-${ActionVoice}-${People}`
+  | `action-${HandTurn}-${HandledKind}`
+  | `action-drag-${FootstepSurface}`;
 
 /** A cue's takes, each equally likely, and how each play of one varies. */
 export interface SoundCue {
@@ -166,6 +185,8 @@ export interface SoundRegistry {
   cues: Partial<Record<CueId, SoundCue>>;
   /** What taking up an item of each base sounds like. */
   equip: Partial<Record<BaseItemId, EquipKind>>;
+  /** The items drawn and sheathed as blades. Every other sounds as gear, whatever it sounds like taken up. */
+  blades: BaseItemId[];
   /** What each nightmare's and each companion's body is made of, and what its blow is. */
   monsters: Partial<Record<SoundBodyKind, MonsterSound>>;
   /** The wings of each nightmare kind heard in flight; a kind without an entry flies silently. */
@@ -184,6 +205,7 @@ export interface SoundRegistry {
 const SILENT_REGISTRY: SoundRegistry = {
   cues: {},
   equip: {},
+  blades: [],
   monsters: {},
   flights: {},
   falls: {},
@@ -228,13 +250,16 @@ export function requiredCueIds(): CueId[] {
     ...(Object.keys(ABILITIES) as AbilityId[]).map((id) => `ability-${id}` as const),
     ...EQUIP_KINDS.map((kind) => `ui-equip-${kind}` as const),
     ...FOOTSTEP_SURFACES.map((surface) => `footstep-${surface}` as const),
+    ...ACTION_VOICES.flatMap((voice) => PEOPLES.map((people) => `action-${voice}-${people}` as const)),
+    ...HAND_TURNS.flatMap((turn) => HANDLED_KINDS.map((kind) => `action-${turn}-${kind}` as const)),
+    ...FOOTSTEP_SURFACES.map((surface) => `action-drag-${surface}` as const),
   ];
 }
 
 /**
  * Validates what the JSON shape cannot express. Every cue a binding plays has an entry, each with at
  * least one clip, and no other cue does. Every item has a kind and every nightmare and companion kind
- * a sound, and nothing else does. A flight or a fall is only a known nightmare kind's. A fall names bound cues at
+ * a sound, and nothing else does. The blades are known items, none twice. A flight or a fall is only a known nightmare kind's. A fall names bound cues at
  * fractions of its clip, its kind's death cry among them, a cut only after the cue lands, and every
  * fall cue is named by a fall. Footsteps name only known character models, with contacts only for the
  * clips those models play, ascending fractions from 0 up to 1. Each sector listed names a known place.
@@ -248,6 +273,7 @@ export function parseSoundRegistry(raw: unknown, models: ModelRegistry): SoundRe
   return {
     cues: parseCues(root['cues']),
     equip: parseTable(root['equip'], 'registry.equip', Object.keys(BASE_ITEMS), isBaseItemId, 'item', (value, path) => requireOneOf(value, EQUIP_KINDS, path)),
+    blades: parseKnownIds(root['blades'], 'registry.blades', isBaseItemId, 'item'),
     monsters: parseTable(
       root['monsters'],
       'registry.monsters',
@@ -316,6 +342,17 @@ function parseTable<Id extends string, Value>(
   return table;
 }
 
+/** A list of ids `isKnown` knows, none twice. */
+function parseKnownIds<Id extends string>(raw: unknown, path: string, isKnown: (id: string) => id is Id, noun: string): Id[] {
+  const ids = requireArray(raw, path).map((value, index) => {
+    const id = requireNonEmptyString(value, `${path}[${index}]`);
+    if (!isKnown(id)) throw new SoundRegistryError(`${path}[${index}]: no ${noun} "${id}"`);
+    return id;
+  });
+  requireUniqueIds(ids, path);
+  return ids;
+}
+
 function parseFall(raw: unknown, path: string, kind: MonsterKindId): FallSound[] {
   const required: readonly string[] = requiredCueIds();
   const sounds = requireArray(raw, path).map((value, index) => {
@@ -336,13 +373,8 @@ function parseFall(raw: unknown, path: string, kind: MonsterKindId): FallSound[]
 
 function parseFootsteps(raw: unknown, models: ModelRegistry): FootstepSounds {
   const record = requireRecord(raw, 'registry.footsteps');
-  const stepping = requireArray(record['models'], 'registry.footsteps.models').map((value, index) => {
-    const path = `registry.footsteps.models[${index}]`;
-    const id = requireNonEmptyString(value, path);
-    if (!models.characterModels.some((rule) => rule.id === id)) throw new SoundRegistryError(`${path}: no character model "${id}"`);
-    return id;
-  });
-  requireUniqueIds(stepping, 'registry.footsteps.models');
+  const isModel = (id: string): id is string => models.characterModels.some((rule) => rule.id === id);
+  const stepping = parseKnownIds(record['models'], 'registry.footsteps.models', isModel, 'character model');
   const clips = new Set(models.characterModels.filter((rule) => stepping.includes(rule.id)).flatMap((rule) => rule.model.expectedClips));
   const contacts: Record<string, number[]> = {};
   for (const [clip, value] of Object.entries(requireRecord(record['contacts'], 'registry.footsteps.contacts'))) {

@@ -1,4 +1,4 @@
-import { onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 
 /**
  * A Web Audio context for happy-dom, which has none. It records every node it makes, each source's
@@ -173,6 +173,12 @@ export class FakeNode {
   disconnect(): void {
     this.outputs.clear();
   }
+}
+
+/** The one node of `nodes`. */
+export function only<Node extends FakeNode>(nodes: Set<FakeNode>): Node {
+  expect(nodes.size).toBe(1);
+  return [...nodes][0] as Node;
 }
 
 export class FakeGainNode extends FakeNode {

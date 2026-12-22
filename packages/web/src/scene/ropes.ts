@@ -91,6 +91,11 @@ export class Ropes {
     } else this.holds.set(heldId, { holderId, thrownAt });
   }
 
+  /** The bodies held on a rope, by id. */
+  held(): Iterable<string> {
+    return this.holds.keys();
+  }
+
   clear(): void {
     this.holds.clear();
     for (const heldId of [...this.drawn.keys()]) this.release(heldId);

@@ -56,6 +56,7 @@ const MANIFEST = {
 const REGISTRY: SoundRegistry = {
   cues: {},
   equip: {},
+  blades: [],
   monsters: {},
   flights: {},
   falls: {},

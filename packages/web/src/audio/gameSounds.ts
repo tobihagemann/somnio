@@ -1,12 +1,14 @@
 /**
- * What each moment the scene reports sounds like: the cue it plays, chosen by the bodies it names,
- * what their hands hold, and what each nightmare's body, blow, and fall sound like, played at the
- * body it sounds at, and the fliers' wings, which the moments and the nightmares standing move.
+ * What each moment the scene reports sounds like. Its cue is chosen by the body it sounds at: a
+ * dreamer's people, what their hands hold, and what a nightmare's body, blow, and fall sound like.
+ * The fliers' wings and the scrapes of the fallen dragged are voices of their own, and what moves
+ * them passes through here to the engine.
  */
 import { BOSS_KIND_IDS, BOSS_MOVES, hitClassOf, isBaseItemId, isBossKindId, isMonsterKindId } from '@somnio/core';
 import type { AbilityId, BossKindId, BossMoves, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SceneSoundSink, SoundSubject } from '@/scene/worldScene';
+import type { Drag } from './dragVoices';
 import type { Sighting } from './flightVoices';
 import type { SoundEngine, VoiceHandle } from './soundEngine';
 
@@ -34,12 +36,12 @@ interface MomentCue {
 
 export class GameSounds implements SceneSoundSink {
   readonly footsteps: FootstepSounds;
-  private readonly engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights'>;
+  private readonly engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>;
   private readonly registry: SoundRegistry;
   private readonly subjectOf: (entityId: string) => SoundSubject | undefined;
 
   constructor(
-    engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights'>,
+    engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>,
     registry: SoundRegistry,
     subjectOf: (entityId: string) => SoundSubject | undefined,
   ) {
@@ -71,6 +73,10 @@ export class GameSounds implements SceneSoundSink {
 
   standing(sightings: readonly Sighting[]): void {
     this.engine.flights?.sight(sightings);
+  }
+
+  dragged(drags: readonly Drag[]): void {
+    this.engine.drags?.sight(drags);
   }
 
   audible(): boolean {
@@ -163,6 +169,19 @@ export class GameSounds implements SceneSoundSink {
         return this.subjectOf(event.entityId)?.kind === 'monster' ? this.cry(event.entityId, 'death') : ['body-fall'];
       case 'footstep':
         return [`footstep-${event.surface}`];
+      case 'ropeThrow':
+        return ['action-rope-taut'];
+      case 'voice': {
+        const people = this.subjectOf(event.entityId)?.people;
+        return people === undefined ? [] : [`action-${event.voice}-${people}`];
+      }
+      case 'hands': {
+        const subject = this.subjectOf(event.entityId);
+        const baseId = subject?.mainHand ?? subject?.offHand;
+        if (baseId === undefined) return [];
+        const kind = isBaseItemId(baseId) && this.registry.blades.includes(baseId) ? 'blade' : 'gear';
+        return [`action-${event.turn}-${kind}`];
+      }
     }
   }
 

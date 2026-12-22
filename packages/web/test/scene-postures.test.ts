@@ -2608,6 +2608,7 @@ describe('sheathing and drawing', () => {
               return undefined;
             },
             standing: () => {},
+            dragged: () => {},
             audible: () => true,
             silenceSpace: () => {},
           });
