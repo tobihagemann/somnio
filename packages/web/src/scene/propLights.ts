@@ -1,11 +1,15 @@
 /**
- * The light a room's hearth, lamps, candles, and torches give: a warm pool round each flame and a halo on
- * it. The pool is a fixed set of point lights, so the number of lights in the scene, and with it
- * every shader program, stays the same whatever room is drawn.
+ * The light a hearth, a lamp, a candle, or a torch gives, in a room at any hour and outdoors at night: a
+ * warm pool round each flame and a halo on it. The pool is a fixed set of point lights, so the number of
+ * lights in the scene, and with it every shader program, stays the same whatever is drawn.
  */
-import type { LightKind } from '@somnio/core';
+import { clamp, distance, hash2 } from '@somnio/core';
+import type { LightKind, Point } from '@somnio/core';
 
-/** How many pool lights a room has. A room with more flames than this has flames standing close together share one (`shareLights`). */
+/**
+ * How many pool lights there are. A room with more flames than this has flames standing close together
+ * share one (`shareLights`), and outdoors those nearest the camera's focus take one each (`nearestFlames`).
+ */
 export const PROP_LIGHT_POOL_SIZE = 8;
 
 export const PROP_LIGHT_COLOR = 0xffa24f;
@@ -23,6 +27,20 @@ export const PROP_LIGHT_PRESETS: Record<FlameKind, { intensity: number; halo: nu
   lamp: { intensity: 1.6, halo: 0.4 },
   torch: { intensity: 2.4, halo: 0.55 },
 };
+
+/**
+ * What a flame outdoors is lit by in place of a room's: its light's color, how many times as bright and as
+ * far as in a room it shines, how many times as wide its halo is, and how far toward the camera, in
+ * meters, the halo hangs. That is far enough that a lantern's glass lies behind the halo and glows, and
+ * short of the near slopes of its roof, which stay dark. At 0.3 m all but the roof's nearest corner would glow too.
+ */
+export const OUTDOOR_FLAME = { color: 0xffc88c, intensity: 4.6, reach: 1.8, halo: 3.4, lift: 0.22 };
+
+/**
+ * How far from the camera's focus, in meters, a flame outdoors has a pool light at the furthest, and over
+ * how many meters its light comes up. The first is past the corner of the widest view and a flame's reach.
+ */
+const NEAREST_FLAMES = { reach: 32, fade: 3 };
 
 /**
  * Light falling from the ceiling over a prop, as through an opening over the Queen's dais. It hangs
@@ -94,8 +112,27 @@ export function flamePhases(flames: readonly Flame[]): number[] {
   return phases;
 }
 
+/** The phase of a flame outdoors, from where it stands, so it stays the same as other flames come and go. */
+export function flamePhaseAt({ x, z }: Point): number {
+  return 2 * Math.PI * hash2(Math.round(x * 100), Math.round(z * 100), 0);
+}
+
 /** Flames nearer than 0.5 m weigh as though they stood that far apart, so two at one point do not outweigh the rest. */
 const MIN_SQUARED_DISTANCE = 0.25;
+
+/**
+ * How much of its light the pool gives each flame outdoors, from 0 to 1, in the flames' order. Each comes up
+ * over the last meters before the edge of what the pool lights. That edge is where the first flame past the
+ * pool's size stands, or `NEAREST_FLAMES.reach` where that is nearer. So no more flames are lit than the
+ * pool has lights, and none jumps on or off as the focus moves. Where more flames than the pool has lights
+ * stand about equally far off, all of them are dim, so `prop-lights.test.ts` holds the committed lands to
+ * spacing theirs further apart.
+ */
+export function nearestFlames(flames: readonly Point[], focus: Point): number[] {
+  const distances = flames.map((flame) => distance(flame, focus));
+  const edge = Math.min(distances.toSorted((a, b) => a - b)[PROP_LIGHT_POOL_SIZE] ?? Infinity, NEAREST_FLAMES.reach);
+  return distances.map((away) => clamp((edge - away) / NEAREST_FLAMES.fade, 0, 1));
+}
 
 /**
  * Which flames share each of the `lights` pool lights, as lists of indices into `flames`. While the

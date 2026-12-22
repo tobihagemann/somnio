@@ -791,15 +791,21 @@ export class EditorShell implements EditorCommandTarget {
       if (placement !== undefined)
         moved = place(node, new THREE.Vector3(placement.x, node.position.y, placement.z), THREE.MathUtils.degToRad(placement.yaw)) || moved;
     }
-    // A pointer moving within one grid step moves no node, so the sun has nothing to capture again.
-    if (moved) this.scene.markStaticShadowsDirty();
+    // A pointer moving within one grid step moves no node, so no shadow or shade has changed.
+    if (moved) this.placementsMoved(previewSector.name);
   }
 
-  /** Puts live-dragged nodes back where they stood, and has the sun capture them there again if any had moved. */
+  /** Puts live-dragged nodes back where they stood, and has their shadows and shade drawn there again if any had moved. */
   private restoreLiveNodes(nodes: readonly LiveNode[]): void {
     let moved = false;
     for (const { node, position, yaw } of nodes) moved = place(node, position, yaw) || moved;
-    if (moved) this.scene.markStaticShadowsDirty();
+    if (moved) this.placementsMoved(this.document.sector.name);
+  }
+
+  /** Has what a sector's placements throw drawn again, their shadows and their shade on the ground, after their drawn nodes moved. */
+  private placementsMoved(sectorName: string): void {
+    this.scene.markStaticShadowsDirty();
+    this.scene.markContactsDue(sectorName);
   }
 
   private renderMarquee(start: { x: number; y: number }, current: { x: number; y: number }): void {
@@ -854,7 +860,7 @@ export class EditorShell implements EditorCommandTarget {
       const delta = this.lastFrameMs === undefined ? 0 : (timestamp - this.lastFrameMs) / 1000;
       this.lastFrameMs = timestamp;
       this.scene.tick(Math.min(delta, 0.1));
-      this.scene.drawSunSnapshots(renderer);
+      this.scene.drawCaptures(renderer);
       renderer.render(this.scene.scene, this.scene.camera);
       requestAnimationFrame(step);
     };

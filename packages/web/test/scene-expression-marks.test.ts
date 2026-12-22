@@ -287,9 +287,9 @@ describe("a laughing or crying dreamer's marks", () => {
 
   it('compiles the program the marks draw in the prewarm, and adds no light', async () => {
     const { scene, pose, at } = marksScene();
-    const { compileAsync, uncompiled } = recordingCompiler();
+    const { renderer, compileAsync, uncompiled } = recordingCompiler();
     const before = sceneLightCount(scene.scene);
-    await scene.prewarm({ compileAsync });
+    await scene.prewarm(renderer);
 
     place(scene, 'peer', { x: 10, z: 10 });
     place(scene, 'peer:2', { x: 12, z: 10 });

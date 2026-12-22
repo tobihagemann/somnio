@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { composeSectors } from '../scripts/compose/composeSectors.ts';
-import { CORRIDOR, DOOR_PATH, LANDS, LINKS, OPENINGS, ROADS, SPLASH_KEEP_OUTS, STREETS } from '../scripts/compose/rules.ts';
+import { DOOR_PATH, LAMPS, LANDS, LINKS, OPENINGS, PLAZA, ROADS, SPLASH_KEEP_OUTS, STREETS } from '../scripts/compose/rules.ts';
 import type { KeepOut } from '../scripts/compose/rules.ts';
 import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
-import { closestOnSegment, distance, rectContains } from '../src/geometry.ts';
+import { distance, distanceToRect, modelToWorld, rectCenter, rectContains, worldToModel } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
 import { bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
 import { monsterKind } from '../src/monsterKinds.ts';
 import { sectorPointInSpace, sectorRect, spawnArea, spawnRoute } from '../src/sector.ts';
 import type { Sector } from '../src/sector.ts';
 import { writeSectorFile } from '../src/sectorFile.ts';
-import { OUTDOOR_SPACE_ID } from '../src/world.ts';
+import { OUTDOOR_SPACE_ID, resolveDoor } from '../src/world.ts';
+import { corridors, margin, nearestOnLine, routes } from './support/composedLands.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 
 /** The land generator: seeded and stable on its own output, and never touching what was authored by hand. */
@@ -23,41 +24,17 @@ let cachedWorld: readonly Sector[] | undefined;
 /** The committed world composed once and shared, so a test that reads it must leave it as it is. */
 const composedWorld = (): readonly Sector[] => (cachedWorld ??= compose(loadSectorFixtures()));
 
-function nearestOnLine(points: readonly Point[], point: Point): number {
-  if (points.length === 1) return distance(point, points[0]!);
-  return Math.min(...points.slice(1).map((to, index) => distance(point, closestOnSegment(point, { a: points[index]!, b: to }))));
-}
+const woods = new Set(LANDS.filter((land) => land.wood !== undefined).map((land) => land.sector));
+/** The lands dressed with clusters by chance. A wood is dressed by a rule of its own, which `compose-woods.test.ts` holds it to. */
+const withoutWoods = (sectors: readonly Sector[]): Sector[] => sectors.filter((sector) => !woods.has(sector.name));
 
-/** The generated route marks of the outdoor lands, every generated stroke but the worn dabs, in the space's coordinates, each at its painted radius. */
-function routes(sectors: readonly Sector[]): (KeepOut & { id: string })[] {
-  return sectors
-    .filter((sector) => sector.kind === 'outdoor')
-    .flatMap((sector) =>
-      sector.ground.marks.flatMap((mark) =>
-        mark.shape.kind === 'stroke' && mark.id.startsWith('gen-') && !mark.id.startsWith('gen-worn-')
-          ? [{ id: mark.id, radius: mark.shape.radius, points: mark.shape.points.map((point) => sectorPointInSpace(sector, point)) }]
-          : [],
-      ),
-    );
-}
-
-/** Every route at its radius and the corridor, and every splash keep-out at its own. */
-function corridors(sectors: readonly Sector[]): KeepOut[] {
-  return [...routes(sectors).map((route) => ({ points: route.points, radius: route.radius + CORRIDOR })), ...SPLASH_KEEP_OUTS];
-}
-
-/** How far past the nearest corridor's edge a point stands; negative inside one. */
-function margin(keepOuts: readonly KeepOut[], point: Point): number {
-  return Math.min(...keepOuts.map((keepOut) => nearestOnLine(keepOut.points, point) - keepOut.radius));
-}
-
-/** Every generated placement of the outdoor lands, in the space's coordinates, with the radius of the circle round its footprint. */
+/** Every generated placement of the outdoor lands but the street lamps, which stand beside the streets, in the space's coordinates, with the radius of the circle round its footprint. */
 function crowns(sectors: readonly Sector[]): { id: string; point: Point; radius: number }[] {
   return sectors
     .filter((sector) => sector.kind === 'outdoor')
     .flatMap((sector) =>
       sector.placements
-        .filter((placement) => placement.id.startsWith('gen-'))
+        .filter((placement) => placement.id.startsWith('gen-') && !placement.id.startsWith('gen-lamp-'))
         .map((placement) => {
           const footprint = objectModel(registry, placement.modelId)!.footprint;
           return {
@@ -67,6 +44,31 @@ function crowns(sectors: readonly Sector[]): { id: string; point: Point; radius:
           };
         }),
     );
+}
+
+/** The sector's street lamps as placed: each one's yaw, its post's middle, how far the post's corners reach from there, and its lantern. */
+function streetLamps(sector: Sector): { id: string; yaw: number; post: Point; reach: number; lantern: Point }[] {
+  return sector.placements
+    .filter((placement) => placement.id.startsWith('gen-lamp-'))
+    .map((placement) => {
+      const { colliders, light } = objectModel(registry, placement.modelId)!;
+      const transform = { ...sectorPointInSpace(sector, placement), yaw: placement.yaw };
+      const [foot] = colliders;
+      return {
+        id: placement.id,
+        yaw: placement.yaw,
+        post: modelToWorld(transform, rectCenter(foot!)),
+        reach: Math.hypot(foot!.width, foot!.depth) / 2,
+        lantern: modelToWorld(transform, light!),
+      };
+    });
+}
+
+/** The plaza's edge as painted, closed, in the space's coordinates. */
+function plazaOutline(sectors: readonly Sector[]): Point[] {
+  const square = sectors.find((sector) => sector.name === 'EdariaSquare')!;
+  const points = square.ground.marks.find((mark) => mark.id === PLAZA.id)!.shape.points.map((point) => sectorPointInSpace(square, point));
+  return [...points, points[0]!];
 }
 
 /**
@@ -109,10 +111,10 @@ describe('composing the lands', () => {
   it('dresses a land differently from another seed', () => {
     const generated = (sectors: readonly Sector[]): string[] =>
       sectors
-        .find((sector) => sector.name === 'NorthWood')!
+        .find((sector) => sector.name === 'NorthMeadow')!
         .placements.filter((placement) => placement.id.startsWith('gen-'))
         .map((placement) => JSON.stringify(placement));
-    const reseeded = LANDS.map((land) => (land.sector === 'NorthWood' ? { ...land, seed: land.seed + 1 } : land));
+    const reseeded = LANDS.map((land) => (land.sector === 'NorthMeadow' ? { ...land, seed: land.seed + 1 } : land));
     expect(generated(compose(loadSectorFixtures(), reseeded))).not.toEqual(generated(composedWorld()));
   });
 
@@ -120,7 +122,7 @@ describe('composing the lands', () => {
     const composed = composedWorld();
     const keepOuts = corridors(composed);
     const clearings = LANDS.flatMap((land) => land.clearings);
-    for (const crown of crowns(composed)) {
+    for (const crown of crowns(withoutWoods(composed))) {
       // Placements are written to the millimeter, a little off where they were judged.
       const radius = crown.radius - 0.001;
       expect(margin(keepOuts, crown.point) - radius, crown.id).toBeGreaterThan(0);
@@ -135,7 +137,7 @@ describe('composing the lands', () => {
     const spawnAreas = composed
       .filter((sector) => sector.kind === 'outdoor')
       .flatMap((sector) => sector.monsterSpawns.map((spawn) => spawnArea(sector, spawn)));
-    const dressed = composed.filter((sector) => LANDS.some((land) => land.sector === sector.name));
+    const dressed = withoutWoods(composed).filter((sector) => LANDS.some((land) => land.sector === sector.name));
     // What was placed by hand, as the circle round each footprint: ground it covers is dressed already.
     const scenery = dressed.flatMap((sector) =>
       sector.placements
@@ -171,31 +173,32 @@ describe('composing the lands', () => {
 
   it("keeps each leg of a monster spawn's route a corridor as wide as its kind's body, clear of every crown", () => {
     const sectors = loadSectorFixtures();
-    const wood = sectors.find((sector) => sector.name === 'AutumnWood')!;
-    const boars = wood.monsterSpawns.find((spawn) => spawn.kind === 'boar')!;
-    boars.route = [
+    const meadow = sectors.find((sector) => sector.name === 'BlossomMeadow')!;
+    const wisps = meadow.monsterSpawns.find((spawn) => spawn.id === 'wisps-southeast')!;
+    wisps.route = [
       { x: 1, z: 1 },
-      { x: 11, z: 1 },
-      { x: 11, z: 8 },
-      { x: 1, z: 8 },
+      { x: 9, z: 1 },
+      { x: 9, z: 5.4 },
+      { x: 1, z: 5.4 },
     ];
-    const composed = compose(sectors).find((sector) => sector.name === 'AutumnWood')!;
-    const route = spawnRoute(composed, boars)!;
-    const legs = route.map((from, index) => ({ points: [from, route[(index + 1) % route.length]!], radius: monsterKind('boar').radius }));
+    const composed = compose(sectors).find((sector) => sector.name === 'BlossomMeadow')!;
+    const route = spawnRoute(composed, wisps)!;
+    const legs = route.map((from, index) => ({ points: [from, route[(index + 1) % route.length]!], radius: monsterKind(wisps.kind).radius }));
     for (const crown of crowns([composed])) expect(margin(legs, crown.point) - (crown.radius - 0.001), crown.id).toBeGreaterThan(0);
   });
 
   it('thins the dressing beside every corridor', () => {
     const composed = composedWorld();
     const keepOuts = corridors(composed);
+    const dressed = withoutWoods(composed);
     const near = { placements: 0, cells: 0 };
     const far = { placements: 0, cells: 0 };
     const band = (value: number): typeof near | undefined => (value >= 0 && value < 1.5 ? near : value >= 3 && value < 6 ? far : undefined);
-    for (const crown of crowns(composed)) {
+    for (const crown of crowns(dressed)) {
       const counted = band(margin(keepOuts, crown.point) - crown.radius);
       if (counted !== undefined) counted.placements += 1;
     }
-    for (const rect of composed.filter((sector) => sector.kind === 'outdoor').map(sectorRect)) {
+    for (const rect of dressed.filter((sector) => sector.kind === 'outdoor').map(sectorRect)) {
       for (let x = rect.x + 0.25; x < rect.x + rect.width; x += 0.5) {
         for (let z = rect.z + 0.25; z < rect.z + rect.depth; z += 0.5) {
           // A typical crown's radius, so a cell's margin reads as a placement's would there.
@@ -270,6 +273,58 @@ describe('composing the lands', () => {
       const points = byId(link.id).points;
       expect(points[0], link.id).toEqual(byId(`gen-path-${link.from}`).points[1]);
       expect(nearestOnLine(byId(`gen-path-${link.to}`).points, points.at(-1)!), link.id).toBeCloseTo(DOOR_PATH.radius, 2);
+    }
+  });
+
+  it("turns each street lamp's arm square over its own street, toward the spot it lights, and never away from the camera", () => {
+    // Worked out by hand: the lantern hangs 0.74 m from its post, and the streets are 3.2 m wide with their middle lines at 20.48.
+    const [northSouth, westEast] = ['gen-street-north-south', 'gen-street-west-east'];
+    const lamps = {
+      'gen-lamp-north-square': { yaw: 0, lantern: { x: 19.24, z: 16.2 }, street: northSouth },
+      'gen-lamp-north-doors': { yaw: 180, lantern: { x: 21.72, z: 7.6 }, street: northSouth },
+      'gen-lamp-east-square': { yaw: 270, lantern: { x: 23.9, z: 19.24 }, street: westEast },
+      'gen-lamp-east-doors': { yaw: 90, lantern: { x: 30.8, z: 21.72 }, street: westEast },
+      'gen-lamp-south-square': { yaw: 180, lantern: { x: 21.72, z: 25.6 }, street: northSouth },
+      'gen-lamp-south-doors': { yaw: 0, lantern: { x: 19.24, z: 30.8 }, street: northSouth },
+      'gen-lamp-west-square': { yaw: 270, lantern: { x: 16.2, z: 19.24 }, street: westEast },
+      'gen-lamp-west-doors': { yaw: 90, lantern: { x: 10.9, z: 21.72 }, street: westEast },
+    };
+    const composed = composedWorld().flatMap((sector) => streetLamps(sector));
+    expect(composed.map(({ id }) => id)).toEqual(Object.keys(lamps));
+    for (const { id, yaw, post, lantern } of composed) {
+      const expected = lamps[id as keyof typeof lamps];
+      expect(yaw, id).toBe(expected.yaw);
+      expect(lantern.x, id).toBeCloseTo(expected.lantern.x, 3);
+      expect(lantern.z, id).toBeCloseTo(expected.lantern.z, 3);
+      const street = STREETS.find((road) => road.id === expected.street)!;
+      expect(nearestOnLine(street.points, lantern), id).toBeLessThan(street.radius);
+      // The spot it lights is the middle of that street, further along the arm than the lantern.
+      const { lights } = LAMPS.find((lamp) => lamp.id === id)!;
+      expect(nearestOnLine(street.points, lights), id).toBeCloseTo(0, 9);
+      expect(nearestOnLine([post, lights], lantern), id).toBeCloseTo(0, 3);
+      // From the camera a lantern hung north-west of its post would hide behind it.
+      expect(yaw > 100 && yaw < 150, id).toBe(false);
+    }
+  });
+
+  it("stands each street lamp's post off every road, path, door, and splash path, and out of everything else placed", () => {
+    const composed = composedWorld();
+    const paved = [...routes(composed), { points: plazaOutline(composed), radius: 0 }];
+    for (const sector of composed) {
+      const lamps = streetLamps(sector);
+      for (const { id, post, reach } of lamps) {
+        expect(margin(paved, post), id).toBeGreaterThan(reach);
+        expect(distance(post, PLAZA.center), id).toBeGreaterThan(PLAZA.radius);
+        expect(margin(SPLASH_KEEP_OUTS, post), id).toBeGreaterThan(0);
+        for (const door of sector.doors) expect(distance(post, resolveDoor(sector, door, registry)!.arrival), id).toBeGreaterThan(2);
+        for (const npc of sector.npcs) expect(distance(post, sectorPointInSpace(sector, npc)), id).toBeGreaterThan(1);
+        for (const placement of sector.placements) {
+          if (placement.id === id) continue;
+          const { width, depth } = objectModel(registry, placement.modelId)!.footprint;
+          const local = worldToModel({ ...sectorPointInSpace(sector, placement), yaw: placement.yaw }, post);
+          expect(distanceToRect(local, { x: -width / 2, z: -depth / 2, width, depth }), `${id} and ${placement.id}`).toBeGreaterThan(reach);
+        }
+      }
     }
   });
 

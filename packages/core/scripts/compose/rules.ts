@@ -19,29 +19,91 @@ export interface Circle extends Point {
   radius: number;
 }
 
-/** A line the generator keeps every placement's crown off, for `radius` either side. It is a route widened by `CORRIDOR`, or a line a splash figure walks. */
+/** A line the generator keeps every placement's crown off, or in a wood its body, for `radius` either side. It is a route widened by `CORRIDOR`, or a line a splash figure walks. */
 export interface KeepOut {
   points: Point[];
   radius: number;
 }
 
-export interface LandRules {
+interface LandBase {
   sector: string;
   seed: number;
   /** Ground that stays open: no cluster and no loose prop. */
   clearings: Circle[];
   /** Worn patches of dirt on the ground. */
   worn: Circle[];
-  /** Clusters per dressed 8 x 8 m window, and how many trees each holds. */
-  clustersPerWindow: number;
-  clusterTrees: [min: number, max: number];
-  clusterRadius: number;
-  /** Loose bushes and rocks per dressed 8 x 8 m window. */
+  /** Loose bushes and rocks per dressed 8 x 8 m window. In a wood they gather at the trees' feet, and are drawn per window of the whole sector. */
   propsPerWindow: number;
   trees: string[];
   bushes: string[];
   rocks: string[];
 }
+
+/** A land with clusters of trees strewn over it by chance. */
+export interface ClusteredLand extends LandBase {
+  wood?: undefined;
+  /** Clusters per dressed 8 x 8 m window, and how many trees each holds. */
+  clustersPerWindow: number;
+  clusterTrees: [min: number, max: number];
+  clusterRadius: number;
+}
+
+/**
+ * A land of trees grouped round floor that stays open, so they hide next to none of it from the camera.
+ *
+ * Its seed is found by trying seeds until the layout holds up, so it must be found again after a change
+ * to anything a wood is composed from. `docs/sector-format.md` says how, and `compose-woods.test.ts`
+ * holds the committed layouts to it.
+ */
+export interface WoodLand extends LandBase {
+  wood: {
+    /** How many trees it keeps, in how many groups, and how far from its group's middle a tree may stand. */
+    trees: number;
+    groups: number;
+    reach: number;
+    /** Whether lighter grass marks its open floor, for a wood whose own floor grows turf. */
+    glades: boolean;
+  };
+}
+
+export type LandRules = ClusteredLand | WoodLand;
+
+/** The camera's bearing and pitch, as `ORTHO_RIG` in `packages/web/src/scene/cameraRig.ts` has them, so the composer knows what a tree hides. */
+export const CAMERA = { yawDegrees: 35, pitchDegrees: 45 } as const;
+
+/**
+ * What a tree hides, in meters off its model: how high it stands, how far its crown reaches from the
+ * middle of its trunk, and how high up the crown starts, where it first reaches past 0.4 m. The crown
+ * of a tree with no branch that long never starts.
+ */
+export interface TreeShape {
+  height: number;
+  crownRadius: number;
+  crownStart: number;
+}
+
+/** Every tree a wood is planted with. */
+export const TREE_SHAPES: Readonly<Record<string, TreeShape>> = {
+  'autumn-pine-orange-large': { height: 3.25, crownRadius: 1.05, crownStart: 0.75 },
+  'autumn-pine-orange-medium': { height: 2.55, crownRadius: 0.8, crownStart: 0.6 },
+  'autumn-pine-yellow-large': { height: 3.25, crownRadius: 1.05, crownStart: 0.75 },
+  'autumn-pine-yellow-medium': { height: 2.55, crownRadius: 0.8, crownStart: 0.6 },
+  'pine-tree': { height: 3, crownRadius: 0.65, crownStart: 0.8 },
+  'tree-1-c': { height: 3.4, crownRadius: 1.55, crownStart: 0 },
+  'tree-2-b': { height: 2.65, crownRadius: 0.9, crownStart: 1.25 },
+  'tree-2-c': { height: 3, crownRadius: 1.1, crownStart: 1.5 },
+  'tree-5-a': { height: 1.8, crownRadius: 0.55, crownStart: 0.55 },
+  'tree-6-a': { height: 2.05, crownRadius: 0.55, crownStart: 0.85 },
+  'tree-7-a': { height: 2.25, crownRadius: 0.75, crownStart: 0.75 },
+  'tree-bare-1-a': { height: 1.25, crownRadius: 0.35, crownStart: Infinity },
+  'tree-bare-1-b': { height: 1.45, crownRadius: 0.55, crownStart: 0.05 },
+  'wood-apple-a': { height: 3.35, crownRadius: 2.1, crownStart: 0 },
+  'wood-apple-b': { height: 2.75, crownRadius: 1.8, crownStart: 0 },
+  'wood-apple-c': { height: 3.8, crownRadius: 2.4, crownStart: 0 },
+  'wood-cherry-a': { height: 3.7, crownRadius: 2.55, crownStart: 0 },
+  'wood-cherry-b': { height: 3.4, crownRadius: 1.95, crownStart: 0 },
+  'wood-cherry-c': { height: 4.95, crownRadius: 2.8, crownStart: 0 },
+};
 
 /** The roads, in the order they paint: the dirt roads and trail first, then the town's cobbled streets over them. */
 export const ROADS: Road[] = [
@@ -256,7 +318,7 @@ export const ROADS: Road[] = [
 /** The town's cobbled streets. */
 export const STREETS = ROADS.filter((road) => road.materialId === 'cobble-town');
 
-/** How far past its own width every route keeps the crowns of generated placements. */
+/** How far past its own width every route keeps the crowns of generated placements, or in a wood their bodies. */
 export const CORRIDOR = 1.5;
 
 /** How a door path, an opening path, and a link are painted; their points are routed. */
@@ -289,6 +351,42 @@ export const LINKS: Link[] = [
 
 /** The square round the well, paved. */
 export const PLAZA = { id: 'gen-plaza', materialId: 'cobble-town', center: { x: 20.48, z: 20.48 }, radius: 3.6 } as const;
+
+/** A street lamp of the town: where its post stands, and the spot it lights, which the composer turns its arm toward. */
+export interface Lamp {
+  id: string;
+  post: Point;
+  lights: Point;
+}
+
+/** The model every lamp of `LAMPS` stands as. Its arm points along its own +x. */
+export const LAMP_MODEL = 'town-lamp';
+
+/**
+ * Edaria's street lamps, two to a street: one where the street leaves the square, one where the
+ * paths to the doors branch off it. Each post stands on the grass just off the paving and lights the
+ * middle of its street straight across from it, so its arm hangs square over the street, in line with
+ * the town's walls. No arm points north-west, where the camera would see the post before the lantern.
+ */
+export const LAMPS: Lamp[] = [
+  // The north street's mouth, from its west side: the way out of the square behind the bounty board. A splash dreamer jogs up the east side.
+  { id: 'gen-lamp-north-square', post: { x: 18.5, z: 16.2 }, lights: { x: 20.48, z: 16.2 } },
+  // The fork to the Shop, the Inn, and the Healers' Hall, from the corner past the Shop's path, facing whoever comes up from the square.
+  { id: 'gen-lamp-north-doors', post: { x: 22.46, z: 7.6 }, lights: { x: 20.48, z: 7.6 } },
+  // The east street's mouth, from its north side, tucked into the corner the square's paving leaves, short of a splash dreamer's way.
+  { id: 'gen-lamp-east-square', post: { x: 23.9, z: 18.5 }, lights: { x: 23.9, z: 20.48 } },
+  // The fork to the Library and the Fighters' Hall, from the corner of the hall's path.
+  { id: 'gen-lamp-east-doors', post: { x: 30.8, z: 22.46 }, lights: { x: 30.8, z: 20.48 } },
+  // The south street's mouth, from its east side, across from where a splash dreamer jogs, and far enough down that the post
+  // stands clear of the three splash dreamers talking by the well.
+  { id: 'gen-lamp-south-square', post: { x: 22.46, z: 25.6 }, lights: { x: 20.48, z: 25.6 } },
+  // The fork to the Arena and the Mystics' Tower, from the corner of the tower's path.
+  { id: 'gen-lamp-south-doors', post: { x: 18.5, z: 30.8 }, lights: { x: 20.48, z: 30.8 } },
+  // The west street's mouth, from its north side: with the north street's it frames the corner where Nuntius stands by the bounty board.
+  { id: 'gen-lamp-west-square', post: { x: 16.2, z: 18.5 }, lights: { x: 16.2, z: 20.48 } },
+  // The fork to the two west yards, from the corner of the south yard's path.
+  { id: 'gen-lamp-west-doors', post: { x: 10.9, z: 22.46 }, lights: { x: 10.9, z: 20.48 } },
+];
 
 /**
  * The splash reel's outdoor figures, walking where `packages/web/src/splash/reel.ts` has them walk
@@ -385,16 +483,14 @@ export const LANDS: LandRules[] = [
   },
   {
     sector: 'BlossomWood',
-    seed: 1901,
+    seed: 17739,
     // Open ground round Lupinus's chopping block, where the trail ends.
     clearings: [{ x: 97.12, z: 56.36, radius: 3.6 }],
     worn: [
       { x: 96.7, z: 57.2, radius: 1.2 },
       { x: 98.2, z: 55.4, radius: 0.8 },
     ],
-    clustersPerWindow: 2.2,
-    clusterTrees: [2, 3],
-    clusterRadius: 2.6,
+    wood: { trees: 34, groups: 24, reach: 6, glades: true },
     propsPerWindow: 5,
     trees: ['wood-cherry-a', 'wood-cherry-b', 'wood-cherry-c', 'wood-apple-a', 'wood-apple-b', 'wood-apple-c'],
     bushes: ['wood-fern-a', 'wood-fern-b'],
@@ -402,7 +498,7 @@ export const LANDS: LandRules[] = [
   },
   {
     sector: 'AutumnWood',
-    seed: 1101,
+    seed: 48615,
     clearings: [
       { x: -72.88, z: -32.96, radius: 4 },
       { x: -66.88, z: -7.96, radius: 3.5 },
@@ -411,9 +507,7 @@ export const LANDS: LandRules[] = [
       { x: -65.88, z: -16.96, radius: 1.4 },
       { x: -54.88, z: -23.46, radius: 1.1 },
     ],
-    clustersPerWindow: 2.5,
-    clusterTrees: [2, 4],
-    clusterRadius: 2.6,
+    wood: { trees: 155, groups: 18, reach: 4.5, glades: false },
     propsPerWindow: 7,
     trees: [
       'autumn-pine-orange-large',
@@ -481,9 +575,7 @@ export const LANDS: LandRules[] = [
     seed: 1401,
     clearings: [{ x: 17, z: -42.5, radius: 3 }],
     worn: [{ x: 17.6, z: -43.6, radius: 1.6 }],
-    clustersPerWindow: 2.5,
-    clusterTrees: [2, 4],
-    clusterRadius: 2.6,
+    wood: { trees: 84, groups: 12, reach: 4.5, glades: true },
     propsPerWindow: 7,
     trees: ['tree-1-c', 'tree-2-b', 'tree-2-c', 'tree-6-a', 'tree-7-a', 'pine-tree', 'tree-5-a'],
     bushes: ['bush-2-b', 'bush-2-d', 'bush-4-a'],

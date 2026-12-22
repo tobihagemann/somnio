@@ -58,6 +58,7 @@ import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { patchedShader } from './helpers/patchedShader';
 import { programVariants, recordingCompiler, sceneLightCount } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { stubModelAssets } from './helpers/modelAssets';
@@ -368,16 +369,13 @@ function inked(scene: WorldScene): THREE.Mesh[] {
 
 /** Reads what Creeping Dark's ink program is given, as three would hand it over on compiling. */
 function inkUniforms(mesh: THREE.Mesh): Record<string, { value: number }> {
-  const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: '' };
-  (mesh.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
-  return shader.uniforms;
+  return patchedShader(mesh.material as THREE.Material).uniforms as Record<string, { value: number }>;
 }
 
 /** Reads the thickness the outline's program is given, as three would hand it over on compiling. */
 function outlineThickness(material: THREE.Material): () => number {
-  const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: '' };
-  material.onBeforeCompile(shader as never, undefined as never);
-  return () => shader.uniforms['uThickness']!.value;
+  const { uniforms } = patchedShader(material);
+  return () => uniforms['uThickness']!.value as number;
 }
 
 type PlaySpy = { mock: { contexts: unknown[] } };
@@ -5373,8 +5371,8 @@ describe('the pools and the programs', () => {
   /** A program compiled on its first draw stalls the frame it draws in, which in a browser can take half a second. */
   it("compiles every program a fight draws in the prewarm, in the world's light, before any of it draws", async () => {
     const scene = fight();
-    const { compileAsync, uncompiled } = recordingCompiler();
-    await scene.prewarm({ compileAsync });
+    const { renderer, compileAsync, uncompiled } = recordingCompiler();
+    await scene.prewarm(renderer);
     expect(compileAsync).toHaveBeenCalledWith(effects(scene), scene.camera, scene.scene);
 
     everything(scene);
@@ -5384,9 +5382,9 @@ describe('the pools and the programs', () => {
   it('compiles the programs a drop on the ground draws in the prewarm, and adds no light', async () => {
     const scene = fight();
     const loot = scene.scene.getObjectByName(LOOT_MARKERS_NAME)!;
-    const { compileAsync, uncompiled } = recordingCompiler();
+    const { renderer, compileAsync, uncompiled } = recordingCompiler();
     const before = sceneLightCount(scene.scene);
-    await scene.prewarm({ compileAsync });
+    await scene.prewarm(renderer);
     expect(compileAsync).toHaveBeenCalledWith(loot, scene.camera, scene.scene);
 
     for (const rarity of RARITIES) scene.showLoot({ lootId: `loot-${rarity}`, x: 12, z: 10, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity } });
@@ -5402,8 +5400,8 @@ describe('the pools and the programs', () => {
       trophy,
       registry: { ...TEST_REGISTRY, groundModels: [{ id: 'cap', stem: 'Cap' }], trophyModels: [{ id: 'ghost', stem: 'GroundGhostlyWisp' }] },
     });
-    const { compileAsync, uncompiled } = recordingCompiler();
-    await scene.prewarm({ compileAsync });
+    const { renderer, uncompiled } = recordingCompiler();
+    await scene.prewarm(renderer);
 
     place(scene, 'monster:1', { x: 10, z: 10 });
     scene.fadeEntity('monster:1');
@@ -5419,8 +5417,8 @@ describe('the pools and the programs', () => {
   it('compiles the programs a body and what its hands hold draw in the prewarm, once the models are cached', async () => {
     const hand = (): THREE.Object3D => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhongMaterial());
     const { scene, models } = combatScene({ hand, registry: { ...TEST_REGISTRY, handModels: [{ id: 'sword', stem: 'Sword' }] } });
-    const { compileAsync, uncompiled } = recordingCompiler();
-    await scene.prewarm({ compileAsync });
+    const { renderer, uncompiled } = recordingCompiler();
+    await scene.prewarm(renderer);
 
     place(scene, 'monster:1', { x: 10, z: 10 });
     place(scene, 'peer', { x: 12, z: 10 }, { outfit: outfit({ mainHand: 'sword' }) });
@@ -5430,9 +5428,9 @@ describe('the pools and the programs', () => {
 
   it("compiles the program an elite's aura draws in the prewarm, and adds no light", async () => {
     const { scene } = combatScene();
-    const { compileAsync, uncompiled } = recordingCompiler();
+    const { renderer, uncompiled } = recordingCompiler();
     const before = sceneLightCount(scene.scene);
-    await scene.prewarm({ compileAsync });
+    await scene.prewarm(renderer);
 
     place(scene, 'monster:1', { x: 10, z: 10 }, { rank: 'elite', trait: 'stony' });
     place(scene, 'monster:2', { x: 12, z: 10 }, { rank: 'elite', trait: 'shielded' });
@@ -5447,9 +5445,9 @@ describe('the pools and the programs', () => {
 
   it('compiles the program a rope draws in the prewarm, and adds no light', async () => {
     const { scene } = combatScene();
-    const { compileAsync, uncompiled } = recordingCompiler();
+    const { renderer, uncompiled } = recordingCompiler();
     const before = sceneLightCount(scene.scene);
-    await scene.prewarm({ compileAsync });
+    await scene.prewarm(renderer);
 
     place(scene, 'self', { x: 10, z: 10 });
     place(scene, 'peer', { x: 11, z: 10 }, { condition: 'fallen' });

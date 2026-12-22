@@ -56,7 +56,8 @@ import { FALL_LANDS, easeOutCubic as easeOut } from './animation';
 import type { OneShot } from './animation';
 import { AURA_PULSE_SECONDS } from './eliteAuras';
 import { lightMaterial, whiteTexture } from './lightMaterials';
-import { ORTHO_RIG, directionAt, offsetDirection } from './cameraRig';
+import { ORTHO_RIG, directionAt } from './cameraRig';
+import { TOWARD_CAMERA } from './cameraVectors';
 import { CHALLENGE_MARK, OVERLAY_METERS_PER_PIXEL, overlayTexture, renderOutlinedText } from './overlayArt';
 import {
   COMBAT_TEXT,
@@ -4784,7 +4785,7 @@ export class CombatEffects {
     const positions = geometry.getAttribute('position') as THREE.BufferAttribute;
     const ages = geometry.getAttribute('aAge') as THREE.BufferAttribute;
     const ahead = headingVector(lunge.heading);
-    const side = new THREE.Vector3(ahead.x, 0, ahead.z).cross(CAMERA_DIRECTION).normalize();
+    const side = new THREE.Vector3(ahead.x, 0, ahead.z).cross(TOWARD_CAMERA).normalize();
     for (let index = 0; index < LUNGE_TRAIL_SAMPLES; index += 1) {
       const sample = samples[Math.min(index, samples.length - 1)]!;
       const age = this.clock - sample.at;
@@ -4846,7 +4847,7 @@ export class CombatEffects {
     BLADE_TRAIL_TIPS.forEach((tip, index) => {
       BLADE_TRAIL_ALONG.subVectors(BLADE_TRAIL_TIPS[Math.min(index + 1, BLADE_TRAIL_SAMPLES - 1)]!, BLADE_TRAIL_TIPS[Math.max(index - 1, 0)]!);
       // A tip at rest keeps the way the band reached a step before.
-      if (BLADE_TRAIL_ALONG.lengthSq() > 1e-10) BLADE_TRAIL_ACROSS.crossVectors(BLADE_TRAIL_ALONG, CAMERA_DIRECTION).normalize();
+      if (BLADE_TRAIL_ALONG.lengthSq() > 1e-10) BLADE_TRAIL_ACROSS.crossVectors(BLADE_TRAIL_ALONG, TOWARD_CAMERA).normalize();
       BLADE_TRAIL_GRIP.copy(trail.grips[index]!).multiply(scale).applyAxisAngle(UP, yaw).sub(tip);
       if (BLADE_TRAIL_ACROSS.dot(BLADE_TRAIL_GRIP) < 0) BLADE_TRAIL_ACROSS.negate();
       const width = trail.width * scale.x;
@@ -5095,12 +5096,6 @@ function unitsPerMeter(meshes: readonly THREE.Mesh[], headHeight: number): numbe
   const height = bounds.isEmpty() ? 0 : Math.max(bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z);
   return height > 0 && headHeight > 0 ? height / headHeight : 1;
 }
-
-/** Where the camera looks from, which the trail's band faces. */
-const CAMERA_DIRECTION = (() => {
-  const direction = offsetDirection();
-  return new THREE.Vector3(direction.x, direction.y, direction.z);
-})();
 
 /**
  * The arc's band, `segments` steps across `COMBAT.swingArcDegrees` from its left edge to its right,
@@ -5454,7 +5449,7 @@ function ringMesh(): THREE.Mesh {
 /** A raise's ring, its north turned away from the camera, so its arc starts where no body lying in it or standing by covers it. */
 function raiseRingMesh(): THREE.Mesh {
   const mesh = ringMesh();
-  mesh.rotation.z = Math.atan2(CAMERA_DIRECTION.x, CAMERA_DIRECTION.z);
+  mesh.rotation.z = Math.atan2(TOWARD_CAMERA.x, TOWARD_CAMERA.z);
   return mesh;
 }
 

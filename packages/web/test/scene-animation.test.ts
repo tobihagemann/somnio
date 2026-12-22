@@ -17,7 +17,7 @@ import {
   resolveOneShotClipName,
 } from '@/scene/animation';
 import { worldMovement } from '@/scene/cameraRig';
-import { doorLightState, nightFloorHemisphere, sunState } from '@/scene/dayNightSun';
+import { doorLightState, lampLevel, nightFloorHemisphere, sunState } from '@/scene/dayNightSun';
 import { BUBBLE_TEXT_WIDTH, wrapSpeech } from '@/scene/speechBubbleText';
 import { NIGHT_GROUND_LIGHT, luminance } from './helpers/groundLight';
 
@@ -208,24 +208,24 @@ describe('pose clips', () => {
 
 /** The plan of the outdoor light: each value's anchors by hour, read with linear interpolation between them. */
 const SUN_ANCHORS = [
-  [0, 0.9],
-  [6, 0.9],
-  [7, 1.8],
-  [8, 3],
-  [18, 3],
-  [19, 1.8],
-  [20, 0.9],
-  [24, 0.9],
+  [0, 1],
+  [6, 1],
+  [7, 2.7],
+  [8, 2.9],
+  [18, 2.9],
+  [19, 2.7],
+  [20, 1],
+  [24, 1],
 ] as const;
 const HEMISPHERE_ANCHORS = [
-  [0, 0.8],
-  [6, 0.8],
-  [7, 0.7],
-  [8, 0.9],
-  [18, 0.9],
-  [19, 0.7],
-  [20, 0.8],
-  [24, 0.8],
+  [0, 1.05],
+  [6, 1.05],
+  [7, 1.55],
+  [8, 1.55],
+  [18, 1.55],
+  [19, 1.55],
+  [20, 1.05],
+  [24, 1.05],
 ] as const;
 
 function anchored(anchors: readonly (readonly [number, number])[], hour: number): number {
@@ -249,10 +249,10 @@ function expectColor(actual: { r: number; g: number; b: number }, expected: { r:
 
 describe('outdoor light', () => {
   it.each([
-    ['noon', [8, 12.5, 17.99, 18], 0xfff4e0, 0xdce9ff, 0x74654b, 0x7a8a79],
-    ['night', [0, 3, 20.5, 23.99], 0xa9bcff, 0x5a70b0, 0x2c2c3c, 0x1b2233],
-    ['dawn', [7], 0xffa860, 0xffc9a0, 0x5a4636, 0x6b5a58],
-    ['dusk', [19], 0xffa860, 0xffc9a0, 0x5a4636, 0x6b5a58],
+    ['noon', [8, 12.5, 17.99, 18], 0xfff3df, 0xe4eeff, 0xa4957a, 0x8b9a86],
+    ['night', [0, 3, 20.5, 23.99], 0xb4c6ff, 0x7088c8, 0x3c3c54, 0x1f2940],
+    ['dawn', [7], 0xffbe8c, 0xf2d6cc, 0x8c7868, 0x7a6a64],
+    ['dusk', [19], 0xffbe8c, 0xf2d6cc, 0x8c7868, 0x7a6a64],
   ])('holds the %s colors at their anchor hours', (_name, hours, sunColor, sky, ground, backdrop) => {
     for (const hour of hours) {
       const state = sunState(hour, undefined);
@@ -273,9 +273,22 @@ describe('outdoor light', () => {
   });
 
   it('mixes the colors in linear space between anchors', () => {
-    const noon = linear(0xdce9ff);
-    const dusk = linear(0xffc9a0);
+    const noon = linear(0xe4eeff);
+    const dusk = linear(0xf2d6cc);
     expectColor(sunState(18.5, undefined).skyColor, { r: (noon.r + dusk.r) / 2, g: (noon.g + dusk.g) / 2, b: (noon.b + dusk.b) / 2 });
+  });
+});
+
+describe('the lamps outdoors', () => {
+  it('burn whole at night and not by day, lit from 17:48 to 19:24 and put out from 6:00 to 7:36', () => {
+    for (const hour of [0, 3, 6, 19.4, 20, 23.99]) expect(lampLevel(hour)).toBeCloseTo(1, 9);
+    for (const hour of [7.6, 8, 12, 17.8]) expect(lampLevel(hour)).toBeCloseTo(0, 9);
+    // By noon the lamps are out for good, or their halos would still draw.
+    expect(lampLevel(12)).toBe(0);
+    // Halfway, and a quarter of the way through either, which an even ease has gone 5/32 of.
+    for (const hour of [6.8, 18.6]) expect(lampLevel(hour)).toBeCloseTo(0.5, 9);
+    expect(lampLevel(18.2)).toBeCloseTo(5 / 32, 9);
+    expect(lampLevel(6.4)).toBeCloseTo(27 / 32, 9);
   });
 });
 
@@ -436,19 +449,19 @@ describe('the day/night switches', () => {
 });
 
 describe('the night floor', () => {
-  const nightSky = linear(0x5a70b0);
-  const dusk = { sun: linear(0xffa860), sky: linear(0xffc9a0) };
+  const nightSky = linear(0x7088c8);
+  const dusk = { sun: linear(0xffbe8c), sky: linear(0xf2d6cc) };
 
   it("raises the fill to full night's worth under two dark suns at the horizon", () => {
-    const suns = [0, 1].map(() => ({ intensity: 0, color: linear(0xa9bcff), height: 0 }));
+    const suns = [0, 1].map(() => ({ intensity: 0, color: linear(0xb4c6ff), height: 0 }));
     const lifted = nightFloorHemisphere(0.5, nightSky, suns);
     expect(lifted).toBeGreaterThan(0.5);
     expect(lifted * luminance(nightSky)).toBeCloseTo(NIGHT_GROUND_LIGHT, 12);
   });
 
   it('leaves the fill alone under a noon sun', () => {
-    const noonSun = { intensity: 3, color: linear(0xfff4e0), height: Math.sin((55 * Math.PI) / 180) };
-    expect(nightFloorHemisphere(0.9, linear(0xdce9ff), [noonSun, { ...noonSun, intensity: 0 }])).toBe(0.9);
+    const noonSun = { intensity: 2.9, color: linear(0xfff3df), height: Math.sin((55 * Math.PI) / 180) };
+    expect(nightFloorHemisphere(1.55, linear(0xe4eeff), [noonSun, { ...noonSun, intensity: 0 }])).toBe(1.55);
   });
 
   it('credits only the sun that stands above the horizon', () => {

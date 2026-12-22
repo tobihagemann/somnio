@@ -364,6 +364,7 @@ describe('the committed registry parses', () => {
       'stone-hearth': 'hearth',
       'skull-candle': 'candle',
       'candle-shrine': 'candle',
+      'town-lamp': 'lamp',
       'wax-lamp': 'candle',
       'ruin-lamp-a': 'lamp',
       'ruin-lamp-b': 'lamp',

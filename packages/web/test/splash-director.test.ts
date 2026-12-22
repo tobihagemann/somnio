@@ -14,6 +14,7 @@ import { rasterizeGround } from '@/scene/groundField';
 import { splashSectors } from '@/splash/sectors';
 import { heldJobs } from './helpers/heldJobs';
 import { stubModelAssets } from './helpers/modelAssets';
+import { recordingRenderer } from './helpers/recordingRenderer';
 
 /**
  * The director against a surface that records what it is asked to draw, with small reels of the
@@ -605,13 +606,15 @@ describe('the sectors a space is staged with', () => {
     const held = heldJobs(rasterizeGround);
     // Every model measured as reaching nowhere, so a sector reaches as far as its ground.
     const assets = stubModelAssets({ prototypeMeshes: () => [] });
-    const scene = new WorldScene(assets, registry, VIEWPORT.width / VIEWPORT.height, false, undefined, { rasterize: held.run });
+    const scene = new WorldScene(assets, registry, VIEWPORT.width / VIEWPORT.height, false, () => 0, { rasterize: held.run });
     scene.setViewportSize(VIEWPORT.width, VIEWPORT.height);
     const director = new SplashDirector(scene, registry, () => 0, { reducedMotion: false, attached: () => false, reel: [ACROSS[0]!] });
     director.setViewport(VIEWPORT.width, VIEWPORT.height);
+    const renderer = recordingRenderer();
     const frame = (): void => {
       director.update(FRAME);
       scene.tick(FRAME);
+      scene.drawCaptures(renderer);
     };
 
     for (let frames = 0; frames < 10; frames += 1) frame();

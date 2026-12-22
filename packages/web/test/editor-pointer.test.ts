@@ -299,7 +299,7 @@ describe('selecting and dragging', () => {
     expect(label()).toBe(before);
   });
 
-  it('has the sun capture the static casters again only while a drag moves a placement or puts one back', () => {
+  it('has the shadows and the contact map drawn again only while a drag moves a placement or puts one back', () => {
     const shell = withBarrel();
     const dirty = vi.spyOn(shell.scene, 'markStaticShadowsDirty');
     click(shell, { x: 15, z: 15 });
@@ -309,6 +309,7 @@ describe('selecting and dragging', () => {
     drag(shell, { x: 1, z: 9 }, { x: 9, z: 1 });
     expect(dirty).not.toHaveBeenCalled();
 
+    const due = vi.spyOn(shell.scene, 'markContactsDue');
     pointer(shell, 'pointerdown', { x: 5, z: 5 });
     pointer(shell, 'pointermove', { x: 9, z: 9 });
     expect(dirty).toHaveBeenCalledTimes(1);
@@ -322,6 +323,7 @@ describe('selecting and dragging', () => {
     pointer(shell, 'pointermove', { x: 9, z: 9 });
     pointer(shell, 'pointermove', { x: 5, z: 5 });
     expect(dirty).toHaveBeenCalledTimes(4);
+    expect(due.mock.calls).toEqual([['Test'], ['Test'], ['Test'], ['Test']]);
     // Back where it stood, so putting it back moves nothing.
     pointer(shell, 'pointerup', { x: 5, z: 5 });
     expect(dirty).toHaveBeenCalledTimes(4);

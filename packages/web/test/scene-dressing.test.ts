@@ -660,6 +660,25 @@ describe('dressing a body', () => {
     expect(Number((work.ms - before).toFixed(9))).toBe(Number((DRESSING_BUDGET_MS + WARDROBE_STEP_MS.prepare).toFixed(9)));
   });
 
+  it('holds a join back in a frame that disposed a sector', () => {
+    const { scene } = dressingScene({ sectors: true });
+    scene.placeEntity(dreamer('self', []));
+    scene.addSector(boxes('FarMeadow', { x: 60, z: 0 }));
+    for (let frame = 0; frame < 30; frame += 1) scene.tick(0.01);
+    const joined = work.joins;
+    (scene.scene.getObjectByName('somnio-ground') as THREE.Mesh).geometry.addEventListener('dispose', () => (work.ms += SECTOR_STEP_MS.dispose));
+    scene.removeSector('FarMeadow');
+    // The frame it leaves in, before any that may dispose it.
+    scene.tick(0.01);
+    // In the same clothes, whose pieces are prepared, so the join is all that is left to do.
+    scene.placeEntity(dreamer('peer', []));
+    const before = work.ms;
+    scene.tick(0.01);
+    expect([work.ms - before, work.joins - joined]).toEqual([expect.closeTo(SECTOR_STEP_MS.dispose, 9), 0]);
+    scene.tick(0.01);
+    expect(work.joins - joined).toBe(1);
+  });
+
   it('holds a join back in a frame that built a sector the view could show', () => {
     const { scene } = dressingScene({ sectors: true });
     scene.placeEntity(dreamer('self', []));
@@ -746,8 +765,8 @@ describe('dressing a body', () => {
         ),
       );
     const { scene, models, load } = dressingScene({ ground: (_baseId, tier, line) => lying(tier, line) });
-    const { compileAsync, uncompiled } = recordingCompiler();
-    await scene.prewarm({ compileAsync });
+    const { renderer, uncompiled } = recordingCompiler();
+    await scene.prewarm(renderer);
 
     scene.placeEntity(dreamer('self', outfit({ chest: 'tunic' })));
     await load('WearTunic');

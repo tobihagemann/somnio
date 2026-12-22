@@ -3,7 +3,7 @@ import { EDGE_TOLERANCE, clamp, closestOnRect, closestOnSegment, distance, dista
 import type { Point, Rect, Segment, Transform } from './geometry.ts';
 import { buildModelGrid, someModelNear } from './modelGrid.ts';
 import type { ModelGrid } from './modelGrid.ts';
-import { objectModel } from './modelRegistry.ts';
+import { isObstacle, objectModel } from './modelRegistry.ts';
 import type { ModelRegistry, ObjectModelRule, WalkSurface } from './modelRegistry.ts';
 import { sectorOrigin, sectorPointInSpace, sectorRect } from './sector.ts';
 import type { Sector } from './sector.ts';
@@ -86,7 +86,7 @@ export function buildSpaceCollision(space: Space, registry: ModelRegistry): Spac
         issues.push(placementIssue(sector.name, placement.id, `model "${placement.modelId}" is not in the registry, so it does not collide`));
         continue;
       }
-      if (rule.colliders.length === 0 && rule.walkSurfaces.length === 0) continue;
+      if (!isObstacle(rule)) continue;
       if (placement.elevation !== 0 && rule.walkSurfaces.length > 0) {
         issues.push(placementIssue(sector.name, placement.id, `elevation ${placement.elevation} is ignored: model "${rule.id}" has walk surfaces`));
       }

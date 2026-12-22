@@ -10,12 +10,13 @@ import {
   watchViewport,
 } from '@/scene/worldScene';
 import type { ViewSweep } from '@/scene/worldScene';
+import { CombatEffects } from '@/scene/combatEffects';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HttpModelAssets, prototypeMeshesOf } from '@/scene/modelAssets';
 import type { ModelAssets, PrototypeMesh } from '@/scene/modelAssets';
 import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection, scaleForZoomFactor } from '@/scene/cameraRig';
 import { BOSS_FIGHT_LIGHT, SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
-import { PROP_LIGHT_COLOR, PROP_LIGHT_DECAY, PROP_LIGHT_DISTANCE, PROP_LIGHT_PRESETS, SKYLIGHT } from '@/scene/propLights';
+import { OUTDOOR_FLAME, PROP_LIGHT_COLOR, PROP_LIGHT_DECAY, PROP_LIGHT_DISTANCE, PROP_LIGHT_PRESETS, SKYLIGHT } from '@/scene/propLights';
 import { MOVING_SHADOW_LAYER } from '@/scene/sunSnapshots';
 import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA } from '@/scene/animation';
 import { MAX_SHAKE_METERS, STRIKE_AT } from '@/scene/combatEffects';
@@ -40,7 +41,7 @@ import type { GroundFieldInputs } from '@/scene/groundField';
 import { groundProgramKey } from '@/scene/groundMaterials';
 import type { GroundMaterialId } from '@/scene/groundMaterials';
 import type { GroundRasterizer } from '@/scene/groundRasterizer';
-import { GRASS_MODEL_IDS, PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
+import { PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
 import type { ScatterInputs } from '@/scene/scatter';
 import type { Scatterer } from '@/scene/scatterer';
 import {
@@ -80,11 +81,12 @@ import type { ClientDoor, ClientEntity, SpeechBubbleRequest, TargetMark } from '
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { heldJobs } from './helpers/heldJobs';
+import { patchedShader } from './helpers/patchedShader';
 import { recordingRenderer } from './helpers/recordingRenderer';
 import { NIGHT_GROUND_LIGHT, luminance } from './helpers/groundLight';
 import { FIXED_LIGHTS, castDirection, drawnDirection } from './helpers/fixedLights';
 import type { RecordingRenderer } from './helpers/recordingRenderer';
-import { recordingCompiler } from './helpers/programVariants';
+import { programVariants, recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { stubModelAssets } from './helpers/modelAssets';
 import { setLocale } from '@/i18n';
@@ -285,6 +287,12 @@ function settleSun(scene: WorldScene, renderer: RecordingRenderer): number {
   const before = renderer.renders.length;
   for (let frame = 0; frame < 8; frame += 1) scene.drawSunSnapshots(renderer);
   return renderer.renders.length - before;
+}
+
+/** Draws every contact map that is due, a frame each. */
+function settleContacts(scene: WorldScene): void {
+  const renderer = recordingRenderer();
+  for (let frame = 0; frame < 8; frame += 1) scene.drawContacts(renderer);
 }
 
 /** The shadow layers a mesh is on, layer 0 included: 4 and 9 hold the static casters, 5 the moving ones. */
@@ -929,29 +937,17 @@ describe('sectors entering and leaving in play', () => {
       aspect: 1,
       worldSeconds: { from: hour * 3600, to: hour * 3600 },
     });
-    /**
-     * A scene to frame sectors in, whose box is `boxHeight` meters tall and a meter across, and whose scatter models stand
-     * `grassHeight` meters tall and nothing across, or are not measured yet while it is `'unmeasured'`.
-     */
-    function framingScene(boxHeight = 3, grassHeight: number | 'unmeasured' = 0): WorldScene {
-      const mesh = (height: number, across: number): PrototypeMesh => ({
-        geometry: new THREE.BoxGeometry(across, height, across).translate(0, height / 2, 0),
+    /** A scene to frame sectors in, whose box is `boxHeight` meters tall and a meter across. */
+    function framingScene(boxHeight = 3): WorldScene {
+      const box: PrototypeMesh = {
+        geometry: new THREE.BoxGeometry(1, boxHeight, 1).translate(0, boxHeight / 2, 0),
         material: new THREE.MeshBasicMaterial(),
         matrix: new THREE.Matrix4(),
-      });
-      const scatter: readonly string[] = [...GRASS_MODEL_IDS, PEBBLE_MODEL_ID];
-      return makeScene({
-        ...stubModelAssets(),
-        prototypeMeshes: (id) =>
-          id === 'box'
-            ? [mesh(boxHeight, 1)]
-            : scatter.includes(id) && grassHeight !== 'unmeasured'
-              ? grassHeight === 0
-                ? []
-                : [mesh(grassHeight, 0)]
-              : undefined,
-      });
+      };
+      return makeScene({ ...stubModelAssets(), prototypeMeshes: (id) => (id === 'box' ? [box] : undefined) });
     }
+    /** How far past its ground a sector's turf shows: 0.3375 m tall, seen from 45° up, 0.24 m out from its root, and as far again as it is tall, leaning over. */
+    const TURF_SHOWS = 0.3375 + 0.24 + 0.3375;
     /** An outdoor sector 40 m from the player toward where the sun stands at `hour`, so its props' shadows fall back toward them under a low sun. */
     const towardLight = (hour: number): SectorView => {
       const { x, z } = sunState(hour, undefined).direction;
@@ -987,10 +983,10 @@ describe('sectors entering and leaving in play', () => {
       const passing = (z: number): ViewSweep => ({ ...standing(12), legs: [{ from: { x: 10, z }, to: { x: 150, z }, stray: 0 }] });
       // The view's near edge stands 50 m east of the player, where the ground starts.
       expect([scene.framesSector(view, passing(10)), scene.framesSector(view, passing(80))]).toEqual([true, false]);
-      expect([scene.framesSector(view, standing(12, 50 - FLAT_REACH - 0.01)), scene.framesSector(view, standing(12, 50 - FLAT_REACH + 0.01))]).toEqual([
-        false,
-        true,
-      ]);
+      expect([
+        scene.framesSector(view, standing(12, 50 - TURF_SHOWS - FLAT_REACH - 0.01)),
+        scene.framesSector(view, standing(12, 50 - TURF_SHOWS - FLAT_REACH + 0.01)),
+      ]).toEqual([false, true]);
     });
 
     it('frames a sector whose props throw a shadow into view at any hour a running clock passes, and none it leaves out still', () => {
@@ -1000,15 +996,15 @@ describe('sectors entering and leaving in play', () => {
       expect([scene.framesSector(view, standing(12)), scene.framesSector(view, running(16, 31))]).toEqual([false, true]);
     });
 
-    it('frames a sector whose ground lies out of reach but whose grass, standing and leaning over, reaches into view', () => {
-      // Its near edge half a meter past where the view reaches; grass 0.4 m tall reaches 0.8 m past it, as tall again as it leans.
-      const view = outdoorSector('FarMeadow', { x: 10 + FLAT_REACH + 0.5, z: 0 });
-      expect([framingScene(3, 0).framesSector(view, standing(12)), framingScene(3, 0.4).framesSector(view, standing(12))]).toEqual([false, true]);
+    it('frames a sector whose ground lies out of reach but whose turf, standing and leaning over, reaches into view', () => {
+      const beyond = (past: number): SectorView => outdoorSector('FarMeadow', { x: 10 + FLAT_REACH + past, z: 0 });
+      const scene = framingScene();
+      expect([scene.framesSector(beyond(TURF_SHOWS - 0.01), standing(12)), scene.framesSector(beyond(TURF_SHOWS + 0.01), standing(12))]).toEqual([true, false]);
     });
 
-    it('frames any sector of a model not measured yet, a scatter model included', () => {
+    it('frames any sector of a model not measured yet', () => {
       const view = outdoorSector('FarMeadow', { x: 600, z: 0 }, { placements: [placement('rug-1', 'rug')] });
-      expect([framingScene().framesSector(view, standing(12)), framingScene(3, 'unmeasured').framesSector(far(5), standing(12))]).toEqual([true, true]);
+      expect(framingScene().framesSector(view, standing(12))).toBe(true);
     });
   });
 });
@@ -1132,9 +1128,27 @@ describe('the painted ground', () => {
     expect(drawn?.neighbors.map((neighbor) => neighbor.name)).toEqual(['East']);
   });
 
+  /** An edit whose text three no longer has would leave the ground flat, matte, or without its shade, with no error. */
+  it("draws in three's lit shader with a slope, a roughness, and a contact shade of its own", () => {
+    const scene = makeScene();
+    scene.addSector(east());
+    const material = groundMeshes(scene)[0]!.material as THREE.MeshStandardMaterial;
+    const shader = patchedShader(material, THREE.ShaderLib.standard);
+    for (const replaced of ['vec4( diffuse, opacity )', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>']) {
+      expect(shader.fragmentShader).not.toContain(replaced);
+    }
+    const main = shader.fragmentShader.slice(shader.fragmentShader.indexOf('void main()'));
+    const order = ['float groundContact = ', 'float roughnessFactor = ', '\tnormal = normalize(', '#include <lights_fragment_begin>'].map((text) =>
+      main.indexOf(text),
+    );
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(material.defines).toHaveProperty('LOOK_GROUND');
+  });
+
   it('is settled for the sectors named once their grounds are painted, however far the others have come', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(stubModelAssets(), () => 0, { rasterize: held.run });
     scene.addSector(west());
     scene.addSector(outdoorSector('Far', { x: 200, z: 0 }));
     scene.tick(0.016);
@@ -1144,6 +1158,7 @@ describe('the painted ground', () => {
     );
     painted!.done(rasterizeGround(painted!.inputs));
     scene.tick(0.016);
+    settleContacts(scene);
     expect([scene.isSettled(['West']), scene.isSettled(['Far']), scene.isSettled()]).toEqual([true, false, false]);
 
     held.release();
@@ -1260,7 +1275,7 @@ describe('the painted ground', () => {
     const compileAsync = vi.fn((root: THREE.Object3D) =>
       root.name === 'somnio-ground' ? new Promise<THREE.Object3D>((resolve) => compiling.push(() => resolve(root))) : Promise.resolve(root),
     );
-    await scene.prewarm({ compileAsync });
+    await scene.prewarm({ domElement: document.createElement('canvas'), compileAsync, getRenderTarget: () => null, setRenderTarget: () => {} });
     scene.addSector(west([road]));
     scene.tick(0.016);
     const flat = groundAt(scene, 10, 10)!;
@@ -1768,7 +1783,7 @@ describe('the world clock', () => {
     expectNoDarkerThanNight(lapse.scene);
   });
 
-  /** At 07:00 and 19:00 the low sun and the twilight sky already light open ground above full night (about 0.65 against 0.572). */
+  /** At 07:00 and 19:00 the low sun and the twilight sky already light open ground above full night (about 1.45 against 0.804). */
   it('leaves the fill at its own where the suns as drawn already light open ground above full night', () => {
     for (const hour of [7, 19]) {
       const { scene } = settledAt(at(hour));
@@ -1924,7 +1939,7 @@ function lightTypes(scene: WorldScene): string[] {
     .sort();
 }
 
-describe('room lights', () => {
+describe('prop lights', () => {
   const prop = (stem: string) => ({ stem, expectedClips: [] });
   /** A candle, a lamp, a torch, a dais lit from the ceiling, and a threshold whose door opens into the room it stands in. */
   const registry = parseModelRegistry({
@@ -1945,8 +1960,16 @@ describe('room lights', () => {
     ],
   });
 
-  function litScene(options: { assets?: ModelAssets; wallNow?: () => number; reducedMotion?: boolean } = {}): WorldScene {
-    return new WorldScene(options.assets ?? stubModelAssets(), registry, 1, options.reducedMotion ?? false, undefined, undefined, undefined, options.wallNow);
+  function litScene(options: { assets?: ModelAssets; now?: () => number; wallNow?: () => number; reducedMotion?: boolean } = {}): WorldScene {
+    const { assets = stubModelAssets(), now, wallNow, reducedMotion = false } = options;
+    return new WorldScene(assets, registry, 1, reducedMotion, now, undefined, undefined, wallNow);
+  }
+
+  /** A scene at an hour of the day that does not pass. */
+  function sceneAt(hour: number, options: Omit<Parameters<typeof litScene>[0] & object, 'wallNow'> = {}): WorldScene {
+    const scene = litScene({ ...options, wallNow: () => 0 });
+    scene.setClock(hour * 3600);
+    return scene;
   }
 
   /** A 10 m room lit by a candle, a lamp, and a torch, whose door gap is on the south wall at x 5. */
@@ -1995,13 +2018,7 @@ describe('room lights', () => {
     }
   });
 
-  it('lights every flame of a room and draws its halo, and leaves a flame outdoors unlit with none', () => {
-    const outdoors = litScene();
-    outdoors.addSector(sector({ placements: [placement('candle-1', 'candle'), placement('lamp-1', 'lamp', { x: 8 })] }));
-    outdoors.tick(0.016);
-    expect(halos(outdoors)).toEqual([]);
-    expect(lit(outdoors)).toEqual([]);
-
+  it('lights every flame of a room and draws its halo', () => {
     const inside = litScene({ reducedMotion: true });
     inside.addSector(room('EdariaInn'));
     expect(halos(inside)).toHaveLength(3);
@@ -2012,6 +2029,116 @@ describe('room lights', () => {
     ]);
     const lamp = inside.placementNode('EdariaInn', 'lamp-1')!;
     expect(lit(inside).some((light) => light.position.distanceTo(lamp.localToWorld(new THREE.Vector3(0, 0.9, 0))) < 1e-9)).toBe(true);
+  });
+
+  it('lights a flame outdoors at night, its halo hung toward the camera, and neither by day', () => {
+    const scene = sceneAt(23, { reducedMotion: true });
+    scene.addSector(sector({ placements: [placement('lamp-1', 'lamp', { x: 4, z: 6, yaw: 90 })] }));
+    const [halo] = halos(scene);
+    /** The light and the width of the halo of an hour. */
+    const shownAt = (hour: number): { intensities: number[]; halo: number } => {
+      scene.setClock(hour * 3600);
+      scene.tick(0.016);
+      return { intensities: lit(scene).map((light) => light.intensity), halo: halo!.visible ? halo!.scale.x : 0 };
+    };
+
+    const night = shownAt(23);
+    expect(night.intensities).toEqual([expect.closeTo(1.6 * 4.6, 9)]);
+    expect(night.halo).toBeCloseTo(0.4 * 3.4, 9);
+    const [light] = lit(scene);
+    expect(light!.color.getHex()).toBe(0xffc88c);
+    expect(light!.distance).toBeCloseTo(4.2 * 1.8, 9);
+    // 0.22 m from the flame, 0.9 m over the lamp's foot, up the camera's 45 degrees and round its 35.
+    const [across, turn] = [0.22 * Math.SQRT1_2, (35 * Math.PI) / 180];
+    const hung = new THREE.Vector3(4 + across * Math.sin(turn), 0.9 + across, 6 + across * Math.cos(turn));
+    expect(halo!.getWorldPosition(new THREE.Vector3()).distanceTo(hung)).toBeLessThan(1e-9);
+    expect(light!.position.distanceTo(hung)).toBeLessThan(1e-9);
+
+    expect(shownAt(12)).toEqual({ intensities: [], halo: 0 });
+    // Halfway through lighting them, at 18:36.
+    const dusk = shownAt(18.6);
+    expect(dusk.intensities).toEqual([expect.closeTo((1.6 * 4.6) / 2, 9)]);
+    expect(dusk.halo).toBeCloseTo((0.4 * 3.4) / 2, 9);
+  });
+
+  it('has every flame outdoors glow, and lights the eight nearest the focus alone', () => {
+    const scene = sceneAt(23, { reducedMotion: true });
+    // A row a meter apart, whose first is the focus: the ninth stands 8 m off, and the lights come up over the 3 m short of it.
+    scene.addSector(sector({ placements: Array.from({ length: 12 }, (_, index) => placement(`candle-${index}`, 'candle', { x: index, z: 0 })) }));
+    scene.frameShot({ x: 0, z: 0 }, 7);
+    scene.tick(0.016);
+    expect(halos(scene).filter((halo) => halo.visible)).toHaveLength(12);
+    const lights = lit(scene);
+    expect(lights).toHaveLength(8);
+    const whole = 1.3 * OUTDOOR_FLAME.intensity;
+    expect(lights.slice(0, 5).map((light) => light.intensity)).toEqual(Array(5).fill(expect.closeTo(whole, 9)));
+    for (const light of lights.slice(5)) expect(light.intensity).toBeLessThan(whole);
+  });
+
+  it('flickers two flames outdoors out of step, each on the beat it had before more sectors came', () => {
+    const lamps = sector({ placements: [placement('lamp-1', 'lamp', { x: 4 }), placement('lamp-2', 'lamp', { x: 8 })] });
+    const burning = (more: SectorView[]): number[][] => {
+      const scene = sceneAt(23);
+      scene.addSector(lamps);
+      for (const each of more) scene.addSector(each);
+      return [0.1, 0.1, 0.1].map((dt) => {
+        scene.tick(dt);
+        return halos(scene)
+          .slice(0, 2)
+          .map((halo) => halo.scale.x);
+      });
+    };
+    const alone = burning([]);
+    for (const [first, second] of alone) expect(first).not.toBeCloseTo(second!, 3);
+    expect(burning([outdoorSector('NorthMeadow', { x: 0, z: -20 }, { placements: [placement('lamp-1', 'lamp')] })])).toEqual(alone);
+  });
+
+  it('lights a flame outdoors in the tick that builds it, once however often its sector is added, and no more once it leaves', () => {
+    const box = [{ geometry: new THREE.BoxGeometry(0.4, 1, 0.4), material: new THREE.MeshBasicMaterial(), matrix: new THREE.Matrix4() }];
+    const clock = { ms: 0 };
+    // Each build takes the frame's whole share, so a tick builds one.
+    const assets: ModelAssets = {
+      ...stubModelAssets(),
+      object: () => {
+        clock.ms += SECTOR_BUDGET_MS;
+        return undefined;
+      },
+      prototypeMeshes: () => box,
+    };
+    const scene = sceneAt(23, { assets, now: () => clock.ms, reducedMotion: true });
+    scene.spreadSectors = true;
+    scene.placeEntity(player({ position: { x: 10, z: 10 } }));
+    const lamps = Array.from({ length: 3 }, (_, index) => placement(`lamp-${index}`, 'lamp', { x: 1, z: 6 + index * 3 }));
+    const far = outdoorSector('FarMeadow', { x: 30, z: 0 }, { placements: lamps });
+    scene.addSector(far);
+    const counts = [0, 1, 2, 3].map(() => {
+      scene.tick(0.016);
+      return [lit(scene).length, halos(scene).filter((halo) => halo.visible).length];
+    });
+    expect(counts).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+      [3, 3],
+    ]);
+
+    scene.addSector(far);
+    scene.tick(0.016);
+    expect(lit(scene)).toHaveLength(3);
+    scene.removeSector('FarMeadow');
+    expect(lit(scene)).toEqual([]);
+  });
+
+  /** A halo draws with the program of the other sprites, a laugh's marks and Challenge's, which the prewarm compiles and keeps. */
+  it('draws a halo with a program the prewarm compiled, so dusk compiles nothing', async () => {
+    const scene = sceneAt(23);
+    const { renderer, uncompiled, unheld } = recordingCompiler();
+    await scene.prewarm(renderer);
+    scene.addSector(sector({ placements: [placement('lamp-1', 'lamp')] }));
+    scene.tick(0.016);
+    const halo = halos(scene).find((sprite) => sprite.parent === scene.placementNode('EdariaSquare', 'lamp-1'));
+    expect(uncompiled(halo!)).toEqual([]);
+    expect(unheld(programVariants(halo!))).toEqual([]);
   });
 
   it('flickers its flames, and holds them steady for reduced motion', () => {
@@ -2061,7 +2188,7 @@ describe('room lights', () => {
     const flames = lit(scene).filter((light) => !skylit().includes(light));
     expect(flames.every((light) => light.color.getHex() === PROP_LIGHT_COLOR && light.decay === PROP_LIGHT_DECAY)).toBe(true);
 
-    const outdoors = litScene();
+    const outdoors = sceneAt(23);
     outdoors.addSector(sector({ placements: [placement('dais-1', 'dais', { x: 5, z: 6 })] }));
     outdoors.tick(0.016);
     expect(lit(outdoors)).toEqual([]);
@@ -5659,8 +5786,8 @@ describe('overlay art keeps a readable size', () => {
 });
 
 describe('scatter', () => {
-  /** A tuft-shaped prop under a scaled, moved parent, as the pipeline's `SomnioNormalize` node stands over every prop `normalize_props.py` stages. */
-  function tuftModel(): THREE.Object3D {
+  /** A prop under a scaled, moved parent, as the pipeline's `SomnioNormalize` node stands over every prop `normalize_props.py` stages. */
+  function pebbleModel(): THREE.Object3D {
     const root = new THREE.Group();
     const normalize = new THREE.Group();
     normalize.scale.setScalar(0.5);
@@ -5670,9 +5797,9 @@ describe('scatter', () => {
     return root;
   }
 
-  /** Assets whose every object is the tuft model, drawn instanced from one cached prototype. */
+  /** Assets whose every object is the pebble's model, drawn instanced from one cached prototype. */
   function scatterAssets(): ModelAssets & { prototype: THREE.Object3D } {
-    const prototype = tuftModel();
+    const prototype = pebbleModel();
     return {
       ...stubModelAssets(),
       prototype,
@@ -5685,11 +5812,11 @@ describe('scatter', () => {
     return scene.scene.children.flatMap((root) => root.children.filter((child) => child.name === 'somnio-scatter'));
   }
 
-  /** A character whose one foot bone stands `height` meters above its root. */
-  function footed(height: number): THREE.Object3D {
+  /** A character whose one foot bone, named `bone`, stands `height` meters above its root. */
+  function footed(height: number, bone = 'footl'): THREE.Object3D {
     const root = new THREE.Object3D();
     const foot = new THREE.Object3D();
-    foot.name = 'footl';
+    foot.name = bone;
     foot.position.y = height / CHARACTER_SCALE;
     root.add(foot);
     return root;
@@ -5702,11 +5829,17 @@ describe('scatter', () => {
     });
   }
 
-  function instancesNear(group: THREE.Object3D, point: { x: number; z: number }, radius: number): number {
+  const instancedIn = (group: THREE.Object3D): THREE.InstancedMesh[] =>
+    group.children.filter((mesh): mesh is THREE.InstancedMesh => (mesh as THREE.InstancedMesh).isInstancedMesh);
+  /** The tiles of a group's turf, and what else grows with it: the flowers' heads and stems, and the pebbles. */
+  const turfIn = (group: THREE.Object3D): THREE.InstancedMesh[] => instancedIn(group).filter((mesh) => mesh.geometry.hasAttribute('aFloor'));
+  const strewnIn = (group: THREE.Object3D): THREE.InstancedMesh[] => instancedIn(group).filter((mesh) => !mesh.geometry.hasAttribute('aFloor'));
+
+  function instancesNear(meshes: readonly THREE.InstancedMesh[], point: { x: number; z: number }, radius: number): number {
     const matrix = new THREE.Matrix4();
     const at = new THREE.Vector3();
     let count = 0;
-    for (const mesh of group.children as THREE.InstancedMesh[]) {
+    for (const mesh of meshes) {
       for (let index = 0; index < mesh.count; index += 1) {
         mesh.getMatrixAt(index, matrix);
         at.setFromMatrixPosition(matrix);
@@ -5716,9 +5849,16 @@ describe('scatter', () => {
     return count;
   }
 
-  it('is settled only once every sector it draws has its field and its scatter placed', () => {
+  /** The sector with a box standing where one of its flowers grows without it, and where that is. */
+  function boxedOverFlower(sector: SectorView): { boxed: SectorView; at: Point } {
+    const { flowers } = scatterSector({ sector, neighbors: [], field: rasterizeGround({ sector, neighbors: [] }), registry: TEST_REGISTRY });
+    const at = flowers.find(({ x, z }) => x > 2 && x < 18 && z > 2 && z < 18)!;
+    return { boxed: { ...sector, placements: [placement('box-1', 'box', { x: at.x, z: at.z })] }, at };
+  }
+
+  it('is settled only once every sector it draws has its field and its scatter placed and its contact map drawn', () => {
     const held = heldJobs(rasterizeGround);
-    const scene = makeScene(scatterAssets(), undefined, { rasterize: held.run });
+    const scene = makeScene(scatterAssets(), () => 0, { rasterize: held.run });
     scene.addSector(sector());
     scene.addSector(outdoorSector('NorthMeadow', { x: 0, z: -20 }));
     expect(scene.isSettled()).toBe(false);
@@ -5732,13 +5872,15 @@ describe('scatter', () => {
     expect(scene.isSettled()).toBe(false);
     scene.tick(0.016);
     expect(scatterGroups(scene)).toHaveLength(2);
+    expect(scene.isSettled()).toBe(false);
+    settleContacts(scene);
     expect(scene.isSettled()).toBe(true);
   });
 
   /** A sector's scatter takes milliseconds, so it is placed off the frame, as the ground's field is. */
   it('keeps the last scatter drawn, and the scene unsettled, until the next is placed, asking once', () => {
     const held = heldJobs(scatterSector);
-    const scene = makeScene(scatterAssets(), undefined, undefined, { scatter: held.run });
+    const scene = makeScene(scatterAssets(), () => 0, undefined, { scatter: held.run });
     const west = outdoorSector('West', { x: 0, z: 0 });
     scene.addSector(west);
     scene.tick(0.016);
@@ -5747,9 +5889,11 @@ describe('scatter', () => {
     held.release();
     const [first] = scatterGroups(scene);
     expect(first).toBeDefined();
+    settleContacts(scene);
     expect(scene.isSettled()).toBe(true);
 
-    const boxed = { ...west, placements: [placement('box-1', 'box', { x: 10, z: 10 })] };
+    const { boxed, at } = boxedOverFlower(west);
+    expect(instancesNear(strewnIn(first!), at, 0.4)).toBeGreaterThan(0);
     scene.addSector(boxed);
     scene.tick(0.016);
     // The same sector again while its scatter is still on the way asks for nothing more.
@@ -5757,11 +5901,14 @@ describe('scatter', () => {
     scene.tick(0.016);
     expect(held.jobs).toHaveLength(1);
     expect(scatterGroups(scene)).toEqual([first]);
+    settleContacts(scene);
     expect(scene.isSettled()).toBe(false);
     held.release();
     expect(scatterGroups(scene)).toHaveLength(1);
     expect(scatterGroups(scene)[0]).not.toBe(first);
-    expect(instancesNear(scatterGroups(scene)[0]!, { x: 10, z: 10 }, 0.4)).toBe(0);
+    expect(instancesNear(strewnIn(scatterGroups(scene)[0]!), at, 0.4)).toBe(0);
+    // The turf runs on under the box, and its shader leaves out what the box lies on.
+    expect(instancesNear(turfIn(scatterGroups(scene)[0]!), at, 0.4)).toBeGreaterThan(0);
   });
 
   /** A door transfer or a login shows what grows under the player at once, as it does the ground. */
@@ -5777,6 +5924,7 @@ describe('scatter', () => {
     scene.placeEntity(player({ position: { x: 5, z: 5 } }));
     const [placed] = scatterGroups(scene);
     expect(placed?.parent?.visible).toBe(true);
+    expect(instancesNear(turfIn(placed!), { x: 5, z: 5 }, 1)).toBeGreaterThan(50);
     held.release();
     expect(scatterGroups(scene)).toEqual([placed]);
   });
@@ -5803,7 +5951,7 @@ describe('scatter', () => {
   it("compiles the programs what grows on the ground, a prop, a drop and a trophy lying on it, and a tap's ring draw in the prewarm, a ground's as its sector arrives, and keeps them past a door", async () => {
     // Each kind drawn with a material of its own type, so each is a program of its own.
     const model = (material: THREE.Material): THREE.Object3D => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), material));
-    const grass = model(new THREE.MeshLambertMaterial());
+    const box = model(new THREE.MeshStandardMaterial());
     const pebble = model(new THREE.MeshPhongMaterial());
     const lying = model(new THREE.MeshToonMaterial());
     const trophy = model(new THREE.MeshMatcapMaterial());
@@ -5811,7 +5959,7 @@ describe('scatter', () => {
       ...scatterAssets(),
       ground: () => lying.clone(),
       trophy: () => trophy.clone(),
-      prototypeMeshes: (id: string) => prototypeMeshesOf(id === PEBBLE_MODEL_ID ? pebble : grass),
+      prototypeMeshes: (id: string) => prototypeMeshesOf(id === PEBBLE_MODEL_ID ? pebble : box),
     };
     const scene = new WorldScene(
       assets,
@@ -5819,10 +5967,10 @@ describe('scatter', () => {
       1,
       false,
     );
-    const { compileAsync, uncompiled, released } = recordingCompiler();
-    await scene.prewarm({ compileAsync });
+    const { renderer, uncompiled, unheld } = recordingCompiler();
+    await scene.prewarm(renderer);
 
-    // A meadow grows grass and flowers, a wood grass and pebbles.
+    // A meadow grows turf and flowers, a wood turf and pebbles.
     scene.addSector(outdoorSector('West', { x: 0, z: 0 }, { placements: [placement('box-1', 'box', { x: 10, z: 10 })] }));
     scene.addSector(outdoorSector('Wood', { x: 20, z: 0 }, { ground: { backgroundMaterialId: 'forest-floor', marks: [] } }));
     scene.showLoot({ lootId: 'cap', x: 12, z: 12, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'common' } });
@@ -5844,7 +5992,7 @@ describe('scatter', () => {
     scene.showLoot({ lootId: 'wisp-2', x: 7, z: 7, contents: { kind: 'trophy', monsterKind: 'ghost' } });
     scene.tick(0.016);
     expect(groundMeshes(scene).length).toBeGreaterThan(0);
-    expect(released(scene.scene)).toEqual([]);
+    expect(unheld(programVariants(scene.scene))).toEqual([]);
   });
 
   it('drops a scatter placed for what its ground no longer is, or for a sector gone', () => {
@@ -5854,18 +6002,19 @@ describe('scatter', () => {
     scene.addSector(west);
     scene.tick(0.016);
     const stale = held.jobs.splice(0);
-    scene.addSector({ ...west, placements: [placement('box-1', 'box', { x: 10, z: 10 })] });
+    const { boxed: standing, at } = boxedOverFlower(west);
+    scene.addSector(standing);
     scene.tick(0.016);
     for (const job of stale) job.done(scatterSector(job.inputs));
     expect(scatterGroups(scene)).toEqual([]);
     held.release();
     const boxed = scatterGroups(scene)[0]!;
-    expect(instancesNear(boxed, { x: 10, z: 10 }, 0.4)).toBe(0);
+    expect(instancesNear(strewnIn(boxed), at, 0.4)).toBe(0);
 
     // Changed and changed back before the scatter for the change is placed.
     scene.addSector(west);
     scene.tick(0.016);
-    scene.addSector({ ...west, placements: [placement('box-1', 'box', { x: 10, z: 10 })] });
+    scene.addSector(standing);
     scene.tick(0.016);
     held.release();
     expect(scatterGroups(scene)).toEqual([boxed]);
@@ -5878,32 +6027,123 @@ describe('scatter', () => {
     expect(scatterGroups(scene)).toEqual([]);
   });
 
-  it('bends every mesh of a batch over one set of tilts, and lets every scatter mesh take shadows', () => {
-    const prototype = new THREE.Group();
-    prototype.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2), new THREE.MeshStandardMaterial()));
-    prototype.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(0, 0.3, 0), new THREE.MeshStandardMaterial()));
+  it('drops a scatter placed for the floor before the one drawn now', () => {
+    const fields = heldJobs(rasterizeGround);
+    const held = heldJobs(scatterSector);
+    const scene = makeScene(scatterAssets(), undefined, { rasterize: fields.run }, { scatter: held.run });
+    const west = outdoorSector('West', { x: 0, z: 0 });
+    scene.addSector(west);
+    scene.tick(0.016);
+    fields.release();
+    scene.tick(0.016);
+    const [onGrass] = held.jobs.splice(0);
+    scene.addSector({ ...west, ground: { backgroundMaterialId: 'cobble-town', marks: [] } });
+    scene.tick(0.016);
+    fields.release();
+    onGrass!.done(scatterSector(onGrass!.inputs));
+    expect(scatterGroups(scene)).toEqual([]);
+    scene.tick(0.016);
+    held.release();
+    expect(turfIn(scatterGroups(scene)[0]!)).toEqual([]);
+  });
+
+  it('grows the turf and the flowers without a pebble that failed to load, once the models have', async () => {
+    const scene = makeScene({ ...scatterAssets(), prototypeMeshes: () => undefined });
+    scene.addSector(outdoorSector('West', { x: 0, z: 0 }));
+    scene.tick(0.016);
+    expect(scatterGroups(scene)).toEqual([]);
+    await scene.prewarm();
+    scene.tick(0.016);
+    const [group] = scatterGroups(scene);
+    expect(turfIn(group!).length).toBeGreaterThan(0);
+    // The flowers' heads and stems.
+    expect(strewnIn(group!)).toHaveLength(2);
+  });
+
+  it('waits for the pebble while the models still load', async () => {
+    let load = (): void => {};
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    const { prototype, ...assets } = scatterAssets();
+    let cached = false;
     const scene = makeScene({
-      ...stubModelAssets(),
-      object: () => prototype.clone(),
-      prototypeMeshes: () => prototypeMeshesOf(prototype),
-      character: () => footed(0),
+      ...assets,
+      prewarm: () => loaded.then(() => void (cached = true)),
+      prototypeMeshes: () => (cached ? prototypeMeshesOf(prototype) : undefined),
     });
+    const warm = scene.prewarm();
+    scene.addSector(outdoorSector('West', { x: 0, z: 0 }, { ground: { backgroundMaterialId: 'forest-floor', marks: [] } }));
+    scene.tick(0.016);
+    expect(scatterGroups(scene)).toEqual([]);
+    load();
+    await warm;
+    scene.tick(0.016);
+    expect(strewnIn(scatterGroups(scene)[0]!).some((mesh) => !mesh.geometry.hasAttribute('aTilt'))).toBe(true);
+  });
+
+  it('compiles again once a lost context is back all but what draws from a pool, whose items may be on screen, a ground arriving later among them', async () => {
+    const scene = makeScene(scatterAssets());
+    const { renderer, compileAsync } = recordingCompiler();
+    const effects = vi.spyOn(CombatEffects.prototype, 'compile');
+    await scene.prewarm(renderer);
+    const land = (name: string, x: number): SectorView => outdoorSector(name, { x, z: 0 });
+    scene.addSector(land('West', 0));
+    scene.tick(0.016);
+    const grounds = (): number => compileAsync.mock.calls.filter(([root]) => root.name === 'somnio-ground').length;
+    const asked = grounds();
+    expect(asked).toBeGreaterThan(0);
+    const before = compileAsync.mock.calls.length;
+    renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    // The shades, the contact maps, the three kept meshes, the models with the scatter, and the two fades.
+    await vi.waitFor(() => expect(compileAsync.mock.calls).toHaveLength(before + 9));
+    expect(effects).toHaveBeenCalledTimes(1);
+    scene.addSector(land('East', 200));
+    scene.tick(0.016);
+    expect(grounds()).toBeGreaterThan(asked);
+  });
+
+  it('compiles all of it again where the context is lost while the models still load, once they have, and ends with that', async () => {
+    let load = (): void => {};
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    const prewarm = vi.fn(() => loaded);
+    const scene = makeScene({ ...scatterAssets(), prewarm });
+    const { renderer } = recordingCompiler();
+    let compiled = (): void => {};
+    const effects = vi
+      .spyOn(CombatEffects.prototype, 'compile')
+      .mockResolvedValueOnce()
+      .mockReturnValueOnce(new Promise((resolve) => (compiled = resolve)));
+    let ended = false;
+    const warm = scene.prewarm(renderer).then(() => (ended = true));
+    // Lost twice, and the models are asked for once all the same: asked for again meanwhile, each would load again.
+    for (let lost = 0; lost < 2; lost += 1) renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
+    expect(prewarm).toHaveBeenCalledTimes(1);
+    load();
+    await vi.waitFor(() => expect(effects).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect([ended, scene.warming]).toEqual([false, true]);
+    compiled();
+    await warm;
+    expect(effects).toHaveBeenCalledTimes(2);
+    expect(scene.warming).toBe(false);
+  });
+
+  it('bends both meshes of the flowers over one set of tilts and each tile of turf over its own, and lets every scatter mesh take shadows', () => {
+    const scene = makeScene({ ...scatterAssets(), character: () => footed(0) });
     scene.addSector(sector());
     scene.tick(0.016);
 
-    const meshes = scatterGroups(scene)[0]!.children as THREE.InstancedMesh[];
+    const meshes = instancedIn(scatterGroups(scene)[0]!);
     expect(meshes.every((mesh) => mesh.receiveShadow)).toBe(true);
     const meshesPerTilts = new Map<ArrayLike<number>, THREE.InstancedBufferAttribute[]>();
     for (const mesh of meshes) {
       const tilt = mesh.geometry.getAttribute('aTilt') as THREE.InstancedBufferAttribute | undefined;
       if (tilt !== undefined) meshesPerTilts.set(tilt.array, [...(meshesPerTilts.get(tilt.array) ?? []), tilt]);
     }
-    expect(meshesPerTilts.size).toBeGreaterThan(0);
-    // Each grass model and the flowers draw two meshes, both bending as one.
-    expect([...meshesPerTilts.values()].map((attributes) => attributes.length)).toEqual(Array.from({ length: meshesPerTilts.size }, () => 2));
+    // Nine tiles of turf over its 20 m, then the flowers' heads and stems.
+    expect([...meshesPerTilts.values()].map((attributes) => attributes.length)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 2]);
 
-    // A foot in one tuft flags both meshes' tilts for upload on every frame it moves them.
-    const tufted = meshes.find((mesh) => mesh.geometry.getAttribute('aTilt') !== undefined)!;
+    // A foot in one flower flags both meshes' tilts for upload on every frame it moves them.
+    const tufted = meshes.find((mesh) => meshesPerTilts.get(mesh.geometry.getAttribute('aTilt').array)?.length === 2)!;
     const matrix = new THREE.Matrix4();
     tufted.getMatrixAt(0, matrix);
     const root = new THREE.Vector3().setFromMatrixPosition(matrix);
@@ -5921,7 +6161,7 @@ describe('scatter', () => {
     scene.addSector(sector());
     scene.tick(0.016);
     const [group] = scatterGroups(scene);
-    // A second sector's grass, which keeps the spring and the uploads going once the first has left.
+    // A second sector's turf, which keeps the spring and the uploads going once the first has left.
     scene.addSector(outdoorSector('FarMeadow', { x: 0, z: -200 }));
     scene.tick(0.016);
     expect(scatterGroups(scene)).toHaveLength(2);
@@ -5956,13 +6196,14 @@ describe('scatter', () => {
     for (const attribute of tilts(first!)) expect(tilts(second!).map((other) => other.array)).not.toContain(attribute.array);
   });
 
-  it('stands an instance at the size and origin of a placed model, the parent node included', () => {
+  it('stands a pebble at the size and origin of a placed model, the parent node included', () => {
     const assets = scatterAssets();
     const scene = makeScene(assets);
-    scene.addSector(sector());
+    scene.addSector(sector({ ground: { backgroundMaterialId: 'forest-floor', marks: [] } }));
     scene.tick(0.016);
 
-    const instanced = scatterGroups(scene)[0]!.children[0] as THREE.InstancedMesh;
+    // A wood grows no flowers, so its pebbles are all that is not turf.
+    const [instanced] = strewnIn(scatterGroups(scene)[0]!) as [THREE.InstancedMesh];
     const placed = new THREE.Box3().setFromObject(assets.prototype);
     instanced.geometry.computeBoundingBox();
     const box = instanced.geometry.boundingBox!;
@@ -5970,13 +6211,17 @@ describe('scatter', () => {
     expect(box.max.toArray().map((value) => value.toFixed(6))).toEqual(placed.max.toArray().map((value) => value.toFixed(6)));
   });
 
-  it('frees its clones and instance buffers with its sector, and leaves the prototype alone', () => {
+  it("frees its clones, its instance buffers, and its turf's material with its sector, and leaves the prototype alone", () => {
     const assets = scatterAssets();
     const scene = makeScene(assets);
-    scene.addSector(sector());
+    scene.addSector(sector({ ground: { backgroundMaterialId: 'forest-floor', marks: [] } }));
     scene.tick(0.016);
-    const meshes = scatterGroups(scene)[0]!.children as THREE.InstancedMesh[];
-    const disposes = meshes.flatMap((mesh) => [vi.spyOn(mesh.geometry, 'dispose'), vi.spyOn(mesh, 'dispose')]);
+    const [group] = scatterGroups(scene);
+    const disposes = [
+      ...instancedIn(group!).flatMap((mesh) => [vi.spyOn(mesh.geometry, 'dispose'), vi.spyOn(mesh, 'dispose')]),
+      vi.spyOn(turfIn(group!)[0]!.material as THREE.Material, 'dispose'),
+    ];
+    expect(strewnIn(group!)).toHaveLength(1);
     const prototypeGeometry = (assets.prototype.children[0]!.children[0] as THREE.Mesh).geometry;
     const prototypeDispose = vi.spyOn(prototypeGeometry, 'dispose');
 
@@ -5999,26 +6244,22 @@ describe('scatter', () => {
     held.release();
     scene.tick(0.016);
     scene.tick(0.016);
-    expect(instancesNear(scatterGroups(scene)[0]!, { x: 10, z: 10 }, 0.4)).toBeGreaterThan(0);
+    const westGroup = (): THREE.Object3D => scatterGroups(scene).find((group) => instancesNear(turfIn(group), { x: 5, z: 5 }, 5) > 0)!;
+    const { boxed, at } = boxedOverFlower(west);
+    expect(instancesNear(strewnIn(westGroup()), at, 0.4)).toBeGreaterThan(0);
 
-    scene.addSector({ ...west, placements: [placement('box-1', 'box', { x: 10, z: 10 })] });
+    scene.addSector(boxed);
     scene.tick(0.016);
     scene.tick(0.016);
 
     expect(held.jobs).toEqual([]);
-    const westGroup = scatterGroups(scene).find((group) => instancesNear(group, { x: 5, z: 5 }, 5) > 0)!;
-    expect(instancesNear(westGroup, { x: 10, z: 10 }, 0.4)).toBe(0);
+    expect(instancesNear(strewnIn(westGroup()), at, 0.4)).toBe(0);
   });
 
-  it("keeps off a neighbor's placement whose footprint crosses the border, and off a neighbor's door moved with its placement", () => {
+  it("keeps its turf off a neighbor's door as its placement moves toward the border", () => {
     const scene = makeScene(scatterAssets());
-    const west = outdoorSector('West', { x: 0, z: 0 });
-    scene.addSector(west);
-    scene.addSector(outdoorSector('East', { x: 20, z: 0 }, { placements: [placement('box-1', 'box', { x: 0.2, z: 5 })] }));
-    scene.tick(0.016);
-    const westGroup = (): THREE.Object3D => scatterGroups(scene).find((group) => instancesNear(group, { x: 5, z: 5 }, 5) > 0)!;
-    expect(instancesNear(westGroup(), { x: 19.6, z: 5 }, 0.3)).toBe(0);
-
+    scene.addSector(outdoorSector('West', { x: 0, z: 0 }));
+    const westGroup = (): THREE.Object3D => scatterGroups(scene).find((group) => instancesNear(turfIn(group), { x: 5, z: 5 }, 5) > 0)!;
     const doorAt = (x: number): SectorView =>
       outdoorSector(
         'East',
@@ -6030,10 +6271,10 @@ describe('scatter', () => {
       );
     scene.addSector(doorAt(5));
     scene.tick(0.016);
-    expect(instancesNear(westGroup(), { x: 19.7, z: 10 }, 0.3)).toBeGreaterThan(0);
+    expect(instancesNear(turfIn(westGroup()), { x: 19.7, z: 10 }, 0.3)).toBeGreaterThan(0);
     scene.addSector(doorAt(0.3));
     scene.tick(0.016);
-    expect(instancesNear(westGroup(), { x: 19.7, z: 10 }, 0.3)).toBe(0);
+    expect(instancesNear(turfIn(westGroup()), { x: 19.7, z: 10 }, 0.3)).toBe(0);
   });
 
   it("keeps off a placement of a neighbor held undrawn beside it as off a drawn one's, and grows nothing for the one held", () => {
@@ -6053,7 +6294,7 @@ describe('scatter', () => {
     expect(drawn?.neighbors).toEqual([east]);
   });
 
-  it('grows on a sector drawn before its models were cached once they are', async () => {
+  it("grows on a sector drawn before the pebble's model was cached once it is", async () => {
     const assets = scatterAssets();
     let cached = false;
     const scene = makeScene({ ...assets, prototypeMeshes: (id) => (cached ? assets.prototypeMeshes(id) : undefined) });
@@ -6068,24 +6309,29 @@ describe('scatter', () => {
     expect(scatterGroups(scene)).toHaveLength(1);
   });
 
+  /** Whether a foot of a body bends the grass over ten frames, with its bone named `bone` and `height` meters above the ground. */
+  function footBends(height: number, bone = 'footl'): boolean {
+    const scene = makeScene({ ...scatterAssets(), character: () => footed(height, bone) });
+    scene.addSector(sector());
+    scene.tick(0.016);
+    const group = scatterGroups(scene)[0]!;
+    const { array } = turfIn(group)[0]!.instanceMatrix;
+    scene.placeEntity(player({ id: 'peer-1', kind: 'peer', position: { x: array[12]! + 0.02, z: array[14]! } }));
+    for (let frame = 0; frame < 10; frame += 1) scene.tick(1 / 60);
+    return tilts(group).some((attribute) => [...(attribute.array as Float32Array)].some((value) => Math.abs(value) > 0.1));
+  }
+
   it('bends the grass a foot on the ground touches, and none for a foot lifted 0.2 m', () => {
-    for (const [height, bends] of [
-      [0, true],
-      [0.2, false],
-    ] as const) {
-      const assets = scatterAssets();
-      const scene = makeScene({ ...assets, character: () => footed(height) });
-      scene.addSector(sector());
-      scene.tick(0.016);
-      const group = scatterGroups(scene)[0]!;
-      const matrix = new THREE.Matrix4();
-      (group.children[0] as THREE.InstancedMesh).getMatrixAt(0, matrix);
-      const root = new THREE.Vector3().setFromMatrixPosition(matrix);
-      scene.placeEntity(player({ id: 'peer-1', kind: 'peer', position: { x: root.x + 0.02, z: root.z } }));
-      for (let frame = 0; frame < 10; frame += 1) scene.tick(1 / 60);
-      const bent = tilts(group).some((attribute) => [...(attribute.array as Float32Array)].some((value) => Math.abs(value) > 0.1));
-      expect(bent, `foot at ${height} m`).toBe(bends);
-    }
+    expect([footBends(0), footBends(0.2)]).toEqual([true, false]);
+  });
+
+  /** The names `GLTFLoader` gives the bones of the pack's `ForestWolf`, `ForestBoar`, and `ForestBogey` that rest on the ground. */
+  it.each([
+    ['wolf', ['FFL', 'FFR', 'FFBL', 'FFBR']],
+    ['boar', ['Solebody_L', 'Solebody_R', 'Solebody001_L', 'Solebody001_R']],
+    ['bogey', ['Foot1', 'Foot-1']],
+  ])("bends the grass under each of a %s's feet", (_kind, bones) => {
+    expect(bones.filter((bone) => !footBends(0, bone))).toEqual([]);
   });
 
   /** A scene grown with grass, and the root of its first tuft, whose lean `tilt` reads. */

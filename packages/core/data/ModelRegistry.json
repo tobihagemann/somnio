@@ -2755,54 +2755,6 @@
     {
       "colliders": [],
       "footprint": {
-        "depth": 0.066,
-        "width": 0.147
-      },
-      "id": "grass-1-a",
-      "model": {
-        "expectedClips": [],
-        "stem": "Grass1A"
-      }
-    },
-    {
-      "colliders": [],
-      "footprint": {
-        "depth": 0.218,
-        "width": 0.24
-      },
-      "id": "grass-1-b",
-      "model": {
-        "expectedClips": [],
-        "stem": "Grass1B"
-      }
-    },
-    {
-      "colliders": [],
-      "footprint": {
-        "depth": 0.067,
-        "width": 0.11
-      },
-      "id": "grass-2-a",
-      "model": {
-        "expectedClips": [],
-        "stem": "Grass2A"
-      }
-    },
-    {
-      "colliders": [],
-      "footprint": {
-        "depth": 0.172,
-        "width": 0.174
-      },
-      "id": "grass-2-b",
-      "model": {
-        "expectedClips": [],
-        "stem": "Grass2B"
-      }
-    },
-    {
-      "colliders": [],
-      "footprint": {
         "depth": 0.082,
         "width": 0.082
       },
@@ -3209,6 +3161,31 @@
       "model": {
         "expectedClips": [],
         "stem": "NoticeBoard"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.5,
+          "width": 0.5,
+          "x": -0.615,
+          "z": -0.25
+        }
+      ],
+      "footprint": {
+        "depth": 0.5,
+        "width": 1.23
+      },
+      "id": "town-lamp",
+      "light": {
+        "kind": "lamp",
+        "x": 0.375,
+        "y": 1.17,
+        "z": 0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "TownLamp"
       }
     },
     {

@@ -14,6 +14,7 @@ import {
 } from '@/scene/cameraRig';
 import { yawStep } from '@/scene/yawSlew';
 import { CHARACTER_SCALE, easedHeight, placeholderFootprint } from '@/scene/placement';
+import { CAMERA } from '../../core/scripts/compose/rules.ts';
 import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
 
 describe('orthographic scale is a HALF-height', () => {
@@ -205,6 +206,10 @@ describe('rig constants', () => {
     ['farClip', ORTHO_RIG.farClip, 500],
   ])('pins %s', (_name, value, expected) => {
     expect(value).toBe(expected);
+  });
+
+  it('stands where the land composer has the camera, so its woods hide no floor from it', () => {
+    expect(CAMERA).toEqual({ yawDegrees: ORTHO_RIG.yawDegrees, pitchDegrees: ORTHO_RIG.pitchDegrees });
   });
 
   it.each([

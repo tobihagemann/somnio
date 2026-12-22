@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { WARDROBE_LAYERS, WardrobeMaterial, WardrobeTextures, bakeOutfit, preparePiece } from '@/scene/wardrobe';
+import { patchedShader } from './helpers/patchedShader';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -246,13 +247,7 @@ describe('wardrobe bake', () => {
   it("patches three's standard shader to read each vertex's layer and sample the texture array", () => {
     const textures = new WardrobeTextures();
     const material = new WardrobeMaterial(textures);
-    const shader = {
-      uniforms: {},
-      vertexShader: THREE.ShaderLib.standard.vertexShader,
-      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
-    } as unknown as THREE.WebGLProgramParametersWithUniforms;
-
-    material.onBeforeCompile(shader);
+    const shader = patchedShader(material, THREE.ShaderLib.standard);
 
     expect(shader.uniforms['wardrobeMap']!.value).toBe(textures.array);
     expect(shader.vertexShader).toContain('vWardrobeLayer = layer;');

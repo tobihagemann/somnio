@@ -136,7 +136,11 @@ describe('worker jobs', () => {
     const [transfer] = FakeWorker.last!.answer();
 
     expect(scatters).toEqual([scatterSector(inputs)]);
-    expect(transfer).toEqual([]);
+    const { turf } = scatters[0]!;
+    expect(turf.length).toBeGreaterThan(0);
+    expect(new Set(transfer)).toEqual(
+      new Set(turf.flatMap(({ matrices, floors, roots, index }) => [matrices, floors, roots, index.starts, index.order].map((values) => values.buffer))),
+    );
   });
 
   it('rasterizes where a body can walk in the walk worker', async () => {

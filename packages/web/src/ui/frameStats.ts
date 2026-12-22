@@ -11,6 +11,7 @@ export interface FrameSample {
   triangles: number;
   programs: number;
   canvas: { width: number; height: number; pixelRatio: number };
+  detailStep: number;
 }
 
 export interface FrameStatsSummary {
@@ -26,6 +27,8 @@ export interface FrameStatsSummary {
   triangles: number;
   programs: number;
   canvas: { width: number; height: number; pixelRatio: number };
+  /** How many steps of detail the last frame drew without (`DETAIL_STEPS`), 0 for the full look. */
+  detailStep: number;
 }
 
 interface Spread {
@@ -67,6 +70,7 @@ export class FrameStats {
       triangles: Math.round(meanOf(samples.map((sample) => sample.triangles))),
       programs: last.programs,
       canvas: { ...last.canvas },
+      detailStep: last.detailStep,
     };
   }
 }

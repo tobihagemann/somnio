@@ -46,6 +46,7 @@ import {
   modelToWorld,
   neighborSectors,
   nightmareLabelKey,
+  isObstacle,
   objectModel,
   paddedRasterRect,
   peopleScale,
@@ -64,6 +65,7 @@ import {
   seededSequence,
   trophyLabelKey,
   turnedFacing,
+  widenedRect,
   wornLook,
   worldSecondsAt,
   worldToModel,
@@ -160,6 +162,7 @@ import {
 import type { AnimationPose, Gesture, OneShot } from './animation';
 import { ONE_SHOT_VOICES, POSE_VOICES, Utterance } from './actionSounds';
 import { ORTHO_RIG, applyFrustum, cameraPosition, clampedScale, frustumBounds, scaleForZoomFactor } from './cameraRig';
+import { ACROSS_VIEW, TOWARD_CAMERA } from './cameraVectors';
 import {
   CRUMBLE_SECONDS,
   CombatEffects,
@@ -175,27 +178,36 @@ import type { BudModel, CombatSound } from './combatEffects';
 import { HEALTH_LOW_TEXT, sayCombatText } from './combatText';
 import type { BlowTold, MendTold } from './combatText';
 import { phraseBag } from './dancePhrases';
-import { BOSS_FIGHT_LIGHT, SUN_SHADOW, doorLightState, longestShadow, nightFloorHemisphere, sunState } from './dayNightSun';
+import { BOSS_FIGHT_LIGHT, SUN_SHADOW, doorLightState, lampLevel, longestShadow, nightFloorHemisphere, sunState } from './dayNightSun';
 import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
 import { groundFieldChannels, groundFieldKey, rasterizeGround } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
-import { groundFragmentChunks, groundPalette, groundProgramKey } from './groundMaterials';
+import { groundFragmentChunks, groundPalette, groundProgramKey, waterFlow } from './groundMaterials';
 import type { GroundMaterialId } from './groundMaterials';
 import { defaultGroundRasterizer } from './groundRasterizer';
 import type { GroundRasterizer } from './groundRasterizer';
-import { FLAT_TILT, GrassSpring, IMPACT_PRESS_RATE, PRESS_SETTLE_SECONDS } from './grassSpring';
+import { FLAT_TILT, GrassSpring, IMPACT_PRESS_RATE, PRESS_SETTLE_SECONDS, indexTufts } from './grassSpring';
 import type { GrassBatch, GrassContact } from './grassSpring';
-import { GRASS_MODEL_IDS, PEBBLE_MODEL_ID, scatterSector } from './scatter';
-import type { Scatter, ScatterTuft } from './scatter';
+import { PEBBLE_MODEL_ID, TURF_REACH, scatterSector } from './scatter';
+import type { Scatter, ScatterFlower, ScatterPebble } from './scatter';
 import { defaultScatterer } from './scatterer';
 import type { Scatterer } from './scatterer';
+import { GROUND_DRAW_ORDER, bendInstances, groundDepthMesh, thinTurf, turfMaterial, turfMesh } from './turf';
+import { MAX_PIXEL_RATIO } from './detail';
+import type { Detail } from './detail';
 import { layoutBubbles, tailTip } from './bubbleLayout';
 import { EliteAuras } from './eliteAuras';
 import { ExpressionMarks } from './expressionMarks';
+import { FadeOccluders } from './fadeOccluders';
+import { RestoredContext } from './restoredContext';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
 import { Ropes } from './ropes';
 import { REFUSAL_PLATE, RefusalPlates } from './refusalPlates';
+import { BodyShades } from './bodyShades';
+import type { BodyShade } from './bodyShades';
+import { ContactMaps, SectorContacts, contactRect } from './contactMaps';
+import type { ContactCompiler, Standing } from './contactMaps';
 import { BURST_ARC, LootMarkers, THROW_ARC } from './lootMarkers';
 import type { LootThrow } from './lootMarkers';
 import { DottedTrail } from './dottedTrail';
@@ -216,6 +228,7 @@ import {
 import type { RasterArt } from './overlayArt';
 import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT, easedHeight, placeholderFootprint } from './placement';
 import {
+  OUTDOOR_FLAME,
   PROP_LIGHT_COLOR,
   PROP_LIGHT_DECAY,
   PROP_LIGHT_DISTANCE,
@@ -224,18 +237,22 @@ import {
   SKYLIGHT,
   flameFlicker,
   flameLights,
+  flamePhaseAt,
   flamePhases,
+  nearestFlames,
   shareLights,
   sharedLight,
 } from './propLights';
 import type { Flame, FlameKind } from './propLights';
 import { SKINNED_DEPTH_MATERIAL, prototypeMeshesOf } from './modelAssets';
 import type { ModelAssets, PrototypeMesh } from './modelAssets';
+import { noiseLattice } from './noiseLattice';
 import { PORTRAIT, PORTRAIT_LAYERS, PORTRAIT_SLOTS, PortraitPass, bodyFraming, portraitFraming, setPortraitLayer } from './portraits';
 import type { PortraitRenderer, PortraitShot, PortraitSlot, PortraitSubject } from './portraits';
 import { yawStep } from './yawSlew';
 import { guardDirectLights } from './lightGuard';
 import { smoothShadowEdges } from './shadowEdges';
+import { LOOK_REACH, LookClock, installWorldLook } from './worldLook';
 import { BAKED_OUTFIT, WARDROBE_STEP_MS, WardrobeMaterial, WardrobeTextures, bakeOutfit, isPrepared, preparePiece } from './wardrobe';
 import type { PreparedPiece } from './wardrobe';
 import { entry } from './weakEntry';
@@ -287,6 +304,8 @@ interface EntityRenderState {
   headHeight: number;
   /** How far across the ground the model reaches from its node, a snout or a tail included, measured with `headHeight` in the same pose. A press picks the body by at least this. A placeholder's is `0`, since it is drawn from the radius. */
   bodyReach: number;
+  /** How far over its node the model's lowest point hangs in the same pose: above `0` for a body that hovers or flies. */
+  clearance: number;
   /** The model's head bone, which a fallen body's head is followed down by; `undefined` for a model without one. */
   headBone: THREE.Object3D | undefined;
   /** The model's chest bone, which takes a share of a sitter's head turn; `undefined` for a model without one. */
@@ -473,13 +492,13 @@ interface DressingStep {
 
 /** A body leaving the scene, no entity of it any more, taken out over `seconds` from `startedAt` (`WorldScene.depart`). */
 interface DepartingBody {
-  node: THREE.Object3D;
-  mixer: THREE.AnimationMixer | undefined;
-  clips: BodyClips;
+  state: EntityRenderState;
   startedAt: number;
   seconds: number;
-  /** Takes it `k` of the way out: 0 as it was, 1 gone. */
-  step(k: number): void;
+  /** Takes it `k` of the way out, 0 as it was and 1 gone, and answers how much of it is left to see. */
+  step(k: number): number;
+  /** What its last step answered. */
+  shown: number;
   /** Lets go of what its going made, once its node is disposed. */
   end?(): void;
 }
@@ -563,18 +582,23 @@ interface PlacedModel {
   node: THREE.Object3D;
   placement: Placement;
   isPlaceholder: boolean;
-  /** The flame it carries in a room; `undefined` for a model with none, and for every placement outdoors. */
+  /** The flame it carries; `undefined` for a model with none. */
   emitter: Emitter | undefined;
   /** Where the light it carries from the ceiling hangs in a room, drawing nothing; `undefined` for a model with none, and for every placement outdoors. */
   skylight: THREE.Object3D | undefined;
 }
 
-/** A flame a room's placement carries. Its halo hangs on the placement's node, where the flame burns, so it moves and turns with it. */
+/** A flame a placement carries. Its halo hangs on the placement's node, where the flame burns, so it moves and turns with it. */
 interface Emitter {
   kind: FlameKind;
   halo: THREE.Sprite;
-  /** Where in its flicker it is, spread over the space's flames as the pool is given to them (`flamePhases`). */
+  /** Where in its flicker it is: in a room spread over its flames as the pool is given to them (`flamePhases`), outdoors by where it stands (`flamePhaseAt`). */
   phase: number;
+}
+
+/** A flame outdoors, with where its halo hangs as of the last frame that lit it and how bright its kind burns. */
+interface OutdoorFlame extends Flame {
+  emitter: Emitter;
 }
 
 /** The flames one pool light lights, with where each burned as of the last frame and how bright its kind burns. */
@@ -616,7 +640,7 @@ interface ModelReach {
   across: number;
 }
 
-/** What a sector no longer drawn leaves to dispose: its group, its ground, and its scatter, disposed at once or, left in play, by a later step (`workSectors`). */
+/** What a sector no longer drawn leaves to dispose: its group, its ground with its contact map, and its scatter, disposed at once or, left in play, by a later step (`workSectors`). */
 interface SectorDisposal {
   group: THREE.Object3D | undefined;
   ground: DrawnGround | undefined;
@@ -657,8 +681,10 @@ interface DrawnGround {
   pending: string | undefined;
   /** A field that has arrived and waits for its program to compile, still drawing the one before; one for anything but `pending` is stale. */
   compiling: { key: string; field: GroundField } | undefined;
-  /** What grows on the ground, and what it was placed from: the field and the placements and doors here and next door. */
-  scatter: { group: THREE.Object3D; key: string; batches: GrassBatch[] } | undefined;
+  /** What stands on the ground, as it was last drawn from above. */
+  contacts: SectorContacts;
+  /** What grows on the ground, its tiles of turf among it, and what it was placed from: the field and the placements and doors here and next door. */
+  scatter: { group: THREE.Object3D; key: string; batches: GrassBatch[]; turf: THREE.InstancedMesh[] } | undefined;
   /** What the scatter asked for last was placed from; a scatter placed from anything else is stale. */
   scatterPending: string | undefined;
 }
@@ -690,15 +716,23 @@ export const SECTOR_BUDGET_MS = 1;
 
 /**
  * The longest each step of the sectors' work has taken, in milliseconds of script, so a step starts
- * only where its worst case fits the frame's `SECTOR_BUDGET_MS`. `build` is one placement built and
- * attached, its fixtures registered and marked, and `dispose` one left sector's group, ground, and
- * scatter disposed. Both were timed in headless Chrome on the reference at load 3 to 7, at the page
- * clock's 0.1 ms resolution, over crossings of Edaria Square's west and north gates by day and at
- * dusk. A placement was built in at most 0.3 ms over 2,730 builds. A left sector was disposed in at
- * most 1.0 ms over 36, the Graveyard's 267 placements taking longest, so a disposal takes a frame's
- * slice to itself.
+ * only where its worst case fits the frame's `SECTOR_BUDGET_MS`, or where it is the frame's first.
+ * `build` is one placement built and attached, its fixtures registered and marked. Timed in headless
+ * Chrome on the reference at load 3 to 7, at the page clock's 0.1 ms resolution, over crossings of
+ * Edaria Square's west and north gates by day and at dusk, it took at most 0.3 ms over 2,730 builds.
+ * `dispose` is one left sector's group, ground, contact map, and scatter disposed, most of it the turf's
+ * tiles. At load 20 to 100, over twelve disposals of each of the 17 outdoor lands, it took 1.5 ms as a
+ * rule and at most 3.4 ms. That is past the whole budget, so a disposal runs only as its frame's first step.
  */
-export const SECTOR_STEP_MS = { build: 0.3, dispose: 1 } as const;
+export const SECTOR_STEP_MS = { build: 0.3, dispose: 3.5 } as const;
+
+/**
+ * The longest a sector's contact map takes to draw, in milliseconds of script, so one is drawn only
+ * where its worst case fits what the frame's loading work left of `DRESSING_BUDGET_MS`. Timed in
+ * headless Chrome on the reference at load 19 to 70, over all 38 sectors and in play round Edaria
+ * Square, a map took at most 2.7 ms, but for a scene's first, which a reveal draws whatever it takes.
+ */
+export const CONTACT_MAP_MS = 3;
 
 /** How many ticks past the frame its sector left in a disposal waits behind the builds, after which it goes ahead of them (`workSectors`). */
 export const SECTOR_DISPOSAL_WAIT_FRAMES = 10;
@@ -733,11 +767,24 @@ const FASTEST_CLOSING_METERS_PER_SECOND =
  */
 const POSE_LEAD_METERS = FASTEST_CLOSING_METERS_PER_SECOND * (PRESS_SETTLE_SECONDS + MAX_TICK_DELTA);
 
+/**
+ * Where on a standing body to look for what hides it, in meters over where it stands and across the view:
+ * about a dreamer's chest at either side, and just over their head. Looked for on its middle line alone, a
+ * body all but hidden would count as seen through a narrow gap.
+ */
+const SIGHT_POINTS = [
+  { up: 0.45, across: -0.2 },
+  { up: 0.45, across: 0.2 },
+  { up: 0.8, across: 0 },
+] as const;
+
 /** The renderer a world scene draws through. */
 export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   guardDirectLights();
   smoothShadowEdges();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  installWorldLook();
+  // The stencil holds where turf shows (see `turf.ts`).
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
   configureWorldRenderer(renderer);
   return renderer;
 }
@@ -745,9 +792,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRende
 /**
  * three.js does not shadow at all unless asked, and without shadows every prop and character
  * reads as floating. PCF, three's own default, softens each edge, here over a 3x3 grid of taps
- * `shadow.radius` texels apart (`smoothShadowEdges`). The basic filter's hard edge reads as a
- * cut-out. Tone mapping keeps a lit wall from clipping to white, and the neutral curve keeps the
- * painted colors' hue where a filmic one would wash them toward gray.
+ * a texel apart (`smoothShadowEdges`). The basic filter's hard edge reads as a cut-out. Tone mapping
+ * keeps a lit wall from clipping to white, and the neutral curve keeps the painted colors' hue where a
+ * filmic one would wash them toward gray.
  */
 export function configureWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'shadowMap' | 'toneMapping' | 'toneMappingExposure'>): void {
   renderer.shadowMap.enabled = true;
@@ -757,14 +804,16 @@ export function configureWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'shad
 }
 
 /**
- * The finest the world is drawn, in pixels per CSS pixel. A phone at 3 would shade 2.25 times the
- * pixels of a cap at 2, for detail its screen barely shows. The speech bubbles' 2D canvas keeps the
- * display's own ratio, since its text costs little and blurs when scaled.
+ * Sizes the drawing buffer at the display's own pixel ratio, up to `maxPixelRatio`. It clears what the
+ * canvas shows, so a frame that sizes it does so before it renders.
  */
-const MAX_PIXEL_RATIO = 2;
-
-export function sizeWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'getPixelRatio' | 'setPixelRatio' | 'setSize'>, width: number, height: number): void {
-  const ratio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
+export function sizeWorldRenderer(
+  renderer: Pick<THREE.WebGLRenderer, 'getPixelRatio' | 'setPixelRatio' | 'setSize'>,
+  width: number,
+  height: number,
+  maxPixelRatio = MAX_PIXEL_RATIO,
+): void {
+  const ratio = Math.min(window.devicePixelRatio, maxPixelRatio);
   // `setPixelRatio` resizes the drawing buffer at the old size, so it runs only when the ratio changed.
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   renderer.setSize(width, height, false);
@@ -804,7 +853,7 @@ function watchPixelRatio(onChange: () => void, signal?: AbortSignal): void {
 
 /** Disposes a departing body, then what its going made. */
 function letGo(body: DepartingBody): void {
-  disposeSubtree(body.node);
+  disposeSubtree(body.state.node);
   body.end?.();
 }
 
@@ -859,6 +908,9 @@ const BUD_MODEL_ID = 'ver-bud';
 /** How much of its feed a summon stays whole for, through frame 15 of its 24 where the mandibles part, before it fades. */
 const FEED_HELD_SHARE = 15 / 24;
 
+/** How far the shade under a body reaches, in the body's own radii. */
+const BODY_SHADE_RADII = 1.4;
+
 /** The companion kind a summon's character model is, which it is heard by. */
 const companionKindOf = (modelId: string): CompanionKind | undefined => (isCompanionKind(modelId) ? modelId : undefined);
 /** The nightmare kind each character model is drawn for. */
@@ -900,9 +952,10 @@ export class WorldScene implements WorldRenderSurface {
   /** The sky above and the ground's bounce below, so no side of anything drops to black. */
   private readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   /**
-   * The pools of a room's flames: a fixed set, so the scene's light count, and with it every shader
-   * program, never changes from room to room. Flames standing close together share one where a room
-   * holds more flames than the set has lights. The ones without a flame to light stand at 0.
+   * The pools of the flames: a fixed set, so the scene's light count, and with it every shader program,
+   * never changes from space to space. Flames standing close together share one where a room holds more
+   * flames than the set has lights, and outdoors the nearest the focus take one each. The ones without a
+   * flame to light stand at 0.
    */
   private readonly propLights = Array.from(
     { length: PROP_LIGHT_POOL_SIZE },
@@ -921,6 +974,10 @@ export class WorldScene implements WorldRenderSurface {
   private sharedLights: SharedLight[] = [];
   /** Where the skylights the pool lights first hang, which during a held swap are still the outgoing space's. */
   private skylights: THREE.Object3D[] = [];
+  /** The flames outdoors in the space being built, each from the moment its placement is built until its sector leaves. */
+  private flames: OutdoorFlame[] = [];
+  /** The flames outdoors the pool lights, which during a held swap are still the outgoing space's. */
+  private litFlames: readonly OutdoorFlame[] = [];
   /** Whether the space on screen has a door its light falls in through. */
   private litDoor = false;
   /** Holds the flames steady. */
@@ -936,7 +993,11 @@ export class WorldScene implements WorldRenderSurface {
   private spaceRoot = new THREE.Object3D();
   /** The outgoing space, parked on screen during a held swap. */
   private previousRoot: THREE.Object3D | undefined;
+  /** The contact maps of the outgoing space's grounds, still on screen with it. */
+  private previousContacts: SectorContacts[] = [];
   private pendingPlayerReveal = false;
+  /** Which tick the last reveal came after. */
+  private revealedAfterTick: number | undefined;
   private readonly sectors = new Map<string, DrawnSector>();
   /** Sectors held undrawn beside the drawn ones (`holdBeside`), by name. */
   private readonly besideViews = new Map<string, SectorView>();
@@ -955,18 +1016,54 @@ export class WorldScene implements WorldRenderSurface {
   /** Sectors whose scatter may no longer match what it was placed from. */
   private readonly scatterDue = new Set<string>();
   private readonly scatterer: Scatterer;
+  private readonly contactMaps = new ContactMaps();
+  /** Sectors whose contact map may no longer show what stands on them. */
+  private readonly contactsDue = new Set<string>();
+  /** The sector a reveal shows the player in, whose map the next frame draws whatever else it does. */
+  private contactsRevealed: string | undefined;
+  /** The script the last tick spent on loading work, in milliseconds, and whether the frame has since captured any of the sun's snapshots. */
+  private loadingMs = 0;
+  private sunCaptured = false;
+  /** Whether `prewarm` has loaded every model it can, so one still missing has failed. */
+  private modelsLoaded = false;
+  /**
+   * A restored context has lost every contact map and every program compiled so far. In play the programs
+   * compile again here, except those of what is drawn from a pool, such as the combat effects. Compiling one
+   * of those takes an item from its pool, which may be one on screen, so each compiles as it is next drawn.
+   */
+  private readonly restored = new RestoredContext(() => {
+    for (const name of this.grounds.keys()) this.contactsDue.add(name);
+    this.groundPrograms.clear();
+    const compiler = this.compiler;
+    if (compiler === undefined) return;
+    if (this.prewarming) this.restoredInPrewarm = true;
+    else void Promise.all([this.compileKept(compiler), this.compileModels(compiler), this.compileFades(compiler)]);
+  });
+  private readonly bodyShades = new BodyShades();
+  /** What fades for hiding the player or their target, which during a held swap is still the outgoing space's. */
+  private readonly occluders = new FadeOccluders(2 * SIGHT_POINTS.length);
   private readonly grass = new GrassSpring();
   private readonly bending = new Map<GrassBatch, THREE.InstancedBufferAttribute[]>();
-  /** One bending copy of each prototype material grass is drawn with, shared by every batch and never freed. */
+  /** How much of each tile of turf is drawn. */
+  private turfShare = 1;
+  /** The look's clock, as the wind that sways the grass reads it. */
+  private readonly wind = { value: 0 };
+  /** One bending copy of each material the flowers are drawn with, shared by every batch and never freed. */
   private readonly bendingMaterials = new Map<THREE.Material, THREE.Material>();
   /**
-   * One mesh of each kind play builds with a material of its own and disposes, a ring, drawn nowhere
-   * and kept for its program. three frees a program with the last material that drew with it. Without
-   * it, a ring dropped after the last one went would compile the ring's shader again.
+   * One mesh of each kind play builds with a material of its own and disposes, a ring and a sector's
+   * turf, drawn nowhere and kept for its program. three frees a program with the last material that drew
+   * with it. Without them, a ring dropped after the last one went, or turf met after a room, would
+   * compile its shader again. The ground's depth under the turf draws with one material never freed, and
+   * is here only for `prewarm` to compile.
    */
-  private readonly programKeepers = [groundRingMesh(PRESS_MARKER_RADIUS, SELECTION_RING_COLOR)];
+  private readonly programKeepers = [
+    groundRingMesh(PRESS_MARKER_RADIUS, SELECTION_RING_COLOR),
+    new THREE.InstancedMesh(new THREE.PlaneGeometry(), turfMaterial(new SectorContacts(), this.wind), 1),
+    groundDepthMesh(UNIT_RECT),
+  ];
   /** What compiles the programs `prewarm` cannot know of before play, the grounds'; `undefined` until `prewarm` is given a renderer. */
-  private compiler: Pick<THREE.WebGLRenderer, 'compileAsync'> | undefined;
+  private compiler: ContactCompiler | undefined;
   /**
    * By program key, each ground program asked for, whether it has compiled, and the ground drawn
    * nowhere that keeps it, never freed, as `programKeepers` keep theirs. A ground's program depends on
@@ -978,8 +1075,10 @@ export class WorldScene implements WorldRenderSurface {
   private readonly heldReaches = new Map<string, GrassReach | undefined>();
   /** By `LootMarkers.lying`'s key, how a drop's model reaches into grass, measured once each; `undefined` for a model with no mesh. */
   private readonly lyingReaches = new Map<string, GrassReach | undefined>();
-  /** The clock the wind sways the grass by. */
-  private readonly wind = { value: 0 };
+  /** How far the water has run by the look's clock, as every ground reads it. */
+  private readonly groundFlow = { value: waterFlow(0) };
+  /** What the look's shaders read. During a held swap it stays the outgoing space's, as the light does. */
+  private readonly look: LookClock;
   private readonly entityStates = new Map<string, EntityRenderState>();
   /** By each model's `SHEATHE_CLIP` and `DRAW_CLIP`, the clip cut to the upper body that plays it (`upperBodyLayer`), made once per model, since every body of a model shares its clips. */
   private readonly upperBodyLayers = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
@@ -1000,6 +1099,8 @@ export class WorldScene implements WorldRenderSurface {
   /** The worn pieces still loading, by stem. */
   private readonly wearing = new Set<string>();
   private prewarming = false;
+  /** Whether a lost context came back since `prewarm` last began to compile, which then compiles all of it once more before it ends. */
+  private restoredInPrewarm = false;
   /** The bodies waiting to be dressed, by entity id, in the order they were queued. */
   private readonly dressing = new Map<string, DressingJob>();
   /** The bodies crumbling or fading out of the scene, no entities of it any more (`depart`). */
@@ -1082,6 +1183,7 @@ export class WorldScene implements WorldRenderSurface {
     ground: new THREE.Color(),
     props: new Array<number>(PROP_LIGHT_POOL_SIZE).fill(0),
     doorSpill: 0,
+    lookReach: 0,
   };
   private zoomFactor = 1;
   /** The scale a splash shot is framed at, which outranks the zoom until the player lands. */
@@ -1137,6 +1239,7 @@ export class WorldScene implements WorldRenderSurface {
       ),
     );
     this.reducedMotion = reducedMotion;
+    this.look = new LookClock(reducedMotion);
     this.now = now;
     this.wallNow = wallNow;
     this.groundRasterizer = groundRasterizer;
@@ -1214,6 +1317,7 @@ export class WorldScene implements WorldRenderSurface {
       this.refusals.root,
       this.ropes.root,
       this.expressions.root,
+      this.bodyShades.root,
       this.spaceRoot,
     );
     // The portraits draw under the world's own lights, retuned for the pass, so their light count and programs are the world's.
@@ -1224,6 +1328,7 @@ export class WorldScene implements WorldRenderSurface {
     this.scene.onAfterRender = () => this.uncull();
     // What shows past the world's edge, tinted with the light by `relight`.
     this.scene.background = new THREE.Color();
+    this.scene.fog = this.look.fog;
     this.relight();
     this.focusCamera(new THREE.Vector3());
   }
@@ -1248,6 +1353,20 @@ export class WorldScene implements WorldRenderSurface {
     this.applyFraming();
   }
 
+  /** Draws this much of the turf, and the clouds' shadows or none, wherever the scene goes from here. */
+  setDetail({ turfShare, clouds }: Pick<Detail, 'turfShare' | 'clouds'>): void {
+    this.turfShare = turfShare;
+    this.look.clouds = clouds;
+    for (const ground of this.grounds.values()) {
+      for (const tile of ground.scatter?.turf ?? []) thinTurf(tile, turfShare);
+    }
+  }
+
+  /** Whether a space entered waits hidden for the player's body to land in it, or was revealed since the last tick. */
+  get changingSpace(): boolean {
+    return this.pendingPlayerReveal || this.revealedAfterTick === this.ticks;
+  }
+
   /** Frames a shot with no player to follow: the camera looks at `focus` on the ground at `scale`, whatever the zoom. */
   frameShot(focus: Point, scale: number): void {
     this.shotScale = clampedScale(scale);
@@ -1268,14 +1387,19 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Warms the cache, then re-resolves everything still rendering a placeholder. Given the renderer,
    * it meanwhile compiles every combat effect's program, a drop's, an elite's aura's, a quest mark's,
-   * a rope's, a laugh's and a cry's marks', the ground's, and a ground ring's, which a first use would compile mid-play. Once the
-   * models are cached, it compiles every model and the scatter as play draws them, and the programs
-   * a fade draws each nightmare's body and each drop's model with, as `fadeOut` clones them.
+   * a rope's, a laugh's and a cry's marks', the contact maps', the bodies' shade's, a ground ring's, and
+   * the turf's, which a first use would compile mid-play. Once the models are cached, it compiles every
+   * model, the flowers, and the pebbles as play draws them, and the programs a fade draws each
+   * nightmare's body, each drop's model, and each placement's with, as `fadeOut` clones them.
    */
-  async prewarm(renderer?: Pick<THREE.WebGLRenderer, 'compileAsync'>): Promise<void> {
+  async prewarm(renderer?: ContactCompiler & Pick<THREE.WebGLRenderer, 'domElement'>): Promise<void> {
     this.prewarming = true;
+    if (renderer !== undefined) this.restored.watch(renderer.domElement);
     try {
-      await this.warmUp(renderer);
+      do {
+        this.restoredInPrewarm = false;
+        await this.warmUp(renderer);
+      } while (this.restoredInPrewarm);
     } finally {
       this.prewarming = false;
     }
@@ -1286,7 +1410,7 @@ export class WorldScene implements WorldRenderSurface {
     return this.prewarming;
   }
 
-  private async warmUp(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'> | undefined): Promise<void> {
+  private async warmUp(renderer: ContactCompiler | undefined): Promise<void> {
     this.compiler = renderer;
     await Promise.all([
       this.assets.prewarm(),
@@ -1296,17 +1420,27 @@ export class WorldScene implements WorldRenderSurface {
       renderer === undefined ? undefined : this.questMarkers.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.ropes.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.expressions.compile(renderer, this.camera, this.scene),
-      ...(renderer === undefined ? [] : this.programKeepers.map((keeper) => renderer.compileAsync(keeper, this.camera, this.scene))),
+      renderer === undefined ? undefined : this.compileKept(renderer),
     ]);
+    this.modelsLoaded = true;
     if (renderer !== undefined) await Promise.all([this.compileModels(renderer), this.compileFades(renderer)]);
     this.refreshResolvedModels();
   }
 
+  /** What the scene draws with one mesh or material it keeps: the bodies' shades, the contact maps, a ring, and the turf with the ground's depth under it. */
+  private async compileKept(renderer: ContactCompiler): Promise<void> {
+    await Promise.all([
+      this.bodyShades.compile(renderer, this.camera, this.scene),
+      this.contactMaps.compile(renderer),
+      ...this.programKeepers.map((keeper) => renderer.compileAsync(keeper, this.camera, this.scene)),
+    ]);
+  }
+
   /**
-   * Every model and each kind of scatter as play draws them, in the world's light, so the first sight
+   * Every model, the flowers, and the pebbles as play draws them, in the world's light, so the first sight
    * of a body, a dressed body, a held item, a drop, a prop, or a meadow compiles nothing mid-play.
-   * The models' and the pebbles' materials are the cache's, the grass's and the flowers' the scene's
-   * bending copies, and a dressed body's the scene's one, so each program outlives what drew it here.
+   * The models' and the pebbles' materials are the cache's, the flowers' the scene's bending copies, and
+   * a dressed body's the scene's one, so each program outlives what drew it here.
    * The scatter compiles after the models: a pebble draws one material both placed and instanced, and
    * `compileAsync` waits for the program it compiled last for each material. The shadow pass's
    * programs are left to three, which compiles each on the frame it first draws.
@@ -1326,23 +1460,26 @@ export class WorldScene implements WorldRenderSurface {
     disposeSubtree(models);
 
     const scatter = new THREE.Group();
-    const one = (modelId: string): ScatterTuft[] => [{ modelId, x: 0, z: 0, yaw: 0 }];
-    for (const id of GRASS_MODEL_IDS) this.instanced(scatter, this.assets.prototypeMeshes(id) ?? [], one(id), true);
-    this.instanced(scatter, this.assets.prototypeMeshes(PEBBLE_MODEL_ID) ?? [], one(PEBBLE_MODEL_ID), false);
+    this.pebbles(scatter, this.assets.prototypeMeshes(PEBBLE_MODEL_ID) ?? [], [{ x: 0, z: 0, yaw: 0 }]);
     this.flowers(scatter, [{ x: 0, z: 0, color: 0xffffff, height: 0.1 }]);
     await renderer.compileAsync(scatter, this.camera, this.scene);
     disposeSubtree(scatter);
   }
 
-  /** Each model on its own meshes: a nightmare's skinned, as its body draws, and a drop's rigid. */
+  /**
+   * Each model on its own meshes: a nightmare's skinned, as its body draws, and a drop's and a placement's
+   * rigid. The box that stands for a placement whose model is missing can hide the player too.
+   */
   private async compileFades(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'>): Promise<void> {
-    const models = [
+    const leaving = [
       ...[...new Set(Object.values(MONSTER_KINDS).map((kind) => kind.characterModelId))].map((id) => this.assets.character(id)),
       ...this.groundDrops(),
       ...this.registry.trophyModels.map((rule) => this.assets.trophy(rule.id)),
     ].filter((model) => model !== undefined);
-    await compileFadeOut(renderer, models, this.camera, this.scene);
-    for (const model of models) disposeSubtree(model);
+    const objects = this.registry.objectModels.map((rule) => this.assets.object(rule.id)).filter((model) => model !== undefined);
+    const placed = [...objects, placementPlaceholder({ width: 1, depth: 1 })];
+    await Promise.all([compileFadeOut(renderer, leaving, this.camera, this.scene), compileFadeOut(renderer, placed, this.camera, this.scene, 'covered')]);
+    for (const model of [...leaving, ...placed]) disposeSubtree(model);
   }
 
   /**
@@ -1372,26 +1509,31 @@ export class WorldScene implements WorldRenderSurface {
     const own = this.cameraFollowId === undefined ? undefined : this.bubbles.get(this.cameraFollowId);
     this.carriedBubble = hold && own !== undefined ? { request: own.request, expiresAtMs: own.expiresAtMs } : undefined;
     this.heldBubbles = hold ? this.placedBubbles() : undefined;
-    disposeSubtree(this.previousRoot);
+    this.disposePrevious();
     if (hold) {
       // The held root stays on screen with nothing left to build it, and a zoom or a resize can still widen the view over it before the reveal.
       for (const drawn of this.sectors.values()) this.buildRest(drawn);
       this.previousRoot = this.spaceRoot;
+      this.previousContacts = [...this.grounds.values()].map((ground) => ground.contacts);
     } else {
+      this.occluders.clear();
       disposeSubtree(this.spaceRoot);
-      this.previousRoot = undefined;
+      for (const ground of this.grounds.values()) ground.contacts.dispose();
       this.litBrightness = undefined;
       this.fightLight = 0;
       // Nothing of the space before shows from here, so no frame may show its shadows either.
       this.sun.markDirty(true);
     }
     this.sectors.clear();
+    this.flames = [];
     this.besideViews.clear();
     // The ground meshes go with the space root they hang in, as everything else of the space does.
     this.grounds.clear();
     this.dirtyGrounds.clear();
     this.groundGeneration += 1;
     this.scatterDue.clear();
+    this.contactsDue.clear();
+    this.contactsRevealed = undefined;
     this.grass.clear();
     this.bending.clear();
     this.entityStates.clear();
@@ -1431,21 +1573,31 @@ export class WorldScene implements WorldRenderSurface {
     if (!hold) this.lightDrawnSpace();
   }
 
+  /** Disposes the space held on screen, if any, with its fades and its grounds' contact maps. */
+  private disposePrevious(): void {
+    if (this.previousRoot !== undefined) this.occluders.clear();
+    disposeSubtree(this.previousRoot);
+    this.previousRoot = undefined;
+    for (const contacts of this.previousContacts) contacts.dispose();
+    this.previousContacts = [];
+  }
+
   /**
    * Atomic swap once the local player lands: drop the held space and show the new one. The ground
-   * under the player and what grows on it are placed first, here and now, so the space never appears
-   * on a flat or bare floor.
+   * under the player and what grows on it are placed first, here and now, and its contact map is drawn
+   * before the next render, so the space never appears on a flat or bare floor.
    */
   private revealHeldSpaceIfPending(at: Point): void {
     if (!this.pendingPlayerReveal) return;
     this.paintGroundNow(at);
-    disposeSubtree(this.previousRoot);
-    this.previousRoot = undefined;
+    this.contactsRevealed = this.sectorUnder(at)?.name;
+    this.disposePrevious();
     this.heldBubbles = undefined;
     this.spaceRoot.visible = true;
     // No frame may show the held space's shadows over the new one.
     this.sun.markDirty(true);
     this.pendingPlayerReveal = false;
+    this.revealedAfterTick = this.ticks;
     // Here rather than at `enterSpace`, which would rescale the splash still on screen until now.
     this.shotScale = undefined;
     this.applyFraming();
@@ -1489,11 +1641,13 @@ export class WorldScene implements WorldRenderSurface {
     };
     this.sectors.set(sector.name, drawn);
     if (drawn.extent === undefined) this.buildRest(drawn);
+    if (sector.placements.length === 0) this.markContactsDue(sector.name);
     if (!this.grounds.has(sector.name)) {
       const paint = flatGroundPaint(this.groundInputs(sector));
       // Drawn at once, though its program may still compile, so the first sight of it waits on that compile. It is asked for now, and a sector comes within reach well before it comes into view.
       this.groundProgramReady(paint.materials);
-      const mesh = sectorGroundMesh(sector, { columns: 1, rows: 1 }, paint);
+      const contacts = new SectorContacts();
+      const mesh = sectorGroundMesh(sector, { columns: 1, rows: 1 }, paint, this.groundFlow, contacts);
       this.spaceRoot.add(mesh);
       this.grounds.set(sector.name, {
         mesh,
@@ -1501,6 +1655,7 @@ export class WorldScene implements WorldRenderSurface {
         field: undefined,
         pending: undefined,
         compiling: undefined,
+        contacts,
         scatter: undefined,
         scatterPending: undefined,
       });
@@ -1526,11 +1681,12 @@ export class WorldScene implements WorldRenderSurface {
     const touching = this.touchingSectors(name);
     const drawn = this.sectors.get(name);
     const ground = this.grounds.get(name);
-    this.forgetMarks(drawn);
+    this.forgetDrawn(drawn);
     this.sectors.delete(name);
     this.grounds.delete(name);
     this.sun.markDirty();
     this.dirtyGrounds.delete(name);
+    this.contactsDue.delete(name);
     for (const neighbor of touching) this.dirtyGrounds.add(neighbor);
     // Called between ticks, as the draw set follows the player, so the frame it leaves in is the next tick.
     const disposal: SectorDisposal = { group: drawn?.group, ground, leftIn: this.ticks + 1 };
@@ -1540,7 +1696,7 @@ export class WorldScene implements WorldRenderSurface {
       ground?.scatter?.group.removeFromParent();
       for (const batch of ground?.scatter?.batches ?? []) {
         this.bending.delete(batch);
-        this.grass.retire(batch);
+        this.grass.remove(batch);
       }
       this.disposals.push(disposal);
     } else {
@@ -1549,10 +1705,11 @@ export class WorldScene implements WorldRenderSurface {
     if (!this.pendingPlayerReveal) this.lightDrawnSpace();
   }
 
-  /** Disposes a sector no longer drawn: its group, its ground, and its scatter, whose tufts the grass spring forgets. */
+  /** Disposes a sector no longer drawn: its group, its ground with its contact map, and its scatter. */
   private disposeLeft({ group, ground }: SectorDisposal): void {
     disposeSubtree(group);
     disposeSubtree(ground?.mesh);
+    ground?.contacts.dispose();
     if (ground !== undefined) this.dropScatter(ground);
   }
 
@@ -1579,8 +1736,8 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Whether the grounds of the drawn sectors named, or of every drawn sector, are painted for their
-   * current inputs and their scatter placed, and every body is dressed in what it wears, so nothing
-   * drawn there is still to change.
+   * current inputs, their scatter placed, and their contact maps drawn, and every body is dressed in
+   * what it wears, so nothing drawn there is still to change.
    */
   isSettled(sectors: readonly string[] = [...this.sectors.keys()]): boolean {
     return (
@@ -1590,6 +1747,7 @@ export class WorldScene implements WorldRenderSurface {
           ground !== undefined &&
           !this.dirtyGrounds.has(name) &&
           !this.scatterDue.has(name) &&
+          !this.contactsDue.has(name) &&
           ground.field !== undefined &&
           ground.pending === undefined &&
           ground.scatterPending === undefined
@@ -1683,6 +1841,8 @@ export class WorldScene implements WorldRenderSurface {
         UNIT_RECT,
         { columns: 1, rows: 1 },
         { materials: [...materials], weights: [new Uint8Array(4), new Uint8Array(4)], borders: new Uint8Array(1) },
+        this.groundFlow,
+        new SectorContacts(),
       ),
     };
     this.groundPrograms.set(key, program);
@@ -1706,13 +1866,15 @@ export class WorldScene implements WorldRenderSurface {
       ground.compiling = { key, field };
       return;
     }
-    const mesh = sectorGroundMesh(this.sectors.get(name)!.view, field.raster, field);
+    const mesh = sectorGroundMesh(this.sectors.get(name)!.view, field.raster, field, this.groundFlow, ground.contacts);
     this.spaceRoot.add(mesh);
     disposeSubtree(ground.mesh);
     ground.mesh = mesh;
     ground.key = key;
     ground.field = field;
     ground.pending = undefined;
+    // What still grows for the field before would stand on this one.
+    ground.scatterPending = undefined;
     this.scatterDue.add(name);
   }
 
@@ -1730,16 +1892,69 @@ export class WorldScene implements WorldRenderSurface {
     this.updateScatter(nearest, this.grounds.get(nearest)!);
   }
 
+  /**
+   * What stands on the sector changed: its contact map is due again, and so are those of the drawn
+   * sectors touching it, whose maps reach over their border. The editor says so as it moves a placement.
+   */
+  markContactsDue(name: string): void {
+    for (const each of [name, ...this.touchingSectors(name)]) if (this.sectors.has(each)) this.contactsDue.add(each);
+  }
+
+  /**
+   * Draws what the world's render reads from maps of its own: the sun's snapshots, then a contact map where
+   * the frame has room for one (`drawContacts`). Run before each render of the world.
+   */
+  drawCaptures(renderer: THREE.WebGLRenderer): void {
+    this.drawSunSnapshots(renderer);
+    this.drawContacts(renderer);
+  }
+
+  /**
+   * Draws the contact map of one sector that is due, the nearest the camera first, once all its own
+   * placements are built. It is loading work, so only a frame whose tick left room for it draws one,
+   * and none does that captured any of the sun's snapshots. A reveal's frame draws the player's own
+   * whatever the frame holds, as its suns are captured whole.
+   */
+  drawContacts(renderer: THREE.WebGLRenderer): void {
+    this.restored.watch(renderer.domElement);
+    const revealed = this.contactsRevealed;
+    this.contactsRevealed = undefined;
+    const due = [...this.contactsDue].filter((name) => !this.unbuilt(this.sectors.get(name)!));
+    if (due.length === 0) return;
+    let next: string | undefined;
+    if (revealed !== undefined && due.includes(revealed)) next = revealed;
+    else if (!this.sunCaptured && this.loadingMs + CONTACT_MAP_MS <= DRESSING_BUDGET_MS)
+      next = due.reduce((best, name) => (this.distanceToSector(name) < this.distanceToSector(best) ? name : best));
+    if (next === undefined) return;
+    this.contactsDue.delete(next);
+    const covered = contactRect(sectorRect(this.sectors.get(next)!.view));
+    const standing = [next, ...this.touchingSectors(next)].flatMap((name) => this.placementsReaching(name, covered));
+    this.contactMaps.draw(renderer, this.grounds.get(next)!.contacts, covered, standing);
+  }
+
+  /** A sector's placements that may reach into `rect`. A placeholder's box is not what stands there, so none is among them. */
+  private placementsReaching(name: string, rect: Rect): Standing[] {
+    const drawn = this.sectors.get(name);
+    if (drawn === undefined) return [];
+    const { x, z } = drawn.group.position;
+    return drawn.placements.flatMap(({ node, placement, isPlaceholder }) => {
+      const across = this.modelReach(placement.modelId)?.across ?? Infinity;
+      return isPlaceholder || distanceToRect({ x: x + node.position.x, z: z + node.position.z }, rect) > across
+        ? []
+        : [{ node, solid: isObstacle(objectModel(this.registry, placement.modelId)!) }];
+    });
+  }
+
   private distanceToSector(name: string): number {
     return distanceToRect({ x: this.focus.x, z: this.focus.z }, sectorRect(this.sectors.get(name)!.view));
   }
 
   /**
-   * Places the sector's scatter again when anything it was placed from changed: its field, or the
-   * placements and doors of the sector and its touching neighbors, whose footprints and triggers it
-   * keeps off. It waits for the field and for the scatter models to be cached, and the last scatter
-   * stays drawn until the next is placed. `now` places it on the spot, even when the scatterer
-   * already holds the same one, whose answer is then dropped.
+   * Places the sector's scatter again when anything it was placed from changed: its field, or the placements
+   * and doors of the sector and its touching neighbors, whose footprints and triggers it keeps off. It waits
+   * for the field and for the pebble's model. Once that model has failed to load, it grows the rest without
+   * pebbles. The last scatter stays drawn until the next is placed. `now` places it on the spot, even when
+   * the scatterer already holds the same one, whose answer is then dropped.
    */
   private updateScatter(name: string, ground: DrawnGround, now = false): void {
     const field = ground.field;
@@ -1752,40 +1967,46 @@ export class WorldScene implements WorldRenderSurface {
       return;
     }
     if (key === ground.scatterPending && !now) return;
-    const prototypes = new Map<string, PrototypeMesh[]>();
-    for (const id of [...GRASS_MODEL_IDS, PEBBLE_MODEL_ID]) {
-      const meshes = this.assets.prototypeMeshes(id);
-      if (meshes === undefined) return;
-      prototypes.set(id, meshes);
-    }
+    const pebble = this.assets.prototypeMeshes(PEBBLE_MODEL_ID) ?? (this.modelsLoaded ? [] : undefined);
+    if (pebble === undefined) return;
     ground.scatterPending = key;
     const generation = this.groundGeneration;
     const inputs = { sector, neighbors, field, registry: this.registry };
     const done = (scatter: Scatter): void => {
       if (generation !== this.groundGeneration || this.grounds.get(name) !== ground || ground.scatterPending !== key) return;
       ground.scatterPending = undefined;
-      this.drawScatter(ground, key, scatter, prototypes);
+      this.drawScatter(sector, ground, key, scatter, pebble);
     };
     if (now) done(scatterSector(inputs));
     else this.scatterer.scatter(inputs, done);
   }
 
-  private drawScatter(ground: DrawnGround, key: string, scatter: Scatter, prototypes: ReadonlyMap<string, PrototypeMesh[]>): void {
+  private drawScatter(sector: SectorView, ground: DrawnGround, key: string, scatter: Scatter, pebble: readonly PrototypeMesh[]): void {
     const group = new THREE.Group();
     group.name = SCATTER_NAME;
     const batches: GrassBatch[] = [];
-    for (const id of GRASS_MODEL_IDS) {
-      const tufts = scatter.tufts.filter((tuft) => tuft.modelId === id);
-      if (tufts.length === 0) continue;
-      const footprint = objectModel(this.registry, id)?.footprint;
-      const halfWidth = footprint === undefined ? 0.1 : Math.max(footprint.width, footprint.depth) / 2;
-      batches.push(this.bend(this.instanced(group, prototypes.get(id)!, tufts, true), tufts, halfWidth));
+    // One for the sector, freed with its scatter, whose program `programKeepers` holds.
+    const material = turfMaterial(ground.contacts, this.wind);
+    const turf = scatter.turf.map((tile) => {
+      const mesh = addScatterMesh(group, turfMesh(tile, material), true);
+      thinTurf(mesh, this.turfShare);
+      batches.push(this.bend([mesh], { roots: tile.roots, index: tile.index, halfWidth: TURF_HALF_WIDTH }));
+      return mesh;
+    });
+    if (turf.length > 0) {
+      // As far past the ground as a blade can show, whose tip stands over the ground beyond its root.
+      const depth = groundDepthMesh(widenedRect(sectorRect(sector), SCATTER_REACH));
+      markOwned(depth, { geometry: true, material: false });
+      group.add(depth);
     }
-    if (scatter.pebbles.length > 0) this.instanced(group, prototypes.get(PEBBLE_MODEL_ID)!, scatter.pebbles, false);
-    if (scatter.flowers.length > 0) batches.push(this.bend(this.flowers(group, scatter.flowers), scatter.flowers, FLOWER_HEAD_RADIUS));
+    if (scatter.pebbles.length > 0) this.pebbles(group, pebble, scatter.pebbles);
+    if (scatter.flowers.length > 0) {
+      const roots = new Float32Array(scatter.flowers.flatMap((flower) => [flower.x, flower.z]));
+      batches.push(this.bend(this.flowers(group, scatter.flowers), { roots, index: indexTufts(roots), halfWidth: FLOWER_HEAD_RADIUS }));
+    }
     this.dropScatter(ground);
     this.spaceRoot.add(group);
-    ground.scatter = { group, key, batches };
+    ground.scatter = { group, key, batches, turf };
   }
 
   private dropScatter(ground: DrawnGround): void {
@@ -1893,25 +2114,25 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * One instanced mesh per mesh of the model, each over its own clone of the prototype's geometry
+   * One instanced mesh per mesh of the pebble's model, each over its own clone of the prototype's geometry
    * with the mesh's place in the model baked in, so instances stand as a placed model does.
    */
-  private instanced(group: THREE.Group, meshes: readonly PrototypeMesh[], items: readonly ScatterTuft[], bending: boolean): THREE.InstancedMesh[] {
+  private pebbles(group: THREE.Group, meshes: readonly PrototypeMesh[], pebbles: readonly ScatterPebble[]): void {
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Quaternion();
-    return meshes.map((prototype) => {
+    for (const prototype of meshes) {
       const geometry = prototype.geometry.clone().applyMatrix4(prototype.matrix);
-      const mesh = new THREE.InstancedMesh(geometry, bending ? this.bendingMaterial(prototype.material) : prototype.material, items.length);
-      items.forEach((item, index) => {
-        rotation.setFromAxisAngle(UP, THREE.MathUtils.degToRad(item.yaw));
-        mesh.setMatrixAt(index, matrix.compose(new THREE.Vector3(item.x, 0, item.z), rotation, UNIT_SCALE));
+      const mesh = new THREE.InstancedMesh(geometry, prototype.material, pebbles.length);
+      pebbles.forEach((pebble, index) => {
+        rotation.setFromAxisAngle(UP, THREE.MathUtils.degToRad(pebble.yaw));
+        mesh.setMatrixAt(index, matrix.compose(new THREE.Vector3(pebble.x, 0, pebble.z), rotation, UNIT_SCALE));
       });
-      return addScatterMesh(group, mesh);
-    });
+      addScatterMesh(group, mesh);
+    }
   }
 
   /** Flower clusters: a colored head on a stem each. */
-  private flowers(group: THREE.Group, flowers: readonly { x: number; z: number; color: number; height: number }[]): THREE.InstancedMesh[] {
+  private flowers(group: THREE.Group, flowers: readonly ScatterFlower[]): THREE.InstancedMesh[] {
     const matrix = new THREE.Matrix4();
     const color = new THREE.Color();
     const head = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(FLOWER_HEAD_RADIUS, 0), this.bendingMaterial(FLOWER_HEAD_MATERIAL), flowers.length);
@@ -1929,36 +2150,29 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Bends the meshes' instances as one batch, rooted at the items: each mesh carries its own tilt
+   * Bends the meshes' instances as one batch, rooted where `tufts` says: each mesh carries its own tilt
    * attribute over the batch's tilts, which the grass spring moves.
    */
-  private bend(meshes: readonly THREE.InstancedMesh[], items: readonly Point[], halfWidth: number): GrassBatch {
-    const tilts = new Float32Array(items.length * 2);
+  private bend(meshes: readonly THREE.InstancedMesh[], tufts: Omit<GrassBatch, 'tilts'>): GrassBatch {
+    const tilts = new Float32Array(tufts.roots.length);
     const attributes = meshes.map((mesh) => {
       const attribute = new THREE.InstancedBufferAttribute(tilts, 2);
       attribute.setUsage(THREE.DynamicDrawUsage);
       mesh.geometry.setAttribute('aTilt', attribute);
       return attribute;
     });
-    const batch = { roots: new Float32Array(items.flatMap((item) => [item.x, item.z])), halfWidths: new Float32Array(items.length).fill(halfWidth), tilts };
+    const batch = { ...tufts, tilts };
     this.grass.add(batch);
     this.bending.set(batch, attributes);
     return batch;
   }
 
-  /**
-   * A copy of the material whose vertex stage tilts each instance about its root by its `aTilt`
-   * and a light wind, so a blade keeps its length as it leans.
-   */
+  /** A copy of the material whose vertex stage tilts each instance as the turf's does (`bendInstances`). */
   private bendingMaterial(source: THREE.Material): THREE.Material {
     let bending = this.bendingMaterials.get(source);
     if (bending !== undefined) return bending;
     bending = source.clone();
-    const wind = this.wind;
-    bending.onBeforeCompile = (shader) => {
-      shader.uniforms['uWindTime'] = wind;
-      shader.vertexShader = `attribute vec2 aTilt;\nuniform float uWindTime;\n${shader.vertexShader.replace('#include <project_vertex>', BEND_VERTEX)}`;
-    };
+    bending.onBeforeCompile = (shader) => bendInstances(shader, this.wind);
     bending.customProgramCacheKey = () => `${SCATTER_NAME}-${source.type}`;
     this.bendingMaterials.set(source, bending);
     return bending;
@@ -1969,7 +2183,6 @@ export class WorldScene implements WorldRenderSurface {
    * each drop lying in it presses flat, leaning and springing back.
    */
   private bendGrass(dt: number): void {
-    this.wind.value = this.sceneClock;
     if (this.bending.size === 0) return;
     const contacts: GrassContact[] = [];
     const at = new THREE.Vector3();
@@ -2048,6 +2261,7 @@ export class WorldScene implements WorldRenderSurface {
         isPlaceholder: true,
         headHeight: 0,
         bodyReach: 0,
+        clearance: 0,
         headBone: undefined,
         chestBone: undefined,
         headLook: 0,
@@ -2450,7 +2664,14 @@ export class WorldScene implements WorldRenderSurface {
     }
     this.depart(entityId, clip?.duration ?? BODY_FADE_SECONDS, ({ node }) => {
       const fade = fadeOut(node);
-      return { step: (k) => fade.to(clamp((k - FEED_HELD_SHARE) / (1 - FEED_HELD_SHARE), 0, 1)), end: () => fade.end(false) };
+      return {
+        step: (k) => {
+          const out = clamp((k - FEED_HELD_SHARE) / (1 - FEED_HELD_SHARE), 0, 1);
+          fade.to(out);
+          return 1 - out;
+        },
+        end: () => fade.end(false),
+      };
     });
   }
 
@@ -3123,8 +3344,7 @@ export class WorldScene implements WorldRenderSurface {
   private headPoint(state: EntityRenderState): THREE.Vector3 {
     const feet = state.node.position;
     const bone = state.headBone;
-    const followsBone = state.oneShot?.held === true || state.posing !== undefined;
-    if (!followsBone || bone === undefined) return new THREE.Vector3(feet.x, feet.y + state.headHeight, feet.z);
+    if (!heldInPose(state) || bone === undefined) return new THREE.Vector3(feet.x, feet.y + state.headHeight, feet.z);
     // The mixer sets only local transforms, so the bone's world matrix is stale until asked for.
     bone.updateWorldMatrix(true, false);
     const point = bone.getWorldPosition(new THREE.Vector3());
@@ -3140,12 +3360,12 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * How far above its node an entity's model reaches, and how far across the ground from it, in the
-   * pose it stands in. Both come from its highest and furthest vertex as skinned, so the reach holds
-   * whichever way the body faces. It measures the model only, since the name plaque hanging off the
-   * node would stretch the height and push an overlay up. The vertices are in world space, so the
-   * node's own position comes back off: overlays hang from the node, which may stand on raised
-   * ground.
+   * How far above its node an entity's model reaches, how far across the ground from it, and how far
+   * over it the model's lowest point hangs, in the pose it stands in. They come from its highest,
+   * furthest, and lowest vertex as skinned, so the reach holds whichever way the body faces. It measures
+   * the model only, since the name plaque hanging off the node would stretch the height and push an
+   * overlay up. The vertices are in world space, so the node's own position comes back off: overlays hang
+   * from the node, which may stand on raised ground.
    *
    * In the same pass each skinned mesh is given the sphere three culls it by: round the feet, out to
    * the body's furthest vertex as skinned, widened by `BODY_BOUNDS_MARGIN` for the clips that carry it
@@ -3154,13 +3374,14 @@ export class WorldScene implements WorldRenderSurface {
    * holds a body that falls, or that is laid fallen once measured standing, as `DRESSED_BOUNDS` does
    * for a dressed body.
    */
-  private measureBody(state: EntityRenderState): { headHeight: number; bodyReach: number } {
+  private measureBody(state: EntityRenderState): { headHeight: number; bodyReach: number; clearance: number } {
     state.node.updateWorldMatrix(true, false);
     // `updateMatrixWorld`, because only there does a skinned mesh re-read where it is bound, which its vertices are skinned against.
     state.jolt.updateMatrixWorld(true);
     const feet = state.node.position;
     const vertex = new THREE.Vector3();
     let top = Number.NEGATIVE_INFINITY;
+    let bottom = Number.POSITIVE_INFINITY;
     let bodyReach = 0;
     let radius = 0;
     const skinned: THREE.SkinnedMesh[] = [];
@@ -3172,6 +3393,7 @@ export class WorldScene implements WorldRenderSurface {
       for (let index = 0; index < positions.count; index++) {
         mesh.getVertexPosition(index, vertex).applyMatrix4(mesh.matrixWorld);
         top = Math.max(top, vertex.y);
+        bottom = Math.min(bottom, vertex.y);
         bodyReach = Math.max(bodyReach, Math.hypot(vertex.x - feet.x, vertex.z - feet.z));
         radius = Math.max(radius, vertex.distanceTo(feet));
       }
@@ -3181,7 +3403,7 @@ export class WorldScene implements WorldRenderSurface {
       const ownFeet = feet.clone().applyMatrix4(mesh.matrixWorld.clone().invert());
       mesh.boundingSphere = new THREE.Sphere(ownFeet, (radius * BODY_BOUNDS_MARGIN) / mesh.matrixWorld.getMaxScaleOnAxis());
     }
-    return { headHeight: Math.max(top - feet.y, 0), bodyReach };
+    return { headHeight: Math.max(top - feet.y, 0), bodyReach, clearance: Number.isFinite(bottom) ? Math.max(bottom - feet.y, 0) : 0 };
   }
 
   removeEntity(entityId: string): void {
@@ -3196,7 +3418,12 @@ export class WorldScene implements WorldRenderSurface {
     this.effects.crumble(entityId);
     this.depart(entityId, CRUMBLE_SECONDS, ({ node, headHeight }) => {
       const from = node.position.y;
-      return { step: (k) => (node.position.y = from - headHeight * k * k) };
+      return {
+        step: (k) => {
+          node.position.y = from - headHeight * k * k;
+          return 1 - k;
+        },
+      };
     });
   }
 
@@ -3219,7 +3446,9 @@ export class WorldScene implements WorldRenderSurface {
             state.fallsAt = undefined;
             this.playOneShot(state, 'fallen');
           }
-          fade.to(Math.max(0, elapsed - waits) / BODY_FADE_SECONDS);
+          const out = Math.max(0, elapsed - waits) / BODY_FADE_SECONDS;
+          fade.to(out);
+          return 1 - out;
         },
         end: () => fade.end(false),
       };
@@ -3240,7 +3469,7 @@ export class WorldScene implements WorldRenderSurface {
       return;
     }
     disposeSubtree(state.namePlaque);
-    this.departing.push({ node: state.node, mixer: state.mixer, clips: state.clips, startedAt: this.sceneClock, seconds, ...departure(state) });
+    this.departing.push({ state, shown: 1, startedAt: this.sceneClock, seconds, ...departure(state) });
   }
 
   /** Drops what the scene holds of an entity but its body, and returns its state for the caller to dispose of, sink, or fade. */
@@ -3267,8 +3496,8 @@ export class WorldScene implements WorldRenderSurface {
         letGo(body);
         return false;
       }
-      body.step(k);
-      if (body.mixer !== undefined) stepClips(body.mixer, body.clips, dt);
+      body.shown = body.step(k);
+      if (body.state.mixer !== undefined) stepClips(body.state.mixer, body.state.clips, dt);
       return true;
     });
   }
@@ -3301,10 +3530,12 @@ export class WorldScene implements WorldRenderSurface {
     const dt = Math.min(deltaTimeSeconds, MAX_TICK_DELTA);
     const since = this.sceneClock;
     this.sceneClock += dt;
+    this.look.tick(dt);
+    this.wind.value = this.look.seconds;
+    this.groundFlow.value = waterFlow(this.look.seconds);
     this.ticks += 1;
     this.stepFightLight(dt);
     this.relight();
-    this.updatePropLights();
     const stalled = this.effects.stalled(this.now());
     const ear = stalled ? undefined : this.bodyEar();
     const sightings: Sighting[] = [];
@@ -3383,9 +3614,13 @@ export class WorldScene implements WorldRenderSurface {
     // After the bodies and the focus have moved, so what the view could show is built as it will render.
     const started = this.now();
     const builtInReach = this.buildInReach();
-    this.workSectors(started, builtInReach);
+    const disposed = this.workSectors(started, builtInReach);
     // Before the effects, so a flash or an outline over a body dressed again this frame is built over its new mesh.
-    this.dressQueued(started, builtInReach);
+    this.dressQueued(started, builtInReach || disposed);
+    this.loadingMs = this.now() - started;
+    // After the focus has moved and placements are built, so a flame is lit in the frame that first draws it.
+    this.updatePropLights();
+    this.fadeHiding(dt);
     // After the clips move on, so a drop leaving a hand leaves it where this frame draws the hand.
     this.loot.tick(this.sceneClock, stalled);
     this.stepDeparting(dt, stalled);
@@ -3397,13 +3632,17 @@ export class WorldScene implements WorldRenderSurface {
     this.ropes.tick(this.sceneClock, stalled, (entityId) => this.entityStates.get(entityId));
     // After the effects too, so a mark leaves the head where a stagger moves it.
     this.expressions.tick(this.entityStates, stalled, this.viewportHeight === undefined ? 0 : (this.camera.top - this.camera.bottom) / this.viewportHeight);
+    this.shadeBodies();
     this.camera.position.sub(this.shake);
     this.effects.shakeOffset(this.camera, this.shake);
     this.camera.position.add(this.shake);
 
+    const growing = this.now();
     this.installCompiledGrounds();
     this.updateGrounds();
     this.growScatter();
+    // Where there is no worker, a ground is rasterized and its scatter placed right here.
+    this.loadingMs += this.now() - growing;
     this.bendGrass(dt);
     this.orderPlaques();
     // Overlays run out on wall time, not on the clamped frame delta: a hidden tab gets no frames, and a
@@ -3416,6 +3655,72 @@ export class WorldScene implements WorldRenderSurface {
       return false;
     });
     this.placeQueueTrail();
+  }
+
+  /**
+   * Fades what hides the player's own body or their target from the camera, and brings back what no
+   * longer does. A scene without a player, as the splash's and the editor's, fades nothing. A held swap
+   * leaves the space still on screen as it was.
+   */
+  private fadeHiding(dt: number): void {
+    if (this.pendingPlayerReveal) return;
+    this.occluders.step(
+      dt,
+      () => [...this.keptInSight()].flatMap((state) => this.sightPoints(state)),
+      () => [...this.sectors.values()].flatMap(({ placements }) => placements.map(({ node }) => node)),
+    );
+  }
+
+  /** The player's own body, and that of their target where it is another. */
+  private keptInSight(): Set<EntityRenderState> {
+    const own = this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId);
+    if (own === undefined) return new Set();
+    const target = this.selection === undefined ? undefined : this.entityStates.get(this.selection.id);
+    return new Set(target === undefined ? [own] : [own, target]);
+  }
+
+  /** Where to look for what hides a body (`SIGHT_POINTS`). One that a fall or a pose holds is looked for at as many points, on the way to its head and at it. */
+  private sightPoints(state: EntityRenderState): THREE.Vector3[] {
+    const feet = state.node.position;
+    if (!heldInPose(state))
+      return SIGHT_POINTS.map(({ up, across }) =>
+        feet
+          .clone()
+          .addScaledVector(ACROSS_VIEW, across)
+          .setY(feet.y + up),
+      );
+    const head = this.headPoint(state);
+    return SIGHT_POINTS.map((_, index) => feet.clone().lerp(head, (index + 1) / SIGHT_POINTS.length));
+  }
+
+  /**
+   * Lays the shade under each body as it is drawn now, one on its way out included. A held swap leaves
+   * the shades of the space still on screen where they lie.
+   */
+  private shadeBodies(): void {
+    if (this.pendingPlayerReveal) return;
+    this.bodyShades.lay([
+      ...[...this.entityStates.values()].map((state) => this.shadeUnder(state, 1)),
+      ...this.departing.map(({ state, shown }) => this.shadeUnder(state, shown)),
+    ]);
+  }
+
+  /**
+   * The shade of a body on the ground it is over, fainter the higher it is drawn off that ground, as in
+   * the air, on a seat, or on the wing. Under a body that a fall or a pose holds, it stretches from where
+   * the body's feet stood to its head, so it lies under all of one lying down.
+   */
+  private shadeUnder(state: EntityRenderState, shown: number): BodyShade {
+    const { node, jolt, modelHolder } = state;
+    const x = node.position.x + jolt.position.x + modelHolder.position.x;
+    const z = node.position.z + jolt.position.z + modelHolder.position.z;
+    const across = state.radius * BODY_SHADE_RADII;
+    const height = node.position.y + jolt.position.y + state.clearance - state.drawnGround;
+    const upright = { x, y: state.drawnGround, z, heading: 0, along: across, across, height, shown };
+    if (!heldInPose(state)) return upright;
+    const head = this.headPoint(state);
+    const [toX, toZ] = [head.x - x, head.z - z];
+    return { ...upright, x: x + toX / 2, z: z + toZ / 2, heading: Math.atan2(toX, toZ), along: across + Math.hypot(toX, toZ) / 2 };
   }
 
   /** Whether the body's clips draw it this frame, keeping `unposed` to the bodies whose clips move on unposed (`pausesPose`). */
@@ -4708,6 +5013,7 @@ export class WorldScene implements WorldRenderSurface {
       state.mixer = undefined;
       state.headHeight = this.measureBody(state).headHeight;
       state.bodyReach = 0;
+      state.clearance = 0;
       state.headBone = undefined;
       state.chestBone = undefined;
       state.standingSkin = undefined;
@@ -4727,7 +5033,7 @@ export class WorldScene implements WorldRenderSurface {
     // Posed first: until a clip plays, a model's bones rest wherever its file left them, which need not be a pose at all.
     this.applyPose('idle', state);
     stepClips(state.mixer, state.clips, 0);
-    ({ headHeight: state.headHeight, bodyReach: state.bodyReach } = this.measureBody(state));
+    ({ headHeight: state.headHeight, bodyReach: state.bodyReach, clearance: state.clearance } = this.measureBody(state));
     state.standingSkin = standingSkin(state.node, bodyMeshes(model)[0]?.skeleton);
     this.findHeadBone(state, model);
     state.grassBones = GRASS_BONES.flatMap(({ name, foot }) => {
@@ -4841,12 +5147,12 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Dresses the queued bodies a step at a time, the local player's first, then the rest in the order
    * they were queued. A step starts only while the frame's loading work since `started` plus that
-   * step's worst case stays within `DRESSING_BUDGET_MS`. The frame's first step always runs unless
-   * `buildInReach` built this frame, so the queue moves on however long a step may take, and an
-   * in-reach build never adds a second overrun.
+   * step's worst case stays within `DRESSING_BUDGET_MS`. The frame's first step always runs unless the
+   * frame's loading work already took much of it, building in reach or disposing a sector (`spent`), so
+   * the queue moves on however long a step may take, and neither adds a second overrun.
    */
-  private dressQueued(started: number, builtInReach: boolean): void {
-    for (let first = !builtInReach; ; first = false) {
+  private dressQueued(started: number, spent: boolean): void {
+    for (let first = !spent; ; first = false) {
       const step = this.nextDressingStep();
       if (step === undefined || (!first && this.now() - started + WARDROBE_STEP_MS[step.kind] > DRESSING_BUDGET_MS)) return;
       step.run();
@@ -5010,18 +5316,38 @@ export class WorldScene implements WorldRenderSurface {
     return fixture === undefined ? undefined : this.fixtureBounds.setFromObject(fixture.node).max.y;
   }
 
-  /** Takes a drawn sector's group away, after the quest marks over its fixtures, which belong to the pool rather than to the sector. */
+  /** Takes a drawn sector's group away, after what the scene keeps of its placements (`forgetDrawn`). */
   private disposeSector(name: string): void {
     const drawn = this.sectors.get(name);
     if (drawn === undefined) return;
-    this.forgetMarks(drawn);
+    this.forgetDrawn(drawn);
     disposeSubtree(drawn.group);
     this.sun.markDirty();
+  }
+
+  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, flames, and fades. */
+  private forgetDrawn(drawn: DrawnSector | undefined): void {
+    this.forgetMarks(drawn);
+    this.forgetFlames(drawn);
+    this.forgetOccluders(drawn);
   }
 
   /** Gives back the quest marks over a drawn sector's fixtures, which belong to the pool rather than to the sector. */
   private forgetMarks(drawn: DrawnSector | undefined): void {
     for (const fixture of drawn?.fixtures ?? []) this.questMarkers.forget(fixture.carrierId);
+  }
+
+  /** Takes a drawn sector's flames off those the pool lights. */
+  private forgetFlames(drawn: DrawnSector | undefined): void {
+    for (const { emitter } of drawn?.placements ?? []) {
+      const index = this.flames.findIndex((flame) => flame.emitter === emitter);
+      if (index !== -1) this.flames.splice(index, 1);
+    }
+  }
+
+  /** Ends what fades of a drawn sector's placements. */
+  private forgetOccluders(drawn: DrawnSector | undefined): void {
+    for (const { node } of drawn?.placements ?? []) this.occluders.forget(node);
   }
 
   /** Whether the sector still has placements to build. */
@@ -5036,14 +5362,15 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Builds the sector's next placement in record order and attaches it, with an anchor at its foot for
-   * each fixture it carries, marked as the session last asked, and pickable as a seat for a model with
-   * places to sit.
+   * each fixture it carries, marked as the session last asked, among the flames outdoors where it carries
+   * one, and pickable as a seat for a model with places to sit.
    */
   private buildStep(drawn: DrawnSector): void {
     const placed = this.buildPlacement(drawn.view.placements[drawn.placements.length]!, drawn.view.kind, staticShadowLayer(drawn.placements.length));
     drawn.placements.push(placed);
     drawn.group.add(placed.node);
     this.sun.markDirty();
+    if (!this.unbuilt(drawn)) this.markContactsDue(drawn.view.name);
     for (const fixture of drawn.view.fixtures) {
       if (fixture.placement !== placed.placement.id) continue;
       const anchor = new THREE.Object3D();
@@ -5052,6 +5379,11 @@ export class WorldScene implements WorldRenderSurface {
       const carrierId = fixtureCarrierId(drawn.view.name, fixture.id);
       drawn.fixtures.push({ carrierId, node: placed.node, anchor });
       this.questMarkers.show(carrierId, anchor, this.questMarkerOf.get(carrierId));
+    }
+    if (placed.emitter !== undefined && drawn.view.kind === 'outdoor') {
+      const { x, y, z } = placed.node.getWorldPosition(new THREE.Vector3());
+      placed.emitter.phase = flamePhaseAt({ x, z });
+      this.flames.push({ x, y, z, intensity: PROP_LIGHT_PRESETS[placed.emitter.kind].intensity, emitter: placed.emitter });
     }
     if (objectModel(this.registry, placed.placement.modelId)?.seats !== undefined) {
       // A placement never moves once built, and a press may come before the render that would place it.
@@ -5126,30 +5458,11 @@ export class WorldScene implements WorldRenderSurface {
    */
   framesSector(sector: SectorView, sweep: ViewSweep): boolean {
     const extent = this.sectorExtent(sector);
-    const grows = this.scatterReach();
-    if (extent === undefined || grows === undefined) return true;
-    const ground = sectorRect(sector);
-    const grown = { x: ground.x - grows, z: ground.z - grows, width: ground.width + 2 * grows, depth: ground.depth + 2 * grows };
+    if (extent === undefined) return true;
+    const grown = widenedRect(sectorRect(sector), SCATTER_REACH);
     const reach = viewReach(sweep.scale * sweep.aspect, sweep.scale, 0) + (sector.fixtures.length === 0 ? 0 : this.markReach());
     const shadowed = shadowedOver({ rect: rectUnion(extent.rect, grown), height: extent.height }, sector.brightness, sweep.worldSeconds);
     return sweep.legs.some((leg) => segmentDistanceToRect(leg.from, leg.to, shadowed) <= reach + leg.stray);
-  }
-
-  /**
-   * How far past the ground it grows on the scatter can show across the ground: a model's top as the
-   * camera's pitch shows it, its reach across, and its height again, which a tuft leaning over never
-   * reaches past. The flowers stand lower and narrower than the tufts. `undefined` while a scatter model
-   * is not measured yet.
-   */
-  private scatterReach(): number | undefined {
-    const pitch = THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees);
-    let reach = 0;
-    for (const id of [...GRASS_MODEL_IDS, PEBBLE_MODEL_ID]) {
-      const model = this.modelReach(id);
-      if (model === undefined) return undefined;
-      reach = Math.max(reach, model.height / Math.tan(pitch) + model.across + model.height);
-    }
-    return reach;
   }
 
   /**
@@ -5170,14 +5483,15 @@ export class WorldScene implements WorldRenderSurface {
    * a sector that left before this frame. A step starts only while the frame's loading work since
    * `started` plus that step's worst case stays within `SECTOR_BUDGET_MS`. The frame's first step
    * always runs unless `buildInReach` built this frame, so the queue moves on without a second overrun.
+   * Answers whether it disposed one.
    */
-  private workSectors(started: number, builtInReach: boolean): void {
+  private workSectors(started: number, builtInReach: boolean): boolean {
     let disposed = false;
     for (let first = !builtInReach; ; first = false) {
       const oldest: SectorDisposal | undefined = disposed ? undefined : this.disposals[0];
       const due: boolean = oldest !== undefined && this.ticks - oldest.leftIn >= SECTOR_DISPOSAL_WAIT_FRAMES;
       const step: SectorStep | undefined = due ? this.disposalStep() : this.nextSectorStep(!disposed);
-      if (step === undefined || (!first && this.now() - started + SECTOR_STEP_MS[step.kind] > SECTOR_BUDGET_MS)) return;
+      if (step === undefined || (!first && this.now() - started + SECTOR_STEP_MS[step.kind] > SECTOR_BUDGET_MS)) return disposed;
       step.run();
       disposed ||= step.kind === 'dispose';
     }
@@ -5205,8 +5519,9 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * A placement stands at its record's position and yaw; the model's own origin is its
-   * ground-footprint center. In a room, a model that carries a flame hangs its halo where the flame
-   * burns, and one that carries a skylight an empty anchor where its light hangs. Outdoors it stands unlit.
+   * ground-footprint center. A model that carries a flame hangs its halo where the flame burns, which
+   * outdoors shows only once `lightFlamesOutdoors` lights it. In a room, one that carries a skylight hangs an
+   * empty anchor where its light does.
    */
   private buildPlacement(placement: Placement, kind: SectorView['kind'], shadowLayer: number): PlacedModel {
     const rule = objectModel(this.registry, placement.modelId);
@@ -5216,9 +5531,10 @@ export class WorldScene implements WorldRenderSurface {
     enableShadows(node, shadowLayer);
     node.position.set(placement.x, placementElevation(placement, rule), placement.z);
     node.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
-    const light = kind === 'interior' ? rule?.light : undefined;
+    const light = rule?.light;
     const isPlaceholder = model === undefined;
-    if (light === undefined) return { node, placement, isPlaceholder, emitter: undefined, skylight: undefined };
+    if (light === undefined || (light.kind === 'skylight' && kind === 'outdoor'))
+      return { node, placement, isPlaceholder, emitter: undefined, skylight: undefined };
     if (light.kind === 'skylight') {
       const skylight = new THREE.Object3D();
       skylight.position.set(light.x, light.y, light.z);
@@ -5229,6 +5545,10 @@ export class WorldScene implements WorldRenderSurface {
     const halo = new THREE.Sprite(this.haloMaterial);
     halo.position.set(light.x, light.y, light.z);
     halo.scale.setScalar(PROP_LIGHT_PRESETS[light.kind].halo);
+    if (kind === 'outdoor') {
+      halo.position.add(TOWARD_CAMERA.clone().applyAxisAngle(UP, -node.rotation.y).multiplyScalar(OUTDOOR_FLAME.lift));
+      halo.visible = false;
+    }
     node.add(halo);
     return { node, placement, isPlaceholder, emitter: { kind: light.kind, halo, phase: 0 }, skylight: undefined };
   }
@@ -5243,12 +5563,14 @@ export class WorldScene implements WorldRenderSurface {
         if (!placed.isPlaceholder) continue;
         const model = this.assets.object(placed.placement.modelId);
         if (model === undefined) continue;
+        this.occluders.forget(placed.node);
         // The placeholder owns its `BoxGeometry`, so it is disposed rather than just unparented. The halo and the skylight stay.
         for (const child of [...placed.node.children]) if (child !== placed.emitter?.halo && child !== placed.skylight) disposeSubtree(child);
         placed.node.add(model);
         enableShadows(model, staticShadowLayer(index));
         placed.isPlaceholder = false;
         this.sun.markDirty();
+        this.markContactsDue(sector.view.name);
       }
     }
     this.loot.refreshModels();
@@ -5272,14 +5594,16 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Gives the pool to the flames of the space on screen, and aims the door's light through the
-   * first of its doors that opens to the outdoors and resolves. Outdoors, or in a room with no such
-   * door, the door's light stays dark, and its shadow map is not drawn: three.js draws one for every
-   * light that casts, whatever its intensity, unless told not to.
+   * Gives the pool to the flames of the space on screen, a room's shared out here and those outdoors each
+   * frame (`lightFlamesOutdoors`), and aims the door's light through the first of its doors that opens to
+   * the outdoors and resolves. Outdoors, or in a room with no such door, the door's light stays dark, and
+   * its shadow map is not drawn: three.js draws one for every light that casts, whatever its intensity,
+   * unless told not to.
    */
   private lightDrawnSpace(): void {
     const drawn = [...this.sectors.values()];
-    const placements = drawn.flatMap((sector) => sector.placements);
+    this.litFlames = this.flames;
+    const placements = drawn.flatMap((sector) => (sector.view.kind === 'interior' ? sector.placements : []));
     const skylights = placements.flatMap((placed) => placed.skylight ?? []);
     this.skylights = skylights.slice(0, PROP_LIGHT_POOL_SIZE - flameLights(skylights.length));
     this.shareFlames(
@@ -5323,11 +5647,16 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * The pool's first lights hang where the skylights do, steady (`SKYLIGHT`). Each halo flickers on
-   * its own beat. Each pool light after them stands over the halos it lights (`sharedLight`), so a
-   * moved lamp takes its light along, and is as bright as all of them, each as its own flicker has it.
+   * Lights the pool for this frame. Flames outdoors take it by `lightFlamesOutdoors`. In a room, the pool's
+   * first lights hang where the skylights do, steady (`SKYLIGHT`). Each halo flickers on its own beat. Each
+   * pool light after them stands over the halos it lights (`sharedLight`), so a moved lamp takes its light
+   * along, and is as bright as all of them, each as its own flicker has it.
    */
   private updatePropLights(): void {
+    if (this.litFlames.length > 0) {
+      this.lightFlamesOutdoors();
+      return;
+    }
     this.propLights.forEach((light, index) => {
       const skylight = this.skylights[index];
       if (skylight !== undefined) {
@@ -5359,6 +5688,33 @@ export class WorldScene implements WorldRenderSurface {
       light.decay = PROP_LIGHT_DECAY;
       light.intensity = intensity;
     });
+  }
+
+  /**
+   * Lights the flames outdoors as far as the hour has them lit (`lampLevel`). Every halo shows, while the
+   * pool's lights go to the flames nearest the focus (`nearestFlames`).
+   */
+  private lightFlamesOutdoors(): void {
+    const flames = this.litFlames;
+    const level = lampLevel(hourOfDay(this.worldSeconds()));
+    for (const { emitter } of flames) emitter.halo.visible = level > 0;
+    const lit = level > 0 ? flames : [];
+    for (const flame of lit) ({ x: flame.x, y: flame.y, z: flame.z } = flame.emitter.halo.getWorldPosition(this.flamePosition));
+    const shares = nearestFlames(lit, this.focus);
+    let used = 0;
+    for (const [index, { emitter, intensity, x, y, z }] of lit.entries()) {
+      const shining = level * (this.reducedMotion ? 1 : flameFlicker(this.sceneClock, emitter.phase));
+      emitter.halo.scale.setScalar(PROP_LIGHT_PRESETS[emitter.kind].halo * OUTDOOR_FLAME.halo * shining);
+      const share = shares[index]!;
+      if (share === 0) continue;
+      const light = this.propLights[used++]!;
+      light.position.set(x, y, z);
+      light.color.setHex(OUTDOOR_FLAME.color);
+      light.distance = PROP_LIGHT_DISTANCE * OUTDOOR_FLAME.reach;
+      light.decay = PROP_LIGHT_DECAY;
+      light.intensity = intensity * OUTDOOR_FLAME.intensity * shining * share;
+    }
+    for (; used < this.propLights.length; used += 1) this.propLights[used]!.intensity = 0;
   }
 
   /**
@@ -5399,11 +5755,10 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Captures what the sun's snapshots have due, if anything: half of one, or every one whole after a
-   * change no frame may show, then lifts the fill for the suns as they now stand (`floorFill`). Run
-   * before each render of the world.
+   * change no frame may show, then lifts the fill for the suns as they now stand (`floorFill`).
    */
   drawSunSnapshots(renderer: THREE.WebGLRenderer): void {
-    this.sun.capture(renderer, this.scene);
+    this.sunCaptured = this.sun.capture(renderer, this.scene);
     this.drawnSunReading = this.sunReading;
     this.floorFill();
   }
@@ -5470,7 +5825,9 @@ export class WorldScene implements WorldRenderSurface {
   /** Lights the scene for the world clock as it stands now. */
   private relight(): void {
     const hour = hourOfDay(this.worldSeconds());
-    const state = sunState(hour, this.roomBrightness());
+    const brightness = this.roomBrightness();
+    const state = sunState(hour, brightness);
+    this.look.light(hour, brightness !== undefined);
     this.shadowDirection.set(state.shadowDirection.x, state.shadowDirection.y, state.shadowDirection.z);
     this.sun.shine(state.direction, state.shadowStrength);
     this.sunIntensity = state.sunIntensity;
@@ -5542,7 +5899,7 @@ export class WorldScene implements WorldRenderSurface {
     this.restoreWorldLights();
   }
 
-  /** Records the world's lights in `worldLights` and retunes them to the portrait light. */
+  /** Records the world's lights in `worldLights`, retunes them to the portrait light, and turns the world's look off. */
   private lightPortraits(): void {
     const [key, second] = this.sun.suns;
     const saved = this.worldLights;
@@ -5568,6 +5925,8 @@ export class WorldScene implements WorldRenderSurface {
     this.fill.color.setHex(PORTRAIT.fillSky);
     this.fill.groundColor.setHex(PORTRAIT.fillGround);
     this.doorSpill.intensity = 0;
+    saved.lookReach = this.look.fog.far;
+    this.look.fog.far = LOOK_REACH.portrait;
   }
 
   /** Points the key to shine from `direction`, a portrait framing's `key`, by moving it round its target, which stays where the sun's snapshot put it. */
@@ -5579,7 +5938,7 @@ export class WorldScene implements WorldRenderSurface {
     key.updateMatrixWorld();
   }
 
-  /** Puts the world's lights back as `lightPortraits` found them. */
+  /** Puts the world's lights and its look back as `lightPortraits` found them. */
   private restoreWorldLights(): void {
     const [key, second] = this.sun.suns;
     const saved = this.worldLights;
@@ -5596,6 +5955,7 @@ export class WorldScene implements WorldRenderSurface {
       light.intensity = saved.props[index]!;
     });
     this.doorSpill.intensity = saved.doorSpill;
+    this.look.fog.far = saved.lookReach;
   }
 
   private portraitSubjectOf(entityId: string | undefined): PortraitSubject | undefined {
@@ -5906,6 +6266,11 @@ function enteringSide(ahead: number, offsetSq: number, along: number, at: number
 function entering(inside: number, outside: number): number {
   const from = Math.max(inside, 0);
   return from <= outside ? from : Number.POSITIVE_INFINITY;
+}
+
+/** Whether a fall or a pose holds the body off its feet, so its head is where its clip has it. */
+function heldInPose({ oneShot, posing }: Pick<EntityRenderState, 'oneShot' | 'posing'>): boolean {
+  return oneShot?.held === true || posing !== undefined;
 }
 
 function entityPlaceholder(radius: number): THREE.Object3D {
@@ -6224,17 +6589,23 @@ function viewVolume(camera: THREE.OrthographicCamera, target: OBB): OBB {
   return target;
 }
 
-/** A scatter mesh joins its group owning its cloned geometry, never its shared material, and takes shadows. */
-function addScatterMesh(group: THREE.Group, mesh: THREE.InstancedMesh): THREE.InstancedMesh {
-  markOwned(mesh, { geometry: true, material: false });
+/** A scatter mesh joins its group owning its geometry, and its material only where `ownsMaterial` says no other sector's shares it, and takes shadows. */
+function addScatterMesh(group: THREE.Group, mesh: THREE.InstancedMesh, ownsMaterial = false): THREE.InstancedMesh {
+  markOwned(mesh, { geometry: true, material: ownsMaterial });
   mesh.receiveShadow = true;
   group.add(mesh);
   return mesh;
 }
 
-/** A sector's ground, painted by its weights over its padded raster. */
-function sectorGroundMesh(sector: SectorView, size: { columns: number; rows: number }, paint: GroundPaint): THREE.Mesh {
-  return groundMesh(sectorRect(sector), paddedRasterRect(sector), size, paint);
+/** A sector's ground, painted by its weights over its padded raster. `flow` is the uniform its water runs by, and `contacts` what stands on it. */
+function sectorGroundMesh(
+  sector: SectorView,
+  size: { columns: number; rows: number },
+  paint: GroundPaint,
+  flow: THREE.IUniform<number[]>,
+  contacts: SectorContacts,
+): THREE.Mesh {
+  return groundMesh(sectorRect(sector), paddedRasterRect(sector), size, paint, flow, contacts);
 }
 
 /**
@@ -6242,7 +6613,14 @@ function sectorGroundMesh(sector: SectorView, size: { columns: number; rows: num
  * textures, which cover `padded`. Every ground whose channels carry the same materials shares one
  * shader program.
  */
-function groundMesh(rect: Rect, padded: Rect, size: { columns: number; rows: number }, paint: GroundPaint): THREE.Mesh {
+function groundMesh(
+  rect: Rect,
+  padded: Rect,
+  size: { columns: number; rows: number },
+  paint: GroundPaint,
+  flow: THREE.IUniform<number[]>,
+  contacts: SectorContacts,
+): THREE.Mesh {
   const programKey = groundProgramKey(paint.materials);
   const textures = paint.weights.map((bytes) => {
     const texture = new THREE.DataTexture(bytes, size.columns, size.rows, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -6251,11 +6629,13 @@ function groundMesh(rect: Rect, padded: Rect, size: { columns: number; rows: num
     texture.needsUpdate = true;
     return texture;
   });
-  // Read at the lookup's nearest texel, whose own mark says whether every texel a wobble could reach holds its weights.
+  // Read at the lookup's nearest texel, whose own byte says how the weights are read there (`GroundField.borders`).
   const borders = new THREE.DataTexture(paint.borders, size.columns, size.rows, THREE.RedFormat, THREE.UnsignedByteType);
   borders.unpackAlignment = 1;
   borders.needsUpdate = true;
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  // The look takes the ground's own contact shade and noise (see `worldLook.ts`).
+  material.defines = { ...material.defines, LOOK_GROUND: '' };
   material.userData[OWNED_TEXTURES] = [...textures, borders];
   material.onBeforeCompile = (shader) => {
     shader.uniforms['uGroundWeights0'] = { value: textures[0] };
@@ -6264,12 +6644,19 @@ function groundMesh(rect: Rect, padded: Rect, size: { columns: number; rows: num
     shader.uniforms['uGroundOrigin'] = { value: new THREE.Vector2(padded.x, padded.z) };
     shader.uniforms['uGroundSize'] = { value: new THREE.Vector2(padded.width, padded.depth) };
     shader.uniforms['uGroundPalette'] = { value: groundPalette(paint.materials).map((hex) => new THREE.Color(hex)) };
+    shader.uniforms['uGroundContacts'] = contacts.map;
+    shader.uniforms['uGroundContactRect'] = contacts.rect;
+    shader.uniforms['uGroundFlow'] = flow;
+    shader.uniforms['uNoiseLattice'] = { value: noiseLattice() };
     shader.vertexShader = `varying vec3 vGroundPosition;\n${shader.vertexShader.replace(
       '#include <project_vertex>',
       '#include <project_vertex>\nvGroundPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     )}`;
     const fragment = groundFragmentChunks(paint.materials);
-    shader.fragmentShader = `${fragment.declarations}\n${shader.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', fragment.color)}`;
+    shader.fragmentShader = `${fragment.declarations}\n${shader.fragmentShader
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', fragment.color)
+      .replace('#include <roughnessmap_fragment>', fragment.roughness)
+      .replace('#include <normal_fragment_maps>', fragment.normal)}`;
   };
   material.customProgramCacheKey = () => programKey;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(rect.width, rect.depth), material);
@@ -6278,9 +6665,7 @@ function groundMesh(rect: Rect, padded: Rect, size: { columns: number; rows: num
   // Receives but does not cast: a ground plane casting into its own depth comparison is the
   // classic source of shadow acne, and there is nothing below it to catch a shadow anyway.
   mesh.receiveShadow = true;
-  // Drawn after every other opaque mesh, so the depth test drops the ground wherever a body or a prop
-  // already stands before its costly shader runs. three sorts opaque meshes by material before depth.
-  mesh.renderOrder = 1;
+  mesh.renderOrder = GROUND_DRAW_ORDER.ground;
   mesh.rotation.x = -Math.PI / 2;
   const center = rectCenter(rect);
   mesh.position.set(center.x, 0, center.z);
@@ -6298,6 +6683,14 @@ const ORIGIN = new THREE.Vector3();
 const MIN_SHADOW_DROP = 0.1;
 const UNIT_RECT: Rect = { x: 0, z: 0, width: 1, depth: 1 };
 const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
+/**
+ * How far past the ground it grows on the scatter can show across the ground: the tallest tuft's top as
+ * the camera's pitch shows it, its reach across, and its height again, which a tuft leaning over never
+ * reaches past. The flowers and the pebbles stand lower and narrower.
+ */
+const SCATTER_REACH = TURF_REACH.height / Math.tan(THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees)) + TURF_REACH.across + TURF_REACH.height;
+/** How far from its root a body bends a tuft of turf. */
+const TURF_HALF_WIDTH = 0.06;
 /** A flower head's radius, which is also how far a body reaches it to bend the flower. */
 const FLOWER_HEAD_RADIUS = 0.03;
 const FLOWER_HEAD_MATERIAL = new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true });
@@ -6827,7 +7220,7 @@ function skinnedMeshes(root: THREE.Object3D): THREE.SkinnedMesh[] {
 
 /**
  * The bones that brush grass, as `GLTFLoader` names them: it strips the dots from node names, so
- * the rig's `foot.l` is `footl`. The spring creatures' own rigs name their feet, paws, and toes
+ * the rig's `foot.l` is `footl`. The other creatures' own rigs name their feet, paws, and toes
  * otherwise. A model without any of them, as the ghost is, bends nothing.
  */
 const GRASS_BONES = [
@@ -6851,14 +7244,21 @@ const GRASS_BONES = [
   { name: 'MidToeR', foot: true },
   { name: 'HindToeL', foot: true },
   { name: 'HindToeR', foot: true },
+  { name: 'FFL', foot: true },
+  { name: 'FFR', foot: true },
+  { name: 'FFBL', foot: true },
+  { name: 'FFBR', foot: true },
+  { name: 'Solebody_L', foot: true },
+  { name: 'Solebody_R', foot: true },
+  { name: 'Solebody001_L', foot: true },
+  { name: 'Solebody001_R', foot: true },
+  { name: 'Foot1', foot: true },
+  { name: 'Foot-1', foot: true },
 ] as const;
 /** A foot or toe touches grass only this near the ground. */
 const GRASS_FOOT_CONTACT_HEIGHT = 0.1;
 const GRASS_FOOT_RADIUS = 0.06;
 const GRASS_LEG_RADIUS = 0.05;
-/** How tall the tallest tufts stand, which a held item reaches only below. */
-const GRASS_HEIGHT = 0.4;
-
 /**
  * How a model reaches into grass, in its own frame: a capsule along its longest extent, through
  * its middle, its radius half its greater other extent and its ends that far in from the model's.
@@ -6918,9 +7318,7 @@ function shadowedAlong(extent: SectorExtent, direction: { x: number; y: number; 
  */
 function shadowedOver(extent: SectorExtent, brightness: number | undefined, worldSeconds: { from: number; to: number }): Rect {
   if (worldSeconds.from !== worldSeconds.to) {
-    const across = longestShadow(extent.height);
-    const { x, z, width, depth } = extent.rect;
-    return { x: x - across, z: z - across, width: width + 2 * across, depth: depth + 2 * across };
+    return widenedRect(extent.rect, longestShadow(extent.height));
   }
   const { earlier, later } = snapshotTimes(worldSeconds.from);
   return [worldSeconds.from, earlier, later].reduce(
@@ -7011,7 +7409,8 @@ const UPDATED_THIS_CALL = new Set<THREE.Object3D>();
 function grassContact(model: THREE.Object3D, reach: GrassReach | undefined, lean?: number, pressRate?: number): GrassContact | undefined {
   if (reach === undefined) return undefined;
   const radius = reach.radius * model.matrixWorld.getMaxScaleOnAxis();
-  const top = GRASS_HEIGHT + radius;
+  // A held item reaches grass only below the tallest tuft's top.
+  const top = TURF_REACH.height + radius;
   const from = reach.from.clone().applyMatrix4(model.matrixWorld);
   const to = reach.to.clone().applyMatrix4(model.matrixWorld);
   if (from.y > top && to.y > top) return undefined;
@@ -7026,24 +7425,3 @@ function grassContact(model: THREE.Object3D, reach: GrassReach | undefined, lean
     ...(pressRate === undefined ? {} : { pressRate }),
   };
 }
-
-/**
- * Tilts a vertex about its instance's root by the instance's tilt and a light wind, rather than
- * shearing it, so a blade keeps its length. The ground is at height 0 wherever scatter grows.
- */
-const BEND_VERTEX = /* glsl */ `
-vec4 mvPosition = vec4( transformed, 1.0 );
-#ifdef USE_INSTANCING
-mvPosition = instanceMatrix * mvPosition;
-#endif
-vec4 bendWorld = modelMatrix * mvPosition;
-float bendHeight = max(bendWorld.y, 0.0);
-vec2 wind = vec2(sin(uWindTime * 1.6 + bendWorld.x * 0.9 + bendWorld.z * 0.4), cos(uWindTime * 1.2 + bendWorld.z * 0.8)) * 0.06;
-vec2 tilt = aTilt + wind;
-float angle = min(length(tilt), ${FLAT_TILT.toFixed(2)});
-vec2 tiltDirection = angle > 0.0001 ? tilt / length(tilt) : vec2(0.0);
-bendWorld.xz += tiltDirection * bendHeight * sin(angle);
-bendWorld.y = bendHeight * cos(angle);
-mvPosition = viewMatrix * bendWorld;
-gl_Position = projectionMatrix * mvPosition;
-`;

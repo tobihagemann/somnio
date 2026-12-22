@@ -9,6 +9,7 @@ import {
   rectsOverlap,
   sectorOrigin,
   sectorRect,
+  smoothstep,
 } from '@somnio/core';
 import type { GroundRaster, Rect } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, markInfluence, markReach } from '@somnio/protocol';
@@ -45,9 +46,11 @@ export interface GroundField {
   /** RGBA bytes, row by row from the north-west texel: channels 0-3, then 4-7. */
   weights: [Uint8Array, Uint8Array];
   /**
-   * A byte a texel, in the same order: 255 where the weights within the shader's wobble of the texel
-   * (`wobbleReachTexels`) differ anywhere, and 0 where they all match it, so a lookup there reads
-   * the same wobbled or not.
+   * A byte a texel, in the same order: how far the shader takes the floors there by comparing their
+   * weights (see `groundFragmentChunks`) rather than as painted. It is 255 where the weights within the
+   * shader's wobble of the texel (`wobbleReachTexels`) differ anywhere. Past that it falls to 0 over
+   * `BORDER_EASE_TEXELS` on a floor of more than one material, which the two readings give different
+   * shares, and is 0 at once on a floor of one, which reads the same either way.
    */
   borders: Uint8Array;
 }
@@ -145,10 +148,14 @@ export function rasterizeGround(inputs: GroundFieldInputs): GroundField {
   return { raster, materials, weights: [low, high], borders: groundBorders(low, high, columns, rows, wobbleReachTexels(texel)) };
 }
 
+/** How many texels a border's byte takes to run out on a floor of more than one material. */
+const BORDER_EASE_TEXELS = 5;
+
 /**
  * Marks every texel within `reach` texels, along each axis, of a texel whose weights differ from its
- * east or its south neighbor's, spread over the reach east and west and then north and south. Past
- * the raster's edge a texel reads as the edge's, as the clamped texture does, so nothing differs there.
+ * east or its south neighbor's, spread over the reach east and west and then north and south, and eases
+ * the mark out past them (`GroundField.borders`). Past the raster's edge a texel reads as the edge's, as
+ * the clamped texture does, so nothing differs there.
  */
 function groundBorders(low: Uint8Array, high: Uint8Array, columns: number, rows: number, reach: number): Uint8Array {
   const differs = (a: number, b: number): boolean => {
@@ -167,7 +174,36 @@ function groundBorders(low: Uint8Array, high: Uint8Array, columns: number, rows:
   const across = spread(steps, reach, rows, columns, columns, 1);
   const borders = spread(across, reach, columns, rows, 1, columns);
   for (let index = 0; index < borders.length; index += 1) borders[index] = borders[index]! * 255;
+  const mixed = (index: number): boolean => {
+    let materials = 0;
+    for (let channel = 0; channel < 4; channel += 1) materials += (low[index * 4 + channel] === 0 ? 0 : 1) + (high[index * 4 + channel] === 0 ? 0 : 1);
+    return materials > 1;
+  };
+  easeOut(borders, mixed, columns);
   return borders;
+}
+
+/** Runs the marks out over `BORDER_EASE_TEXELS` more texels where `mixed` lets them, a step fainter with each, from one to the four beside it. */
+function easeOut(borders: Uint8Array, mixed: (index: number) => boolean, columns: number): void {
+  let edge: number[] = [];
+  for (let index = 0; index < borders.length; index += 1) if (borders[index] !== 0) edge.push(index);
+  for (let step = 1; step <= BORDER_EASE_TEXELS; step += 1) {
+    const faded = Math.round(255 * (1 - step / (BORDER_EASE_TEXELS + 1)));
+    const next: number[] = [];
+    const reach = (index: number): void => {
+      if (borders[index] !== 0 || !mixed(index)) return;
+      borders[index] = faded;
+      next.push(index);
+    };
+    for (const index of edge) {
+      const column = index % columns;
+      if (column > 0) reach(index - 1);
+      if (column + 1 < columns) reach(index + 1);
+      if (index >= columns) reach(index - columns);
+      if (index + columns < borders.length) reach(index + columns);
+    }
+    edge = next;
+  }
 }
 
 /** Marks each texel with a mark within `reach` of it along its line: `lines` lines, `lineStride` apart, of `length` texels `stride` apart. */
@@ -373,11 +409,6 @@ function signedRectDistance(rect: Rect, x: number, z: number): number {
   const dz = Math.max(rect.z - z, z - (rect.z + rect.depth));
   if (dx <= 0 && dz <= 0) return Math.max(dx, dz);
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
-}
-
-function smoothstep(from: number, to: number, value: number): number {
-  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return t * t * (3 - 2 * t);
 }
 
 /** Code-unit order, the same on every machine, unlike `localeCompare`. */

@@ -188,7 +188,8 @@ describe('portrait layers', () => {
     scene.placeEntity(clientEntity({ id: 'b', kind: 'monster', name: 'Ghost', position: { x: 8, z: 5 }, rank: 'elite', trait: 'stony' }));
     scene.setPortraitSubject('target', 'b');
     expect(drawnOn(scene, PORTRAIT_LAYERS.target)).toEqual([8]);
-    expect(drawnOn(scene, 0)).toEqual([8, 8]);
+    // The bodies' shades, which stay off it too, then the body and its aura.
+    expect(drawnOn(scene, 0)).toEqual([0, 8, 8]);
   });
 
   it('keeps the layer on a subject that leaves and comes back, and on a model put in after the prewarm', async () => {
@@ -233,7 +234,7 @@ describe('drawing portraits', () => {
   /** A portrait drawn in the whole of where it is framed, as a frame's circle is. */
   const whole = (slot: PortraitSlot, viewport: DeviceRect) => ({ slot, viewport, scissor: viewport });
 
-  /** The world's lights as they stand: both suns, the first's shadow, the fill, the prop lights, and the door spill. */
+  /** The world's lights as they stand: both suns, the first's shadow, the fill, the prop lights, and the door spill, with how far the world's look reaches. */
   function lightsOf(scene: WorldScene) {
     const lights = scene.scene.children;
     const suns = lights.filter((light) => light instanceof THREE.DirectionalLight);
@@ -244,6 +245,7 @@ describe('drawing portraits', () => {
       fill: { intensity: fill.intensity, sky: fill.color.clone(), ground: fill.groundColor.clone() },
       props: lights.filter((light) => light instanceof THREE.PointLight).map((light) => light.intensity),
       doorSpill: lights.find((light) => light instanceof THREE.SpotLight)!.intensity,
+      lookReach: (scene.scene.fog as THREE.Fog).far,
     };
   }
 
@@ -386,6 +388,7 @@ describe('drawing portraits', () => {
     expect(key!.direction.distanceTo(KEY_FROM[facing]!)).toBeLessThan(1e-6);
     expect([second!.intensity, lights.keyShadow, lights.doorSpill, ...lights.props]).toEqual(Array<number>(3 + lights.props.length).fill(0));
     expect(lights.fill).toEqual({ intensity: PORTRAIT.fillIntensity, sky: new THREE.Color(PORTRAIT.fillSky), ground: new THREE.Color(PORTRAIT.fillGround) });
+    expect(lights.lookReach).toBeLessThan(0);
   }
 
   /** A scene whose world clock stands still. */
@@ -401,7 +404,7 @@ describe('drawing portraits', () => {
       () => 0,
     );
 
-  it("lights each body by the portrait's own light at its front-right, whatever the slot, the turn, the hour, or the place, and puts the world's lights back", () => {
+  it("lights each body by the portrait's own light at its front-right with none of the world's look, whatever the slot, the turn, the hour, or the place, and puts the world's lights back", () => {
     for (const room of [false, true]) {
       for (const hour of [12, 23]) {
         const scene = clockedScene();
@@ -426,6 +429,7 @@ describe('drawing portraits', () => {
           });
         scene.scene.children.find((light) => light instanceof THREE.SpotLight)!.intensity = 1.3;
         const before = lightsOf(scene);
+        expect(before.lookReach).toBeGreaterThanOrEqual(0);
         expect([before.suns[1]!.intensity, before.keyShadow, before.doorSpill, ...before.props].every((intensity) => intensity > 0)).toBe(true);
         const { renderer, calls } = fakeRenderer(scene);
         const body = { slot: 'body' as const, viewport: { x: 200, y: 0, width: 160, height: 240 }, scissor: { x: 200, y: 0, width: 160, height: 240 } };

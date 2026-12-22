@@ -1,17 +1,31 @@
 import type * as THREE from 'three';
 import { vi } from 'vitest';
+import type { ContactCompiler } from '@/scene/contactMaps';
+
+/** What of the scene a mesh draws in three keys into its program. */
+interface Surroundings {
+  fogged: boolean;
+  lights: number;
+}
+
+const surroundingsIn = (scene: THREE.Scene | null | undefined): Surroundings => ({
+  fogged: (scene?.fog ?? null) !== null,
+  lights: scene === null || scene === undefined ? 0 : sceneLightCount(scene),
+});
 
 /**
  * The program variant a mesh draws with a material, keyed by the parts of three.js's key that differ
  * between the scene's draws: what the material is, how its shaders read, and what of the mesh's
- * geometry, skeleton, and instances they read.
+ * geometry, skeleton, and instances they read, whether the scene it draws in has a fog and how many
+ * lights, and whether it draws into a `target` rather than the canvas, whose colors and tone mapping differ.
  */
-function variantOf(object: THREE.Object3D, material: THREE.Material): string {
+function variantOf(object: THREE.Object3D, material: THREE.Material, { fogged, lights }: Surroundings, target: THREE.WebGLRenderTarget | null): string {
   const { geometry } = object as THREE.Mesh;
   return [
     material.type,
     material.side,
     material.transparent,
+    material.alphaToCoverage,
     material.customProgramCacheKey(),
     (material as THREE.ShaderMaterial).vertexShader,
     (material as THREE.ShaderMaterial).fragmentShader,
@@ -21,54 +35,94 @@ function variantOf(object: THREE.Object3D, material: THREE.Material): string {
     ((object as THREE.InstancedMesh).instanceColor ?? null) !== null,
     geometry.hasAttribute('position'),
     geometry.hasAttribute('normal'),
+    // three keys the scene's fog into every program, one whose material takes none included.
+    (material as THREE.MeshBasicMaterial).fog === true,
+    fogged,
+    lights,
+    target !== null,
   ].join('|');
 }
 
-/** Each mesh the world's camera draws under `root`, with each of its materials. A mesh off layer 0, as the sun's merge casters, draws only into shadow maps. */
-function drawsUnder(root: THREE.Object3D): [THREE.Object3D, THREE.Material][] {
-  const draws: [THREE.Object3D, THREE.Material][] = [];
+/**
+ * What `read` says of each mesh the world's camera draws under `root`, with each of its materials. A
+ * mesh off layer 0, as the sun's merge casters, draws only into shadow maps. A mesh `drawn` is read
+ * between its two render hooks, where three picks its program. One compiled is read as it stands,
+ * since a compile runs no hook.
+ */
+function readUnder<T>(root: THREE.Object3D, drawn: boolean, read: (object: THREE.Object3D, material: THREE.Material) => T): T[] {
+  const reads: T[] = [];
   root.traverse((object) => {
     const { material } = object as THREE.Mesh;
     if (material === undefined || !object.layers.isEnabled(0)) return;
-    for (const each of Array.isArray(material) ? material : [material]) draws.push([object, each]);
+    for (const each of Array.isArray(material) ? material : [material]) {
+      const draw = [undefined, undefined, undefined, (object as THREE.Mesh).geometry, each, undefined] as unknown as Parameters<
+        THREE.Object3D['onBeforeRender']
+      >;
+      if (drawn) object.onBeforeRender(...draw);
+      reads.push(read(object, each));
+      if (drawn) object.onAfterRender(...draw);
+    }
   });
-  return draws;
+  return reads;
 }
 
-/** The program variant of each mesh drawn under `root`, or of those `include` picks. */
-export function programVariants(root: THREE.Object3D, include: (object: THREE.Object3D) => boolean = () => true): Set<string> {
-  return new Set(drawsUnder(root).flatMap(([object, material]) => (include(object) ? [variantOf(object, material)] : [])));
+/** The scene `object` hangs in, or `undefined` for one in none. */
+function sceneOf(object: THREE.Object3D): THREE.Scene | undefined {
+  for (let at: THREE.Object3D | null = object; at !== null; at = at.parent) if ((at as THREE.Scene).isScene) return at as THREE.Scene;
+  return undefined;
+}
+
+/** The program variant of each mesh drawn under `root`, or of those `include` picks, into `target` or else the canvas. */
+export function programVariants(
+  root: THREE.Object3D,
+  include: (object: THREE.Object3D) => boolean = () => true,
+  target: THREE.WebGLRenderTarget | null = null,
+): Set<string> {
+  const surroundings = surroundingsIn(sceneOf(root));
+  return new Set(readUnder(root, true, (object, material) => (include(object) ? [variantOf(object, material, surroundings, target)] : [])).flat());
 }
 
 /**
- * A stand-in for the renderer's `compileAsync` in `WorldScene.prewarm`. It keeps, for each program
+ * A stand-in for the renderer in `WorldScene.prewarm`. Its `compileAsync` keeps, for each program
  * variant it was handed, the materials it was handed with that are not yet disposed. three keeps a
  * program while a material that drew with it lives, so a variant with none left would compile again.
  */
 export function recordingCompiler(): {
-  compileAsync: ReturnType<typeof vi.fn<(root: THREE.Object3D) => Promise<THREE.Object3D>>>;
-  /** What is drawn under the roots in a variant never compiled. */
+  /** What `prewarm` is given: `compileAsync`, the render target bound as it is called, and the canvas whose context may be lost. */
+  renderer: ContactCompiler & Pick<THREE.WebGLRenderer, 'domElement'>;
+  compileAsync: ReturnType<typeof vi.fn<(root: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene | null) => Promise<THREE.Object3D>>>;
+  /** What is drawn under the roots, into the target bound now, in a variant never compiled. */
   uncompiled: (...roots: THREE.Object3D[]) => string[];
-  /** What is drawn under the roots in a variant whose every compiled material is disposed. */
-  released: (...roots: THREE.Object3D[]) => string[];
+  /** Those of `variants` no compiled material still holds. */
+  unheld: (variants: Iterable<string>) => string[];
 } {
   const holders = new Map<string, Set<THREE.Material>>();
-  const compileAsync = vi.fn((root: THREE.Object3D) => {
-    for (const [object, material] of drawsUnder(root)) {
-      const variant = variantOf(object, material);
+  let target: THREE.WebGLRenderTarget | null = null;
+  const compileAsync = vi.fn((root: THREE.Object3D, _camera: THREE.Camera, scene?: THREE.Scene | null) => {
+    const surroundings = surroundingsIn(scene);
+    readUnder(root, false, (object, material) => {
+      const variant = variantOf(object, material, surroundings, target);
       const held = holders.get(variant) ?? new Set<THREE.Material>();
       holders.set(variant, held);
-      if (held.has(material)) continue;
+      if (held.has(material)) return;
       held.add(material);
       material.addEventListener('dispose', () => held.delete(material));
-    }
+    });
     return Promise.resolve(root);
   });
-  const drawn = (roots: THREE.Object3D[]): string[] => [...new Set(roots.flatMap((root) => [...programVariants(root)]))];
+  const drawn = (roots: THREE.Object3D[]): string[] => [...new Set(roots.flatMap((root) => [...programVariants(root, undefined, target)]))];
   return {
+    renderer: {
+      domElement: document.createElement('canvas'),
+      compileAsync,
+      getRenderTarget: () => target,
+      setRenderTarget: (next) => {
+        target = next as THREE.WebGLRenderTarget | null;
+      },
+    },
     compileAsync,
     uncompiled: (...roots) => drawn(roots).filter((variant) => !holders.has(variant)),
-    released: (...roots) => drawn(roots).filter((variant) => holders.get(variant)?.size === 0),
+    unheld: (variants) => [...variants].filter((variant) => (holders.get(variant)?.size ?? 0) === 0),
   };
 }
 

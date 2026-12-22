@@ -229,9 +229,10 @@ describe('the sun snapshots', () => {
     snapshots.follow(MORNING, CENTER, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
 
-    snapshots.capture(renderer, scene);
+    expect(snapshots.capture(renderer, scene)).toBe(true);
     expect(renderer.renders.map((render) => render.shadows[0]!.layers)).toEqual([mask(4, 9)]);
     expect(merged(snapshots)[0]).toBe(true);
+    expect(snapshots.capture(renderer, scene)).toBe(false);
     snapshots.follow(LATER, CENTER, 2, new THREE.Color());
     snapshots.capture(renderer, scene);
     expect(renderer.renders).toHaveLength(2);

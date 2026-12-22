@@ -2,20 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { GROUND_GUTTER_TEXELS, OUTDOOR_SPACE_ID, groundRaster, neighborSectors, sectorRect, sectorView } from '@somnio/core';
 import { markPointBounds } from '@somnio/protocol';
 import type { GroundMark, SectorView } from '@somnio/protocol';
+import { offsetDirection } from '@/scene/cameraRig';
+import { sunState } from '@/scene/dayNightSun';
 import { groundFieldMaterials, rasterizeGround, sampleGroundField } from '@/scene/groundField';
 import type { GroundField } from '@/scene/groundField';
 import {
   GROUND_MATERIAL_IDS,
   GROUND_RECIPES,
   MAX_GROUND_MATERIALS,
+  TURF_FLOORS,
   groundFragmentChunks,
   groundPalette,
   isGroundMaterialId,
+  waterFlow,
   wobbleReachTexels,
 } from '@/scene/groundMaterials';
 import type { GroundMaterialId } from '@/scene/groundMaterials';
+import { LANDS } from '../../core/scripts/compose/rules.ts';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { luminance } from './helpers/groundLight';
 
 /**
  * The painted ground's weights, which are pure: a field is a function of a sector and the sectors
@@ -120,7 +126,7 @@ describe('a mark', () => {
   });
 });
 
-/** The shader works the lookup's wobble out only where a texel's borders mark says it could read other weights. */
+/** The shader wobbles its lookup, and compares the weights it reads by height, only as far as a texel's borders byte says. */
 describe('the borders', () => {
   const plaza = field(land('Town', { x: 0, z: 0 }, { width: 12, depth: 12 }, 'grass-meadow', [mark('plaza', 'cobble-town', square(3, 3, 6))]));
   const { columns, rows, texel: meters, column, row } = plaza.raster;
@@ -151,6 +157,23 @@ describe('the borders', () => {
     expect(borderAt(3, 6)).toBe(255);
     expect(borderAt(6, 6)).toBe(0);
     expect(borderAt(0.5, 0.5)).toBe(0);
+  });
+
+  /** The two readings give a floor painted in part different shares, so a byte that ended at once would draw a line round it. */
+  it('ease out over a patch painted at half its opacity, and never over a floor of one material', () => {
+    const patch: GroundMark['shape'] = { kind: 'stroke', radius: 1.3, points: [{ x: 6, z: 6 }] };
+    const worn = field(land('Meadow', { x: 0, z: 0 }, { width: 12, depth: 12 }, 'grass-meadow', [mark('worn', 'dirt-path', patch, 0.5)]));
+    const middle = Math.floor(6 / worn.raster.texel);
+    const inward = Array.from({ length: middle - Math.floor(4.5 / worn.raster.texel) + 1 }, (_, step) => {
+      const at = (middle - worn.raster.row) * worn.raster.columns + Math.floor(4.5 / worn.raster.texel) + step - worn.raster.column;
+      return worn.borders[at]!;
+    });
+    expect(inward.filter((byte, step) => byte !== inward[step - 1])).toEqual([255, 213, 170, 128, 85, 42, 0]);
+    const easedOverOne = [...worn.borders.keys()].filter((at) => {
+      const eased = worn.borders[at] !== 0 && worn.borders[at] !== 255;
+      return eased && worn.weights[0].subarray(at * 4, at * 4 + 4).includes(255);
+    });
+    expect(easedOverOne).toEqual([]);
   });
 });
 
@@ -401,14 +424,33 @@ describe('the committed world', () => {
     });
     expect(crowded).toEqual([]);
   });
+
+  it('marks glades in the woods whose own floor grows turf, and in no other', () => {
+    const sectors = loadSectorFixtures();
+    for (const land of LANDS) {
+      if (land.wood === undefined) continue;
+      const floor = sectors.find((sector) => sector.name === land.sector)!.ground.backgroundMaterialId;
+      expect(land.wood.glades, land.sector).toBe(TURF_FLOORS.some((id) => id === floor));
+    }
+  });
 });
 
 describe('the ground shader', () => {
-  it('draws every material by a color function of its own, which it declares', () => {
+  /** What draws each channel, as `[its share, its function, its painted weight, its colors]`. */
+  const terms = (color: string): (string | undefined)[][] =>
+    [...color.matchAll(/groundAdd\(ground, (\S+), (\w+)\(GroundPoint\(p, lo, mid, (\S+), groundNear\), ([^)]*)\)\)/g)].map((match) => match.slice(1));
+  /** The source of a function the declarations hold. */
+  const bodyOf = (name: string): string => {
+    const { declarations } = groundFragmentChunks(['meltwater']);
+    const from = declarations.search(new RegExp(`^\\w+ ${name}\\(`, 'm'));
+    return declarations.slice(from, declarations.indexOf('\n}', from));
+  };
+
+  it('draws every material by a function of its own, which it declares and which gives a color, a slope, and a roughness', () => {
     const drawnBy = GROUND_MATERIAL_IDS.map((id) => {
       const { declarations, color } = groundFragmentChunks([id]);
-      const name = /groundColor \+= \S+ \* (\w+)\(/.exec(color)?.[1];
-      return name !== undefined && new RegExp(`\\bvec3 ${name}\\(`).test(declarations) ? name : `${id}: undeclared`;
+      const name = terms(color)[0]?.[1];
+      return name !== undefined && new RegExp(`^GroundSurface ${name}\\(`, 'm').test(declarations) ? name : `${id}: undeclared`;
     });
     expect(new Set(drawnBy).size).toBe(GROUND_MATERIAL_IDS.length);
     expect(drawnBy.filter((name) => name.endsWith('undeclared'))).toEqual([]);
@@ -416,11 +458,124 @@ describe('the ground shader', () => {
 
   it("draws each channel by its own material's recipe in that material's palette, and nothing else", () => {
     const { color } = groundFragmentChunks(['dirt-path', 'meltwater']);
-    const terms = [...color.matchAll(/groundColor \+= (\S+) \* (\w+)\(p, ([^)]*), lo, mid\)/g)].map((match) => [match[1], match[2], match[3]]);
-    expect(terms).toEqual([
-      ['groundWeights0.r', 'groundDirt', 'uGroundPalette[0], uGroundPalette[1], uGroundPalette[2]'],
-      ['groundWeights0.g', 'groundWater', 'uGroundPalette[4], uGroundPalette[5], uGroundPalette[6], uGroundPalette[7]'],
+    expect(terms(color)).toEqual([
+      ['groundShare[0]', 'groundDirt', 'groundWeights0.r', 'uGroundPalette[0], uGroundPalette[1], uGroundPalette[2], uGroundPalette[3]'],
+      ['groundShare[1]', 'groundWater', 'groundWeights0.g', 'uGroundPalette[4], uGroundPalette[5], uGroundPalette[6], uGroundPalette[7]'],
     ]);
     expect(groundPalette(['dirt-path', 'meltwater']).slice(4, 8)).toEqual(GROUND_RECIPES.meltwater.palette);
+  });
+
+  /** Touching sectors carry different materials, so one absent at a point must leave the others' shares there as the sector without it reads them. */
+  it('gives a material with no weight at a point no height and no share there, and mixes the compared shares in by the border', () => {
+    const materials = ['grass-meadow', 'forest-floor', 'dirt-path', 'cobble-town', 'meltwater', 'wet-bank'] as const;
+    const { color } = groundFragmentChunks(materials);
+    const from = color.lastIndexOf('if (groundBorder > 0.0) {');
+    const compared = color.slice(from, color.indexOf('\n}', from));
+    materials.forEach((id, channel) => {
+      const painted = `groundWeights${Math.floor(channel / 4)}.${'rgba'[channel % 4]}`;
+      const assigned = (name: string): string[] =>
+        compared.split('\n').flatMap((line) => (line.startsWith(`${name}[${channel}] = `) ? [line.slice(line.indexOf('= ') + 2, -1)] : []));
+      expect(assigned('held'), id).toEqual([`min(1.0, ${painted} * 4.0)`]);
+      expect(assigned('height'), id).toEqual([
+        expect.stringMatching(new RegExp(`^${painted.replace('.', '\\.')} \\+ \\([^()]*\\) \\* held\\[${channel}\\] \\*`)),
+      ]);
+      expect(assigned('groundShare'), id).toEqual([
+        `max(0.0, height[${channel}] - top + soft) * held[${channel}]`,
+        `mix(${painted}, groundShare[${channel}] / sum, groundBorder)`,
+      ]);
+    });
+  });
+
+  /**
+   * The camera never turns, and each afternoon the sun stands across from it, so level water would mirror it
+   * for hours. The highlight is three's own (`BRDF_GGX` in `lights_physical_pars_fragment`), where a wave
+   * faces halfway between the sun and the camera, at which it is brightest. White is 1.
+   */
+  it('keeps every floor too rough to mirror the sun white at any hour', () => {
+    const view = offsetDirection();
+    /** The luminance a floor of a roughness adds to its own color, at the worst. */
+    const highlight = (roughness: number, hour: number): number => {
+      const { direction: sun, sunIntensity, sunColor } = sunState(hour, undefined);
+      // The sun, the camera, and the wave between them: how far the wave faces from either.
+      const facing = Math.hypot(sun.x + view.x, sun.y + view.y, sun.z + view.z) / 2;
+      const alphaSquared = roughness ** 4;
+      const fresnel = 0.04 + 0.96 * 2 ** ((-5.55473 * facing - 6.98316) * facing);
+      const visibility = 0.25 / (facing * Math.sqrt(alphaSquared + (1 - alphaSquared) * facing ** 2));
+      return (sunIntensity * luminance(sunColor) * facing * fresnel * visibility) / (Math.PI * alphaSquared);
+    };
+    const worst = (roughness: number): number => Math.max(...Array.from({ length: 24 * 12 }, (_, step) => highlight(roughness, step / 12)));
+    /** The numbers in the last argument of each surface a function makes, its roughness: one roughness, or a mix of them by shares it names. */
+    const roughnesses = (body: string): number[] =>
+      [...body.matchAll(/(?:return|s =) GroundSurface\(/g)].flatMap((match) => {
+        let depth = 1;
+        let last = match.index + match[0].length;
+        for (let at = last; depth > 0; at += 1) {
+          if (body[at] === '(') depth += 1;
+          else if (body[at] === ')') depth -= 1;
+          else if (body[at] === ',' && depth === 1) last = at + 1;
+          if (depth === 0) return [...body.slice(last, at).matchAll(/\d+\.\d+/g)].map(Number);
+        }
+        return [];
+      });
+    const white = GROUND_MATERIAL_IDS.flatMap((id) => {
+      const name = terms(groundFragmentChunks([id]).color)[0]![1]!;
+      const body = bodyOf(name);
+      // The petals lie on the meadow, and both pavings are one function's.
+      const through = /groundMeadow\(|groundPaving\(/.exec(body)?.[0].slice(0, -1);
+      const smoothest = Math.min(...roughnesses(body + (through === undefined ? '' : bodyOf(through))));
+      return worst(smoothest) <= 0.3 ? [] : [`${id}: ${smoothest} adds ${worst(smoothest).toFixed(2)}`];
+    });
+    expect(white).toEqual([]);
+    // Water as smooth as a lake's would blow out.
+    expect(worst(0.32)).toBeGreaterThan(1);
+  });
+
+  /** A pocket of bank is painted in part over a meadow, and so is the fringe of a bank, more thinly. */
+  it('lays puddles whole in a pocket of bank as the lands paint them, and none on the thin fringe of a bank', () => {
+    const opacities = (kind: RegExp): number[] =>
+      loadSectorFixtures().flatMap((sector) =>
+        sector.ground.marks.filter((each) => each.materialId === 'wet-bank' && kind.test(each.id)).map((each) => each.opacity ?? 1),
+      );
+    const [, from, to] = /float whole = smoothstep\(([\d.]+), ([\d.]+), g\.painted\);/.exec(bodyOf('groundBank'))!.map(Number);
+    expect(Math.min(...opacities(/-pocket/))).toBeGreaterThanOrEqual(to!);
+    expect(Math.max(...opacities(/-outer$/))).toBeLessThanOrEqual(from!);
+  });
+
+  /** A lattice that ran on would be hashed at cells a 32-bit float cannot tell apart after a few hours. */
+  it('scrolls the water over noise alone, whose lattice repeats', () => {
+    const water = bodyOf('groundWater').replaceAll(/\/\/.*/g, '');
+    const scrolled = [...water.matchAll(/uGroundFlow\[(\d)\]/g)].map((match) => {
+      const line = water.slice(water.lastIndexOf('\n', match.index), water.indexOf(';', match.index));
+      return /ground(?:Noise|Bump|Stones)\(/.test(line) ? 'noise' : /sin\(uGroundFlow/.test(line) ? 'phase' : line;
+    });
+    expect(scrolled).toEqual([...Array.from({ length: waterFlow(0).length - 1 }, () => 'noise'), 'phase']);
+    // The one hash wraps its cell, and what adds a seed to a cell wraps it first, since the sum rounds otherwise past the wrap.
+    expect(bodyOf('groundHash')).toContain('mod(p, 256.0000)');
+    expect(bodyOf('groundHash2')).toContain('cell = mod(cell, 256.0000);');
+    expect(bodyOf('groundStones')).toContain('groundHash(mod(cell, 256.0000) + 3.7)');
+  });
+});
+
+describe("the water's flow", () => {
+  const span = (part: number): number => (part === waterFlow(0).length - 1 ? 2 * Math.PI : 256);
+
+  it("stays within the lattice's 256 cells at any clock", () => {
+    for (const seconds of [0, 1e-9, 94.41, 3600, 8 * 3600, 400 * 86_400]) {
+      waterFlow(seconds).forEach((moved, part) => {
+        expect(moved).toBeGreaterThanOrEqual(0);
+        expect(moved).toBeLessThan(span(part));
+      });
+    }
+  });
+
+  it('runs on evenly across each wrap', () => {
+    const second = waterFlow(1);
+    for (const seconds of [94, 206, 358, 489, 5119, 6399, 86_399]) {
+      const [from, to] = [waterFlow(seconds), waterFlow(seconds + 1)];
+      from.forEach((moved, part) => {
+        const step = (value: number): number => ((value % span(part)) + span(part)) % span(part);
+        expect(step(to[part]! - moved)).toBeCloseTo(step(second[part]!), 6);
+      });
+    }
   });
 });

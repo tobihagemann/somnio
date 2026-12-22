@@ -71,6 +71,11 @@ export function rectCenter(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
 }
 
+/** The rect with each side moved `by` meters out. */
+export function widenedRect({ x, z, width, depth }: Rect, by: number): Rect {
+  return { x: x - by, z: z - by, width: width + 2 * by, depth: depth + 2 * by };
+}
+
 /** Edges are inclusive; `slack` widens the rect on every side. */
 export function rectContains(rect: Rect, point: Point, slack = 0): boolean {
   return point.x >= rect.x - slack && point.x <= rect.x + rect.width + slack && point.z >= rect.z - slack && point.z <= rect.z + rect.depth + slack;
@@ -121,4 +126,10 @@ export function worldToModel(transform: Transform, point: Point): Point {
 /** Confines `value` to `[lower, upper]`. */
 export function clamp(value: number, lower: number, upper: number): number {
   return Math.min(Math.max(value, lower), upper);
+}
+
+/** Eases from 0 to 1 as `value` runs from `from` to `to`, held at either end. */
+export function smoothstep(from: number, to: number, value: number): number {
+  const share = clamp((value - from) / (to - from), 0, 1);
+  return share * share * (3 - 2 * share);
 }

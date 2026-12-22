@@ -2,7 +2,7 @@
  * The day/night light: the sun, the hemisphere fill under the sky, and the backdrop past the
  * world, all read from one table by the hour.
  */
-import { DAY_END_HOUR, DAY_START_HOUR, WORLD_TIME_RATE, sunIsUp } from '@somnio/core';
+import { DAY_END_HOUR, DAY_START_HOUR, WORLD_TIME_RATE, smoothstep, sunIsUp } from '@somnio/core';
 import { directionAt, worldMovement, type Vec3 } from './cameraRig';
 
 const DAY_NIGHT = {
@@ -69,7 +69,7 @@ export const SUN_SHADOW = {
    * Offsets the depth comparison along the surface normal rather than the light direction, so
    * near-grazing surfaces (every wall under a near-overhead sun) do not self-shadow into stripes.
    */
-  normalBias: 0.02,
+  normalBias: 0.05,
 } as const;
 
 /** How far across the ground a top `height` up throws its shadow at the longest, at any hour: cast from `shadowFloorRadians`, never lower. */
@@ -116,10 +116,10 @@ interface LightAnchor {
   backdrop: number;
 }
 
-const NOON: LightAnchor = { sun: 3, sunColor: 0xfff4e0, sky: 0xdce9ff, ground: 0x74654b, hemisphere: 0.9, backdrop: 0x7a8a79 };
-const TWILIGHT: LightAnchor = { sun: 1.8, sunColor: 0xffa860, sky: 0xffc9a0, ground: 0x5a4636, hemisphere: 0.7, backdrop: 0x6b5a58 };
+const NOON: LightAnchor = { sun: 2.9, sunColor: 0xfff3df, sky: 0xe4eeff, ground: 0xa4957a, hemisphere: 1.55, backdrop: 0x8b9a86 };
+const TWILIGHT: LightAnchor = { sun: 2.7, sunColor: 0xffbe8c, sky: 0xf2d6cc, ground: 0x8c7868, hemisphere: 1.55, backdrop: 0x7a6a64 };
 /** The moon, bright enough that paths, doors, and nightmares stay readable. */
-const NIGHT: LightAnchor = { sun: 0.9, sunColor: 0xa9bcff, sky: 0x5a70b0, ground: 0x2c2c3c, hemisphere: 0.8, backdrop: 0x1b2233 };
+const NIGHT: LightAnchor = { sun: 1, sunColor: 0xb4c6ff, sky: 0x7088c8, ground: 0x3c3c54, hemisphere: 1.05, backdrop: 0x1f2940 };
 /**
  * A room's warm, steady light, whatever the hour; its two intensities scale with the room's
  * brightness. It is dim enough to let the room's own flames show. The backdrop stays near-black,
@@ -171,6 +171,26 @@ const DOOR_ANCHORS = DAY_HOURS.map(([hour, light]) => [hour, DOOR_LIGHT[light]] 
 export function doorLightState(hourOfDay: number): DoorLightState {
   const { from, to, amount } = anchorsAround(DOOR_ANCHORS, hourOfDay);
   return { color: mixColor(linearColor(from.color), linearColor(to.color), amount), intensity: mix(from.intensity, to.intensity, amount) };
+}
+
+/**
+ * How far an hour stands from the middle of the dawn or dusk nearest it toward full day (`day`) and toward
+ * full night (`night`), each eased from 0 to 1 over half the turn, so one of them is always 0.
+ */
+export function turnShares(hourOfDay: number): { day: number; night: number } {
+  const half = DAY_NIGHT.turnHours / 2;
+  // Hours into the day from the switch nearest, so dusk reads as dawn run backward.
+  const intoDay = Math.min(hourOfDay - DAY_START_HOUR, DAY_END_HOUR - hourOfDay);
+  return { day: smoothstep(half, 2 * half, intoDay), night: 1 - smoothstep(0, half, intoDay) };
+}
+
+/** When the lamps outdoors are lit and put out, and how long, in hours, they take over either. */
+const LAMPS = { litFrom: 17.8, putOutFrom: DAY_START_HOUR, turnHours: 1.6 };
+
+/** How far the lamps outdoors are lit at a fractional hour of the day in `[0, 24)`, from 0 by day to 1 at night. */
+export function lampLevel(hourOfDay: number): number {
+  const { litFrom, putOutFrom, turnHours } = LAMPS;
+  return 1 - smoothstep(putOutFrom, putOutFrom + turnHours, hourOfDay) + smoothstep(litFrom, litFrom + turnHours, hourOfDay);
 }
 
 /**
@@ -258,12 +278,10 @@ function placedAt(direction: Vec3): SunPlacement {
   const elevation = Math.asin(direction.y);
   if (elevation >= DAY_NIGHT.shadowFloorRadians) return { direction, shadowDirection: direction, shadowStrength: 1 };
   const across = Math.cos(DAY_NIGHT.shadowFloorRadians) / Math.hypot(direction.x, direction.z);
-  // Smoothstep from no shadow at the horizon to a whole one at the floor.
-  const risen = Math.max(0, elevation) / DAY_NIGHT.shadowFloorRadians;
   return {
     direction,
     shadowDirection: { x: direction.x * across, y: Math.sin(DAY_NIGHT.shadowFloorRadians), z: direction.z * across },
-    shadowStrength: risen * risen * (3 - 2 * risen),
+    shadowStrength: smoothstep(0, DAY_NIGHT.shadowFloorRadians, elevation),
   };
 }
 

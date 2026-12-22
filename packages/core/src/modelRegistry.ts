@@ -117,7 +117,7 @@ export interface ObjectModelRule {
   doors: DoorAnchor[];
   /** The places a dreamer sits on, side by side across their one facing; every placement of the model carries them. */
   seats?: SeatAnchor[];
-  /** The flame the model carries, which lights a room it stands in; every placement of the model carries it. */
+  /** The light the model carries, on every placement of it. A flame lights a room at any hour and the outdoors at night, and a skylight lights a room alone. */
   light?: PropLight;
 }
 
@@ -361,6 +361,11 @@ function isHand(slot: EquipSlot): slot is Hand {
 /** The stem the trophy of `monsterKind` lies on the ground as, or `undefined` for a kind whose trophy has no model. */
 export function trophyModelStem(registry: ModelRegistry, monsterKind: string): string | undefined {
   return registry.trophyModels.find((rule) => rule.id === monsterKind)?.stem;
+}
+
+/** Whether a model stops a body or carries one, unlike leaves and litter it walks through. */
+export function isObstacle({ colliders, walkSurfaces }: Pick<ObjectModelRule, 'colliders' | 'walkSurfaces'>): boolean {
+  return colliders.length > 0 || walkSurfaces.length > 0;
 }
 
 export function objectModel(registry: ModelRegistry, id: string): ObjectModelRule | undefined {

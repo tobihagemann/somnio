@@ -9,6 +9,7 @@ import type { GameplaySocketFactory } from '@/transport';
 import type * as THREE from 'three';
 import { MAX_TICK_DELTA } from '@/scene/animation';
 import { worldMovement } from '@/scene/cameraRig';
+import { DETAIL_STEPS, DetailGovernor } from '@/scene/detail';
 import { WorldScene, createWorldRenderer, sizeWorldRenderer, watchViewport } from '@/scene/worldScene';
 import type { PressTarget } from '@/scene/worldScene';
 import { paintBubbles } from '@/scene/bubbleLayer';
@@ -239,6 +240,7 @@ export class AppShell {
   /** Whether the primary pointer is coarse, a finger, which leaves no cursor over the world to face. */
   private readonly coarsePointer: boolean;
   private renderer: THREE.WebGLRenderer | undefined;
+  private readonly detail = new DetailGovernor();
   private hoveringHUD = false;
   /** Whether a render pass is running, and whether a call during it asked for one more. */
   private rendering = false;
@@ -1131,9 +1133,8 @@ export class AppShell {
 
   private handleResize(): void {
     this.askToTurnWhileUpright();
-    const width = this.container.clientWidth || window.innerWidth;
-    const height = this.container.clientHeight || window.innerHeight;
-    if (this.renderer !== undefined) sizeWorldRenderer(this.renderer, width, height);
+    const { width, height } = this.viewportSize();
+    this.sizeRenderer();
     this.bubbleCanvas.width = Math.round(width * window.devicePixelRatio);
     this.bubbleCanvas.height = Math.round(height * window.devicePixelRatio);
     this.splash?.setViewport(width, height);
@@ -1141,6 +1142,15 @@ export class AppShell {
     // Holds the vertical world extent constant and lets aspect drive width, so a bigger window
     // magnifies rather than reveals. This is the MMO-fairness contract, not a rendering detail.
     this.scene?.setViewportSize(width || 1, height || 1);
+  }
+
+  private viewportSize(): { width: number; height: number } {
+    return { width: this.container.clientWidth || window.innerWidth, height: this.container.clientHeight || window.innerHeight };
+  }
+
+  private sizeRenderer(): void {
+    const { width, height } = this.viewportSize();
+    if (this.renderer !== undefined) sizeWorldRenderer(this.renderer, width, height, DETAIL_STEPS[this.detail.step]!.maxPixelRatio);
   }
 
   private startRenderer(): void {
@@ -1283,6 +1293,7 @@ export class AppShell {
     const session = lap();
     const delta = this.lastFrameMs === undefined ? 0 : (timestamp - this.lastFrameMs) / 1000;
     this.lastFrameMs = timestamp;
+    if (this.scene !== undefined) this.settleDetail(this.scene, delta * 1000);
     // Before the world is on screen the card and the wordmark cover it, so the staged bubbles keep clear of them.
     const splashCovering = this.controller.inWorld ? [] : [this.overlays.presentedCard, this.wordmarkImage];
     const covering = [...this.hud.occluders, this.servicePanel.root, this.fallenNotice.root, this.questOfferPrompt.root, ...splashCovering]
@@ -1319,7 +1330,7 @@ export class AppShell {
     if (this.controller.loadingCovered !== this.loadingCover.shown || this.hud.shown !== this.hudShown) this.render();
     const scene = lap();
     if (this.scene !== undefined && this.renderer !== undefined) {
-      this.scene.drawSunSnapshots(this.renderer);
+      this.scene.drawCaptures(this.renderer);
       this.renderer.render(this.scene.scene, this.scene.camera);
       const world = lap();
       this.scene.setPortraitSubject('own', this.controller.selfId);
@@ -1352,6 +1363,19 @@ export class AppShell {
   }
 
   /**
+   * Draws at the step of detail this device keeps up with. Only frames in the world are judged: the
+   * reel's wide shots, each building its lands whole at the cut, say nothing about play. A reel shown after
+   * a session still draws at the step play settled on.
+   */
+  private settleDetail(scene: WorldScene, intervalMs: number): void {
+    const drawn = this.detail.step;
+    this.detail.frame(intervalMs, this.controller.inWorld && !scene.changingSpace);
+    if (this.detail.step === drawn) return;
+    scene.setDetail(DETAIL_STEPS[this.detail.step]!);
+    this.sizeRenderer();
+  }
+
+  /**
    * Renders the open wheel and Emotes window again each frame. A move's cooldown runs out and its
    * seconds count down with no frame from the server, and a target's fall repaints nothing.
    */
@@ -1375,6 +1399,7 @@ export class AppShell {
       triangles: renderer.info.render.triangles,
       programs: renderer.info.programs?.length ?? 0,
       canvas: { width, height, pixelRatio: renderer.getPixelRatio() },
+      detailStep: this.detail.step,
     });
   }
 

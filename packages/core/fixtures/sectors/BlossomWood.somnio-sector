@@ -47,6 +47,116 @@
     "backgroundMaterialId": "petal-meadow",
     "marks": [
       {
+        "id": "gen-glade-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 7.02,
+              "z": 7.5
+            },
+            {
+              "x": 8.98,
+              "z": 7.5
+            }
+          ],
+          "radius": 2.52
+        }
+      },
+      {
+        "id": "gen-glade-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 26.02,
+              "z": 7.5
+            },
+            {
+              "x": 26.98,
+              "z": 7.5
+            }
+          ],
+          "radius": 2.52
+        }
+      },
+      {
+        "id": "gen-glade-3",
+        "materialId": "grass-meadow",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.81,
+              "z": 33.75
+            },
+            {
+              "x": 25.19,
+              "z": 33.75
+            }
+          ],
+          "radius": 2.31
+        }
+      },
+      {
+        "id": "gen-glade-4",
+        "materialId": "grass-meadow",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 6.1,
+              "z": 24.3
+            },
+            {
+              "x": 24.9,
+              "z": 24.3
+            }
+          ],
+          "radius": 2.1
+        }
+      },
+      {
+        "id": "gen-glade-5",
+        "materialId": "grass-meadow",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 6.52,
+              "z": 34
+            },
+            {
+              "x": 9.48,
+              "z": 34
+            }
+          ],
+          "radius": 2.52
+        }
+      },
+      {
+        "id": "gen-glade-6",
+        "materialId": "grass-meadow",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 15.2,
+              "z": 15.4
+            }
+          ],
+          "radius": 3.024
+        }
+      },
+      {
         "id": "gen-trail-blossom-wood",
         "materialId": "dirt-path",
         "opacity": 0.85,
@@ -1552,1074 +1662,550 @@
       "z": 34.542
     },
     {
-      "id": "gen-wood-apple-b-1",
-      "modelId": "wood-apple-b",
-      "x": 26.45,
-      "yaw": 34,
-      "z": 2.923
-    },
-    {
-      "id": "gen-wood-cherry-b-1",
-      "modelId": "wood-cherry-b",
-      "x": 24.996,
-      "yaw": 89,
-      "z": 1.204
-    },
-    {
-      "id": "gen-wood-cherry-b-2",
-      "modelId": "wood-cherry-b",
-      "x": 26.804,
-      "yaw": 55,
-      "z": 1.275
-    },
-    {
-      "id": "gen-wood-fern-a-1",
-      "modelId": "wood-fern-a",
-      "x": 28.239,
-      "yaw": 194,
-      "z": 1.989
-    },
-    {
-      "id": "gen-wood-cherry-a-1",
-      "modelId": "wood-cherry-a",
-      "x": 1.841,
-      "yaw": 114,
-      "z": 17.202
-    },
-    {
       "id": "gen-wood-apple-a-1",
       "modelId": "wood-apple-a",
-      "x": 1.417,
-      "yaw": 184,
-      "z": 20.052
-    },
-    {
-      "id": "gen-wood-apple-c-1",
-      "modelId": "wood-apple-c",
-      "x": 2.809,
-      "yaw": 149,
-      "z": 18.19
-    },
-    {
-      "id": "gen-wood-fern-a-2",
-      "modelId": "wood-fern-a",
-      "x": 0.477,
-      "yaw": 290,
-      "z": 20.954
+      "x": 14.715,
+      "yaw": 311,
+      "z": 30.96
     },
     {
       "id": "gen-wood-apple-a-2",
       "modelId": "wood-apple-a",
-      "x": 25.704,
-      "yaw": 147,
-      "z": 7.03
+      "x": 31.268,
+      "yaw": 70,
+      "z": 0.935
     },
     {
       "id": "gen-wood-cherry-c-1",
       "modelId": "wood-cherry-c",
-      "x": 24.622,
-      "yaw": 56,
-      "z": 6.14
+      "x": 2.213,
+      "yaw": 58,
+      "z": 1.763
     },
     {
-      "id": "gen-wood-apple-c-2",
+      "id": "gen-wood-cherry-a-1",
+      "modelId": "wood-cherry-a",
+      "x": 22.522,
+      "yaw": 343,
+      "z": 13.846
+    },
+    {
+      "id": "gen-wood-apple-c-1",
       "modelId": "wood-apple-c",
-      "x": 25.184,
-      "yaw": 71,
-      "z": 8.91
-    },
-    {
-      "id": "gen-wood-cherry-b-3",
-      "modelId": "wood-cherry-b",
-      "x": 14.671,
-      "yaw": 139,
-      "z": 32.334
-    },
-    {
-      "id": "gen-wood-cherry-c-2",
-      "modelId": "wood-cherry-c",
-      "x": 16.041,
-      "yaw": 156,
-      "z": 34.822
-    },
-    {
-      "id": "gen-wood-cherry-c-3",
-      "modelId": "wood-cherry-c",
-      "x": 13.302,
-      "yaw": 324,
-      "z": 35.687
-    },
-    {
-      "id": "gen-wood-fern-a-3",
-      "modelId": "wood-fern-a",
-      "x": 17.074,
-      "yaw": 102,
-      "z": 36.037
-    },
-    {
-      "id": "gen-wood-fern-a-4",
-      "modelId": "wood-fern-a",
-      "x": 17.482,
-      "yaw": 186,
-      "z": 33.723
-    },
-    {
-      "id": "gen-wood-apple-b-2",
-      "modelId": "wood-apple-b",
-      "x": 29.283,
-      "yaw": 235,
-      "z": 1.094
-    },
-    {
-      "id": "gen-wood-apple-a-3",
-      "modelId": "wood-apple-a",
-      "x": 15.514,
-      "yaw": 184,
-      "z": 36.345
+      "x": 2.315,
+      "yaw": 227,
+      "z": 18.562
     },
     {
       "id": "gen-wood-cherry-a-2",
       "modelId": "wood-cherry-a",
-      "x": 17.453,
-      "yaw": 58,
-      "z": 37.947
+      "x": 5.849,
+      "yaw": 96,
+      "z": 16.853
     },
     {
-      "id": "gen-wood-cherry-c-4",
+      "id": "gen-wood-cherry-c-2",
       "modelId": "wood-cherry-c",
-      "x": 28.882,
-      "yaw": 25,
-      "z": 36.4
+      "x": 14.346,
+      "yaw": 201,
+      "z": 1.83
     },
     {
-      "id": "gen-wood-cherry-c-5",
-      "modelId": "wood-cherry-c",
-      "x": 27.228,
-      "yaw": 91,
-      "z": 34.072
+      "id": "gen-wood-apple-a-3",
+      "modelId": "wood-apple-a",
+      "x": 2.381,
+      "yaw": 38,
+      "z": 38.572
     },
     {
-      "id": "gen-wood-fern-a-5",
-      "modelId": "wood-fern-a",
-      "x": 30.144,
-      "yaw": 236,
-      "z": 35.979
-    },
-    {
-      "id": "gen-wood-fern-b-1",
-      "modelId": "wood-fern-b",
-      "x": 28.083,
-      "yaw": 71,
-      "z": 38.768
-    },
-    {
-      "id": "gen-wood-cherry-b-4",
+      "id": "gen-wood-cherry-b-1",
       "modelId": "wood-cherry-b",
-      "x": 25.435,
-      "yaw": 322,
-      "z": 14.217
+      "x": 10.585,
+      "yaw": 10,
+      "z": 0.327
+    },
+    {
+      "id": "gen-wood-cherry-b-2",
+      "modelId": "wood-cherry-b",
+      "x": 29.593,
+      "yaw": 184,
+      "z": 30.291
     },
     {
       "id": "gen-wood-apple-a-4",
       "modelId": "wood-apple-a",
-      "x": 24.373,
-      "yaw": 120,
-      "z": 15.574
+      "x": 11.202,
+      "yaw": 131,
+      "z": 19.947
+    },
+    {
+      "id": "gen-wood-apple-c-2",
+      "modelId": "wood-apple-c",
+      "x": 30.319,
+      "yaw": 94,
+      "z": 18.708
+    },
+    {
+      "id": "gen-wood-apple-b-1",
+      "modelId": "wood-apple-b",
+      "x": 3.585,
+      "yaw": 350,
+      "z": 29.68
+    },
+    {
+      "id": "gen-wood-apple-b-2",
+      "modelId": "wood-apple-b",
+      "x": 32.062,
+      "yaw": 57,
+      "z": 16.056
     },
     {
       "id": "gen-wood-apple-a-5",
       "modelId": "wood-apple-a",
-      "x": 23.128,
-      "yaw": 262,
-      "z": 16.515
-    },
-    {
-      "id": "gen-wood-fern-a-6",
-      "modelId": "wood-fern-a",
-      "x": 21.356,
-      "yaw": 33,
-      "z": 15.608
-    },
-    {
-      "id": "gen-wood-fern-b-2",
-      "modelId": "wood-fern-b",
-      "x": 22.418,
-      "yaw": 163,
-      "z": 12.989
-    },
-    {
-      "id": "gen-wood-fern-a-7",
-      "modelId": "wood-fern-a",
-      "x": 23.665,
-      "yaw": 138,
-      "z": 11.978
-    },
-    {
-      "id": "gen-wood-cherry-b-5",
-      "modelId": "wood-cherry-b",
-      "x": 21.635,
-      "yaw": 203,
-      "z": 19.024
-    },
-    {
-      "id": "gen-wood-cherry-b-6",
-      "modelId": "wood-cherry-b",
-      "x": 20.524,
-      "yaw": 308,
-      "z": 18.267
-    },
-    {
-      "id": "gen-wood-apple-c-3",
-      "modelId": "wood-apple-c",
-      "x": 34.295,
-      "yaw": 349,
-      "z": 19.438
-    },
-    {
-      "id": "gen-wood-apple-a-6",
-      "modelId": "wood-apple-a",
-      "x": 33.879,
-      "yaw": 211,
-      "z": 21.641
-    },
-    {
-      "id": "gen-wood-apple-a-7",
-      "modelId": "wood-apple-a",
-      "x": 29.99,
-      "yaw": 96,
-      "z": 32.086
+      "x": 17.037,
+      "yaw": 174,
+      "z": 37.757
     },
     {
       "id": "gen-wood-apple-b-3",
       "modelId": "wood-apple-b",
-      "x": 27.006,
-      "yaw": 315,
-      "z": 31.067
+      "x": 24.899,
+      "yaw": 4,
+      "z": 3.306
     },
     {
-      "id": "gen-wood-fern-b-3",
-      "modelId": "wood-fern-b",
-      "x": 28.54,
-      "yaw": 26,
-      "z": 33.257
+      "id": "gen-wood-cherry-c-3",
+      "modelId": "wood-cherry-c",
+      "x": 2.304,
+      "yaw": 240,
+      "z": 13.46
     },
     {
-      "id": "gen-wood-apple-a-8",
-      "modelId": "wood-apple-a",
-      "x": 6.831,
-      "yaw": 318,
-      "z": 2.34
-    },
-    {
-      "id": "gen-wood-cherry-b-7",
+      "id": "gen-wood-cherry-b-3",
       "modelId": "wood-cherry-b",
-      "x": 4.439,
-      "yaw": 109,
-      "z": 5.545
-    },
-    {
-      "id": "gen-wood-cherry-a-3",
-      "modelId": "wood-cherry-a",
-      "x": 3.92,
-      "yaw": 348,
-      "z": 1.819
-    },
-    {
-      "id": "gen-wood-fern-b-4",
-      "modelId": "wood-fern-b",
-      "x": 2.608,
-      "yaw": 129,
-      "z": 3.66
-    },
-    {
-      "id": "gen-wood-fern-a-8",
-      "modelId": "wood-fern-a",
-      "x": 3.429,
-      "yaw": 243,
-      "z": 0.389
-    },
-    {
-      "id": "gen-wood-fern-a-9",
-      "modelId": "wood-fern-a",
-      "x": 7.252,
-      "yaw": 30,
-      "z": 5.361
-    },
-    {
-      "id": "gen-wood-apple-a-9",
-      "modelId": "wood-apple-a",
-      "x": 28.908,
-      "yaw": 220,
-      "z": 14.004
-    },
-    {
-      "id": "gen-wood-apple-c-4",
-      "modelId": "wood-apple-c",
-      "x": 30.695,
-      "yaw": 200,
-      "z": 14.958
+      "x": 7.101,
+      "yaw": 101,
+      "z": 2.951
     },
     {
       "id": "gen-wood-apple-b-4",
       "modelId": "wood-apple-b",
-      "x": 30.782,
-      "yaw": 359,
-      "z": 13.609
+      "x": 3.088,
+      "yaw": 340,
+      "z": 5.075
     },
     {
-      "id": "gen-wood-fern-a-10",
-      "modelId": "wood-fern-a",
-      "x": 32.684,
-      "yaw": 298,
-      "z": 10.299
+      "id": "gen-wood-cherry-c-4",
+      "modelId": "wood-cherry-c",
+      "x": 23.687,
+      "yaw": 340,
+      "z": 19.659
     },
     {
-      "id": "gen-wood-cherry-b-8",
+      "id": "gen-wood-cherry-b-4",
       "modelId": "wood-cherry-b",
-      "x": 3.752,
-      "yaw": 61,
-      "z": 37.705
+      "x": 9.409,
+      "yaw": 271,
+      "z": 14.633
     },
     {
       "id": "gen-wood-apple-b-5",
       "modelId": "wood-apple-b",
-      "x": 5.276,
-      "yaw": 219,
-      "z": 38.313
-    },
-    {
-      "id": "gen-wood-apple-c-5",
-      "modelId": "wood-apple-c",
-      "x": 4.59,
-      "yaw": 160,
-      "z": 39.51
-    },
-    {
-      "id": "gen-wood-fern-b-5",
-      "modelId": "wood-fern-b",
-      "x": 7.27,
-      "yaw": 355,
-      "z": 38.708
-    },
-    {
-      "id": "gen-wood-cherry-b-9",
-      "modelId": "wood-cherry-b",
-      "x": 11.119,
-      "yaw": 92,
-      "z": 0.792
-    },
-    {
-      "id": "gen-wood-fern-a-11",
-      "modelId": "wood-fern-a",
-      "x": 14.594,
-      "yaw": 324,
-      "z": 4.718
-    },
-    {
-      "id": "gen-wood-cherry-c-6",
-      "modelId": "wood-cherry-c",
-      "x": 24.919,
-      "yaw": 221,
-      "z": 31.188
-    },
-    {
-      "id": "gen-wood-cherry-c-7",
-      "modelId": "wood-cherry-c",
-      "x": 21.959,
-      "yaw": 298,
-      "z": 32.693
-    },
-    {
-      "id": "gen-wood-fern-a-12",
-      "modelId": "wood-fern-a",
-      "x": 22.834,
-      "yaw": 320,
-      "z": 29.689
-    },
-    {
-      "id": "gen-wood-cherry-a-4",
-      "modelId": "wood-cherry-a",
-      "x": 3.982,
-      "yaw": 129,
-      "z": 35.171
-    },
-    {
-      "id": "gen-wood-apple-c-6",
-      "modelId": "wood-apple-c",
-      "x": 1.593,
-      "yaw": 203,
-      "z": 35.91
-    },
-    {
-      "id": "gen-wood-cherry-b-10",
-      "modelId": "wood-cherry-b",
-      "x": 2.971,
-      "yaw": 40,
-      "z": 33.474
-    },
-    {
-      "id": "gen-wood-fern-a-13",
-      "modelId": "wood-fern-a",
-      "x": 5.037,
-      "yaw": 267,
-      "z": 32.953
-    },
-    {
-      "id": "gen-wood-fern-b-6",
-      "modelId": "wood-fern-b",
-      "x": 2.698,
-      "yaw": 153,
-      "z": 31.376
-    },
-    {
-      "id": "gen-wood-fern-a-14",
-      "modelId": "wood-fern-a",
-      "x": 1.052,
-      "yaw": 304,
-      "z": 37.352
-    },
-    {
-      "id": "gen-wood-apple-c-7",
-      "modelId": "wood-apple-c",
-      "x": 3.652,
-      "yaw": 200,
-      "z": 16.399
+      "x": 21.26,
+      "yaw": 176,
+      "z": 30.104
     },
     {
       "id": "gen-wood-apple-b-6",
       "modelId": "wood-apple-b",
-      "x": 1.224,
-      "yaw": 280,
-      "z": 14.401
+      "x": 31.655,
+      "yaw": 119,
+      "z": 33.408
+    },
+    {
+      "id": "gen-wood-cherry-a-3",
+      "modelId": "wood-cherry-a",
+      "x": 31.282,
+      "yaw": 220,
+      "z": 38.561
+    },
+    {
+      "id": "gen-wood-cherry-b-5",
+      "modelId": "wood-cherry-b",
+      "x": 16.66,
+      "yaw": 278,
+      "z": 34.218
     },
     {
       "id": "gen-wood-apple-b-7",
       "modelId": "wood-apple-b",
-      "x": 2.61,
-      "yaw": 181,
-      "z": 14.638
+      "x": 25.966,
+      "yaw": 230,
+      "z": 16.293
     },
     {
-      "id": "gen-wood-cherry-c-8",
-      "modelId": "wood-cherry-c",
-      "x": 28.721,
-      "yaw": 350,
-      "z": 9.281
-    },
-    {
-      "id": "gen-wood-apple-c-8",
-      "modelId": "wood-apple-c",
-      "x": 26.997,
-      "yaw": 81,
-      "z": 10.94
+      "id": "gen-wood-apple-a-6",
+      "modelId": "wood-apple-a",
+      "x": 2.439,
+      "yaw": 179,
+      "z": 21.739
     },
     {
       "id": "gen-wood-apple-b-8",
       "modelId": "wood-apple-b",
-      "x": 33.586,
-      "yaw": 121,
-      "z": 15.012
+      "x": 2.425,
+      "yaw": 350,
+      "z": 32.383
     },
     {
-      "id": "gen-wood-cherry-b-11",
+      "id": "gen-wood-cherry-b-6",
       "modelId": "wood-cherry-b",
-      "x": 19.44,
-      "yaw": 268,
-      "z": 29.466
+      "x": 2.283,
+      "yaw": 332,
+      "z": 25.758
     },
     {
-      "id": "gen-wood-cherry-b-12",
-      "modelId": "wood-cherry-b",
-      "x": 17.815,
-      "yaw": 32,
-      "z": 30.037
-    },
-    {
-      "id": "gen-wood-fern-a-15",
-      "modelId": "wood-fern-a",
-      "x": 17.612,
-      "yaw": 29,
-      "z": 27.976
-    },
-    {
-      "id": "gen-wood-cherry-a-5",
-      "modelId": "wood-cherry-a",
-      "x": 31.453,
-      "yaw": 285,
-      "z": 16.709
-    },
-    {
-      "id": "gen-wood-apple-a-10",
+      "id": "gen-wood-apple-a-7",
       "modelId": "wood-apple-a",
-      "x": 32.908,
-      "yaw": 85,
-      "z": 17.753
-    },
-    {
-      "id": "gen-wood-fern-a-16",
-      "modelId": "wood-fern-a",
-      "x": 35.218,
-      "yaw": 186,
-      "z": 14.094
-    },
-    {
-      "id": "gen-wood-cherry-c-9",
-      "modelId": "wood-cherry-c",
-      "x": 26.748,
-      "yaw": 88,
-      "z": 5.691
+      "x": 28.099,
+      "yaw": 47,
+      "z": 2.914
     },
     {
       "id": "gen-wood-apple-b-9",
       "modelId": "wood-apple-b",
-      "x": 25.841,
-      "yaw": 332,
-      "z": 4.613
-    },
-    {
-      "id": "gen-wood-fern-b-7",
-      "modelId": "wood-fern-b",
-      "x": 21.179,
-      "yaw": 305,
-      "z": 5.977
-    },
-    {
-      "id": "gen-wood-cherry-a-6",
-      "modelId": "wood-cherry-a",
-      "x": 5.835,
-      "yaw": 110,
-      "z": 3.874
-    },
-    {
-      "id": "gen-wood-cherry-a-7",
-      "modelId": "wood-cherry-a",
-      "x": 4.221,
-      "yaw": 70,
-      "z": 3.771
-    },
-    {
-      "id": "gen-wood-apple-a-11",
-      "modelId": "wood-apple-a",
-      "x": 16.463,
-      "yaw": 283,
-      "z": 29.394
-    },
-    {
-      "id": "gen-wood-apple-c-9",
-      "modelId": "wood-apple-c",
-      "x": 16.529,
-      "yaw": 222,
-      "z": 31.737
-    },
-    {
-      "id": "gen-wood-fern-a-17",
-      "modelId": "wood-fern-a",
-      "x": 14.58,
-      "yaw": 97,
-      "z": 27.374
-    },
-    {
-      "id": "gen-wood-fern-b-8",
-      "modelId": "wood-fern-b",
-      "x": 18.597,
-      "yaw": 221,
-      "z": 32.209
-    },
-    {
-      "id": "gen-wood-apple-c-10",
-      "modelId": "wood-apple-c",
-      "x": 2.051,
-      "yaw": 36,
-      "z": 0.293
-    },
-    {
-      "id": "gen-wood-apple-a-12",
-      "modelId": "wood-apple-a",
-      "x": 32.472,
-      "yaw": 208,
-      "z": 13.408
-    },
-    {
-      "id": "gen-wood-cherry-c-10",
-      "modelId": "wood-cherry-c",
-      "x": 32.133,
-      "yaw": 41,
-      "z": 14.767
-    },
-    {
-      "id": "gen-wood-cherry-b-13",
-      "modelId": "wood-cherry-b",
-      "x": 3.107,
-      "yaw": 338,
-      "z": 6.497
-    },
-    {
-      "id": "gen-wood-cherry-b-14",
-      "modelId": "wood-cherry-b",
-      "x": 2.021,
-      "yaw": 18,
-      "z": 5.461
-    },
-    {
-      "id": "gen-wood-fern-b-9",
-      "modelId": "wood-fern-b",
-      "x": 2.135,
-      "yaw": 289,
-      "z": 8.075
-    },
-    {
-      "id": "gen-wood-fern-b-10",
-      "modelId": "wood-fern-b",
-      "x": 1.498,
-      "yaw": 8,
-      "z": 1.808
-    },
-    {
-      "id": "gen-wood-apple-c-11",
-      "modelId": "wood-apple-c",
-      "x": 29.382,
-      "yaw": 16,
-      "z": 3.269
-    },
-    {
-      "id": "gen-wood-apple-a-13",
-      "modelId": "wood-apple-a",
-      "x": 27.988,
-      "yaw": 314,
-      "z": 3.838
+      "x": 30.781,
+      "yaw": 146,
+      "z": 13.14
     },
     {
       "id": "gen-wood-apple-b-10",
       "modelId": "wood-apple-b",
-      "x": 10.391,
-      "yaw": 138,
-      "z": 30.911
-    },
-    {
-      "id": "gen-wood-cherry-a-8",
-      "modelId": "wood-cherry-a",
-      "x": 13.105,
-      "yaw": 217,
-      "z": 31.987
-    },
-    {
-      "id": "gen-wood-fern-b-11",
-      "modelId": "wood-fern-b",
-      "x": 8.612,
-      "z": 30.435
-    },
-    {
-      "id": "gen-wood-cherry-c-11",
-      "modelId": "wood-cherry-c",
-      "x": 8.337,
-      "yaw": 299,
-      "z": 14.342
-    },
-    {
-      "id": "gen-wood-cherry-b-15",
-      "modelId": "wood-cherry-b",
-      "x": 9.227,
-      "yaw": 273,
-      "z": 15.493
+      "x": 8.034,
+      "yaw": 181,
+      "z": 19.661
     },
     {
       "id": "gen-wood-apple-b-11",
       "modelId": "wood-apple-b",
-      "x": 7.778,
-      "yaw": 321,
-      "z": 17.696
-    },
-    {
-      "id": "gen-wood-fern-b-12",
-      "modelId": "wood-fern-b",
-      "x": 9.684,
-      "yaw": 275,
-      "z": 18.108
-    },
-    {
-      "id": "gen-wood-fern-a-18",
-      "modelId": "wood-fern-a",
-      "x": 6.071,
-      "yaw": 305,
-      "z": 18.454
-    },
-    {
-      "id": "gen-wood-fern-b-13",
-      "modelId": "wood-fern-b",
-      "x": 5.586,
-      "yaw": 262,
-      "z": 17.274
-    },
-    {
-      "id": "gen-wood-apple-c-12",
-      "modelId": "wood-apple-c",
-      "x": 12.44,
-      "yaw": 121,
-      "z": 29.995
+      "x": 2.287,
+      "yaw": 287,
+      "z": 35.401
     },
     {
       "id": "gen-wood-apple-b-12",
       "modelId": "wood-apple-b",
-      "x": 12.959,
-      "yaw": 182,
-      "z": 28.785
+      "x": 13.585,
+      "yaw": 34,
+      "z": 39.249
     },
     {
-      "id": "gen-wood-fern-a-19",
+      "id": "gen-wood-fern-a-1",
       "modelId": "wood-fern-a",
-      "x": 8.364,
-      "yaw": 195,
-      "z": 28.666
+      "x": 6.221,
+      "yaw": 103,
+      "z": 18.688
     },
     {
-      "id": "gen-wood-cherry-b-16",
-      "modelId": "wood-cherry-b",
-      "x": 1.53,
-      "yaw": 308,
-      "z": 33.224
+      "id": "gen-wood-fern-a-2",
+      "modelId": "wood-fern-a",
+      "x": 19.601,
+      "yaw": 23,
+      "z": 31.187
     },
     {
-      "id": "gen-wood-apple-b-13",
-      "modelId": "wood-apple-b",
-      "x": 31.704,
-      "yaw": 141,
-      "z": 36.307
-    },
-    {
-      "id": "gen-wood-cherry-b-17",
-      "modelId": "wood-cherry-b",
-      "x": 32.559,
-      "yaw": 259,
-      "z": 38.42
-    },
-    {
-      "id": "gen-wood-fern-b-14",
+      "id": "gen-wood-fern-b-1",
       "modelId": "wood-fern-b",
-      "x": 31.23,
-      "yaw": 104,
-      "z": 38.635
+      "x": 30.015,
+      "yaw": 30,
+      "z": 2.55
     },
     {
-      "id": "gen-wood-cherry-a-9",
-      "modelId": "wood-cherry-a",
-      "x": 1.784,
-      "yaw": 214,
-      "z": 23.978
-    },
-    {
-      "id": "gen-wood-cherry-b-18",
-      "modelId": "wood-cherry-b",
-      "x": 2.318,
-      "yaw": 268,
-      "z": 26.242
-    },
-    {
-      "id": "gen-wood-apple-b-14",
-      "modelId": "wood-apple-b",
-      "x": 29.675,
-      "yaw": 203,
-      "z": 21.586
-    },
-    {
-      "id": "gen-wood-cherry-b-19",
-      "modelId": "wood-cherry-b",
-      "x": 29.331,
-      "yaw": 284,
-      "z": 24.786
-    },
-    {
-      "id": "gen-wood-fern-b-15",
+      "id": "gen-wood-fern-b-2",
       "modelId": "wood-fern-b",
-      "x": 29.22,
-      "yaw": 7,
-      "z": 26.116
+      "x": 30.737,
+      "yaw": 298,
+      "z": 16.967
     },
     {
-      "id": "gen-wood-cherry-b-20",
-      "modelId": "wood-cherry-b",
-      "x": 6.624,
-      "yaw": 52,
-      "z": 31.761
+      "id": "gen-wood-fern-b-3",
+      "modelId": "wood-fern-b",
+      "x": 9.55,
+      "yaw": 126,
+      "z": 20.479
     },
     {
-      "id": "gen-wood-apple-b-15",
-      "modelId": "wood-apple-b",
-      "x": 9.661,
-      "yaw": 106,
-      "z": 32.244
-    },
-    {
-      "id": "gen-wood-fern-a-20",
+      "id": "gen-wood-fern-a-3",
       "modelId": "wood-fern-a",
-      "x": 10.526,
-      "yaw": 122,
-      "z": 27.402
+      "x": 32.094,
+      "yaw": 129,
+      "z": 14.711
     },
     {
-      "id": "gen-wood-apple-c-13",
-      "modelId": "wood-apple-c",
-      "x": 14.953,
-      "yaw": 244,
-      "z": 30.36
+      "id": "gen-wood-fern-b-4",
+      "modelId": "wood-fern-b",
+      "x": 7.348,
+      "yaw": 11,
+      "z": 14.753
     },
     {
-      "id": "gen-wood-apple-b-16",
-      "modelId": "wood-apple-b",
-      "x": 19.241,
-      "yaw": 192,
-      "z": 33.784
-    },
-    {
-      "id": "gen-wood-apple-c-14",
-      "modelId": "wood-apple-c",
-      "x": 20.001,
-      "yaw": 105,
-      "z": 31.672
-    },
-    {
-      "id": "gen-wood-fern-a-21",
+      "id": "gen-wood-fern-a-4",
       "modelId": "wood-fern-a",
-      "x": 21.306,
-      "yaw": 157,
-      "z": 35.744
+      "x": 12.351,
+      "yaw": 310,
+      "z": 18.83
     },
     {
-      "id": "gen-wood-stump-c-1",
-      "modelId": "wood-stump-c",
-      "x": 32.353,
-      "yaw": 314,
-      "z": 32.014
+      "id": "gen-wood-fern-a-5",
+      "modelId": "wood-fern-a",
+      "x": 30.76,
+      "yaw": 263,
+      "z": 15.04
     },
     {
-      "id": "gen-wood-stump-a-1",
-      "modelId": "wood-stump-a",
-      "x": 28.319,
-      "yaw": 328,
-      "z": 35.007
+      "id": "gen-wood-fern-b-5",
+      "modelId": "wood-fern-b",
+      "x": 32.859,
+      "yaw": 327,
+      "z": 32.491
     },
     {
       "id": "gen-wood-stump-b-1",
       "modelId": "wood-stump-b",
-      "x": 19.621,
-      "yaw": 74,
-      "z": 27.545
+      "x": 30.639,
+      "yaw": 81,
+      "z": 32.517
     },
     {
-      "id": "gen-wood-stump-c-2",
+      "id": "gen-wood-fern-a-6",
+      "modelId": "wood-fern-a",
+      "x": 1.659,
+      "yaw": 96,
+      "z": 3.78
+    },
+    {
+      "id": "gen-wood-fern-b-6",
+      "modelId": "wood-fern-b",
+      "x": 1.111,
+      "yaw": 296,
+      "z": 20.94
+    },
+    {
+      "id": "gen-wood-fern-a-7",
+      "modelId": "wood-fern-a",
+      "x": 13.182,
+      "yaw": 289,
+      "z": 37.433
+    },
+    {
+      "id": "gen-wood-fern-a-8",
+      "modelId": "wood-fern-a",
+      "x": 33.032,
+      "yaw": 344,
+      "z": 14.891
+    },
+    {
+      "id": "gen-wood-fern-a-9",
+      "modelId": "wood-fern-a",
+      "x": 2.919,
+      "yaw": 135,
+      "z": 37.365
+    },
+    {
+      "id": "gen-wood-fern-b-7",
+      "modelId": "wood-fern-b",
+      "x": 17.706,
+      "yaw": 353,
+      "z": 39.474
+    },
+    {
+      "id": "gen-wood-fern-a-10",
+      "modelId": "wood-fern-a",
+      "x": 8.927,
+      "yaw": 92,
+      "z": 3.275
+    },
+    {
+      "id": "gen-wood-fern-b-8",
+      "modelId": "wood-fern-b",
+      "x": 1.645,
+      "yaw": 176,
+      "z": 29.46
+    },
+    {
+      "id": "gen-wood-fern-b-9",
+      "modelId": "wood-fern-b",
+      "x": 30.066,
+      "yaw": 275,
+      "z": 34.202
+    },
+    {
+      "id": "gen-wood-fern-b-10",
+      "modelId": "wood-fern-b",
+      "x": 15.414,
+      "yaw": 88,
+      "z": 38.963
+    },
+    {
+      "id": "gen-wood-fern-a-11",
+      "modelId": "wood-fern-a",
+      "x": 26.862,
+      "yaw": 254,
+      "z": 1.781
+    },
+    {
+      "id": "gen-wood-stump-a-1",
+      "modelId": "wood-stump-a",
+      "x": 23.582,
+      "yaw": 341,
+      "z": 1.928
+    },
+    {
+      "id": "gen-wood-fern-a-12",
+      "modelId": "wood-fern-a",
+      "x": 33.087,
+      "yaw": 131,
+      "z": 33.126
+    },
+    {
+      "id": "gen-wood-fern-b-11",
+      "modelId": "wood-fern-b",
+      "x": 27.359,
+      "yaw": 244,
+      "z": 16.381
+    },
+    {
+      "id": "gen-wood-fern-a-13",
+      "modelId": "wood-fern-a",
+      "x": 13.234,
+      "yaw": 174,
+      "z": 31.508
+    },
+    {
+      "id": "gen-wood-fern-a-14",
+      "modelId": "wood-fern-a",
+      "x": 2.552,
+      "yaw": 303,
+      "z": 34.19
+    },
+    {
+      "id": "gen-wood-fern-b-12",
+      "modelId": "wood-fern-b",
+      "x": 2.349,
+      "yaw": 220,
+      "z": 30.359
+    },
+    {
+      "id": "gen-wood-fern-b-13",
+      "modelId": "wood-fern-b",
+      "x": 31.418,
+      "yaw": 242,
+      "z": 40.5
+    },
+    {
+      "id": "gen-wood-fern-b-14",
+      "modelId": "wood-fern-b",
+      "x": 6.046,
+      "yaw": 358,
+      "z": 1.265
+    },
+    {
+      "id": "gen-wood-fern-a-15",
+      "modelId": "wood-fern-a",
+      "x": 1.338,
+      "yaw": 61,
+      "z": 19.962
+    },
+    {
+      "id": "gen-wood-fern-b-15",
+      "modelId": "wood-fern-b",
+      "x": 15.056,
+      "yaw": 81,
+      "z": 32.974
+    },
+    {
+      "id": "gen-wood-fern-a-16",
+      "modelId": "wood-fern-a",
+      "x": 11.902,
+      "yaw": 70,
+      "z": 38.165
+    },
+    {
+      "id": "gen-wood-stump-c-1",
       "modelId": "wood-stump-c",
-      "x": 33.121,
-      "yaw": 257,
-      "z": 5.388
+      "x": 4.049,
+      "yaw": 263,
+      "z": 17.215
     },
     {
-      "id": "gen-wood-fern-a-22",
+      "id": "gen-wood-fern-a-17",
       "modelId": "wood-fern-a",
-      "x": 30.03,
-      "yaw": 91,
-      "z": 10.488
-    },
-    {
-      "id": "gen-wood-fern-a-23",
-      "modelId": "wood-fern-a",
-      "x": 1.313,
-      "yaw": 50,
-      "z": 11.525
-    },
-    {
-      "id": "gen-wood-stump-b-2",
-      "modelId": "wood-stump-b",
-      "x": 8.277,
-      "yaw": 241,
-      "z": 12.741
-    },
-    {
-      "id": "gen-wood-stump-b-3",
-      "modelId": "wood-stump-b",
-      "x": 30.758,
-      "yaw": 23,
-      "z": 7.115
+      "x": 2.957,
+      "yaw": 20,
+      "z": 27.673
     },
     {
       "id": "gen-wood-fern-b-16",
       "modelId": "wood-fern-b",
-      "x": 25.149,
-      "yaw": 171,
-      "z": 2.628
-    },
-    {
-      "id": "gen-wood-stump-a-2",
-      "modelId": "wood-stump-a",
-      "x": 25.152,
-      "yaw": 348,
-      "z": 38.954
-    },
-    {
-      "id": "gen-wood-stump-b-4",
-      "modelId": "wood-stump-b",
-      "x": 7.49,
-      "yaw": 22,
-      "z": 11.666
-    },
-    {
-      "id": "gen-wood-fern-a-24",
-      "modelId": "wood-fern-a",
-      "x": 31.93,
-      "yaw": 42,
-      "z": 7.267
-    },
-    {
-      "id": "gen-wood-fern-a-25",
-      "modelId": "wood-fern-a",
-      "x": 26.631,
-      "yaw": 154,
-      "z": 23.421
+      "x": 29.894,
+      "yaw": 259,
+      "z": 3.158
     },
     {
       "id": "gen-wood-fern-b-17",
       "modelId": "wood-fern-b",
-      "x": 22.015,
-      "yaw": 303,
-      "z": 39.912
-    },
-    {
-      "id": "gen-wood-stump-a-3",
-      "modelId": "wood-stump-a",
-      "x": 25.773,
-      "yaw": 216,
-      "z": 21.505
+      "x": 31.975,
+      "yaw": 256,
+      "z": 18.64
     },
     {
       "id": "gen-wood-fern-b-18",
       "modelId": "wood-fern-b",
-      "x": 13.103,
-      "yaw": 99,
-      "z": 40.263
+      "x": 9.837,
+      "yaw": 285,
+      "z": 19.144
     },
     {
-      "id": "gen-wood-fern-a-26",
+      "id": "gen-wood-fern-a-18",
       "modelId": "wood-fern-a",
-      "x": 12.685,
-      "yaw": 283,
-      "z": 38.604
+      "x": 32.841,
+      "yaw": 166,
+      "z": 34.341
+    },
+    {
+      "id": "gen-wood-fern-a-19",
+      "modelId": "wood-fern-a",
+      "x": 28.386,
+      "yaw": 114,
+      "z": 1.146
     },
     {
       "id": "gen-wood-fern-b-19",
       "modelId": "wood-fern-b",
-      "x": 9.654,
-      "yaw": 228,
-      "z": 28.264
-    },
-    {
-      "id": "gen-wood-fern-a-27",
-      "modelId": "wood-fern-a",
-      "x": 10.527,
-      "yaw": 58,
-      "z": 15.881
+      "x": 19.048,
+      "yaw": 152,
+      "z": 37.603
     },
     {
       "id": "gen-wood-fern-b-20",
       "modelId": "wood-fern-b",
-      "x": 6.497,
-      "yaw": 167,
-      "z": 20.315
+      "x": 3.899,
+      "yaw": 304,
+      "z": 19.49
     },
     {
       "id": "gen-wood-fern-b-21",
       "modelId": "wood-fern-b",
-      "x": 32.895,
-      "yaw": 126,
-      "z": 4.488
-    },
-    {
-      "id": "gen-wood-fern-a-28",
-      "modelId": "wood-fern-a",
-      "x": 31.408,
-      "yaw": 215,
-      "z": 40.244
+      "x": 4.074,
+      "yaw": 149,
+      "z": 27.706
     },
     {
       "id": "gen-wood-fern-b-22",
       "modelId": "wood-fern-b",
-      "x": 26.779,
-      "yaw": 170,
-      "z": 14.363
-    },
-    {
-      "id": "gen-wood-fern-a-29",
-      "modelId": "wood-fern-a",
-      "x": 7.436,
-      "yaw": 235,
-      "z": 24.497
-    },
-    {
-      "id": "gen-wood-fern-a-30",
-      "modelId": "wood-fern-a",
-      "x": 12.647,
-      "yaw": 326,
-      "z": 8.656
-    },
-    {
-      "id": "gen-wood-stump-a-4",
-      "modelId": "wood-stump-a",
-      "x": 33.625,
-      "yaw": 6,
-      "z": 16.348
-    },
-    {
-      "id": "gen-wood-stump-c-3",
-      "modelId": "wood-stump-c",
-      "x": 23.815,
-      "yaw": 162,
-      "z": 3.423
-    },
-    {
-      "id": "gen-wood-fern-b-23",
-      "modelId": "wood-fern-b",
-      "x": 31.927,
-      "yaw": 218,
-      "z": 30.571
-    },
-    {
-      "id": "gen-wood-fern-a-31",
-      "modelId": "wood-fern-a",
-      "x": 11.022,
-      "yaw": 63,
-      "z": 39.394
-    },
-    {
-      "id": "gen-wood-fern-b-24",
-      "modelId": "wood-fern-b",
-      "x": 8.443,
-      "yaw": 57,
-      "z": 39.745
-    },
-    {
-      "id": "gen-wood-fern-a-32",
-      "modelId": "wood-fern-a",
-      "x": 26.2,
-      "yaw": 328,
-      "z": 29.102
-    },
-    {
-      "id": "gen-wood-fern-b-25",
-      "modelId": "wood-fern-b",
-      "x": 30.787,
-      "yaw": 212,
-      "z": 2.054
-    },
-    {
-      "id": "gen-wood-fern-a-33",
-      "modelId": "wood-fern-a",
-      "x": 0.458,
-      "yaw": 64,
-      "z": 25.559
-    },
-    {
-      "id": "gen-wood-fern-b-26",
-      "modelId": "wood-fern-b",
-      "x": 32.486,
-      "yaw": 107,
-      "z": 19.009
+      "x": 2.877,
+      "yaw": 334,
+      "z": 15.252
     }
   ],
   "size": {

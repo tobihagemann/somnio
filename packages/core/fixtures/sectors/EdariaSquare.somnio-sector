@@ -2310,6 +2310,60 @@
       "x": 2.099,
       "yaw": 285,
       "z": 39.485
+    },
+    {
+      "id": "gen-lamp-north-square",
+      "modelId": "town-lamp",
+      "x": 18.865,
+      "z": 16.2
+    },
+    {
+      "id": "gen-lamp-north-doors",
+      "modelId": "town-lamp",
+      "x": 22.095,
+      "yaw": 180,
+      "z": 7.6
+    },
+    {
+      "id": "gen-lamp-east-square",
+      "modelId": "town-lamp",
+      "x": 23.9,
+      "yaw": 270,
+      "z": 18.865
+    },
+    {
+      "id": "gen-lamp-east-doors",
+      "modelId": "town-lamp",
+      "x": 30.8,
+      "yaw": 90,
+      "z": 22.095
+    },
+    {
+      "id": "gen-lamp-south-square",
+      "modelId": "town-lamp",
+      "x": 22.095,
+      "yaw": 180,
+      "z": 25.6
+    },
+    {
+      "id": "gen-lamp-south-doors",
+      "modelId": "town-lamp",
+      "x": 18.865,
+      "z": 30.8
+    },
+    {
+      "id": "gen-lamp-west-square",
+      "modelId": "town-lamp",
+      "x": 16.2,
+      "yaw": 270,
+      "z": 18.865
+    },
+    {
+      "id": "gen-lamp-west-doors",
+      "modelId": "town-lamp",
+      "x": 10.9,
+      "yaw": 90,
+      "z": 22.095
     }
   ],
   "size": {

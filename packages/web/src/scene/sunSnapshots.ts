@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WORLD_TIME_RATE } from '@somnio/core';
 import { SUN_SHADOW } from './dayNightSun';
+import { RestoredContext } from './restoredContext';
 
 // The shadow layers, past the portraits' 1 to 3 and before the target-of-target portrait's 11. Every
 // mesh of the world keeps layer 0, so the world's camera still draws it, and these layers say which
@@ -196,8 +197,15 @@ export class SunSnapshots {
   private readonly captureLight = new SunLight();
   private readonly captureCamera = new THREE.OrthographicCamera();
   private readonly captureTarget = new THREE.WebGLRenderTarget(1, 1);
-  /** The canvas whose restored context `capture` listens for. */
-  private canvas: HTMLCanvasElement | undefined;
+  /**
+   * A restored context has lost every snapshot's depth, so each one due is captured again whole before
+   * the next frame shows it. It has lost each sun's map too, so each is drawn again, a dark one's as well.
+   */
+  private readonly restored = new RestoredContext(() => {
+    for (const sun of this.suns) sun.shadow.needsUpdate = true;
+    this.held = [undefined, undefined];
+    this.markDirty(true);
+  });
   /** Holds the merge casters and the capture light, which only the shadow passes see. */
   private readonly helpers = new THREE.Group();
   /** Scratch for `aim`. */
@@ -279,12 +287,14 @@ export class SunSnapshots {
    * Captures half of the snapshot the suns most need, if any. The first half of the static casters goes
    * into a map of its own. On the next frame the second goes straight into the snapshot with the first
    * merged in, so a sun never shows a snapshot half taken. While following the clock, or after a change
-   * no frame may show, it captures whole instead what is due.
+   * no frame may show, it captures whole instead what is due. It answers whether it captured anything.
    */
-  capture(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
-    this.watchRestore(renderer.domElement);
+  capture(renderer: THREE.WebGLRenderer, scene: THREE.Scene): boolean {
+    this.restored.watch(renderer.domElement);
+    let captured = false;
     if (this.following) {
-      if (!sameSnapshot(this.held[0], this.wanted[0])) this.captureWhole(renderer, scene, 0);
+      captured = !sameSnapshot(this.held[0], this.wanted[0]);
+      if (captured) this.captureWhole(renderer, scene, 0);
     } else {
       const whole = this.atOnce;
       for (;;) {
@@ -297,6 +307,7 @@ export class SunSnapshots {
           this.pending = undefined;
           break;
         }
+        captured = true;
         if (!whole) {
           this.captureHalf(renderer, scene, capture);
           break;
@@ -306,26 +317,13 @@ export class SunSnapshots {
     }
     this.atOnce = false;
     this.aimSuns();
+    return captured;
   }
 
   /** The way each sun's shadows fall, from where it casts them toward its target, as last aimed. */
   shadowFalls(): readonly THREE.Vector3[] {
     this.suns.forEach((sun, index) => this.falls[index]!.copy(sun.target.position).sub(sun.shadow.castFrom).normalize());
     return this.falls;
-  }
-
-  /**
-   * A restored context has lost every snapshot's depth, so each one due is captured again whole before
-   * the next frame shows it. It has lost each sun's map too, so each is drawn again, a dark one's as well.
-   */
-  private watchRestore(canvas: HTMLCanvasElement): void {
-    if (canvas === this.canvas) return;
-    this.canvas = canvas;
-    canvas.addEventListener('webglcontextrestored', () => {
-      for (const sun of this.suns) sun.shadow.needsUpdate = true;
-      this.held = [undefined, undefined];
-      this.markDirty(true);
-    });
   }
 
   /**
