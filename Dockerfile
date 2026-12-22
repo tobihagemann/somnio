@@ -50,10 +50,16 @@ FROM node:24-alpine
 ARG BUILD_VERSION
 RUN test -n "${BUILD_VERSION}" \
         || (echo "ERROR: --build-arg BUILD_VERSION=<id> is required" >&2; exit 1)
-# curl for the docker-compose HEALTHCHECK, and the newest CA bundle, since the base image's can
-# trail a distrusted CA. Standing after `ARG BUILD_VERSION`, which changes every commit, this
-# step never comes from the build cache.
-RUN apk add --no-cache --upgrade curl ca-certificates-bundle
+# The base image's packages can trail a security fix, and its CA bundle a distrusted CA's removal,
+# so both are upgraded here. The bundle is named because `--use-openssl-ca` below depends on it,
+# and curl is for the docker-compose HEALTHCHECK. Standing after `ARG BUILD_VERSION`, this step
+# runs again for every new version. A build that repeats a version, as local ones do with `local`,
+# can reuse the cached layer unless it passes `--no-cache`.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache curl ca-certificates-bundle
+# Nothing in the final image runs npm, and the packages it bundles for itself can trail a security
+# fix too.
+RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 WORKDIR /opt/somnio
 

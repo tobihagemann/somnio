@@ -87,15 +87,23 @@ RUN if [ -n "$(ls -A assets 2>/dev/null)" ]; then \
 
 # Runtime stage: unprivileged nginx. The upstream `nginx:alpine` runs its master process as
 # root and listens on 80; this variant runs as uid 101 on 8080, which is what lets the
-# container drop root without a writable-cache workaround.
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+# container drop root without a writable-cache workaround. The slim variant leaves out curl and the
+# optional modules, none of which `nginx.conf` loads, along with the libraries they pull in.
+FROM nginxinc/nginx-unprivileged:1.31-alpine-slim
+
+ARG BUILD_VERSION
+# The base image's packages can trail a security fix. Standing after `ARG BUILD_VERSION`, this step
+# runs again for every new version. A build that repeats a version, as local ones do with `local`,
+# can reuse the cached layer unless it passes `--no-cache`.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 
 COPY packages/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY packages/web/nginx-security-headers.conf /etc/nginx/somnio-security-headers.conf
 COPY --from=build /src/packages/web/dist /usr/share/nginx/html
 
 # Useful when a deployed image has to be identified from the running container alone.
-ARG BUILD_VERSION
 ENV SOMNIO_WEB_VERSION=${BUILD_VERSION}
 
 EXPOSE 8080
