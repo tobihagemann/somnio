@@ -9,7 +9,8 @@ import { LIFT_SLOP_PX, REFUSAL_MS } from './characterWindow';
  * Putting abilities on the bar's places, slots 2 to 6. An ability is dragged from the book onto a
  * slot, from one slot onto another, which swaps the two, or off a slot onto anything but a slot,
  * which clears it. A click or a tap on a book's row picks the ability up instead, and a press on a
- * slot, or the key of its slot, puts it there. Nothing on the bar moves in a fight.
+ * slot, or the key of its slot, puts it there. While Talents is closed a slot gives up its ability
+ * only with Shift held. Nothing on the bar moves in a fight.
  */
 
 /** How near a finger's drop comes to a slot's center to take it, in px, since the finger covers the slot. */
@@ -22,6 +23,8 @@ const MOUSE_DROP_SLACK_PX = 3;
 export interface BarPlacerHost {
   /** The five places of the bar on the belt, in the order of slots 2 to 6. */
   slots: () => readonly HTMLElement[];
+  /** Whether the Talents window is open, without which a slot gives up its ability only with Shift held. */
+  isTalentsOpen: () => boolean;
   /** Asks for the bar's five places. */
   onSetBar: (places: Bar) => void;
   /** Hears an ability picked up or put down, which the book marks. */
@@ -32,7 +35,10 @@ export interface BarPlacerHost {
   onRefused: () => void;
 }
 
-/** An ability pressed, from pointerdown until it is let go. It is carried (`lifted`) once the press moves past `LIFT_SLOP_PX`. */
+/**
+ * An ability pressed, from pointerdown until it is let go. It is carried (`lifted`) once the press
+ * moves past `LIFT_SLOP_PX`, which from a slot also takes Shift held or the Talents window open.
+ */
 interface Carry {
   pointerId: number;
   pointerType: string;
@@ -181,6 +187,7 @@ export class BarPlacer {
     if (!carry.lifted) {
       const slop = carry.pointerType === 'mouse' ? LIFT_SLOP_PX.mouse : LIFT_SLOP_PX.other;
       if (Math.hypot(event.clientX - carry.startX, event.clientY - carry.startY) <= slop) return;
+      if (carry.from !== undefined && !event.shiftKey && !this.host.isTalentsOpen()) return;
       this.lift(carry);
     }
     this.ghost.style.transform = `translate3d(${event.clientX - carry.grabX}px, ${event.clientY - carry.grabY}px, 0)`;

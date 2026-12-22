@@ -7371,6 +7371,21 @@ describe('the device pixel ratio', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('watches nothing for a signal already aborted', () => {
+    const observe = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect(): void {}
+      },
+    );
+
+    watchViewport(document.createElement('div'), vi.fn(), AbortSignal.abort());
+
+    expect(observe).not.toHaveBeenCalled();
+  });
+
   it("draws the world at the display's ratio, up to the cap", () => {
     let pixelRatio = 1;
     const renderer = { getPixelRatio: () => pixelRatio, setPixelRatio: (ratio: number) => (pixelRatio = ratio), setSize: () => {} };

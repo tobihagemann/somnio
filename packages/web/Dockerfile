@@ -36,10 +36,9 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/protocol/package.json packages/protocol/
 COPY packages/core/package.json packages/core/
 COPY packages/web/package.json packages/web/
-# The root `prepare` script runs on `npm ci`; the hook installer it names exits at once here,
-# but it has to exist.
-COPY .husky/install.mjs .husky/
-RUN npm ci --no-audit --no-fund --workspace packages/web
+# No install script is needed: the tool binaries come from optional dependencies, and the root
+# `prepare` only installs the git hook.
+RUN npm ci --no-audit --no-fund --ignore-scripts --workspace packages/web
 
 # One `COPY` per package: a multi-source `COPY` merges directory contents. The core package
 # carries the committed model registry under its own `data/`.
@@ -70,8 +69,9 @@ RUN if ! grep -q "somnio-web ${BUILD_VERSION}" packages/web/dist/bundle/*.js; th
 # Compose the served `/assets` root from the pack. Reuses the same script the local build
 # loop uses, so the hard/soft failure split (UI, branding, and audio required, models warn-only),
 # the audio check against the SoundRegistry under packages/core/data/, the external buffer and
-# image check, and the model manifest are identical in CI and on a developer machine.
-COPY Scripts/glb-buffer-uris.mjs Scripts/check-audio-pack.mjs Scripts/model-manifest.mjs Scripts/bundle-web-assets.sh Scripts/
+# image check, the model manifest, and the audio hashes are identical in CI and on a developer
+# machine.
+COPY Scripts/glb-buffer-uris.mjs Scripts/check-audio-pack.mjs Scripts/audio-hashes.mjs Scripts/model-manifest.mjs Scripts/bundle-web-assets.sh Scripts/
 RUN if [ -z "${SOMNIO_ASSET_PACK}" ]; then \
       echo "ERROR: --build-arg SOMNIO_ASSET_PACK must not be empty; point it at an empty directory to build without a pack" >&2; \
       exit 1; \

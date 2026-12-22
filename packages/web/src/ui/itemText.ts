@@ -202,6 +202,11 @@ export function requiredLevelText(item: Item): string | undefined {
   return item.requiredLevel > 1 ? t('Requires level %@', String(item.requiredLevel)) : undefined;
 }
 
+/** That an item worn by a dreamer at `level` adds nothing yet; `undefined` once they have reached its level. */
+export function idleText(item: Item, level: number): string | undefined {
+  return reachesLevel(item, level) ? undefined : t('Adds nothing until you reach level %@.', String(item.requiredLevel));
+}
+
 /** Why a dreamer below the level cannot wear an item: the caption over a place, and the line beside it. */
 export function levelRefusal(level: number): { caption: string; notice: string } {
   return { caption: t('Requires level %@', String(level)), notice: t('You need level %@ to wear this.', String(level)) };
@@ -410,6 +415,7 @@ export function itemTip(item: Item, after: { lines?: readonly string[]; warning?
   const line = item.line;
   const required = requiredLevelText(item);
   const reached = reachesLevel(item, reader.level);
+  const idle = wornSlot(item, reader.equipped) === undefined ? undefined : idleText(item, reader.level);
   return {
     title: itemTitle(item),
     rarity: item.rarity,
@@ -421,9 +427,7 @@ export function itemTip(item: Item, after: { lines?: readonly string[]; warning?
       ...(required === undefined ? [] : [{ text: required, ...(reached ? {} : { refused: true as const }) }]),
     ],
     lines: [
-      ...(reached || wornSlot(item, reader.equipped) === undefined
-        ? []
-        : [{ text: t('Adds nothing until you reach level %@.', String(item.requiredLevel)), warning: true as const }]),
+      ...(idle === undefined ? [] : [{ text: idle, warning: true as const }]),
       ...itemLines(item, reader),
       ...(more.compare === true ? comparisonLines(item, reader) : []),
       ...itemSetLines(item, reader),

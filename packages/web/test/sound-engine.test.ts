@@ -469,6 +469,25 @@ describe('SoundEngine gate', () => {
 });
 
 describe('SoundEngine reading the pack', () => {
+  it("reads the manifest past the browser's cache, and asks for a rendition under the hash it names", async () => {
+    const renditions = [{ file: 'block-wood-1.mp3', codec: 'mp3', gain: 0, hash: 'abc123def456' }];
+    const hashed = { ...MANIFEST, clips: { ...MANIFEST.clips, 'block-wood-1': { kind: 'sfx', renditions } } };
+    const asked = serveAudioPack(hashed);
+    const served = globalThis.fetch;
+    const caches = new Map<string, RequestCache | undefined>();
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      caches.set(url, init?.cache);
+      return served(url);
+    });
+    const context = new FakeAudioContext();
+    const engine = new SoundEngine({ registry: REGISTRY, settings: DEFAULT_SOUND_SETTINGS, createContext: () => context.asContext(), now: () => 0 });
+    engine.clips!.buffer('block-wood-1');
+    engine.clips!.buffer('mend-tick-1');
+    await vi.waitFor(() => expect(asked).toHaveLength(3));
+    expect(asked).toEqual(['/assets/Audio/audio.json', '/assets/Audio/block-wood-1.mp3?h=abc123def456', '/assets/Audio/mend-tick-1.mp3']);
+    expect(caches.get('/assets/Audio/audio.json')).toBe('no-cache');
+  });
+
   /** A running, live engine over a pack whose fetches of `failing` files fail while it holds them, on a page clock the test moves. */
   function flakyPack() {
     const failing = new Set<string>();

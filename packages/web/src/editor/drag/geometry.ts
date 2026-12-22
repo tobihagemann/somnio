@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { headingFromVector, headingRadians } from '@somnio/core';
+import { headingFromVector, pointAhead } from '@somnio/core';
 import type { Heading, ModelRegistry, Point, Rect, Size } from '@somnio/core';
 import { gridPoint, screenPoint } from '../canvasController';
 import type { PlacingTool } from '../canvasController';
@@ -209,9 +209,5 @@ export function headingFromDrag(location: ScreenPoint, center: Point, current: H
  * record's own reach so it never lies on the record.
  */
 export function facingHandlePoint(center: Point, reach: number, facing: Heading, clearance: number): Point {
-  const radians = headingRadians(facing);
-  return {
-    x: center.x + Math.sin(radians) * (reach + clearance),
-    z: center.z + Math.cos(radians) * (reach + clearance),
-  };
+  return pointAhead(center, facing, reach + clearance);
 }

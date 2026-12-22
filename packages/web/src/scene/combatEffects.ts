@@ -37,6 +37,7 @@ import {
   effectSeconds,
   headingFromVector,
   headingRadians,
+  headingVector,
   isBaseItemId,
   TELEGRAPHS,
   clamp,
@@ -3935,7 +3936,7 @@ export class CombatEffects {
       }
       // The node carries no yaw, so the jolt moves along the ground as the blow travels, and tips
       // about the axis across it, leaning the top of the body the same way.
-      const along = { x: 0, z: 0 };
+      let along: Point = { x: 0, z: 0 };
       let shove = 0;
       let tilt = 0;
       const knock = jolt.knock;
@@ -3943,9 +3944,7 @@ export class CombatEffects {
         if (!frozen) knock.elapsed += dt;
         const t = knock.elapsed;
         const k = t < KNOCK_OUT_SECONDS ? easeOut(t / KNOCK_OUT_SECONDS) : Math.max(0, 1 - (t - KNOCK_OUT_SECONDS) / KNOCK_BACK_SECONDS) ** 2;
-        const radians = headingRadians(knock.heading);
-        along.x = Math.sin(radians);
-        along.z = Math.cos(radians);
+        along = headingVector(knock.heading);
         shove = knock.meters * k;
         tilt = KNOCK_TILT * k * (knock.meters / KNOCK_METERS);
         if (t > KNOCK_OUT_SECONDS + KNOCK_BACK_SECONDS) jolt.knock = undefined;
@@ -4199,13 +4198,9 @@ export class CombatEffects {
     const target = this.host.body(targetId);
     if (caster === undefined || target === undefined) return;
     const heading = headingBetween(caster, target);
-    const radians = headingRadians(heading);
     const feet = caster.node.position;
-    const from = new THREE.Vector3(
-      feet.x + Math.sin(radians) * BOLT_REACH_OUT,
-      feet.y + caster.headHeight * BOLT_HAND,
-      feet.z + Math.cos(radians) * BOLT_REACH_OUT,
-    );
+    const hand = pointAhead(feet, heading, BOLT_REACH_OUT);
+    const from = new THREE.Vector3(hand.x, feet.y + caster.headHeight * BOLT_HAND, hand.z);
     const aim = new THREE.Vector3();
     const point = (k: number, out: THREE.Vector3) => out.lerpVectors(from, aim, k).setY(out.y + Math.sin(Math.PI * k) * BOLT_ARC_METERS);
     const uniforms = (bolt.material as THREE.ShaderMaterial).uniforms;
@@ -4783,8 +4778,8 @@ export class CombatEffects {
     const geometry = trail.geometry;
     const positions = geometry.getAttribute('position') as THREE.BufferAttribute;
     const ages = geometry.getAttribute('aAge') as THREE.BufferAttribute;
-    const radians = headingRadians(lunge.heading);
-    const side = new THREE.Vector3(Math.sin(radians), 0, Math.cos(radians)).cross(CAMERA_DIRECTION).normalize();
+    const ahead = headingVector(lunge.heading);
+    const side = new THREE.Vector3(ahead.x, 0, ahead.z).cross(CAMERA_DIRECTION).normalize();
     for (let index = 0; index < LUNGE_TRAIL_SAMPLES; index += 1) {
       const sample = samples[Math.min(index, samples.length - 1)]!;
       const age = this.clock - sample.at;

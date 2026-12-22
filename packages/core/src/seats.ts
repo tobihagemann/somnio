@@ -4,7 +4,7 @@ import type { SpaceCollision } from './collision.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { EDGE_TOLERANCE, distance, modelToWorld, rectContains } from './geometry.ts';
 import type { Point, Size } from './geometry.ts';
-import { angularDistance, cardinalStep, heading, headingFromVector, headingRadians } from './heading.ts';
+import { angularDistance, cardinalStep, heading, headingFromVector, headingVector } from './heading.ts';
 import type { Heading } from './heading.ts';
 import { objectModel, placementElevation } from './modelRegistry.ts';
 import type { ModelRegistry, SeatAnchor, SeatSide } from './modelRegistry.ts';
@@ -239,9 +239,8 @@ export function floorSitTurns(collision: SpaceCollision, at: Point, facing: Head
  * never blocks it.
  */
 function legRoom(collision: SpaceCollision, hips: Point, facing: Heading, from: number): boolean {
-  const radians = headingRadians(facing);
   const first = from + Math.hypot(LEGS.halfWidth, MOVE_SUBSTEP / 2);
-  return isStripClear(collision, hips, { x: Math.sin(radians), z: Math.cos(radians) }, first, Math.max(first, LEGS.reach - LEGS.halfWidth), LEGS.halfWidth);
+  return isStripClear(collision, hips, headingVector(facing), first, Math.max(first, LEGS.reach - LEGS.halfWidth), LEGS.halfWidth);
 }
 
 /** How far ahead of the place, `quarters` quarter turns from its facing, the seat's footprint ends: where its sitter's legs leave it. */

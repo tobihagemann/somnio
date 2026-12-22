@@ -234,14 +234,15 @@ for file in "${UI_FILES[@]}"; do
   fi
 done
 
-# The checks and the model manifest below run on Node, verified up front rather than discovered
-# mid-check: without it the failure is a run of `node: command not found` lines against a gate that
-# reported nothing wrong.
+# The checks, the model manifest, and the audio hashes below run on Node, verified up front rather
+# than discovered mid-check: without it the failure is a run of `node: command not found` lines
+# against a gate that reported nothing wrong.
 if ! command -v node > /dev/null 2>&1; then
   echo "ERROR: Web asset bundling: 'node' is not on PATH." >&2
   echo "       Scripts/check-audio-pack.mjs and Scripts/glb-buffer-uris.mjs verify the pack, and" >&2
-  echo "       without them it would ship unverified, and Scripts/model-manifest.mjs writes its" >&2
-  echo "       model manifest. Install the Node version in .nvmrc." >&2
+  echo "       without them it would ship unverified, and Scripts/model-manifest.mjs and" >&2
+  echo "       Scripts/audio-hashes.mjs write the content hashes the client asks for models and" >&2
+  echo "       sounds under. Install the Node version in .nvmrc." >&2
   exit 1
 fi
 
@@ -251,6 +252,10 @@ if ! node "$(dirname "${BASH_SOURCE[0]}")/check-audio-pack.mjs" \
   echo "       Publish the clips named above in somnio-assets Web/Audio/ and its audio.json." >&2
   exit 1
 fi
+
+# Writes each rendition's hash into the copied audio.json. The client asks for each sound under its
+# hash.
+node "$(dirname "${BASH_SOURCE[0]}")/audio-hashes.mjs" "${DEST}/Audio"
 
 # Self-containment check. Today's pack is entirely single-file binary GLBs, so this finds
 # nothing — it guards the conversion pipeline rather than the current output. A JSON glTF can

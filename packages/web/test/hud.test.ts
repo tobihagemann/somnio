@@ -2628,6 +2628,23 @@ describe('the Character window', () => {
       expect(named('onEquip')).toEqual([['helm-1']]);
     });
 
+    it('edges one worn in red until the reader reaches its level, its name saying it adds nothing yet, and never one in the bag', () => {
+      const { hud, button } = makeHUD();
+      button('Character').click();
+      const shown = (place: HTMLElement): [boolean, string | null] => {
+        const node = itemIn(place);
+        return [node.classList.contains('hud-item--idle'), node.getAttribute('aria-label')];
+      };
+      const carried = carrying({ worn: [helm], bag: [{ ...helm, id: 'helm-2' }] });
+      hud.renderCharacter(carried, atLevel(12), undefined, undefined);
+      const [, bagged] = shown(bagPlace(hud.root, 0));
+      expect(shown(slotPlace(hud.root, 'head'))).toEqual([true, `Head: ${bagged}. Adds nothing until you reach level 13.`]);
+      expect(shown(bagPlace(hud.root, 0))).toEqual([false, bagged]);
+
+      hud.renderCharacter(carried, atLevel(13), undefined, undefined);
+      expect(shown(slotPlace(hud.root, 'head'))).toEqual([false, `Head: ${bagged}`]);
+    });
+
     it('says in red first on the tip of one worn that it adds nothing until the reader reaches its level', () => {
       const { hud, button } = makeHUD();
       hud.renderCharacter(carrying({ worn: [helm] }), atLevel(12), undefined, undefined);
@@ -3422,10 +3439,11 @@ describe('the paths and the ability book', () => {
     const slot = (index: number): HTMLElement => $(`[data-bar-place="${index}"]`);
     const row = (abilityId: AbilityId): HTMLElement => $(`.tw__row[data-ability="${abilityId}"]`);
     /** A mouse taking what `from` holds and letting it go at the point. */
-    const drag = (from: Element, to: { x: number; y: number }, pointerType = 'mouse'): void => {
-      point(from, 'pointerdown', { pointerType, clientX: 10, clientY: 10 });
-      point(from, 'pointermove', { pointerType, clientX: to.x, clientY: to.y });
-      point(from, 'pointerup', { pointerType, clientX: to.x, clientY: to.y });
+    const drag = (from: Element, to: { x: number; y: number }, init: { pointerType?: string; shiftKey?: boolean } = {}): void => {
+      const held = { pointerType: 'mouse', ...init };
+      point(from, 'pointerdown', { ...held, clientX: 10, clientY: 10 });
+      point(from, 'pointermove', { ...held, clientX: to.x, clientY: to.y });
+      point(from, 'pointerup', { ...held, clientX: to.x, clientY: to.y });
     };
     const over = (index: number): { x: number; y: number } => ({ x: 424 + 60 * index, y: 824 });
     return { ...made, show, slot, row, drag, over };
@@ -3514,6 +3532,18 @@ describe('the paths and the ability book', () => {
     ]);
   });
 
+  it('lifts an ability off a slot only with Shift held once Talents is closed, and else leaves the press to use it', () => {
+    const { hud, slot, drag, over, named } = book(fighterOn(undefined, ['lunge', 'brace', undefined, undefined, undefined]));
+    hud.closeWindow('talents');
+    drag(slot(0), { x: 100, y: 100 });
+    slot(0).click();
+    expect([named('onSetBar'), named('onUseAbility')]).toEqual([[], [['lunge']]]);
+
+    drag(slot(0), over(1), { shiftKey: true });
+    drag(slot(1), { x: 100, y: 100 }, { shiftKey: true });
+    expect(named('onSetBar')).toEqual([[['brace', 'lunge', undefined, undefined, undefined]], [['lunge', undefined, undefined, undefined, undefined]]]);
+  });
+
   it('picks an ability up from the book, rings every slot in gold, and puts it where a slot is pressed', () => {
     const { hud, $, row, slot, named } = book(fighterOn(undefined, ['lunge', undefined, undefined, undefined, undefined]));
     pointerPress(row('rally'));
@@ -3570,9 +3600,9 @@ describe('the paths and the ability book', () => {
     const { $, row, drag, named } = book(fighterOn(undefined, [undefined, undefined, undefined, undefined, undefined]), false, true);
     expect($('.tw__how').textContent).toBe('Drag an ability onto a slot, or tap it and then the slot.');
     // Beside slot 3, nearer it than slot 4, past the slot's own edge.
-    drag(row('lunge').querySelector('.tw__cell')!, { x: 424 + 60 + 26, y: 824 + 20 }, 'touch');
-    drag(row('brace').querySelector('strong')!, { x: 424, y: 824 }, 'touch');
-    drag(row('rally').querySelector('.tw__cell')!, { x: 424, y: 824 + 80 }, 'touch');
+    drag(row('lunge').querySelector('.tw__cell')!, { x: 424 + 60 + 26, y: 824 + 20 }, { pointerType: 'touch' });
+    drag(row('brace').querySelector('strong')!, { x: 424, y: 824 }, { pointerType: 'touch' });
+    drag(row('rally').querySelector('.tw__cell')!, { x: 424, y: 824 + 80 }, { pointerType: 'touch' });
     expect(named('onSetBar')).toEqual([[[undefined, 'lunge', undefined, undefined, undefined]]]);
   });
 });

@@ -21,11 +21,9 @@ COPY packages/data/package.json packages/data/
 COPY packages/server/package.json packages/server/
 COPY packages/cli/package.json packages/cli/
 COPY packages/web/package.json packages/web/
-# The root `prepare` script runs on `npm ci`; the hook installer it names exits at once here,
-# but it has to exist.
-COPY .husky/install.mjs .husky/
-# argon2 resolves a musl prebuild, so this stage needs no build toolchain.
-RUN npm ci --omit=dev --no-audit --no-fund --workspace packages/server
+# No install script is needed: argon2 loads its shipped musl prebuild, so this stage needs no build
+# toolchain either, and the root `prepare` only installs the git hook.
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund --workspace packages/server
 
 # The world ships inside the image: the committed fixtures are the live sectors, so the server
 # and the world it serves are always from one commit and no deployment has to carry sector files

@@ -3,7 +3,7 @@
   "workspaces": {
     ".": {
       // Standalone helpers `Scripts/bundle-web-assets.sh` runs, never imported by src.
-      "entry": ["Scripts/glb-buffer-uris.mjs", "Scripts/model-manifest.mjs"],
+      "entry": ["Scripts/audio-hashes.mjs", "Scripts/glb-buffer-uris.mjs", "Scripts/model-manifest.mjs"],
     },
     "packages/core": {
       // Composes the committed outdoor lands; run by hand, imported by nothing.

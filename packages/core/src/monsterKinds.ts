@@ -1,8 +1,7 @@
 import type { NightmareRank, TelegraphKind } from '@somnio/protocol';
 import type { EffectId } from './effects.ts';
-import { rectCenter } from './geometry.ts';
+import { rectCenter, worldToModel } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
-import { headingRadians } from './heading.ts';
 import type { Heading } from './heading.ts';
 import type { Tier } from './items.ts';
 
@@ -720,9 +719,7 @@ export function telegraphCovers(area: TelegraphArea, cast: TelegraphCast, point:
       return away >= area.innerRadius && away <= area.radius;
     }
     case 'line': {
-      const radians = headingRadians(cast.heading);
-      const along = dx * Math.sin(radians) + dz * Math.cos(radians);
-      const across = dx * Math.cos(radians) - dz * Math.sin(radians);
+      const { x: across, z: along } = worldToModel({ x: cast.x, z: cast.z, yaw: cast.heading }, point);
       return along >= 0 && along <= area.length && Math.abs(across) <= area.halfWidth;
     }
   }

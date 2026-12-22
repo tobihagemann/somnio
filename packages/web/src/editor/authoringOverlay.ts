@@ -3,7 +3,7 @@ import {
   EDGE_TOLERANCE,
   SOMNIO_CONSTANTS,
   distance,
-  headingRadians,
+  headingVector,
   modelToWorld,
   objectModel,
   rectCenter,
@@ -292,8 +292,7 @@ function surfaceHeight(rule: ObjectModelRule, point: Point): number {
  * ground the door stands on.
  */
 function anchorMarker(anchor: DoorAnchor, height: number): THREE.Object3D {
-  const radians = headingRadians(anchor.facing);
-  const out = { x: Math.sin(radians), z: Math.cos(radians) };
+  const out = headingVector(anchor.facing);
   const half = anchor.width / 2;
   const marker = new THREE.Group();
   marker.add(

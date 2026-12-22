@@ -36,6 +36,7 @@ import {
   headingFromVector,
   heldInHand,
   headingRadians,
+  pointAhead,
   hourOfDay,
   isBossKindId,
   isSummonedKindId,
@@ -770,6 +771,7 @@ export function sizeWorldRenderer(renderer: Pick<THREE.WebGLRenderer, 'getPixelR
  * `signal` aborts.
  */
 export function watchViewport(root: HTMLElement, onChange: () => void, signal?: AbortSignal): void {
+  if (signal?.aborted === true) return;
   const observer = new ResizeObserver(() => onChange());
   observer.observe(root);
   signal?.addEventListener('abort', () => observer.disconnect());
@@ -5193,10 +5195,10 @@ export class WorldScene implements WorldRenderSurface {
     this.doorSpill.shadow.autoUpdate = this.litDoor;
     if (door !== undefined) {
       // The door's facing is the heading an arriving body faces: into the room.
-      const inward = headingRadians(door.facing);
-      const along = { x: Math.sin(inward), z: Math.cos(inward) };
-      this.doorSpill.position.set(door.doorway.x - along.x * DOOR_SPILL.outside, DOOR_SPILL.height, door.doorway.z - along.z * DOOR_SPILL.outside);
-      this.doorSpill.target.position.set(door.doorway.x + along.x * DOOR_SPILL.reach, 0, door.doorway.z + along.z * DOOR_SPILL.reach);
+      const outside = pointAhead(door.doorway, door.facing, -DOOR_SPILL.outside);
+      const inside = pointAhead(door.doorway, door.facing, DOOR_SPILL.reach);
+      this.doorSpill.position.set(outside.x, DOOR_SPILL.height, outside.z);
+      this.doorSpill.target.position.set(inside.x, 0, inside.z);
     }
     this.updatePropLights();
   }
@@ -6241,8 +6243,7 @@ function isDancePhrase(action: THREE.AnimationAction): boolean {
 
 /** Which way a body seated on `from` shuffles to sit on `to`, to its own left or its right as it looks the seat's way. */
 function shuffleSide(from: PlacedSeat, to: PlacedSeat): keyof typeof SEAT_SHUFFLE_CLIPS {
-  const radians = headingRadians(to.facing);
-  const leftward = (to.point.x - from.point.x) * Math.cos(radians) - (to.point.z - from.point.z) * Math.sin(radians);
+  const { x: leftward } = worldToModel({ ...from.point, yaw: to.facing }, to.point);
   return leftward > 0 ? 'left' : 'right';
 }
 

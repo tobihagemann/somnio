@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angularDistance, heading, headingFromCardinal, headingFromVector, headingRadians, nearestCardinal } from '../src/heading.ts';
+import { angularDistance, heading, headingFromCardinal, headingFromVector, headingRadians, headingVector, nearestCardinal } from '../src/heading.ts';
 
 describe('headingFromVector preserves the atan2(dx, dz) argument order', () => {
   it.each([
@@ -74,6 +74,20 @@ describe('headingRadians', () => {
     [270, (3 * Math.PI) / 2],
   ])('heading %s is %s radians', (degrees, expected) => {
     expect(headingRadians(degrees)).toBe(expected);
+  });
+});
+
+describe('headingVector', () => {
+  it.each([
+    [0, 0, 1],
+    [90, 1, 0],
+    [180, 0, -1],
+    [270, -1, 0],
+    [30, 0.5, Math.sqrt(3) / 2],
+  ])('heading %s points along (%s, %s)', (degrees, x, z) => {
+    const ahead = headingVector(degrees);
+    expect(ahead.x).toBeCloseTo(x, 12);
+    expect(ahead.z).toBeCloseTo(z, 12);
   });
 });
 

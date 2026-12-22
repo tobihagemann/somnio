@@ -65,7 +65,8 @@ export interface SoundClip {
 }
 
 interface ManifestClip {
-  renditions: { file: string; codec: 'opus' | 'mp3'; gain: number }[];
+  /** `hash` is the file's content hash, which the asset bundling writes. */
+  renditions: { file: string; codec: 'opus' | 'mp3'; gain: number; hash?: string }[];
   loop?: { start: number; end: number };
   start?: number;
   impact?: number;
@@ -182,11 +183,13 @@ export class HttpSoundClips {
     return this.manifestLoad ?? Promise.resolve();
   }
 
+  /** Reads the manifest past the browser's cache, since a stale one names last week's clips. */
   private async fetchManifest(): Promise<void> {
     try {
       const entries = await fetchOrFail(
         `${AUDIO_URL}/audio.json`,
         async (response) => ((await response.json()) as { clips: Record<string, ManifestClip> }).clips,
+        { cache: 'no-cache' },
       );
       this.manifest = this.clipsOf(entries);
     } catch (error) {
@@ -207,7 +210,7 @@ export class HttpSoundClips {
       const rendition = entry.renditions.find((candidate) => candidate.codec === codec);
       if (rendition === undefined) continue;
       clips.set(clipId, {
-        url: `${AUDIO_URL}/${rendition.file}`,
+        url: `${AUDIO_URL}/${rendition.file}${rendition.hash === undefined ? '' : `?h=${rendition.hash}`}`,
         gain: rendition.gain,
         start: entry.start ?? 0,
         impact: entry.impact ?? 0,
@@ -219,10 +222,10 @@ export class HttpSoundClips {
 }
 
 /** Fetches `url` and reads its body, failing with `FetchFailed` where the network or the server did, so the read is tried again later. */
-async function fetchOrFail<Body>(url: string, read: (response: Response) => Promise<Body>): Promise<Body> {
+async function fetchOrFail<Body>(url: string, read: (response: Response) => Promise<Body>, init?: RequestInit): Promise<Body> {
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, init);
   } catch (error) {
     throw new FetchFailed(`fetch failed: ${String(error)}`);
   }

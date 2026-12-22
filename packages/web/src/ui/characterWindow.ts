@@ -26,7 +26,7 @@ import type { ItemAction } from './hudWindows';
 import { placeBeside, setTip } from './hudTooltip';
 import type { Tip } from './hudTooltip';
 import { itemIcon } from './itemIcons';
-import { comparable, compareSlots, itemTip, itemTitle, levelRefusal, lineRefusal, slotName } from './itemText';
+import { comparable, compareSlots, idleText, itemTip, itemTitle, levelRefusal, lineRefusal, slotName } from './itemText';
 import type { ItemReader } from './itemText';
 import { statGroups } from './characterStats';
 
@@ -415,22 +415,27 @@ export class CharacterWindow {
     this.shownStats = now;
   }
 
-  /** An item's part of the window: its icon, edged in its rarity's color, its tip, and its name for assistive tech. */
+  /**
+   * An item's part of the window: its icon, edged in its rarity's color, its tip, and its name for
+   * assistive tech. One worn above the reader's level is edged in red instead, its name saying it adds
+   * nothing until they reach it.
+   */
   private itemButton(item: ItemInstance, source: ItemSource, items: Map<string, HTMLButtonElement>): HTMLButtonElement {
-    const name = itemTitle(item);
+    const worn = 'slot' in source;
+    const idle = worn ? idleText(item, this.progression.level) : undefined;
+    const name = worn ? t('%1$@: %2$@', slotName(source.slot), itemTitle(item)) : itemTitle(item);
     const node = element('button', {
-      className: `hud-item hud-rarity--${item.rarity}`,
+      className: `hud-item hud-rarity--${item.rarity}${idle === undefined ? '' : ' hud-item--idle'}`,
       attributes: {
         type: 'button',
         'data-item': item.id,
         'data-source': sourceKey(source),
-        'aria-label': 'slot' in source ? t('%1$@: %2$@', slotName(source.slot), name) : name,
+        'aria-label': idle === undefined ? name : `${name}. ${idle}`,
         'aria-haspopup': 'dialog',
         'aria-expanded': 'false',
       },
       children: [itemIcon(item)],
     });
-    const worn = 'slot' in source;
     const warning = worn && !bagHasRoom(this.inventory) ? { warning: t('Your bag is full.') } : {};
     let hint: string | undefined = t('Right-click or double-click to equip.');
     if (worn) hint = t('Right-click or double-click to unequip.');

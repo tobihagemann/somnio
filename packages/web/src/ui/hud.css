@@ -2090,18 +2090,24 @@
   hyphens: auto;
 }
 
-/* A filled place: its line in its rarity's color over a plate tinted by it, and its icon inside the edge. */
+/* A filled place: its line in `--hud-item-edge`, its rarity's color unless set, over a plate tinted by its rarity, and its icon inside the edge. */
 .hud-item {
   position: absolute;
   inset: -2px;
   display: block;
   padding: 0;
-  border: 2px solid var(--hud-rarity);
+  --hud-item-edge: var(--hud-rarity);
+  border: 2px solid var(--hud-item-edge);
   background: color-mix(in srgb, var(--hud-rarity) 16%, var(--somnio-plate-opaque));
   cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* A worn item whose level the reader has not reached, which adds nothing yet. */
+.hud-item--idle {
+  --hud-item-edge: var(--somnio-chat-red);
 }
 
 /* The pointer meets the item, not its icon, so resting on it shows its tip once. */
@@ -2119,12 +2125,12 @@
 
 /* An item whose card is open, or which the pointer rests on, draws a second line just inside its edge. */
 .hud-item[aria-expanded='true'] {
-  box-shadow: inset 0 0 0 2px var(--hud-rarity);
+  box-shadow: inset 0 0 0 2px var(--hud-item-edge);
 }
 
 @media (hover: hover) {
   .hud--fine .hud-item:hover {
-    box-shadow: inset 0 0 0 2px var(--hud-rarity);
+    box-shadow: inset 0 0 0 2px var(--hud-item-edge);
   }
 }
 

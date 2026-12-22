@@ -85,7 +85,7 @@ npm run lint:fix         # oxlint --fix
 npm run knip             # unused files, exports, and dependencies (config in knip.jsonc)
 ```
 
-The root `package.json` scripts are the single definition of every check. `npm ci` installs the husky pre-commit hook through the `prepare` script, and `.husky/install.mjs` skips CI and the image builds. The hook runs lint-staged, which applies `oxlint --fix` and `prettier --write` to the staged files only, so a commit takes seconds. The full gate is CI's `static-checks` job (`format:check`, `lint`, `typecheck`, `knip`, `build`) together with its `unit-tests` jobs (`test`), all running those same scripts. Neither starts a container, since the integration projects are the `integration-tests` job.
+The root `package.json` scripts are the single definition of every check. `npm ci` installs the husky pre-commit hook through the `prepare` script, which CI and the image builds skip by installing with `--ignore-scripts`. The hook runs lint-staged, which applies `oxlint --fix` and `prettier --write` to the staged files only, so a commit takes seconds. The full gate is CI's `static-checks` job (`format:check`, `lint`, `typecheck`, `knip`, `build`) together with its `unit-tests` jobs (`test`), all running those same scripts. Neither starts a container, since the integration projects are the `integration-tests` job.
 
 `Scripts/bundle-web-assets.sh` runs inside the web image build on Linux and must not assume macOS: GitHub's Ubuntu runners leave `TMPDIR` unset, so a bare `$TMPDIR` under `set -u` aborts the script. Use `${TMPDIR:-/tmp}`.
 

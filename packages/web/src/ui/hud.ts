@@ -406,6 +406,7 @@ export class GameHUD {
     this.placer = new BarPlacer(
       {
         slots: () => this.abilityPlaces,
+        isTalentsOpen: () => this.isWindowOpen('talents'),
         onSetBar: (places) => callbacks.onSetBar(places),
         onPickedChange: () => {
           if (this.talentState !== undefined) this.renderTalents(this.talentState);
