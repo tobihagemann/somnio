@@ -194,7 +194,7 @@ describe('the committed world', () => {
         size: { width: 40.96, depth: 40.96 },
         origin: { x: 0, z: 0 },
         backgroundMaterialId: 'grass-meadow',
-        counts: { placements: 130, blockers: 0, doors: 7, npcs: 4, monsterSpawns: 0, marks: 21 },
+        counts: { placements: 131, blockers: 0, doors: 7, npcs: 4, monsterSpawns: 0, marks: 21 },
         doors: {
           'to-edarialibrary': 'EdariaLibrary/exit',
           'to-edariaarena': 'EdariaArena/exit',

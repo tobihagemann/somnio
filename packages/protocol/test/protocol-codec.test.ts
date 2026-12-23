@@ -1421,12 +1421,12 @@ describe('string literal sets', () => {
 });
 
 /**
- * The protocol constants as literals. `helloVersion` is strict equality at the hello gate on both
- * sides; the byte caps are what the registration form and the server's handlers both read.
+ * The protocol constants as literals. The client holds the `helloVersion` the server sends to strict
+ * equality; the byte caps are what the registration form and the server's handlers both read.
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(41);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(42);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
