@@ -48,7 +48,7 @@ import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
 import { ROPE_NAME } from '@/scene/ropes';
-import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
+import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_LABEL_ORDER, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
 import { ORTHO_RIG, offsetDirection } from '@/scene/cameraRig';
 import { CHALLENGE_MARK, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
@@ -2503,6 +2503,8 @@ describe('the floating combat text', () => {
 
     const [line] = visible(combatTexts(scene));
     expect(line!.material.depthTest).toBe(false);
+    // Every name draws under a drop's.
+    expect(line!.renderOrder).toBeGreaterThanOrEqual(LOOT_LABEL_ORDER);
     const lines: THREE.Object3D[] = combatTexts(scene);
     const under = visible([...wallPanes(scene), ...hulls(scene, THREE.FrontSide), ...hulls(scene, THREE.BackSide)]).filter((mesh) => !lines.includes(mesh));
     expect(under.length).toBeGreaterThanOrEqual(3);

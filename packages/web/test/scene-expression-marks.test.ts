@@ -4,6 +4,7 @@ import type { Point } from '@somnio/core';
 import type { Posture } from '@somnio/protocol';
 import { WorldScene } from '@/scene/worldScene';
 import { EXPRESSION_MARK_DREAMERS, EXPRESSION_MARK_NAMES } from '@/scene/expressionMarks';
+import { FadeOccluders } from '@/scene/fadeOccluders';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY } from '../../core/test/support/worldFixture.ts';
@@ -301,6 +302,20 @@ describe("a laughing or crying dreamer's marks", () => {
     expect(compileAsync).toHaveBeenCalledWith(drawn[0]!.parent, scene.camera, scene.scene);
     expect(uncompiled(...drawn)).toEqual([]);
     expect(sceneLightCount(scene.scene)).toBe(before);
+  });
+
+  it.each([
+    ['laughing', LAUGH],
+    ['crying', CRY],
+  ] as const)('has the marks of one %s draw over the see-through spots as they open and close', (pose, { starts }) => {
+    const { scene, pose: take, at } = marksScene();
+    place(scene, 'peer', { x: 10, z: 10 });
+    take('peer', { pose });
+    at(starts[0] + 0.1);
+    const [mark] = shown(scene, pose);
+    expect(mark!.renderOrder).toBe(0);
+    vi.spyOn(FadeOccluders.prototype, 'overSpots').mockImplementation((order) => 20 + order);
+    expect(mark!.renderOrder).toBe(20);
   });
 
   it('shows none under reduced motion', () => {

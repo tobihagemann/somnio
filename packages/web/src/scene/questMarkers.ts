@@ -43,6 +43,8 @@ type MarkArt = Record<QuestMarker, { material: THREE.MeshBasicMaterial; geometry
 
 export class QuestMarkers {
   private readonly orientation: THREE.Quaternion;
+  /** Has a mark draw over the see-through spots (`FadeOccluders.hang`). */
+  private readonly hang: (object: THREE.Object3D) => void;
   /** Drawn on first need, so a scene that never shows, measures, or compiles a mark rasterizes nothing. */
   private drawn: MarkArt | undefined;
   private readonly pool: Mark[] = [];
@@ -50,8 +52,9 @@ export class QuestMarkers {
   private readonly worn = new Map<string, { mark: Mark; marker: QuestMarker }>();
   private overlayScale = 1;
 
-  constructor(orientation: THREE.Quaternion) {
+  constructor(orientation: THREE.Quaternion, hang: (object: THREE.Object3D) => void) {
     this.orientation = orientation;
+    this.hang = hang;
   }
 
   /** Hangs the mark on `node`, an NPC's body node or a fixture's anchor, or takes the carrier's mark away for none. */
@@ -130,6 +133,7 @@ export class QuestMarkers {
     container.scale.setScalar(this.overlayScale);
     const mesh = new THREE.Mesh(this.art.offer.geometry, this.art.offer.material);
     mesh.name = QUEST_MARKER_NAME;
+    this.hang(mesh);
     container.add(mesh);
     const mark = { container, mesh };
     this.pool.push(mark);

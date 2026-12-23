@@ -199,6 +199,7 @@ import { layoutBubbles, tailTip } from './bubbleLayout';
 import { EliteAuras } from './eliteAuras';
 import { ExpressionMarks } from './expressionMarks';
 import { FadeOccluders } from './fadeOccluders';
+import type { KeptBody } from './fadeOccluders';
 import { RestoredContext } from './restoredContext';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
@@ -768,15 +769,13 @@ const FASTEST_CLOSING_METERS_PER_SECOND =
 const POSE_LEAD_METERS = FASTEST_CLOSING_METERS_PER_SECOND * (PRESS_SETTLE_SECONDS + MAX_TICK_DELTA);
 
 /**
- * Where on a standing body to look for what hides it, in meters over where it stands and across the view:
- * about a dreamer's chest at either side, and just over their head. Looked for on its middle line alone, a
- * body all but hidden would count as seen through a narrow gap.
+ * Where on a standing body to look for what hides it, up from its feet and across the view, in shares of
+ * its height: six points, each at a height of its own and two to each of three columns. Take the body as a
+ * box half as wide as it is tall, hidden up to a straight edge at any slant. Three of the points are then
+ * hidden only once at least 41% of the box is, and always once half of it is. No other order of the columns
+ * does better. Each is a ray cast through every tree on its way, so there are no more than that takes.
  */
-const SIGHT_POINTS = [
-  { up: 0.45, across: -0.2 },
-  { up: 0.45, across: 0.2 },
-  { up: 0.8, across: 0 },
-] as const;
+const SIGHT_POINTS = [-0.25, 0.25, 0, 0, -0.25, 0.25].map((across, index) => ({ up: (index + 0.5) / 6, across }));
 
 /** The renderer a world scene draws through. */
 export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
@@ -1040,8 +1039,8 @@ export class WorldScene implements WorldRenderSurface {
     else void Promise.all([this.compileKept(compiler), this.compileModels(compiler), this.compileFades(compiler)]);
   });
   private readonly bodyShades = new BodyShades();
-  /** What fades for hiding the player or their target, which during a held swap is still the outgoing space's. */
-  private readonly occluders = new FadeOccluders(2 * SIGHT_POINTS.length);
+  /** The spots open round the player and their target, which during a held swap are still in the outgoing space. */
+  private readonly occluders = new FadeOccluders(SIGHT_POINTS.length);
   private readonly grass = new GrassSpring();
   private readonly bending = new Map<GrassBatch, THREE.InstancedBufferAttribute[]>();
   /** How much of each tile of turf is drawn. */
@@ -1261,10 +1260,11 @@ export class WorldScene implements WorldRenderSurface {
       },
       () => (this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId)?.position),
       reducedMotion,
+      this.occluders.hang,
     );
     this.auras = new EliteAuras(reducedMotion);
-    this.expressions = new ExpressionMarks(OVERLAY_ORIENTATION, reducedMotion);
-    this.questMarkers = new QuestMarkers(OVERLAY_ORIENTATION);
+    this.expressions = new ExpressionMarks(OVERLAY_ORIENTATION, reducedMotion, this.occluders.hang);
+    this.questMarkers = new QuestMarkers(OVERLAY_ORIENTATION, this.occluders.hang);
     this.refusals = new RefusalPlates(OVERLAY_ORIENTATION, reducedMotion);
     this.effects = new CombatEffects(
       {
@@ -1390,7 +1390,7 @@ export class WorldScene implements WorldRenderSurface {
    * a rope's, a laugh's and a cry's marks', the contact maps', the bodies' shade's, a ground ring's, and
    * the turf's, which a first use would compile mid-play. Once the models are cached, it compiles every
    * model, the flowers, and the pebbles as play draws them, and the programs a fade draws each
-   * nightmare's body, each drop's model, and each placement's with, as `fadeOut` clones them.
+   * nightmare's body and each drop's model with, and a see-through spot each placement's.
    */
   async prewarm(renderer?: ContactCompiler & Pick<THREE.WebGLRenderer, 'domElement'>): Promise<void> {
     this.prewarming = true;
@@ -1478,7 +1478,7 @@ export class WorldScene implements WorldRenderSurface {
     ].filter((model) => model !== undefined);
     const objects = this.registry.objectModels.map((rule) => this.assets.object(rule.id)).filter((model) => model !== undefined);
     const placed = [...objects, placementPlaceholder({ width: 1, depth: 1 })];
-    await Promise.all([compileFadeOut(renderer, leaving, this.camera, this.scene), compileFadeOut(renderer, placed, this.camera, this.scene, 'covered')]);
+    await Promise.all([compileFadeOut(renderer, leaving, this.camera, this.scene), this.occluders.compile(renderer, placed, this.camera, this.scene)]);
     for (const model of [...leaving, ...placed]) disposeSubtree(model);
   }
 
@@ -1573,7 +1573,7 @@ export class WorldScene implements WorldRenderSurface {
     if (!hold) this.lightDrawnSpace();
   }
 
-  /** Disposes the space held on screen, if any, with its fades and its grounds' contact maps. */
+  /** Disposes the space held on screen, if any, with its spots and its grounds' contact maps. */
   private disposePrevious(): void {
     if (this.previousRoot !== undefined) this.occluders.clear();
     disposeSubtree(this.previousRoot);
@@ -2980,8 +2980,7 @@ export class WorldScene implements WorldRenderSurface {
       if (id === skipped || drivenOff(state)) continue;
       const drawn = Math.max(state.radius, state.bodyReach);
       const reach = state.posing !== undefined ? POSED_BODY_REACH : this.coarsePointer ? Math.max(drawn, COARSE_PICK_METERS) : drawn;
-      const feet = state.node.position.clone().add(state.modelHolder.position);
-      const along = capsuleEntry(ray, feet, this.headPoint(state), reach);
+      const along = capsuleEntry(ray, this.feetPoint(state), this.headPoint(state), reach);
       if (along === undefined || along >= nearest) continue;
       picked = { id, state };
       nearest = along;
@@ -3335,6 +3334,11 @@ export class WorldScene implements WorldRenderSurface {
     return { x: (2 * this.overlayScale) / (this.camera.right - this.camera.left), y: (2 * this.overlayScale) / (this.camera.top - this.camera.bottom) };
   }
 
+  /** Where the feet are drawn: at the node, but for a fallen dreamer, whose node stands at the middle of their body. */
+  private feetPoint(state: EntityRenderState): THREE.Vector3 {
+    return state.node.position.clone().add(state.modelHolder.position);
+  }
+
   /**
    * The top of the head as drawn. Standing, it is `headHeight` over the feet. While a fall holds the
    * body down, or a pose holds it, it follows the head bone, raised by the part of `headHeight` above
@@ -3620,7 +3624,7 @@ export class WorldScene implements WorldRenderSurface {
     this.loadingMs = this.now() - started;
     // After the focus has moved and placements are built, so a flame is lit in the frame that first draws it.
     this.updatePropLights();
-    this.fadeHiding(dt);
+    this.openSpots(dt);
     // After the clips move on, so a drop leaving a hand leaves it where this frame draws the hand.
     this.loot.tick(this.sceneClock, stalled);
     this.stepDeparting(dt, stalled);
@@ -3658,39 +3662,45 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Fades what hides the player's own body or their target from the camera, and brings back what no
-   * longer does. A scene without a player, as the splash's and the editor's, fades nothing. A held swap
-   * leaves the space still on screen as it was.
+   * Opens a spot in what hides enough of the player's own body or their target from the camera, and closes
+   * it once less is hidden. A scene without a player, as the splash's and the editor's, opens none. A held
+   * swap leaves the space still on screen as it was.
    */
-  private fadeHiding(dt: number): void {
+  private openSpots(dt: number): void {
     if (this.pendingPlayerReveal) return;
     this.occluders.step(
       dt,
-      () => [...this.keptInSight()].flatMap((state) => this.sightPoints(state)),
+      [...this.keptInSight()].map((kept) => this.keptBody(kept)),
       () => [...this.sectors.values()].flatMap(({ placements }) => placements.map(({ node }) => node)),
     );
   }
 
   /** The player's own body, and that of their target where it is another. */
-  private keptInSight(): Set<EntityRenderState> {
-    const own = this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId);
-    if (own === undefined) return new Set();
-    const target = this.selection === undefined ? undefined : this.entityStates.get(this.selection.id);
-    return new Set(target === undefined ? [own] : [own, target]);
+  private keptInSight(): Map<string, EntityRenderState> {
+    const kept = new Map<string, EntityRenderState>();
+    for (const id of [this.cameraFollowId, this.selection?.id]) {
+      const state = id === undefined ? undefined : this.entityStates.get(id);
+      // Without the player's own body in the scene, no target is kept in sight either.
+      if (state === undefined) break;
+      kept.set(id!, state);
+    }
+    return kept;
+  }
+
+  private keptBody([id, state]: [string, EntityRenderState]): KeptBody {
+    const [feet, head] = [this.feetPoint(state), this.headPoint(state)];
+    return { id, points: this.sightPoints(state, feet, head), feet, head };
   }
 
   /** Where to look for what hides a body (`SIGHT_POINTS`). One that a fall or a pose holds is looked for at as many points, on the way to its head and at it. */
-  private sightPoints(state: EntityRenderState): THREE.Vector3[] {
-    const feet = state.node.position;
-    if (!heldInPose(state))
-      return SIGHT_POINTS.map(({ up, across }) =>
-        feet
-          .clone()
-          .addScaledVector(ACROSS_VIEW, across)
-          .setY(feet.y + up),
-      );
-    const head = this.headPoint(state);
-    return SIGHT_POINTS.map((_, index) => feet.clone().lerp(head, (index + 1) / SIGHT_POINTS.length));
+  private sightPoints(state: EntityRenderState, feet: THREE.Vector3, head: THREE.Vector3): THREE.Vector3[] {
+    if (heldInPose(state)) return SIGHT_POINTS.map((_, index) => feet.clone().lerp(head, (index + 1) / SIGHT_POINTS.length));
+    return SIGHT_POINTS.map(({ up, across }) =>
+      feet
+        .clone()
+        .lerp(head, up)
+        .addScaledVector(ACROSS_VIEW, across * state.headHeight),
+    );
   }
 
   /**
@@ -4930,23 +4940,31 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Plaques are hidden by the world but never by each other's depth, so which draws over which is
    * their draw order: the target's, the more hurt over the less hurt, the player's own, then the
-   * rest, nearer the camera over further. Only the target's shows through the world.
+   * rest, nearer the camera over further.
+   * Only the target's shows through the world, and the player's own while they are seen through what hides
+   * them, when it draws under the target's and over all the rest.
    */
   private orderPlaques(): void {
     for (const [id, state] of this.entityStates) {
       const plate = state.namePlaquePlate;
       if (plate === undefined) continue;
-      plate.renderOrder = this.plaqueOrder(id, state.condition);
-      (plate.material as THREE.MeshBasicMaterial).depthTest = !this.isTarget(id);
+      plate.renderOrder = this.occluders.overSpots(this.plaqueOrder(id, state.condition));
+      (plate.material as THREE.MeshBasicMaterial).depthTest = !this.isTarget(id) && !this.seenThrough(id);
     }
   }
 
   private plaqueOrder(id: string, condition: Condition): number {
     if (this.isTarget(id)) return PLAQUE_ORDER.target;
+    if (this.seenThrough(id)) return PLAQUE_ORDER.seenThrough;
     // `CONDITIONS` runs from hale to fallen.
     const band = CONDITIONS.indexOf(condition);
     if (band > 0) return PLAQUE_ORDER.hurt + band - 1;
     return id === this.cameraFollowId ? PLAQUE_ORDER.own : PLAQUE_ORDER.rest;
+  }
+
+  /** Whether this is the player's own body, seen through what hides it. */
+  private seenThrough(id: string): boolean {
+    return id === this.cameraFollowId && this.occluders.shows(id);
   }
 
   /**
@@ -5325,7 +5343,7 @@ export class WorldScene implements WorldRenderSurface {
     this.sun.markDirty();
   }
 
-  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, flames, and fades. */
+  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, flames, and spots. */
   private forgetDrawn(drawn: DrawnSector | undefined): void {
     this.forgetMarks(drawn);
     this.forgetFlames(drawn);
@@ -5345,7 +5363,7 @@ export class WorldScene implements WorldRenderSurface {
     }
   }
 
-  /** Ends what fades of a drawn sector's placements. */
+  /** Draws a drawn sector's placements whole again, with no spot in them. */
   private forgetOccluders(drawn: DrawnSector | undefined): void {
     for (const { node } of drawn?.placements ?? []) this.occluders.forget(node);
   }
@@ -5543,6 +5561,7 @@ export class WorldScene implements WorldRenderSurface {
     }
     this.haloMaterial ??= new THREE.SpriteMaterial({ map: flameHaloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const halo = new THREE.Sprite(this.haloMaterial);
+    this.occluders.hang(halo);
     halo.position.set(light.x, light.y, light.z);
     halo.scale.setScalar(PROP_LIGHT_PRESETS[light.kind].halo);
     if (kind === 'outdoor') {
@@ -6311,7 +6330,7 @@ const BUBBLE_GLIDE_SECONDS = 0.07;
 /** How much of a figure's standing height its head takes up. */
 const HEAD_SHARE = 0.4;
 /** Plaque draw orders, a later one drawn over an earlier; the bands below full health take one each from `hurt` up, the least hurt first. */
-const PLAQUE_ORDER = { rest: 1, own: 2, hurt: 3, target: 8 } as const;
+const PLAQUE_ORDER = { rest: 1, own: 2, hurt: 3, seenThrough: 7.5, target: 8 } as const;
 /** How high a doorway stands as drawn, over its own ground. */
 const DOORWAY_TOP_HEIGHT = 2.2;
 /** How far past each side of a doorway a press still picks the door. */

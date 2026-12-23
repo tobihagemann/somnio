@@ -25,11 +25,12 @@ function variantOf(object: THREE.Object3D, material: THREE.Material, { fogged, l
     material.type,
     material.side,
     material.transparent,
-    material.alphaToCoverage,
     material.customProgramCacheKey(),
     (material as THREE.ShaderMaterial).vertexShader,
     (material as THREE.ShaderMaterial).fragmentShader,
     ((material as THREE.MeshBasicMaterial).map ?? null) !== null,
+    material.vertexColors,
+    material.vertexColors && geometry.getAttribute('color')?.itemSize === 4,
     (object as THREE.SkinnedMesh).isSkinnedMesh === true,
     (object as THREE.InstancedMesh).isInstancedMesh === true,
     ((object as THREE.InstancedMesh).instanceColor ?? null) !== null,
@@ -45,23 +46,14 @@ function variantOf(object: THREE.Object3D, material: THREE.Material, { fogged, l
 
 /**
  * What `read` says of each mesh the world's camera draws under `root`, with each of its materials. A
- * mesh off layer 0, as the sun's merge casters, draws only into shadow maps. A mesh `drawn` is read
- * between its two render hooks, where three picks its program. One compiled is read as it stands,
- * since a compile runs no hook.
+ * mesh off layer 0, as the sun's merge casters, draws only into shadow maps.
  */
-function readUnder<T>(root: THREE.Object3D, drawn: boolean, read: (object: THREE.Object3D, material: THREE.Material) => T): T[] {
+function readUnder<T>(root: THREE.Object3D, read: (object: THREE.Object3D, material: THREE.Material) => T): T[] {
   const reads: T[] = [];
   root.traverse((object) => {
     const { material } = object as THREE.Mesh;
     if (material === undefined || !object.layers.isEnabled(0)) return;
-    for (const each of Array.isArray(material) ? material : [material]) {
-      const draw = [undefined, undefined, undefined, (object as THREE.Mesh).geometry, each, undefined] as unknown as Parameters<
-        THREE.Object3D['onBeforeRender']
-      >;
-      if (drawn) object.onBeforeRender(...draw);
-      reads.push(read(object, each));
-      if (drawn) object.onAfterRender(...draw);
-    }
+    for (const each of Array.isArray(material) ? material : [material]) reads.push(read(object, each));
   });
   return reads;
 }
@@ -79,7 +71,7 @@ export function programVariants(
   target: THREE.WebGLRenderTarget | null = null,
 ): Set<string> {
   const surroundings = surroundingsIn(sceneOf(root));
-  return new Set(readUnder(root, true, (object, material) => (include(object) ? [variantOf(object, material, surroundings, target)] : [])).flat());
+  return new Set(readUnder(root, (object, material) => (include(object) ? [variantOf(object, material, surroundings, target)] : [])).flat());
 }
 
 /**
@@ -100,7 +92,7 @@ export function recordingCompiler(): {
   let target: THREE.WebGLRenderTarget | null = null;
   const compileAsync = vi.fn((root: THREE.Object3D, _camera: THREE.Camera, scene?: THREE.Scene | null) => {
     const surroundings = surroundingsIn(scene);
-    readUnder(root, false, (object, material) => {
+    readUnder(root, (object, material) => {
       const variant = variantOf(object, material, surroundings, target);
       const held = holders.get(variant) ?? new Set<THREE.Material>();
       holders.set(variant, held);

@@ -724,7 +724,7 @@ describe('sectors entering and leaving in play', () => {
 
   it("builds a sector whose fixture's quest mark could show over its top, as large as the window draws it, though its ground and props lie out of reach", () => {
     // The mark's own size, which the window magnifies.
-    const { up, tall, across } = new QuestMarkers(new THREE.Quaternion()).reach();
+    const { up, tall, across } = new QuestMarkers(new THREE.Quaternion(), () => {}).reach();
     /** How much further than a fixture's top the view shows its mark drawn at `scale` times its size, across the ground. */
     const markReach = (scale: number): number => up / Math.tan(PITCH) + (tall / Math.sin(PITCH) + across) * scale;
     // Boards 1 cm tall, which throw no shadow to speak of, in line with the player at their sector's west edge.
@@ -5707,6 +5707,21 @@ describe('name plaques hang off the entity node', () => {
       expect(plateAt(scene, 11)!.renderOrder).toBeLessThan(plateAt(scene, 10)!.renderOrder);
     });
 
+    it("shows the player's own plaque through what hides them, under the target's and over the rest", () => {
+      const scene = crowd();
+      scene.addSector(outdoorSector('Land', { x: 0, z: 0 }, { placements: [{ id: 'hall-1', modelId: 'hall', x: 10.2, z: 10.2, yaw: 0, elevation: 0 }] }));
+      scene.tick(0.016);
+      expect(depthTested(plateAt(scene, 10)!)).toBe(false);
+      const [target, hurt, own] = orders(scene);
+      expect(target).toBeGreaterThan(own!);
+      expect(own).toBeGreaterThan(hurt!);
+
+      scene.removeSector('Land');
+      scene.tick(0.1);
+      scene.tick(0.1);
+      expect(depthTested(plateAt(scene, 10)!)).toBe(true);
+    });
+
     it('shows the name of a hale nightmare only while it is the target', () => {
       const scene = makeScene();
       scene.placeEntity(player());
@@ -6093,7 +6108,7 @@ describe('scatter', () => {
     expect(asked).toBeGreaterThan(0);
     const before = compileAsync.mock.calls.length;
     renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
-    // The shades, the contact maps, the three kept meshes, the models with the scatter, and the two fades.
+    // The shades, the contact maps, the three kept meshes, the models with the scatter, the fades, and the spots.
     await vi.waitFor(() => expect(compileAsync.mock.calls).toHaveLength(before + 9));
     expect(effects).toHaveBeenCalledTimes(1);
     scene.addSector(land('East', 200));

@@ -180,6 +180,8 @@ export class LootMarkers {
   /** A clone of the model a drop of the contents lies on the ground as, or `undefined` while there is none. */
   private readonly groundModel: (contents: LootContentsMessage) => THREE.Object3D | undefined;
   private readonly reducedMotion: boolean;
+  /** Has a beam draw over the see-through spots (`FadeOccluders.hang`). */
+  private readonly hang: (object: THREE.Object3D) => void;
   /** Turns a beam about the vertical to face the camera, which looks from one fixed yaw. */
   private readonly beamYaw: number;
   private readonly plateGeometry = new THREE.PlaneGeometry(1, 1);
@@ -205,8 +207,10 @@ export class LootMarkers {
     groundModel: (contents: LootContentsMessage) => THREE.Object3D | undefined,
     viewpoint: () => { x: number; z: number } | undefined,
     reducedMotion: boolean,
+    hang: (object: THREE.Object3D) => void,
   ) {
     this.orientation = orientation;
+    this.hang = hang;
     this.viewpoint = viewpoint;
     this.screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
     this.groundModel = groundModel;
@@ -433,6 +437,7 @@ export class LootMarkers {
     glow.position.y = GROUND_RING_LIFT;
     const beam = new THREE.Mesh(this.beamGeometry, this.beamMaterials.rare);
     beam.name = LOOT_BEAM_NAME;
+    this.hang(beam);
     beam.rotation.y = this.beamYaw;
     const label = new THREE.Object3D();
     label.name = LOOT_LABEL_NAME;

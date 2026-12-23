@@ -9,3 +9,6 @@ export const TOWARD_CAMERA: Readonly<THREE.Vector3> = (() => {
 
 /** The way across the view, along the ground. */
 export const ACROSS_VIEW: Readonly<THREE.Vector3> = new THREE.Vector3(TOWARD_CAMERA.z, 0, -TOWARD_CAMERA.x).normalize();
+
+/** The way up the view. */
+export const UP_VIEW: Readonly<THREE.Vector3> = new THREE.Vector3().crossVectors(TOWARD_CAMERA, ACROSS_VIEW);

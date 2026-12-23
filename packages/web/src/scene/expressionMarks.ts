@@ -82,6 +82,8 @@ export class ExpressionMarks {
   /** The turn that takes a direction in the world into the overlay's own axes, x across the screen and y up it. */
   private readonly toScreen: THREE.Quaternion;
   private readonly reducedMotion: boolean;
+  /** Has a mark draw over the see-through spots (`FadeOccluders.hang`). */
+  private readonly hang: (object: THREE.Object3D) => void;
   /** Drawn on first need, so a scene that never shows or compiles a mark rasterizes nothing. */
   private drawn: Record<Expression, THREE.CanvasTexture> | undefined;
   private readonly pools: Record<Expression, THREE.Sprite[]> = { laughing: [], crying: [] };
@@ -92,7 +94,8 @@ export class ExpressionMarks {
   private readonly onScreen = new THREE.Vector3();
 
   /** `orientation` is the overlay's, the fixed turn of the camera the marks face. */
-  constructor(orientation: THREE.Quaternion, reducedMotion: boolean) {
+  constructor(orientation: THREE.Quaternion, reducedMotion: boolean, hang: (object: THREE.Object3D) => void) {
+    this.hang = hang;
     this.toScreen = orientation.clone().invert();
     this.reducedMotion = reducedMotion;
   }
@@ -191,6 +194,7 @@ export class ExpressionMarks {
         new THREE.SpriteMaterial({ map: this.textures[kind], depthTest: kind === 'crying', depthWrite: false, transparent: true, toneMapped: false }),
       );
       sprite.name = EXPRESSION_MARK_NAMES[kind];
+      this.hang(sprite);
       sprite.visible = false;
       sprite.frustumCulled = false;
       this.root.add(sprite);
