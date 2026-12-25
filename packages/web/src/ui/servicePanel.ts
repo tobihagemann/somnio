@@ -1,5 +1,6 @@
 import {
   BOUNTY_BOARD,
+  DAILY_BOUNTY_LIMIT,
   QUEST_IDS,
   TRIAL_QUESTS,
   TRIAL_REWARDS,
@@ -7,9 +8,11 @@ import {
   advancedQuests,
   bagHasRoom,
   buyBackable,
+  baseItem,
   boardTurnsAt,
   bountyIdOf,
   bountiesOfferedAt,
+  bountiesTaken,
   bountyQuest,
   bountyTurnedInAt,
   canBuy,
@@ -49,6 +52,7 @@ import type {
   QuestLog,
   QuestOrBountyId,
   QuestCarrier,
+  QuestMarker,
   QuestReward,
   QuestTerms,
   Ware,
@@ -56,20 +60,27 @@ import type {
 import type { ProgressionMessage, Role, Service, Spec } from '@somnio/protocol';
 import type { ServiceCarrier } from '@/client';
 import { itemName, t } from '@/i18n';
-import { button, element, replaceChildren, setHidden } from './dom';
+import { PATH_PICTURES } from './abilityPictures';
+import { button, element, picture, replaceChildren, setHidden, smallButton } from './dom';
+import { setTip } from './hudTooltip';
+import { closeButton } from './hudWindows';
 import { itemIcon } from './itemIcons';
-import { itemLines, itemSetLines, itemTitle, rarityName, requiredLevelText } from './itemText';
+import { itemLines, itemSetLines, itemTip, itemTitle, rarityName, requiredLevelText, slotName } from './itemText';
 import type { ItemReader } from './itemText';
+import { questMark, questPlate } from './questPictures';
 import { pathSignatures } from './talentWindow';
 import { pathLine, pathName, roleName } from './talentText';
-import { bountyTurnInLine, questAsks, questLines, questTitle, rewardNote, takeRefusal, timeLeft } from './questText';
+import { bountyTurnInLine, cardLines, countdown, questAsks, questCard, questLines, questTitle, rewardRow, takeRefusal, tickCountdowns } from './questText';
+import type { Countdown } from './questText';
+import { portraitSlot } from './unitFrames';
 
 /**
  * What a carrier offers: a master, the shopkeeper, or the bounty board, the quests a carrier gives
- * or takes, and a land's keeper's bounties, opened by a press at it and closed by walking away. It sits beside the world
- * rather than over it: it is no overlay, so the player keeps moving. Every control in it asks the
- * server. The panel shows the outcome once the frame answering it arrives, and a refused request
- * gets no answer.
+ * or takes, and a land's keeper's bounties, opened by a press at it and closed by walking away. Its
+ * name stands on the banner, and under it an NPC's own body in a ring, with what they do. It sits
+ * beside the world rather than over it: it is no overlay, so the player keeps moving. Every control in
+ * it asks the server. The panel shows the outcome once the frame answering it arrives, and a refused
+ * request gets no answer.
  */
 
 export interface ServicePanelCallbacks {
@@ -105,9 +116,18 @@ function paragraph(text: string, className = 'service-text'): HTMLElement {
   return element('p', { className, text });
 }
 
-/** A row's buttons, at the row's trailing edge as every row of the panel has them. */
+/** Buttons under what they act on, at the panel's trailing edge. */
 function actionRow(...actions: HTMLElement[]): HTMLElement {
-  return element('div', { className: 'teaching-action', children: actions });
+  return element('div', { className: 'service-actions', children: actions });
+}
+
+/** What a carrier shows: the inputs it reads, a shop's purse and what it does, and the body's parts, the quests it gives or takes standing between `before` and `build`. */
+interface PanelBody {
+  reads: readonly unknown[];
+  purse?: number;
+  says?: string;
+  before?: () => HTMLElement[];
+  build: () => HTMLElement[];
 }
 
 /** The talents held, each by its rank, as one value a shop's `reads` compares. */
@@ -115,79 +135,141 @@ function talentRanks(talents: ProgressionMessage['talents']): string {
   return talents.map(({ talentId, rank }) => `${talentId}:${rank}`).join(' ');
 }
 
+/** What a row of the shop trades: the item, for how many coins, the trade's accessible name, and whether it is held back. */
+interface Trade {
+  item: Item;
+  coins: number;
+  name: string;
+  disabled: boolean;
+  onTrade: () => void;
+}
+
+/** An item's lines run together as sentences, which its button's description says to a screen reader. */
+function itemDescription(item: Item, reader: ItemReader): string {
+  const required = requiredLevelText(item);
+  return [
+    rarityName(item.rarity),
+    slotName(baseItem(item.baseId).slot),
+    ...(required === undefined ? [] : [required]),
+    ...itemLines(item, reader),
+    ...itemSetLines(item, reader).map(({ text }) => text),
+  ]
+    .map((line) => (line.endsWith('.') ? line : `${line}.`))
+    .join(' ');
+}
+
 /**
- * A row of the shop: the item's icon edged and its name in its rarity's color, with its rarity unless common, the level it requires
- * as its tip says it, red for a reader below it, what it does, a set piece's set as its tip says it, and the button that trades it.
+ * A row of the shop: the item's icon and its name, both in its rarity's color, and a button of its price that
+ * trades it. On a mouse the name stands over the item's first line, or over why the trade cannot go ahead
+ * (`refusal`). The rest is in the row's tip, and the button's description says all of it to a screen reader.
+ * On a finger, which points at nothing, all of it stands in the row, with the level it requires in red for a
+ * reader below it.
  */
-function tradeRow(attributes: Record<string, string>, item: Item, reader: ItemReader, notes: readonly HTMLElement[], action: HTMLButtonElement): HTMLElement {
+function tradeRow(
+  attributes: Record<string, string>,
+  { item, coins, name, disabled, onTrade }: Trade,
+  reader: ItemReader,
+  refusal: string | undefined,
+  coarse: boolean,
+): HTMLElement {
   const icon = itemIcon(item);
   icon.classList.add('ware-icon', `hud-rarity--${item.rarity}`);
+  const trade = smallButton('', onTrade);
+  trade.classList.add('ware-price');
+  trade.append(picture('/assets/UI/Kit/coin.png'), element('span', { text: String(coins) }));
+  // Rows share a price, so the button's accessible name says which item it trades.
+  trade.setAttribute('aria-label', name);
+  trade.disabled = disabled;
+  const title = element('strong', { className: `ware-name hud-rarity--${item.rarity}`, text: itemTitle(item) });
+  const row = (says: readonly HTMLElement[], details: readonly HTMLElement[]): HTMLElement =>
+    element('div', {
+      className: 'ware-row',
+      attributes,
+      children: [icon, element('div', { className: 'ware-text', children: [title, ...says] }), trade, ...details],
+    });
+  const refused = refusal === undefined ? [] : [paragraph(refusal, 'ware-refusal')];
+  const lines = itemLines(item, reader);
+  if (!coarse) {
+    const description = element('p', {
+      className: 'hidden',
+      attributes: { id: `somnio-${Object.values(attributes).join('-')}` },
+      text: itemDescription(item, reader),
+    });
+    trade.setAttribute('aria-describedby', description.id);
+    const does = lines.slice(0, 1).map((line) => paragraph(line, 'ware-does'));
+    return setTip(row(refusal === undefined ? does : refused, [description]), () => itemTip(item, {}, reader));
+  }
   const required = requiredLevelText(item);
-  return element('div', {
-    className: 'ware-row',
-    attributes,
-    children: [
-      element('div', {
-        className: 'ware-head',
-        children: [
-          icon,
-          element('strong', { className: `ware-name hud-rarity--${item.rarity}`, text: itemTitle(item) }),
-          ...(item.rarity === 'common' ? [] : [element('span', { className: 'ware-tag', text: rarityName(item.rarity) })]),
-        ],
-      }),
-      ...(required === undefined ? [] : [paragraph(required, reachesLevel(item, reader.level) ? 'service-text' : 'service-text service-text--refused')]),
-      ...itemLines(item, reader).map((line) => paragraph(line)),
-      ...itemSetLines(item, reader).map((line) => paragraph(line.text, line.on ? 'service-text' : 'service-text service-text--off')),
-      ...notes,
-      element('div', { className: 'ware-action', children: [action] }),
-    ],
-  });
+  return row(item.rarity === 'common' ? [] : [element('span', { className: 'ware-tag', text: rarityName(item.rarity) })], [
+    element('div', {
+      className: 'ware-details',
+      children: [
+        ...(required === undefined ? [] : [paragraph(required, reachesLevel(item, reader.level) ? '' : 'service-text--refused')]),
+        ...lines.map((line) => paragraph(line, '')),
+        ...itemSetLines(item, reader).map((line) => paragraph(line.text, line.on ? '' : 'service-text--off')),
+        ...refused,
+      ],
+    }),
+  ]);
 }
 
 /** Why a trade for `coins` cannot go ahead: the coins the purse lacks, else a bag with no room. */
-function tradeNotes(coins: number, inventory: Inventory): HTMLElement[] {
+function tradeRefusal(coins: number, inventory: Inventory): string | undefined {
   const short = coins - inventory.coins;
-  if (short > 0) return [paragraph(t('You need %@c more.', String(short)), 'form-note')];
-  return bagHasRoom(inventory) ? [] : [paragraph(t('Your bag is full.'), 'form-note')];
+  if (short > 0) return t('You need %@c more.', String(short));
+  return bagHasRoom(inventory) ? undefined : t('Your bag is full.');
 }
 
 export class ServicePanel {
   readonly root: HTMLElement;
+  /**
+   * The circle the scene draws an NPC's body in, hidden for a fixture and on a finger, where the target
+   * frame above shows them. `hud.css` hides it in a low window.
+   */
+  readonly portrait: HTMLElement;
 
   private readonly callbacks: ServicePanelCallbacks;
+  private readonly coarse: boolean;
   /** The time now in epoch milliseconds, from which the board counts down to its turn. */
   private readonly wallNow: () => number;
   private readonly title: HTMLElement;
+  /** Under the banner: the portrait, what the carrier does, and a shop's purse. */
+  private readonly speaker: HTMLElement;
+  private readonly speakerSays: HTMLElement;
   private readonly subtitle: HTMLElement;
   private readonly purse: HTMLElement;
   private readonly purseAmount: HTMLElement;
   private readonly body: HTMLElement;
+  private readonly close: HTMLButtonElement;
+  private countdowns: Countdown[] = [];
   private shown: { carrierId: string; reads: readonly unknown[] } | undefined;
 
-  constructor(callbacks: ServicePanelCallbacks, wallNow: () => number = () => Date.now()) {
+  constructor(callbacks: ServicePanelCallbacks, coarse: boolean, wallNow: () => number = () => Date.now()) {
     this.callbacks = callbacks;
+    this.coarse = coarse;
     this.wallNow = wallNow;
     this.title = element('h1', { className: 'overlay-title' });
-    this.subtitle = element('p', { className: 'form-note service-subtitle' });
+    this.portrait = portraitSlot();
+    this.speakerSays = element('p');
+    this.subtitle = element('p', { className: 'service-subtitle' });
     this.purseAmount = element('strong');
-    // Above the scrolling body, so what the dreamer can afford stays in view however far the wares are scrolled.
-    this.purse = element('p', { className: 'shop-purse', children: [element('span', { text: t('Your purse') }), this.purseAmount] });
-    this.body = element('div', { className: 'service-body' });
-    this.root = element('section', {
-      className: 'fantasy-panel service-panel hidden',
-      children: [
-        this.title,
-        this.subtitle,
-        this.purse,
-        this.body,
-        element('div', { className: 'form-actions', children: [button(t('Close'), () => callbacks.onClose())] }),
-      ],
+    this.purse = element('div', {
+      className: 'service-purse',
+      attributes: { role: 'group', 'aria-label': t('Your purse') },
+      children: [picture('/assets/UI/Kit/coins.png'), this.purseAmount],
     });
-  }
-
-  /** Whether the panel holds a carrier's offer, shown or stepped aside for the Character window. */
-  get open(): boolean {
-    return this.shown !== undefined;
+    // Above the scrolling body, so what the dreamer can afford stays in view however far the wares are scrolled.
+    this.speaker = element('div', {
+      className: 'service-speaker',
+      children: [this.portrait, element('div', { className: 'service-speaker__text', children: [this.speakerSays, this.subtitle] }), this.purse],
+    });
+    // Its rows' tips stand beside it, over none of them.
+    this.body = element('div', { className: 'fantasy-scroll service-body', attributes: { 'data-tip-beside': true } });
+    this.close = closeButton('', () => callbacks.onClose());
+    this.root = element('section', {
+      className: 'fantasy-panel fantasy-panel--opaque service-panel hidden',
+      children: [this.title, this.speaker, this.body, this.close],
+    });
   }
 
   /**
@@ -211,6 +293,7 @@ export class ServicePanel {
     setHidden(this.root, carrier === undefined || steppedAside);
     if (carrier === undefined) {
       this.shown = undefined;
+      this.countdowns = [];
       return;
     }
     // An NPC goes by its name over what it does; a fixture goes by its service alone.
@@ -218,25 +301,43 @@ export class ServicePanel {
     const name = carrier.name ?? serviceTitle ?? '';
     // The shell renders on every state change, each `energy` frame of a recovering pool included,
     // and a button replaced while the pointer is held on it never gets its click.
-    const { reads, purse, build } = this.bodyFor(carrier, name, progression, people, quests, bounties, inventory, tradeLocked, buyBack, beside, inFight);
+    const { reads, purse, says, build } = this.bodyFor(carrier, name, progression, people, quests, bounties, inventory, tradeLocked, buyBack, beside, inFight);
     const shown = this.shown;
     if (shown?.carrierId === carrier.id && reads.every((read, index) => read === shown.reads[index])) return;
     this.shown = { carrierId: carrier.id, reads };
     const subtitle = carrier.name === undefined ? undefined : serviceTitle;
+    const portrayed = carrier.name !== undefined && !this.coarse;
     this.root.setAttribute('aria-label', name);
+    this.root.classList.toggle('service-panel--portrait', portrayed);
+    this.root.classList.toggle('service-panel--shop', carrier.service === 'shopkeeper');
     this.title.textContent = name;
+    this.close.setAttribute('aria-label', t('Close %@', name));
+    setHidden(this.portrait, !portrayed);
+    setHidden(this.speakerSays, says === undefined);
+    this.speakerSays.textContent = says ?? '';
     setHidden(this.subtitle, subtitle === undefined);
     this.subtitle.textContent = subtitle ?? '';
     setHidden(this.purse, purse === undefined);
-    if (purse !== undefined) this.purseAmount.textContent = t('%@c', String(purse));
+    if (purse !== undefined) this.purseAmount.textContent = String(purse);
+    // A giver of quests alone goes by no service, so their portrait stands by itself.
+    const alone = subtitle === undefined;
+    this.root.classList.toggle('service-panel--portrait-alone', portrayed && alone);
+    setHidden(this.speaker, alone && !portrayed);
+    this.countdowns = [];
     replaceChildren(this.body, build());
+    this.tick();
+  }
+
+  /** How long until the board turns, which moves with time rather than with a frame from the server. */
+  tick(): void {
+    tickCountdowns(this.countdowns, this.wallNow());
   }
 
   /**
    * The body a carrier shows, with the inputs it reads, so a frame it does not read leaves it
-   * standing: the quests it gives or takes that a master's trial does not show, then a land's
-   * keeper's bounties, then its own service's, so a quest stands in view above the service. The
-   * shopkeeper's also carries the purse shown above it.
+   * standing: a master's trial or paths, then the quests the carrier gives or takes that no trial
+   * shows, then a land's keeper's bounties, then the rest of its own service's, a master's Reset
+   * among them.
    */
   private bodyFor(
     carrier: ServiceCarrier,
@@ -250,7 +351,7 @@ export class ServicePanel {
     buyBack: readonly ItemInstance[],
     beside: boolean,
     inFight: boolean,
-  ): { reads: readonly unknown[]; purse?: number; build: () => HTMLElement[] } {
+  ): PanelBody {
     const own =
       carrier.service === undefined
         ? undefined
@@ -259,22 +360,24 @@ export class ServicePanel {
     // A land's keeper offers its land's bounties and takes them in, as the board does under its own service.
     const kept = bountiesAt(carrier, quests, bounties);
     const keeps = carrier.service !== BOUNTY_BOARD && (kept.offered.length > 0 || kept.held.length > 0);
-    if (own !== undefined && !carries && !keeps) return own;
     // Of what the dreamer carries, the quests read only whether a reward's item has a place to go.
     const roomForGear = bagHasRoom(inventory);
-    const build = (): HTMLElement[] => [
-      ...this.questOffers(carrier, name, progression, people, quests, roomForGear),
-      ...(keeps
-        ? [element('h2', { className: 'service-heading', text: t('Bounties') }), ...this.bountyBoard(carrier, progression, quests, bounties, roomForGear)]
-        : []),
-      ...(own?.build() ?? []),
-    ];
-    return {
-      // The day's bounties are read only by a keeper's.
-      reads: [...(own?.reads ?? []), progression, people, quests, keeps, ...(keeps ? [bounties] : []), roomForGear],
-      ...(own?.purse === undefined ? {} : { purse: own.purse }),
-      build,
+    const build = (): HTMLElement[] => {
+      const before = own?.before?.() ?? [];
+      const quested = carries ? this.questOffers(carrier, name, progression, people, quests, roomForGear) : [];
+      return [
+        ...before,
+        ...(before.length > 0 && quested.length > 0 ? [element('div', { className: 'fantasy-divider' })] : []),
+        ...quested,
+        ...(keeps
+          ? [element('h2', { className: 'service-heading', text: t('Bounties') }), ...this.bountyBoard(carrier, progression, quests, bounties, roomForGear)]
+          : []),
+        ...(own?.build() ?? []),
+      ];
     };
+    if (own !== undefined && !carries && !keeps) return { ...own, build };
+    // The day's bounties are read only by a keeper's.
+    return { ...own, reads: [...(own?.reads ?? []), progression, people, quests, keeps, ...(keeps ? [bounties] : []), roomForGear], build };
   }
 
   private serviceBody(
@@ -290,7 +393,7 @@ export class ServicePanel {
     buyBack: readonly ItemInstance[],
     beside: boolean,
     inFight: boolean,
-  ): { reads: readonly unknown[]; purse?: number; build: () => HTMLElement[] } {
+  ): PanelBody {
     switch (service) {
       case 'fighterMaster':
       case 'healerMaster':
@@ -303,7 +406,8 @@ export class ServicePanel {
         const blocked = specsOf(role).map((spec) => (stowedFor(inventory, role, spec) === undefined ? inventory.equipped.offHand : undefined));
         return {
           reads: [progression, quests, rewardFits, inFight, ...blocked],
-          build: () => this.master(carrier, name, role, progression, quests, rewardFits, inFight, blocked),
+          before: () => this.master(carrier, name, role, progression, quests, rewardFits, inFight, blocked),
+          build: () => (progression.role === role ? this.reset(name, role, progression, inFight) : []),
         };
       }
       case 'shopkeeper':
@@ -312,7 +416,8 @@ export class ServicePanel {
           // and talents, with the people, say how many swings a weapon makes before a stumble. So a frame of experience leaves its buttons standing.
           reads: [inventory, progression.role, progression.spec, progression.level, talentRanks(progression.talents), people, tradeLocked, buyBack, beside],
           purse: inventory.coins,
-          build: () => this.shop(name, inventory, progression, people, tradeLocked, buyBack, beside),
+          says: t('%@ sells common gear and buys what you find.', name),
+          build: () => this.shop(inventory, progression, people, tradeLocked, buyBack, beside),
         };
       case 'bountyBoard': {
         // Of what the dreamer carries, the board reads only whether a bounty's item has a place to go.
@@ -323,10 +428,11 @@ export class ServicePanel {
   }
 
   /**
-   * The day's bounties the carrier offers, the board's three or a keeper's own land's, after how long
-   * until the board turns, worked out as the panel is built, or that there are none today. Then,
-   * under their own heading, the bounties held that are offered nowhere today and that the carrier
-   * takes in, as after a deploy rolled the day again, each by what it was taken on as.
+   * The day's bounties the carrier offers, the board's three or a keeper's own land's, under how long
+   * until the board turns, how many of the day's the dreamer has taken, wherever they took them, and
+   * that those held run out as it turns, or under that there are none today. Then, under their own
+   * heading, the bounties held that are offered nowhere today and that the carrier takes in, as after
+   * a deploy rolled the day again, each by what it was taken on as.
    */
   private bountyBoard(
     carrier: QuestCarrier,
@@ -337,18 +443,9 @@ export class ServicePanel {
   ): HTMLElement[] {
     const { offered, held } = bountiesAt(carrier, quests, bounties);
     const day = offered[0]?.day;
-    const turnsIn = day === undefined ? undefined : timeLeft(boardTurnsAt(day), this.wallNow());
     return [
-      ...(turnsIn === undefined
-        ? [paragraph(t('No bounties today.'), 'form-note')]
-        : [
-            paragraph(
-              carrier.service === BOUNTY_BOARD
-                ? t('Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.', turnsIn)
-                : t('A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.', turnsIn),
-            ),
-            ...offered.map((bounty) => this.bountyRow(carrier, bounty, progression, quests, roomForGear)),
-          ]),
+      ...(day === undefined ? [paragraph(t('No bounties today.'), 'form-note')] : this.bountyHead(carrier, day, quests)),
+      ...offered.map((bounty) => this.bountyRow(carrier, bounty, progression, quests, roomForGear)),
       ...(held.length === 0
         ? []
         : [
@@ -358,12 +455,26 @@ export class ServicePanel {
     ];
   }
 
+  private bountyHead(carrier: QuestCarrier, day: number, quests: QuestLog): HTMLElement[] {
+    const turns = countdown('service-bounties__turn', boardTurnsAt(day), (left) =>
+      carrier.service === BOUNTY_BOARD ? t('New bounties in %@', left) : t('New bounty in %@', left),
+    );
+    this.countdowns.push(turns);
+    const taken = paragraph(t('%1$@ of %2$@ taken today', String(bountiesTaken(day, quests)), String(DAILY_BOUNTY_LIMIT)), 'service-bounties__taken');
+    return [
+      element('div', {
+        className: 'service-bounties',
+        children: [turns.node, taken, paragraph(t('Any bounty you hold runs out then, done or not.'), 'service-bounties__runs-out')],
+      }),
+    ];
+  }
+
   /**
-   * A bounty: what it asks and pays, and where the dreamer stands with it. Not held, it offers a way
-   * to take it, grayed out while `mayTakeBounty` refuses it. Held, it shows how far it has come and a
-   * way to give it up, and once done a way to turn it in where the carrier takes it in, or elsewhere a
-   * note of where it is turned in. Turned in, it says so. A bounty's title names only its land, so each button's
-   * accessible name also says what the bounty asks.
+   * A bounty's card (`questCard`), with the land it is set in and what it pays. Not held, it offers a
+   * way to take it, grayed out while `mayTakeBounty` refuses it, which the card then says. Held, it
+   * shows how far it has come and a way to give it up, and once done a way to turn it in where the
+   * carrier takes it in, or elsewhere where it is turned in. Turned in, it says so. A bounty's title
+   * names only its land, so each button's accessible name also says what the bounty asks.
    */
   private bountyRow(carrier: QuestCarrier, bounty: Bounty, progression: ProgressionMessage, quests: QuestLog, roomForGear: boolean): HTMLElement {
     const questId = bountyIdOf(bounty);
@@ -373,54 +484,29 @@ export class ServicePanel {
     const taken = held?.definition ?? bounty;
     const said = bountyQuest(taken);
     const title = questTitle(said, taken);
-    if (quests.done.includes(questId)) return this.questRow(questId, title, [], [], t('Turned in'));
+    const lines = cardLines(said, held, taken);
+    if (quests.done.includes(questId))
+      return questCard(questId, said, taken, lines, false, [element('span', { className: 'quest-card__standing', text: t('Turned in') })]);
+    const reward = rewardRow(said.reward, turnInExperience(taken, progression.level), progression.role);
     if (held === undefined) {
-      const take = button(t('Take the quest'), () => this.callbacks.onAcceptQuest(questId));
+      const take = smallButton(t('Take'), () => this.callbacks.onAcceptQuest(questId), 'main');
       take.disabled = !mayTakeBounty(bounty, quests);
       take.setAttribute('aria-label', t('Take %1$@. %2$@', title, questAsks(said)));
-      return this.questRow(
-        questId,
-        title,
-        [
-          ...questLines(said, undefined),
-          ...rewardNote(said.reward, turnInExperience(taken, progression.level), progression.role),
-          ...this.refusalNote(quests, bounty),
-        ],
-        [take],
-      );
+      return questCard(questId, said, taken, [...lines, ...reward, ...this.refusalNote(quests, bounty)], false, [take]);
     }
     const giveUp = this.giveUpButton(questId, title, said);
-    if (turnInFor(questId, quests, progression) === undefined) {
-      return this.questRow(
-        questId,
-        title,
-        [...questLines(said, held), ...rewardNote(said.reward, turnInExperience(taken, progression.level), progression.role)],
-        [giveUp],
-        t('Taken'),
-      );
-    }
+    if (turnInFor(questId, quests, progression) === undefined) return questCard(questId, said, taken, [...lines, ...reward], false, [giveUp]);
     if (!bountyTurnedInAt(taken, carrier)) {
-      const elsewhere = paragraph(bountyTurnInLine(taken, this.callbacks.carrierName), 'form-note');
-      return this.questRow(
-        questId,
-        title,
-        [...questLines(said, held), ...rewardNote(said.reward, turnInExperience(taken, progression.level), progression.role), elsewhere],
-        [giveUp],
-        t('Done'),
-      );
+      const elsewhere = paragraph(bountyTurnInLine(taken, this.callbacks.carrierName), 'quest-card__return');
+      return questCard(questId, said, taken, [...lines, elsewhere, ...reward], true, [giveUp]);
     }
-    return this.questRow(
-      questId,
-      title,
-      [...questLines(said, held), ...this.turnInNotes(said.reward, turnInExperience(taken, progression.level), progression.role, roomForGear)],
-      [this.turnInButton(held, t('Turn in %1$@. %2$@', title, questAsks(said)), said.reward, roomForGear), giveUp],
-      t('Done'),
-    );
+    const turnIn = this.turnInButton(held, t('Turn in %1$@. %2$@', title, questAsks(said)), said.reward, roomForGear);
+    return questCard(questId, said, taken, [...lines, ...reward, ...this.roomNote(said.reward, roomForGear)], true, [turnIn, giveUp]);
   }
 
   /** The button that gives a bounty held up, under an accessible name that says what it asks, as its title names only its land. */
   private giveUpButton(questId: QuestOrBountyId, title: string, said: QuestTerms): HTMLButtonElement {
-    const action = button(t('Give up'), () => this.callbacks.onAbandonQuest(questId));
+    const action = smallButton(t('Give up'), () => this.callbacks.onAbandonQuest(questId), 'danger');
     action.setAttribute('aria-label', t('Give up %1$@. %2$@', title, questAsks(said)));
     return action;
   }
@@ -449,14 +535,13 @@ export class ServicePanel {
     );
     return [
       ...held.map((active) => this.heldQuestRow(carrier, name, active, quests, progression, roomForGear)),
-      ...offered.map((questId) =>
-        this.questRow(
-          questId,
-          questTitle(quest(questId)),
-          [...questLines(quest(questId), undefined), ...rewardNote(quest(questId).reward, turnInExperience(questId, progression.level), progression.role)],
-          [this.offerButton(t('Take the quest'), questId, quests)],
-        ),
-      ),
+      ...offered.map((questId) => {
+        const said = quest(questId);
+        const take = this.offerButton(t('Take'), questId, quests);
+        take.setAttribute('aria-label', t('Take %@', questTitle(said)));
+        const pays = rewardRow(said.reward, turnInExperience(questId, progression.level), progression.role);
+        return this.questRow(questId, 'offer', [...questLines(said, undefined), ...pays], take);
+      }),
     ];
   }
 
@@ -476,45 +561,41 @@ export class ServicePanel {
     const said = quest(held.questId);
     const title = questTitle(said);
     if (!questCarriedBy(said.turnIn, carrier) || turnInFor(held.questId, advancedQuests(quests, visiting(carrier.id)), progression) === undefined) {
-      return this.questRow(held.questId, title, questLines(said, held), []);
+      return this.questRow(held.questId, 'inProgress', questLines(said, held));
     }
     const asker = said.giver === said.turnIn ? name : this.callbacks.carrierName(said.giver);
     const notes = [
       paragraph(t('You did what %@ asked.', asker), 'form-note'),
-      ...this.turnInNotes(said.reward, turnInExperience(held.questId, progression.level), progression.role, roomForGear),
+      ...rewardRow(said.reward, turnInExperience(held.questId, progression.level), progression.role),
+      ...this.roomNote(said.reward, roomForGear),
     ];
-    return this.questRow(held.questId, title, notes, [this.turnInButton(held, t('Turn in %@', title), said.reward, roomForGear)]);
+    return this.questRow(held.questId, 'turnIn', notes, this.turnInButton(held, t('Turn in %@', title), said.reward, roomForGear));
   }
 
-  /** What a quest done pays, and that the bag is full while the item it pays has nowhere to go. */
-  private turnInNotes(reward: QuestReward | undefined, experience: number, role: Role | undefined, roomForGear: boolean): HTMLElement[] {
-    const fits = reward?.gear === undefined || roomForGear;
-    return [
-      ...rewardNote(reward, experience, role),
-      ...(fits ? [] : [paragraph(t('Your bag is full. Make room in it before you turn this in.'), 'form-error')]),
-    ];
+  /** That the bag is full, while the item a quest done pays has nowhere to go. */
+  private roomNote(reward: QuestReward | undefined, roomForGear: boolean): HTMLElement[] {
+    return reward?.gear === undefined || roomForGear ? [] : [paragraph(t('Your bag is full. Make room in it before you turn this in.'), 'form-error')];
   }
 
   /** The button that turns a quest done in, under its accessible `name`, grayed out while the item it pays has nowhere to go. */
   private turnInButton(held: ActiveQuest, name: string, reward: QuestReward | undefined, roomForGear: boolean): HTMLButtonElement {
-    const action = button(t('Turn in'), () => this.callbacks.onTurnInQuest(held.questId));
+    const action = smallButton(t('Turn in'), () => this.callbacks.onTurnInQuest(held.questId), 'main');
     action.setAttribute('aria-label', name);
     action.disabled = reward?.gear !== undefined && !roomForGear;
     return action;
   }
 
-  /** A quest's row, under its title and, for a bounty, where it stands. */
-  private questRow(questId: QuestOrBountyId, title: string, notes: readonly HTMLElement[], actions: readonly HTMLElement[], standing?: string): HTMLElement {
+  /** A quest's row: its picture, or for one with nothing to picture the mark its carrier wears for it, beside its title and `notes`, and its button at the end. */
+  private questRow(questId: QuestId, marker: QuestMarker, notes: readonly HTMLElement[], action?: HTMLElement): HTMLElement {
+    const said = quest(questId);
+    const plate = questPlate(said);
     return element('div', {
-      className: 'teaching-row',
+      className: 'quest-row',
       attributes: { 'data-quest': questId },
       children: [
-        element('div', {
-          className: 'teaching-head',
-          children: [element('strong', { text: title }), ...(standing === undefined ? [] : [element('span', { className: 'teaching-rank', text: standing })])],
-        }),
-        ...notes,
-        ...(actions.length === 0 ? [] : [actionRow(...actions)]),
+        element('span', { className: 'quest-row__lead', children: plate.length > 0 ? plate : [questMark(marker)] }),
+        element('div', { className: 'quest-row__text', children: [element('strong', { className: 'quest-row__title', text: questTitle(said) }), ...notes] }),
+        ...(action === undefined ? [] : [action]),
       ],
     });
   }
@@ -526,7 +607,6 @@ export class ServicePanel {
    * trade holds the lock.
    */
   private shop(
-    name: string,
     inventory: Inventory,
     { role, spec, level, talents }: Pick<ProgressionMessage, 'role' | 'spec' | 'level' | 'talents'>,
     people: People | undefined,
@@ -536,9 +616,7 @@ export class ServicePanel {
   ): HTMLElement[] {
     const reader: ItemReader = { role, spec, level, talents, people, equipped: inventory.equipped, owned: ownedItems(inventory) };
     return [
-      paragraph(t('%@ sells common gear and buys what you find.', name)),
-      ...(beside ? [] : [actionRow(button(t('Sell from bag'), () => this.callbacks.onSellFromBag()))]),
-      element('h2', { className: 'service-heading', text: t('For sale') }),
+      ...(beside ? [] : [actionRow(smallButton(t('Sell from bag'), () => this.callbacks.onSellFromBag()))]),
       ...WARES.map((ware) => this.wareRow(ware, inventory, reader, tradeLocked)),
       ...(buyBack.length === 0
         ? []
@@ -553,30 +631,35 @@ export class ServicePanel {
   private wareRow(ware: Ware, inventory: Inventory, reader: ItemReader, tradeLocked: boolean): HTMLElement {
     const item = commonItem(ware);
     const coins = price(ware);
-    const action = button(t('Buy for %@c', String(coins)), () => this.callbacks.onBuy(ware));
-    // Several wares share a price, so the button's accessible name says which one it buys.
-    action.setAttribute('aria-label', t('Buy %1$@ for %2$@c', itemName(ware, item.tier, undefined, t), String(coins)));
-    action.disabled = tradeLocked || !canBuy(inventory, ware);
-    return tradeRow({ 'data-ware': ware }, item, reader, tradeNotes(coins, inventory), action);
+    const trade: Trade = {
+      item,
+      coins,
+      name: t('Buy %1$@ for %2$@c', itemName(ware, item.tier, undefined, t), String(coins)),
+      disabled: tradeLocked || !canBuy(inventory, ware),
+      onTrade: () => this.callbacks.onBuy(ware),
+    };
+    return tradeRow({ 'data-ware': ware }, trade, reader, tradeRefusal(coins, inventory), this.coarse);
   }
 
   /** An item the dreamer sold, to buy back for what it fetched. */
   private buyBackRow(item: ItemInstance, inventory: Inventory, reader: ItemReader, tradeLocked: boolean, buyBack: readonly ItemInstance[]): HTMLElement {
     const coins = salePrice(item);
-    const action = button(t('Buy back for %@c', String(coins)), () => this.callbacks.onBuyBack(item.id));
-    action.setAttribute('aria-label', t('Buy back %1$@ for %2$@c', itemTitle(item), String(coins)));
-    action.disabled = tradeLocked || buyBackable(inventory, buyBack, item.id) === undefined;
-    return tradeRow({ 'data-item': item.id }, item, reader, tradeNotes(coins, inventory), action);
+    const trade: Trade = {
+      item,
+      coins,
+      name: t('Buy back %1$@ for %2$@c', itemTitle(item), String(coins)),
+      disabled: tradeLocked || buyBackable(inventory, buyBack, item.id) === undefined,
+      onTrade: () => this.callbacks.onBuyBack(item.id),
+    };
+    return tradeRow({ 'data-item': item.id }, trade, reader, tradeRefusal(coins, inventory), this.coarse);
   }
 
   /**
-   * A master's offer. A dreamer with no role is offered its trial. One of its role is offered the
-   * role's two paths, which they take from level 10 and change between for free, and, once any point
-   * is spent, a way to take back the talent points spent in the role's tree and the tree of the path
-   * in use. A change of path and a reset are grayed out in a fight, and so is a change of path while
-   * a worn piece the path may not wear has no room in the bag (`blocked`, one for each of the role's
-   * paths). Only the carrier a trial names as its giver offers it, and only the one it names as its
-   * turn-in takes it, as the server judges both.
+   * What a master offers above its quests. A dreamer with no role is offered its trial. One of its
+   * role is offered the role's two paths, which they take from level 10 and change between for free. A
+   * change of path is grayed out in a fight, and while a worn piece the path may not wear has no room
+   * in the bag (`blocked`, one for each of the role's paths). Only the carrier a trial names as its
+   * giver offers it, and only the one it names as its turn-in takes it, as the server judges both.
    */
   private master(
     carrier: QuestCarrier,
@@ -590,10 +673,10 @@ export class ServicePanel {
   ): HTMLElement[] {
     if (progression.role === undefined) return this.trial(carrier, name, role, quests, rewardFits);
     if (progression.role !== role) return [paragraph(t('You are a %1$@. %2$@ has nothing to teach you.', roleName(progression.role), name))];
-    return [...this.paths(role, progression, inFight, blocked), ...this.reset(name, role, progression, inFight)];
+    return this.paths(role, progression, inFight, blocked);
   }
 
-  /** The role's two paths: what each is and comes with, the one in use, the points held in the other, and the way to take one. */
+  /** The role's two paths in cards side by side: what each is and comes with, the one in use, the points held in the other, and the way to take one. */
   private paths(role: Role, progression: ProgressionMessage, inFight: boolean, blocked: readonly (ItemInstance | undefined)[]): HTMLElement[] {
     const { level, spec: inUse, talents } = progression;
     const open = level >= SPEC_LEVEL;
@@ -607,7 +690,7 @@ export class ServicePanel {
               'You can fight in one of two ways. %@ talent points wait for your choice, and you can change paths here for free.',
               String(specTreePoints(level)),
             );
-    const rows = specsOf(role).map((spec, index) => {
+    const cards = specsOf(role).map((spec, index) => {
       const mine = spec === inUse;
       const kept = mine ? 0 : pointsSpent(talents, spec);
       const worn = blocked[index];
@@ -615,25 +698,37 @@ export class ServicePanel {
       if (!mine && open && inFight) refusal = t('Not while a nightmare fights you.');
       else if (!mine && open && worn !== undefined)
         refusal = t('Your bag is full. A %1$@ cannot wear the %2$@ in your off hand. Make room for it first.', pathName(spec), itemTitle(worn));
-      const become = button(t('Become a %@', pathName(spec)), () => this.callbacks.onChooseSpec(spec));
+      const become = button(t('Become a %@', pathName(spec)), () => this.callbacks.onChooseSpec(spec), { className: 'fantasy-button fantasy-button--main' });
       become.disabled = refusal !== undefined;
       return element('div', {
-        className: 'teaching-row',
+        className: `service-path${mine ? ' service-path--mine' : ''}`,
         attributes: { 'data-path': spec },
         children: [
           element('div', {
-            className: 'teaching-head',
-            children: [element('strong', { text: pathName(spec) }), ...(mine ? [element('span', { className: 'teaching-rank', text: t('Your path') })] : [])],
+            className: 'service-path__head',
+            children: [
+              element('span', { className: 'service-path__picture', children: [picture(PATH_PICTURES[spec])] }),
+              element('div', {
+                children: [
+                  element('h3', { className: 'service-path__name', text: pathName(spec) }),
+                  ...(mine ? [element('span', { className: 'service-path__mine', text: t('Your path') })] : []),
+                ],
+              }),
+            ],
           }),
           paragraph(pathLine(spec)),
           ...pathSignatures(spec),
           ...(kept === 0 ? [] : [paragraph(kept === 1 ? t('You have 1 point spent here.') : t('You have %@ points spent here.', String(kept)), 'form-note')]),
           ...(refusal === undefined ? [] : [paragraph(refusal, 'form-error')]),
-          ...(mine || !open ? [] : [actionRow(become)]),
+          ...(mine || !open ? [] : [become]),
         ],
       });
     });
-    return [element('h2', { className: 'service-heading', text: inUse === undefined ? t('Choose your path') : t('Your path') }), paragraph(line), ...rows];
+    return [
+      element('h2', { className: 'service-heading', text: inUse === undefined ? t('Choose your path') : t('Your path') }),
+      paragraph(line, 'service-paths__line'),
+      element('div', { className: 'service-paths', children: cards }),
+    ];
   }
 
   /** The reset of the role's tree and the tree of the path in use, once any point is spent there, the other path's talents kept. */
@@ -641,7 +736,7 @@ export class ServicePanel {
     const spent = pointsSpentInBuild(talents, role, spec);
     const heading = element('h2', { className: 'service-heading', text: t('Talents') });
     if (spent === 0) return [heading, paragraph(t('Each level from 2 gives you a talent point. %@ takes back every point you spent, free of charge.', name))];
-    const reset = button(t('Reset talents'), () => this.callbacks.onResetTalents());
+    const reset = smallButton(t('Reset talents'), () => this.callbacks.onResetTalents());
     reset.disabled = inFight;
     let says: string;
     if (spec === undefined)
@@ -658,10 +753,19 @@ export class ServicePanel {
     const stays = spec !== undefined && other !== undefined && pointsSpent(talents, other) > 0 ? t('Your %@ talents stay.', pathName(other)) : undefined;
     return [
       heading,
-      paragraph(says),
-      ...(stays === undefined ? [] : [paragraph(stays)]),
-      ...(inFight ? [paragraph(t('Not while a nightmare fights you.'), 'form-error')] : []),
-      actionRow(reset),
+      element('div', {
+        className: 'service-reset',
+        children: [
+          element('div', {
+            children: [
+              paragraph(says),
+              ...(stays === undefined ? [] : [paragraph(stays)]),
+              ...(inFight ? [paragraph(t('Not while a nightmare fights you.'), 'form-error')] : []),
+            ],
+          }),
+          reset,
+        ],
+      }),
     ];
   }
 
@@ -676,23 +780,23 @@ export class ServicePanel {
           t('%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterwards whether to become a %2$@.', name, roleName(role)),
         ),
         ...questLines(quest(own), undefined),
-        ...(gives ? [...this.refusalNote(quests), actionRow(this.offerButton(t('Ask for the trial'), own, quests))] : []),
+        ...(gives ? [...this.refusalNote(quests), actionRow(this.offerButton(t('Ask for the trial'), own, quests, 'main'))] : []),
       ];
     }
     if (held.questId !== own) {
       return [
         paragraph(t("You hold another master's trial. One trial at a time.")),
-        actionRow(button(t('Give up that trial'), () => this.callbacks.onAbandonQuest(held.questId))),
+        actionRow(smallButton(t('Give up that trial'), () => this.callbacks.onAbandonQuest(held.questId), 'danger')),
       ];
     }
     if (!questComplete(held) || !questCarriedBy(quest(own).turnIn, carrier)) {
       return [
         element('h2', { className: 'service-heading', text: t('Your trial') }),
         ...questLines(quest(own), held),
-        actionRow(button(t('Give up the trial'), () => this.callbacks.onAbandonQuest(own))),
+        actionRow(smallButton(t('Give up the trial'), () => this.callbacks.onAbandonQuest(own), 'danger')),
       ];
     }
-    const accept = button(t('Become a %@', roleName(role)), () => this.callbacks.onTurnInQuest(own));
+    const accept = smallButton(t('Become a %@', roleName(role)), () => this.callbacks.onTurnInQuest(own), 'main');
     accept.disabled = !rewardFits;
     return [
       element('h2', { className: 'service-heading', text: t('Become a %@?', roleName(role)) }),
@@ -700,13 +804,16 @@ export class ServicePanel {
         t('You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterwards.', roleName(role)),
       ),
       ...(rewardFits ? [] : [paragraph(t('Your bag is full. Make room in it before you accept.'), 'form-error')]),
-      element('div', { className: 'form-actions', children: [button(t('Not yet'), () => this.callbacks.onClose()), accept] }),
+      actionRow(
+        smallButton(t('Not yet'), () => this.callbacks.onClose()),
+        accept,
+      ),
     ];
   }
 
   /** The button that takes a quest on, grayed out while the quest log is full. */
-  private offerButton(label: string, questId: QuestOrBountyId, quests: QuestLog): HTMLButtonElement {
-    const offer = button(label, () => this.callbacks.onAcceptQuest(questId));
+  private offerButton(label: string, questId: QuestId, quests: QuestLog, look?: 'main'): HTMLButtonElement {
+    const offer = smallButton(label, () => this.callbacks.onAcceptQuest(questId), look);
     offer.disabled = questLogFull(quests);
     return offer;
   }

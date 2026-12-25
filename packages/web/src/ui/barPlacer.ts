@@ -1,7 +1,8 @@
 import type { AbilityId, Bar } from '@somnio/core';
 import { t } from '@/i18n';
-import { element, setHidden } from './dom';
-import { ABILITY_GLYPHS, glyph } from './hudIcons';
+import { ABILITY_PICTURES } from './abilityPictures';
+import { hideFist, showFist } from './cursors';
+import { element, picture, setHidden } from './dom';
 import { placeBeside } from './hudTooltip';
 import { LIFT_SLOP_PX, REFUSAL_MS } from './characterWindow';
 
@@ -74,12 +75,14 @@ export class BarPlacer {
     this.host = host;
     this.coarse = coarse;
     this.ghost = element('div', { className: 'hud-ghost hud-ghost--ability hidden', attributes: { 'aria-hidden': 'true' } });
-    this.notice = element('div', { className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-notice hidden', attributes: { role: 'status' } });
+    this.notice = element('div', { className: 'fantasy-panel fantasy-panel--thin hud-tip hud-notice hidden', attributes: { role: 'status' } });
     // Ahead of the slot's own click, which a disabled slot never gets, so a slot cooling down still takes an ability.
     window.addEventListener('pointerdown', (event) => this.pressSlot(event), { capture: true, signal });
     window.addEventListener('pointermove', (event) => this.move(event), { signal });
     window.addEventListener('pointerup', (event) => this.release(event, false), { signal });
     window.addEventListener('pointercancel', (event) => this.release(event, true), { signal });
+    // A window that loses the focus may never see the press let go.
+    window.addEventListener('blur', () => this.cancelCarry(), { signal });
     signal.addEventListener('abort', () => this.clearRefusal());
   }
 
@@ -133,6 +136,12 @@ export class BarPlacer {
     return carry.lifted;
   }
 
+  /** As Talents closes: an ability pressed in the book or picked up there goes with it. */
+  closed(): void {
+    if (this.carry?.from === undefined) this.cancelCarry();
+    this.dropPicked();
+  }
+
   /** Whether the click a slot or a row just got ended a carry or put an ability down, and so does nothing else. */
   swallow(): boolean {
     const swallowed = this.swallowClick;
@@ -140,7 +149,7 @@ export class BarPlacer {
     return swallowed;
   }
 
-  /** A press on a book's row's glyph, or on the row on a mouse, which carries its ability once it moves. */
+  /** A press on a book's row's picture, or on the row on a mouse, which carries its ability once it moves. */
   pressBook(event: PointerEvent, abilityId: AbilityId, source: HTMLElement): void {
     if (event.button !== 0 || this.carry !== undefined) return;
     this.startCarry(event, abilityId, undefined, source);
@@ -179,6 +188,12 @@ export class BarPlacer {
       lifted: false,
       over: undefined,
     };
+    if (this.gives(from, event.shiftKey)) showFist(event.pointerType);
+  }
+
+  /** Whether a press there takes the ability along as it moves: from the book always, from a slot with Shift held or Talents open. */
+  private gives(from: number | undefined, shiftKey: boolean): boolean {
+    return from === undefined || shiftKey || this.host.isTalentsOpen();
   }
 
   private move(event: PointerEvent): void {
@@ -187,7 +202,7 @@ export class BarPlacer {
     if (!carry.lifted) {
       const slop = carry.pointerType === 'mouse' ? LIFT_SLOP_PX.mouse : LIFT_SLOP_PX.other;
       if (Math.hypot(event.clientX - carry.startX, event.clientY - carry.startY) <= slop) return;
-      if (carry.from !== undefined && !event.shiftKey && !this.host.isTalentsOpen()) return;
+      if (!this.gives(carry.from, event.shiftKey)) return;
       this.lift(carry);
     }
     this.ghost.style.transform = `translate3d(${event.clientX - carry.grabX}px, ${event.clientY - carry.grabY}px, 0)`;
@@ -222,10 +237,10 @@ export class BarPlacer {
     carry.lifted = true;
     this.clearRefusal();
     this.host.onLift();
-    document.documentElement.classList.add('hud-grabbing');
+    showFist(carry.pointerType);
     this.ghost.className = 'hud-ghost hud-ghost--ability';
     this.ghost.replaceChildren(
-      glyph(ABILITY_GLYPHS[carry.abilityId]),
+      picture(ABILITY_PICTURES[carry.abilityId]),
       element('span', { className: 'hud-ghost__caption hud-ghost__caption--drop', text: t('Clear slot') }),
       element('span', { className: 'hud-ghost__caption hud-ghost__caption--refuse', text: t('Not in a fight') }),
     );
@@ -235,18 +250,22 @@ export class BarPlacer {
 
   private endCarry(carry: Carry): void {
     this.carry = undefined;
+    hideFist();
     if (!carry.lifted) return;
     setHidden(this.ghost, true);
-    document.documentElement.classList.remove('hud-grabbing');
     carry.source.classList.remove('hud-bar-place--lifted');
     if (carry.over !== undefined) this.host.slots()[carry.over]?.classList.remove('hud-bar-place--over');
     this.markSlots();
   }
 
-  /** Rings every slot in gold while an ability is carried or picked up, outside a fight. */
+  /** Rings every slot in gold while an ability is carried or picked up, outside a fight, and opens the hand over one that gives up its ability to a drag. */
   private markSlots(): void {
     const fits = !this.inFight && (this.picked !== undefined || this.carry?.lifted === true);
-    for (const slot of this.host.slots()) slot.classList.toggle('hud-bar-place--fits', fits);
+    const gives = this.picked === undefined && this.host.isTalentsOpen();
+    this.host.slots().forEach((slot, index) => {
+      slot.classList.toggle('hud-bar-place--fits', fits);
+      slot.classList.toggle('cursor-open', gives && this.bar[index] !== undefined);
+    });
   }
 
   /** The slot a drop at the point takes: under a mouse the one it lies on, and under a finger the nearest within `FINGER_DROP_PX`. */

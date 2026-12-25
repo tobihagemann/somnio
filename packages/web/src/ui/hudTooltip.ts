@@ -137,12 +137,12 @@ export class HUDTooltip {
     this.now = now;
     tipSequence += 1;
     this.root = element('div', {
-      className: 'fantasy-panel fantasy-panel--opaque hud-tip hidden',
+      className: 'fantasy-panel fantasy-panel--thin hud-tip hidden',
       attributes: { role: 'tooltip', id: `somnio-hud-tip-${tipSequence}` },
     });
     this.besideRoots = [0, 1].map(() =>
       element('div', {
-        className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-tip--beside hidden',
+        className: 'fantasy-panel fantasy-panel--thin hud-tip hud-tip--beside hidden',
         attributes: { 'aria-hidden': 'true' },
       }),
     );

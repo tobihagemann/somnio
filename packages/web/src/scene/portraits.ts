@@ -1,7 +1,8 @@
 /**
- * The HUD's portraits: each frame's circle, and the Character window's body, is a window onto the
- * canvas, where the in-world body itself is drawn again, after the world, through a camera of its
- * own. The body is not a copy, so whatever it does in the world the portrait shows in the same frame.
+ * The portraits of the HUD and of the screens that choose and make a dreamer: each circle, and the Character
+ * window's body, is a window onto the canvas, where the in-world body itself is drawn again, after the world,
+ * through a camera of its own. The body is not a copy, so whatever it does in the world the portrait shows in
+ * the same frame.
  *
  * Each portrait has a layer, which its subject's model and the scene's lights carry. Its camera draws
  * that body, with what its hands hold, under the world's own lights retuned for the pass, and nothing
@@ -12,15 +13,18 @@ import * as THREE from 'three';
 import { clamp } from '@somnio/core';
 import { applyFrustum, directionAt } from './cameraRig';
 
-/** The frames' three circles (the player's, their target's, and its target's), and `body`, the Character window's whole body, drawn in a rect. */
-export const PORTRAIT_SLOTS = ['own', 'target', 'targetOfTarget', 'body'] as const;
+/**
+ * The frames' three circles (the player's, their target's, and its target's), `carrier`, the circle of
+ * whoever a carrier's panel is of, and `body`, the Character window's whole body, drawn in a rect.
+ */
+export const PORTRAIT_SLOTS = ['own', 'target', 'targetOfTarget', 'carrier', 'body'] as const;
 export type PortraitSlot = (typeof PORTRAIT_SLOTS)[number];
 
 /**
  * The layer each portrait's camera draws. The world's camera draws layer 0 alone, which every object
  * of the world keeps. Only the sun's merge casters and capture light leave it (`sunSnapshots.ts`).
  */
-export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, targetOfTarget: 11, body: 3 };
+export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, targetOfTarget: 11, carrier: 12, body: 3 };
 
 /**
  * How a portrait frames its body, in shares of the body's standing height: `frame` from the top of
@@ -141,13 +145,13 @@ export function portraitFraming(subject: PortraitSubject): PortraitFraming {
 /**
  * How the Character window frames its body, in shares of the standing height: from the feet to the
  * top of the head, with `headroom` over the head, room for a brim the camera sees from above, and
- * `footroom` under the feet. The camera looks from `sideDegrees` round from the body's front, turned
- * on by the window's own turn, and `elevationDegrees` above, or from the portrait's lying elevation
- * above a body that lies.
+ * `footroom` under the feet, where the places for what the hands hold cover the picture. The camera
+ * looks from `sideDegrees` round from the body's front, turned on by the window's own turn, and
+ * `elevationDegrees` above, or from the portrait's lying elevation above a body that lies.
  */
 export const BODY_VIEW = {
   headroom: 0.1,
-  footroom: 0.04,
+  footroom: 0.16,
   sideDegrees: 25,
   elevationDegrees: 10,
 } as const;
@@ -247,6 +251,7 @@ export class PortraitPass {
       own: portraitCamera(PORTRAIT_LAYERS.own),
       target: portraitCamera(PORTRAIT_LAYERS.target),
       targetOfTarget: portraitCamera(PORTRAIT_LAYERS.targetOfTarget),
+      carrier: portraitCamera(PORTRAIT_LAYERS.carrier),
       body: portraitCamera(PORTRAIT_LAYERS.body),
     };
     const shape = new THREE.Shape([new THREE.Vector2(-2, -2), new THREE.Vector2(2, -2), new THREE.Vector2(2, 2), new THREE.Vector2(-2, 2)]);

@@ -15,6 +15,7 @@
  */
 import * as THREE from 'three';
 import type { Pose, Posture } from '@somnio/protocol';
+import { gameFont } from '@/ui/fonts';
 import { POSE_CLIPS } from './animation';
 import { CHARACTER_SCALE } from './placement';
 
@@ -221,10 +222,10 @@ function markTexture(paint: (context: CanvasRenderingContext2D) => void): THREE.
   return texture;
 }
 
-/** "ha" in italic bold serif, white in a black edge, centered and shrunk to fit the canvas with its edge. */
+/** "ha" in the title font, slanted, white in a black edge, centered and shrunk to fit the canvas with its edge. */
 function paintLaugh(context: CanvasRenderingContext2D): void {
   const word = 'ha';
-  context.font = 'italic bold 96px Georgia, serif';
+  context.font = `italic 700 110px ${gameFont('title').family}`;
   context.lineJoin = 'round';
   context.lineWidth = 12;
   context.strokeStyle = 'black';

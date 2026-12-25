@@ -3,15 +3,15 @@ import type { Spec } from '@somnio/protocol';
 import { element } from './dom';
 
 /**
- * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Most are those icons, in
+ * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Some are those icons, in
  * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
- * nothing that fits, one is drawn here on a 24-unit grid instead: the chat, the Moonstone, Cleave,
- * Radiance, Dream-Bolt, the talents that teach no ability, the paths' abilities, passives, and
- * talents, the Talents window, a fallen dreamer, the elites' traits, the bosses' fight states and
- * Royal Jelly, the emotes, Stand up, Sheathe, Draw, the moves on another dreamer, Follow, Stop
- * following, and a finger's next target and pickup. Each is a CSS mask (`.hud-glyph` in `hud.css`),
- * so it takes the ink of the control it sits on. Items are drawn as pictures, not glyphs
- * (`itemIcons.ts`).
+ * nothing that fits, one is drawn here on a 24-unit grid instead: the menu's, the chat, the
+ * Moonstone, Cleave, Radiance, Dream-Bolt, the talents that teach no ability, the paths' abilities,
+ * passives, and talents, a fallen dreamer, the elites' traits, the bosses' fight states, and Royal
+ * Jelly, the emotes, Stand up, Sheathe, Draw, the moves on another dreamer, Follow, Stop following,
+ * and a finger's next target and pickup. Each is a CSS mask (`.hud-glyph` in `hud.css`),
+ * so it takes the ink of the control it sits on. Items and what a dreamer can do are drawn as
+ * pictures, not glyphs (`itemIcons.ts`, `abilityPictures.ts`).
  */
 export interface HUDGlyph {
   /** The mask image, a CSS `url()`. */
@@ -101,25 +101,25 @@ export const HUD_ICONS = {
   chat: drawn(
     '<path d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8l-4.6 3.8a.6.6 0 0 1-1-.46V18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM9.1 10.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0zM13.6 10.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0zM18.1 10.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0z"/>',
   ),
-  players: packed('/assets/UI/icon-players.png', GAME_ICONS_SIZE),
-  /** One dreamer, the player's own, beside the Players' two. */
-  character: packed('/assets/UI/icon-character.png', GAME_ICONS_SIZE),
+  /** A dreamer with another behind them. */
+  players: drawn(
+    '<circle cx="8.6" cy="7.6" r="3.7"/><path d="M1.6 20c0-4.7 2.9-7.4 7-7.4s7 2.7 7 7.4z"/><path d="M15.1 11a3.3 3.3 0 1 0-1-6.1a5.3 5.3 0 0 1 1 6.1zM15.3 12.6c1.5 1.7 2.3 4 2.3 7.4h4.9c0-4.7-2.6-7.6-7.2-7.4z"/>',
+  ),
+  /** A tunic, for what the player wears. */
+  character: drawn('<path d="M8 3L1.8 6.2l2 5.5 3.2-1.2V21h10V10.5l3.2 1.2 2-5.5L16 3c-.7 1.8-2.2 2.7-4 2.7S8.7 4.8 8 3z"/>'),
   /** An open book, the quest log. */
-  quests: packed('/assets/UI/icon-quests.png'),
-  settings: packed('/assets/UI/icon-settings.png', GAME_ICONS_SIZE),
+  quests: drawn('<path d="M11 6.2C8.8 4.7 5.9 4.2 2 4.3v14c3.9-.1 6.8.4 9 1.9zM13 6.2c2.2-1.5 5.1-2 9-1.9v14c-3.9-.1-6.8.4-9 1.9z"/>'),
+  /** A gear. */
+  settings: drawn(
+    '<path d="M10.08 4.85L10.28 1.74L13.72 1.74L13.92 4.85L15.7 5.59L18.04 3.53L20.47 5.96L18.41 8.3L19.15 10.08L22.26 10.28L22.26 13.72L19.15 13.92L18.41 15.7L20.47 18.04L18.04 20.47L15.7 18.41L13.92 19.15L13.72 22.26L10.28 22.26L10.08 19.15L8.3 18.41L5.96 20.47L3.53 18.04L5.59 15.7L4.85 13.92L1.74 13.72L1.74 10.28L4.85 10.08L5.59 8.3L3.53 5.96L5.96 3.53L8.3 5.59zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/>',
+  ),
   menu: packed('/assets/UI/icon-menu.png', GAME_ICONS_SIZE),
   close: packed('/assets/UI/icon-close.png', GAME_ICONS_SIZE),
-  /** A figure walking, mid-stride. */
-  walk: drawn(head(12, 4) + line('M12 7.5v7M12 14.5l-3.5 6.5M12 14.5l2.5 6.5M12 9.5l-3.5 3.5M12 9.5l3.5 3', LIMB)),
-  /** Three talents of a tree joined below to the one they grow from, the Talents window. */
+  /** Three talents of a tree grown from one root, the Talents window. */
   talents: drawn(
-    line('M12 21.5v-6M12 15.5 5.5 10M12 15.5l6.5-5.5M12 15.5V8', LIMB) +
-      '<circle cx="5.5" cy="7.5" r="2.7"/><circle cx="18.5" cy="7.5" r="2.7"/><circle cx="12" cy="4.5" r="2.7"/>',
+    line('M12 20V6M12 13L5.5 8.5M12 13l6.5-4.5', 2.3) +
+      '<circle cx="12" cy="4.6" r="2.7"/><circle cx="4.6" cy="7.8" r="2.7"/><circle cx="19.4" cy="7.8" r="2.7"/><path d="M12 15.6l3.7 3.7L12 23l-3.7-3.7z"/>',
   ),
-  /** The target's ring, as the gaze lock's button shows it while the gaze is free. */
-  gazeFree: drawn(line('M12 5.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z')),
-  /** The ring with four ticks pointing in, the reticle a locked gaze marks the target with. */
-  gazeLocked: drawn(line('M12 5.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13zM12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4')),
   /** The target's ring with an arrowhead beside it pointing on to the next. */
   nextTarget: drawn(line('M9 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11zM17 7.5l4.5 4.5-4.5 4.5')),
   /** A tied sack with an arrow cut out of it pointing up, off the ground. */
@@ -630,8 +630,8 @@ export const HUD_ICONS = {
   stopFollowing: twoWalking(line('M12 7v10', LIMB)),
 } as const satisfies Record<string, HUDGlyph>;
 
-/** Each ability's glyph on its belt slot. */
-export const ABILITY_GLYPHS: Record<AbilityId, HUDGlyph> = {
+/** Each ability's glyph, for the talent that teaches it and the effect it puts on. Every surface draws the ability's picture instead (`abilityPictures.ts`). */
+const ABILITY_GLYPHS: Record<AbilityId, HUDGlyph> = {
   cleave: HUD_ICONS.cleave,
   challenge: HUD_ICONS.challenge,
   brace: HUD_ICONS.brace,
@@ -655,7 +655,10 @@ export const ABILITY_GLYPHS: Record<AbilityId, HUDGlyph> = {
   'recall-shade': HUD_ICONS.recallShade,
 };
 
-/** Each talent's glyph in the Talents window: the glyph of the ability it teaches, or one of its own. */
+/**
+ * Each talent's glyph: one of its own, which the Talents window draws, or the glyph of the ability it
+ * teaches, where the window draws the ability's picture instead.
+ */
 export const TALENT_GLYPHS: Record<TalentId, HUDGlyph> = {
   strike: HUD_ICONS.attack,
   guard: HUD_ICONS.guard,
@@ -752,7 +755,11 @@ export const PASSIVE_GLYPHS: Partial<Record<Spec, HUDGlyph>> = {
   'mystic-shadow': HUD_ICONS.nightfall,
 };
 
-/** Each effect's glyph on the unit frames: the glyph of the ability or the talent that puts it on its holder, of the elite's trait it is, of the boss's fight state or boon, or of the stumble a short swing makes. */
+/**
+ * Each effect's glyph, which the unit frames draw for one that no ability puts on (`effectPicture`): the
+ * glyph of the ability or the talent that puts it on its holder, of the elite's trait it is, of the
+ * boss's fight state or boon, or of the stumble a short swing makes.
+ */
 export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
   braced: HUD_ICONS.brace,
   challenged: HUD_ICONS.challenge,
@@ -785,12 +792,7 @@ export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
 /** A glyph as an element, decorative by construction: the accessible name lives on the control. */
 export function glyph(art: HUDGlyph): HTMLElement {
   const node = element('span', { className: 'fantasy-icon hud-glyph', attributes: { 'aria-hidden': 'true' } });
-  showGlyph(node, art);
-  return node;
-}
-
-/** Draws another glyph in an element `glyph` made, in place. */
-export function showGlyph(node: HTMLElement, art: HUDGlyph): void {
   node.style.setProperty('--hud-glyph', art.image);
   node.style.setProperty('--hud-glyph-size', art.size);
+  return node;
 }

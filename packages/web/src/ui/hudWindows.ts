@@ -1,7 +1,6 @@
 import type { ItemInstance } from '@somnio/core';
 import { t } from '@/i18n';
-import { button, element, iconButton, setHidden } from './dom';
-import { HUD_ICONS, glyph } from './hudIcons';
+import { element, setHidden, smallButton } from './dom';
 import { placeTip, setTip, tipNodes } from './hudTooltip';
 import { itemTip, itemTitle } from './itemText';
 import type { ItemReader } from './itemText';
@@ -13,26 +12,34 @@ import type { ItemReader } from './itemText';
 
 export class HUDWindow {
   readonly root: HTMLElement;
+  private readonly heading: HTMLElement;
 
-  /** `count`, when given, stands after the title, as the Quest log's "4/10". */
-  constructor(title: string, onClose: () => void, body: readonly Node[], count?: HTMLElement) {
+  constructor(title: string, onClose: () => void, body: readonly Node[]) {
+    const [heading, close] = windowHead(title, onClose);
+    this.heading = heading;
     this.root = element('section', {
       className: 'fantasy-panel fantasy-panel--opaque hud-window hidden',
       attributes: { 'aria-label': title },
-      children: [...windowHead(title, onClose, count), ...body],
+      children: [heading, close, element('div', { className: 'hud-window__body', children: body })],
     });
+  }
+
+  /** Puts `heading` on the window's banner. The window and its ✕ keep the name it was made with. */
+  showHeading(heading: string): void {
+    if (this.heading.textContent !== heading) this.heading.textContent = heading;
   }
 }
 
-/**
- * A window's title, centered over its whole width, with `count` after it when given, and the ✕ that
- * closes it, a small chrome button on the panel's top-right corner. The ✕ is returned beside the
- * head, not in it, so the panel positions it.
- */
-export function windowHead(title: string, onClose: () => void, count?: HTMLElement): HTMLElement[] {
-  const close = setTip(iconButton(t('Close %@', title), glyph(HUD_ICONS.close), onClose, { className: 'fantasy-button hud-window__close' }));
-  const heading = element('h2', { className: 'overlay-title', text: title, children: count === undefined ? [] : [count] });
-  return [element('div', { className: 'hud-window__head', children: [heading] }), close];
+/** A panel's title on its banner, and the ✕ on the panel's corner. */
+export function windowHead(title: string, onClose: () => void): [heading: HTMLElement, close: HTMLButtonElement] {
+  return [element('h2', { className: 'overlay-title', text: title }), closeButton(title, onClose)];
+}
+
+/** The ✕ on a panel's top-right corner, which the panel positions, named for what it closes. */
+export function closeButton(title: string, onClose: () => void): HTMLButtonElement {
+  const close = element('button', { className: 'fantasy-close', attributes: { type: 'button', 'aria-label': t('Close %@', title) } });
+  close.addEventListener('click', onClose);
+  return setTip(close);
 }
 
 /** What the Players list marks: the player's own name, and the target's. */
@@ -41,7 +48,7 @@ export interface PlayersSelection {
   target: string | undefined;
 }
 
-/** Every dreamer in the game by name. A press on a name makes that dreamer the target, the player's own making them their own. */
+/** Every dreamer whose body this client holds, the player among them, by name. A press on a name makes that dreamer the target, the player's own making them their own. */
 export class PlayersList {
   readonly nodes: readonly HTMLElement[];
   private readonly list: HTMLElement;
@@ -53,7 +60,7 @@ export class PlayersList {
   constructor(onPressPlayer: (name: string) => void, onPressOwn: () => void) {
     this.onPressPlayer = onPressPlayer;
     this.onPressOwn = onPressOwn;
-    this.list = element('div', { className: 'hud-list hud-list--players', attributes: { role: 'list' } });
+    this.list = element('div', { className: 'hud-list hud-list--players fantasy-scroll', attributes: { role: 'list' } });
     this.footer = element('div', { className: 'hud-list__footer' });
     this.nodes = [this.list, this.footer];
   }
@@ -76,7 +83,7 @@ export class PlayersList {
         return element('div', { className: 'hud-list__row', attributes: { role: 'listitem' }, children: [press] });
       }),
     );
-    this.footer.textContent = t('Players: %@', String(players.length));
+    this.footer.textContent = t('Dreamers here: %@', String(players.length));
   }
 }
 
@@ -110,7 +117,7 @@ export class HUDCard {
   constructor(onClose: () => void, signal: AbortSignal, className = 'hud-item-card') {
     this.onClose = onClose;
     this.root = element('section', {
-      className: `fantasy-panel fantasy-panel--opaque hud-tip ${className} hidden`,
+      className: `fantasy-panel fantasy-panel--thin hud-tip ${className} hidden`,
       attributes: { role: 'dialog', tabindex: -1 },
     });
     this.lines = element('div', { className: 'hud-item-card__lines' });
@@ -141,7 +148,7 @@ export class HUDCard {
 
   /** A button of the card, which closes it and then runs `run`, grayed out while `run` is `undefined`. */
   button(label: string, run: (() => void) | undefined): HTMLButtonElement {
-    const press = button(label, () => {
+    const press = smallButton(label, () => {
       this.close();
       run?.();
     });
@@ -214,7 +221,7 @@ export class ItemCard extends HUDCard {
     const { drop, sell } = action;
     const press = this.button(action.label, action.run);
     const toggle = (label: string, part: 'compare' | 'sources'): HTMLButtonElement => {
-      const node = button(label, () => {
+      const node = smallButton(label, () => {
         parts[part] = !parts[part];
         this.open(anchor, item, action, false, reader, compares);
         this.root.querySelector<HTMLButtonElement>(`[data-part="${part}"]`)?.focus();

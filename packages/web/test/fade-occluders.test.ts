@@ -404,6 +404,9 @@ describe('a dreamer on their way up from where they fell', () => {
 });
 
 describe('a step of the spots', () => {
+  /** Whether the body is seen through what hides it, read past the occluders' privacy. */
+  const shows = (occluders: FadeOccluders, id: string): boolean =>
+    (occluders as unknown as { spots: { id: string; open: number }[] }).spots.some((spot) => spot.id === id && spot.open > 0);
   const body = (points: THREE.Vector3[], id = 'self'): KeptBody => ({ id, points, feet: new THREE.Vector3(), head: new THREE.Vector3(0, 1, 0) });
 
   /** The player steps behind the wall as the targets change, so their spot is less open than those of the targets let go. */
@@ -432,10 +435,10 @@ describe('a step of the spots', () => {
         occluders.step(FRAME, [standing('self', 0, playerHidden), standing(id, x)], () => [wall]);
         const shown = drawn();
         most = Math.max(most, shown.length);
-        if (occluders.shows('self')) expect(shown).toContain(0);
-        if (occluders.shows(id)) expect(shown).toContain(x);
+        if (shows(occluders, 'self')) expect(shown).toContain(0);
+        if (shows(occluders, id)) expect(shown).toContain(x);
       }
-    expect([occluders.shows('self'), occluders.shows('third'), most]).toEqual([true, true, 3]);
+    expect([shows(occluders, 'self'), shows(occluders, 'third'), most]).toEqual([true, true, 3]);
   });
 
   it('lets a spot finish closing while the newest target needs none', () => {
@@ -444,7 +447,7 @@ describe('a step of the spots', () => {
     const target = (id: string, frames: number, x = 0): boolean[] =>
       Array.from({ length: frames }, () => {
         occluders.step(FRAME, [body([new THREE.Vector3(0, 0.5, 0)]), body([new THREE.Vector3(x, 0.5, 0)], id)], () => [wall]);
-        return occluders.shows('first');
+        return shows(occluders, 'first');
       });
     target('first', 15);
     target('second', 2);
@@ -454,12 +457,12 @@ describe('a step of the spots', () => {
   it('opens nothing for glass, which hides nothing', () => {
     const occluders = new FadeOccluders(1);
     const glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5 });
-    const shows = [glass, BARK].map((material, index) => {
+    const shown = [glass, BARK].map((material, index) => {
       const pane = new THREE.Group().add(new THREE.Mesh(COLUMN, material));
       for (let step = 0; step < 10; step += 1) occluders.step(FRAME, [body([new THREE.Vector3(0, 0.5, 0)], `body-${index}`)], () => [pane]);
-      return occluders.shows(`body-${index}`);
+      return shows(occluders, `body-${index}`);
     });
-    expect(shows).toEqual([false, true]);
+    expect(shown).toEqual([false, true]);
   });
 
   it('asks for the placements once, however many rays a long frame casts, and only where one is due', () => {
@@ -649,6 +652,7 @@ describe('what a placement draws with in a spot', () => {
   it("is never laid over a lamp's halo, a quest mark, or a drop's beam before it, which lie under every name with a spot open and without", () => {
     const scene = sceneAmong(placement('lamp-1', 'lamp', toward(PLAYER_AT, 1.5)));
     scene.placeEntity(clientEntity({ id: 'giver', kind: 'npc', position: toward(PLAYER_AT, 3) }));
+    scene.showPointed('giver');
     scene.showQuestMarkers(new Map([['giver', 'offer']]));
     scene.showLoot({ lootId: 'drop', ...toward(PLAYER_AT, 3), contents: { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'rare' } });
     const halo = scene.placementNode('Land', 'lamp-1')!.children.find((child) => (child as THREE.Sprite).isSprite);
@@ -671,9 +675,11 @@ describe('what a placement draws with in a spot', () => {
   it('is laid over no name, each in its order over the spots and under the numbers, and leaves names under a swing once it has closed', () => {
     const scene = sceneAmong(placement('column-1', 'column', toward(PLAYER_AT, 1.5)));
     scene.placeEntity(clientEntity({ id: 'peer', kind: 'peer', position: toward(PLAYER_AT, 3) }));
+    scene.showPointed('peer');
+    scene.placeEntity(clientEntity({ id: 'hurt', kind: 'peer', condition: 'grazed', position: toward(PLAYER_AT, 3.5) }));
     scene.placeEntity(clientEntity({ id: 'target', kind: 'monster', position: toward(PLAYER_AT, 4) }));
     scene.showSelection('target', MARK);
-    const orders = (): number[] => ['peer', 'self', 'target'].map((id) => (entityStateOf(scene, id).namePlaque!.children[0] as THREE.Mesh).renderOrder);
+    const orders = (): number[] => ['peer', 'hurt', 'target'].map((id) => (entityStateOf(scene, id).namePlaque!.children[0] as THREE.Mesh).renderOrder);
     run(scene, 0.3);
     const over = orders();
     expect(over).toEqual(over.toSorted((one, other) => one - other));

@@ -1,42 +1,85 @@
 /*
- * The Kenney "Fantasy UI Borders" chrome.
+ * The look every surface shares, the map editor's too: the colors, the two fonts, the type scale, and
+ * the frames, whose art is the asset pack's `UI/Kit/`.
  *
  * The one metric worth stating plainly, because getting it wrong looks *almost* right:
- * `border-image-slice` is unitless **image pixels**, while `border-width` is CSS pixels.
- * The chrome's cap inset is 18 *points* measured against a halved image (the pack ships the 2x
- * "Double" variants). CSS loads the unhalved PNG, so the
- * slice is 36 and the width is 18. A literal 18 for both slices at half the intended depth and
- * cuts straight through the corner ornaments.
+ * `border-image-slice` is unitless **image pixels**, while `border-image-width` is CSS pixels. The kit
+ * is drawn at twice its size on the page, so every slice is double its width. A slice as small as the
+ * width cuts straight through the corner's fittings.
  */
 
 :root {
-  --somnio-cap-inset: 18px;
-  --somnio-content-padding: 20px;
-  --somnio-plate-inset: 3px;
-  --somnio-plate: rgb(0 0 0 / 0.6);
-  /* The opaque plate of a panel nothing shows through, and the nearly opaque one. */
-  --somnio-plate-opaque: rgb(12 10 16);
-  --somnio-plate-solid: color-mix(in srgb, var(--somnio-plate-opaque) 94%, transparent);
+  /* `fonts.ts` puts the game's two fonts ahead of the browser's once both are in, never one alone. */
+  --somnio-title-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --somnio-text-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The type scale: marks in a corner, notes, text, a row's name, a heading, a banner's title, and a title over the world. */
+  --somnio-text-tiny: 12px;
+  --somnio-text-small: 14px;
+  --somnio-text-body: 16px;
+  --somnio-text-lead: 18px;
+  --somnio-text-heading: 20px;
+  --somnio-text-title: 24px;
+  --somnio-text-display: 28px;
+  /* Figures one width each, standing on the line as capitals do. */
+  --somnio-figures: tabular-nums lining-nums;
+
+  --somnio-ink: #f4e8cf;
+  /* Names, headings, and figures. */
+  --somnio-ink-bright: #fff6e2;
+  --somnio-ink-dim: #b8ab96;
+  --somnio-accent: #f2ac30;
+  /* Text on the accent, and a name lit in it. */
+  --somnio-ink-on-accent: #2a1a08;
+  --somnio-ink-lit: #ffe2a0;
+  /* What a slider holds up to its knob. */
+  --somnio-accent-fill: linear-gradient(90deg, var(--somnio-accent), #d98a1e);
+  --somnio-warning: #ff8a7c;
+  /* What a refusal stands on, and the line round it. */
+  --somnio-warning-plate: #8d1428;
+  --somnio-warning-edge: #ff6a5c;
+  /* Chat lines: purple for the player's own, red for an error. Joins and the greeting take the accent. */
+  --somnio-chat-purple: rgb(216 140 232);
+  --somnio-chat-red: var(--somnio-warning);
+
+  /* A line between two rows, or round a row that stands apart. */
+  --somnio-rule: rgb(255 236 200 / 0.14);
+  /* The violet the kit's frames are cast in, for a line drawn here beside them, and the dark edge outside it. */
+  --somnio-frame: #594d76;
+  --somnio-edge: #15121c;
+  /* A flat plate with no frame, which the world shows through. */
+  --somnio-plate: rgb(24 22 32 / 0.78);
+  /* The same with nothing showing through, for what covers a line or stands over text. */
+  --somnio-plate-opaque: #1d1b27;
+  /* A row or a card standing out of a panel, and a field sunk into one. */
+  --somnio-card: rgb(255 240 210 / 0.055);
+  --somnio-well: rgb(0 0 0 / 0.28);
+  /* What a frame holds. */
+  --somnio-fill: linear-gradient(rgb(36 34 46 / 0.97), rgb(26 24 35 / 0.97));
+  /* The same in one color, for what covers a line on a panel. */
+  --somnio-fill-flat: #211f2b;
+  /* What a round piece of the kit holds in its ring, and in a golden one. */
+  --somnio-piece: #2a2736;
+  --somnio-piece-lit: #4a3714;
+  /* What a pool's bar and lantern hold, and experience. */
+  --somnio-health: linear-gradient(#ee4a50, #c01f33 60%, #8d1428);
+  --somnio-spirit: linear-gradient(#5aa6ff, #2468d8 60%, #17479d);
+  --somnio-balance: linear-gradient(#ffd56b, #e59a26);
+  --somnio-experience: linear-gradient(#b79cff, #7a56dd);
+
+  /* From a panel's edge to its content. The frame is painted under it and takes no room of its own. */
+  --somnio-content-padding: 28px;
+  /* A title's banner, and how much of it stands above its panel's edge. */
+  --somnio-banner-height: 56px;
+  --somnio-banner-rise: 22px;
   --somnio-edge-padding: 12px;
   /* Edges kept clear of a notch and the home indicator. */
   --somnio-edge-left: max(var(--somnio-edge-padding), env(safe-area-inset-left, 0px));
   --somnio-edge-right: max(var(--somnio-edge-padding), env(safe-area-inset-right, 0px));
   --somnio-edge-bottom: max(var(--somnio-edge-padding), env(safe-area-inset-bottom, 0px));
-  /* The width of a carrier's panel down the right edge, which a mouse's HUD windows stand beside. */
-  --somnio-service-panel-width: 340px;
   /* The width of the player's own frame at the top left, which whatever is centered at the top keeps clear of. */
-  --somnio-self-frame-width: 250px;
-  --somnio-ink: #f2ead9;
-  --somnio-ink-dim: #b9ae98;
-  /* De-emphasized captions and list footers. */
-  --somnio-secondary-text: rgb(255 255 255 / 0.7);
-  /* Chat lines: purple own-message, red error, blue join/greeting. */
-  --somnio-chat-purple: rgb(216 140 232);
-  --somnio-chat-red: rgb(255 110 110);
-  --somnio-chat-blue: rgb(130 180 255);
-  --somnio-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Half the Sign Up card, the tallest pre-login card. Every card is centered on the middle. */
-  --somnio-splash-card-half: 147px;
+  --somnio-self-frame-width: 280px;
+  /* Half the Sign Up card with an error in it, the tallest pre-login card. Every card is centered on the middle. */
+  --somnio-splash-card-half: 215px;
 }
 
 * {
@@ -53,8 +96,9 @@ body {
   overscroll-behavior: none;
   background: #05060a;
   color: var(--somnio-ink);
-  font-family: var(--somnio-font);
-  font-size: 13px;
+  font: var(--somnio-text-body) / 1.28 var(--somnio-text-font);
+  font-variant-numeric: lining-nums;
+  scrollbar-color: var(--somnio-frame) transparent;
   /* The world is driven by the pointer; a text selection drag across the canvas would
      otherwise paint a selection over the play field on every facing change. */
   user-select: none;
@@ -64,6 +108,8 @@ body {
 /* A tap on a control acts at once rather than waiting to see whether a double tap zooms. */
 button {
   touch-action: manipulation;
+  /* A button takes the browser's own font unless told. */
+  font: inherit;
 }
 
 #somnio-root {
@@ -95,7 +141,8 @@ button {
 .splash-veil {
   position: absolute;
   inset: 0;
-  background: rgb(0 0 0 / 0.5);
+  /* Darkest behind the wordmark and the card, and next to nothing at the sides, where the reel's figures stand. */
+  background: radial-gradient(ellipse 60% 75% at 50% 48%, rgb(10 10 26 / 0.5), rgb(10 10 26 / 0.12) 75%);
 }
 
 .splash-dip {
@@ -103,6 +150,133 @@ button {
   inset: 0;
   background: #000;
   opacity: 0;
+}
+
+/*
+ * A fall (`fallVeil.ts`). The gray, the mist, and the edges lie over the canvas and under the speech,
+ * the lids over both and under the HUD. Every layer leaves the portraits open, whose holes
+ * `portraitHoles.ts` writes. The gray is never faded, masked, or clipped by a parent, which would cut
+ * its backdrop off from the canvas.
+ */
+.fall-veil,
+.fall-veil__gray,
+.fall-veil__still {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fall-veil__still {
+  overflow: hidden;
+  mask:
+    linear-gradient(#000 0 0) subtract,
+    var(--portrait-holes, none);
+}
+
+/* The world keeps its color round the player, whom the camera holds in the middle. Night has darkened it already, so the gray darkens it less then. */
+.fall-veil__gray {
+  backdrop-filter: grayscale(1) brightness(calc(0.5 + 0.4 * var(--fall-night, 0))) contrast(calc(1.12 - 0.12 * var(--fall-night, 0)));
+  mask:
+    linear-gradient(#000 0 0) subtract,
+    radial-gradient(ellipse calc(1.87 * var(--fall-meter)) calc(1.63 * var(--fall-meter)), #000 45%, transparent),
+    var(--portrait-holes, none);
+}
+
+.fall-veil__edge {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 62% 60%, transparent 42%, rgb(30 22 66 / 0.55) 72%, rgb(12 8 32 / 0.95) 100%);
+}
+
+.fall-veil__mist {
+  position: absolute;
+  inset: -8%;
+  background: radial-gradient(ellipse 48% 46%, transparent 62%, rgb(206 214 255 / 0.34) 88%, rgb(230 234 255 / 0.6) 104%);
+  animation: fall-mist 5.2s ease-in-out infinite;
+}
+
+.fall-veil--edges :is(.fall-veil__gray, .fall-veil__mist) {
+  display: none;
+}
+
+.fall-veil--blink > * {
+  animation: fall-behind-lids var(--fall-blink) steps(1);
+}
+
+.fall-veil--lifting > * {
+  opacity: 0;
+  transition: opacity var(--fall-lift);
+}
+
+.fall-veil__lid {
+  position: absolute;
+  right: -10%;
+  left: -10%;
+  height: 62%;
+  background: #07050f;
+}
+
+.fall-veil__lid--top {
+  top: 0;
+  border-radius: 0 0 50% 50% / 0 0 26% 26%;
+  transform: translateY(-100%);
+  animation: fall-lid-top var(--fall-blink) cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+.fall-veil__lid--bottom {
+  bottom: 0;
+  border-radius: 50% 50% 0 0 / 26% 26% 0 0;
+  transform: translateY(100%);
+  animation: fall-lid-bottom var(--fall-blink) cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+@keyframes fall-mist {
+  50% {
+    opacity: 0.62;
+    transform: scale(1.07);
+  }
+}
+
+/* Shown from the moment the lids are shut. */
+@keyframes fall-behind-lids {
+  0% {
+    opacity: 0;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* A first heavy blink, then shut, then open again. */
+@keyframes fall-lid-top {
+  16% {
+    transform: translateY(-42%);
+  }
+
+  28% {
+    transform: translateY(-78%);
+  }
+
+  48%,
+  58% {
+    transform: none;
+  }
+}
+
+@keyframes fall-lid-bottom {
+  16% {
+    transform: translateY(42%);
+  }
+
+  28% {
+    transform: translateY(78%);
+  }
+
+  48%,
+  58% {
+    transform: none;
+  }
 }
 
 /* The band between the top edge and the tallest card, so the wordmark stays put whichever card shows. */
@@ -124,6 +298,7 @@ button {
   max-height: 100%;
   min-height: 0;
   object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgb(10 10 40 / 0.6));
 }
 
 /* Under the image and out of the band's centering, so the wordmark does not move when it appears. */
@@ -132,7 +307,7 @@ button {
   top: 100%;
   margin: 4px 0 0;
   color: var(--somnio-ink-dim);
-  font-size: 12px;
+  font-size: var(--somnio-text-small);
 }
 
 .splash-wordmark__status:empty {
@@ -140,84 +315,216 @@ button {
 }
 
 /*
- * `border-width: 0` with a non-zero `border-image-width` is load-bearing, not a quirk.
+ * A panel: a frame of the kit over a dark fill, each on a layer of its own under the content.
  *
- * The designed inset from the panel edge to its content is the 20px padding alone: the 9-slice
- * is a background that consumes no layout. A CSS border reserves
- * `border-width` on top of `padding`, so the obvious `border: 18px` + `padding: 20px` insets
- * content by 38 and every panel reads as enormously padded. Zeroing the border width while
- * keeping `border-image-width` paints the same art over the padding instead of beside it.
- */
-/*
- * The 9-slice geometry and the plate placement, shared by both chrome surfaces. Declared once so
- * the `--somnio-plate-inset` position/size pair cannot be edited on one and missed on the other,
- * which would draw panels and buttons at different insets and read as a rendering glitch.
+ * `border-width: 0` with a non-zero `border-image-width` is load-bearing, not a quirk. The inset from
+ * a panel's edge to its content is its padding alone, since a CSS border would reserve its width on
+ * top of that. The frame's soft shadow is part of its art and reaches past the panel's edge by the
+ * outset, which takes no room either.
  *
- * The dark plate reaches *under* the border line (drawn a few points inside the texture edge)
- * without spilling past the ornaments. A `background-clip: padding-box` would inset it by the full
- * cap instead, leaving a transparent ring.
+ * A panel whose first child is an `.overlay-title` wears it as a banner standing above the frame's
+ * edge. The panel's box includes the banner, so whatever reads that box keeps clear of both. Such a
+ * panel never scrolls itself, which would cut the banner off: a `.fantasy-scroll` inside it does.
  */
-.fantasy-panel,
-.fantasy-button {
-  border: 0 solid transparent;
-  border-image-slice: 36;
-  border-image-width: var(--somnio-cap-inset);
-  border-image-repeat: stretch;
-  background-origin: border-box;
-  background-clip: border-box;
-  background-repeat: no-repeat;
-  background-position: var(--somnio-plate-inset) var(--somnio-plate-inset);
-  background-size: calc(100% - 2 * var(--somnio-plate-inset)) calc(100% - 2 * var(--somnio-plate-inset));
-}
-
 .fantasy-panel {
-  border-image-source: url('/assets/UI/panel-primary.png');
+  --somnio-frame-top: 0px;
+  /* The fill starts under the frame's inner edge. */
+  --somnio-fill-inset: 9px;
+
+  position: relative;
+  isolation: isolate;
   padding: var(--somnio-content-padding);
-  background-image: linear-gradient(var(--somnio-plate), var(--somnio-plate));
 }
 
+.fantasy-panel::before,
+.fantasy-panel::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.fantasy-panel::before {
+  inset: var(--somnio-frame-top) 0 0;
+  border: 0 solid transparent;
+  border-image: url('/assets/UI/Kit/panel.png') 144 / 72px / 32px stretch;
+}
+
+.fantasy-panel::after {
+  inset: calc(var(--somnio-frame-top) + var(--somnio-fill-inset)) var(--somnio-fill-inset) var(--somnio-fill-inset);
+  background: var(--somnio-fill);
+}
+
+/* Nothing shows through it, for a panel lying over text. */
 .fantasy-panel--opaque {
-  --somnio-plate: var(--somnio-plate-solid);
+  --somnio-fill: linear-gradient(rgb(36 34 46), rgb(26 24 35));
 }
 
+/* The slim frame, for a part inside a panel, a tip, and a card. */
+.fantasy-panel--thin,
+.fantasy-panel--raised {
+  --somnio-fill-inset: 4px;
+
+  padding: 10px 14px;
+}
+
+.fantasy-panel--thin {
+  --somnio-fill: var(--somnio-plate-opaque);
+}
+
+.fantasy-panel--thin::before {
+  border-image: url('/assets/UI/Kit/panel-thin.png') 40 / 20px / 0 stretch;
+}
+
+/* The slim frame with a shadow, for a part standing on the world. */
+.fantasy-panel--raised::before {
+  border-image: url('/assets/UI/Kit/panel-thin-raised.png') 72 / 36px / 16px stretch;
+}
+
+.fantasy-panel:has(> .overlay-title) {
+  --somnio-frame-top: var(--somnio-banner-rise);
+
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+}
+
+/* A flat plate over the world, with no frame. */
+.fantasy-plate {
+  background: var(--somnio-plate);
+}
+
+/*
+ * What scrolls inside a panel, under a title and whatever else stays in view. Its scrollbar stands in
+ * the panel's padding, clear of the content. While more of it lies below, its foot fades out, clearing
+ * over the last stretch of the scroll. Content that fits leaves the scroll timeline inactive, so
+ * nothing fades. It reaches a little past the content on every side, so a focus outline at its edge
+ * shows whole and a held button, which sinks 1 px, stays inside it. Without that room, holding the
+ * last button would make it scroll, and the scrollbar would narrow what it holds.
+ */
+.fantasy-scroll {
+  --somnio-scroll-reach: 18px;
+  --somnio-scroll-room: 4px;
+  --somnio-scroll-fade-depth: 48px;
+
+  min-height: 0;
+  margin: calc(-1 * var(--somnio-scroll-room));
+  margin-right: calc(-1 * var(--somnio-scroll-reach));
+  padding: var(--somnio-scroll-room);
+  padding-right: var(--somnio-scroll-reach);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--somnio-scroll-fade)), transparent);
+  animation: somnio-scroll-more-below linear both;
+  animation-timeline: scroll(self);
+  animation-range: calc(100% - var(--somnio-scroll-fade-depth)) 100%;
+}
+
+@property --somnio-scroll-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes somnio-scroll-more-below {
+  from {
+    --somnio-scroll-fade: var(--somnio-scroll-fade-depth);
+  }
+
+  to {
+    --somnio-scroll-fade: 0px;
+  }
+}
+
+/* The cloth stretches between its two ends, which do not. */
 .fantasy-button {
-  border-image-source: url('/assets/UI/panel-button.png');
-  padding: 8px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-width: 96px;
-  background-image: linear-gradient(rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.8));
-  color: var(--somnio-ink);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
+  min-height: 44px;
+  padding: 3px 20px 6px;
+  border: 0 solid transparent;
+  border-image: url('/assets/UI/Kit/button.png') 0 32 fill / 0 16px / 0 stretch;
+  background: none;
+  color: var(--somnio-ink-bright);
+  font: 600 var(--somnio-text-lead) / 1.1 var(--somnio-title-font);
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.55);
 }
 
-.fantasy-button:hover:enabled,
+.fantasy-button:hover:enabled {
+  filter: brightness(1.14);
+}
+
 .fantasy-button:focus-visible {
-  border-image-source: url('/assets/UI/panel-button-hover.png');
+  outline: 2px solid var(--somnio-accent);
+  outline-offset: 1px;
 }
 
 .fantasy-button:active:enabled {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55));
+  border-image-source: url('/assets/UI/Kit/button-down.png');
+  translate: 0 1px;
+}
+
+/* The one thing a card is for. */
+.fantasy-button--main {
+  border-image-source: url('/assets/UI/Kit/button-blue.png');
+}
+
+.fantasy-button--main:active:enabled {
+  border-image-source: url('/assets/UI/Kit/button-blue-down.png');
+}
+
+/* What gives something up or deletes it. */
+.fantasy-button--danger {
+  border-image-source: url('/assets/UI/Kit/button-red.png');
+}
+
+.fantasy-button--danger:active:enabled {
+  border-image-source: url('/assets/UI/Kit/button-red-down.png');
 }
 
 .fantasy-button:disabled {
-  cursor: default;
-  opacity: 0.4;
+  filter: grayscale(0.8);
+  opacity: 0.5;
 }
 
-/* Drops the command-button minimum width for the small square panel toggles. */
-.fantasy-button--compact {
-  padding: 8px 10px;
+/* A row's button, beside the row's text. */
+.fantasy-button--small {
   min-width: 0;
+  min-height: 36px;
+  padding: 2px 15px 4px;
+  font-size: var(--somnio-text-body);
 }
 
-/*
- * Grid rather than inline flow: an inline `svg` sits on the text baseline and leaves descender
- * space under it, which reads as the glyph riding high inside the chrome.
- */
-.fantasy-button:has(> .fantasy-icon) {
-  display: grid;
-  place-items: center;
+/* Drops the command button's least size for the small square panel toggles. */
+.fantasy-button--compact {
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 10px;
+}
+
+/* A panel's ✕, over its top-right corner. */
+.fantasy-close {
+  position: absolute;
+  top: calc(var(--somnio-frame-top) - 8px);
+  right: -6px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: url('/assets/UI/Kit/close.png') center / contain no-repeat;
+}
+
+.fantasy-close:hover {
+  filter: brightness(1.25);
+}
+
+.fantasy-close:focus-visible {
+  outline: 2px solid var(--somnio-accent);
 }
 
 .fantasy-icon {
@@ -225,81 +532,132 @@ button {
   height: 20px;
 }
 
-/*
- * Two full-width white rules 3px apart, drawn rather than sliced. The pack's `divider.png` carries
- * an end ornament and is reserved for the title flanks, so a standalone rule that borrowed it would
- * hang a half-cut ornament off one end.
- */
 .fantasy-divider {
-  height: 6px;
-  border: 0;
-  margin: 6px 0;
-  background-image: linear-gradient(#fff, #fff), linear-gradient(#fff, #fff);
-  background-repeat: no-repeat;
-  background-position:
-    0 0,
-    0 100%;
-  background-size: 100% 1.5px;
+  height: 10px;
+  margin: 12px 0;
+  border: 0 solid transparent;
+  border-image: url('/assets/UI/Kit/divider.png') 0 48 fill / 0 24px / 0 stretch;
 }
 
 .fantasy-field {
-  border: 1px solid rgb(255 255 255 / 0.35);
-  padding: 6px;
   width: 100%;
-  background: rgb(0 0 0 / 0.5);
-  color: #fff;
+  min-height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 0;
+  background: var(--somnio-well);
+  box-shadow:
+    inset 0 0 0 1.5px var(--somnio-rule),
+    inset 0 2px 5px rgb(0 0 0 / 0.25);
+  color: var(--somnio-ink-bright);
   font: inherit;
+  font-weight: 500;
   resize: none;
 }
 
 .fantasy-field:focus {
-  border-color: rgb(255 255 255 / 0.7);
   outline: none;
+  box-shadow: inset 0 0 0 2px var(--somnio-accent);
 }
 
-/* A range slider in the chrome's line art: a dark knob in a 2px white ring on a 2px line. */
+/* The list a browser opens for a select takes its colors from the options. */
+.fantasy-field option {
+  background: var(--somnio-plate-opaque);
+}
+
+/* A slider: a knob of the kit on a dark track, filled in the accent up to the knob (`slider` in `dom.ts`). */
 .fantasy-range {
+  --somnio-range-filled: calc(14px + (100% - 28px) * var(--somnio-range-share, 0));
+
   appearance: none;
   width: 100%;
-  height: 24px;
+  height: 30px;
   margin: 0;
   background: none;
-  cursor: pointer;
 }
 
 .fantasy-range:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 0.7);
+  outline: 2px solid var(--somnio-accent);
   outline-offset: 2px;
 }
 
 .fantasy-range::-webkit-slider-runnable-track {
-  height: 2px;
-  background: rgb(255 255 255 / 0.5);
+  height: 12px;
+  background: var(--somnio-accent-fill) 0 0 / var(--somnio-range-filled) 100% no-repeat var(--somnio-edge);
+  box-shadow:
+    0 0 0 2px var(--somnio-frame),
+    0 0 0 3.5px var(--somnio-edge);
 }
 
 .fantasy-range::-moz-range-track {
-  height: 2px;
-  background: rgb(255 255 255 / 0.5);
+  height: 12px;
+  background: var(--somnio-accent-fill) 0 0 / var(--somnio-range-filled) 100% no-repeat var(--somnio-edge);
+  box-shadow:
+    0 0 0 2px var(--somnio-frame),
+    0 0 0 3.5px var(--somnio-edge);
 }
 
 .fantasy-range::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 16px;
-  /* Centered on the 2px track, which WebKit lines the knob's top up with. */
-  margin-top: -7px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #000;
+  width: 28px;
+  height: 28px;
+  /* Centered on the track, which WebKit lines the knob's top up with. */
+  margin-top: -8px;
+  background:
+    radial-gradient(circle, var(--somnio-accent) 0 4.5px, transparent 5.5px),
+    url('/assets/UI/Kit/chip.png') center / 100% 100%;
 }
 
 .fantasy-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #000;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background:
+    radial-gradient(circle, var(--somnio-accent) 0 4.5px, transparent 5.5px),
+    url('/assets/UI/Kit/chip.png') center / 100% 100%;
+}
+
+.fantasy-checkbox {
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  background: var(--somnio-edge);
+  box-shadow: inset 0 0 0 2px var(--somnio-frame);
+}
+
+.fantasy-checkbox:checked {
+  background:
+    linear-gradient(45deg, transparent 42%, var(--somnio-accent) 43% 57%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--somnio-accent) 43% 57%, transparent 58%), var(--somnio-edge);
+}
+
+.fantasy-checkbox:focus-visible {
+  outline: 2px solid var(--somnio-accent);
+}
+
+/* A window's tabs: names alone, the one shown underlined. */
+.hud-tabs {
+  display: flex;
+  gap: 18px;
+}
+
+.hud-tab {
+  padding: 2px 0 6px;
+  border: 0;
+  background: none;
+  color: var(--somnio-ink-dim);
+  font: 600 var(--somnio-text-lead) / 1 var(--somnio-title-font);
+}
+
+.hud-tab:hover {
+  color: var(--somnio-ink-bright);
+}
+
+.hud-tab[aria-selected='true'] {
+  color: var(--somnio-ink-bright);
+  box-shadow: 0 3px 0 var(--somnio-accent);
 }
 
 /* Each side's columns share one stack as tall as the window. In a short window the space between them
@@ -340,167 +698,14 @@ button {
   align-items: flex-end;
 }
 
-/* A master's or the shopkeeper's panel: down the right edge, where the HUD's windows open, so
-   the player, the NPC, their speech bubble, and the chat stay in view, and the player keeps moving.
-   Its plate lets nothing through: what lies under it is text, which even a faint showing makes hard
-   to read. */
+/* A carrier's panel, at the right, so the player, the NPC, their speech bubble, and the chat stay in
+   view, and the player keeps moving. Its place and width on a mouse, and what it holds, are in `hud.css`. */
 .service-panel {
-  --somnio-plate: var(--somnio-plate-opaque);
-
   position: absolute;
-  top: var(--somnio-edge-padding);
-  right: var(--somnio-edge-padding);
-  bottom: var(--somnio-edge-padding);
-  display: flex;
-  flex-direction: column;
-  width: var(--somnio-service-panel-width);
-}
-
-.service-panel > * {
-  flex-shrink: 0;
-}
-
-/* The list scrolls between the master's name and the Close button, which stay in view at any window height.
-   While more of it lies below, its foot fades out, clearing over the last stretch of the scroll. A list
-   that fits leaves its scroll timeline inactive, so nothing fades. */
-.service-body {
-  --service-body-fade-depth: 48px;
-
-  flex: 1;
-  min-height: 0;
-  margin-bottom: 8px;
-  padding-right: 6px;
-  overflow-y: auto;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--service-body-fade)), transparent);
-  animation: service-body-more-below linear both;
-  animation-timeline: scroll(self);
-  animation-range: calc(100% - var(--service-body-fade-depth)) 100%;
-}
-
-@property --service-body-fade {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes service-body-more-below {
-  from {
-    --service-body-fade: var(--service-body-fade-depth);
-  }
-
-  to {
-    --service-body-fade: 0px;
-  }
-}
-
-.service-subtitle {
-  margin: 0 0 8px;
-}
-
-.service-heading {
-  margin: 14px 0 6px;
-  font-size: 14px;
 }
 
 .service-text {
   margin: 0 0 8px;
-}
-
-.shop-purse {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 6px;
-}
-
-.shop-purse strong {
-  color: #fff;
-}
-
-.teaching-row,
-.ware-row {
-  padding: 8px 0;
-  border-top: 1px solid rgb(255 255 255 / 0.2);
-}
-
-.teaching-row > p,
-.ware-row > p {
-  margin: 4px 0 0;
-}
-
-.teaching-head,
-.ware-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.teaching-rank,
-.ware-tag {
-  color: var(--somnio-ink-dim);
-  white-space: nowrap;
-}
-
-/* Its rarity's color, and the icon's edge and plate, are in `hud.css` with the item's tip. */
-.ware-name {
-  margin-right: auto;
-}
-
-.teaching-action,
-.ware-action {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-/* A dreamer on the character card: the name over its people and role, then Play and Delete. */
-.character-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-}
-
-.character-row + .character-row {
-  border-top: 1px solid rgb(255 255 255 / 0.2);
-}
-
-.character-row__who {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.character-row__who strong {
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.character-row__traits {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
-  color: var(--somnio-ink-dim);
-}
-
-/* At the top edge, clear of the fallen body at the screen's center and of whoever comes to raise it,
-   in the target frame's place. In a narrow window it gives up width to keep clear of the player's own
-   frame, narrowing on both sides alike, until its widest row no longer fits. */
-.fallen-notice {
-  position: absolute;
-  top: var(--somnio-edge-padding);
-  left: 50%;
-  width: min(380px, calc(100% - 2 * (var(--somnio-edge-left) + var(--somnio-self-frame-width) + 8px)));
-  min-width: min-content;
-  transform: translateX(-50%);
-  text-align: center;
-}
-
-.fallen-notice .form-actions {
-  justify-content: center;
 }
 
 .overlay-scrim {
@@ -509,7 +714,7 @@ button {
   align-items: center;
   justify-content: center;
   inset: 0;
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(12 10 20 / 0.58);
 }
 
 /* Before the world is on screen the splash veil is the only darkening. */
@@ -518,65 +723,138 @@ button {
 }
 
 .overlay-card {
+  display: flex;
+  flex-direction: column;
   width: min(440px, calc(100vw - 48px));
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
+  /* As wide as its title at least. */
+  min-width: min-content;
+  /* Of what it is centered in, since a phone's `100vh` reaches under the browser's bars. */
+  max-height: calc(100% - 48px);
 }
 
-/* The 280px game menu. */
+.overlay-card--credentials {
+  width: min(380px, calc(100vw - 48px));
+}
+
+.overlay-card--options {
+  width: min(400px, calc(100vw - 48px));
+}
+
 .overlay-card--menu {
-  width: min(280px, calc(100vw - 48px));
+  width: min(320px, calc(100vw - 48px));
 }
 
 /* The Options card's first heading, which the card's title already spaces. */
 .options-heading {
-  margin-top: 0;
+  margin-top: 4px;
 }
 
-/*
- * The title centered between two divider strips whose end ornaments face the text. The strips
- * stretch; the ornaments do not, which is why each half is its own element with a mirrored copy of
- * the same texture rather than one rule behind the heading.
- */
+.options .form-row {
+  grid-template-columns: 92px 1fr;
+  gap: 0;
+  margin: 9px 0 0;
+}
+
+.options .form-row--checkbox {
+  grid-template-columns: auto auto 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* The two credential cards: each field under its label, and the buttons as wide as the fields. */
+.overlay-card--credentials .form-row {
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin-bottom: 12px;
+  color: var(--somnio-ink-dim);
+}
+
+.overlay-card--credentials .form-row--checkbox {
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin: 13px 0 16px;
+  color: var(--somnio-ink);
+}
+
+.overlay-card--credentials .form-error {
+  margin: 0 0 12px;
+}
+
+.overlay-card--credentials .form-actions {
+  margin-top: 16px;
+}
+
+.overlay-card--credentials .form-actions > .fantasy-button {
+  flex: 1;
+}
+
+.login-submit {
+  width: 100%;
+  min-height: 50px;
+  font-size: var(--somnio-text-title);
+}
+
+.login-new {
+  margin-top: 14px;
+  text-align: center;
+}
+
+/* A panel's title: a strip of blue cloth between two folded ends, standing above the frame's edge and as wide as the title. */
 .overlay-title {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
-}
-
-/* The credits panel's own heading, twice the 13px body size. */
-.overlay-title--large {
-  font-size: 26px;
-}
-
-.overlay-title::before,
-.overlay-title::after {
-  content: '';
-  flex: 1;
-  /* 44 image px at the pack's 2x "Double" scale, halved like every other chrome metric. */
-  height: 22px;
+  align-self: center;
+  justify-content: center;
+  width: max-content;
+  min-width: min(260px, 100%);
+  max-width: calc(100% + 2 * 20px);
+  min-height: var(--somnio-banner-height);
+  /* The cloth may reach nearer the panel's sides than its content does. */
+  margin: 0 -20px 8px;
+  padding: 6px 48px 12px;
   border: 0 solid transparent;
-  border-image-source: url('/assets/UI/divider.png');
-  /*
-   * A three-part horizontal slice. Only the middle band may stretch: `background-size: 100% 100%`
-   * would scale the whole 192x44 sheet to the flank's box, squashing the ornament and the line
-   * weight along with it.
-   */
-  border-image-slice: 0 48 0 24 fill;
-  border-image-width: 0 24px 0 12px;
+  border-image: url('/assets/UI/Kit/banner.png') 0 112 fill / 0 56px / 0 stretch;
+  color: var(--somnio-ink-bright);
+  font: 600 var(--somnio-text-title) / 1.1 var(--somnio-title-font);
+  text-align: center;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
 }
 
-/*
- * The sheet authors its ornament on the trailing end, so the left flank is used as drawn and the
- * right one is mirrored. Mirroring the left flank instead turns both ornaments away from the
- * title, which reads as the rules running out of the panel edge rather than framing the heading.
- */
-.overlay-title::after {
-  transform: scaleX(-1);
+/* The keys that do the same as the control they stand on: caps with a lip under them, their letters on the line of the words before them. */
+.key-caps {
+  display: inline-flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.key-caps > kbd {
+  min-width: 24px;
+  padding: 4px 7px 5px;
+  border-radius: 3px;
+  background: var(--somnio-ink);
+  box-shadow:
+    inset 0 -3px 0 var(--somnio-ink-dim),
+    0 0 0 1.5px var(--somnio-edge);
+  color: var(--somnio-ink-on-accent);
+  font: 700 var(--somnio-text-small) / 1 var(--somnio-text-font);
+  text-align: center;
+  text-shadow: none;
+}
+
+/* A row that wraps is the only one `align-content` centers, and it holds the words and the keys on one line. */
+.fantasy-button:has(> .key-caps) {
+  flex-wrap: wrap;
+  gap: 10px;
+  place-content: center;
+  align-items: baseline;
+}
+
+/* A card is as wide as its title, but for one that a phone held upright has no room for. */
+@media (min-width: 601px) {
+  .overlay-card > .overlay-title {
+    white-space: nowrap;
+  }
 }
 
 .menu-actions {
@@ -590,9 +868,8 @@ button {
 }
 
 /*
- * The About panel's centered column. The heading and the rule stretch to the panel edges while
- * everything else centers, and the credits keep their own tighter 2px gap, so the gap cannot just
- * be inherited by every descendant.
+ * The About panel's centered column. The rule stretches to the panel edges while everything else
+ * centers. The credits meet in the middle: what is another's at the left, and whose at the right.
  */
 .about-panel {
   display: flex;
@@ -606,16 +883,14 @@ button {
   margin: 0;
 }
 
-.about-panel .overlay-title,
-.about-panel .fantasy-divider,
-.about-panel .about-credits {
+.about-panel .fantasy-divider {
   align-self: stretch;
   margin: 0;
 }
 
 .about-caption,
 .about-credits {
-  font-size: 10px;
+  font-size: var(--somnio-text-small);
 }
 
 /* Capped, so the blurb wraps instead of running the panel's full width. */
@@ -624,10 +899,22 @@ button {
 }
 
 .about-credits {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: var(--somnio-secondary-text);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 3px 14px;
+  margin: 0;
+}
+
+.about-credits > dt {
+  color: var(--somnio-ink-dim);
+  text-align: right;
+}
+
+.about-credits > dd {
+  grid-column: 2;
+  margin: 0;
+  color: var(--somnio-ink-bright);
+  text-align: left;
 }
 
 /* The gap already spaces the button, which is centered rather than trailing-aligned. */
@@ -669,10 +956,13 @@ button {
   border: 0;
   padding: 0;
   background: none;
-  color: #b7d9ff;
-  font: inherit;
+  color: var(--somnio-ink);
   text-decoration: underline;
-  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.link-button:hover {
+  color: var(--somnio-accent);
 }
 
 .blocking-notice {
@@ -690,14 +980,23 @@ button {
   outline: none;
 }
 
-.loading-cover__card {
-  width: min(320px, calc(100vw - 48px));
+/* A card that says one thing, with at most one way on: its text and its button in the middle. */
+.notice {
   text-align: center;
-  animation: loading-cover-card-in 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.loading-cover__card .form-actions {
+.notice .service-text {
+  margin-bottom: 0;
+  text-wrap: balance;
+}
+
+.notice .form-actions {
   justify-content: center;
+}
+
+.loading-cover__card {
+  width: min(320px, calc(100vw - 48px));
+  animation: loading-cover-card-in 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @keyframes loading-cover-card-in {
@@ -713,25 +1012,111 @@ button {
   }
 }
 
+/*
+ * A window as low as a phone on its side: a card takes more of its height, a field stands beside its
+ * label again, and Options and About spread out, so each fits with its buttons in view.
+ */
+@media (max-height: 480px) {
+  .overlay-card {
+    --somnio-content-padding: 20px;
+
+    max-height: calc(100% - 16px);
+  }
+
+  .overlay-card--credentials {
+    width: min(440px, calc(100vw - 48px));
+  }
+
+  .overlay-card--credentials .form-row:not(.form-row--checkbox) {
+    grid-template-columns: 110px 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .overlay-card:has(.about-panel),
+  .overlay-card--options {
+    width: min(660px, calc(100vw - 48px));
+  }
+
+  .about-panel {
+    gap: 6px;
+  }
+
+  .about-blurb {
+    max-width: none;
+  }
+
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 210px;
+    gap: 28px;
+  }
+
+  .options .form-row {
+    margin-top: 0;
+  }
+
+  .options > .fantasy-divider {
+    display: none;
+  }
+}
+
 /* A finger's controls are at least 44px. A field's text is 16px, because under that iOS zooms the page
    into the field a tap focuses and leaves it there. The HUD's own layout for a finger is in `hud.css`. */
 @media (pointer: coarse) {
+  /* A phone on its side has little height, so the banner stands smaller. */
+  :root {
+    --somnio-text-title: 20px;
+    --somnio-banner-height: 44px;
+    --somnio-banner-rise: 16px;
+  }
+
   .fantasy-field {
     font-size: 16px;
   }
 
+  .fantasy-button,
   .fantasy-button--compact {
     min-width: 44px;
     min-height: 44px;
+  }
+
+  .fantasy-close {
+    top: calc(var(--somnio-frame-top) - 12px);
+    right: -8px;
+    width: 40px;
+    height: 40px;
   }
 
   .fantasy-range {
     height: 44px;
   }
 
+  .form-row--checkbox > label {
+    padding: 11px 0;
+  }
+
+  .overlay-card--credentials .form-row--checkbox {
+    margin: 2px 0 6px;
+  }
+
+  .options .form-row--checkbox {
+    margin-top: 0;
+  }
+
+  .link-button {
+    padding: 12px 0;
+  }
+
+  .login-new {
+    margin-top: 0;
+  }
+
   .service-panel {
+    top: var(--somnio-edge-padding);
     right: var(--somnio-edge-right);
     bottom: var(--somnio-edge-bottom);
+    width: 356px;
   }
 }
 

@@ -31,9 +31,9 @@ import type { BountyId, QuestOrBountyId } from '@somnio/core';
 
 const sourceDirectory = resolve(WEB_ROOT, 'src');
 
-/** A British spelling of a word the game's English uses, which a player reads in American English. */
+/** A British spelling of a word the game's English uses, which a player reads in American English, but not the name of the font Alegreya. */
 const BRITISH_SPELLING =
-  /\w*(?:colour|centre|metre|armour|neighbour|jewellery|grey|behaviour|honour|humour|favour|vigour|defence|offence|licence|travell|cancell|labell|channell|modell|sabre|whilst|amongst)\w*/gi;
+  /\w*(?:colour|centre|metre|armour|neighbour|jewellery|(?<!Ale)grey|behaviour|honour|humour|favour|vigour|defence|offence|licence|travell|cancell|labell|channell|modell|sabre|whilst|amongst)\w*/gi;
 
 /** Placeholders in a template, normalized so `%@` and `%1$@` compare as the same requirement. */
 function placeholders(template: string): string[] {

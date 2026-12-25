@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { decodeSomnioMessage, isClientOnlyTag, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Locale, SomnioMessage } from '@somnio/protocol';
 import type { RawData, WebSocket } from 'ws';
-import { handleCreateCharacter, handleDeleteCharacter, handleSelectCharacter } from '../handlers/characters.ts';
+import { handleCreateCharacter, handleDeleteCharacter, handleListCharacters, handleSelectCharacter } from '../handlers/characters.ts';
 import {
   TRANSFER_LOST,
   handleAbandonQuest,
@@ -48,7 +48,7 @@ import { handleRedeem, handleRevoke, handleRevokeOthers } from '../handlers/sess
 import type { Logger } from '../logging.ts';
 import { persistPlayerCheckpoint } from '../world/checkpointWriter.ts';
 import type { ConnectionDependencies } from './dependencies.ts';
-import { FRAME_KINDS } from './frameLimits.ts';
+import { FRAME_KINDS, FRAME_LIMITS } from './frameLimits.ts';
 import { ConnectionOutbox } from './outbox.ts';
 import type { SocketReservation } from './socketAdmission.ts';
 
@@ -69,6 +69,7 @@ export const FRAME_VALIDATION_FAILED = 'frame validation failed';
 export const LOGIN_TIMED_OUT = 'login timed out';
 export const CARD_TIMED_OUT = 'character card timed out';
 export const TOO_MANY_CHOOSING = 'too many players choosing a character';
+const TOO_MANY_CHOOSING_CLOSE: CloseDecision = { kind: 'close', code: CLOSE_TRY_AGAIN_LATER, reason: TOO_MANY_CHOOSING };
 
 /** The narrow socket surface the actor drives, so tests can hand in a recording double. */
 export interface ConnectionSocket {
@@ -126,7 +127,8 @@ export function socketFromWebSocket(ws: WebSocket): ConnectionSocket {
 
 /**
  * One connection's lifecycle: `awaitingLogin` (hello already on the wire) → `authenticated` once a
- * login or a resume succeeds, while the player chooses a character → `attached` once one joins.
+ * login or a resume succeeds, while the player chooses a character → `attached` once one joins, and back
+ * to `authenticated` as the player leaves the game for the card.
  * Inbound frames are handled strictly one at a time — the socket is paused while a handler runs and
  * resumed after — so a handler that awaits Postgres never interleaves with the next frame, and a
  * client cannot accumulate frames server-side beyond what one TCP chunk holds.
@@ -150,11 +152,14 @@ export class ConnectionActor {
   following: { leader: ConnectionActor; leaderId: string; name: string } | undefined;
   private readonly dependencies: ConnectionDependencies;
   private readonly logger: Logger;
-  /** The slot among sockets not yet in the world, given up once the player is in the world or the connection has ended. */
+  /**
+   * The slot among sockets not in the world, given up once the player is in the world or the connection
+   * has ended, and taken again as the player leaves the world for the card.
+   */
   private readonly reservation: SocketReservation | undefined;
   /** The socket being driven, so a deadline can close the transport directly. */
   private socket: ConnectionSocket | undefined;
-  /** The login deadline until authentication, then the card's until the player is in the world. */
+  /** The login deadline until authentication, then the card's whenever the player is on the card. */
   private deadline: NodeJS.Timeout | undefined;
   private loopEnd: ((decision: CloseDecision | 'peerClosed') => void) | undefined;
   /** The drain running a handler right now; awaited before teardown so a close mid-login cannot outrun it. */
@@ -385,6 +390,7 @@ export class ConnectionActor {
         case 'sell':
         case 'buyBack':
         case 'wake':
+        case 'leaveGame':
         case 'revokeSession':
         case 'revokeOtherSessions':
         case 'hello':
@@ -456,6 +462,9 @@ export class ConnectionActor {
         case 'deleteCharacter':
           await handleDeleteCharacter(message.payload, state.accountId, this, this.dependencies);
           return { kind: 'keepOpen' };
+        // Asked before the client heard that its resume joined no one: the list goes again.
+        case 'leaveGame':
+          return this.showCard(state.accountId);
         case 'revokeSession':
           await handleRevoke(message.payload, state.accountId, this, this.dependencies);
           return { kind: 'keepOpen' };
@@ -556,6 +565,7 @@ export class ConnectionActor {
           return this.protocolErrorClose('unexpected tag while choosing a character', 0);
       }
     }
+    if (message.tag === 'leaveGame') return this.leaveInTurn(message, state.accountId);
     if (!this.admitFrame(message, state.accountId)) return { kind: 'keepOpen' };
     switch (message.tag) {
       case 'move':
@@ -734,7 +744,8 @@ export class ConnectionActor {
    * Spends the account's budget for a frame that fans out to other players. Past it the frame is
    * dropped, and nobody else hears of it. A dropped move gets no `correction`: the next move
    * accepted is measured from the last one, under the allowance as ever. A dropped `useDoor` is
-   * answered `doorRefused`, as a closed door is, which releases the client waiting on it.
+   * answered `doorRefused`, as a closed door is, which releases the client waiting on it. A
+   * `leaveGame` waits for its budget instead (`leaveInTurn`).
    */
   private admitFrame(message: SomnioMessage, accountId: string): boolean {
     const kind = isClientOnlyTag(message.tag) ? FRAME_KINDS[message.tag] : undefined;
@@ -749,7 +760,7 @@ export class ConnectionActor {
    * are full nothing changes, and the answer is the close the connection ends with.
    */
   markAuthenticated(accountId: string): CloseDecision {
-    if (this.reservation?.authenticate() === false) return { kind: 'close', code: CLOSE_TRY_AGAIN_LATER, reason: TOO_MANY_CHOOSING };
+    if (this.reservation?.authenticate() === false) return TOO_MANY_CHOOSING_CLOSE;
     this.state = { kind: 'authenticated', accountId };
     this.armDeadline(this.dependencies.cardDeadlineMs, CARD_TIMED_OUT);
     return { kind: 'keepOpen' };
@@ -797,36 +808,75 @@ export class ConnectionActor {
   }
 
   /**
+   * A `leaveGame` past its budget is held back rather than dropped, for about one refill: the client has left
+   * the world already and waits for its list, so a frame lost would leave the player before locked screens
+   * with their dreamer still standing there. Meanwhile a dragger may take the dreamer through a door, and a
+   * transfer lost there ends this connection and releases the account. The budget is then the next session's,
+   * so none is spent once the player is no longer in the world.
+   */
+  private async leaveInTurn(message: SomnioMessage, accountId: string): Promise<CloseDecision> {
+    while (this.state.kind === 'attached') {
+      if (this.admitFrame(message, accountId)) return this.returnToCard(accountId);
+      await delay(FRAME_LIMITS.transfer.refillMs);
+    }
+    return { kind: 'keepOpen' };
+  }
+
+  /**
+   * Out of the world and back on the character card, still logged in. The socket takes a place among
+   * those choosing first, and when they are full the answer is the close the exit path hands the
+   * player over on, as an authentication's is. The list is read once the player's rows are written,
+   * so it shows them as they left.
+   */
+  private async returnToCard(accountId: string): Promise<CloseDecision> {
+    if (this.reservation?.authenticate() === false) return TOO_MANY_CHOOSING_CLOSE;
+    stopFollowing(this, this.dependencies);
+    await this.leaveWorld(true);
+    this.dependencies.worldRouter.characterLeft(accountId);
+    const admitted = this.markAuthenticated(accountId);
+    return admitted.kind === 'close' ? admitted : this.showCard(accountId);
+  }
+
+  /** A player whose list cannot be read has neither the world nor the card, so the connection ends. */
+  private async showCard(accountId: string): Promise<CloseDecision> {
+    if (await handleListCharacters(accountId, this, this.dependencies)) return { kind: 'keepOpen' };
+    return { kind: 'close', code: CLOSE_GOING_AWAY, reason: 'connection closed' };
+  }
+
+  /**
    * The space hands the player over in one turn, so nothing that happens there during the write (a
    * strike, a raise) is lost from their snapshot, and the snapshot includes any heal tick that fell
    * due as they left. A drop save still pending for them is dropped, since this snapshot is newer,
-   * and one in flight is waited for before this one is written. The account stays registered until
-   * the write has landed, so a login racing it is answered `alreadyLoggedIn` rather than reading the
-   * row from before, or rows a drop save is about to replace. A write that fails, one the pool timed
-   * out included, is logged and releases the account all the same, so a stalled database holds a
+   * and one in flight is waited for before this one is written. A write that fails, one the pool
+   * timed out included, is logged.
+   */
+  private async leaveWorld(leftGame: boolean): Promise<void> {
+    const state = this.state;
+    if (state.kind !== 'attached') return;
+    const handedOver = this.dependencies.worldRouter.space(state.spaceId)?.handOver(state.entityId, leftGame);
+    if (handedOver === undefined) return;
+    this.dependencies.worldRouter.departed(state.entityId, handedOver.transient);
+    await this.dependencies.worldRouter.settleDropSaves(state.entityId);
+    await persistPlayerCheckpoint(handedOver.checkpoint, this.dependencies.characters, this.logger, {
+      origin: 'disconnect',
+      space: state.spaceId,
+    });
+  }
+
+  /**
+   * The account stays registered until the player's snapshot has been written, so a login racing it is
+   * answered `alreadyLoggedIn` rather than reading the row from before, or rows a drop save is about to
+   * replace. A write that fails releases the account all the same, so a stalled database holds a
    * dreamer out of the world only as long as the pool's timeouts. A connection still choosing a
    * character has nothing to write. A follow ends first, whatever the state, so the leader is told
    * of a lost transfer's close too.
    */
   private async snapshotAndCleanup(leftGame: boolean): Promise<void> {
     stopFollowing(this, this.dependencies);
-    const state = this.state;
-    if (state.kind === 'authenticated') {
-      this.dependencies.worldRouter.unregister(state.accountId);
-      this.state = { kind: 'awaitingLogin' };
-      return;
-    }
-    if (state.kind !== 'attached') return;
-    const handedOver = this.dependencies.worldRouter.space(state.spaceId)?.handOver(state.entityId, leftGame);
-    if (handedOver !== undefined) {
-      this.dependencies.worldRouter.departed(state.entityId, handedOver.transient);
-      await this.dependencies.worldRouter.settleDropSaves(state.entityId);
-      await persistPlayerCheckpoint(handedOver.checkpoint, this.dependencies.characters, this.logger, {
-        origin: 'disconnect',
-        space: state.spaceId,
-      });
-    }
-    this.dependencies.worldRouter.unregister(state.accountId);
+    if (this.state.kind === 'awaitingLogin') return;
+    const { accountId } = this.state;
+    await this.leaveWorld(leftGame);
+    this.dependencies.worldRouter.unregister(accountId);
     this.state = { kind: 'awaitingLogin' };
   }
 }

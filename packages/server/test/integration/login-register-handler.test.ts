@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { RegisterMessage } from '@somnio/protocol';
-import { worldSecondsAtWallTime } from '@somnio/core';
+import { commonInstance, newItemId, setPieceItem, worldSecondsAtWallTime } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
+import type { ItemRepository } from '@somnio/data';
 import { ConnectionActor } from '../../src/connection/connectionActor.ts';
 import type { ConnectionDependencies } from '../../src/connection/dependencies.ts';
 import { handleLogin } from '../../src/handlers/login.ts';
 import { handleRegister } from '../../src/handlers/register.ts';
+import { payloads } from '../support/combat.ts';
 import { collectMessages, loginResults, registerResults } from '../support/frames.ts';
+import { RepositoryFailure } from '../support/stubRepositories.ts';
 import { TEST_PASSWORD, emailFor, makeDatabaseDependencies, startDatabase, uniqueName } from './support/harness.ts';
 import type { DatabaseHarness } from './support/harness.ts';
 
@@ -35,9 +38,9 @@ async function register(message: RegisterMessage) {
   return registerResults(await collectMessages(connection.outbox));
 }
 
-async function login(email: string, password = TEST_PASSWORD) {
-  const connection = new ConnectionActor(dependencies);
-  await handleLogin({ email, password }, connection, dependencies);
+async function login(email: string, password = TEST_PASSWORD, own = dependencies) {
+  const connection = new ConnectionActor(own);
+  await handleLogin({ email, password }, connection, own);
   return { connection, messages: await collectMessages(connection.outbox) };
 }
 
@@ -50,6 +53,21 @@ async function play(name: string, own = dependencies) {
   const [character] = await own.characters.findByAccount(connection.state.accountId);
   await connection.dispatch({ tag: 'selectCharacter', payload: { characterId: character!.id } });
   return { connection, messages: await collectMessages(connection.outbox) };
+}
+
+/** An account of one level 6 Healer who wears a mace and a set's cap and carries a pair of boots. */
+async function dressedHealer(): Promise<{ email: string; id: string; name: string }> {
+  const name = uniqueName('dressed');
+  const email = emailFor(name);
+  await register(registerMessage(email));
+  const account = await dependencies.accounts.findByEmail(email);
+  const { id } = await dependencies.characters.create(account!.id, name, 'sopors', {
+    coins: 0,
+    equipped: { head: { id: newItemId(), ...setPieceItem('cap', 3, 'healer', 1) }, mainHand: commonInstance('mace') },
+    bag: [{ place: 0, item: commonInstance('boots') }],
+  });
+  await harness.db.updateTable('characters').set({ role: 'healer', level: 6 }).where('id', '=', id).execute();
+  return { email, id, name };
 }
 
 describe('register handler over Postgres', () => {
@@ -91,6 +109,42 @@ describe('login handler over Postgres', () => {
       { tag: 'otherSessions', payload: { count: 0 } },
       { tag: 'characters', payload: { characters: [] } },
     ]);
+    if (connection.state.kind === 'authenticated') dependencies.worldRouter.unregister(connection.state.accountId);
+  });
+
+  it("lists a character's level and what they wear", async () => {
+    const { email, id, name } = await dressedHealer();
+    const { connection, messages } = await login(email);
+    expect(payloads(messages, 'characters')).toEqual([
+      {
+        characters: [
+          {
+            id,
+            name,
+            people: 'sopors',
+            role: 'healer',
+            level: 6,
+            outfit: [
+              { slot: 'mainHand', baseId: 'mace', tier: 1 },
+              { slot: 'head', baseId: 'cap', tier: 3, line: 'healer' },
+            ],
+          },
+        ],
+      },
+    ]);
+    if (connection.state.kind === 'authenticated') dependencies.worldRouter.unregister(connection.state.accountId);
+  });
+
+  it('still answers ok when what the characters wear cannot be read, listing them with nothing on', async () => {
+    const { email, id } = await dressedHealer();
+    const items: ItemRepository = {
+      load: (characterId) => dependencies.items.load(characterId),
+      loadWorn: () => Promise.reject(new RepositoryFailure()),
+    };
+    const { connection, messages } = await login(email, TEST_PASSWORD, { ...dependencies, items });
+    expect(messages.map((message) => message.tag)).toEqual(['loginResult', 'otherSessions', 'characters']);
+    expect(loginResults(messages)).toEqual(['ok']);
+    expect(payloads(messages, 'characters')).toMatchObject([{ characters: [{ id, level: 6, outfit: [] }] }]);
     if (connection.state.kind === 'authenticated') dependencies.worldRouter.unregister(connection.state.accountId);
   });
 

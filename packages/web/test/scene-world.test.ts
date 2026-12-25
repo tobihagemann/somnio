@@ -45,16 +45,11 @@ import { PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
 import type { ScatterInputs } from '@/scene/scatter';
 import type { Scatterer } from '@/scene/scatterer';
 import {
-  NAME_PLAQUE,
   OVERLAY_METERS_PER_PIXEL,
   OVERLAY_MIN_SCREEN_PIXELS,
-  baselineBelowBoxTop,
-  baselineInCenteredBox,
-  namePlaqueBackground,
-  lineBoxHeight,
   overlayMagnification,
   paintSpeechBubble,
-  renderNamePlaque,
+  renderTextPlate,
   speechBubbleFrameSize,
 } from '@/scene/overlayArt';
 import { paintBubbles } from '@/scene/bubbleLayer';
@@ -90,6 +85,9 @@ import { programVariants, recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { stubModelAssets } from './helpers/modelAssets';
 import { setLocale } from '@/i18n';
+import { HEALTH_COLORS, LEVEL_COLORS, renderNameplate } from '@/scene/nameplates';
+import { entityStateOf } from './helpers/entityState';
+import { recordCanvases } from './helpers/recordedCanvases';
 
 /**
  * Graph-level coverage. Pixels are not unit-testable without a GPU, but the placement, framing,
@@ -1275,7 +1273,13 @@ describe('the painted ground', () => {
     const compileAsync = vi.fn((root: THREE.Object3D) =>
       root.name === 'somnio-ground' ? new Promise<THREE.Object3D>((resolve) => compiling.push(() => resolve(root))) : Promise.resolve(root),
     );
-    await scene.prewarm({ domElement: document.createElement('canvas'), compileAsync, getRenderTarget: () => null, setRenderTarget: () => {} });
+    await scene.prewarm({
+      domElement: document.createElement('canvas'),
+      compileAsync,
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      info: { programs: [] },
+    });
     scene.addSector(west([road]));
     scene.tick(0.016);
     const flat = groundAt(scene, 10, 10)!;
@@ -3066,10 +3070,10 @@ describe('overlay quads', () => {
 
   it('scales overlay artwork to 1.6 cm a pixel', () => {
     const scene = makeScene();
-    scene.placeEntity(player());
+    scene.placeEntity(player({ kind: 'peer' }));
+    scene.showPointed('self');
 
-    // The same inputs the scene passes for a player plaque, so the artwork dimensions match.
-    const art = renderNamePlaque(player().name, NAME_PLAQUE.playerBackground, true);
+    const art = renderNameplate({ name: { text: player().name, color: '#ffffff' }, bar: undefined });
     const size = planeSize(overlayPlates(scene)[0]!);
     expect(size.width).toBeCloseTo(art.widthPixels * 0.016, 12);
     expect(size.height).toBeCloseTo(art.heightPixels * 0.016, 12);
@@ -3083,13 +3087,14 @@ describe('overlay quads', () => {
     scene.showSelection('peer-1', PLAIN_MARK);
 
     const materials = [...overlayPlates(scene), ...rings(scene)].map((mesh) => mesh.material as THREE.MeshBasicMaterial);
-    expect(materials.length).toBeGreaterThanOrEqual(3);
+    expect(materials.length).toBeGreaterThanOrEqual(2);
     for (const material of materials) expect(material.toneMapped).toBe(false);
   });
 
   it('hangs the plaque a gap below the feet and advances it toward the camera to clear the floor', () => {
     const scene = makeScene();
-    scene.placeEntity(player());
+    scene.placeEntity(player({ kind: 'peer' }));
+    scene.showPointed('self');
 
     const plate = overlayPlates(scene)[0]!;
     const height = planeSize(plate).height;
@@ -3459,6 +3464,15 @@ describe('what a pointer is over, and the target', () => {
       return meshes;
     }
 
+    /** The canvas each drop's name is painted on, in the order of the markers. */
+    function nameArt(scene: WorldScene): HTMLCanvasElement[] {
+      const labels: THREE.Object3D[] = [];
+      scene.scene.getObjectByName(LOOT_MARKERS_NAME)!.traverseVisible((object) => {
+        if (object.name === LOOT_LABEL_NAME) labels.push(object);
+      });
+      return labels.map((label) => (label.children[0] as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>).material.map!.image as HTMLCanvasElement);
+    }
+
     it("is pressed by its name before a body, a body before its model, and its model before the ground, the player's own body no part of it", () => {
       const scene = dropsAround();
       // A body standing on the ground under the name is drawn over it, and the name still takes the press.
@@ -3622,29 +3636,15 @@ describe('what a pointer is over, and the target', () => {
       expect(scene.pressTargetAt(fang.x, fang.y)).toEqual({ kind: 'loot', lootId: 'fang' });
     });
 
-    it('raises a beam from a rare and an epic drop, glows under an uncommon, a rare, and an epic one, and names each, all in its color, a trophy as a common drop', () => {
+    it('raises a beam from a rare and an epic drop, glows under an uncommon, a rare, and an epic one, and names each, all in its color', () => {
       expect(RARITY_COLORS).toEqual({ common: 0xf2efe8, uncommon: 0x7aea4b, rare: 0x4998fe, epic: 0xd06fed });
       const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger, trophy: lyingDagger });
       scene.enterSpace(world());
       scene.placeEntity(player());
-      const inks: unknown[] = [];
-      const context = {
-        fillStyle: '',
-        scale() {},
-        fillRect() {},
-        strokeRect() {},
-        measureText: () => ({ width: 14 }),
-        fillText() {
-          inks.push(this.fillStyle);
-        },
-      };
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
-      try {
-        for (const [index, rarity] of RARITIES.entries()) scene.showLoot(drop(rarity, 4 + index * 3, 4, rarity));
-        scene.showLoot({ lootId: 'wisp', x: 16, z: 4, contents: { kind: 'trophy', monsterKind: 'ghost' } });
-      } finally {
-        vi.restoreAllMocks();
-      }
+      const paintedOn = recordCanvases();
+      onTestFinished(() => void vi.restoreAllMocks());
+      for (const [index, rarity] of RARITIES.entries()) scene.showLoot(drop(rarity, 4 + index * 3, 4, rarity));
+      scene.showLoot({ lootId: 'wisp', x: 16, z: 4, contents: { kind: 'trophy', monsterKind: 'ghost' } });
       expect(shown(scene, LOOT_BEAM_NAME).map((beam) => [beam.parent!.position.x, beam.material.color.getHex()])).toEqual([
         [10, RARITY_COLORS.rare],
         [13, RARITY_COLORS.epic],
@@ -3654,7 +3654,28 @@ describe('what a pointer is over, and the target', () => {
         [10, RARITY_COLORS.rare],
         [13, RARITY_COLORS.epic],
       ]);
-      expect(inks).toEqual([...RARITIES, 'common' as const].map((rarity) => `#${RARITY_COLORS[rarity].toString(16)}`));
+      const names = nameArt(scene).map((art) => paintedOn(art).texts[0]!.color);
+      expect(names.slice(0, RARITIES.length)).toEqual(RARITIES.map((rarity) => `#${RARITY_COLORS[rarity].toString(16)}`));
+    });
+
+    it("names a trophy on a leather tag with a skull, in no rarity's color, and a drop that takes its marker on a plate again", () => {
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger, trophy: lyingDagger });
+      scene.enterSpace(world());
+      scene.placeEntity(player());
+      const paintedOn = recordCanvases();
+      onTestFinished(() => void vi.restoreAllMocks());
+      const named = () => nameArt(scene).map(paintedOn);
+      const trophy = { texts: [{ text: 'Ghostly Wisp', color: '#ffe9c9' }], fills: [], shapes: ['#7c3d27', '#ffe9c9'] };
+      const showTrophy = (): void => scene.showLoot({ lootId: 'wisp', x: 12, z: 10, contents: { kind: 'trophy', monsterKind: 'ghost' } });
+
+      showTrophy();
+      expect(named()).toEqual([trophy]);
+      scene.removeLoot('wisp', true);
+      scene.showLoot(drop('dagger', 12, 10));
+      expect(named()).toMatchObject([{ texts: [{ text: 'Dagger', color: `#${RARITY_COLORS.rare.toString(16)}` }], fills: [{ left: 0, top: 0 }], shapes: [] }]);
+      scene.removeLoot('dagger', true);
+      showTrophy();
+      expect(named()).toEqual([trophy]);
     });
 
     it('brightens and dims a rare and an epic beam together, and holds them steady under reduced motion', () => {
@@ -5219,11 +5240,11 @@ describe('blows, falls, and raises', () => {
 });
 
 describe('overlay artwork', () => {
-  /** The body grows a line at a time and its two paddings are fixed, so the frame is `lines * 12 + 14` tall. */
+  /** The body grows a line at a time and its two paddings are fixed, so the frame is `lines * 16 + 18` tall. */
   it.each([
-    [1, 26],
-    [2, 38],
-    [4, 62],
+    [1, 34],
+    [2, 50],
+    [4, 82],
   ])('frames %i bubble line(s) at %ipx tall', (count, height) => {
     expect(speechBubbleFrameSize(Array<string>(count).fill('Hallo'), 'say').height).toBe(height);
   });
@@ -5235,80 +5256,40 @@ describe('overlay artwork', () => {
 
   /**
    * As wide as its widest line, between three corner radii and a full line's width.
-   * Without a canvas to measure on, a character is taken as 6.6px wide.
+   * Without a canvas to measure on, a character is taken as 9.6px wide.
    */
   it('fits the width of a bubble to its text', () => {
-    expect(speechBubbleFrameSize(['J'], 'say').width).toBe(24);
+    expect(speechBubbleFrameSize([''], 'say').width).toBe(24);
     const short = speechBubbleFrameSize(['Hallo'], 'say').width;
     const longer = speechBubbleFrameSize(['Hallo', 'Hallo Welt'], 'say').width;
     expect(short).toBeGreaterThan(24);
     expect(longer).toBeGreaterThan(short);
-    expect(longer).toBeLessThan(156);
-    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'say').width).toBe(156);
+    expect(longer).toBeLessThan(176);
+    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'say').width).toBe(176);
   });
 
-  /** A yell's teeth stand 5px out on every side. */
+  /** A yell's teeth stand 6px out on every side. */
   it('frames a yell with room for its teeth', () => {
-    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'yell')).toEqual({ width: 166, height: 36 });
+    expect(speechBubbleFrameSize(['Hallo Welt, wie geht es dir heute?'], 'yell')).toEqual({ width: 188, height: 46 });
   });
 
-  it.each([
-    ['player', NAME_PLAQUE.playerBackground],
-    ['peer', NAME_PLAQUE.playerBackground],
-    ['npc', NAME_PLAQUE.npcBackground],
-  ] as const)('gives a hale %s a plaque', (kind, background) => {
-    expect(namePlaqueBackground(kind, 'hale', false)).toBe(background);
-  });
-
-  it('gives a hale monster a plaque only while it is the target', () => {
-    expect(namePlaqueBackground('monster', 'hale', false)).toBeUndefined();
-    expect(namePlaqueBackground('monster', 'hale', true)).toBe(NAME_PLAQUE.playerBackground);
-  });
-
-  it.each(['grazed', 'wounded', 'hurt', 'failing'] as const)('tints a %s player, peer, and monster alike, and leaves an NPC as it is', (condition) => {
-    const tint = NAME_PLAQUE.conditionBackground[condition];
-    expect(namePlaqueBackground('player', condition, false)).toBe(tint);
-    expect(namePlaqueBackground('peer', condition, false)).toBe(tint);
-    expect(namePlaqueBackground('monster', condition, false)).toBe(tint);
-    expect(namePlaqueBackground('npc', condition, false)).toBe(NAME_PLAQUE.npcBackground);
-  });
-
-  it('tints a fallen player and peer, leaves an NPC as it is, and gives a nightmare driven off no plaque', () => {
-    const tint = NAME_PLAQUE.conditionBackground.fallen;
-    expect(namePlaqueBackground('player', 'fallen', false)).toBe(tint);
-    expect(namePlaqueBackground('peer', 'fallen', false)).toBe(tint);
-    expect(namePlaqueBackground('npc', 'fallen', false)).toBe(NAME_PLAQUE.npcBackground);
-    expect(namePlaqueBackground('monster', 'fallen', true)).toBeUndefined();
-  });
-
-  it('gives each band its own tint', () => {
-    expect(new Set(Object.values(NAME_PLAQUE.conditionBackground)).size).toBe(5);
-  });
-
-  /**
-   * Both baselines follow the **line box**, whose two numbers are recorded in `LINE_BOX` from an
-   * ink-row measurement.
-   */
-  it('places a bubble line one baseline offset below its box top', () => {
-    expect(baselineBelowBoxTop(5, 10)).toBe(15);
-    // A second line advances by `lineHeight`, and the baseline follows rigidly, so consecutive
-    // baselines are exactly `lineHeight` apart.
-    expect(baselineBelowBoxTop(5 + 12, 10)).toBe(27);
-  });
-
-  it('sizes the line box a pixel deeper than canvas metrics report', () => {
-    // The line box measures 13 at size 10 and 14 at size 11; `fontBoundingBoxDescent` reports 2 rather
-    // than 3, so reading it leaves the plaque box a pixel short and the text riding half a pixel up.
-    expect(lineBoxHeight(10)).toBe(13);
-    expect(lineBoxHeight(11)).toBe(14);
-  });
-
-  it('centers a plaque line box rather than its em box', () => {
-    // `ceil(14 + 4)` is an 18-tall box around a 14-tall line box: 2 above, baseline at 2 + 11.
-    expect(baselineInCenteredBox(18, 11)).toBe(13);
-    // `textBaseline: 'middle'` at `height / 2` would put it at 9 — low by the half-difference
-    // between the two boxes, which is the shift that made the plaque text look off.
-    expect(baselineInCenteredBox(18, 11)).not.toBe(18 / 2);
+  it("centers a plate's text by its font's line box, not its em box", () => {
+    const baselines: number[] = [];
+    const context = {
+      scale() {},
+      fillRect() {},
+      strokeRect() {},
+      measureText: () => ({ width: 40 }),
+      fillText: (_text: string, _x: number, y: number) => baselines.push(y),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    try {
+      // The browser's own font at 16px has a line box 19 tall with its baseline 16 down. The plate is 24 CSS pixels tall, which is 20 overlay pixels.
+      expect(renderTextPlate('Dagger', '#ffffff').heightPixels).toBe(20);
+      expect(baselines).toEqual([18.5]);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 
@@ -5405,40 +5386,48 @@ describe('quest marks', () => {
     expect([scene.questMarkerShown('npc:Hall/sana'), marks(scene)]).toEqual(['turnIn', [mark]]);
   });
 
-  it('draws a quest not finished yet as the ? in gray, in a material of its own beside the gold', () => {
+  it('fills a mark shown early with its picture as that comes in, drains the ready one of color for a quest not finished yet, and leaves one that failed empty', async () => {
+    const arrivals: (() => void)[] = [];
+    vi.spyOn(THREE.ImageLoader.prototype, 'loadAsync').mockImplementation(
+      (url) =>
+        new Promise((resolve, reject) => {
+          const file = url.split('/').at(-1)!;
+          arrivals.push(() => (file === 'quest-offer.png' ? reject(new Error('404')) : resolve(file as unknown as HTMLImageElement)));
+        }),
+    );
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => void vi.restoreAllMocks());
+
     const scene = makeScene();
-    scene.placeEntity(npc('npc:Hall/pugnax'));
-    scene.placeEntity(npc('npc:Hall/sana', 8));
-    const filled: [string, unknown][] = [];
-    const context = {
-      fillStyle: '',
-      scale() {},
-      strokeText() {},
-      measureText: () => ({ width: 14 }),
-      fillText(glyph: string) {
-        filled.push([glyph, this.fillStyle]);
-      },
-    };
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
-    try {
-      scene.showQuestMarkers(
-        new Map([
-          ['npc:Hall/pugnax', 'inProgress'],
-          ['npc:Hall/sana', 'turnIn'],
-        ]),
-      );
-      expect([scene.questMarkerShown('npc:Hall/pugnax'), scene.questMarkerShown('npc:Hall/sana')]).toEqual(['inProgress', 'turnIn']);
-      expect(filled).toEqual([
-        ['!', '#ffcf40'],
-        ['?', '#ffcf40'],
-        ['?', '#b8b8b8'],
-      ]);
-      const [gray, gold] = marks(scene).map((mesh) => mesh.material as THREE.MeshBasicMaterial);
-      expect(gray).not.toBe(gold);
-      expect((gray!.map!.image as HTMLCanvasElement).width).toBe((gold!.map!.image as HTMLCanvasElement).width);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    const kinds = ['offer', 'turnIn', 'inProgress'] as const;
+    kinds.forEach((kind, index) => scene.placeEntity(npc(`npc:Hall/${kind}`, 4 * index)));
+    scene.showQuestMarkers(new Map(kinds.map((kind) => [`npc:Hall/${kind}`, kind])));
+    const textures = marks(scene).map((mesh) => (mesh.material as THREE.MeshBasicMaterial).map!);
+    await scene.prewarm(recordingCompiler().renderer);
+    const uploads = textures.map((texture) => texture.version);
+
+    /** What is painted on each canvas from here on: a picture by its file with how it is blended, or a flat blend. */
+    const painted = new Map<HTMLCanvasElement, string[]>();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      const strokes: string[] = [];
+      painted.set(this, strokes);
+      const context = {
+        globalCompositeOperation: 'source-over',
+        drawImage: (picture: string) => strokes.push(`${context.globalCompositeOperation} ${picture}`),
+        fillRect: () => strokes.push(context.globalCompositeOperation),
+      };
+      return context as unknown as CanvasRenderingContext2D;
+    });
+    for (const arrive of arrivals) arrive();
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(1));
+
+    expect(textures.map((texture) => painted.get(texture.image as HTMLCanvasElement))).toEqual([
+      undefined,
+      ['source-over quest-ready.png'],
+      ['source-over quest-ready.png', 'saturation', 'destination-in quest-ready.png'],
+    ]);
+    // Each is uploaded again, from the texture its marks already drew with.
+    expect(textures.map((texture, index) => texture.version - uploads[index]!)).toEqual([0, 1, 1]);
   });
 
   it("stands over the top of a fixture's model the session marks, unturned with it, and goes with its sector", () => {
@@ -5484,6 +5473,8 @@ describe('quest marks', () => {
 });
 
 describe('name plaques hang off the entity node', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   /** Plaque canvases: screen-aligned planes textured from a canvas. */
   function plaqueCanvases(scene: WorldScene): HTMLCanvasElement[] {
     const canvases: HTMLCanvasElement[] = [];
@@ -5495,129 +5486,179 @@ describe('name plaques hang off the entity node', () => {
     return canvases;
   }
 
-  it('gives players and NPCs a plaque and monsters none', () => {
-    const scene = makeScene();
-
+  /** A scene with the player in it, whose clock the test moves, and what each plaque in it reads: its name, and how far across its bar is filled, in what color. */
+  function plaqued() {
+    const paintedOn = recordCanvases();
+    const clock = { ms: 0 };
+    const scene = makeScene(undefined, () => clock.ms);
     scene.placeEntity(player());
-    expect(plaqueCanvases(scene)).toHaveLength(1);
+    const reads = () =>
+      plaqueCanvases(scene).map((canvas) => {
+        const { texts, fills } = paintedOn(canvas);
+        const [ground, fill] = fills;
+        return { name: texts[0]?.text, bar: ground === undefined ? undefined : { color: fill?.color, share: (fill?.width ?? 0) / 51 } };
+      });
+    return { scene, clock, reads, paintedOn };
+  }
 
+  const HURT_BAR = { color: HEALTH_COLORS.hurt, share: expect.closeTo(0.375, 1) as number };
+
+  it('draws nothing under a healthy body nobody looks at or listens to', () => {
+    const { scene } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira' }));
     scene.placeEntity(player({ id: 'npc:EdariaSquare/libus', kind: 'npc', name: 'Libus' }));
-    expect(plaqueCanvases(scene)).toHaveLength(2);
-
     scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost' }));
-    expect(plaqueCanvases(scene)).toHaveLength(2);
+    expect(plaqueCanvases(scene)).toHaveLength(0);
   });
 
-  it('gives a nightmare a plaque while it is not hale, and takes it away when it is', () => {
-    const scene = makeScene();
-    scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost' }));
+  it("never names or bars the player's own body, hurt, targeted, pointed at, and speaking", () => {
+    const { scene } = plaqued();
+    scene.updateCondition('self', 'hurt');
+    scene.showSelection('self', PLAIN_MARK);
+    scene.showPointed('self');
+    scene.showSpeechBubble(said('self', ['Hallo'], 3000));
     expect(plaqueCanvases(scene)).toHaveLength(0);
+  });
 
-    scene.updateCondition('monster:1', 'hurt');
-    expect(plaqueCanvases(scene)).toHaveLength(1);
-    scene.updateCondition('monster:1', 'failing');
-    expect(plaqueCanvases(scene)).toHaveLength(1);
+  it('hangs a bare bar under a hurt dreamer, and their name over it while they are pointed at', () => {
+    const { scene, reads } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
+    expect(reads()).toEqual([{ name: undefined, bar: HURT_BAR }]);
+    scene.showPointed('peer');
+    expect(reads()).toEqual([{ name: 'Mira', bar: HURT_BAR }]);
+    scene.showPointed(undefined);
+    expect(reads()).toEqual([{ name: undefined, bar: HURT_BAR }]);
+    scene.updateCondition('peer', 'hale');
+    expect(reads()).toEqual([]);
+  });
 
-    scene.updateCondition('monster:1', 'hale');
-    expect(plaqueCanvases(scene)).toHaveLength(0);
+  it('holds a bar still as a mouse calls the name up over it, and hangs a bare one at the feet under a finger', () => {
+    const footOfBar = (coarse: boolean, pointed: boolean): number => {
+      const scene = makeScene();
+      scene.coarsePointer = coarse;
+      scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
+      if (pointed) scene.showPointed('peer');
+      const plate = entityStateOf(scene, 'peer').namePlaque!.children[0] as THREE.Mesh;
+      // The bar is the foot of either plate.
+      return -plate.position.y + planeSize(plate).height / 2;
+    };
+    expect(footOfBar(false, false)).toBeCloseTo(footOfBar(false, true), 1);
+    expect(footOfBar(true, false)).toBeLessThan(footOfBar(true, true) - 0.2);
+  });
+
+  it('names a speaker while their bubble is up, one who comes into view with it up too, and no longer once it has run out', () => {
+    const { scene, clock, reads } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
+    scene.showSpeechBubble(said('peer', ['Hallo'], 1000));
+    scene.showSpeechBubble(said('npc:libus', ['Hallo'], 2000));
+    expect(reads()).toEqual([{ name: 'Mira', bar: HURT_BAR }]);
+    scene.placeEntity(player({ id: 'npc:libus', kind: 'npc', name: 'Libus' }));
+    expect(reads().map(({ name }) => name)).toEqual(['Mira', 'Libus']);
+    clock.ms = 1000;
+    scene.tick(0.016);
+    expect(reads().map(({ name }) => name)).toEqual([undefined, 'Libus']);
+    clock.ms = 2000;
+    scene.tick(0.016);
+    expect(reads()).toEqual([{ name: undefined, bar: HURT_BAR }]);
+  });
+
+  it("fills the target's bar to the share it is told, in the color of that share's band, and everyone else's to the middle of theirs", () => {
+    const { scene, reads } = plaqued();
+    for (const id of ['first', 'second']) scene.placeEntity(player({ id, kind: 'peer', name: id, condition: 'hurt' }));
+    scene.showSelection('first', PLAIN_MARK);
+    scene.showTargetHealth(0.2);
+    expect(reads()).toEqual([
+      { name: 'first', bar: { color: HEALTH_COLORS.failing, share: expect.closeTo(0.2, 1) as number } },
+      { name: undefined, bar: HURT_BAR },
+    ]);
+    // Until it is told the new target's, it knows no more of them than of anyone.
+    scene.showSelection('second', PLAIN_MARK);
+    expect(reads()).toEqual([
+      { name: undefined, bar: HURT_BAR },
+      { name: 'second', bar: HURT_BAR },
+    ]);
+  });
+
+  it("draws the target's bar anew only as its fill moves by a pixel or its color changes", () => {
+    const { scene } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'wounded' }));
+    scene.showSelection('peer', PLAIN_MARK);
+    const drawn = (share: number): HTMLCanvasElement => {
+      scene.showTargetHealth(share);
+      return plaqueCanvases(scene)[0]!;
+    };
+    const first = drawn(0.6);
+    expect(drawn(0.601)).toBe(first);
+    expect(drawn(0.63)).not.toBe(first);
+    // Both fill the same pixels, on either side of a band's edge.
+    const above = drawn(0.7501);
+    expect(drawn(0.75)).not.toBe(above);
+  });
+
+  it("colors a nightmare's name by its level against the player's as that rises, and names a dreamer and an NPC in colors of their own", () => {
+    const { scene, paintedOn } = plaqued();
+    const color = (): string => paintedOn(plaqueCanvases(scene)[0]!).texts[0]!.color;
+    const place = (entity: Partial<ClientEntity>): void => scene.placeEntity(player({ id: 'other', ...entity }));
+    scene.setOwnLevel(9);
+    place({ kind: 'monster', name: 'Ghost', level: 13 });
+    scene.showPointed('other');
+    expect(color()).toBe(LEVEL_COLORS.red);
+    scene.setOwnLevel(12);
+    expect(color()).toBe(LEVEL_COLORS.yellow);
+    place({ kind: 'peer', name: 'Mira', level: 30 });
+    expect(color()).toBe('#fff7e4');
+    place({ kind: 'npc', name: 'Libus' });
+    expect(color()).toBe('#bfe9ff');
   });
 
   it("names a nightmare in the reader's language, and a dreamer as they are called", () => {
-    const written: string[] = [];
-    const context = { scale() {}, fillRect() {}, strokeRect() {}, measureText: () => ({ width: 40 }), fillText: (text: string) => written.push(text) };
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
     setLocale('de');
     try {
-      const scene = makeScene();
-      scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost', condition: 'hurt' }));
-      scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Ghost' }));
-      expect(written).toEqual(['Gespenst', 'Ghost']);
+      const { scene, reads } = plaqued();
+      scene.placeEntity(player({ id: 'other', kind: 'monster', name: 'Ghost' }));
+      scene.showPointed('other');
+      expect(reads()[0]!.name).toBe('Gespenst');
+      scene.placeEntity(player({ id: 'other', kind: 'peer', name: 'Ghost' }));
+      expect(reads()[0]!.name).toBe('Ghost');
     } finally {
       setLocale('en');
-      vi.restoreAllMocks();
     }
   });
 
   it("names an elite by its trait and its kind, in the reader's language, and again once its trait changes", () => {
-    const written: string[] = [];
-    const context = { scale() {}, fillRect() {}, strokeRect() {}, measureText: () => ({ width: 40 }), fillText: (text: string) => written.push(text) };
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
     try {
-      const scene = makeScene();
-      const ghost = { id: 'monster:1', kind: 'monster', name: 'Ghost', condition: 'hurt' } as const;
-      scene.placeEntity(player({ ...ghost, rank: 'elite', trait: 'stony' }));
+      const { scene, reads } = plaqued();
+      const ghost = { id: 'monster:1', kind: 'monster', name: 'Ghost' } as const;
+      const named = (overrides: Partial<ClientEntity>): string | undefined => {
+        scene.placeEntity(player({ ...ghost, ...overrides }));
+        scene.showPointed(ghost.id);
+        return reads()[0]!.name;
+      };
+      expect(named({ rank: 'elite', trait: 'stony' })).toBe('Stony Ghost');
       setLocale('de');
-      scene.placeEntity(player({ ...ghost, rank: 'elite', trait: 'shielded' }));
-      scene.placeEntity(player({ ...ghost, rank: undefined, trait: undefined }));
-      expect(written).toEqual(['Stony Ghost', 'Schildbewehrtes Gespenst', 'Gespenst']);
+      expect(named({ rank: 'elite', trait: 'shielded' })).toBe('Schildbewehrtes Gespenst');
+      expect(named({ rank: undefined, trait: undefined })).toBe('Gespenst');
     } finally {
       setLocale('en');
-      vi.restoreAllMocks();
     }
   });
 
-  it("redraws a player's plaque when their condition changes, and takes the condition an entity is placed with", () => {
-    const scene = makeScene();
-    scene.placeEntity(player());
-    const [hale] = plaqueCanvases(scene);
-
-    scene.updateCondition('self', 'wounded');
-    const [wounded] = plaqueCanvases(scene);
-    expect(wounded).not.toBe(hale);
-    expect(plaqueCanvases(scene)).toHaveLength(1);
-
-    scene.placeEntity(player({ condition: 'fallen' }));
-    expect(plaqueCanvases(scene)).toHaveLength(1);
-    expect(plaqueCanvases(scene)[0]).not.toBe(wounded);
-  });
-
-  /** Re-placing the same entity must not stack a new plaque on each pass. */
-  it('does not accumulate plaques across repeated placements', () => {
-    const scene = makeScene();
-    for (let index = 0; index < 5; index += 1) scene.placeEntity(player());
-    expect(plaqueCanvases(scene)).toHaveLength(1);
+  it('keeps the plaque it has across placements that change nothing on it', () => {
+    const { scene } = plaqued();
+    const mira = player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' });
+    scene.placeEntity(mira);
+    const [drawn] = plaqueCanvases(scene);
+    for (let index = 0; index < 5; index += 1) scene.placeEntity({ ...mira, position: { x: 10 + index, z: 10 } });
+    expect(plaqueCanvases(scene)).toEqual([drawn]);
   });
 
   /**
-   * Counting proves no plaque was *added*; it cannot see that the old one was kept. Dropping the
-   * name term from the rebuild condition leaves the stale text on screen with the count unchanged.
-   */
-  it('rebuilds the plaque when the name changes', () => {
-    const scene = makeScene();
-    scene.placeEntity(player());
-    const [before] = plaqueCanvases(scene);
-
-    scene.placeEntity(player({ name: 'Renamed' }));
-
-    expect(plaqueCanvases(scene)).toHaveLength(1);
-    expect(plaqueCanvases(scene)[0]).not.toBe(before);
-  });
-
-  /**
-   * The kind drives the plaque's fill and its bold flag, so a peer promoted to `player` keeps the
-   * wrong styling if `kindChanged` is dropped — and the name is unchanged, so the name term cannot
-   * cover for it. This is why the source captures the kind *before* the assignment that overwrites
-   * it; nothing observed that ordering.
-   */
-  it('rebuilds the plaque when only the kind changes', () => {
-    const scene = makeScene();
-    scene.placeEntity(player({ kind: 'peer', name: 'Same' }));
-    const [before] = plaqueCanvases(scene);
-
-    scene.placeEntity(player({ kind: 'player', name: 'Same' }));
-
-    expect(plaqueCanvases(scene)).toHaveLength(1);
-    expect(plaqueCanvases(scene)[0]).not.toBe(before);
-  });
-
-  /**
-   * A rebuilt plaque owns a `PlaneGeometry` and a `CanvasTexture`-backed material that no later
-   * cleanup can reach once it is detached, so a bare `removeFromParent()` leaks both on
-   * every rename or kind change.
+   * A replaced plaque owns a `PlaneGeometry` and a `CanvasTexture`-backed material that no later
+   * cleanup can reach once it is detached, so a bare `removeFromParent()` leaks both each time.
    */
   it('disposes the plaque it replaces rather than only detaching it', () => {
-    const scene = makeScene();
-    scene.placeEntity(player());
+    const { scene } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
 
     const disposed: string[] = [];
     scene.scene.traverse((object) => {
@@ -5626,12 +5667,12 @@ describe('name plaques hang off the entity node', () => {
       if (!mesh.isMesh || !(material?.map?.image instanceof HTMLCanvasElement)) return;
       vi.spyOn(mesh.geometry, 'dispose').mockImplementation(() => disposed.push('geometry'));
       vi.spyOn(material, 'dispose').mockImplementation(() => disposed.push('material'));
+      vi.spyOn(material.map, 'dispose').mockImplementation(() => disposed.push('texture'));
     });
 
-    scene.placeEntity(player({ name: 'Renamed' }));
+    scene.showPointed('peer');
 
-    expect(disposed).toContain('geometry');
-    expect(disposed).toContain('material');
+    expect(disposed.sort()).toEqual(['geometry', 'material', 'texture']);
   });
 
   describe('which plaque shows over which', () => {
@@ -5650,30 +5691,26 @@ describe('name plaques hang off the entity node', () => {
       return (plate.material as THREE.MeshBasicMaterial).depthTest;
     }
 
-    /** The player at 10, and peers at 8 (hale), 11 (the target), and 12 (hurt). */
+    /** The player at 10, and peers at 8 (hale, and speaking), 11 (the target), and 12 (hurt). */
     function crowd(): WorldScene {
       const scene = makeScene();
       scene.placeEntity(player());
       scene.placeEntity(player({ id: 'hale', kind: 'peer', position: { x: 8, z: 10 } }));
       scene.placeEntity(player({ id: 'target', kind: 'peer', position: { x: 11, z: 10 } }));
       scene.placeEntity(player({ id: 'hurt', kind: 'peer', condition: 'hurt', position: { x: 12, z: 10 } }));
+      scene.showSpeechBubble(said('hale', ['Hallo'], 60_000));
       scene.showSelection('target', PLAIN_MARK);
       scene.tick(0.016);
       return scene;
     }
 
-    function orders(scene: WorldScene): number[] {
-      return [11, 12, 10, 8].map((x) => plateAt(scene, x)!.renderOrder);
-    }
-
-    it("draws the target's plaque over a hurt one, a hurt one over the own, and the own over the rest, none hidden by another", () => {
+    it("draws the target's plaque over a hurt one, and a hurt one over the rest, none hidden by another", () => {
       const scene = crowd();
 
-      const [target, hurt, own, hale] = orders(scene);
+      const [target, hurt, hale] = [11, 12, 8].map((x) => plateAt(scene, x)!.renderOrder);
       expect(target).toBeGreaterThan(hurt!);
-      expect(hurt).toBeGreaterThan(own!);
-      expect(own).toBeGreaterThan(hale!);
-      for (const x of [8, 10, 11, 12]) expect((plateAt(scene, x)!.material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
+      expect(hurt).toBeGreaterThan(hale!);
+      for (const x of [8, 11, 12]) expect((plateAt(scene, x)!.material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
     });
 
     it('draws a more hurt plaque over a less hurt one', () => {
@@ -5684,7 +5721,6 @@ describe('name plaques hang off the entity node', () => {
       scene.tick(0.016);
 
       expect(plateAt(scene, 12)!.renderOrder).toBeGreaterThan(plateAt(scene, 8)!.renderOrder);
-      expect(plateAt(scene, 8)!.renderOrder).toBeGreaterThan(plateAt(scene, 10)!.renderOrder);
     });
 
     it("draws the target's plaque over even a fallen one", () => {
@@ -5696,30 +5732,44 @@ describe('name plaques hang off the entity node', () => {
       expect(plateAt(scene, 6)!.renderOrder).toBeGreaterThan(plateAt(scene, 12)!.renderOrder);
     });
 
-    it("shows only the target's plaque through the world, and the plaque of the one it was no longer", () => {
-      const scene = crowd();
-      expect([8, 10, 11, 12].map((x) => depthTested(plateAt(scene, x)!))).toEqual([true, true, false, true]);
-
-      scene.showSelection('hale', PLAIN_MARK);
-      scene.tick(0.016);
-      expect(plateAt(scene, 8)!.renderOrder).toBeGreaterThan(plateAt(scene, 12)!.renderOrder);
-      expect([8, 10, 11, 12].map((x) => depthTested(plateAt(scene, x)!))).toEqual([false, true, true, true]);
-      expect(plateAt(scene, 11)!.renderOrder).toBeLessThan(plateAt(scene, 10)!.renderOrder);
+    it('moves the name and the drawing through the world with the target between two dreamers hurt alike, and the first keeps a bare bar', () => {
+      const paintedOn = recordCanvases();
+      const scene = makeScene();
+      const xs = { first: 8, second: 12 };
+      for (const [id, x] of Object.entries(xs)) scene.placeEntity(player({ id, kind: 'peer', name: id, condition: 'hurt', position: { x, z: 10 } }));
+      const reads = () =>
+        Object.values(xs).map((x) => {
+          const plate = plateAt(scene, x)!;
+          const { texts, fills } = paintedOn((plate.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement);
+          return { name: texts[0]?.text, barred: fills.length > 0, through: !depthTested(plate) };
+        });
+      const choose = (id: string): void => {
+        scene.showSelection(id, PLAIN_MARK);
+        scene.tick(0.016);
+      };
+      choose('first');
+      expect(reads()).toEqual([
+        { name: 'first', barred: true, through: true },
+        { name: undefined, barred: true, through: false },
+      ]);
+      choose('second');
+      expect(reads()).toEqual([
+        { name: undefined, barred: true, through: false },
+        { name: 'second', barred: true, through: true },
+      ]);
+      expect(plateAt(scene, 12)!.renderOrder).toBeGreaterThan(plateAt(scene, 8)!.renderOrder);
     });
 
-    it("shows the player's own plaque through what hides them, under the target's and over the rest", () => {
+    it.each<[string, (scene: WorldScene) => void]>([
+      ['pointed at', (scene) => scene.showPointed('target')],
+      ['speaking', (scene) => void scene.showSpeechBubble(said('target', ['Hallo'], 60_000))],
+    ])('keeps the name of the target it was no longer while they are %s, through the world too, and a bare bar behind it', (_how, arrange) => {
       const scene = crowd();
-      scene.addSector(outdoorSector('Land', { x: 0, z: 0 }, { placements: [{ id: 'hall-1', modelId: 'hall', x: 10.2, z: 10.2, yaw: 0, elevation: 0 }] }));
+      scene.placeEntity(player({ id: 'grazed', kind: 'peer', condition: 'grazed', position: { x: 14, z: 10 } }));
+      arrange(scene);
+      scene.showSelection('hurt', PLAIN_MARK);
       scene.tick(0.016);
-      expect(depthTested(plateAt(scene, 10)!)).toBe(false);
-      const [target, hurt, own] = orders(scene);
-      expect(target).toBeGreaterThan(own!);
-      expect(own).toBeGreaterThan(hurt!);
-
-      scene.removeSector('Land');
-      scene.tick(0.1);
-      scene.tick(0.1);
-      expect(depthTested(plateAt(scene, 10)!)).toBe(true);
+      expect([11, 12, 14].map((x) => depthTested(plateAt(scene, x)!))).toEqual([false, false, true]);
     });
 
     it('shows the name of a hale nightmare only while it is the target', () => {
@@ -5785,6 +5835,7 @@ describe('overlay art keeps a readable size', () => {
     scene.enterSpace(world());
     scene.addSector(doored);
     scene.placeEntity(player());
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', condition: 'hurt' }));
     scene.showRefusal({ kind: 'doorClosed', sector: doored.name, doorId: 'exit' });
     scene.setViewportSize(PHONE.width, PHONE.height);
     scene.applyZoomFactor(PLAYER_ZOOM.minFactor);
@@ -6008,6 +6059,15 @@ describe('scatter', () => {
     scene.tick(0.016);
     expect(groundMeshes(scene).length).toBeGreaterThan(0);
     expect(unheld(programVariants(scene.scene))).toEqual([]);
+  });
+
+  /** A program's first use waits on the GPU process, for milliseconds in a frame the page paints much in. */
+  it('takes the first use of every program it compiled before it ends', async () => {
+    const scene = makeScene(scatterAssets());
+    const { renderer, compileAsync, unused } = recordingCompiler();
+    await scene.prewarm(renderer);
+    expect(compileAsync).toHaveBeenCalled();
+    expect(unused()).toEqual([]);
   });
 
   it('drops a scatter placed for what its ground no longer is, or for a sector gone', () => {
@@ -7302,13 +7362,13 @@ describe('speech balloon art', () => {
   }
 
   it.each([
-    ['whisper', [{ color: '#000000', width: 1, dash: [3, 2] }]],
-    ['say', [{ color: '#000000', width: 1, dash: [] }]],
+    ['whisper', [{ color: '#2c2230', width: 1.7, dash: [4.5, 3] }]],
+    ['say', [{ color: '#2c2230', width: 1.7, dash: [] }]],
     [
       'yell',
       [
-        { color: '#000000', width: 3.6, dash: [] },
-        { color: 'rgb(255, 222, 0)', width: 1.6, dash: [] },
+        { color: '#2c2230', width: 4.8, dash: [] },
+        { color: 'rgb(255, 222, 0)', width: 2, dash: [] },
       ],
     ],
   ] as const)('outlines a %s balloon with %j', (kind, strokes) => {
@@ -7319,14 +7379,13 @@ describe('speech balloon art', () => {
     expect(recorded.strokes).toEqual(strokes);
   });
 
-  /** The world shows through the fill a little, as through the HUD's panels, while the lines stay solid black. */
-  it.each(['whisper', 'say', 'yell'] as const)('fills a %s balloon slightly translucent under solid text', (kind) => {
+  it.each(['whisper', 'say', 'yell'] as const)('fills a %s balloon with solid paper under text in ink', (kind) => {
     const recorded = recordingContext();
 
     paintSpeechBubble(recorded.context, ['Hallo'], kind, undefined);
 
-    expect(recorded.fillStyles).toEqual(['rgba(255, 255, 255, 0.85)']);
-    expect(recorded.textStyles).toEqual(['#000000']);
+    expect(recorded.fillStyles).toEqual(['#fbf1da']);
+    expect(recorded.textStyles).toEqual(['#2c2230']);
   });
 
   it("bursts a yell's outline into teeth", () => {
@@ -7400,7 +7459,7 @@ describe('speech balloon art', () => {
     const points = recorded.fills[0]!.points;
     const at = points.findIndex((point) => Math.abs(point.x - overlayTip.x) < 1e-9 && Math.abs(point.y - overlayTip.y) < 1e-9);
     expect(at).toBeGreaterThan(0);
-    for (const point of [points[at - 1]!, points[at + 1]!]) expect(point.x).toBeCloseTo(frame.width - 5 - 1.8);
+    for (const point of [points[at - 1]!, points[at + 1]!]) expect(point.x).toBeCloseTo(frame.width - 6 - 2.4);
   });
 
   it('draws no tail toward a tip inside the body', () => {

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { vi } from 'vitest';
-import type { ContactCompiler } from '@/scene/contactMaps';
+import type { PrewarmRenderer } from '@/scene/worldScene';
 
 /** What of the scene a mesh draws in three keys into its program. */
 interface Surroundings {
@@ -80,15 +80,18 @@ export function programVariants(
  * program while a material that drew with it lives, so a variant with none left would compile again.
  */
 export function recordingCompiler(): {
-  /** What `prewarm` is given: `compileAsync`, the render target bound as it is called, and the canvas whose context may be lost. */
-  renderer: ContactCompiler & Pick<THREE.WebGLRenderer, 'domElement'>;
+  /** What `prewarm` is given: `compileAsync`, the render target bound as it is called, the programs compiled, and the canvas whose context may be lost. */
+  renderer: PrewarmRenderer;
   compileAsync: ReturnType<typeof vi.fn<(root: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene | null) => Promise<THREE.Object3D>>>;
   /** What is drawn under the roots, into the target bound now, in a variant never compiled. */
   uncompiled: (...roots: THREE.Object3D[]) => string[];
   /** Those of `variants` no compiled material still holds. */
   unheld: (variants: Iterable<string>) => string[];
+  /** Those compiled whose first use is still to come. */
+  unused: () => string[];
 } {
   const holders = new Map<string, Set<THREE.Material>>();
+  const used = new Set<string>();
   let target: THREE.WebGLRenderTarget | null = null;
   const compileAsync = vi.fn((root: THREE.Object3D, _camera: THREE.Camera, scene?: THREE.Scene | null) => {
     const surroundings = surroundingsIn(scene);
@@ -111,10 +114,16 @@ export function recordingCompiler(): {
       setRenderTarget: (next) => {
         target = next as THREE.WebGLRenderTarget | null;
       },
+      info: {
+        get programs() {
+          return [...holders.keys()].map((variant) => ({ getUniforms: () => used.add(variant) }) as unknown as THREE.WebGLProgram);
+        },
+      },
     },
     compileAsync,
     uncompiled: (...roots) => drawn(roots).filter((variant) => !holders.has(variant)),
     unheld: (variants) => [...variants].filter((variant) => (holders.get(variant)?.size ?? 0) === 0),
+    unused: () => [...holders.keys()].filter((variant) => !used.has(variant)),
   };
 }
 

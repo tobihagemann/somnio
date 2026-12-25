@@ -4,10 +4,12 @@ import { SHADE_FADE_MS } from '@/ui/unitFrames';
 import { CHAT_IDLE_MS } from '@/ui/chatPane';
 import { REFUSAL_MS, TAB_SPRING_MS } from '@/ui/characterWindow';
 import { EXPERIENCE_GAIN_MS } from '@/ui/belt';
+import { ABILITY_PICTURES, SLOT_ONE_PICTURES } from '@/ui/abilityPictures';
 import { HUD_ICONS } from '@/ui/hudIcons';
 import { pathAbilitySays, talentRankLines } from '@/ui/talentText';
 import { ITEM_ICONS, WARDROBE_ICONS, WARDROBE_LINE_ICONS } from '@/ui/itemIcons';
 import { QUEST_BANNER_MS, QUEST_LINE_MS } from '@/ui/questFeedback';
+import { HEALTH_COLORS } from '@/scene/nameplates';
 import { placeName } from '@/ui/placeNames';
 import { TRACKER_SHOWN } from '@/ui/questTracker';
 import { SensedMarkers } from '@/ui/sensedMarkers';
@@ -42,6 +44,7 @@ import {
 import type { AbilityId, ActiveQuest, ItemInstance, People, QuestLog, SetBonuses, TalentId } from '@somnio/core';
 import type { HUDCallbacks } from '@/ui/hud';
 import { carrying, item, setOf } from './helpers/inventory';
+import { readOut } from './helpers/readOut';
 import { expectSameElements } from './helpers/sameElements';
 import { clientEntity } from './helpers/worldFixture';
 import type * as Lands from '../../core/src/lands.ts';
@@ -145,6 +148,11 @@ function drawnGlyph(node: Element | null): string | undefined {
   return node?.querySelector<HTMLElement>('.hud-glyph')?.style.getPropertyValue('--hud-glyph');
 }
 
+/** The picture of an ability, of slot 1, or of a control in `node`. */
+function drawnPicture(node: Element | null): string | undefined {
+  return node?.querySelector<HTMLImageElement>('.hud-picture')?.getAttribute('src') ?? undefined;
+}
+
 /** The picture of the item in `node`, which says which item it draws. */
 function drawnIcon(node: Element | null): string | undefined {
   return node?.querySelector<HTMLImageElement>('.hud-item-icon')?.getAttribute('src') ?? undefined;
@@ -156,6 +164,42 @@ let clock = 0;
 let wall = 0;
 const mounted: HTMLElement[] = [];
 const lifetimes: AbortController[] = [];
+
+/** What a part measures for the rest of the test, which happy-dom lays out as nothing. */
+function laid(of: 'offsetTop' | 'offsetHeight' | 'clientHeight' | 'scrollHeight', at: (node: HTMLElement) => number): void {
+  const spy = vi.spyOn(HTMLElement.prototype, of, 'get').mockImplementation(function (this: HTMLElement) {
+    return at(this);
+  });
+  onTestFinished(() => spy.mockRestore());
+}
+
+/** Stands in for the browser's `ResizeObserver`, which happy-dom stubs to report nothing, and returns what reports a new size of each part observed, as the browser does once the page is laid out. */
+function watchedSizes(): (part: Element) => void {
+  const watching = new Map<Element, () => void>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly report: () => void;
+
+      constructor(report: () => void) {
+        this.report = report;
+      }
+
+      observe(part: Element): void {
+        watching.set(part, this.report);
+      }
+
+      disconnect(): void {
+        for (const [part, report] of watching) if (report === this.report) watching.delete(part);
+      }
+    },
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  return (part) => {
+    expect(watching.has(part)).toBe(true);
+    watching.get(part)!();
+  };
+}
 
 /** A HUD in the document, so focus and blur behave as in a browser, on clocks the test moves. */
 function makeHUD(coarse = false) {
@@ -199,6 +243,10 @@ const HEALER = {
   heldBy: undefined,
   spec: undefined,
 } as const;
+/** Whose panel stands open at the right, by the service that sets its width. */
+const BOARD = { service: 'bountyBoard' } as const;
+const SHOP = { service: 'shopkeeper' } as const;
+const MASTER = { service: 'fighterMaster' } as const;
 const NO_CLOCK = { worldSeconds: undefined, place: undefined };
 const FIGHTER: ProgressionMessage = { ...NO_PROGRESSION_MESSAGE, level: 1, experience: 0, role: 'fighter', talents: [] };
 
@@ -241,14 +289,14 @@ describe("a mouse's HUD", () => {
     expect($('.hud-unit--target').classList.contains('hidden')).toBe(true);
     expect($('.hud-clock')).toBeDefined();
     expect([...hud.root.querySelectorAll('.hud-globe')].map((globe) => globe.getAttribute('aria-label'))).toEqual(['Health', 'Spirit']);
-    expect($('.hud-balance__arc')).toBeDefined();
+    expect($('.hud-belt__panel > .hud-balance .hud-bar')).toBeDefined();
     const keys = [...$('.hud-slots').children].map((slot) => slot.querySelector('.hud-slot__key')?.textContent);
     expect(keys).toEqual(['1', '2', '3', '4', '5', '6', 'F', 'R']);
     // Slots 2 to 6 wait for abilities: nothing to press, and no ability drawn in them.
     for (const slot of hud.root.querySelectorAll('.hud-slot--empty')) {
       expect(slot.tagName).toBe('SPAN');
       expect(slot.getAttribute('aria-hidden')).toBe('true');
-      expect(slot.querySelector('.hud-glyph')).toBeNull();
+      expect(slot.querySelector('.hud-picture')).toBeNull();
     }
     expect([...$('.hud-menu').querySelectorAll('button')].map((node) => node.getAttribute('aria-label'))).toEqual([
       'Players',
@@ -261,9 +309,9 @@ describe("a mouse's HUD", () => {
     expect([...hud.root.querySelectorAll('.hud-window')].every((window) => window.classList.contains('hidden'))).toBe(true);
   });
 
-  it('fills the globes and the Balance arc with the exact pools, each by its own maximum', () => {
+  it('fills the lanterns and the Balance bar with the exact pools, each by its own maximum', () => {
     const { hud, $ } = makeHUD();
-    hud.renderPools(POOLS);
+    hud.renderPools(POOLS, 0.5);
 
     const globe = (pool: string) => $(`.hud-globe--${pool}`);
     expect(globe('health').querySelector<HTMLElement>('.hud-globe__level')?.style.height).toBe('50.00%');
@@ -271,17 +319,36 @@ describe("a mouse's HUD", () => {
     expect([globe('health').getAttribute('aria-valuenow'), globe('health').getAttribute('aria-valuemax')]).toEqual(['30', '60']);
     expect(globe('spirit').querySelector<HTMLElement>('.hud-globe__level')?.style.height).toBe('50.00%');
     expect(globe('spirit').querySelector('.hud-globe__number')?.textContent).toBe('5');
-    expect($('.hud-balance__fill').getAttribute('stroke-dasharray')).toBe('25.00 200');
+    expect($('.hud-balance .hud-bar__fill').style.width).toBe('25.00%');
     expect($('.hud-balance').getAttribute('aria-label')).toBe('Balance 1/4');
 
     // A maximum that arrives as zero empties the pool rather than drawing NaN.
-    hud.renderPools({ ...POOLS, healthMax: 0 });
+    hud.renderPools({ ...POOLS, healthMax: 0 }, 0);
     expect(globe('health').querySelector<HTMLElement>('.hud-globe__level')?.style.height).toBe('0.00%');
   });
 
-  it('flashes the Balance arc for what a landed swing gives back', () => {
+  it("shows the player's Health on their own frame, and gives every Health bar the band its share stands in", () => {
     const { hud, $ } = makeHUD();
-    hud.renderPools(POOLS);
+    const own = $('.hud-unit--self .hud-bar');
+    const wolf = clientEntity({ id: 'monster:1', kind: 'monster', name: 'Wolf' });
+    hud.renderPools(POOLS, 0.5);
+    expect([own.getAttribute('aria-label'), own.querySelector<HTMLElement>('.hud-bar__fill')!.style.width]).toEqual(['Health 30/60', '50.00%']);
+    expect(hud.root.querySelectorAll('.hud-unit--self .hud-bar')).toHaveLength(1);
+    const bands = [1, 0.99, 0.75, 0.5, 0.25, 0.01, 0].map((share) => {
+      hud.renderPools(POOLS, share);
+      hud.renderTarget({ entity: wolf, health: share, effects: [], channel: undefined, raise: undefined }, false, 1);
+      hud.renderShade({ health: share, fallen: false });
+      return [own, $('.hud-unit--target .hud-bar'), $('.hud-shade .hud-bar')].map((bar) => bar.dataset['band']);
+    });
+    expect(bands).toEqual(['hale', 'grazed', 'wounded', 'hurt', 'failing', 'failing', 'fallen'].map((band) => [band, band, band]));
+    expect(hud.root.style.getPropertyValue('--hud-health-failing')).toBe(HEALTH_COLORS.failing);
+    // The Balance bar and the lanterns take no band.
+    expect($('.hud-balance .hud-bar').dataset['band']).toBeUndefined();
+  });
+
+  it('flashes the Balance bar for what a landed swing gives back', () => {
+    const { hud, $ } = makeHUD();
+    hud.renderPools(POOLS, 0.5);
     hud.flashBalanceGivenBack();
     expect($('.hud-balance').classList.contains('hud-balance--given-back')).toBe(true);
   });
@@ -289,19 +356,24 @@ describe("a mouse's HUD", () => {
   it('names and draws slot 1 for what it does at the target, grays it out at nothing, and lights it while on', () => {
     const { hud, $ } = makeHUD();
     const slot = $<HTMLButtonElement>('.hud-slot--act');
-    const shown = () => [slot.getAttribute('aria-label'), slot.dataset['look'], drawnGlyph(slot), slot.disabled, slot.getAttribute('aria-pressed')];
+    const shown = () => [slot.getAttribute('aria-label'), slot.dataset['look'], drawnPicture(slot), slot.disabled, slot.getAttribute('aria-pressed')];
 
     hud.renderSlotOne(false, undefined, false, undefined);
-    expect(shown()).toEqual(['Attack', 'attack', HUD_ICONS.attack.image, true, 'false']);
+    expect(shown()).toEqual(['Attack', 'attack', SLOT_ONE_PICTURES.attack, true, 'false']);
     hud.renderSlotOne(true, 'attack', false, undefined);
-    expect(shown()).toEqual(['Attack', 'attack', HUD_ICONS.attack.image, false, 'true']);
+    expect(shown()).toEqual(['Attack', 'attack', SLOT_ONE_PICTURES.attack, false, 'true']);
     hud.renderSlotOne(true, 'mend', false, undefined);
-    expect(shown()).toEqual(['Mend', 'mend', HUD_ICONS.mend.image, false, 'true']);
+    expect(shown()).toEqual(['Mend', 'mend', SLOT_ONE_PICTURES.mend, false, 'true']);
     hud.renderSlotOne(false, 'mend', true, undefined);
-    expect(shown()).toEqual(['Raise', 'raise', HUD_ICONS.raise.image, false, 'false']);
+    expect(shown()).toEqual(['Raise', 'raise', SLOT_ONE_PICTURES.raise, false, 'false']);
     // At nothing it keeps the look it last had.
     hud.renderSlotOne(false, undefined, false, undefined);
-    expect(shown()).toEqual(['Raise', 'raise', HUD_ICONS.raise.image, true, 'false']);
+    expect(shown()).toEqual(['Raise', 'raise', SLOT_ONE_PICTURES.raise, true, 'false']);
+    // Out of the world it forgets that, since the next dreamer may never raise anyone.
+    hud.setShown(false);
+    hud.setShown(true);
+    hud.renderSlotOne(false, undefined, false, undefined);
+    expect(shown()).toEqual(['Attack', 'attack', SLOT_ONE_PICTURES.attack, true, 'false']);
     expect($('.hud-slot--act')).toBe(slot);
   });
 
@@ -316,22 +388,18 @@ describe("a mouse's HUD", () => {
     expect(button('Walk').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it.each([false, true])('draws the gaze lock beside Walk, always enabled, as the reticle while locked, and reports a press (coarse %s)', (coarse) => {
+  it.each([false, true])('draws the gaze lock beside Walk, always enabled, lit while locked, and reports a press (coarse %s)', (coarse) => {
     const { hud, $, named } = makeHUD(coarse);
     const lock = $<HTMLButtonElement>(coarse ? '.hud-orb--lock' : '.hud-slot--lock');
-    const shown = () => [
-      lock.disabled,
-      lock.getAttribute('aria-pressed'),
-      lock.querySelector<HTMLElement>('.hud-glyph')!.style.getPropertyValue('--hud-glyph'),
-    ];
+    const shown = () => [lock.disabled, lock.getAttribute('aria-pressed'), drawnPicture(lock)];
     expect(lock.getAttribute('aria-label')).toBe('Lock facing');
     if (!coarse) expect(lock.nextElementSibling).toBe($('.hud-slot--walk'));
     hud.renderGazeLock(false);
-    expect(shown()).toEqual([false, 'false', HUD_ICONS.gazeFree.image]);
+    expect(shown()).toEqual([false, 'false', '/assets/UI/Kit/lock.png']);
     lock.click();
     expect(named('onToggleGazeLock')).toHaveLength(1);
     hud.renderGazeLock(true);
-    expect(shown()).toEqual([false, 'true', HUD_ICONS.gazeLocked.image]);
+    expect(shown()).toEqual([false, 'true', '/assets/UI/Kit/lock.png']);
     expect($(coarse ? '.hud-orb--lock' : '.hud-slot--lock')).toBe(lock);
   });
 
@@ -348,7 +416,7 @@ describe("a mouse's HUD", () => {
       ['5', null],
       ['6', null],
     ]);
-    expect([drawnGlyph(button('Cleave')), drawnGlyph(button('Lunge'))]).toEqual([HUD_ICONS.cleave.image, HUD_ICONS.lunge.image]);
+    expect([drawnPicture(button('Cleave')), drawnPicture(button('Lunge'))]).toEqual([ABILITY_PICTURES.cleave, ABILITY_PICTURES.lunge]);
     button('Lunge').click();
     expect(named('onUseAbility')).toEqual([['lunge']]);
 
@@ -445,9 +513,7 @@ describe("a mouse's HUD", () => {
 
     hud.renderSelf({ ...HEALER, people: 'lumina', role: undefined, condition: 'grazed', targeted: true });
     expect(frame.querySelector('.hud-unit__traits')?.textContent).toBe('Lumina · No role yet');
-    // The tint rings the portrait. The name stays plain text, and no word names the condition.
-    expect(frame.style.getPropertyValue('--hud-tint')).toBe('rgb(126, 201, 92)');
-    expect(frame.style.getPropertyValue('--hud-tint-ink')).toBe('');
+    // The name stays plain text, and no word names the condition.
     expect(frame.querySelector('.hud-unit__name')?.getAttribute('style')).toBeNull();
     expect(frame.textContent).toBe('1SmokewalkerLumina · No role yet');
     expect(frame.getAttribute('aria-pressed')).toBe('true');
@@ -462,12 +528,16 @@ describe("a mouse's HUD", () => {
     expect(named('onPressOwnFrame')).toEqual([[]]);
   });
 
-  it('shows the effects on the player and on their target in a row on each frame, a glyph each with the whole seconds it has left', () => {
+  it('shows the effects on the player and on their target in a row on each frame, each with the whole seconds it has left, by the picture of the ability it comes from or its own glyph', () => {
     const { hud, $ } = makeHUD();
     const ghost = clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost' });
     const own = $('.hud-unit--self .hud-effects');
     const shown = (row: Element) =>
-      [...row.querySelectorAll<HTMLElement>('.hud-effect')].map((effect) => [drawnGlyph(effect), effect.textContent, effect.getAttribute('aria-label')]);
+      [...row.querySelectorAll<HTMLElement>('.hud-effect')].map((effect) => [
+        drawnPicture(effect) ?? drawnGlyph(effect),
+        effect.textContent,
+        effect.getAttribute('aria-label'),
+      ]);
     expect(own.getAttribute('aria-label')).toBe('Effects');
     // Empty, the row stays out of the frame's accessible name.
     hud.renderSelf(HEALER);
@@ -475,19 +545,26 @@ describe("a mouse's HUD", () => {
 
     hud.renderSelf({ ...HEALER, effects: [{ effectId: 'braced', endsAtMs: 4200 }] });
     expect(own.getAttribute('aria-hidden')).toBeNull();
-    expect(shown(own)).toEqual([[HUD_ICONS.brace.image, '4s', 'Braced, 4 s left']]);
+    expect(shown(own)).toEqual([[ABILITY_PICTURES.brace, '4s', 'Braced, 4 s left']]);
     const braced = own.firstElementChild;
     clock = 2300;
     hud.tick(clock, NO_CLOCK);
-    expect(shown(own)).toEqual([[HUD_ICONS.brace.image, '2s', 'Braced, 2 s left']]);
+    expect(shown(own)).toEqual([[ABILITY_PICTURES.brace, '2s', 'Braced, 2 s left']]);
     // Applied again, it keeps its element and starts its seconds over.
     hud.renderSelf({ ...HEALER, effects: [{ effectId: 'braced', endsAtMs: 7000 }] });
     expect(own.firstElementChild).toBe(braced);
     expect(own.textContent).toBe('5s');
 
     // One without seconds lasts while its holder does.
-    hud.renderTarget({ entity: ghost, health: 1, effects: [{ effectId: 'challenged' }], channel: undefined, raise: undefined }, false, 1);
-    expect(shown($('.hud-unit--target .hud-effects'))).toEqual([[HUD_ICONS.challenge.image, '', 'Challenged']]);
+    hud.renderTarget(
+      { entity: ghost, health: 1, effects: [{ effectId: 'challenged' }, { effectId: 'stony' }], channel: undefined, raise: undefined },
+      false,
+      1,
+    );
+    expect(shown($('.hud-unit--target .hud-effects'))).toEqual([
+      [ABILITY_PICTURES.challenge, '', 'Challenged'],
+      [HUD_ICONS.stony.image, '', 'Stony'],
+    ]);
     hud.renderSelf(HEALER);
     expect(own.childElementCount).toBe(0);
     expect(own.getAttribute('aria-hidden')).toBe('true');
@@ -609,9 +686,8 @@ describe("a mouse's HUD", () => {
     expect(tot.classList.contains('hidden')).toBe(true);
     render({ entity: mira, health: 0.6 });
     expect(tot.classList.contains('hidden')).toBe(false);
-    expect($('.hud-tot__name').textContent).toBe('Mira');
+    expect($('.hud-tot .hud-unit__name').textContent).toBe('Mira');
     expect($<HTMLElement>('.hud-tot .hud-bar__fill').style.width).toBe('60.00%');
-    expect(tot.style.getPropertyValue('--hud-tint')).toBe('rgb(242, 217, 78)');
     expect(hud.occluders).toContain(tot);
     render(undefined);
     expect(tot.classList.contains('hidden')).toBe(true);
@@ -746,9 +822,9 @@ describe("a mouse's HUD", () => {
     expect(hud.portraits.target.parentElement).toBe(frame);
     expect([...hud.portraits.target.children].map((child) => child.className)).toEqual(['hud-level-chip hidden']);
 
-    hud.renderTarget({ entity: ghost, health: undefined, effects: [], channel: undefined, raise: undefined }, false, 1);
+    hud.renderTarget({ entity: ghost, health: 0.625, effects: [], channel: undefined, raise: undefined }, false, 1);
     expect(frame.classList.contains('hidden')).toBe(false);
-    expect(frame.textContent).toBe('TargetGhost');
+    expect(frame.textContent).toBe('Ghost');
     expect(frame.querySelector('.hud-unit__name')?.textContent).toBe('Ghost');
     expect(frame.getAttribute('style')).toBeNull();
     expect(frame.getAttribute('aria-label')).toBe('Target, wounded');
@@ -757,7 +833,7 @@ describe("a mouse's HUD", () => {
     hud.renderTarget({ entity: ghost, health: 0.42, effects: [], channel: undefined, raise: undefined }, true, 1);
     expect(frame.querySelector<HTMLElement>('.hud-bar__fill')?.style.width).toBe('42.00%');
     expect(frame.getAttribute('aria-label')).toBe('Target, wounded, facing locked');
-    expect(frame.textContent).toBe('TargetGhost');
+    expect(frame.textContent).toBe('Ghost');
     hud.renderTarget({ entity: { ...ghost, condition: 'hurt' }, health: 0.3, effects: [], channel: undefined, raise: undefined }, false, 1);
     expect(frame.getAttribute('aria-label')).toBe('Target, hurt');
     // A frame that swapped its elements under the pointer would lose a press on its ✕.
@@ -775,7 +851,7 @@ describe("a mouse's HUD", () => {
     expect(frame.classList.contains('hidden')).toBe(true);
   });
 
-  it("colors a target's level and name by its level against the player's, and a nightmare's tip says what that means for experience", () => {
+  it("colors a nightmare's level and name by its level against the player's, says in its tip what that means for experience, and colors no one else", () => {
     const { hud, $ } = makeHUD();
     const frame = $('.hud-unit--target');
     const framed = (entity: ClientEntity) => ({ entity, health: 1, effects: [], channel: undefined, raise: undefined });
@@ -801,16 +877,23 @@ describe("a mouse's HUD", () => {
     hud.renderTarget(framed({ ...wolf, level: 15 }), false, 11);
     expect(shown()).toEqual(['15', 'red']);
 
-    // A boss says so over its name.
+    // A boss says so under its name, and a dreamer their people.
+    const traits = () => {
+      const node = $('.hud-unit--target .hud-unit__traits');
+      return node.classList.contains('hidden') ? undefined : node.textContent;
+    };
+    expect(traits()).toBeUndefined();
     const boar = clientEntity({ id: 'monster:2', kind: 'monster', name: 'Boar', level: 9, rank: 'boss' });
     hud.renderTarget(framed(boar), false, 9);
-    expect(frame.querySelector('.hud-unit__caption')?.textContent).toBe('Target · Boss');
+    expect(traits()).toBe('Boss');
     hud.tick(clock, NO_CLOCK);
     expect(tipSays(hud.root)).toEqual(['Level 9 Boar', 'An even match.']);
 
-    // A dreamer is colored too, and an NPC, which has no level, is neither colored nor leveled.
-    hud.renderTarget(framed(clientEntity({ id: 'peer-1', kind: 'peer', name: 'Mira', level: 12 })), false, 9);
-    expect([...shown(), frame.querySelector('.hud-unit__caption')?.textContent]).toEqual(['12', 'orange', 'Target']);
+    // Another dreamer is no enemy, so they have a level and no color, and an NPC has neither.
+    hud.renderTarget(framed(clientEntity({ id: 'peer-1', kind: 'peer', name: 'Mira', level: 12, people: 'sopors' })), false, 9);
+    expect([...shown(), traits()]).toEqual(['12', undefined, 'Sopors']);
+    hud.tick(clock, NO_CLOCK);
+    expect(tipSays(hud.root)).toEqual(['Level 12 Mira']);
     hud.renderTarget(framed(clientEntity({ id: 'npc:EdariaLibrary/libus', kind: 'npc', name: 'Libus' })), false, 9);
     expect([frame.querySelector('.hud-level-chip')?.classList.contains('hidden'), frame.dataset['con']]).toEqual([true, undefined]);
   });
@@ -818,16 +901,15 @@ describe("a mouse's HUD", () => {
   it("recolors the target as the player's level or the target's changes, keeping its elements", () => {
     const { hud, $ } = makeHUD();
     const frame = $('.hud-unit--target');
-    const mira = clientEntity({ id: 'peer-1', kind: 'peer', name: 'Mira', level: 7 });
+    const wolf = clientEntity({ id: 'monster:1', kind: 'monster', name: 'Wolf', level: 7 });
     const framed = (entity: ClientEntity) => ({ entity, health: 1, effects: [], channel: undefined, raise: undefined });
-    hud.renderTarget(framed(mira), false, 7);
+    hud.renderTarget(framed(wolf), false, 7);
     expect(frame.dataset['con']).toBe('yellow');
     const children = [...frame.querySelectorAll('*')];
-    // The player's progression raises them past her.
-    hud.renderTarget(framed(mira), false, 9);
+    // The player's progression raises them past it.
+    hud.renderTarget(framed(wolf), false, 9);
     expect(frame.dataset['con']).toBe('green');
-    // Her levelUp brings her even again.
-    hud.renderTarget(framed({ ...mira, level: 8 }), false, 9);
+    hud.renderTarget(framed({ ...wolf, level: 8 }), false, 9);
     expect([frame.querySelector('.hud-level-chip')?.textContent, frame.dataset['con']]).toEqual(['8', 'yellow']);
     expectSameElements([...frame.querySelectorAll('*')], children);
   });
@@ -930,24 +1012,24 @@ describe("a mouse's HUD", () => {
   it('shows the world clock with the moon by night and the sun by day, and the place the player stands in', () => {
     const { hud, $ } = makeHUD();
     const day = 500 * 336 * 86400;
-    const time = () => $('.hud-clock__time').textContent;
+    const time = () => `${$('.hud-clock__glyph').classList.contains('hud-clock__glyph--day') ? 'sun' : 'moon'} ${$('.hud-clock__time').textContent}`;
 
     hud.tick(clock, { worldSeconds: day + 22 * 3600 + 40 * 60 + 30, place: placeName('EdariaArena') });
-    expect(time()).toBe('☾22:40');
+    expect(time()).toBe('moon 22:40');
     expect($('.hud-clock__place').textContent).toBe('Arena');
     hud.tick(clock, { worldSeconds: day + 14 * 3600 + 5 * 60, place: placeName('EdariaSquare') });
-    expect(time()).toBe('☀14:05');
+    expect(time()).toBe('sun 14:05');
     expect($('.hud-clock__glyph').getAttribute('aria-hidden')).toBe('true');
     expect($('.hud-clock__place').textContent).toBe('Edaria Square');
     // The sun is up from 6 to 20, as the world's light has it.
     hud.tick(clock, { worldSeconds: day + 5 * 3600 + 59 * 60, place: undefined });
-    expect(time()).toBe('☾05:59');
+    expect(time()).toBe('moon 05:59');
     hud.tick(clock, { worldSeconds: day + 6 * 3600, place: undefined });
-    expect(time()).toBe('☀06:00');
+    expect(time()).toBe('sun 06:00');
     hud.tick(clock, { worldSeconds: day + 19 * 3600 + 59 * 60, place: undefined });
-    expect(time()).toBe('☀19:59');
+    expect(time()).toBe('sun 19:59');
     hud.tick(clock, { worldSeconds: day + 20 * 3600, place: undefined });
-    expect(time()).toBe('☾20:00');
+    expect(time()).toBe('moon 20:00');
   });
 
   it('opens the Players and Character windows from the menu, Players beside Character, lit while open, and closes each with the ✕ on its corner', () => {
@@ -962,12 +1044,14 @@ describe("a mouse's HUD", () => {
     expect([players.classList.contains('hud-window--beside'), character.classList.contains('hud-window--beside')]).toEqual([true, false]);
     // The newest on top.
     expect(Number(character.style.getPropertyValue('--hud-window-order'))).toBeGreaterThan(Number(players.style.getPropertyValue('--hud-window-order')));
-    // The ✕ leaves the title alone in its row, as a chrome button of the panel's own.
+    // The banner and the ✕ stand on the frame, outside the body, whose pages scroll.
     for (const window of [players, character]) {
-      expect([...window.querySelector('.hud-window__head')!.children].map((node) => node.tagName)).toEqual(['H2']);
-      expect(window.querySelector('.hud-window__close')!.parentElement).toBe(window);
-      expect(window.querySelector('.hud-window__close')!.classList.contains('fantasy-button')).toBe(true);
+      expect([...window.children].map((node) => node.className)).toEqual(['overlay-title', 'fantasy-close', 'hud-window__body']);
     }
+
+    // The banner names the dreamer, while the window and its ✕ go by what the window is.
+    hud.renderSelf(HEALER);
+    expect([character.querySelector('.overlay-title')?.textContent, character.getAttribute('aria-label')]).toEqual(['Smokewalker', 'Character']);
 
     button('Close Character').click();
     expect(character.classList.contains('hidden')).toBe(true);
@@ -1006,52 +1090,80 @@ describe("a mouse's HUD", () => {
     expect(quests.classList.contains('hidden')).toBe(true);
   });
 
-  it('stands the Players window and Talents beside the Character window where the window has room for both, and else stacks them, the newer on top', () => {
+  it('stands the Players window, Talents, and the Quest log beside the Character window where the window has room for both, and else stacks them, the newer on top', () => {
     const { hud, $, button } = makeHUD();
-    const beside = () => (['players', 'talents'] as const).map((id) => $(`.hud-window--${id}`).classList.contains('hud-window--beside'));
-    button('Talents').click();
-    button('Players').click();
-    expect(beside()).toEqual([false, false]);
-    // The edge each side, the Character window, an 8 px gap, and the 280 px Players window or the 696 px Talents.
-    hud.setViewport(1116, 800);
+    const beside = () => (['players', 'talents', 'quests'] as const).map((id) => $(`.hud-window--${id}`).classList.contains('hud-window--beside'));
+    for (const label of ['Talents', 'Quest log', 'Players']) button(label).click();
+    expect(beside()).toEqual([false, false, false]);
+    // The edge each side, the 456 px Character window, the gap, and Talents' 676 px, the log's 452 px, or the Players' 300 px.
+    hud.setViewport(1188, 800);
     button('Character').click();
-    expect(beside()).toEqual([true, true]);
-    hud.setViewport(1115, 800);
-    expect(beside()).toEqual([true, false]);
-    hud.setViewport(699, 800);
-    expect(beside()).toEqual([false, false]);
-    // Beside a carrier's panel, which takes 340 px and a gap more.
-    hud.setViewport(1463, 900);
-    hud.setCarrierPanelOpen(true);
-    expect(beside()).toEqual([true, false]);
-    hud.setViewport(1464, 900);
-    expect(beside()).toEqual([true, true]);
+    expect(beside()).toEqual([true, true, true]);
+    hud.setViewport(1187, 800);
+    expect(beside()).toEqual([true, false, true]);
+    hud.setViewport(963, 800);
+    expect(beside()).toEqual([true, false, false]);
+    hud.setViewport(811, 800);
+    expect(beside()).toEqual([false, false, false]);
+    // An open carrier's panel takes its width and a gap more: the board leaves the log room at 1440 px, and a master's does not.
+    hud.setViewport(1440, 900);
+    hud.setCarrierPanelOpen(BOARD);
+    expect(beside()).toEqual([true, false, true]);
+    hud.setCarrierPanelOpen(MASTER);
+    expect(beside()).toEqual([true, false, false]);
   });
 
-  it("stands every window beside a carrier's panel where there is room, and else closes them as the panel opens", () => {
-    const { hud, button } = makeHUD();
-    hud.setViewport(1280, 800);
-    button('Character').click();
-    hud.setCarrierPanelOpen(true);
-    button('Quest log').click();
-    button('Players').click();
-    expect([hud.root.classList.contains('hud--beside-carrier-panel'), hud.windowsBesideCarrierPanel]).toEqual([true, true]);
-    expect((['character', 'quests', 'players'] as const).map((id) => hud.isWindowOpen(id))).toEqual([true, true, true]);
+  it.each([
+    [1440, 'shop', SHOP, [true, true, true, true]],
+    [1440, 'board', BOARD, [true, true, true, true]],
+    [1440, 'master', MASTER, [true, true, true, true]],
+    [1100, 'shop', SHOP, [true, false, true, true]],
+    [1100, 'board', BOARD, [true, false, true, true]],
+    [1100, 'master', MASTER, [true, false, true, true]],
+    [927, 'shop', SHOP, [false, false, true, true]],
+    [760, 'shop', SHOP, [false, false, false, false]],
+    [760, 'board', BOARD, [false, false, false, false]],
+    [760, 'master', MASTER, [false, false, false, false]],
+  ] as const)(
+    'at %i px keeps beside the %s the windows both widths leave room for, and closes the others as it opens or the window narrows',
+    (width, _label, carrier, fits) => {
+      const { hud } = makeHUD();
+      const ids = ['character', 'talents', 'quests', 'players'] as const;
+      const open = () => ids.map((id) => hud.isWindowOpen(id));
+      hud.setViewport(width, 900);
+      for (const id of ids) hud.openWindow(id);
+      expect([open(), ids.map((id) => hud.fitsBeside(id, carrier))]).toEqual([[true, true, true, true], fits]);
+      hud.setCarrierPanelOpen(carrier);
+      expect(open()).toEqual(fits);
 
-    // Too narrow for the Character window beside the panel: the window narrowing closes the windows,
-    // and so does the panel opening.
-    hud.setViewport(700, 800);
-    expect([
-      hud.root.classList.contains('hud--beside-carrier-panel'),
-      hud.windowsBesideCarrierPanel,
-      hud.isWindowOpen('character'),
-      hud.isWindowOpen('quests'),
-    ]).toEqual([false, false, false, false]);
-    hud.setCarrierPanelOpen(false);
-    button('Quest log').click();
-    expect(hud.isWindowOpen('quests')).toBe(true);
-    hud.setCarrierPanelOpen(true);
-    expect(hud.isWindowOpen('quests')).toBe(false);
+      const { hud: wide } = makeHUD();
+      wide.setCarrierPanelOpen(carrier);
+      for (const id of ids) wide.openWindow(id);
+      wide.setViewport(width, 900);
+      expect(ids.map((id) => wide.isWindowOpen(id))).toEqual(fits);
+    },
+  );
+
+  it('closes only what no longer fits as one panel gives way to a wider one', () => {
+    const { hud } = makeHUD();
+    hud.setViewport(1000, 800);
+    hud.setCarrierPanelOpen(SHOP);
+    hud.openWindow('character');
+    hud.openWindow('players');
+    hud.setCarrierPanelOpen(MASTER);
+    expect([hud.isWindowOpen('character'), hud.isWindowOpen('players')]).toEqual([false, true]);
+  });
+
+  it("marks itself while the Shade's frame shows, its fading out included, so the windows start under it", () => {
+    const { hud } = makeHUD();
+    const marked = () => hud.root.classList.contains('hud--shade-shown');
+    expect(marked()).toBe(false);
+    hud.renderShade({ health: 0.4, fallen: false });
+    expect(marked()).toBe(true);
+    hud.renderShade({ health: 0, fallen: true });
+    expect(marked()).toBe(true);
+    hud.tick(clock + SHADE_FADE_MS, NO_CLOCK);
+    expect(marked()).toBe(false);
   });
 
   it('tells of every window it opens once it shows, and of every window it closes once it hides', () => {
@@ -1065,7 +1177,7 @@ describe("a mouse's HUD", () => {
     button('Character').click();
     button('Quest log').click();
     button('Close Quest log').click();
-    hud.setCarrierPanelOpen(true);
+    hud.setCarrierPanelOpen(BOARD);
     hud.setViewport(700, 800);
     expect([named('onWindowOpened'), named('onWindowClosed')]).toEqual([
       [['character'], ['quests']],
@@ -1076,12 +1188,11 @@ describe("a mouse's HUD", () => {
 
   it('lists each quest held with its lines and how far it has come, says where to turn in one that is done, and gives each up', () => {
     const { hud, $, button, named } = makeHUD();
-    const entries = () =>
-      [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('strong, p')].map((line) => line.textContent));
+    const entries = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('h3, p')].map(readOut));
     const empty = $('.hud-quests__empty');
     hud.renderQuests({ active: [], done: [] }, [], 1, undefined);
     expect([empty.classList.contains('hidden'), empty.textContent, entries()]).toEqual([false, 'You hold no quests. A gold ! marks who offers one.', []]);
-    expect($('.hud-window--quests .overlay-title').textContent).toBe('Quest log0/10');
+    expect([$('.hud-window--quests .overlay-title').textContent, $('.hud-quests__head').textContent]).toEqual(['Quest log', 'Your quests0/10']);
 
     hud.renderQuests(
       {
@@ -1099,15 +1210,20 @@ describe("a mouse's HUD", () => {
     expect(empty.classList.contains('hidden')).toBe(true);
     expect(entries()).toEqual([
       ["The Mystics' Trial", 'Find the hidden places Tacita speaks of. 2 of 3', 'Reward: 75 experience'],
-      ['Three Without a Fall', 'Drive off 3 nightmares. 3 of 3', 'Falling starts the count over.', 'Reward: 150 experience', 'Return to Pugnax.'],
-      ['A Word for Verna', 'Find Verna in the Blossom Meadow. 1 of 1', 'Reward: 75 experience', 'Turn it in to Verna.'],
+      ['Three Without a Fall', 'Drive off 3 nightmares. 3 of 3', 'Falling starts the count over.', 'Return to Pugnax.', 'Reward: 150 experience'],
+      ['A Word for Verna', 'Find Verna in the Blossom Meadow. 1 of 1', 'Turn it in to Verna.', 'Reward: 75 experience'],
+    ]);
+    expect([...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => node.classList.contains('quest-card--done'))).toEqual([
+      false,
+      true,
+      true,
     ]);
     // A line met is struck through; a run met in part, two of the three hidden places, is not.
-    expect([...$('.hud-list--quests').querySelectorAll('.service-text--met')].map((line) => line.textContent)).toEqual([
+    expect([...$('.hud-list--quests').querySelectorAll('.quest-objective--met')].map((line) => line.textContent)).toEqual([
       'Drive off 3 nightmares. 3 of 3',
       'Find Verna in the Blossom Meadow. 1 of 1',
     ]);
-    expect($('.hud-window--quests .overlay-title').textContent).toBe('Quest log3/10');
+    expect($('.hud-quests__count').textContent).toBe('3/10');
     button('Give up Three Without a Fall').click();
     expect(named('onAbandonQuest')).toEqual([['follow-through-task']]);
   });
@@ -1117,7 +1233,7 @@ describe("a mouse's HUD", () => {
     const actions = () =>
       [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [
         node.getAttribute('data-quest'),
-        [...node.querySelectorAll('.hud-quest__actions button')].map((action) => action.textContent),
+        [...node.querySelectorAll('.quest-card__actions button')].map((action) => action.textContent),
       ]);
     hud.renderQuests(
       {
@@ -1133,7 +1249,7 @@ describe("a mouse's HUD", () => {
     );
     expect(actions()).toEqual([
       ['fighter-trial', ['Give up']],
-      ['restless-graves', ['Share quest', 'Give up']],
+      ['restless-graves', ['Share', 'Give up']],
     ]);
     button('Share Restless Graves with dreamers near you').click();
     expect(named('onShareQuest')).toEqual([['restless-graves']]);
@@ -1143,34 +1259,25 @@ describe("a mouse's HUD", () => {
     const { hud, $ } = makeHUD();
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
     const log = { active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [] };
-    const actions = () => [...$('.hud-list--quests').querySelectorAll('.hud-quest__actions button')].map((action) => action.textContent);
+    const actions = () => [...$('.hud-list--quests').querySelectorAll('.quest-card__actions button')].map((action) => action.textContent);
     hud.renderQuests(log, [bounty], 1, undefined);
-    expect(actions()).toEqual(['Share quest', 'Give up']);
+    expect(actions()).toEqual(['Share', 'Give up']);
     hud.renderQuests(log, [{ ...bounty, land: 'NorthWood' }], 1, undefined);
     expect(actions()).toEqual(['Give up']);
   });
 
-  it('lists a bounty held by its definition, naming its land, and says to return to the bounty board once it is done', () => {
+  it('lists a bounty held by its definition, by what it asks over its land, and says to return to the bounty board once it is done', () => {
     const { hud, $, button, named } = makeHUD();
-    const entries = () =>
-      [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('strong, p')].map((line) => line.textContent));
+    const entries = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('h3, p')].map(readOut));
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } } as const;
     const holding = (count: number) => ({ active: [{ questId: bountyIdOf(bounty), progress: [count], definition: bounty }], done: [] });
     hud.renderQuests(holding(2), [], 1, undefined);
-    expect(entries()).toEqual([
-      ['Bounty: Arena', 'Drive off 6 Ghosts there. 2 of 6', 'Runs out in 5 h, when the board turns.', 'Reward: 72c, 173 experience, a magic item'],
-    ]);
+    expect(entries()).toEqual([['Drive off 6 Ghosts', 'Arena 2 of 6', 'Runs out in 5 h', 'Reward: 72c, 173 experience, a magic item']]);
     hud.renderQuests(holding(6), [], 1, undefined);
     expect(entries()).toEqual([
-      [
-        'Bounty: Arena',
-        'Drive off 6 Ghosts there. 6 of 6',
-        'Runs out in 5 h, when the board turns.',
-        'Reward: 72c, 173 experience, a magic item',
-        'Return to the bounty board.',
-      ],
+      ['Drive off 6 Ghosts', 'Arena 6 of 6', 'Return to the bounty board.', 'Runs out in 5 h', 'Reward: 72c, 173 experience, a magic item'],
     ]);
-    button('Give up Bounty: Arena. Drive off 6 Ghosts there.').click();
+    button('Give up Bounty: Arena. Drive off 6 Ghosts.').click();
     expect(named('onAbandonQuest')).toEqual([[bountyIdOf(bounty)]]);
   });
 
@@ -1178,12 +1285,12 @@ describe("a mouse's HUD", () => {
     const { hud, $ } = makeHUD();
     const bounty = { day: 3, land: 'Barrow', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
     hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [6], definition: bounty }], done: [] }, [], 1, undefined);
-    expect([...$('.hud-list--quests').querySelectorAll('p')].at(-1)?.textContent).toBe('Turn the bounty in to Memor.');
+    expect($('.quest-card__return').textContent).toBe('Turn the bounty in to Memor.');
   });
 
   it("says each quest's reward under its lines, its experience among it, and rebuilds the log when the player's level changes", () => {
     const { hud, $ } = makeHUD();
-    const rewards = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => node.querySelector('p:nth-of-type(2)')?.textContent);
+    const rewards = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => readOut(node.querySelector('p:nth-of-type(2)')));
     const log: QuestLog = {
       active: [
         { questId: 'restless-graves', progress: [2] },
@@ -1252,7 +1359,6 @@ describe("a mouse's HUD", () => {
     hud.showQuestNews(moved({ questId: 'restless-graves', progress: [3] }));
     hud.showQuestNews({ kind: 'done', held: { questId: 'newcomer-errand', progress: [1, 1, 1, 1, 1] } });
     expect(shown()).toEqual([undefined, "A Newcomer's Errand completeReturn to Libus."]);
-    expect(banner.querySelector('.hud-quest-banner__title')?.classList.contains('overlay-title')).toBe(true);
 
     // Another banner and two counts arrive while it shows: the banner waits its turn, and only the newer count after it.
     hud.showQuestNews({ kind: 'done', held: { questId: 'follow-through-task', progress: [3] } });
@@ -1281,12 +1387,249 @@ describe("a mouse's HUD", () => {
     expect(shown()).toEqual([undefined, undefined]);
   });
 
+  describe('while something else asks for the player where the line and the banner stand', () => {
+    const DONE = "A Newcomer's Errand completeReturn to Libus.";
+    const NEXT = 'Three Without a Fall completeReturn to Pugnax.';
+    const COUNT = 'Mend 60 health on other dreamers: 20/60';
+
+    function saying(coarse = true) {
+      const { hud, $ } = makeHUD(coarse);
+      const shown = () => [$('.hud-quest-line'), $('.hud-quest-banner')].map((node) => (node.classList.contains('hidden') ? undefined : node.textContent));
+      const tick = (elapsedMs = 0) => {
+        clock += elapsedMs;
+        hud.tick(clock, NO_CLOCK);
+      };
+      const done = () => hud.showQuestNews({ kind: 'done', held: { questId: 'newcomer-errand', progress: [1, 1, 1, 1, 1] } });
+      const later = () => {
+        hud.showQuestNews(moved({ questId: 'drawing-back-task', progress: [20] }));
+        hud.showQuestNews({ kind: 'done', held: { questId: 'follow-through-task', progress: [3] } });
+      };
+      return { hud, shown, tick, done, later };
+    }
+
+    /** What a prompt or the fallen notice is to the HUD: a part of it that shows or not. */
+    function asking(stand: (part: HTMLElement) => void): HTMLElement {
+      const part = document.createElement('section');
+      part.className = 'hidden';
+      stand(part);
+      return part;
+    }
+
+    it.each<[string, (hud: GameHUD) => (open: boolean) => void]>([
+      ["a carrier's panel", (hud) => (open) => hud.setCarrierPanelOpen(open ? BOARD : undefined)],
+      ['a window', (hud) => (open) => (open ? hud.openWindow('character') : hud.closeWindow('character'))],
+    ])('keeps them back under %s on a finger, then says them in their order', (_label, part) => {
+      const { hud, shown, tick, done, later } = saying();
+      const open = part(hud);
+      open(true);
+      tick();
+      done();
+      later();
+      tick(QUEST_BANNER_MS);
+      expect(shown()).toEqual([undefined, undefined]);
+      open(false);
+      tick();
+      expect(shown()).toEqual([undefined, DONE]);
+      tick(QUEST_BANNER_MS);
+      expect(shown()).toEqual([undefined, NEXT]);
+      tick(QUEST_BANNER_MS);
+      expect(shown()).toEqual([COUNT, undefined]);
+    });
+
+    it("says them at once beside a mouse's windows and a carrier's panel", () => {
+      const { hud, shown, tick, done } = saying(false);
+      hud.setCarrierPanelOpen(BOARD);
+      tick();
+      done();
+      expect(shown()).toEqual([undefined, DONE]);
+    });
+
+    /**
+     * The column under the target frame `column` px high, a prompt of 348 px in it, or 200 px squeezed to by a banner, and what is
+     * said: a count of 24 px, a banner of 163, or as tall as `tall` says. A part hidden or empty has no height.
+     */
+    function under(hud: GameHUD, column: () => number, squeezed = () => false, tall: (said: string) => number | undefined = () => undefined): HTMLElement {
+      const prompt = asking((part) => hud.standUnderTarget(part));
+      const asks = document.createElement('div');
+      asks.className = 'fantasy-scroll';
+      prompt.append(asks);
+      laid('clientHeight', (node) => (node === prompt.parentElement ? column() : node === asks && squeezed() ? 34 : 182));
+      laid('scrollHeight', () => 182);
+      laid('offsetHeight', (node) => {
+        if (node === prompt) return squeezed() ? 200 : 348;
+        if (node.classList.contains('hidden') || node.textContent === '') return 0;
+        return tall(node.textContent) ?? (node.classList.contains('hud-quest-line') ? 24 : 163);
+      });
+      prompt.classList.remove('hidden');
+      return prompt;
+    }
+
+    it("says under a shared quest's prompt on a mouse what the column has the height for, and the rest once it is answered", () => {
+      const { hud, shown, tick, done } = saying(false);
+      let column = 519;
+      const prompt = under(hud, () => column);
+      tick();
+      done();
+      expect(shown()).toEqual([undefined, DONE]);
+      // A px less, and the banner waits, while the count queued behind it passes, and the next is said at once.
+      hud.showQuestNews(moved({ questId: 'drawing-back-task', progress: [20] }));
+      column = 518;
+      tick();
+      expect(shown()).toEqual([COUNT, undefined]);
+      tick(QUEST_LINE_MS);
+      expect(shown()).toEqual([undefined, undefined]);
+      hud.showQuestNews(moved({ questId: 'drawing-back-task', progress: [20] }));
+      expect(shown()).toEqual([COUNT, undefined]);
+      // The banner cuts the count short as soon as it has the room.
+      prompt.classList.add('hidden');
+      tick();
+      expect(shown()).toEqual([undefined, DONE]);
+    });
+
+    it('holds a banner that arrives where it does not fit, without a trace of it, and one behind it that would', () => {
+      const { hud, shown, tick, done, later } = saying(false);
+      const prompt = under(
+        hud,
+        () => 480,
+        () => false,
+        (said) => (said === NEXT ? 60 : undefined),
+      );
+      tick();
+      done();
+      const parts = document.querySelectorAll('*').length;
+      expect(shown()).toEqual([undefined, undefined]);
+      later();
+      tick();
+      expect(shown()).toEqual([COUNT, undefined]);
+      expect(document.querySelectorAll('.hud-quest-banner, .hud-quest-line')).toHaveLength(2);
+      expect(document.querySelectorAll('*').length - parts).toBe(2);
+      prompt.classList.add('hidden');
+      tick();
+      expect(shown()).toEqual([undefined, DONE]);
+      tick(QUEST_BANNER_MS);
+      expect(shown()).toEqual([undefined, NEXT]);
+    });
+
+    it('says the newer of two counts alone, whichever of them fits', () => {
+      const { hud, shown, tick } = saying(false);
+      const OLD = 'Mend 60 health on other dreamers: 10/60';
+      const count = (progress: number) => hud.showQuestNews(moved({ questId: 'drawing-back-task', progress: [progress] }));
+      let column = 390;
+      let tall = OLD;
+      const prompt = under(
+        hud,
+        () => column,
+        () => false,
+        (said) => (said === tall ? 48 : undefined),
+      );
+      tick();
+      // The older waits, and the newer fits and takes its place.
+      count(10);
+      expect(shown()).toEqual([undefined, undefined]);
+      count(20);
+      expect(shown()).toEqual([COUNT, undefined]);
+      tick(QUEST_LINE_MS);
+      expect(shown()).toEqual([undefined, undefined]);
+      // The older shows, untouched as the newer is measured and waits, and is not said again as its room goes.
+      tall = COUNT;
+      count(10);
+      const said = document.querySelector('.hud-quest-line')?.firstElementChild;
+      count(20);
+      expect([shown()[0], document.querySelector('.hud-quest-line')?.firstElementChild === said]).toEqual([OLD, true]);
+      column = 0;
+      tick();
+      expect(shown()).toEqual([undefined, undefined]);
+      prompt.classList.add('hidden');
+      tick();
+      expect(shown()).toEqual([COUNT, undefined]);
+    });
+
+    it('measures what waits and what shows again as the column takes another width', () => {
+      const { hud, shown, tick, done } = saying(false);
+      let wraps = true;
+      under(
+        hud,
+        () => 519,
+        () => false,
+        () => (wraps ? 190 : undefined),
+      );
+      const column = document.querySelector<HTMLElement>('.hud-under-target')!;
+      const width = vi.spyOn(column, 'clientWidth', 'get').mockReturnValue(300);
+      tick();
+      done();
+      tick();
+      expect(shown()).toEqual([undefined, undefined]);
+      wraps = false;
+      width.mockReturnValue(600);
+      tick();
+      const said = document.querySelector('.hud-quest-banner')?.firstElementChild;
+      expect(shown()).toEqual([undefined, DONE]);
+      width.mockReturnValue(500);
+      tick();
+      expect([shown()[1], document.querySelector('.hud-quest-banner')?.firstElementChild === said]).toEqual([DONE, true]);
+      wraps = true;
+      width.mockReturnValue(300);
+      tick();
+      expect(shown()).toEqual([undefined, undefined]);
+    });
+
+    it('takes back a banner that squeezes a prompt come up over it, whose own height then says little', () => {
+      const { hud, shown, tick, done } = saying(false);
+      done();
+      tick();
+      expect(shown()).toEqual([undefined, DONE]);
+      under(
+        hud,
+        () => 420,
+        () => shown()[1] !== undefined,
+      );
+      tick();
+      expect(shown()).toEqual([undefined, undefined]);
+    });
+
+    it("says nothing under a shared quest's prompt on a finger, however high the screen", () => {
+      const { hud, shown, tick, done } = saying();
+      const prompt = under(hud, () => 2000);
+      tick();
+      done();
+      tick();
+      expect(shown()).toEqual([undefined, undefined]);
+      prompt.classList.add('hidden');
+      tick();
+      expect(shown()).toEqual([undefined, DONE]);
+    });
+
+    it.each<[string, boolean, (hud: GameHUD, part: HTMLElement) => void]>([
+      ["a shared quest's prompt on a finger", true, (hud, part) => hud.standUnderTarget(part)],
+      ['the fallen notice on a finger', true, (hud, part) => hud.standFallenNotice(part)],
+      ['the fallen notice on a mouse', false, (hud, part) => hud.standFallenNotice(part)],
+    ])('takes a banner back as %s comes up, and says it again ahead of the rest, unless it had half its time', (_label, coarse, stand) => {
+      const { hud, shown, tick, done, later } = saying(coarse);
+      const part = asking((node) => stand(hud, node));
+      done();
+      later();
+      tick(QUEST_BANNER_MS / 2 - 1);
+      part.classList.remove('hidden');
+      tick();
+      expect(shown()).toEqual([undefined, undefined]);
+      part.classList.add('hidden');
+      tick();
+      expect(shown()).toEqual([undefined, DONE]);
+      tick(QUEST_BANNER_MS / 2);
+      part.classList.remove('hidden');
+      tick();
+      part.classList.add('hidden');
+      tick();
+      expect(shown()).toEqual([undefined, NEXT]);
+    });
+  });
+
   it('says a quest taken on in a banner, under a small line saying so, with what it asks a line each, and a second waits its turn', () => {
     const { hud, $ } = makeHUD();
     const banner = $('.hud-quest-banner');
     const said = () => (banner.classList.contains('hidden') ? undefined : [...banner.querySelectorAll('p')].map((line) => [line.className, line.textContent]));
     const KICKER = ['hud-quest-banner__kicker', 'Quest accepted'];
-    const TITLE = 'overlay-title hud-quest-banner__title';
+    const TITLE = 'hud-quest-banner__title';
     const LINE = 'hud-quest-banner__line';
 
     hud.showQuestNews({ kind: 'accepted', held: { questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] } });
@@ -1307,7 +1650,7 @@ describe("a mouse's HUD", () => {
     expect(said()).toEqual([KICKER, [TITLE, "The Mystics' Trial"], [LINE, 'Find the hidden places Tacita speaks of.']]);
     clock += QUEST_BANNER_MS;
     hud.tick(clock, NO_CLOCK);
-    expect(said()).toEqual([KICKER, [TITLE, 'Bounty: Arena'], [LINE, 'Drive off 6 Ghosts there.']]);
+    expect(said()).toEqual([KICKER, [TITLE, 'Bounty: Arena'], [LINE, 'Drive off 6 Ghosts.']]);
   });
 
   it('says a quest turned in in a banner, with what it granted and paid in one line and each item it gave in its rarity, waiting behind a banner that shows', () => {
@@ -1322,7 +1665,7 @@ describe("a mouse's HUD", () => {
       items: [],
       ...paid,
     });
-    const TITLE = 'overlay-title hud-quest-banner__title';
+    const TITLE = 'hud-quest-banner__title';
     const LINE = 'hud-quest-banner__line';
 
     hud.showQuestNews(turnedIn({ questId: 'restless-graves', progress: [4] }, { experience: 1234.6, coins: 60 }));
@@ -1509,45 +1852,96 @@ describe("a mouse's HUD", () => {
     wall = boardTurnsAt(3) - HOUR_MS;
     hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [] }, [], 1, undefined);
     const tracker = $('.hud-tracker__expires');
-    const log = $('.hud-quest__expires');
+    const log = $('.quest-card__expires');
     const says = () => [tracker.textContent, log.textContent];
-    expect(says()).toEqual(['Runs out in 1 h', 'Runs out in 1 h, when the board turns.']);
+    expect(says()).toEqual(['Runs out in 1 h', 'Runs out in 1 h']);
     wall += 1;
     hud.tick(clock, NO_CLOCK);
-    expect(says()).toEqual(['Runs out in 59 min', 'Runs out in 59 min, when the board turns.']);
+    expect(says()).toEqual(['Runs out in 59 min', 'Runs out in 59 min']);
     wall = boardTurnsAt(3) + 5000;
     hud.tick(clock, NO_CLOCK);
-    expect(says()).toEqual(['Runs out in 0 min', 'Runs out in 0 min, when the board turns.']);
-    expect([$('.hud-tracker__expires'), $('.hud-quest__expires')]).toEqual([tracker, log]);
+    expect(says()).toEqual(['Runs out in 0 min', 'Runs out in 0 min']);
+    expect([$('.hud-tracker__expires'), $('.quest-card__expires')]).toEqual([tracker, log]);
   });
 
-  it("stands the tracker left of a carrier's panel and the windows open down the right edge where there is room beside the target frame, and else hides it", () => {
+  it("stands the tracker left of a carrier's panel where there is room beside the target frame, else hides it, and keeps it beside open windows", () => {
     const { hud, $, button } = makeHUD();
     const tracker = $('.hud-tracker');
     const beside = () => (tracker.classList.contains('hidden') ? undefined : hud.root.style.getPropertyValue('--hud-tracker-beside'));
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
     hud.setViewport(1920, 1080);
     expect(beside()).toBe('0px');
-    hud.setCarrierPanelOpen(true);
-    expect(beside()).toBe('348px');
-    hud.setCarrierPanelOpen(false);
+    hud.setCarrierPanelOpen(BOARD);
+    expect(beside()).toBe('484px');
+    hud.setCarrierPanelOpen(MASTER);
+    expect(beside()).toBe(undefined);
+    hud.setCarrierPanelOpen(undefined);
     button('Character').click();
-    expect(beside()).toBe('396px');
     button('Players').click();
-    expect(beside()).toBe(undefined);
-    hud.setViewport(2560, 1440);
-    expect(beside()).toBe('684px');
-    hud.setViewport(1280, 720);
-    expect(beside()).toBe(undefined);
-    button('Close Character').click();
-    button('Close Players').click();
     expect(beside()).toBe('0px');
-    hud.setCarrierPanelOpen(true);
+    hud.setViewport(1440, 900);
+    expect(beside()).toBe('0px');
+    hud.setCarrierPanelOpen(SHOP);
     expect(beside()).toBe(undefined);
   });
 
-  it('counts the tracker by its heading alone while its list is hidden, laid out once per count it says', () => {
+  it('hides the tracker for windows at the left that reach it both across and up, and keeps it over ones that end below it', () => {
+    const resized = watchedSizes();
     const { hud, $, button } = makeHUD();
+    const tracker = $('.hud-tracker');
+    let windowTop = 108;
+    laid('offsetTop', (node) => (node === tracker ? 76 : node.classList.contains('hud-window') ? windowTop : 0));
+    laid('offsetHeight', (node) => (node === tracker ? 250 : 0));
+    const held = { active: [{ questId: 'restless-graves', progress: [2] }], done: [] } satisfies QuestLog;
+    const shown = () => !tracker.classList.contains('hidden');
+    hud.renderQuests(held, [], 1, undefined);
+    hud.setViewport(1200, 700);
+    button('Character').click();
+    expect(shown()).toBe(true);
+    // Beside it, Talents ends at 1166 px, and the tracker starts at 938.
+    button('Talents').click();
+    expect(shown()).toBe(false);
+    // Another tab, or the Shade's frame fading out over it, changes how high it reaches with nothing drawing the HUD again.
+    windowTop = 340;
+    resized($('.hud-window--talents'));
+    expect(shown()).toBe(true);
+    windowTop = 108;
+    resized($('.hud-window--talents'));
+    expect(shown()).toBe(false);
+    hud.setViewport(1440, 900);
+    expect(shown()).toBe(true);
+  });
+
+  it("keeps the tracker under the clock over a carrier's panel low enough, and moves it beside one that grows up to it", () => {
+    const resized = watchedSizes();
+    const { hud, $ } = makeHUD();
+    const tracker = $('.hud-tracker');
+    const panel = document.createElement('div');
+    hud.standCarrierPanel(panel);
+    let panelTop = 420;
+    laid('offsetTop', (node) => (node === panel ? panelTop : node === tracker ? 76 : 0));
+    laid('offsetHeight', (node) => (node === tracker ? 250 : 0));
+    const held = { active: [{ questId: 'restless-graves', progress: [2] }], done: [] } satisfies QuestLog;
+    const placed = () => [
+      tracker.classList.contains('hidden') ? undefined : hud.root.style.getPropertyValue('--hud-tracker-beside'),
+      hud.root.style.getPropertyValue('--hud-panel-beside'),
+    ];
+    hud.renderQuests(held, [], 1, undefined);
+    hud.setViewport(1920, 1150);
+    hud.setCarrierPanelOpen(BOARD);
+    expect(placed()).toEqual(['0px', '484px']);
+    // Too narrow for both side by side, and still room over it.
+    hud.setViewport(1280, 1150);
+    expect(placed()).toEqual(['0px', '484px']);
+    panelTop = 330;
+    resized(panel);
+    expect(placed()).toEqual([undefined, '484px']);
+    hud.setViewport(1920, 1150);
+    expect(placed()).toEqual(['484px', '484px']);
+  });
+
+  it('counts the tracker by its heading alone while its list is hidden, laid out once per count it says', () => {
+    const { hud, $ } = makeHUD();
     const tracker = $('.hud-tracker');
     const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
       return this === tracker ? 120 : 0;
@@ -1556,7 +1950,7 @@ describe("a mouse's HUD", () => {
     const placed = () => [tracker.classList.contains('hidden'), hud.root.style.getPropertyValue('--hud-tracker-across')];
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
     hud.setViewport(1600, 1000);
-    button('Character').click();
+    hud.setCarrierPanelOpen(BOARD);
     const listShown = placed();
     $<HTMLButtonElement>('.hud-tracker__head').click();
     const headingAlone = placed();
@@ -1587,36 +1981,65 @@ describe("a mouse's HUD", () => {
     expect(marked()).toBe(false);
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
     expect(marked()).toBe(true);
-    hud.setCarrierPanelOpen(true);
+    hud.setCarrierPanelOpen(BOARD);
     expect(marked()).toBe(false);
   });
 
-  it('stands the line and the banners at the foot of the column under the target frame where what stands down the right edge leaves it no room', () => {
+  it('stands the column under the target frame in the middle of what the windows, the panel, and the tracker leave free where they reach under that frame, and at the foot only where that is too narrow', () => {
     const { hud, button } = makeHUD();
-    const placed = () => [hud.root.classList.contains('hud--said-at-foot'), hud.root.style.getPropertyValue('--hud-tracker-beside')];
+    const placed = () => [
+      ['between', 'at-foot'].find((place) => hud.root.classList.contains(`hud--said-${place}`)),
+      ...['--hud-windows-beside', '--hud-panel-beside'].map((name) => hud.root.style.getPropertyValue(name)),
+    ];
     hud.setViewport(1440, 900);
-    expect(placed()).toEqual([false, '0px']);
+    expect(placed()).toEqual([undefined, '0px', '0px']);
     button('Character').click();
-    expect(placed()).toEqual([false, '396px']);
+    expect(placed()).toEqual([undefined, '478px', '0px']);
     button('Talents').click();
-    expect(placed()).toEqual([true, '1100px']);
-    // Talents and the Players window share the right edge, the widest counting.
+    expect(placed()).toEqual(['at-foot', '1166px', '0px']);
+    // Talents and the Players window share a place, the widest counting.
     button('Close Character').click();
     button('Players').click();
-    expect(placed()).toEqual([true, '704px']);
+    expect(placed()).toEqual(['between', '698px', '0px']);
     hud.setViewport(1920, 1080);
-    expect(placed()).toEqual([false, '704px']);
+    expect(placed()).toEqual([undefined, '698px', '0px']);
+    hud.setCarrierPanelOpen(BOARD);
+    expect(placed()).toEqual([undefined, '698px', '484px']);
+    button('Close Talents').click();
+    button('Close Players').click();
+    hud.setViewport(1440, 900);
+    hud.setCarrierPanelOpen(MASTER);
+    expect(placed()).toEqual(['between', '0px', '582px']);
+    button('Character').click();
+    expect(placed()).toEqual(['between', '478px', '582px']);
+    hud.setViewport(1379, 900);
+    expect(placed()).toEqual(['at-foot', '478px', '582px']);
+  });
 
-    // A finger's windows leave it none.
-    const finger = makeHUD(true).hud;
-    const atFoot = () => finger.root.classList.contains('hud--said-at-foot');
-    finger.setCarrierPanelOpen(true);
-    const panelOpen = atFoot();
-    finger.setCarrierPanelOpen(false);
-    finger.openWindow('character');
-    expect([panelOpen, atFoot()]).toEqual([true, true]);
-    finger.closeWindow('character');
-    expect(atFoot()).toBe(false);
+  it('counts the quest tracker as taken while it shows where the line and the banners stand between', () => {
+    const { hud, button } = makeHUD();
+    const between = () => hud.root.classList.contains('hud--said-between');
+    hud.setViewport(1200, 900);
+    button('Talents').click();
+    const alone = between();
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    expect([alone, between()]).toEqual([true, false]);
+  });
+
+  it('moves the fallen notice between the windows and the carrier panel only where they leave it room', () => {
+    const { hud, button } = makeHUD();
+    const beside = () => hud.root.classList.contains('hud--notice-beside');
+    hud.setViewport(1440, 900);
+    button('Character').click();
+    const withWindow = beside();
+    hud.setCarrierPanelOpen(BOARD);
+    const withBoth = beside();
+    hud.setViewport(1200, 900);
+    expect([withWindow, withBoth, beside()]).toEqual([true, true, false]);
+    // The player's own frame takes the room a window would.
+    button('Close Character').click();
+    hud.setViewport(1100, 900);
+    expect(beside()).toBe(false);
   });
 
   it('closes the newest window on Escape, then the next, then reports nothing left to close', () => {
@@ -1646,7 +2069,9 @@ describe("a mouse's HUD", () => {
     names()[2]!.click();
     expect(named('onPressPlayer')).toEqual([['Bren']]);
     expect(named('onPressOwnFrame')).toEqual([[]]);
-    expect($('.hud-window--players .hud-list__footer').textContent).toBe('Players: 3');
+    expect($('.hud-window--players .hud-list__footer').textContent).toBe('Dreamers here: 3');
+    hud.renderPlayers(['Tester'], { own: 'Tester', target: undefined });
+    expect($('.hud-window--players .hud-list__footer').textContent).toBe('Dreamers here: 1');
   });
 
   it('keeps every element of the belt, the frames, and the windows across energy frames and repaints that change nothing they show, the tip shown over a slot included', () => {
@@ -1655,7 +2080,7 @@ describe("a mouse's HUD", () => {
     const inventory = carrying({ coins: 5, worn: [item('cudgel')], bag: [item('cap')] });
     const history: ChatLine[] = [{ kind: 'joined', playerName: 'Bren' }];
     const paint = (balanceCurrent: number, health: number): void => {
-      hud.renderPools({ ...POOLS, balanceCurrent });
+      hud.renderPools({ ...POOLS, balanceCurrent }, 0.5);
       hud.renderWalk(false);
       hud.renderSlotOne(false, 'attack', false, undefined);
       // A sweep restarted on every frame would jump back to its start.
@@ -1691,8 +2116,10 @@ describe("a mouse's HUD", () => {
     expect(
       [
         '.hud-unit--self',
+        '.hud-unit--self .hud-effects',
         '.hud-unit--self .hud-timed',
         '.hud-unit--target',
+        '.hud-unit--target .hud-effects',
         '.hud-unit--target .hud-timed',
         '.hud-clock',
         '.hud-globe--health',
@@ -1702,7 +2129,7 @@ describe("a mouse's HUD", () => {
         '.hud-chat',
         '.hud-tracker',
       ].map(covers),
-    ).toEqual(Array(11).fill(true));
+    ).toEqual(Array(13).fill(true));
     button('Players').click();
     expect([covers('.hud-window--players'), covers('.hud-item-card')]).toEqual([true, true]);
     hud.tick(clock + CHAT_IDLE_MS + 1, { worldSeconds: undefined, place: undefined });
@@ -1723,25 +2150,28 @@ describe("a mouse's HUD", () => {
       hud.setViewport(width, height);
       return hud.root.style.getPropertyValue('--hud-scale');
     };
-    expect([scaleAt(1440, 900), scaleAt(1280, 720), scaleAt(900, 600), scaleAt(740, 404)]).toEqual(['1', '1', '1', '1']);
+    expect([scaleAt(1440, 900), scaleAt(1280, 720), scaleAt(900, 600), scaleAt(824, 482)]).toEqual(['1', '1', '1', '1']);
     // The belt decides across, and room for a window under it decides down.
     expect([scaleAt(640, 600), scaleAt(560, 600), scaleAt(560, 360), scaleAt(480, 330), scaleAt(1280, 380)]).toEqual([
-      '0.857',
-      '0.742',
-      '0.742',
-      '0.628',
-      '0.908',
+      '0.765',
+      '0.663',
+      '0.564',
+      '0.457',
+      '0.635',
     ]);
     // A window too small for any HUD keeps it at a quarter rather than dividing by nothing or less.
-    expect([scaleAt(1280, 142), scaleAt(1280, 100), scaleAt(40, 600)]).toEqual(['0.25', '0.25', '0.25']);
+    expect([scaleAt(1280, 162), scaleAt(1280, 100), scaleAt(40, 600)]).toEqual(['0.25', '0.25', '0.25']);
   });
 
-  it('names the globes Gesundheit and Willenskraft in German', () => {
+  it('names the lanterns Gesundheit and Willenskraft in German', () => {
     setLocale('de');
     const { hud } = makeHUD();
     expect([...hud.root.querySelectorAll('.hud-globe')].map((globe) => globe.getAttribute('aria-label'))).toEqual(['Gesundheit', 'Willenskraft']);
   });
 });
+
+/** The rect of a portrait that does not show. */
+const NO_RECT = new DOMRect(0, 0, 0, 0);
 
 describe('the Character window', () => {
   /** The place of a slot on the doll, or of the bag. */
@@ -1773,7 +2203,7 @@ describe('the Character window', () => {
     vi.restoreAllMocks();
   });
 
-  it("lays the doll on the bag's columns at 8 and at 6, the head to the feet down the first in the body's order, the neck, the hands, and the bracelets down the last, the main and the off hand under the body, and the bag's items at their places", () => {
+  it("lays the doll on the bag's columns at 8 and at 6, the head to the feet down the first in the body's order, the neck, the hands, and the bracelets down the last, the main and the off hand over the body's foot, and the bag's items at their places", () => {
     const { hud, $, named } = makeHUD();
     const rare: ItemInstance = { ...item('cap'), rarity: 'rare', affixes: [{ affixId: 'health', value: 4 }] };
     hud.renderCharacter(
@@ -1790,14 +2220,14 @@ describe('the Character window', () => {
       undefined,
       undefined,
     );
-    expect($('.hud-purse').textContent).toBe('Your purse107c');
+    expect([$('.hud-purse').textContent, $('.hud-purse').getAttribute('aria-label')]).toEqual(['107', 'Your purse']);
     const grid = (node: HTMLElement): string => `${node.style.gridColumn} ${node.style.gridRow}`;
     const slots = ['head', 'shoulders', 'chest', 'legs', 'feet', 'neck', 'hands', 'bracelet1', 'bracelet2', 'mainHand', 'offHand'];
     expect(slots.map((slot) => grid(slotPlace(hud.root, slot)))).toEqual(['1 1', '1 2', '1 3', '1 4', '1 5', '8 1', '8 2', '8 3', '8 4', '4 5', '5 5']);
-    expect(grid(hud.portraits.body)).toBe('2 / 8 1 / 5');
+    expect(grid(hud.portraits.body)).toBe('2 / 8 1 / 6');
     const finger = makeHUD(true).hud;
     expect(slots.map((slot) => grid(slotPlace(finger.root, slot)))).toEqual(['1 1', '1 2', '1 3', '1 4', '1 5', '6 1', '6 2', '6 3', '6 4', '3 5', '4 5']);
-    expect(grid(finger.portraits.body)).toBe('2 / 6 1 / 5');
+    expect(grid(finger.portraits.body)).toBe('2 / 6 1 / 6');
     expect(slots.map((slot) => slotPlace(hud.root, slot).textContent)).toEqual([
       '',
       // A soft hyphen breaks Shoulders and Bracelet over two lines in their place, which English hyphenation leaves whole.
@@ -1817,7 +2247,7 @@ describe('the Character window', () => {
       'Bracelet 1: Dispatch Wristband',
     ]);
     expect([itemIn(slotPlace(hud.root, 'head')).className, drawnIcon(slotPlace(hud.root, 'head'))]).toEqual([
-      'hud-item hud-rarity--rare',
+      'hud-item cursor-open hud-rarity--rare',
       WARDROBE_ICONS.cap[1],
     ]);
     const cells = [...$('.hud-bag').children];
@@ -1858,6 +2288,8 @@ describe('the Character window', () => {
       );
       expect(showing()).toEqual([coarse ? 'Gear' : 'Items']);
       expect(hud.portraits.body.closest('.hud-page')?.getAttribute('aria-label')).toBe(coarse ? 'Gear' : 'Items');
+      // The purse stands beside a mouse's tabs whichever shows, and under a finger's bag, whose three tabs leave it no room.
+      expect($('.hud-purse').closest('.hud-page')?.getAttribute('aria-label')).toBe(coarse ? 'Items' : undefined);
       tabs.at(-1)!.click();
       expect([showing(), tabs.at(-1)!.getAttribute('aria-selected')]).toEqual([['Stats'], 'true']);
     }
@@ -3119,7 +3551,7 @@ describe('the Character window', () => {
     }
   });
 
-  it('marks the whole document as grabbing from the lift until the item is let go or Escape lets go of it, so the grabbing hand shows over the world too', () => {
+  it('shows the fist over the whole page from the press on an item until it is let go or Escape lets go of it', () => {
     const { hud } = makeHUD();
     hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined, undefined);
     hud.openWindow('character');
@@ -3133,7 +3565,47 @@ describe('the Character window', () => {
     const letGo = carryingNow();
     lift(itemIn(bagPlace(hud.root, 0)), bagPlace(hud.root, 4));
     hud.escape();
-    expect([pressed, lifted, letGo, carryingNow()]).toEqual([false, true, false, false]);
+    expect([pressed, lifted, letGo, carryingNow()]).toEqual([true, true, false, false]);
+  });
+
+  it.each<[string, (hud: GameHUD) => void]>([
+    ['a release', () => point(document.body, 'pointerup', { clientX: 10, clientY: 10 })],
+    ['a cancel', () => point(document.body, 'pointercancel', { clientX: 10, clientY: 10 })],
+    ['the window losing the focus', () => window.dispatchEvent(new Event('blur'))],
+    ['the Character window closing', (hud) => hud.closeWindow('character')],
+  ])('opens the hand again on %s, after a still press on an item and on the body', (_what, end) => {
+    const { hud } = makeHUD();
+    hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined, undefined);
+    const fist = (): boolean => document.documentElement.classList.contains('hud-grabbing');
+    const shown = [itemIn(bagPlace(hud.root, 0)), hud.portraits.body].map((held) => {
+      hud.openWindow('character');
+      point(held, 'pointerdown', { clientX: 10, clientY: 10 });
+      const pressed = fist();
+      end(hud);
+      return [pressed, fist()];
+    });
+    expect(shown).toEqual([
+      [true, false],
+      [true, false],
+    ]);
+  });
+
+  it('puts an item carried back where it lay as the window loses the focus', () => {
+    const { hud, named } = makeHUD();
+    hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined, undefined);
+    hud.openWindow('character');
+    lift(itemIn(bagPlace(hud.root, 0)), bagPlace(hud.root, 4));
+    window.dispatchEvent(new Event('blur'));
+    point(document.body, 'pointerup', { clientX: 60, clientY: 70 });
+    expect([named('onMoveItem'), hud.root.querySelector('.hud-ghost')!.classList.contains('hidden')]).toEqual([[], true]);
+  });
+
+  it('shows no fist under a finger', () => {
+    const { hud } = makeHUD(true);
+    hud.renderCharacter(carrying({ bag: [item('cap')] }), FIGHTER, undefined, undefined);
+    hud.openWindow('character');
+    lift(itemIn(bagPlace(hud.root, 0)), bagPlace(hud.root, 4), 'touch');
+    expect(document.documentElement.classList.contains('hud-grabbing')).toBe(false);
   });
 
   it('lets go of an item carried on Escape, before the card and the window', () => {
@@ -3158,7 +3630,7 @@ describe('the Character window', () => {
     expect(hud.bodyTurn(clock + 3500 + 3500)).toBeCloseTo(0.6 + (40 * Math.PI) / 180, 6);
   });
 
-  it('marks the whole document as grabbing while the body is turned by a drag, until the drag lets go', () => {
+  it('shows the fist over the whole page while the body is turned by a drag, until the drag lets go', () => {
     const { hud } = makeHUD();
     const grabbing = (): boolean => document.documentElement.classList.contains('hud-grabbing');
     point(hud.portraits.body, 'pointerdown', { clientX: 100 });
@@ -3173,9 +3645,9 @@ describe('the Character window', () => {
     const window = $('.hud-window--character');
     const hole = () => ['left', 'top', 'width', 'height'].map((side) => window.style.getPropertyValue(`--hud-hole-${side}`));
     vi.spyOn(window, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 388, 500));
-    hud.openBodyHole(new DOMRect(964.4, 182, 256, 172));
+    hud.openHoles(new DOMRect(964.4, 182, 256, 172), NO_RECT);
     expect(hole()).toEqual(['64px', '82px', '256px', '172px']);
-    hud.openBodyHole(new DOMRect(0, 0, 0, 0));
+    hud.openHoles(NO_RECT, NO_RECT);
     expect(hole()).toEqual(['', '', '', '']);
   });
 
@@ -3195,19 +3667,43 @@ describe('the Character window', () => {
 
     hud.openWindow('talents');
     hud.openWindow('character');
-    hud.openBodyHole(body);
+    hud.openHoles(body, NO_RECT);
     expect(clips()).toEqual([
       "path(evenodd, 'M -192 -104 h 900 v 700 h -900 Z M 372 85 h 260 v 172 h -260 Z')",
       "path(evenodd, 'M -325 -12 h 900 v 700 h -900 Z M 239 177 h 260 v 172 h -260 Z')",
       '',
       '',
     ]);
+    // A mouse's open chat stands over the window, so it is left whole.
+    const chat = $('.hud-chat');
+    place(chat, new DOMRect(400, 300, 330, 200));
+    hud.openHoles(body, NO_RECT);
+    const closed = chat.style.clipPath;
+    hud.openChat();
+    hud.openHoles(body, NO_RECT);
+    expect([closed.startsWith('path('), chat.style.clipPath]).toEqual([true, '']);
     // Talents brought forward covers the body, and the body not shown cuts nothing.
     hud.openWindow('talents');
-    hud.openBodyHole(body);
+    hud.openHoles(body, NO_RECT);
     expect(clips()[0]).toBe('');
-    hud.openBodyHole(new DOMRect(0, 0, 0, 0));
+    hud.openHoles(NO_RECT, NO_RECT);
     expect(clips()).toEqual(['', '', '', '']);
+  });
+
+  it("cuts a carrier's portrait out of what reaches under the panel, and out of neither the panel nor a mouse's open chat over it", () => {
+    const { hud, $ } = makeHUD();
+    const panel = document.createElement('section');
+    hud.standCarrierPanel(panel);
+    const place = (node: HTMLElement, rect: DOMRect) => vi.spyOn(node, 'getBoundingClientRect').mockReturnValue(rect);
+    place(hud.root, new DOMRect(0, 0, 700, 600));
+    place(panel, new DOMRect(118, 300, 560, 200));
+    place($('.hud-chat'), new DOMRect(12, 280, 330, 200));
+    const clips = () => [$('.hud-chat'), panel, $('.hud-clock')].map((node) => node.style.clipPath);
+    hud.openHoles(NO_RECT, new DOMRect(150, 350, 62, 62));
+    expect(clips()).toEqual(["path(evenodd, 'M -12 -280 h 700 v 600 h -700 Z M 138 70 h 62 v 62 h -62 Z')", '', '']);
+    hud.openChat();
+    hud.openHoles(NO_RECT, new DOMRect(150, 350, 62, 62));
+    expect(clips()).toEqual(['', '', '']);
   });
 });
 
@@ -3317,7 +3813,7 @@ describe("a mouse's chat", () => {
     const history: ChatLine[] = [{ kind: 'spokenByPeer', senderName: '<img src=x onerror=alert(1)>', message: '<script>x</script>', speech: 'say' }];
 
     hud.renderChat(history);
-    expect(hud.root.querySelector('img')).toBeNull();
+    expect($('.chat-scrollback').querySelector('img')).toBeNull();
     expect(hud.root.querySelector('script')).toBeNull();
     expect(rows()[0]?.textContent).toBe('Welcome to Somnio!');
     expect(rows()[1]?.textContent).toContain('<img src=x onerror=alert(1)>');
@@ -3478,8 +3974,22 @@ describe('the paths and the ability book', () => {
     expect(tipSays(hud.root)?.at(-1)).toBe('Comes with being a Twinblade.');
   });
 
+  it("stands a row's words over the frame of an either-or in it, whose top is the row's line", () => {
+    const { $ } = book(fighterOn('fighter-blades', []));
+    const parts = [...$('.hud-window--talents').querySelectorAll('.tw__either, .tw__gate-text')];
+    const over = [...$('.hud-window--talents').querySelectorAll<HTMLElement>('.tw__either')].map((frame) => {
+      const line = parts[parts.indexOf(frame) + 1]?.parentElement;
+      return [line?.className, line?.style.top === frame.style.top];
+    });
+    expect(over).toEqual([
+      ['tw__gate tw__gate--shut', true],
+      ['tw__gate tw__gate--shut', true],
+      ['tw__gate tw__gate--shut', true],
+    ]);
+  });
+
   it('lists the abilities the path and the role give, with where each stands on the bar, or that it is not learned', () => {
-    const { $ } = book(fighterOn('fighter-blades', [undefined, 'brace', 'flurry', undefined, undefined]));
+    const { $, show } = book(fighterOn('fighter-blades', [undefined, 'brace', 'flurry', undefined, undefined]));
     const rows = [...$('.tw__book').querySelectorAll('.tw__row')].map((row) => [
       row.querySelector('strong')!.textContent,
       row.querySelector('.tw__where')!.textContent,
@@ -3492,7 +4002,11 @@ describe('the paths and the ability book', () => {
       ['Cleave', 'Not learned'],
       ['Challenge', 'Not learned'],
     ]);
-    expect([...$('.tw__book').querySelectorAll('h3')].map((node) => node.textContent)).toEqual(['Twinblade', 'Fighter']);
+    const headings = () => [...$('.tw__book').querySelectorAll('h3')].map((node) => node.textContent);
+    expect(headings()).toEqual(['Twinblade', 'Fighter']);
+    // With the role's alone, no heading tells them apart.
+    show(fighterOn(undefined, []), false);
+    expect(headings()).toEqual([]);
   });
 
   it("gives an ability's cost and cooldown by the steps of the set worn", () => {
@@ -3544,6 +4058,33 @@ describe('the paths and the ability book', () => {
     expect(named('onSetBar')).toEqual([[['brace', 'lunge', undefined, undefined, undefined]], [['lunge', undefined, undefined, undefined, undefined]]]);
   });
 
+  it('shows the open hand and, from the press, the fist where a drag takes an ability along: in the book, and on a slot with Talents open or Shift held', () => {
+    const { hud, row, slot } = book(fighterOn(undefined, ['lunge', undefined, undefined, undefined, undefined]));
+    const open = (node: HTMLElement): boolean => node.classList.contains('cursor-open');
+    const fist = (): boolean => document.documentElement.classList.contains('hud-grabbing');
+    const pressed = (node: HTMLElement, init: PointerEventInit = {}): boolean[] => {
+      point(node, 'pointerdown', { clientX: 10, clientY: 10, ...init });
+      const during = fist();
+      point(node, 'pointerup', { clientX: 10, clientY: 10, ...init });
+      return [during, fist()];
+    };
+    expect([open(row('rally')), open(row('cleave')), open(slot(0)), open(slot(1))]).toEqual([true, false, true, false]);
+    expect([pressed(row('rally')), pressed(row('cleave')), pressed(slot(0)), pressed(slot(1))]).toEqual([
+      [true, false],
+      [false, false],
+      [true, false],
+      [false, false],
+    ]);
+    // Closing Talents ends a press in the book.
+    point(row('rally'), 'pointerdown', { clientX: 10, clientY: 10 });
+    hud.closeWindow('talents');
+    expect(fist()).toBe(false);
+    expect([pressed(slot(0)), pressed(slot(0), { shiftKey: true })]).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+  });
+
   it('picks an ability up from the book, rings every slot in gold, and puts it where a slot is pressed', () => {
     const { hud, $, row, slot, named } = book(fighterOn(undefined, ['lunge', undefined, undefined, undefined, undefined]));
     pointerPress(row('rally'));
@@ -3560,6 +4101,20 @@ describe('the paths and the ability book', () => {
     pointerPress(row('rally'));
     expect(hud.escape()).toBe(true);
     expect(hud.placePicked(0)).toBe(false);
+  });
+
+  it.each<[string, (hud: GameHUD) => void]>([
+    ['the window losing the focus', () => window.dispatchEvent(new Event('blur'))],
+    ['the player leaving the world', (hud) => hud.setShown(false)],
+  ])('puts an ability carried off a slot back on %s', (_what, end) => {
+    const { hud, slot, named } = book(fighterOn(undefined, ['lunge', undefined, undefined, undefined, undefined]));
+    point(slot(0), 'pointerdown', { clientX: 10, clientY: 10 });
+    point(slot(0), 'pointermove', { clientX: 100, clientY: 100 });
+    const ghost = hud.root.querySelector('.hud-ghost--ability')!;
+    expect(ghost.classList.contains('hidden')).toBe(false);
+    end(hud);
+    point(document.body, 'pointerup', { clientX: 100, clientY: 100 });
+    expect([named('onSetBar'), ghost.classList.contains('hidden')]).toEqual([[], true]);
   });
 
   it('moves nothing on the bar in a fight, saying so on the ghost and beside the slot', () => {
@@ -3619,14 +4174,14 @@ describe("a finger's HUD", () => {
       'hud-sheet-toggle',
     ]);
     expect(hud.root.querySelector('.hud-globe')).toBeNull();
-    hud.renderPools(POOLS);
+    hud.renderPools(POOLS, 0.5);
     expect([...$('.hud-unit--self').querySelectorAll('.hud-bar:not(.hidden)')].map((bar) => bar.getAttribute('aria-label'))).toEqual([
       'Health 30/60',
       'Spirit 5/10',
     ]);
     hud.renderSelf(HEALER);
     expect([hud.portraits.own.parentElement, hud.portraits.target.parentElement]).toEqual([$('.hud-unit--self'), $('.hud-unit--target')]);
-    expect($('.hud-balance--bar .hud-bar__fill').style.width).toBe('25.00%');
+    expect($('.hud-balance .hud-bar__fill').style.width).toBe('25.00%');
   });
 
   it('folds the tracker to the quest that last moved, unfolds the rest from "+N more", and gives way to a window', () => {
@@ -3675,7 +4230,7 @@ describe("a finger's HUD", () => {
     hud.openWindow('players');
     expect($('.hud-tracker').classList.contains('hidden')).toBe(true);
     hud.closeWindow('players');
-    hud.setCarrierPanelOpen(true);
+    hud.setCarrierPanelOpen(BOARD);
     expect($('.hud-tracker').classList.contains('hidden')).toBe(true);
   });
 
@@ -3702,7 +4257,7 @@ describe("a finger's HUD", () => {
     const at = (orb: HTMLElement) => ({ x: Number.parseFloat(orb.style.left), y: Number.parseFloat(orb.style.top) });
     const act = at(orbs[0]!);
     for (const orb of orbs.slice(1, 6)) expect(Math.hypot(at(orb).x - act.x, at(orb).y - act.y)).toBeCloseTo(145, 3);
-    expect($('.hud-orb--walk').textContent).toBe('Walk');
+    expect($('.hud-orb--walk').getAttribute('aria-label')).toBe('Walk');
     // The lock stands beyond Walk from slot 1, and among what covers the play field.
     expect(at(orbs[7]!).x).toBeLessThan(at(orbs[6]!).x);
     expect(hud.occluders).toContain(orbs[7]);
@@ -3828,12 +4383,8 @@ describe("a finger's HUD", () => {
   it("closes its window as a carrier's panel opens, and tells of a window opening while the panel is open", () => {
     const { hud, named } = makeHUD(true);
     hud.openWindow('quests');
-    hud.setCarrierPanelOpen(true);
-    expect([hud.isWindowOpen('quests'), hud.root.classList.contains('hud--beside-carrier-panel'), hud.windowsBesideCarrierPanel]).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    hud.setCarrierPanelOpen(BOARD);
+    expect([hud.isWindowOpen('quests'), hud.fitsBeside('quests', BOARD)]).toEqual([false, false]);
     hud.openWindow('character');
     expect([hud.isWindowOpen('character'), named('onWindowOpened'), named('onWindowClosed')]).toEqual([true, [['quests'], ['character']], [['quests']]]);
   });
@@ -3879,7 +4430,7 @@ describe("the HUD's tip", () => {
     const { hud, button } = makeHUD();
     hud.renderAbilities([{ ...ready('deep-mend', 2), refusal: 'cost' }]);
     const slot = button('Deep Mend');
-    hover(slot.querySelector('.hud-glyph')!);
+    hover(slot.querySelector('.hud-picture')!);
 
     const tip = hud.root.querySelector<HTMLElement>('[role="tooltip"]')!;
     expect(tipSays(hud.root)).toEqual([
@@ -4001,7 +4552,7 @@ describe("the HUD's tip", () => {
     expect(tipSays(hud.root)).toEqual(['Empty slot', '2', 'Put an ability here from Talents, under Abilities.']);
 
     hud.renderSelf({ ...HEALER, effects: [{ effectId: 'renewing', endsAtMs: 9200 }] });
-    hover($('.hud-effect__glyph'));
+    hover($('.hud-effect .hud-picture'));
     expect(tipSays(hud.root)).toEqual(['Renewing', '9s', 'Mends a little every second.']);
     const tip = hud.root.querySelector('[role="tooltip"]');
     clock = 3200;
@@ -4030,11 +4581,11 @@ describe("the HUD's tip", () => {
     const { hud, $, button } = makeHUD();
     hud.renderAbilities([ready('brace')]);
     const slot = button('Brace');
-    const glyph = slot.querySelector('.hud-glyph')!;
+    const picture = slot.querySelector('.hud-picture')!;
 
-    hover(glyph);
+    hover(picture);
     // Moving within the part keeps it.
-    point(glyph, 'pointerout', { relatedTarget: slot });
+    point(picture, 'pointerout', { relatedTarget: slot });
     expect(tipSays(hud.root)?.[0]).toBe('Brace');
     point(slot, 'pointerout', { relatedTarget: $('.hud-slots') });
     expect(tipSays(hud.root)).toBeUndefined();
@@ -4156,20 +4707,20 @@ describe("the HUD's tip", () => {
     }
   });
 
-  it('takes the colors the world draws its effects, drops, and quest markers in, on the HUD and on the sensed markers', () => {
+  it('takes the colors the world draws its effects, drops, quest markers, and names in, on the HUD and on the sensed markers', () => {
     for (const root of [makeHUD().hud.root, new SensedMarkers().root]) {
       expect(
-        ['--hud-moonlight', '--hud-raise', '--hud-dream', '--hud-rarity-uncommon', '--hud-quest-gold', '--hud-quest-gray'].map((name) =>
+        ['--hud-moonlight', '--hud-raise', '--hud-dream', '--hud-rarity-uncommon', '--hud-quest-gold', '--hud-quest-gray', '--hud-con-orange'].map((name) =>
           root.style.getPropertyValue(name),
         ),
-      ).toEqual(['#d8e6ff', '#ffd27a', '#c4a8ff', '#7aea4b', '#ffcf40', '#b8b8b8']);
+      ).toEqual(['#d8e6ff', '#ffd27a', '#c4a8ff', '#7aea4b', '#f4ad3e', '#b8b8b8', '#ff9c3f']);
     }
   });
 
   it('leaves no browser tooltip on any part of the HUD', () => {
     const { hud } = makeHUD();
     const ghost = clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost' });
-    hud.renderPools(POOLS);
+    hud.renderPools(POOLS, 0.5);
     hud.renderSlotOne(false, 'attack', false, undefined);
     hud.renderAbilities([ready('brace')]);
     hud.renderSelf({ ...HEALER, effects: [{ effectId: 'braced', endsAtMs: 4200 }], channel: { abilityId: 'deep-mend', startedAtMs: 1000, endsAtMs: 2500 } });

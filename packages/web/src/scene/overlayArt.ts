@@ -1,33 +1,36 @@
 import * as THREE from 'three';
 import { SOMNIO_CONSTANTS, clamp } from '@somnio/core';
-import type { WorldEntityKind } from '@somnio/core';
 import { PROTOCOL_BYTE_CAPS, truncateToUTF8Bytes } from '@somnio/protocol';
-import type { Condition, SpeechKind } from '@somnio/protocol';
-import { drivenOff } from '@/client/clientWorld';
-import { BUBBLE_FONT, BUBBLE_TEXT_INSET, BUBBLE_TEXT_WIDTH } from './speechBubbleText';
+import type { SpeechKind } from '@somnio/protocol';
+import { gameFont } from '@/ui/fonts';
+import type { GameFont } from '@/ui/fonts';
+import { BUBBLE_TEXT_INSET, BUBBLE_TEXT_WIDTH, bubbleFont } from './speechBubbleText';
 
 /**
- * The speech bubble and name plaque, drawn in a top-left-origin overlay-pixel space. The plaque is
- * rasterized on a canvas supersampled by 8, and the bubble is painted on the bubble layer each
+ * The speech bubble and the plates of text, drawn in a top-left-origin overlay-pixel space. A plate
+ * is rasterized on a canvas supersampled by 8, and the bubble is painted on the bubble layer each
  * frame. Every coordinate is authored in that space, and the text baseline is the one that needs
- * care. The bubble and plaque are laid out from the top of the **line box** (ascent + descent +
+ * care. The bubble and the plates are laid out from the top of the **line box** (ascent + descent +
  * leading), while canvas `textBaseline: 'top'` and `'middle'` work from the **em box**. The two
- * differ by the font's internal leading, which would put every bubble line and every plaque a pixel
- * or two off vertically, so both compute an explicit alphabetic baseline from the recorded line box.
+ * differ by the font's internal leading, which would put every bubble line and every plate a pixel
+ * or two off vertically, so both compute an explicit alphabetic baseline from the line box recorded
+ * for the font in `ui/fonts.ts`.
  */
 
 /** Texture pixels per overlay pixel. */
-const OVERLAY_RASTER_SCALE = 8;
+export const OVERLAY_RASTER_SCALE = 8;
 
 /** World meters per pixel of overlay artwork. */
 export const OVERLAY_METERS_PER_PIXEL = 0.016;
 
 /**
- * The fewest CSS pixels an overlay pixel is drawn across, which holds a bubble's 10 px text at 12 px
- * and a plaque's 11 px name at 13 px on screen however far the camera pulls back on however small a
- * window.
+ * The fewest CSS pixels an overlay pixel is drawn across, which holds a bubble's text at 16 px and a
+ * drop's name at 16 px on screen however far the camera pulls back on however small a window.
  */
 export const OVERLAY_MIN_SCREEN_PIXELS = 1.2;
+
+/** For art laid out in CSS pixels as an overlay is drawn at its smallest, which it is in most windows. */
+export const OVERLAY_PIXELS_PER_CSS_PIXEL = 1 / OVERLAY_MIN_SCREEN_PIXELS;
 
 /**
  * How many times its size in meters the overlay art is drawn, under a camera of half-height `scale`
@@ -39,46 +42,50 @@ export function overlayMagnification(scale: number, viewportHeight: number): num
   return Math.max(1, OVERLAY_MIN_SCREEN_PIXELS / screenPixels);
 }
 
-/** Gap between the feet anchor and the top of the name plaque, in meters. */
+/** Gap between the feet anchor and the top of the name plate under it, in meters. */
 export const PLAQUE_FEET_GAP = 0.15;
+
+const BUBBLE_INK = '#2c2230';
 
 const SPEECH_BUBBLE = {
   widthPixels: SOMNIO_CONSTANTS.speechBubbleWidthPixels,
   fontSize: SOMNIO_CONSTANTS.speechBubbleFontSize,
-  lineHeight: 12,
+  lineHeight: 16,
   /** Half the stretch of the body's edge a tail leaves from. */
-  tailHalfMouth: 6,
+  tailHalfMouth: 7,
   /** Above and below the lines; the sides keep `BUBBLE_TEXT_INSET`. */
-  verticalPadding: 7,
+  verticalPadding: 9,
   cornerRadius: 8,
-  /** Slightly translucent, so the world shows through a little as it does through the HUD's panels; the outline and the text stay solid. */
-  fill: 'rgba(255, 255, 255, 0.85)',
-  /** `casing` is the width of a black edge stroked under the line, so a yellow outline still reads against the world. */
+  paper: '#fbf1da',
+  ink: BUBBLE_INK,
+  /** `casing` is the width of an ink edge stroked under the line, so a yellow outline still reads against the world. */
   outline: {
-    whisper: { lineWidth: 1, dash: [3, 2], color: '#000000', casing: 0 },
-    say: { lineWidth: 1, dash: [], color: '#000000', casing: 0 },
-    yell: { lineWidth: 1.6, dash: [], color: 'rgb(255, 222, 0)', casing: 3.6 },
+    whisper: { lineWidth: 1.7, dash: [4.5, 3], color: BUBBLE_INK, casing: 0 },
+    say: { lineWidth: 1.7, dash: [], color: BUBBLE_INK, casing: 0 },
+    yell: { lineWidth: 2, dash: [], color: 'rgb(255, 222, 0)', casing: 4.8 },
   },
   /** A yell's teeth stand out from the body, tall and short in turn, one every `toothWidth` pixels along an edge. */
-  burst: { toothWidth: 6, major: 5, minor: 2.5 },
+  burst: { toothWidth: 7.5, major: 6, minor: 3 },
 } as const;
 
-export const NAME_PLAQUE = {
-  fontSize: 11,
-  backgroundOpacity: 0.85,
-  playerBackground: 'rgb(221, 221, 221)',
-  npcBackground: 'rgb(204, 255, 255)',
-  /** The plaque of an entity below its maximum health, by the band it stands in. */
-  conditionBackground: {
-    grazed: 'rgb(126, 201, 92)',
-    wounded: 'rgb(242, 217, 78)',
-    hurt: 'rgb(242, 154, 58)',
-    failing: 'rgb(229, 83, 61)',
-    fallen: 'rgb(51, 51, 51)',
+/** A line of text on a flat plate: a drop's name, a refusal. In CSS pixels as an overlay is drawn at its smallest. */
+const TEXT_PLATE = { fontSize: 16, weight: 600, sidePadding: 9, verticalPadding: 2, color: 'rgb(24 22 32 / 0.78)' } as const;
+
+/** The tag a trophy's name stands on in a plate's place, in the same pixels. Its colors are no rarity's, and not the gold of a quest. */
+const TROPHY_TAG = {
+  color: '#7c3d27',
+  ink: '#ffe9c9',
+  textLeft: 27,
+  pointWidth: 9,
+  skull: {
+    left: 8,
+    size: 17,
+    /** The bone's outline, then the eyes, the nose, and the gaps between the teeth, cut out of it. */
+    path:
+      'M8.5 1C4.3 1 1.5 3.7 1.5 7.3C1.5 9.6 2.5 11.3 4.2 12.1V14.2Q4.2 15.6 5.6 15.6H11.4Q12.8 15.6 12.8 14.2V12.1C14.5 11.3 15.5 9.6 15.5 7.3C15.5 3.7 12.7 1 8.5 1Z' +
+      'M3.7 7.9a1.9 2 0 1 0 3.8 0a1.9 2 0 1 0 -3.8 0ZM9.5 7.9a1.9 2 0 1 0 3.8 0a1.9 2 0 1 0 -3.8 0Z' +
+      'M8.5 9.9L7.5 11.7H9.5ZM6.5 13.4h.9v2.2h-.9ZM9.6 13.4h.9v2.2h-.9Z',
   },
-  ink: 'rgb(0, 0, 0)',
-  /** Text on the dark plaque of a fallen body. */
-  fallenInk: 'rgb(255, 255, 255)',
 } as const;
 
 export interface RasterArt {
@@ -105,7 +112,7 @@ function frameMargin(kind: SpeechKind): number {
  * the corners for a tail to leave from, and never wider than a full line.
  */
 export function speechBubbleFrameSize(lines: readonly string[], kind: SpeechKind): { width: number; height: number } {
-  const widest = Math.max(0, ...lines.map((line) => measureTextWidth(line, BUBBLE_FONT)));
+  const widest = Math.max(0, ...lines.map((line) => measureTextWidth(line, bubbleFont(kind))));
   const body = clamp(widest + 2 * BUBBLE_TEXT_INSET, 3 * SPEECH_BUBBLE.cornerRadius, SPEECH_BUBBLE.widthPixels);
   return {
     width: body + 2 * frameMargin(kind),
@@ -114,7 +121,7 @@ export function speechBubbleFrameSize(lines: readonly string[], kind: SpeechKind
 }
 
 /** A supersampled canvas whose drawing context works in overlay-pixel units. */
-function rasterCanvas(
+export function rasterCanvas(
   widthPixels: number,
   heightPixels: number,
 ): {
@@ -259,7 +266,7 @@ function strokeOutline(context: CanvasRenderingContext2D, path: Path2D, kind: Sp
   context.lineJoin = 'round';
   context.setLineDash([...outline.dash]);
   if (outline.casing > 0) {
-    context.strokeStyle = '#000000';
+    context.strokeStyle = SPEECH_BUBBLE.ink;
     context.lineWidth = outline.casing;
     context.stroke(path);
   }
@@ -277,26 +284,26 @@ function outlineInset(kind: SpeechKind): number {
 
 /**
  * The comic balloon, with its frame's top-left corner at the context's origin, in overlay pixels:
- * a slightly translucent white, outlined by kind as one shape with its tail ending at `tail`, and centered black text inside
- * it. All but the tail lies inside the frame.
+ * warm paper, outlined by kind as one shape with its tail ending at `tail`, and centered text in ink
+ * inside it. All but the tail lies inside the frame.
  */
 export function paintSpeechBubble(context: CanvasRenderingContext2D, lines: readonly string[], kind: SpeechKind, tail: OverlayPoint | undefined): void {
   const { width, height } = speechBubbleFrameSize(lines, kind);
   const balloon = balloonPath(width, height, kind, tail === undefined ? undefined : tailMouth(width, height, kind, tail));
-  context.fillStyle = SPEECH_BUBBLE.fill;
+  context.fillStyle = SPEECH_BUBBLE.paper;
   context.fill(balloon);
   strokeOutline(context, balloon, kind);
   const { body } = balloonFrame(width, height, kind, 0);
   // Marks stacked on a letter can reach far past its line; they end at the balloon's edge.
   context.save();
   context.clip(balloon);
-  context.fillStyle = '#000000';
-  context.font = BUBBLE_FONT;
+  context.fillStyle = SPEECH_BUBBLE.ink;
+  context.font = bubbleFont(kind);
   context.textBaseline = 'alphabetic';
   context.textAlign = 'center';
+  const firstBaseline = body.top + SPEECH_BUBBLE.verticalPadding + gameFont('text').baseline(SPEECH_BUBBLE.fontSize);
   lines.forEach((line, index) => {
-    const boxTop = body.top + SPEECH_BUBBLE.verticalPadding + index * SPEECH_BUBBLE.lineHeight;
-    context.fillText(line, (body.left + body.right) / 2, baselineBelowBoxTop(boxTop, SPEECH_BUBBLE.fontSize), BUBBLE_TEXT_WIDTH);
+    context.fillText(line, (body.left + body.right) / 2, firstBaseline + index * SPEECH_BUBBLE.lineHeight, BUBBLE_TEXT_WIDTH);
   });
   context.restore();
 }
@@ -306,47 +313,71 @@ export function cssColor(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;
 }
 
+/** A line of text in `ink` on a flat dark plate the world shows through. */
+export function renderTextPlate(text: string, ink: string): RasterArt {
+  return renderPlate(text, ink, TEXT_PLATE.sidePadding, (context, width, height) => {
+    context.fillStyle = TEXT_PLATE.color;
+    context.fillRect(0, 0, width, height);
+  });
+}
+
+/** A trophy's name on a leather tag, pointed at the left, behind a small skull. */
+export function renderTrophyTag(name: string): RasterArt {
+  return renderPlate(name, TROPHY_TAG.ink, TROPHY_TAG.textLeft, (context, width, height) => {
+    const { color, ink, pointWidth, skull } = TROPHY_TAG;
+    const tag = new Path2D();
+    tag.moveTo(0, height / 2);
+    tag.lineTo(pointWidth, 0);
+    tag.lineTo(width, 0);
+    tag.lineTo(width, height);
+    tag.lineTo(pointWidth, height);
+    tag.closePath();
+    context.fillStyle = color;
+    context.fill(tag);
+    context.save();
+    context.translate(skull.left, (height - skull.size) / 2);
+    context.fillStyle = ink;
+    context.fill(new Path2D(skull.path), 'evenodd');
+    context.restore();
+  });
+}
+
 /**
- * The name label under a player or NPC: black text on a filled box with a 1px black border.
+ * A line of text `textLeft` CSS pixels from the left of what `paintGround` paints behind it.
  *
- * The name is byte-clamped before measuring, so a hostile server cannot drive an enormous
+ * The text is byte-clamped before measuring, so a hostile server cannot drive an enormous
  * supersampled bitmap off a pathological name.
  */
-export function renderNamePlaque(name: string, background: string, bold: boolean, ink: string = NAME_PLAQUE.ink): RasterArt {
-  // `maxRenderedNameUTF8Bytes` is the protocol's identifier cap, which honest servers already
-  // enforce on a character's name; the clamp is what stops a hostile one driving a giant bitmap.
-  const clamped = truncateToUTF8Bytes(name, PROTOCOL_BYTE_CAPS.identifier);
-  const font = `${bold ? 'bold ' : ''}${NAME_PLAQUE.fontSize}px system-ui, sans-serif`;
-  const textWidth = measureTextWidth(clamped, font);
-  // The box is sized from the recorded line box rather than the glyph extent. Reading
-  // `fontBoundingBoxDescent` here lands 1px short, and the box being a pixel shallower leaves
-  // the centered text riding half a pixel high.
-  const width = Math.max(Math.ceil(textWidth + 6), 1);
-  const height = Math.max(Math.ceil(lineBoxHeight(NAME_PLAQUE.fontSize) + 4), 1);
-  const { canvas, context } = rasterCanvas(width, height);
+function renderPlate(
+  text: string,
+  ink: string,
+  textLeft: number,
+  paintGround: (context: CanvasRenderingContext2D, width: number, height: number) => void,
+): RasterArt {
+  const clamped = truncateToUTF8Bytes(text, PROTOCOL_BYTE_CAPS.identifier);
+  const titleFont = gameFont('title');
+  const font = `${TEXT_PLATE.weight} ${TEXT_PLATE.fontSize}px ${titleFont.family}`;
+  // The box is sized from the font's recorded line box rather than the glyph extent, so every
+  // plate is as tall as the next and its text sits centered, accents and descenders or none.
+  const widthPixels = Math.ceil((textLeft + measureTextWidth(clamped, font) + TEXT_PLATE.sidePadding) * OVERLAY_PIXELS_PER_CSS_PIXEL);
+  const heightPixels = Math.ceil((titleFont.lineBoxHeight(TEXT_PLATE.fontSize) + 2 * TEXT_PLATE.verticalPadding) * OVERLAY_PIXELS_PER_CSS_PIXEL);
+  const { canvas, context } = rasterCanvas(widthPixels, heightPixels);
   if (context !== null) {
-    // Only the fill is translucent, so the ring round the feet shows through the plaque while its name and border stay solid.
-    context.globalAlpha = NAME_PLAQUE.backgroundOpacity;
-    context.fillStyle = background;
-    context.fillRect(0, 0, width, height);
-    context.globalAlpha = 1;
-    context.strokeStyle = '#000000';
-    context.lineWidth = 1;
-    context.strokeRect(0.5, 0.5, width - 1, height - 1);
+    context.scale(OVERLAY_PIXELS_PER_CSS_PIXEL, OVERLAY_PIXELS_PER_CSS_PIXEL);
+    const width = widthPixels / OVERLAY_PIXELS_PER_CSS_PIXEL;
+    const height = heightPixels / OVERLAY_PIXELS_PER_CSS_PIXEL;
+    paintGround(context, width, height);
     context.fillStyle = ink;
     context.font = font;
     context.textBaseline = 'alphabetic';
     context.textAlign = 'center';
-    context.fillText(clamped, width / 2, baselineInCenteredBox(height, NAME_PLAQUE.fontSize));
+    context.fillText(clamped, (textLeft + width - TEXT_PLATE.sidePadding) / 2, baselineInCenteredBox(titleFont, height, TEXT_PLATE.fontSize));
   }
-  return { canvas, widthPixels: width, heightPixels: height };
+  return { canvas, widthPixels, heightPixels };
 }
 
-/** How a quest mark's glyph is drawn; its ink is the mark's own color. */
-export const QUEST_MARK = { fontSize: 26, edge: 3 } as const;
-
-/** How the "!" over a challenged nightmare is drawn: a quest mark's glyph in white. */
-export const CHALLENGE_MARK = { ...QUEST_MARK, ink: 'rgb(255, 255, 255)' } as const;
+/** How the "!" over a challenged nightmare is drawn. */
+export const CHALLENGE_MARK = { fontSize: 28, edge: 3, ink: 'rgb(255, 255, 255)' } as const;
 
 /** Overlay art as a texture, with its size in world meters. */
 export interface OverlayTexture {
@@ -385,14 +416,14 @@ export interface OutlinedText {
 }
 
 function outlinedFont(fontSize: number): string {
-  return `bold ${fontSize}px system-ui, sans-serif`;
+  return `700 ${fontSize}px ${gameFont('title').family}`;
 }
 
 /** The overlay pixels outlined text takes, its edge included. */
 export function outlinedTextSize(text: string, { fontSize, edge }: Omit<OutlinedText, 'ink'>): { width: number; height: number } {
   return {
     width: Math.max(Math.ceil(measureTextWidth(text, outlinedFont(fontSize)) + 2 * edge), 1),
-    height: Math.max(Math.ceil(lineBoxHeight(fontSize) + 2 * edge), 1),
+    height: Math.max(Math.ceil(gameFont('title').lineBoxHeight(fontSize) + 2 * edge), 1),
   };
 }
 
@@ -404,7 +435,7 @@ export function paintOutlinedText(context: CanvasRenderingContext2D, text: strin
   context.lineJoin = 'round';
   context.lineWidth = 2 * edge;
   context.strokeStyle = '#000000';
-  const baseline = baselineInCenteredBox(height, fontSize);
+  const baseline = baselineInCenteredBox(gameFont('title'), height, fontSize);
   context.strokeText(text, width / 2, baseline);
   context.fillStyle = ink;
   context.fillText(text, width / 2, baseline);
@@ -418,7 +449,7 @@ export function renderOutlinedText(text: string, style: OutlinedText): RasterArt
   return { canvas, widthPixels: width, heightPixels: height };
 }
 
-/** Shared measuring canvas: creating one per plaque would allocate a context per name change. */
+/** Shared measuring canvas: creating one per plate would allocate a context per name change. */
 let measuringContext: CanvasRenderingContext2D | null | undefined;
 
 function measuringContextFor(font: string): CanvasRenderingContext2D | null {
@@ -429,69 +460,19 @@ function measuringContextFor(font: string): CanvasRenderingContext2D | null {
   return measuringContext;
 }
 
-function measureTextWidth(text: string, font: string): number {
+/** How wide `text` runs in `font`, in the pixels the font's size is given in. */
+export function measureTextWidth(text: string, font: string): number {
   const context = measuringContextFor(font);
-  if (context === null) return text.length * NAME_PLAQUE.fontSize * 0.6;
+  if (context === null) return text.length * TEXT_PLATE.fontSize * 0.6;
   return context.measureText(text).width;
 }
 
 /**
- * The line box for the system font, recorded rather than read from canvas. Both numbers were
- * measured from rasterized ink rows at sizes 8 through 13, and no formula derives them.
- *
- * - The baseline sits exactly `fontSize` below the line-box top. Chrome's `fontBoundingBoxAscent`
- *   reports the same value. Stating it here makes every engine agree rather than trusting each
- *   one's metric selection.
- * - The line box extends **3px** below that baseline, where `fontBoundingBoxDescent` reports 2.
- *   There is nothing in canvas to derive the extra pixel from.
- */
-const LINE_BOX = { descentBelowBaseline: 3 } as const;
-
-/** Baseline offset below a line box's top edge. */
-function lineBoxBaselineOffset(fontSize: number): number {
-  return fontSize;
-}
-
-/** The line-box height the plaque sizes its box from. */
-export function lineBoxHeight(fontSize: number): number {
-  return fontSize + LINE_BOX.descentBelowBaseline;
-}
-
-/**
- * Baseline for a line box whose top edge sits at `boxTop`.
- *
- * A bubble line is positioned by the top of its **line box**, not of its glyphs. Canvas
- * `textBaseline: 'top'` measures from the top of the em box instead — short by the font's
- * internal leading — which would draw every bubble line high.
- */
-export function baselineBelowBoxTop(boxTop: number, fontSize: number): number {
-  return boxTop + lineBoxBaselineOffset(fontSize);
-}
-
-/**
- * Baseline for a line box centered in `height`, which is what the plaque's
- * `(size.height - textSize.height) / 2` origin produces.
+ * Baseline for a line box centered in `height`.
  *
  * Not canvas `textBaseline: 'middle'` at `height / 2`: that centers the em box, leaving the text low
  * by half the difference between the two boxes.
  */
-export function baselineInCenteredBox(height: number, fontSize: number): number {
-  return (height - lineBoxHeight(fontSize)) / 2 + lineBoxBaselineOffset(fontSize);
-}
-
-/**
- * Background for an entity's plaque, or `undefined` for one that gets none. A player's plaque is
- * tinted by their condition, the local player's included. An NPC's never changes. A nightmare has
- * a plaque only while it is not hale or it is the target, so one that has taken harm stands out
- * from the rest, and none once it is driven off.
- */
-export function namePlaqueBackground(kind: WorldEntityKind, condition: Condition, targeted: boolean): string | undefined {
-  if (kind === 'npc') return NAME_PLAQUE.npcBackground;
-  if (drivenOff({ kind, condition }) || (kind === 'monster' && condition === 'hale' && !targeted)) return undefined;
-  return playerPlaqueBackground(condition);
-}
-
-/** The plaque background for a condition, which a dreamer's and a shown nightmare's plaque take alike. */
-export function playerPlaqueBackground(condition: Condition): string {
-  return condition === 'hale' ? NAME_PLAQUE.playerBackground : NAME_PLAQUE.conditionBackground[condition];
+function baselineInCenteredBox(font: GameFont, height: number, fontSize: number): number {
+  return (height - font.lineBoxHeight(fontSize)) / 2 + font.baseline(fontSize);
 }

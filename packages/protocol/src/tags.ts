@@ -44,6 +44,7 @@ const CLIENT_TO_SERVER_TAGS = [
   'sell',
   'buyBack',
   'wake',
+  'leaveGame',
   // Remembered sessions. `redeemSession` is accepted pre-login: it is an alternative to a password
   // login and reuses `loginResult` for its outcome. `revokeSession` and `revokeOtherSessions` are
   // accepted once the account is authenticated, on the card and in the world. The server sends

@@ -63,7 +63,6 @@ import {
   COMBAT_TEXT,
   COMBAT_TEXT_COLORS,
   COMBAT_TEXT_POOL_SIZE,
-  CombatTextMesh,
   EVADE_TEXT,
   blowText,
   combatTextMeshes,
@@ -74,7 +73,7 @@ import {
   mendText,
   placeCombatText,
 } from './combatText';
-import type { BlowTold, CombatSaid, CombatText, MendTold } from './combatText';
+import type { BlowTold, CombatSaid, CombatText, CombatTextMesh, MendTold } from './combatText';
 import type { OverlayTexture } from './overlayArt';
 import { BAKED_OUTFIT } from './wardrobe';
 
@@ -3271,7 +3270,7 @@ export class CombatEffects {
         .set(feet.x, feet.y + body.headHeight, feet.z)
         .addScaledVector(this.screenRight, offset.x * meters)
         .addScaledVector(this.screenUp, offset.y * meters);
-      line.scale.set(line.widthPixels * size, CombatTextMesh.heightPixels * size, 1);
+      line.scale.set(line.widthPixels * size, line.heightPixels * size, 1);
       line.material.opacity = combatTextOpacity(elapsed);
       return elapsed < COMBAT_TEXT.seconds;
     });

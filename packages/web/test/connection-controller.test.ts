@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionController, SessionStore, noopRenderSurface } from '@/client';
-import type { SessionStorageLike, WorldRenderSurface } from '@/client';
+import type { AuthIntent, SessionStorageLike, WorldRenderSurface } from '@/client';
 import { GameplayTransport } from '@/transport';
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
-import type { EntityMessage, Locale, Outfit, SomnioMessage } from '@somnio/protocol';
+import type { CharacterSummaryMessage, EntityMessage, Locale, Outfit, SomnioMessage } from '@somnio/protocol';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import type { FakeSocket } from './helpers/fakeSocket';
 import { bodyPeople, peopleBody } from '@somnio/core';
@@ -172,8 +172,15 @@ describe('connection state machine', () => {
 
 /** Between authentication and the world, the player chooses on the card. */
 describe('the character card', () => {
-  const ida = { id: 'ida', name: 'Ida', people: 'umbrae' };
-  const saibot = { id: 'saibot', name: 'Saibot', people: 'vigils', role: 'fighter' } as const;
+  const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [] };
+  const saibot: CharacterSummaryMessage = {
+    id: 'saibot',
+    name: 'Saibot',
+    people: 'vigils',
+    role: 'fighter',
+    level: 9,
+    outfit: [{ slot: 'mainHand', baseId: 'sword', tier: 1 }],
+  };
   let rig: Rig;
   let outcomes: string[];
   let wall: { ms: number };
@@ -624,7 +631,7 @@ describe('token failure and revocation', () => {
    * Logout has to leave no working credential behind. Storage is cleared even if the revoke
    * never lands, because a UI claiming a dead session is the fail-open direction.
    */
-  it('sends revokeSession on leaveGame and clears storage regardless', () => {
+  it('sends revokeSession on logOut and clears storage regardless', () => {
     const storage = new MemoryStorage();
     const rig = makeRig({ storage });
     rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: true } });
@@ -634,10 +641,197 @@ describe('token failure and revocation', () => {
     rig.deliver(enterSpaceFrame());
     rig.deliver({ tag: 'sessionToken', payload: { token: 'tok', expiresInSeconds: 100 } });
 
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     expect(rig.sentTags()).toContain('revokeSession');
     expect(storage.getItem('somnio.sessionToken')).toBeNull();
+  });
+
+  describe('leaving the game', () => {
+    const TOKEN = 'somnio.sessionToken';
+    const ida = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [] };
+
+    /** A remembered login playing in the world, with a line heard. */
+    function inWorld() {
+      const storage = new MemoryStorage();
+      const rig = makeRig({ storage });
+      rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: true } });
+      rig.socket().open();
+      rig.deliver(hello());
+      rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+      rig.deliver({ tag: 'sessionToken', payload: { token: 'tok', expiresInSeconds: 100 } });
+      rig.deliver({ tag: 'otherSessions', payload: { count: 1 } });
+      rig.deliver(enterSpaceFrame());
+      rig.deliver(entityFrame({ name: 'Alice' }));
+      rig.controller.appendChat({ kind: 'connectionLost' });
+      rig.socket().sent.length = 0;
+      return { rig, storage };
+    }
+
+    it('goes back to Your Dreamers on the same connection, still remembered, and plays another from there', () => {
+      const { rig, storage } = inWorld();
+      rig.controller.leaveGame();
+
+      expect(rig.sentTags()).toEqual(['leaveGame']);
+      expect(rig.controller.presentedOverlay).toEqual({ kind: 'characters' });
+      expect(rig.controller.characters).toBeUndefined();
+      expect(rig.controller.awaitingCharacterAnswer).toBe(true);
+      expect(rig.controller.inWorld).toBe(false);
+      expect(rig.controller.entities.size).toBe(0);
+      expect(rig.controller.chatHistory).toEqual([]);
+      expect(rig.controller.selfDisplayName).toBe('');
+
+      rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+      expect(rig.controller.characters).toEqual([ida]);
+      expect(rig.controller.awaitingCharacterAnswer).toBe(false);
+      expect(storage.getItem(TOKEN)).not.toBeNull();
+
+      rig.controller.selectCharacter('ida');
+      rig.deliver(enterSpaceFrame());
+      rig.deliver(entityFrame({ name: 'Ida' }));
+      expect(rig.controller.selfDisplayName).toBe('Ida');
+      expect(rig.controller.presentedOverlay).toBeUndefined();
+      expect(rig.controller.otherSessionCount).toBe(1);
+      expect(rig.controller.offersLogOutOtherBrowsers).toBe(true);
+    });
+
+    /** A door taken and a line said as the player left cross the request on the wire. */
+    it('lets nothing of the world left behind back in before the list, but keeps a token replaced meanwhile and hears the other browsers logged out', () => {
+      const { rig } = inWorld();
+      rig.controller.leaveGame();
+      rig.deliver(enterSpaceFrame('EdariaInn'));
+      rig.deliver(entityFrame());
+      rig.deliver({ tag: 'leave', payload: { entityId: 'self', leftGame: true } });
+      rig.deliver({ tag: 'sessionToken', payload: { token: 'fresh', expiresInSeconds: 60 } });
+      rig.deliver({ tag: 'otherSessionsRevoked', payload: { revoked: true, count: 1 } });
+
+      expect(rig.controller.otherSessionCount).toBe(0);
+      expect(rig.controller.connectionState).toBe('awaitingEnterSpace');
+      expect(rig.controller.presentedOverlay).toEqual({ kind: 'characters' });
+      expect(rig.controller.entities.size).toBe(0);
+      expect(rig.controller.sessionStore.load()?.token).toBe('fresh');
+    });
+
+    it('ends the login as ever when the player logs out before the list arrives', () => {
+      const { rig, storage } = inWorld();
+      rig.controller.leaveGame();
+      rig.controller.logOut();
+      expect(rig.sentTags()).toEqual(['leaveGame', 'revokeSession']);
+      expect(storage.getItem(TOKEN)).toBeNull();
+      expect(rig.controller.presentedOverlay).toEqual({ kind: 'login' });
+      expect(rig.controller.awaitingCharacterAnswer).toBe(false);
+    });
+
+    it('asks for the list from a resume the player leaves before it joined', () => {
+      const storage = new MemoryStorage();
+      storage.setItem(TOKEN, JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }));
+      const rig = makeRig({ storage });
+      rig.controller.connect({ kind: 'resume' });
+      rig.socket().open();
+      rig.deliver(hello());
+      rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+      rig.controller.leaveGame();
+      rig.deliver({ tag: 'otherSessions', payload: { count: 2 } });
+      rig.deliver(enterSpaceFrame());
+      rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+      expect(lastSentEnvelope(rig)).toEqual({ tag: 'leaveGame', payload: {} });
+      expect(rig.controller.otherSessionCount).toBe(2);
+      expect(rig.controller.connectionState).toBe('awaitingEnterSpace');
+      expect(rig.controller.characters).toEqual([ida]);
+      expect(storage.getItem(TOKEN)).not.toBeNull();
+    });
+
+    /** A resume that joins no one is sent its list unasked, which crosses the request on the wire. */
+    it.each([{ kind: 'newCharacter' }, { kind: 'deleteCharacter', character: ida }] as const)(
+      'leaves $kind opened since standing over a second list, and closes it for the answer to a request',
+      (over) => {
+        const { rig } = inWorld();
+        rig.controller.leaveGame();
+        rig.deliver({ tag: 'characters', payload: { characters: [] } });
+        rig.controller.presentedOverlay = over;
+        rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+        expect([rig.controller.presentedOverlay, rig.controller.characters]).toEqual([over, [ida]]);
+
+        rig.controller.createCharacter('Ada', 'vigils');
+        rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+        expect(rig.controller.presentedOverlay).toEqual({ kind: 'characters' });
+      },
+    );
+
+    describe('and what is kept of a dreamer, their chat and a line typed and not sent', () => {
+      const LOST = { kind: 'connectionLost' } as const;
+
+      function played() {
+        const { rig } = inWorld();
+        const forgotten = vi.fn();
+        rig.controller.onDreamerForgotten = forgotten;
+        return { rig, forgotten, lost: () => rig.controller.chatHistory.filter(({ kind }) => kind === LOST.kind).length };
+      }
+
+      /** Drops the connection and joins `selfId` on the next one. */
+      function comeBack({ rig }: ReturnType<typeof played>, intent: AuthIntent, selfId: string): void {
+        rig.socket().deliverClose();
+        rig.controller.connect(intent);
+        rig.socket().open();
+        rig.deliver(hello());
+        rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+        if (intent.kind === 'login') rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+        rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId, people: 'vigils', worldSeconds: 0, placementRevision: 0 } });
+      }
+
+      it.each<[string, AuthIntent]>([
+        ['a resume', { kind: 'resume' }],
+        ['a login', { kind: 'login', credentials: { email: 'b@example.com', password: 'c', rememberMe: false } }],
+      ])('keeps it as %s after a dropped connection joins the same dreamer, and forgets it as another joins', (_label, intent) => {
+        const p = played();
+        comeBack(p, intent, 'self');
+        expect(p.forgotten).not.toHaveBeenCalled();
+        expect(p.lost()).toBeGreaterThan(0);
+
+        comeBack(p, intent, 'other');
+        expect(p.forgotten).toHaveBeenCalledOnce();
+        expect(p.lost()).toBe(0);
+      });
+
+      it('keeps what was said on the card for whoever is played next', () => {
+        const { rig, lost } = played();
+        rig.controller.leaveGame();
+        rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+        rig.controller.appendChat(LOST);
+        rig.deliver(enterSpaceFrame());
+        expect(lost()).toBe(1);
+      });
+
+      it('keeps what a login after a dropped connection says of itself, whoever it plays', () => {
+        const { rig, lost } = played();
+        rig.socket().deliverClose();
+        rig.controller.connect({ kind: 'login', credentials: { email: 'b@example.com', password: 'c', rememberMe: true } });
+        rig.socket().open();
+        rig.deliver(hello());
+        rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+        vi.spyOn(rig.controller.sessionStore, 'save').mockReturnValue(false);
+        rig.deliver({ tag: 'sessionToken', payload: { token: 'new', expiresInSeconds: 100 } });
+        rig.deliver({ tag: 'characters', payload: { characters: [ida] } });
+        expect(lost()).toBeGreaterThan(0);
+        rig.deliver({ tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'other', people: 'vigils', worldSeconds: 0, placementRevision: 0 } });
+        expect(rig.controller.chatHistory).toEqual([{ kind: 'credentialSaveFailed' }]);
+      });
+
+      it('keeps it through a door', () => {
+        const { rig, forgotten, lost } = played();
+        rig.deliver(enterSpaceFrame('EdariaInn'));
+        expect([forgotten.mock.calls.length, lost()]).toEqual([0, 1]);
+      });
+
+      it.each([
+        ['leaves the game', (controller: ConnectionController) => controller.leaveGame()],
+        ['logs out', (controller: ConnectionController) => controller.logOut()],
+      ])('forgets it at once as the player %s', (_label, leave) => {
+        const { rig, forgotten, lost } = played();
+        leave(rig.controller);
+        expect([forgotten.mock.calls.length, lost()]).toEqual([1, 0]);
+      });
+    });
   });
 
   it('sends revokeOtherSessions on logOutOtherBrowsers while attached', () => {
@@ -698,7 +892,7 @@ describe('token failure and revocation', () => {
   /** Another tab may log another account in with "Remember password" while this one plays. */
   it.each([
     ['a replacement token arrives', true, (rig: Rig) => rig.deliver({ tag: 'sessionToken', payload: { token: 'fresh', expiresInSeconds: 60 } })],
-    ['the player leaves the game', true, (rig: Rig) => rig.controller.leaveGame()],
+    ['the player logs out', true, (rig: Rig) => rig.controller.logOut()],
     ['the server revokes this session', true, (rig: Rig) => rig.deliver({ tag: 'sessionRevoked', payload: { revoked: true } })],
     ['the resumed token is rejected', false, (rig: Rig) => rig.deliver({ tag: 'loginResult', payload: { result: 'badCredentials' } })],
   ] as const)("leaves another tab's stored token in place when %s", (_, attach, act) => {
@@ -719,7 +913,7 @@ describe('token failure and revocation', () => {
     expect(rig.controller.sessionStore.load()?.token).toBe('other-account');
   });
 
-  it('revokes the token this session holds on Leave Game, not one another tab stored', () => {
+  it('revokes the token this session holds on Log Out, not one another tab stored', () => {
     const storage = new MemoryStorage();
     storage.setItem('somnio.sessionToken', JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }));
     const rig = makeRig({ storage });
@@ -730,7 +924,7 @@ describe('token failure and revocation', () => {
     rig.deliver(enterSpaceFrame());
     storage.setItem('somnio.sessionToken', JSON.stringify({ token: 'other-account', expiresAt: Date.now() + 60_000 }));
 
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     expect(lastSentEnvelope(rig)).toEqual({ tag: 'revokeSession', payload: { token: 'tok' } });
   });
@@ -1718,7 +1912,7 @@ describe('end of session identity', () => {
     // Set from the player's own entity, so it names the departing player.
     expect(rig.controller.selfDisplayName).toBe('Alice');
 
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     expect(formCleared).toBe(1);
     expect(rig.controller.sessionStore.load()).toBeUndefined();
@@ -1757,7 +1951,7 @@ describe('end of session identity', () => {
     expect(rig.controller.sessionStore.load()).toBeUndefined();
     // The rest of what the identity carried, on the one path that reaches `endSessionIdentity`
     // *without* a following `teardown`: everything asserted below is cleared by that method alone
-    // here, where `leaveGame` would have had teardown clear it a moment later anyway.
+    // here, where `logOut` would have had teardown clear it a moment later anyway.
     expect(rig.controller.chatHistory).toEqual([]);
     expect(rig.controller.selfDisplayName).toBe('');
   });
@@ -1783,7 +1977,7 @@ describe('end of session identity', () => {
   });
 
   it('does not re-issue a queued registration after an explicit logout', () => {
-    // End-to-end, and attributed carefully: `leaveGame` calls `endSessionIdentity` *and* then
+    // End-to-end, and attributed carefully: `logOut` calls `endSessionIdentity` *and* then
     // `teardown`, and both clear `pendingRegistration`, so this pins the outcome rather than either
     // line. Removing `endSessionIdentity`'s clear alone leaves the suite green — teardown covers it
     // on every path that can reach `sendAuth`, which is why the redundancy is invisible. It stays as
@@ -1795,7 +1989,7 @@ describe('end of session identity', () => {
       passwordRepeat: 'dora-secret',
     });
     rig.socket().open();
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     rig.controller.beginSession({ kind: 'resume' });
     rig.socket().open();
@@ -1820,7 +2014,7 @@ describe('end of session identity', () => {
     rig.deliver(hello());
     expect(rig.sentTags()).toContain('redeemSession');
 
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     rig.controller.beginSession({ kind: 'resume' });
     rig.socket().open();
@@ -1830,11 +2024,10 @@ describe('end of session identity', () => {
   });
 
   /**
-   * Leave Game is reachable in both post-login states, not only `attached`: the game menu opens
-   * whenever no overlay is presented, which a token resume is from its first frame. The server
-   * accepts `revokeSession` from registration onward, so a gate that only fired on `attached`
-   * would skip the revoke before the first `enterSpace` while still clearing the store — leaving
-   * a token alive for its full lifetime with nothing left that could revoke it.
+   * Log Out stands on Your Dreamers, which shows before any `enterSpace`. The server accepts `revokeSession`
+   * from registration onward, so a gate that only fired on `attached` would skip the revoke before the first
+   * `enterSpace` while still clearing the store — leaving a token alive for its full lifetime with nothing
+   * left that could revoke it.
    */
   it('revokes the token when leaving before the space arrives, not only once attached', () => {
     const rig = makeRig();
@@ -1851,7 +2044,7 @@ describe('end of session identity', () => {
     // Authenticated but still waiting on the space.
     rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
 
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     expect(rig.sentTags()).toContain('revokeSession');
   });
@@ -1916,7 +2109,7 @@ describe('end of session identity', () => {
     rig.deliver({ tag: 'loginResult', payload: { result: 'badCredentials' } });
     expect(rig.controller.chatHistory.length).toBeGreaterThan(0);
 
-    rig.controller.leaveGame();
+    rig.controller.logOut();
 
     expect(rig.controller.chatHistory).toEqual([]);
     expect(rig.controller.selfDisplayName).toBe('');
@@ -2152,7 +2345,7 @@ describe('the splash and the world', () => {
     };
 
     attach(rig);
-    rig.controller.leaveGame();
+    rig.controller.logOut();
     expect(shown).toBe(1);
 
     rig.controller.beginSession({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });

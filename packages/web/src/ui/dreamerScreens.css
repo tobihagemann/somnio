@@ -1,0 +1,510 @@
+/*
+ * The two screens over the Library (`dreamerScreens.ts`): Your Dreamers and New Dreamer. The stage
+ * stands its body in the middle of `.dreamer-screen__room`. A column as wide as the panel's stands free
+ * at the left, so the room, the name over it, and the button under it are in the middle of the window.
+ * A narrower window takes that column's width first, and the room moves off the middle rather than
+ * under the panel.
+ */
+
+.dreamer-screen {
+  --dreamer-panel-width: 310px;
+  --dreamer-panel-edge: 28px;
+  --dreamer-foot: 20px;
+  --dreamer-room: 480px;
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template:
+    '. who panel' auto
+    '. room panel' minmax(0, 1fr)
+    '. foot panel' auto / minmax(0, calc(var(--dreamer-panel-width) + var(--dreamer-panel-edge))) minmax(min(var(--dreamer-room), 50%), 1fr) auto;
+}
+
+.dreamer-screen--new {
+  --dreamer-panel-width: 330px;
+  --dreamer-foot: 18px;
+
+  grid-template-areas:
+    '. who panel'
+    '. room panel'
+    'foot foot foot';
+}
+
+/* A drag turns the dreamer, so a finger's never scrolls or zooms the page. */
+.dreamer-screen__room {
+  grid-area: room;
+  min-width: 0;
+  touch-action: none;
+}
+
+/* No one stands there to turn. */
+.dreamer-screen__room--empty {
+  pointer-events: none;
+}
+
+/* At the foot: what the screen is for in the middle, and the way back in the corner. */
+.dreamer-screen__foot {
+  grid-area: foot;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 0 24px var(--dreamer-foot);
+}
+
+.dreamer-screen__middle {
+  position: relative;
+}
+
+.dreamer-screen__corner {
+  position: absolute;
+  bottom: calc(var(--dreamer-foot) + 6px);
+  left: 24px;
+}
+
+/* Under the panel, which ends over it. */
+.dreamer-screen__corner--far {
+  right: var(--dreamer-panel-edge);
+  left: auto;
+  max-width: var(--dreamer-panel-width);
+}
+
+.dreamer-screen__corner > .fantasy-button {
+  max-width: 100%;
+}
+
+.dreamer-screen__corner > .fantasy-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dreamer-play {
+  min-height: 60px;
+  padding: 3px 44px 7px;
+  font-size: 27px;
+}
+
+.dreamer-panel {
+  grid-area: panel;
+  align-self: start;
+  width: var(--dreamer-panel-width);
+  max-height: calc(100% - 24px - 20px);
+  margin: 24px var(--dreamer-panel-edge) 0 0;
+}
+
+.dreamer-screen--dreamers .dreamer-panel {
+  max-height: calc(100% - 24px - 20px - 52px);
+}
+
+/* The fill leaves the portraits open (`PortraitHoles`, measured from the panel's own edge), so the bodies the scene draws under it show. */
+.dreamer-panel::after {
+  inset: 0;
+  border: solid transparent;
+  border-width: calc(var(--somnio-frame-top) + var(--somnio-fill-inset)) var(--somnio-fill-inset) var(--somnio-fill-inset);
+  background-clip: padding-box;
+  mask:
+    linear-gradient(#000 0 0) subtract,
+    var(--portrait-holes, none);
+}
+
+.dreamer-panel > .fantasy-button {
+  flex: none;
+  margin-top: 14px;
+}
+
+.dreamer-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dreamer-row {
+  --hud-ring: 54px;
+
+  display: flex;
+  flex: none;
+  gap: 11px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 -1px 0 var(--somnio-rule);
+  color: inherit;
+  text-align: left;
+}
+
+.dreamer-row:hover:enabled,
+.dreamer-row[aria-pressed='true'] {
+  background: var(--somnio-card);
+}
+
+.dreamer-row[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--somnio-accent);
+}
+
+.dreamer-row:focus-visible {
+  outline: 2px solid var(--somnio-accent);
+  outline-offset: -2px;
+}
+
+:is(.dreamer-row, .people-choice) > .hud-portrait::before {
+  inset: calc(var(--hud-ring) * -0.105);
+  background-image: url('/assets/UI/Kit/ring.png');
+}
+
+.dreamer-row__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--somnio-ink-dim);
+  line-height: 1.15;
+  font-variant-numeric: var(--somnio-figures);
+}
+
+.dreamer-row__who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dreamer-row__who > strong {
+  color: var(--somnio-ink-bright);
+  font: 600 var(--somnio-text-heading) / 1.2 var(--somnio-title-font);
+}
+
+/* Words over the picture itself, dark all round so they read on a lit shelf too. */
+.dreamer-who {
+  grid-area: who;
+  /* A grid's margins stand on their own, where two blocks' would run into one. */
+  display: grid;
+  margin: 0;
+  padding: min(78px, 8.7vh) 12px 0;
+  color: var(--somnio-ink-bright);
+  font-size: var(--somnio-text-lead);
+  font-weight: 500;
+  font-variant-numeric: var(--somnio-figures);
+  text-align: center;
+  text-shadow:
+    0 0 10px #120a06,
+    0 0 5px #120a06,
+    0 2px 2px #120a06;
+}
+
+.dreamer-who > * {
+  min-width: 0;
+  overflow: hidden;
+  /* Room for the shadow, which the cut would take off at the letters. */
+  margin: -12px;
+  padding: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dreamer-who > strong {
+  font: 600 44px / 1 var(--somnio-title-font);
+}
+
+/* Why something was refused, over the button or the field it is about. */
+.dreamer-error {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: min(420px, 100vw - 48px);
+  margin: 0;
+  padding: 6px 14px;
+  background: var(--somnio-warning-plate);
+  box-shadow: 0 0 0 2px var(--somnio-warning-edge);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+/* The four peoples side by side at the panel's head: the chosen one in a golden ring on a lit card, over a golden line, the rest dimmed. */
+.people-choices {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0 -10px 14px;
+}
+
+.people-choice {
+  --hud-ring: 60px;
+
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 7px 0 8px;
+  box-shadow: inset 0 -1px 0 var(--somnio-rule);
+  color: var(--somnio-ink-dim);
+  font: 600 var(--somnio-text-lead) / 1.2 var(--somnio-title-font);
+}
+
+.people-choice > input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.people-choice:hover {
+  color: var(--somnio-ink-bright);
+}
+
+.people-choice--on {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--somnio-accent) 20%, transparent));
+  box-shadow: inset 0 -3px 0 var(--somnio-accent);
+  color: var(--somnio-ink-lit);
+}
+
+.people-choice--on > .hud-portrait::before {
+  background-image: url('/assets/UI/Kit/ring-gold.png');
+}
+
+/* Dims the body drawn under the open portrait of whoever is not chosen. */
+.people-choice:not(.people-choice--on) > .hud-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(18 14 26 / 0.45);
+}
+
+.people-choice:not(.people-choice--on):hover > .hud-portrait::after {
+  background: none;
+}
+
+.people-choice:has(> input:focus-visible) {
+  outline: 2px solid var(--somnio-accent);
+  outline-offset: -2px;
+}
+
+.people-words > :is(h2, h3, p) {
+  margin: 0;
+}
+
+.people-words > h3 {
+  color: var(--somnio-ink-bright);
+  font: 600 var(--somnio-text-heading) / 1.2 var(--somnio-title-font);
+}
+
+.people-words > .people-words__born {
+  margin-bottom: 8px;
+  color: var(--somnio-ink-dim);
+}
+
+.people-words > .people-words__pools {
+  margin-top: 6px;
+  color: var(--somnio-accent);
+  font-variant-numeric: var(--somnio-figures);
+}
+
+.people-words__pools > span {
+  white-space: nowrap;
+}
+
+.dreamer-form {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 12px 10px 24px;
+}
+
+.dreamer-form > label {
+  color: var(--somnio-ink-bright);
+  font: 600 22px / 1 var(--somnio-title-font);
+}
+
+.dreamer-form > .fantasy-field {
+  width: 300px;
+  height: 48px;
+  box-shadow:
+    inset 0 0 0 2px var(--somnio-accent),
+    inset 0 2px 6px rgb(0 0 0 / 0.4);
+  font-size: 21px;
+}
+
+.dreamer-form > .fantasy-field::placeholder {
+  color: var(--somnio-ink-dim);
+}
+
+.dreamer-form > .fantasy-field[aria-invalid] {
+  background: color-mix(in srgb, var(--somnio-warning-plate) 40%, transparent);
+  box-shadow: inset 0 0 0 2px var(--somnio-warning-edge);
+}
+
+.dreamer-form > .fantasy-button {
+  flex: none;
+  min-height: 50px;
+  font-size: 21px;
+}
+
+.dreamer-form:has(> .fantasy-field[aria-invalid]) {
+  animation: dreamer-form-nudge 0.32s;
+}
+
+@keyframes dreamer-form-nudge {
+  25% {
+    transform: translateX(-7px);
+  }
+
+  50% {
+    transform: translateX(6px);
+  }
+
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+/* The pre-login screens' veil and wordmark over the stage: the picture is lit for the bodies, so only its edges darken, and the wordmark stands in the corner. */
+.somnio-stage .splash-veil {
+  background: radial-gradient(ellipse 72% 80% at 46% 58%, transparent 55%, rgb(12 6 16 / 0.5) 100%);
+  mask:
+    linear-gradient(#000 0 0) subtract,
+    var(--portrait-holes, none);
+}
+
+.somnio-stage .splash-wordmark {
+  top: 20px;
+  right: auto;
+  bottom: auto;
+  left: 33px;
+  width: 190px;
+  height: 84px;
+}
+
+.somnio-stage .splash-wordmark__image {
+  width: 100%;
+}
+
+/* Between the wordmark and the panel no long name fits, so the name stands under the wordmark. */
+@media (max-width: 1060px) {
+  .dreamer-who {
+    padding: 108px 16px 0;
+  }
+}
+
+/* A phone on its side: the name stands beside its button in the room the words leave, and everything keeps closer to the edges. */
+@media (max-height: 480px) {
+  .dreamer-screen {
+    --dreamer-panel-width: 280px;
+    --dreamer-panel-edge: var(--somnio-edge-right);
+    --dreamer-foot: var(--somnio-edge-bottom);
+    --dreamer-room: 300px;
+    --somnio-content-padding: 20px;
+  }
+
+  .dreamer-screen--new {
+    grid-template-areas:
+      '. who panel'
+      '. room panel'
+      'foot foot panel';
+  }
+
+  .dreamer-screen__foot {
+    padding-right: 12px;
+    padding-left: var(--somnio-edge-left);
+  }
+
+  .dreamer-screen__corner {
+    bottom: var(--dreamer-foot);
+    left: var(--somnio-edge-left);
+  }
+
+  .dreamer-screen__corner--far {
+    left: auto;
+  }
+
+  /* The way back and the name share the row. */
+  .dreamer-screen--new .dreamer-screen__foot {
+    flex-direction: row-reverse;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .dreamer-screen--new .dreamer-screen__corner {
+    position: static;
+  }
+
+  .dreamer-screen--new .dreamer-screen__middle {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dreamer-panel {
+    max-height: calc(100% - 8px - var(--somnio-edge-bottom));
+    margin-top: 8px;
+  }
+
+  .dreamer-screen--dreamers .dreamer-panel {
+    max-height: calc(100% - 8px - var(--somnio-edge-bottom) - 44px);
+  }
+
+  .people-choice {
+    --hud-ring: 50px;
+
+    font-size: var(--somnio-text-body);
+  }
+
+  .dreamer-play {
+    min-height: 48px;
+    padding: 3px 32px 6px;
+    font-size: var(--somnio-text-title);
+  }
+
+  .somnio-stage .splash-wordmark {
+    top: 10px;
+    left: var(--somnio-edge-left);
+    width: 120px;
+    height: 53px;
+  }
+
+  .dreamer-who {
+    padding: 10px 8px 0;
+    font-size: var(--somnio-text-body);
+  }
+
+  .dreamer-who > strong {
+    font-size: 30px;
+  }
+
+  .people-words > .fantasy-divider {
+    margin: 4px 0;
+  }
+
+  .dreamer-form {
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+  }
+
+  .dreamer-form > label {
+    display: none;
+  }
+
+  .dreamer-form > .fantasy-field {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+    font-size: var(--somnio-text-lead);
+  }
+
+  .dreamer-form > .fantasy-button {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: var(--somnio-text-lead);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dreamer-form {
+    animation: none !important;
+  }
+}

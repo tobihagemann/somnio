@@ -14,7 +14,7 @@ import type { DialogCondition, DialogStep, ListenerRole, ModelRegistry, People, 
 import { SERVICES } from '@somnio/protocol';
 import type { Service } from '@somnio/protocol';
 import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
-import { button, checkbox, element, endsLine, field, replaceChildren, select, setOptions } from '@/ui/dom';
+import { checkbox, element, endsLine, field, replaceChildren, select, setOptions, smallButton } from '@/ui/dom';
 import { maxStrokeRadius } from '../groundMarks';
 import { millimeters } from '../preferences';
 import { byId, isValidId, isValidSelection, selectionKey, setFixtureService } from '../selection';
@@ -147,7 +147,7 @@ export class InspectorPanel {
     this.callbacks = callbacks;
     this.registry = registry;
     this.title = element('h1', { className: 'overlay-title', text: 'Sector' });
-    this.body = element('div');
+    this.body = element('div', { className: 'fantasy-scroll' });
     this.root = element('div', {
       className: 'fantasy-panel editor-inspector',
       children: [this.title, this.body],
@@ -207,7 +207,7 @@ export class InspectorPanel {
     }
     if (selection.length > 1) {
       this.title.textContent = 'Selection';
-      replaceChildren(this.body, [element('p', { text: `${selection.length} selected` }), button('Delete', () => this.callbacks.onDeleteSelection())]);
+      replaceChildren(this.body, [element('p', { text: `${selection.length} selected` }), smallButton('Delete', () => this.callbacks.onDeleteSelection())]);
       return;
     }
     const selected = selection[0]!;
@@ -258,7 +258,7 @@ export class InspectorPanel {
         className: 'editor-summary-row',
         children: [element('span', { className: 'editor-summary-label', text: label }), element('span', { className: 'editor-summary-value', text: value })],
       });
-    const settings = button('Sector Settings...', () => this.callbacks.onOpenSectorSettings());
+    const settings = smallButton('Sector Settings...', () => this.callbacks.onOpenSectorSettings());
     settings.disabled = isUninitialized;
     replaceChildren(this.body, [
       row('Sector name', sector.name),
@@ -642,8 +642,8 @@ export class InspectorPanel {
         if (list === listed) return;
         listed = list;
         replaceChildren(row, [
-          ...doors.map((door) => button(`Door ${door.id}`, () => this.callbacks.onSelect({ kind: 'door', id: door.id }))),
-          ...free.map((anchor) => button(`Add door at ${anchor}`, () => this.callbacks.onAddDoor(holder.record.id, anchor))),
+          ...doors.map((door) => smallButton(`Door ${door.id}`, () => this.callbacks.onSelect({ kind: 'door', id: door.id }))),
+          ...free.map((anchor) => smallButton(`Add door at ${anchor}`, () => this.callbacks.onAddDoor(holder.record.id, anchor))),
         ]);
       },
     };
@@ -744,7 +744,7 @@ export class InspectorPanel {
       children: [
         element('div', { className: 'editor-summary-label', text: 'Dialog' }),
         list,
-        element('div', { className: 'editor-dialog-step', children: [lineRow('New step', textarea), listener.row, button('Add step', add)] }),
+        element('div', { className: 'editor-dialog-step', children: [lineRow('New step', textarea), listener.row, smallButton('Add step', add)] }),
         element('p', {
           className: 'editor-caption',
           text: `Add step or Enter adds the new step. $name substitutes the dreamer's name and counts as ${SOMNIO_CONSTANTS.npcDialogNameGraphemes} characters. A line runs at most ${SOMNIO_CONSTANTS.npcDialogLineGraphemes} characters.`,
@@ -801,7 +801,7 @@ export class InspectorPanel {
         if (record !== undefined) setListener(record, when);
       },
     );
-    const remove = button('Remove', () => this.callbacks.mutate(actionName, (mutable) => find(mutable)?.dialog.splice(index, 1)));
+    const remove = smallButton('Remove', () => this.callbacks.mutate(actionName, (mutable) => find(mutable)?.dialog.splice(index, 1)));
     return {
       row: element('div', { className: 'editor-dialog-step', children: [text.row, listener.row, remove] }),
       refresh: (sector) => {

@@ -42,6 +42,8 @@ export const FIXED_CUES = [
   'ability-mend-tick',
   'ability-renewal-tick',
   'action-rope-taut',
+  'ui-press',
+  'ui-release',
   'ui-open',
   'ui-close',
   'ui-error',

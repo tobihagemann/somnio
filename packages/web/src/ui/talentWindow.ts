@@ -25,9 +25,9 @@ import {
 import type { AbilityId, Build, SetBonuses, TalentId, TalentTree } from '@somnio/core';
 import type { ProgressionMessage, Role, Spec } from '@somnio/protocol';
 import { abilityName, decimal, t } from '@/i18n';
-import { SVG_NAMESPACE, element, isHidden, prefersReducedMotion, setHidden } from './dom';
-import { ABILITY_GLYPHS, PASSIVE_GLYPHS, TALENT_GLYPHS, glyph } from './hudIcons';
-import type { HUDGlyph } from './hudIcons';
+import { ABILITY_PICTURES } from './abilityPictures';
+import { SVG_NAMESPACE, element, isHidden, picture, prefersReducedMotion, setHidden } from './dom';
+import { PASSIVE_GLYPHS, TALENT_GLYPHS, glyph } from './hudIcons';
 import { setTip, tipNodes } from './hudTooltip';
 import type { Tip } from './hudTooltip';
 import { HUDCard, HUDWindow } from './hudWindows';
@@ -46,9 +46,9 @@ import {
 
 /**
  * The Talents window. Its Talents tab has the role's tree on the left and on the right the tree of
- * the path in use, or before one is taken the two paths the role divides into from level 10. A tree
- * lays its talents in four columns and its rows from the top, each row opening once the tree holds
- * the points it asks. A mouse's click learns a talent's next rank, and a finger's tap, or Enter,
+ * the path in use, or before one is taken the two paths the role divides into from level 10. A role's
+ * tree lays its talents in four columns and a path's in three, their rows from the top, each row
+ * opening once the tree holds the points it asks. A mouse's click learns a talent's next rank, and a finger's tap, or Enter,
  * opens its card with a Learn button. Its Abilities tab is the book of the path's and the role's
  * abilities, which the player puts on the bar's places, slots 2 to 6, once learned.
  */
@@ -66,7 +66,7 @@ export interface TalentWindowState {
 export interface TalentWindowCallbacks {
   onSpend: (talentId: TalentId) => void;
   onPick: (abilityId: AbilityId, row: HTMLElement) => void;
-  onBookPress: (event: PointerEvent, abilityId: AbilityId, glyph: HTMLElement) => void;
+  onBookPress: (event: PointerEvent, abilityId: AbilityId, source: HTMLElement) => void;
 }
 
 /** The window's tabs. */
@@ -162,16 +162,24 @@ const TALENT_COLUMNS: Record<TalentId, 0 | 1 | 2 | 3> = {
 };
 
 /**
- * A tree's grid in px. A column's width, a mouse's and a finger's, and a row's height. How far a
- * row's talents stand below its top (`gate`), which leaves room for the line over a row that opens
- * later. The tree's inset either side, the room under its last row (`foot`), and the height of a
- * path's strip of the pieces that come with it (`grants`). `hud.css` sizes the window by the same
- * numbers (`--tw-tree`).
+ * A tree's grid in px. How many columns a role's and a path's have, a column's width, a mouse's and a
+ * finger's, and the tree's inset either side. How far the first row's talents stand below the tree's top, and
+ * one row's below the last's (`row`). How far over its talents the line of a row that opens later runs
+ * (`gate`). The height of a path's strip of what comes with it (`grants`). `hud.css` sizes the role's column
+ * by the same numbers (`--tw-tree`).
  */
-const TREE = { column: { fine: 78, coarse: 92 }, row: 97, gate: 18, inset: { fine: 2, coarse: 4 }, foot: 6, grants: 84 } as const;
+const TREE = {
+  columns: { role: 4, path: 3 },
+  column: { fine: 82, coarse: 92 },
+  inset: { role: 3, path: 0 },
+  top: { role: 10, path: 2 },
+  row: 104,
+  gate: 8,
+  grants: 64,
+} as const;
 
-/** Where a node's cell stands under its top, its center, and how far from that center its edges lie. */
-const NODE = { cellTop: 3, half: 22, foot: 47 } as const;
+/** A node in px: half its cell, which `hud.css` draws 56 px across, where its name starts under the cell's top, and where a name of two lines ends. */
+const NODE = { half: 28, name: 61, foot: 89 } as const;
 
 /** Each of the tree's rows in order from the top: the points it holds before the row opens, and its talents. */
 function treeRows(tree: TalentTree): { opensAfter: number; talents: TalentId[] }[] {
@@ -200,8 +208,9 @@ function grantName(grant: Grant): string {
   return grant.kind === 'ability' ? abilityName(grant.abilityId, t) : t(SPEC_GRANTS[grant.spec].passiveKey!);
 }
 
-function grantGlyph(grant: Grant): HUDGlyph {
-  return grant.kind === 'ability' ? ABILITY_GLYPHS[grant.abilityId] : PASSIVE_GLYPHS[grant.spec]!;
+/** What a piece that comes with a path is drawn as: an ability's picture, or a passive's glyph. */
+function grantArt(grant: Grant): HTMLElement {
+  return grant.kind === 'ability' ? picture(ABILITY_PICTURES[grant.abilityId]) : glyph(PASSIVE_GLYPHS[grant.spec]!);
 }
 
 /** What a piece that comes with a path does, said in a line. */
@@ -270,8 +279,8 @@ export class TalentWindow {
     this.card = new HUDCard(onCardClose, signal);
     const label = (tab: TalentTab): string => (tab === 'talents' ? t('Talents') : t('Abilities'));
     this.pages = {
-      talents: element('div', { className: 'hud-page', attributes: { role: 'tabpanel', 'aria-label': label('talents') } }),
-      abilities: element('div', { className: 'hud-page', attributes: { role: 'tabpanel', 'aria-label': label('abilities') } }),
+      talents: element('div', { className: 'hud-page fantasy-scroll', attributes: { role: 'tabpanel', 'aria-label': label('talents') } }),
+      abilities: element('div', { className: 'hud-page fantasy-scroll', attributes: { role: 'tabpanel', 'aria-label': label('abilities') } }),
     };
     for (const tab of TALENT_TABS) {
       const button = element('button', { className: 'hud-tab', text: label(tab), attributes: { type: 'button', role: 'tab', 'data-tab': tab } });
@@ -347,7 +356,7 @@ export class TalentWindow {
         children: [
           element('div', { className: 'tw__column', children: [this.treeHead(role, reader), this.tree(role, reader, bonuses, inFight)] }),
           element('div', {
-            className: 'tw__column',
+            className: 'tw__column tw__side',
             children: spec === undefined ? this.paths(role, progression) : [this.treeHead(spec, reader), this.tree(spec, reader, bonuses, inFight)],
           }),
         ],
@@ -415,23 +424,39 @@ export class TalentWindow {
   }
 
   /**
-   * A tree: for a path its strip of the pieces that come with it, then each row's line, each
-   * either-or's frame, the lines from a talent to the one it needs, and the talents.
+   * A tree: for a path its strip of the pieces that come with it, then each either-or's
+   * frame, each row's line over it, the lines from a talent to the one it needs, and the talents.
    */
   private tree(tree: TalentTree, reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean): HTMLElement {
     const column = this.coarse ? TREE.column.coarse : TREE.column.fine;
-    const inset = this.coarse ? TREE.inset.coarse : TREE.inset.fine;
     const spec = tree === reader.role ? undefined : (tree as Spec);
-    const top = spec === undefined ? 0 : TREE.grants;
+    const kind = spec === undefined ? 'role' : 'path';
+    const inset = TREE.inset[kind];
+    const top = (spec === undefined ? 0 : TREE.grants) + TREE.top[kind];
     const x = (talentId: TalentId): number => inset + TALENT_COLUMNS[talentId] * column + column / 2;
-    const y = (row: number): number => top + row * TREE.row + TREE.gate;
+    const y = (row: number): number => top + row * TREE.row;
     const rows = treeRows(tree);
     const rowOf = (talentId: TalentId): number => rows.findIndex((row) => row.talents.includes(talentId));
     const spent = pointsSpent(reader.talents, tree);
     const parts: HTMLElement[] = [];
     const lines: string[] = [];
-    if (spec !== undefined) parts.push(this.grantStrip(spec, reader, bonuses, inset, column));
+    if (spec !== undefined) parts.push(this.grantStrip(spec, reader, bonuses));
     rows.forEach((row, index) => {
+      const either = row.talents.filter((talentId) => talent(talentId).choice !== undefined);
+      if (either.length === 2) {
+        const [left, right] = either as [TalentId, TalentId];
+        const frame = element('div', { className: 'tw__either' });
+        // Its top is the line of the row it stands in, where the row has one, whose words stand over it.
+        frame.style.left = `${x(left) - column / 2}px`;
+        frame.style.top = `${y(index) - TREE.gate}px`;
+        frame.style.width = `${2 * column}px`;
+        frame.style.height = `${TREE.gate + NODE.foot}px`;
+        const or = element('span', { className: 'tw__or', text: t('or') });
+        or.style.left = `${(x(left) + x(right)) / 2}px`;
+        // Over the middle, where the two round cells leave it more room.
+        or.style.top = `${y(index) + NODE.half - 16}px`;
+        parts.push(frame, or);
+      }
       if (row.opensAfter > 0) {
         const toGo = row.opensAfter - spent;
         let text = '';
@@ -441,24 +466,11 @@ export class TalentWindow {
           className: toGo > 0 ? 'tw__gate tw__gate--shut' : 'tw__gate',
           children: text === '' ? [] : [element('span', { className: 'tw__gate-text', text })],
         });
-        gate.style.top = `${y(index) - 17}px`;
+        gate.style.top = `${y(index) - TREE.gate}px`;
         parts.push(gate);
       }
-      const either = row.talents.filter((talentId) => talent(talentId).choice !== undefined);
-      if (either.length === 2) {
-        const [left, right] = either as [TalentId, TalentId];
-        const frame = element('div', { className: 'tw__either' });
-        frame.style.left = `${x(left) - column / 2 + 2}px`;
-        frame.style.top = `${y(index) - 1}px`;
-        frame.style.width = `${2 * column - 4}px`;
-        frame.style.height = `${TREE.row - TREE.gate - 1}px`;
-        const or = element('span', { className: 'tw__or', text: t('or') });
-        or.style.left = `${(x(left) + x(right)) / 2}px`;
-        or.style.top = `${y(index) + 17}px`;
-        parts.push(frame, or);
-      }
       for (const talentId of row.talents) {
-        parts.push(this.node(talentId, reader, bonuses, inFight, x(talentId), y(index) + NODE.cellTop));
+        parts.push(this.node(talentId, reader, bonuses, inFight, x(talentId), y(index)));
         const needs = talent(talentId).needs;
         if (needs === undefined) continue;
         const from = needs.talentId as TalentId;
@@ -466,8 +478,8 @@ export class TalentWindow {
         const fromRow = rowOf(from);
         const [x1, y1, x2, y2] =
           fromRow === index
-            ? [x(from) + NODE.half + 1, y(index) + NODE.cellTop + NODE.half, x(talentId) - NODE.half - 1, y(index) + NODE.cellTop + NODE.half]
-            : [x(from), y(fromRow) + NODE.foot, x(talentId), y(index) + 2];
+            ? [x(from) + NODE.half, y(index) + NODE.half, x(talentId) - NODE.half, y(index) + NODE.half]
+            : [x(from), y(fromRow) + NODE.name, x(talentId), y(index)];
         lines.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${met ? 'tw__link tw__link--met' : 'tw__link'}"/>`);
       }
     });
@@ -476,25 +488,21 @@ export class TalentWindow {
     links.innerHTML = lines.join('');
     const box = element('div', { className: 'tw__tree', children: parts });
     box.prepend(links);
-    box.style.height = `${top + rows.length * TREE.row + TREE.foot}px`;
+    box.style.width = `${2 * inset + TREE.columns[kind] * column}px`;
+    box.style.height = `${y(rows.length - 1) + NODE.foot}px`;
     return box;
   }
 
-  /** A path's strip of what comes with it, held already: its abilities and its passive, each with its glyph and name. */
-  private grantStrip(spec: Spec, reader: Build & { role: Role }, bonuses: SetBonuses, inset: number, column: number): HTMLElement {
+  /** A path's strip of what comes with it, held already: its abilities and its passive, each drawn and named. */
+  private grantStrip(spec: Spec, reader: Build & { role: Role }, bonuses: SetBonuses): HTMLElement {
     const strip = element('div', { className: 'tw__grants', children: [element('span', { className: 'tw__grants-label', text: t('Yours already') })] });
-    strip.style.height = `${TREE.grants - 4}px`;
-    grantsOf(spec).forEach((grant, index) => {
+    strip.style.height = `${TREE.grants - 2}px`;
+    grantsOf(spec).forEach((grant) => {
       const node = element('button', {
-        className: ['tw__node', 'tw__node--full', 'tw__node--granted', grant.kind === 'ability' ? 'tw__node--ability' : ''].filter(Boolean).join(' '),
+        className: ['tw__node', 'tw__node--granted', grant.kind === 'ability' ? 'tw__node--ability' : ''].filter(Boolean).join(' '),
         attributes: { type: 'button', 'aria-label': grantName(grant), 'aria-disabled': 'true', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' },
-        children: [
-          element('span', { className: 'tw__cell', children: [glyph(grantGlyph(grant))] }),
-          element('span', { className: 'tw__name', text: grantName(grant) }),
-        ],
+        children: [element('span', { className: 'tw__cell', children: [grantArt(grant)] }), element('span', { className: 'tw__name', text: grantName(grant) })],
       });
-      node.style.left = `${inset + (1.5 + index) * column}px`;
-      node.style.top = '8px';
       setTip(node, () => grantTip(grant, spec, reader, bonuses));
       node.addEventListener('click', (event) => {
         if (!this.coarse && event.detail !== 0) return;
@@ -507,10 +515,10 @@ export class TalentWindow {
     return strip;
   }
 
-  /** A talent's node: its glyph in a square for an ability and a circle otherwise, its rank, and its name, drawn as it stands for the player. */
+  /** A talent's node: the picture of the ability it teaches in a square, or its glyph in a circle, its rank, and its name, drawn as it stands for the player. */
   private node(talentId: TalentId, reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean, x: number, top: number): HTMLButtonElement {
     const held = takenRank(reader.talents, talentId);
-    const { maxRank, ability: taught, choice } = talent(talentId);
+    const { maxRank, ability: taught } = talent(talentId);
     const refusal = talentRefusal(reader, talentId);
     const learnable = refusal === undefined && !inFight;
     let state = held > 0 ? 'tw__node--held' : 'tw__node--shut';
@@ -519,7 +527,7 @@ export class TalentWindow {
     else if (learnable) state = held > 0 ? 'tw__node--held tw__node--open' : 'tw__node--open';
     const name = talentName(talentId);
     const node = element('button', {
-      className: ['tw__node', taught === undefined ? '' : 'tw__node--ability', choice === undefined ? '' : 'tw__node--either', state].filter(Boolean).join(' '),
+      className: ['tw__node', taught === undefined ? '' : 'tw__node--ability', state].filter(Boolean).join(' '),
       attributes: {
         type: 'button',
         'data-talent': talentId,
@@ -529,10 +537,8 @@ export class TalentWindow {
         'aria-expanded': 'false',
       },
       children: [
-        element('span', {
-          className: 'tw__cell',
-          children: [glyph(TALENT_GLYPHS[talentId]), element('span', { className: 'tw__rank', text: `${held}/${maxRank}` })],
-        }),
+        element('span', { className: 'tw__cell', children: [taught === undefined ? glyph(TALENT_GLYPHS[talentId]) : picture(ABILITY_PICTURES[taught])] }),
+        element('span', { className: 'tw__rank', text: `${held}/${maxRank}` }),
         element('span', { className: 'tw__name', text: name }),
       ],
     });
@@ -609,8 +615,8 @@ export class TalentWindow {
 
   /**
    * The book: how to put an ability on a slot, the ability newly learned that waits for a place,
-   * then the path's abilities under its name and the role's under the role's, each with where it
-   * stands on the bar, or "Not learned".
+   * then the role's abilities, and with a path taken its own first, each under its tree's name, each
+   * with where it stands on the bar, or "Not learned".
    */
   private book(reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean, { picked, unplaced }: TalentWindowState): HTMLElement {
     let how = this.coarse
@@ -636,34 +642,40 @@ export class TalentWindow {
                 text: t('%@ is new and your slots are full. Put it where you want it.', abilityName(unplaced, t)),
               }),
             ]),
-        ...(spec === undefined ? [] : [element('h3', { text: pathName(spec) }), ...SPEC_GRANTS[spec].abilities.map(row)]),
-        element('h3', { text: roleName(reader.role) }),
+        ...(spec === undefined
+          ? []
+          : [element('h3', { text: pathName(spec) }), ...SPEC_GRANTS[spec].abilities.map(row), element('h3', { text: roleName(reader.role) })]),
         ...own.map(row),
       ],
     });
   }
 
-  /** An ability's row in the book: its glyph, its name, what it does, and where it stands on the bar. */
+  /** An ability's row in the book: its picture, its name, what it does, and where it stands on the bar. */
   private bookRow(abilityId: AbilityId, known: boolean, reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean, picked: boolean): HTMLElement {
     const place = reader.bar.indexOf(abilityId);
     const talentId = abilityTalent(abilityId);
+    const onSlot = known && place >= 0;
     let where: HTMLElement;
     if (!known) where = element('span', { className: 'tw__where', text: t('Not learned') });
-    else if (place < 0) where = element('span', { className: 'tw__where', text: t('Not on a slot') });
+    else if (!onSlot) where = element('span', { className: 'tw__where', text: t('Not on a slot') });
     else if (this.coarse) where = element('span', { className: 'tw__where', text: t('Slot %@', String(place + 2)) });
     else where = element('span', { className: 'tw__where', children: [element('b', { text: String(place + 2) })] });
-    const cell = element('span', { className: 'tw__cell', children: [glyph(ABILITY_GLYPHS[abilityId])] });
+    const cell = element('span', { className: 'tw__cell', children: [picture(ABILITY_PICTURES[abilityId])] });
     const says = talentId === undefined ? pathAbilitySays(abilityId) : (talentSays(talentId) ?? talentRankLines(talentId)[0]);
     const row = element('button', {
-      className: known ? 'tw__row' : 'tw__row tw__row--off',
+      className: known ? 'tw__row cursor-open' : 'tw__row tw__row--off',
       attributes: { type: 'button', 'data-ability': abilityId, 'aria-pressed': String(picked), 'aria-disabled': String(!known) },
       children: [
         cell,
         element('span', {
           className: 'tw__row-text',
-          children: [element('strong', { text: abilityName(abilityId, t) }), element('small', { text: says ?? '' })],
+          children: [
+            // A slot stands at the row's end. That there is none is said beside the name, so it takes no width from what the ability does.
+            element('span', { className: 'tw__row-head', children: [element('strong', { text: abilityName(abilityId, t) }), ...(onSlot ? [] : [where])] }),
+            element('small', { text: says ?? '' }),
+          ],
         }),
-        where,
+        ...(onSlot ? [where] : []),
       ],
     });
     setTip(row, () => {
@@ -673,7 +685,7 @@ export class TalentWindow {
     if (!known) return row;
     row.addEventListener('click', () => this.callbacks.onPick(abilityId, row));
     row.addEventListener('pointerdown', (event) => {
-      // A finger drags an ability by its glyph, so the rest of the row scrolls the list.
+      // A finger drags an ability by its picture, so the rest of the row scrolls the list.
       if (event.pointerType === 'touch' && !cell.contains(event.target as Node)) return;
       this.callbacks.onBookPress(event, abilityId, cell);
     });
@@ -699,12 +711,12 @@ export function pathSignatures(spec: Spec): HTMLElement[] {
   return grantsOf(spec).map(signatureRow);
 }
 
-/** A piece that comes with a path, in a row: its glyph, square for an ability and round for a passive, its name, and what it does. */
+/** A piece that comes with a path, in a row: its picture in a square for an ability or its glyph in a circle for a passive, its name, and what it does. */
 function signatureRow(grant: Grant): HTMLElement {
   return element('div', {
     className: grant.kind === 'ability' ? 'tw__sig tw__sig--ability' : 'tw__sig',
     children: [
-      element('span', { className: 'tw__cell', children: [glyph(grantGlyph(grant))] }),
+      element('span', { className: 'tw__cell', children: [grantArt(grant)] }),
       element('span', { className: 'tw__sig-text', children: [element('span', { text: grantName(grant) }), element('small', { text: grantSays(grant) })] }),
     ],
   });

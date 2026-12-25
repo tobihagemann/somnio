@@ -330,7 +330,7 @@ describe('a bounty', () => {
   it('is a quest asking a drive-off in its land or trophies from anywhere', () => {
     expect(bountyQuest(ARENA)).toEqual({
       labelKey: 'Bounty: %@',
-      objectives: [{ kind: 'driveOff', count: 6, monsterKind: 'ghost', sector: 'EdariaArena', labelKey: 'Drive off %@ Ghosts there.' }],
+      objectives: [{ kind: 'driveOff', count: 6, monsterKind: 'ghost', sector: 'EdariaArena', labelKey: 'Drive off %@ Ghosts.' }],
       reward: { coins: 72 },
     });
     const [driveOff] = bountyQuest(ARENA).objectives;
@@ -342,12 +342,12 @@ describe('a bounty', () => {
 
   it('asks for one in the singular, in English and in German', () => {
     const one = [bountyQuest({ ...ARENA, count: 1 }), bountyQuest({ ...GRAVEYARD, count: 1 })].map(({ objectives }) => objectives[0]!.labelKey);
-    expect(one).toEqual(['Drive off a Ghost there.', 'Gather a Cracked Skull from Skeleton Warriors.']);
+    expect(one).toEqual(['Drive off a Ghost.', 'Gather a Cracked Skull from Skeleton Warriors.']);
     expect(one.map((key) => lookupIn(coreCatalog, 'de', key, ['1']))).toEqual([
-      'Vertreibe dort ein Gespenst.',
+      'Vertreibe ein Gespenst.',
       'Sammle einen gesprungenen Schädel von Skelettkriegern.',
     ]);
-    expect(bountyQuest({ ...ARENA, count: 2 }).objectives[0]!.labelKey).toBe('Drive off %@ Ghosts there.');
+    expect(bountyQuest({ ...ARENA, count: 2 }).objectives[0]!.labelKey).toBe('Drive off %@ Ghosts.');
   });
 
   it('pays its coins, and an uncommon item only when it pays one', () => {

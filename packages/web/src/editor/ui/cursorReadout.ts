@@ -20,7 +20,7 @@ export class CursorReadout {
 
   constructor() {
     this.root = element('div', {
-      className: 'fantasy-panel editor-readout',
+      className: 'fantasy-panel fantasy-panel--raised editor-readout',
       children: [this.text],
     });
     this.render('');

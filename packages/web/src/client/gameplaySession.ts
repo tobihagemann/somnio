@@ -181,6 +181,7 @@ import type {
   TalentId,
 } from '@somnio/core';
 import { canvasWidthMeasurer, wrapSpeech } from '@/scene/speechBubbleText';
+import type { SpeechMeasurer } from '@/scene/speechBubbleText';
 import { wheelDeltaToZoomDelta } from '@/scene/cameraRig';
 import { HEAD_LOOK, POSE_FOOTPRINTS } from '@/scene/animation';
 import type { PressTarget } from '@/scene/worldScene';
@@ -580,7 +581,7 @@ export interface GameplaySessionOptions {
    * Text measurer for speech-bubble wrapping. Defaults to the canvas measurer, which the wrap
    * must agree with or lines overflow the balloon; injectable so a headless test needs no canvas.
    */
-  measureText?: (line: string) => number;
+  measureText?: SpeechMeasurer;
   /** The clock remote reports are stamped with; the same timeline `runTick` is driven on. */
   now?: () => number;
   /** The kind of sound each base item makes as it is worn. None unless given. */
@@ -716,7 +717,7 @@ export class GameplaySession {
 
   private readonly controller: ConnectionController;
   private readonly send: (message: SomnioMessage) => void;
-  private readonly measureText: (line: string) => number;
+  private readonly measureText: SpeechMeasurer;
   private readonly now: () => number;
   private readonly interpolation = new RemoteInterpolation();
   private readonly coarsePointer: boolean;
@@ -878,7 +879,10 @@ export class GameplaySession {
     this.controller.onSelfConditionChanged = (condition) => this.handleOwnCondition(condition);
     // The player's Shade falls before it leaves, which a dismissal never does.
     this.controller.onConditionChanged = (entityId, condition) => {
-      if (condition === 'fallen' && entityId === this.ownSummon()?.id) this.controller.appendChat({ kind: 'shadeFell', seconds: PATHS.shade.callAgainSeconds });
+      if (condition !== 'fallen') return;
+      if (entityId === this.ownSummon()?.id) this.controller.appendChat({ kind: 'shadeFell', seconds: PATHS.shade.callAgainSeconds });
+      // Its bar empties now, not with its next `vitals`.
+      if (entityId === this.target) this.onStateChanged?.();
     };
     this.controller.onPeerLeft = (leave) => this.leaderLeft(leave);
     this.controller.onPostureChanged = (entityId, previous, next, seatMove) => this.handlePostureChanged(entityId, previous, next, seatMove);
@@ -886,7 +890,7 @@ export class GameplaySession {
     this.controller.onTeardown = () => {
       this.letGo();
       this.resetSpaceState();
-      // The server tells the leader on the disconnect, so nothing is sent.
+      // The server tells the leader as the connection ends or as it takes `leaveGame`, so nothing is sent.
       this.following = undefined;
       this.followReadyAt = 0;
       this.followers.clear();
@@ -2804,12 +2808,11 @@ export class GameplaySession {
     return [...this.controller.entities.values()].find((entity) => entity.kind === 'summon' && entity.ownerId === selfId);
   }
 
-  /** The player's own Shade while it stands in their view: the share of its health the server last sent, whole before it has, and whether it has fallen. */
+  /** The player's own Shade while it stands in their view: the share of its health, and whether it has fallen. */
   get shade(): ShadeState | undefined {
     const summon = this.ownSummon();
     if (summon === undefined) return undefined;
-    const health = this.summonVitals?.entityId === summon.id ? this.summonVitals.health : 1;
-    return summon.condition === 'fallen' ? { health: 0, fallen: true } : { health, fallen: false };
+    return { health: this.healthShareOf(summon), fallen: summon.condition === 'fallen' };
   }
 
   /**
@@ -2822,8 +2825,17 @@ export class GameplaySession {
     return poolShare(this.energy.healthCurrent, this.energy.healthMax);
   }
 
-  /** The share of its health the client knows of an entity: the player's own from their pools, the target's and their Shade's from `vitals`, and anyone else's the middle of its condition's band. */
+  /**
+   * The share every bar of an entity's health is filled to, whose band (`conditionOf`) is the bar's
+   * color: none for a body that lies fallen, whatever share came last, and else at least a
+   * hundredth, so nobody standing shows an empty bar.
+   */
   healthShareOf(entity: ClientEntity): number {
+    return entity.condition === 'fallen' ? 0 : Math.max(0.01, this.knownHealthShare(entity));
+  }
+
+  /** The best share of its health the client knows of an entity: the player's own from their pools, the target's and their Shade's from `vitals`, and anyone else's the middle of its condition's band. */
+  private knownHealthShare(entity: ClientEntity): number {
     if (entity.id === this.controller.selfId && this.seen.energy) return poolShare(this.energy.healthCurrent, this.energy.healthMax);
     if (entity.id === this.target && this.targetHealth !== undefined) return this.targetHealth;
     if (entity.id === this.summonVitals?.entityId) return this.summonVitals.health;
@@ -3038,7 +3050,7 @@ export class GameplaySession {
       message: text,
       speech: input.kind,
     });
-    const lines = wrapSpeech(text, this.measureText);
+    const lines = wrapSpeech(text, (line) => this.measureText(line, input.kind));
     this.controller.renderSurface.showSpeechBubble({
       entityId: self.id,
       source: self.position,
@@ -3910,7 +3922,7 @@ export class GameplaySession {
     this.predictor.drawRemoteEntities(this.now());
     const body = this.controller.entities.get(say.entityId);
     const voice = body?.position ?? { x: say.x, z: say.z };
-    const lines = wrapSpeech(say.text, this.measureText);
+    const lines = wrapSpeech(say.text, (line) => this.measureText(line, say.kind));
     const pinned = this.controller.renderSurface.showSpeechBubble({
       entityId: say.entityId,
       source: voice,

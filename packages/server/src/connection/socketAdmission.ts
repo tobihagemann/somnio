@@ -6,7 +6,8 @@ export interface SocketReservation {
   /**
    * Trades the place among sockets not yet logged in for one among sockets choosing a character.
    * `false` when those are full, in total or for the socket's address; the place held so far is
-   * kept until `release`.
+   * kept until `release`. A place released as the player joined the world is taken again this way as
+   * they come back to choose.
    */
   authenticate(): boolean;
   /** Idempotent: a second release frees nothing more. */
@@ -91,7 +92,7 @@ export class SocketAdmission {
     };
     return {
       authenticate: () => {
-        if (held !== 'prelogin') return held === 'authenticated';
+        if (held === 'authenticated') return true;
         if (this.authenticated >= this.authenticatedTotal) {
           this.refuse('authenticatedFull', this.authenticatedFullLog, {});
           return false;
@@ -101,7 +102,7 @@ export class SocketAdmission {
           this.refuse('authenticatedAddressFull', choosing.refusalLog, { address: key });
           return false;
         }
-        releasePrelogin();
+        if (held === 'prelogin') releasePrelogin();
         this.authenticated += 1;
         if (key !== undefined) countIn(this.authenticatedByAddress, key);
         held = 'authenticated';

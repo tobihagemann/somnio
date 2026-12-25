@@ -32,6 +32,8 @@ const MANIFEST = {
     'block-wood-1': sfx('block-wood-1', 9600, -1),
     'mend-tick-1': sfx('mend-tick-1', 0),
     'ui-open-2': sfx('ui-open-2', 16_322),
+    'ui-press': sfx('ui-press', 0),
+    'ui-release': sfx('ui-release', 0),
     'drag-1': sfx('drag-1', 0),
     'fall-cut-1': { ...(sfx('fall-cut-1', 2400) as object), start: 2400 },
     'flight-bee': {
@@ -63,6 +65,12 @@ const REGISTRY: SoundRegistry = {
   title: undefined,
   places: {},
   sectors: {},
+};
+
+/** The same with what a button sounds, which most tests leave out, as they count the reads. */
+const WITH_BUTTONS: SoundRegistry = {
+  ...REGISTRY,
+  cues: { ...REGISTRY.cues, 'ui-press': { clips: ['ui-press'], vary: 'none' }, 'ui-release': { clips: ['ui-release'], vary: 'none' } },
 };
 
 const START = 10;
@@ -452,6 +460,26 @@ describe('SoundEngine gate', () => {
     expect(engine.audible()).toBe(false);
     engine.setVisible(false);
     expect(engine.placeAudible()).toBe(false);
+  });
+
+  it('sounds a button before login too, once the context runs, from a decode asked for ahead', async () => {
+    const { engine, context, asked } = await engineWith({ registry: WITH_BUTTONS, prewarm: false, running: false });
+    engine.setLive(false);
+    engine.prewarmButtons();
+    await vi.waitFor(() => expect(context.decoded).toHaveLength(2));
+    expect(asked).toEqual(['/assets/Audio/audio.json', '/assets/Audio/ui-press.mp3', '/assets/Audio/ui-release.mp3']);
+    expect(engine.play('ui-press').status).toBe('skipped');
+    context.setState('running');
+    expect(engine.play('ui-press').status).toBe('playing');
+    expect(engine.play('ui-open').status).toBe('skipped');
+  });
+
+  /** Leave Game's own button comes up in the moment its click ends the session. */
+  it("lets a button's sound play out as the session ends", async () => {
+    const { engine } = await engineWith({ registry: WITH_BUTTONS });
+    const [release, swing] = [engine.play('ui-release'), engine.play('swing')];
+    engine.setLive(false);
+    expect([release.status, swing.status]).toEqual(['playing', 'stopped']);
   });
 
   it('opens again on a return before the context suspends, with no statechange', async () => {

@@ -1,6 +1,7 @@
 /*
  * Editor-only chrome, layered over the shared `chrome.css` vocabulary (the fantasy panel,
- * button, field, floating-stack, and overlay classes are reused as-is).
+ * button, field, floating-stack, and overlay classes are reused, the fields and buttons smaller where
+ * many stand in one column).
  */
 
 #somnio-editor-root {
@@ -13,6 +14,11 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.fantasy-button:enabled,
+.fantasy-checkbox {
+  cursor: pointer;
 }
 
 /* One icon button per tool in a vertical stack, the active one outlined in selection yellow, and the ground tool's brush beside it. */
@@ -28,22 +34,31 @@
 }
 
 .editor-brush {
-  width: 200px;
+  width: 250px;
 }
 
 .editor-tool--active {
   outline: 2px solid rgb(255 255 0);
 }
 
-/* The inspector's fixed 300px column. */
+/* The inspector's fixed 320px column, whose rows scroll under its title. */
 .editor-inspector {
-  width: 300px;
+  width: 320px;
   max-height: calc(100vh - 24px);
-  overflow-y: auto;
 }
 
 .editor-inspector .form-row {
   grid-template-columns: 96px 1fr;
+}
+
+:is(.editor-inspector, .editor-brush) .form-row {
+  margin-bottom: 6px;
+  font-size: var(--somnio-text-small);
+}
+
+:is(.editor-inspector, .editor-brush) .fantasy-field {
+  min-height: 30px;
+  padding: 0 8px;
 }
 
 .editor-summary-row {
@@ -58,7 +73,7 @@
 }
 
 .editor-summary-value {
-  color: var(--somnio-secondary-text);
+  color: var(--somnio-ink-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -66,12 +81,13 @@
 
 .editor-caption {
   margin: 4px 0;
-  font-size: 10px;
-  color: var(--somnio-secondary-text);
+  font-size: var(--somnio-text-small);
+  color: var(--somnio-ink-dim);
 }
 
-.editor-line-field {
-  height: 48px;
+.editor-inspector .editor-line-field {
+  height: 52px;
+  padding-block: 5px;
 }
 
 .editor-dialog-step {
@@ -81,9 +97,9 @@
   margin: 6px 0;
 }
 
-/* The bottom-leading X/Z/W/D strip, monospaced so the digits do not jitter. */
+/* The bottom-leading X/Z/W/D strip, its figures one width each so they do not jitter. */
 .editor-readout {
-  font-family: ui-monospace, monospace;
+  font-variant-numeric: var(--somnio-figures);
   white-space: pre;
 }
 
@@ -97,7 +113,6 @@
 
 .editor-sector-list {
   max-height: 50vh;
-  overflow-y: auto;
 }
 
 /* Error toast: a live-region banner for canvas-context failures (a refused patch overlap, a
@@ -111,9 +126,8 @@
   z-index: 100;
   max-width: 80vw;
   padding: 8px 16px;
-  border: 1px solid var(--somnio-chat-red);
-  border-radius: 6px;
-  background: rgb(0 0 0 / 0.85);
+  background: var(--somnio-plate-opaque);
+  box-shadow: 0 0 0 1.5px var(--somnio-chat-red);
   color: var(--somnio-chat-red);
   font-weight: 600;
   pointer-events: none;
@@ -131,10 +145,9 @@
   position: absolute;
   transform: translate(-50%, -50%);
   padding: 1px 4px;
-  border-radius: 3px;
-  background: rgb(0 0 0 / 0.6);
-  color: rgb(255 255 255);
-  font-size: 10px;
+  background: var(--somnio-plate);
+  color: var(--somnio-ink-bright);
+  font-size: var(--somnio-text-tiny);
   white-space: nowrap;
 }
 

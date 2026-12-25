@@ -80,6 +80,10 @@ export class StubItemRepository implements ItemRepository {
   load(): Promise<Inventory> {
     return Promise.resolve({ coins: 0, equipped: {}, bag: [] });
   }
+
+  loadWorn(_characterIds: readonly string[]): Promise<Map<string, Inventory['equipped']>> {
+    return Promise.resolve(new Map<string, Inventory['equipped']>());
+  }
 }
 
 export class StubQuestRepository implements QuestRepository {

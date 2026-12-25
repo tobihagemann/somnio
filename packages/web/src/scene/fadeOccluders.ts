@@ -208,11 +208,6 @@ export class FadeOccluders {
     for (const node of reached) if (!this.opened.has(node)) this.opened.set(node, this.openMeshes(node));
   }
 
-  /** Whether the body is seen through what hides it, from as its spot starts to open until it has closed. */
-  shows(id: string): boolean {
-    return this.spots.some((spot) => spot.id === id && spot.open > 0);
-  }
-
   /**
    * The draw order of what hangs in the air and writes no depth (a name, a mark, a lamp's halo, a drop's
    * beam), given the `order` it draws at while no spot is open. While one is, all of it draws over the spots,

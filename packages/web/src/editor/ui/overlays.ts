@@ -67,7 +67,7 @@ export class EditorOverlays {
     const gameMenu = element('div', {
       className: 'menu-actions',
       children: [
-        button('Resume', () => callbacks.onResume()),
+        button('Resume', () => callbacks.onResume(), { className: 'fantasy-button fantasy-button--main' }),
         button('New Map...', () => callbacks.onShowOverlay('newMap')),
         button('Open...', () => callbacks.onShowOverlay('sectorPicker')),
         this.menuSaveButton,
@@ -81,10 +81,14 @@ export class EditorOverlays {
 
     // New map / sector settings — the shared sector form, two commit semantics.
     this.newMapForm = new SectorForm(() => this.newMapForm.renderValidation());
-    const newMapOK = button('OK', () => {
-      if (!this.newMapForm.renderValidation()) return;
-      callbacks.onCommitNewMap(this.newMapForm.values());
-    });
+    const newMapOK = button(
+      'OK',
+      () => {
+        if (!this.newMapForm.renderValidation()) return;
+        callbacks.onCommitNewMap(this.newMapForm.values());
+      },
+      { className: 'fantasy-button fantasy-button--main' },
+    );
     const newMap = element('div', {
       children: [
         this.newMapForm.root,
@@ -96,10 +100,14 @@ export class EditorOverlays {
     });
 
     this.settingsForm = new SectorForm(() => this.settingsForm.renderValidation());
-    const settingsApply = button('Apply', () => {
-      if (!this.settingsForm.renderValidation()) return;
-      callbacks.onApplySectorSettings(this.settingsForm.values());
-    });
+    const settingsApply = button(
+      'Apply',
+      () => {
+        if (!this.settingsForm.renderValidation()) return;
+        callbacks.onApplySectorSettings(this.settingsForm.values());
+      },
+      { className: 'fantasy-button fantasy-button--main' },
+    );
     const sectorSettings = element('div', {
       children: [
         this.settingsForm.root,
@@ -134,7 +142,6 @@ export class EditorOverlays {
     const about = element('div', {
       className: 'about-panel',
       children: [
-        element('h1', { className: 'overlay-title overlay-title--large', text: 'Somnio Editor' }),
         element('p', {
           className: 'about-caption',
           text: 'Localhost map editor for .somnio-sector files. Served by vite dev only; never part of the shipped client.',
@@ -146,7 +153,7 @@ export class EditorOverlays {
       ],
     });
 
-    this.pickerList = element('div', { className: 'menu-actions editor-sector-list' });
+    this.pickerList = element('div', { className: 'menu-actions editor-sector-list fantasy-scroll' });
     const sectorPicker = element('div', {
       children: [
         this.pickerList,
@@ -182,7 +189,10 @@ export class EditorOverlays {
         saveAsError,
         element('div', {
           className: 'form-actions',
-          children: [button('Cancel', () => callbacks.onShowOverlay('gameMenu')), button('Save', saveAsCommit)],
+          children: [
+            button('Cancel', () => callbacks.onShowOverlay('gameMenu')),
+            button('Save', saveAsCommit, { className: 'fantasy-button fantasy-button--main' }),
+          ],
         }),
       ],
     });
@@ -191,7 +201,7 @@ export class EditorOverlays {
       gameMenu: scrim(card('Somnio Editor', [gameMenu], 'menu')),
       newMap: scrim(card('Create new map', [newMap])),
       sectorSettings: scrim(card('Sector Settings', [sectorSettings])),
-      about: scrim(card('About Somnio Editor', [about], 'default', 'accessibleOnly')),
+      about: scrim(card('About Somnio Editor', [about])),
       preferences: scrim(card('Preferences', [preferences], 'menu')),
       sectorPicker: scrim(card('Open Sector', [sectorPicker], 'menu')),
       saveAs: scrim(card('Save As', [saveAs])),

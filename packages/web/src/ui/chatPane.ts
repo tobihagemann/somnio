@@ -150,6 +150,11 @@ export class ChatPane {
     this.activeAtMs = this.now();
   }
 
+  /** Drops a draft, which belongs to the dreamer who began it. */
+  forgetDraft(): void {
+    this.input.value = '';
+  }
+
   /** Fades the closed pane's lines once nothing has happened in them for a while. */
   tick(nowMs: number): void {
     this.showIdle(!this.open && !this.hovered && nowMs - this.activeAtMs > CHAT_IDLE_MS);
@@ -185,7 +190,7 @@ export class ChatPane {
     }
     this.panel.classList.toggle('hud-chat--open', this.open);
     this.panel.classList.toggle('fantasy-panel', this.open);
-    this.panel.classList.toggle('fantasy-panel--opaque', this.open);
+    this.panel.classList.toggle('fantasy-panel--raised', this.open);
     setHidden(this.input, !this.open);
     if (this.open) this.showIdle(false);
   }

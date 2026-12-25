@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { CreateCharacterMessage } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, boardDay, bountyIdOf, headingFromCardinal } from '@somnio/core';
-import type { Bounty, Character, People, QuestLog, Sector } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, boardDay, bountyIdOf, commonInstance, headingFromCardinal } from '@somnio/core';
+import type { Bounty, Character, Inventory, People, QuestLog, Sector } from '@somnio/core';
 import { STARTER_SECTOR, newCharacter } from '@somnio/data';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
@@ -10,8 +10,9 @@ import { handleCreateCharacter, joinCharacter, resolvedSpawn } from '../src/hand
 import { MOONSTONE, energyOf, progression, payloads, wearing, wounded } from './support/combat.ts';
 import { characterResults, collectMessages } from './support/frames.ts';
 import { attachPlayer, makeCharacter, makeNPC, makeSector } from './support/sectorFactory.ts';
+import { recordingLogger } from './support/logger.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
-import { StubCharacterRepository, StubQuestRepository } from './support/stubRepositories.ts';
+import { RepositoryFailure, StubCharacterRepository, StubItemRepository, StubQuestRepository } from './support/stubRepositories.ts';
 
 class RecordingCharacterRepository extends StubCharacterRepository {
   creates = 0;
@@ -73,7 +74,77 @@ class OneReadCharacterRepository extends StubCharacterRepository {
   }
 }
 
+class WornItemRepository extends StubItemRepository {
+  private readonly worn: Map<string, Inventory['equipped']>;
+
+  constructor(worn: Map<string, Inventory['equipped']>) {
+    super();
+    this.worn = worn;
+  }
+
+  override loadWorn(): Promise<Map<string, Inventory['equipped']>> {
+    return Promise.resolve(this.worn);
+  }
+}
+
+class FailingWornRepository extends StubItemRepository {
+  override loadWorn(): Promise<Map<string, Inventory['equipped']>> {
+    return Promise.reject(new RepositoryFailure());
+  }
+}
+
 describe('a character created', () => {
+  /** Creates Zed on the account of one level 6 Healer and answers the frames, and what the operator sees. */
+  async function createBesideHealer(itemsFor: (healer: Character) => StubItemRepository) {
+    const accountId = crypto.randomUUID();
+    const healer: Character = { ...makeCharacter({ x: 5, z: 5 }, 'Mira'), progression: { ...progression('healer'), level: 6 } };
+    const characters = new OneReadCharacterRepository(new Map([[accountId, [healer]]]));
+    const { logger, records } = recordingLogger();
+    const dependencies = makeStubConnectionDependencies({ characters, items: itemsFor(healer), logger });
+    const connection = new ConnectionActor(dependencies);
+    await handleCreateCharacter({ ...valid, name: 'Zed' }, accountId, connection, dependencies);
+    return { healer, messages: await collectMessages(connection.outbox), warnings: records.filter(({ level }) => level === 40) };
+  }
+
+  it('is listed beside the others, each with their level and what they wear', async () => {
+    const equipped = { chest: commonInstance('tunic'), mainHand: commonInstance('mace') };
+    const { healer, messages, warnings } = await createBesideHealer(({ id }) => new WornItemRepository(new Map([[id, equipped]])));
+    expect(messages).toEqual([
+      {
+        tag: 'characters',
+        payload: {
+          characters: [
+            {
+              id: healer.id,
+              name: 'Mira',
+              people: healer.people,
+              role: 'healer',
+              level: 6,
+              outfit: [
+                { slot: 'mainHand', baseId: 'mace', tier: 1 },
+                { slot: 'chest', baseId: 'tunic', tier: 1 },
+              ],
+            },
+            { id: expect.any(String), name: 'Zed', people: 'umbrae', level: 1, outfit: [] },
+          ],
+        },
+      },
+      { tag: 'characterResult', payload: { result: 'ok' } },
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('is still answered ok when what they wear cannot be read, each listed with nothing on and the failure logged', async () => {
+    const { messages, warnings } = await createBesideHealer(() => new FailingWornRepository());
+    expect(messages.map((message) => message.tag)).toEqual(['characters', 'characterResult']);
+    expect(characterResults(messages)).toEqual(['ok']);
+    expect(payloads(messages, 'characters')[0]!.characters.map(({ level, outfit }) => ({ level, outfit }))).toEqual([
+      { level: 6, outfit: [] },
+      { level: 1, outfit: [] },
+    ]);
+    expect(warnings).toMatchObject([{ msg: 'outfits read failed', error: 'RepositoryFailure: rigged repository failure' }]);
+  });
+
   it("is answered with the account's characters as they were listed, the new one where a list would put it, and ok", async () => {
     const accountId = crypto.randomUUID();
     const played = makeCharacter({ x: 5, z: 5 }, 'Saibot');

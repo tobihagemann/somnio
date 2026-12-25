@@ -60,7 +60,7 @@ export class ToolPalette {
     });
     this.brushRows = element('div', { className: 'editor-brush', children: [material.row, radius.row] });
     this.root = element('div', {
-      className: 'fantasy-panel editor-tool-palette',
+      className: 'fantasy-panel fantasy-panel--raised editor-tool-palette',
       children: [element('div', { className: 'editor-tool-buttons', children: EDITOR_TOOLS.map((tool) => buttons[tool]) }), this.brushRows],
     });
   }

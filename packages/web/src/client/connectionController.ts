@@ -39,6 +39,18 @@ const MAX_RETAINED_CHAT_LINES = 500;
 const MAX_ROSTER_NAMES = 500;
 
 /**
+ * What still counts between asking to leave the game and the list that answers. Everything else the
+ * server had under way by then belongs to the world left behind.
+ */
+const HEARD_WHILE_LEAVING: ReadonlySet<SomnioMessage['tag']> = new Set([
+  'characters',
+  'sessionToken',
+  'sessionRevoked',
+  'otherSessions',
+  'otherSessionsRevoked',
+]);
+
+/**
  * The tags the controller hands to the gameplay half.
  *
  * Naming the subset as a type makes the ownership split compiler-enforced instead of
@@ -123,7 +135,7 @@ export interface RegistrationForm {
   passwordRepeat: string;
 }
 
-/** What the character card last asked of the server: answered by a `characterResult`, or by `enterSpace` for a select that joins. */
+/** What Your Dreamers or New Dreamer last asked of the server: answered by a `characterResult`, or by `enterSpace` for a select that joins. */
 export type CharacterRequest = 'create' | 'select' | 'delete';
 
 /**
@@ -270,9 +282,15 @@ export class ConnectionController {
    * in the world is a frame the server closes on, so a double click on Play would end the session.
    */
   private characterRequest: CharacterRequest | undefined;
+  /** Whether the player asked to leave the game and the list that answers has not arrived. */
+  private leaving = false;
   /** Bumped by every explicit authentication, so a resume scheduled before it cannot still fire. */
   private authGeneration = 0;
   private chatLines: ChatLine[] = [];
+  /** The dreamer the chat lines are of, whom a dropped connection does not forget. */
+  private playedId: string | undefined;
+  /** How many chat lines there were as the connection last went. Those after them are the next login's, whoever it plays. */
+  private linesAtDrop = 0;
 
   constructor(options: ConnectionControllerOptions) {
     this.transport = options.transport;
@@ -429,7 +447,7 @@ export class ConnectionController {
    * empty of session state while `sendAuth` still has enough to authenticate as the last one.
    *
    * The scrollback belongs here and not in `teardown`, and the distinction is the whole reason
-   * these are two methods. Ending a *session identity* is deliberate — Leave Game, or a revoke
+   * these are two methods. Ending a *session identity* is deliberate — Log Out, or a revoke
    * from the server — and the next person at a shared browser must not read the previous player's
    * conversation once they log in. A teardown is not deliberate: it also covers a dropped
    * connection, whose `connectionLost` line the player who logs back in still finds there.
@@ -441,22 +459,56 @@ export class ConnectionController {
     this.pendingRegistration = undefined;
     this.resumingWithToken = undefined;
     this.heldToken = undefined;
-    this.chatLines = [];
-    this.selfDisplayName = '';
+    this.forgetDreamer();
     this.sessionStatus = undefined;
-    this.onChatLinesChanged?.();
     this.onSessionIdentityEnded?.();
   }
 
-  /** Explicit logout: revoke the token server-side, then drop every credential and tear down. */
+  /**
+   * What one dreamer said, heard, and was called, which the next one played starts without. It goes as the
+   * player leaves them, or, after a dropped connection, as another dreamer joins, since the same one coming
+   * back finds it all. A resume may join another: a second tab may have stored another account's token, or
+   * another dreamer may have been played last elsewhere.
+   */
+  private forgetDreamer(saidSince: ChatLine[] = []): void {
+    this.chatLines = saidSince;
+    this.selfDisplayName = '';
+    this.playedId = undefined;
+    this.onDreamerForgotten?.();
+    this.onChatLinesChanged?.();
+  }
+
+  /** What the interface keeps of one dreamer that the controller cannot reach, a line typed and not sent. */
+  onDreamerForgotten: (() => void) | undefined;
+
+  /**
+   * Leave Game: out of the world and back on Your Dreamers, still logged in, on the same connection. The
+   * screen comes at once and the list with the server's answer, once the dreamer is saved. The request
+   * goes last, since the server takes no frame of the world's after it. Before the login is answered
+   * there is no account to choose a dreamer of, so a resume given up that early logs out.
+   */
   leaveGame(): void {
+    if (this.connectionState !== 'attached' && this.connectionState !== 'awaitingEnterSpace') {
+      this.logOut();
+      return;
+    }
+    this.forgetWorld();
+    this.forgetDreamer();
+    this.leaving = true;
+    this.connectionState = 'awaitingEnterSpace';
+    this.transport.send({ tag: 'leaveGame', payload: {} });
+    this.renderSurface.showSplash();
+    this.onSplashShown?.();
+    this.presentedOverlay = { kind: 'characters' };
+  }
+
+  /** Log Out: revoke the token server-side, then drop every credential and tear down. */
+  logOut(): void {
     const held = this.heldToken;
-    // Both post-login states, not `attached` alone. The server accepts `revokeSession` from the
-    // moment the connection is registered, and the player can reach Leave Game in either: the game
-    // menu opens whenever no overlay is presented, which a token resume is from its first frame.
-    // Gating on `attached` alone would skip the revoke before the first `enterSpace` while still
-    // clearing the store below — leaving a token that stays redeemable for its full lifetime with
-    // nothing left to revoke it.
+    // Both post-login states, not `attached` alone. The server accepts `revokeSession` from the moment the
+    // connection is registered, and Log Out stands on Your Dreamers, before any `enterSpace`. Gating on
+    // `attached` alone would skip the revoke there while still clearing the store below — leaving a token
+    // that stays redeemable for its full lifetime with nothing left to revoke it.
     const canRevoke = this.connectionState === 'attached' || this.connectionState === 'awaitingEnterSpace';
     if (held !== undefined && canRevoke) {
       this.transport.send({ tag: 'revokeSession', payload: { token: held } });
@@ -477,9 +529,9 @@ export class ConnectionController {
     this.presentedOverlay = { kind: 'login' };
   }
 
-  /** Whether the card waits for the server's answer to a request, so its buttons hold still. */
+  /** Whether the card waits for the server's answer to a request, or for its list, so its buttons hold still. */
   get awaitingCharacterAnswer(): boolean {
-    return this.characterRequest !== undefined;
+    return this.characterRequest !== undefined || this.leaving;
   }
 
   createCharacter(name: string, people: People): void {
@@ -576,6 +628,8 @@ export class ConnectionController {
       return;
     }
 
+    if (this.leaving && !HEARD_WHILE_LEAVING.has(message.tag)) return;
+
     switch (message.tag) {
       case 'hello':
         this.handleHello(message.payload.protocolVersion);
@@ -613,7 +667,7 @@ export class ConnectionController {
       }
       case 'sessionRevoked':
         // The server has retired this token, so the identity it authenticated is over here too —
-        // the same surfaces `leaveGame` drops, for the same reason.
+        // the same surfaces `logOut` drops, for the same reason.
         this.endSessionIdentity();
         return;
       case 'otherSessions':
@@ -814,12 +868,16 @@ export class ConnectionController {
 
   /**
    * Shows the card. The list arrives after a password login, after a resume that joined no character,
-   * and ahead of the `ok` of a create or a delete. Presenting the card closes the form or
-   * confirmation the request came from.
+   * as the player leaves the game, and ahead of the `ok` of a create or a delete. Presenting the card
+   * closes the form or confirmation the request came from. A resume left before its own list arrived is
+   * sent two, and the second, which answers nothing, leaves whatever stands over the card by then.
    */
   private handleCharacters(characters: readonly CharacterSummaryMessage[]): void {
+    const answers = this.leaving || this.characterRequest !== undefined;
+    this.leaving = false;
     this.characters = characters;
-    this.presentedOverlay = { kind: 'characters' };
+    const over = this.presentedOverlay?.kind;
+    if (answers || (over !== 'newCharacter' && over !== 'deleteCharacter')) this.presentedOverlay = { kind: 'characters' };
   }
 
   /** A chosen character answers with its `enterSpace` instead, so a select is answered here only when it failed. */
@@ -878,6 +936,8 @@ export class ConnectionController {
    * being left goes before the new one's sectors and entities start to arrive.
    */
   private handleEnterSpace(payload: EnterSpaceMessage): void {
+    if (this.playedId !== undefined && this.playedId !== payload.selfId) this.forgetDreamer(this.chatLines.slice(this.linesAtDrop));
+    this.playedId = payload.selfId;
     this.entities.clear();
     this.players = [];
     this.selfId = payload.selfId;
@@ -916,7 +976,7 @@ export class ConnectionController {
   onSectorArrived: (() => void) | undefined;
 
   /**
-   * Fires on every teardown path so the owner can drop per-session state the controller does not
+   * Fires as the world is left for good, by every teardown and by Leave Game, so the owner can drop per-session state the controller does not
    * hold — the predictor's clocks and pending door, and the input sampler's held bits.
    */
   onTeardown: (() => void) | undefined;
@@ -1110,7 +1170,7 @@ export class ConnectionController {
    * worse than none. The player's only way out would be reloading the page.
    *
    * The browser presents the login overlay directly rather than routing through the game menu: it is
-   * the same surface `leaveGame` and the `alreadyLoggedIn` retry already use, so this needs no new
+   * the same surface `logOut` and the `alreadyLoggedIn` retry already use, so this needs no new
    * UI, and the splash replaces the frozen world behind it. A cause the caller reported first shows
    * on that card.
    */
@@ -1119,7 +1179,7 @@ export class ConnectionController {
     // The forms have to be emptied too, not just the in-memory credentials. This path returns the
     // player to the login card without any action on their part — a server restart is enough — and
     // `clearCredentialForms` is what keeps the departing player's password from sitting in a
-    // `type="password"` input for whoever opens that card next on a shared browser. `leaveGame` and
+    // `type="password"` input for whoever opens that card next on a shared browser. `logOut` and
     // `sessionRevoked` reach it through `endSessionIdentity`; the failure paths did not.
     this.onSessionIdentityEnded?.();
     this.renderSurface.showSplash();
@@ -1127,13 +1187,11 @@ export class ConnectionController {
     this.presentedOverlay = { kind: 'login' };
   }
 
-  private teardown(): void {
-    this.transport.disconnect();
+  /** Drops the world and everything in it, whether the connection goes with it or the player goes back to choose a dreamer. */
+  private forgetWorld(): void {
     this.onTeardown?.();
-    this.connectionState = 'disconnected';
     this.inWorld = false;
     this.cover = 'down';
-    this.otherSessionCount = 0;
     this.entities.clear();
     this.players = [];
     this.selfId = undefined;
@@ -1142,6 +1200,15 @@ export class ConnectionController {
     this.worldClock = undefined;
     this.characters = undefined;
     this.characterRequest = undefined;
+  }
+
+  private teardown(): void {
+    this.transport.disconnect();
+    this.linesAtDrop = this.chatLines.length;
+    this.forgetWorld();
+    this.connectionState = 'disconnected';
+    this.leaving = false;
+    this.otherSessionCount = 0;
     this.resumingWithToken = undefined;
     this.heldToken = undefined;
     // Cleared here, not only on `connect`'s early-return branch — that branch runs only when a

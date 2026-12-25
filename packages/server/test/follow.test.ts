@@ -101,10 +101,14 @@ describe('a follow', () => {
     ]);
   });
 
-  it('tells the leader it stopped as the follower leaves the game following them', async () => {
+  it.each([
+    ['loses their connection', (alice: ConnectionActor) => alice.drainForShutdown()],
+    ['leaves the game for their dreamers', (alice: ConnectionActor) => dispatchAll(alice, [{ tag: 'leaveGame', payload: {} }])],
+  ])('tells the leader it stopped as the follower %s', async (_, leave) => {
     const t = town();
     await t.follow(t.alice, t.bob);
-    await t.alice.connection.drainForShutdown();
+    await leave(t.alice.connection);
+    expect(t.alice.connection.following).toBeUndefined();
     expect(await t.told(t.bob)).toEqual([
       { name: 'alice', on: true },
       { name: 'alice', on: false },
@@ -193,6 +197,17 @@ describe('a follow', () => {
     const bobAgain = t.reconnect(t.bob, 'bob');
     await dispatchAll(t.alice.connection, [STOP]);
     expect(await t.told(bobAgain)).toEqual([]);
+  });
+
+  /** The leader's connection lasts while they choose a dreamer, so only their time in the world tells the two apart. */
+  it('tells a leader back in the world on the same connection nothing of a follow started before they left the game', async () => {
+    const t = town();
+    await t.follow(t.alice, t.bob);
+    await dispatchAll(t.bob.connection, [{ tag: 'leaveGame', payload: {} }]);
+    t.bob.connection.markAttached(t.bob.entityId, OUTDOOR_SPACE_ID, t.bob.accountId);
+    t.router.characterJoined(t.bob.accountId, { id: t.bob.entityId, name: 'bob' });
+    await dispatchAll(t.alice.connection, [STOP]);
+    expect(await t.told(t.bob)).toEqual([{ name: 'alice', on: true }]);
   });
 
   it('tells a session the leader came back in of a start on them sent after it', async () => {

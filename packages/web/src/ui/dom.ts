@@ -47,8 +47,8 @@ let controlSequence = 0;
 /**
  * A DOM id for a labeled control.
  *
- * The label text alone is not unique enough: slugifying drops punctuation, so "Email" on the login
- * card and "Email:" on Sign Up collapse to the same slug — both `<label for>`s then point at the
+ * The label text alone is not unique: "Email" on the login card and on Sign Up give the same slug,
+ * and both stay in the page — both `<label for>`s would then point at the
  * first input, and the second field is left with no accessible name at all. A counter keeps the
  * slug readable while guaranteeing the pairing is one-to-one.
  */
@@ -98,6 +98,16 @@ export function iconButton(label: string, art: IconPath | Element, onClick: () =
   return node;
 }
 
+/** The small button of a row, a card, or a corner: `main` for the one it is there for, `danger` for one that gives something up. */
+export function smallButton(label: string, onClick: () => void, look?: 'main' | 'danger'): HTMLButtonElement {
+  return button(label, onClick, { className: `fantasy-button fantasy-button--small${look === undefined ? '' : ` fantasy-button--${look}`}` });
+}
+
+/** A picture as an element, decorative by construction: the accessible name lives on the control. */
+export function picture(source: string, className = 'hud-picture'): HTMLImageElement {
+  return element('img', { className, attributes: { src: source, alt: '', draggable: 'false' } });
+}
+
 export interface FieldOptions {
   type?: string;
   /** UTF-8 byte cap. Enforced in `maxlength` terms only as a coarse first pass — see below. */
@@ -137,7 +147,7 @@ export function field(labelText: string, options: FieldOptions = {}): { row: HTM
 }
 
 export function checkbox(labelText: string, checked: boolean): { row: HTMLElement; input: HTMLInputElement } {
-  const input = element('input', { attributes: { type: 'checkbox', checked } });
+  const input = element('input', { className: 'fantasy-checkbox', attributes: { type: 'checkbox', checked } });
   const label = element('label', { text: labelText });
   const identifier = controlIdentifier('check', labelText);
   input.id = identifier;
@@ -155,7 +165,20 @@ export function slider(labelText: string): { row: HTMLElement; input: HTMLInputE
   const identifier = controlIdentifier('slider', labelText);
   input.id = identifier;
   label.setAttribute('for', identifier);
+  input.addEventListener('input', () => fillTrack(input));
+  setSliderValue(input, 0);
   return { row: element('div', { className: 'form-row', children: [label, input] }), input };
+}
+
+/** Sets a slider, whose track would otherwise stay filled as far as the last drag left it. */
+export function setSliderValue(input: HTMLInputElement, value: number): void {
+  input.value = String(value);
+  fillTrack(input);
+}
+
+/** Tells the style how far a slider's track is filled, which WebKit gives no part of its own. */
+function fillTrack(input: HTMLInputElement): void {
+  input.style.setProperty('--somnio-range-share', String(Number(input.value) / 100));
 }
 
 export function select(labelText: string, options: readonly { value: string; label: string }[]): { row: HTMLElement; input: HTMLSelectElement } {
@@ -184,19 +207,29 @@ export function setOptions(input: HTMLSelectElement, options: readonly { value: 
   );
 }
 
+/** The keys that together do what the control they stand on does, each drawn as a key. A reader hears them from the control's own description. */
+export function keyCaps(keys: readonly string[]): HTMLElement {
+  return element('span', { className: 'key-caps', attributes: { 'aria-hidden': 'true' }, children: keys.map((key) => element('kbd', { text: key })) });
+}
+
 /**
- * Overlay dialog card. Takes the localized title; `width` picks the panel's frame (the game
- * menu is a narrow column). `heading` covers panels that author their own
- * oversized title in the body — the title still reaches `aria-label`, so the dialog keeps an
- * accessible name either way.
+ * Overlay dialog card: a frame that holds the localized title on its banner and, under it, a body
+ * that scrolls, since the banner stands above the frame's edge and a scrolling frame would cut it
+ * off. `width` picks how wide the card stands (`chrome.css`). A card whose `heading` is
+ * `accessibleOnly` shows no banner, and the title still reaches `aria-label`.
  */
-export function card(title: string, body: readonly Node[], width: 'default' | 'menu' = 'default', heading: 'shown' | 'accessibleOnly' = 'shown'): HTMLElement {
+export function card(
+  title: string,
+  body: readonly Node[],
+  width: 'default' | 'credentials' | 'options' | 'menu' = 'default',
+  heading: 'shown' | 'accessibleOnly' = 'shown',
+): HTMLElement {
   const modifier = width === 'default' ? '' : ` overlay-card--${width}`;
   const titleNodes = heading === 'shown' ? [element('h1', { className: 'overlay-title', text: title })] : [];
   return element('div', {
     className: `fantasy-panel fantasy-panel--opaque overlay-card${modifier}`,
     attributes: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-    children: [...titleNodes, ...body],
+    children: [...titleNodes, element('div', { className: 'fantasy-scroll', children: body })],
   });
 }
 

@@ -78,6 +78,7 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'pre-login sell', message: { tag: 'sell', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login buyBack', message: { tag: 'buyBack', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login wake', message: { tag: 'wake', payload: {} }, state: 'awaitingLogin' },
+  { label: 'pre-login leaveGame', message: { tag: 'leaveGame', payload: {} }, state: 'awaitingLogin' },
   {
     label: 'post-attach login',
     message: { tag: 'login', payload: { email: 'n', password: 'p' } },

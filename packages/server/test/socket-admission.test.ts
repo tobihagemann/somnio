@@ -131,6 +131,19 @@ describe('SocketAdmission slots of sockets choosing a character', () => {
     expect(reserved(admission.reserve(ADDRESS)).authenticate()).toBe(false);
   });
 
+  it('takes a slot among those choosing again for a player back from the world, or refuses them while those are full', () => {
+    const { admission } = makeAdmission(4, 8, 1);
+    const first = reserved(admission.reserve(ADDRESS));
+    expect(first.authenticate()).toBe(true);
+    first.release();
+    const second = reserved(admission.reserve(ADDRESS));
+    expect(second.authenticate()).toBe(true);
+    expect(first.authenticate()).toBe(false);
+    second.release();
+    expect(first.authenticate()).toBe(true);
+    expect(reserved(admission.reserve(ADDRESS)).authenticate()).toBe(false);
+  });
+
   it('counts only the total of those choosing with per-address counting off', () => {
     const { logger } = recordingLogger();
     const admission = new SocketAdmission({ perAddressEnabled: false, perAddress: 4, total: 8, authenticatedPerAddress: 1, authenticated: 2, logger });

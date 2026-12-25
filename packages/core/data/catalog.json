@@ -61,7 +61,7 @@
   },
   "Balance Recovery": {
     "en": "Balance Recovery",
-    "de": "Gleichge\u00adwichts\u00aderholung"
+    "de": "Gleichge\u00adwichtserholung"
   },
   "Bark-Grip Gloves": {
     "en": "Bark-Grip Gloves",
@@ -319,113 +319,113 @@
     "en": "Dream-Bolt harms a fifth more.",
     "de": "Traumgeschoss richtet ein Fünftel mehr Schaden an."
   },
-  "Drive off %@ Bloom Mantises there.": {
-    "en": "Drive off %@ Bloom Mantises there.",
-    "de": "Vertreibe dort %@ Blütenmantiden."
+  "Drive off %@ Bloom Mantises.": {
+    "en": "Drive off %@ Bloom Mantises.",
+    "de": "Vertreibe %@ Blütenmantiden."
   },
-  "Drive off %@ Bloom Thralls there.": {
-    "en": "Drive off %@ Bloom Thralls there.",
-    "de": "Vertreibe dort %@ Blütenknechte."
+  "Drive off %@ Bloom Thralls.": {
+    "en": "Drive off %@ Bloom Thralls.",
+    "de": "Vertreibe %@ Blütenknechte."
   },
-  "Drive off %@ Blossom Stags there.": {
-    "en": "Drive off %@ Blossom Stags there.",
-    "de": "Vertreibe dort %@ Blütenhirsche."
+  "Drive off %@ Blossom Stags.": {
+    "en": "Drive off %@ Blossom Stags.",
+    "de": "Vertreibe %@ Blütenhirsche."
   },
-  "Drive off %@ Boars there.": {
-    "en": "Drive off %@ Boars there.",
-    "de": "Vertreibe dort %@ Keiler."
+  "Drive off %@ Boars.": {
+    "en": "Drive off %@ Boars.",
+    "de": "Vertreibe %@ Keiler."
   },
-  "Drive off %@ Bogeys there.": {
-    "en": "Drive off %@ Bogeys there.",
-    "de": "Vertreibe dort %@ Waldschrate."
+  "Drive off %@ Bogeys.": {
+    "en": "Drive off %@ Bogeys.",
+    "de": "Vertreibe %@ Waldschrate."
   },
-  "Drive off %@ Bud Shamans there.": {
-    "en": "Drive off %@ Bud Shamans there.",
-    "de": "Vertreibe dort %@ Knospenschamanen."
+  "Drive off %@ Bud Shamans.": {
+    "en": "Drive off %@ Bud Shamans.",
+    "de": "Vertreibe %@ Knospenschamanen."
   },
-  "Drive off %@ Comb Drones there.": {
-    "en": "Drive off %@ Comb Drones there.",
-    "de": "Vertreibe dort %@ Wabendrohnen."
+  "Drive off %@ Comb Drones.": {
+    "en": "Drive off %@ Comb Drones.",
+    "de": "Vertreibe %@ Wabendrohnen."
   },
-  "Drive off %@ Field Bees there.": {
-    "en": "Drive off %@ Field Bees there.",
-    "de": "Vertreibe dort %@ Feldbienen."
+  "Drive off %@ Field Bees.": {
+    "en": "Drive off %@ Field Bees.",
+    "de": "Vertreibe %@ Feldbienen."
   },
-  "Drive off %@ Ghosts there.": {
-    "en": "Drive off %@ Ghosts there.",
-    "de": "Vertreibe dort %@ Gespenster."
+  "Drive off %@ Ghosts.": {
+    "en": "Drive off %@ Ghosts.",
+    "de": "Vertreibe %@ Gespenster."
   },
-  "Drive off %@ Hive Guards there.": {
-    "en": "Drive off %@ Hive Guards there.",
-    "de": "Vertreibe dort %@ Wächterbienen."
+  "Drive off %@ Hive Guards.": {
+    "en": "Drive off %@ Hive Guards.",
+    "de": "Vertreibe %@ Wächterbienen."
   },
-  "Drive off %@ Lantern Moths there.": {
-    "en": "Drive off %@ Lantern Moths there.",
-    "de": "Vertreibe dort %@ Laternenmotten."
+  "Drive off %@ Lantern Moths.": {
+    "en": "Drive off %@ Lantern Moths.",
+    "de": "Vertreibe %@ Laternenmotten."
   },
-  "Drive off %@ Meadow Hares there.": {
-    "en": "Drive off %@ Meadow Hares there.",
-    "de": "Vertreibe dort %@ Wiesenhasen."
+  "Drive off %@ Meadow Hares.": {
+    "en": "Drive off %@ Meadow Hares.",
+    "de": "Vertreibe %@ Wiesenhasen."
   },
-  "Drive off %@ Melt Newts there.": {
-    "en": "Drive off %@ Melt Newts there.",
-    "de": "Vertreibe dort %@ Schmelzmolche."
+  "Drive off %@ Melt Newts.": {
+    "en": "Drive off %@ Melt Newts.",
+    "de": "Vertreibe %@ Schmelzmolche."
   },
-  "Drive off %@ Moss Trolls there.": {
-    "en": "Drive off %@ Moss Trolls there.",
-    "de": "Vertreibe dort %@ Moostrolle."
+  "Drive off %@ Moss Trolls.": {
+    "en": "Drive off %@ Moss Trolls.",
+    "de": "Vertreibe %@ Moostrolle."
   },
-  "Drive off %@ Mud Toads there.": {
-    "en": "Drive off %@ Mud Toads there.",
-    "de": "Vertreibe dort %@ Schlammkröten."
+  "Drive off %@ Mud Toads.": {
+    "en": "Drive off %@ Mud Toads.",
+    "de": "Vertreibe %@ Schlammkröten."
   },
-  "Drive off %@ Nettle Sprites there.": {
-    "en": "Drive off %@ Nettle Sprites there.",
-    "de": "Vertreibe dort %@ Nesselwichte."
+  "Drive off %@ Nettle Sprites.": {
+    "en": "Drive off %@ Nettle Sprites.",
+    "de": "Vertreibe %@ Nesselwichte."
   },
-  "Drive off %@ Orchard Crows there.": {
-    "en": "Drive off %@ Orchard Crows there.",
-    "de": "Vertreibe dort %@ Obstgartenkrähen."
+  "Drive off %@ Orchard Crows.": {
+    "en": "Drive off %@ Orchard Crows.",
+    "de": "Vertreibe %@ Obstgartenkrähen."
   },
-  "Drive off %@ Petal Wisps there.": {
-    "en": "Drive off %@ Petal Wisps there.",
-    "de": "Vertreibe dort %@ Blütenirrlichter."
+  "Drive off %@ Petal Wisps.": {
+    "en": "Drive off %@ Petal Wisps.",
+    "de": "Vertreibe %@ Blütenirrlichter."
   },
-  "Drive off %@ Plume Wardens there.": {
-    "en": "Drive off %@ Plume Wardens there.",
-    "de": "Vertreibe dort %@ Federwächter."
+  "Drive off %@ Plume Wardens.": {
+    "en": "Drive off %@ Plume Wardens.",
+    "de": "Vertreibe %@ Federwächter."
   },
-  "Drive off %@ Skeleton Warriors there.": {
-    "en": "Drive off %@ Skeleton Warriors there.",
-    "de": "Vertreibe dort %@ Skelettkrieger."
+  "Drive off %@ Skeleton Warriors.": {
+    "en": "Drive off %@ Skeleton Warriors.",
+    "de": "Vertreibe %@ Skelettkrieger."
   },
-  "Drive off %@ Skeletons there.": {
-    "en": "Drive off %@ Skeletons there.",
-    "de": "Vertreibe dort %@ Skelette."
+  "Drive off %@ Skeletons.": {
+    "en": "Drive off %@ Skeletons.",
+    "de": "Vertreibe %@ Skelette."
   },
-  "Drive off %@ Strangler Vines there.": {
-    "en": "Drive off %@ Strangler Vines there.",
-    "de": "Vertreibe dort %@ Würgranken."
+  "Drive off %@ Strangler Vines.": {
+    "en": "Drive off %@ Strangler Vines.",
+    "de": "Vertreibe %@ Würgranken."
   },
-  "Drive off %@ Thorn Wardens there.": {
-    "en": "Drive off %@ Thorn Wardens there.",
-    "de": "Vertreibe dort %@ Dornenwächter."
+  "Drive off %@ Thorn Wardens.": {
+    "en": "Drive off %@ Thorn Wardens.",
+    "de": "Vertreibe %@ Dornenwächter."
   },
-  "Drive off %@ Troll Raiders there.": {
-    "en": "Drive off %@ Troll Raiders there.",
-    "de": "Vertreibe dort %@ Trollplünderer."
+  "Drive off %@ Troll Raiders.": {
+    "en": "Drive off %@ Troll Raiders.",
+    "de": "Vertreibe %@ Trollplünderer."
   },
-  "Drive off %@ Wax Golems there.": {
-    "en": "Drive off %@ Wax Golems there.",
-    "de": "Vertreibe dort %@ Wachsgolems."
+  "Drive off %@ Wax Golems.": {
+    "en": "Drive off %@ Wax Golems.",
+    "de": "Vertreibe %@ Wachsgolems."
   },
-  "Drive off %@ Werewolves there.": {
-    "en": "Drive off %@ Werewolves there.",
-    "de": "Vertreibe dort %@ Werwölfe."
+  "Drive off %@ Werewolves.": {
+    "en": "Drive off %@ Werewolves.",
+    "de": "Vertreibe %@ Werwölfe."
   },
-  "Drive off %@ Wolves there.": {
-    "en": "Drive off %@ Wolves there.",
-    "de": "Vertreibe dort %@ Wölfe."
+  "Drive off %@ Wolves.": {
+    "en": "Drive off %@ Wolves.",
+    "de": "Vertreibe %@ Wölfe."
   },
   "Drive off 2 Bud Shamans in the Overgrown Ruin.": {
     "en": "Drive off 2 Bud Shamans in the Overgrown Ruin.",
@@ -487,117 +487,117 @@
     "en": "Drive off 8 Comb Drones in the Hive Combs.",
     "de": "Vertreibe 8 Wabendrohnen in den Wabengängen."
   },
-  "Drive off a Bloom Mantis there.": {
-    "en": "Drive off a Bloom Mantis there.",
-    "de": "Vertreibe dort eine Blütenmantis."
+  "Drive off a Bloom Mantis.": {
+    "en": "Drive off a Bloom Mantis.",
+    "de": "Vertreibe eine Blütenmantis."
   },
-  "Drive off a Bloom Thrall there.": {
-    "en": "Drive off a Bloom Thrall there.",
-    "de": "Vertreibe dort einen Blütenknecht."
+  "Drive off a Bloom Thrall.": {
+    "en": "Drive off a Bloom Thrall.",
+    "de": "Vertreibe einen Blütenknecht."
   },
-  "Drive off a Blossom Stag there.": {
-    "en": "Drive off a Blossom Stag there.",
-    "de": "Vertreibe dort einen Blütenhirsch."
+  "Drive off a Blossom Stag.": {
+    "en": "Drive off a Blossom Stag.",
+    "de": "Vertreibe einen Blütenhirsch."
   },
-  "Drive off a Boar there.": {
-    "en": "Drive off a Boar there.",
-    "de": "Vertreibe dort einen Keiler."
+  "Drive off a Boar.": {
+    "en": "Drive off a Boar.",
+    "de": "Vertreibe einen Keiler."
   },
-  "Drive off a Bogey there.": {
-    "en": "Drive off a Bogey there.",
-    "de": "Vertreibe dort einen Waldschrat."
+  "Drive off a Bogey.": {
+    "en": "Drive off a Bogey.",
+    "de": "Vertreibe einen Waldschrat."
   },
-  "Drive off a Bud Shaman there.": {
-    "en": "Drive off a Bud Shaman there.",
-    "de": "Vertreibe dort einen Knospenschamanen."
+  "Drive off a Bud Shaman.": {
+    "en": "Drive off a Bud Shaman.",
+    "de": "Vertreibe einen Knospenschamanen."
   },
-  "Drive off a Comb Drone there.": {
-    "en": "Drive off a Comb Drone there.",
-    "de": "Vertreibe dort eine Wabendrohne."
+  "Drive off a Comb Drone.": {
+    "en": "Drive off a Comb Drone.",
+    "de": "Vertreibe eine Wabendrohne."
   },
-  "Drive off a Field Bee there.": {
-    "en": "Drive off a Field Bee there.",
-    "de": "Vertreibe dort eine Feldbiene."
+  "Drive off a Field Bee.": {
+    "en": "Drive off a Field Bee.",
+    "de": "Vertreibe eine Feldbiene."
   },
-  "Drive off a Ghost there.": {
-    "en": "Drive off a Ghost there.",
-    "de": "Vertreibe dort ein Gespenst."
+  "Drive off a Ghost.": {
+    "en": "Drive off a Ghost.",
+    "de": "Vertreibe ein Gespenst."
   },
-  "Drive off a Hive Guard there.": {
-    "en": "Drive off a Hive Guard there.",
-    "de": "Vertreibe dort eine Wächterbiene."
+  "Drive off a Hive Guard.": {
+    "en": "Drive off a Hive Guard.",
+    "de": "Vertreibe eine Wächterbiene."
   },
-  "Drive off a Lantern Moth there.": {
-    "en": "Drive off a Lantern Moth there.",
-    "de": "Vertreibe dort eine Laternenmotte."
+  "Drive off a Lantern Moth.": {
+    "en": "Drive off a Lantern Moth.",
+    "de": "Vertreibe eine Laternenmotte."
   },
-  "Drive off a Meadow Hare there.": {
-    "en": "Drive off a Meadow Hare there.",
-    "de": "Vertreibe dort einen Wiesenhasen."
+  "Drive off a Meadow Hare.": {
+    "en": "Drive off a Meadow Hare.",
+    "de": "Vertreibe einen Wiesenhasen."
   },
-  "Drive off a Melt Newt there.": {
-    "en": "Drive off a Melt Newt there.",
-    "de": "Vertreibe dort einen Schmelzmolch."
+  "Drive off a Melt Newt.": {
+    "en": "Drive off a Melt Newt.",
+    "de": "Vertreibe einen Schmelzmolch."
   },
-  "Drive off a Moss Troll there.": {
-    "en": "Drive off a Moss Troll there.",
-    "de": "Vertreibe dort einen Moostroll."
+  "Drive off a Moss Troll.": {
+    "en": "Drive off a Moss Troll.",
+    "de": "Vertreibe einen Moostroll."
   },
-  "Drive off a Mud Toad there.": {
-    "en": "Drive off a Mud Toad there.",
-    "de": "Vertreibe dort eine Schlammkröte."
+  "Drive off a Mud Toad.": {
+    "en": "Drive off a Mud Toad.",
+    "de": "Vertreibe eine Schlammkröte."
   },
-  "Drive off a Nettle Sprite there.": {
-    "en": "Drive off a Nettle Sprite there.",
-    "de": "Vertreibe dort einen Nesselwicht."
+  "Drive off a Nettle Sprite.": {
+    "en": "Drive off a Nettle Sprite.",
+    "de": "Vertreibe einen Nesselwicht."
   },
-  "Drive off a Petal Wisp there.": {
-    "en": "Drive off a Petal Wisp there.",
-    "de": "Vertreibe dort ein Blütenirrlicht."
+  "Drive off a Petal Wisp.": {
+    "en": "Drive off a Petal Wisp.",
+    "de": "Vertreibe ein Blütenirrlicht."
   },
-  "Drive off a Plume Warden there.": {
-    "en": "Drive off a Plume Warden there.",
-    "de": "Vertreibe dort einen Federwächter."
+  "Drive off a Plume Warden.": {
+    "en": "Drive off a Plume Warden.",
+    "de": "Vertreibe einen Federwächter."
   },
-  "Drive off a Skeleton Warrior there.": {
-    "en": "Drive off a Skeleton Warrior there.",
-    "de": "Vertreibe dort einen Skelettkrieger."
+  "Drive off a Skeleton Warrior.": {
+    "en": "Drive off a Skeleton Warrior.",
+    "de": "Vertreibe einen Skelettkrieger."
   },
-  "Drive off a Skeleton there.": {
-    "en": "Drive off a Skeleton there.",
-    "de": "Vertreibe dort ein Skelett."
+  "Drive off a Skeleton.": {
+    "en": "Drive off a Skeleton.",
+    "de": "Vertreibe ein Skelett."
   },
-  "Drive off a Strangler Vine there.": {
-    "en": "Drive off a Strangler Vine there.",
-    "de": "Vertreibe dort eine Würgranke."
+  "Drive off a Strangler Vine.": {
+    "en": "Drive off a Strangler Vine.",
+    "de": "Vertreibe eine Würgranke."
   },
-  "Drive off a Thorn Warden there.": {
-    "en": "Drive off a Thorn Warden there.",
-    "de": "Vertreibe dort einen Dornenwächter."
+  "Drive off a Thorn Warden.": {
+    "en": "Drive off a Thorn Warden.",
+    "de": "Vertreibe einen Dornenwächter."
   },
-  "Drive off a Troll Raider there.": {
-    "en": "Drive off a Troll Raider there.",
-    "de": "Vertreibe dort einen Trollplünderer."
+  "Drive off a Troll Raider.": {
+    "en": "Drive off a Troll Raider.",
+    "de": "Vertreibe einen Trollplünderer."
   },
-  "Drive off a Wax Golem there.": {
-    "en": "Drive off a Wax Golem there.",
-    "de": "Vertreibe dort einen Wachsgolem."
+  "Drive off a Wax Golem.": {
+    "en": "Drive off a Wax Golem.",
+    "de": "Vertreibe einen Wachsgolem."
   },
-  "Drive off a Werewolf there.": {
-    "en": "Drive off a Werewolf there.",
-    "de": "Vertreibe dort einen Werwolf."
+  "Drive off a Werewolf.": {
+    "en": "Drive off a Werewolf.",
+    "de": "Vertreibe einen Werwolf."
   },
-  "Drive off a Wolf there.": {
-    "en": "Drive off a Wolf there.",
-    "de": "Vertreibe dort einen Wolf."
+  "Drive off a Wolf.": {
+    "en": "Drive off a Wolf.",
+    "de": "Vertreibe einen Wolf."
   },
   "Drive off a nightmare.": {
     "en": "Drive off a nightmare.",
     "de": "Vertreibe einen Albtraum."
   },
-  "Drive off an Orchard Crow there.": {
-    "en": "Drive off an Orchard Crow there.",
-    "de": "Vertreibe dort eine Obstgartenkrähe."
+  "Drive off an Orchard Crow.": {
+    "en": "Drive off an Orchard Crow.",
+    "de": "Vertreibe eine Obstgartenkrähe."
   },
   "Drive off the Blossom Stag in the Blossom Wood.": {
     "en": "Drive off the Blossom Stag in the Blossom Wood.",
@@ -2705,7 +2705,7 @@
   },
   "Moonlit Edge": {
     "en": "Moonlit Edge",
-    "de": "Mondschneide"
+    "de": "Mond\u00adschneide"
   },
   "Nightfall": {
     "en": "Nightfall",

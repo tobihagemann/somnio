@@ -23,7 +23,7 @@ export class LoadingCover {
   constructor(covered: readonly HTMLElement[], onRetry: () => void) {
     this.covered = covered;
     this.stalled = element('div', {
-      className: 'fantasy-panel fantasy-panel--opaque loading-cover__card hidden',
+      className: 'fantasy-panel fantasy-panel--opaque notice loading-cover__card hidden',
       attributes: { 'aria-live': 'polite' },
       children: [
         element('p', { className: 'service-text', text: t('Your gear is still loading.') }),

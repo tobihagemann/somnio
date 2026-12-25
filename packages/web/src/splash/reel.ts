@@ -29,12 +29,12 @@ import type { ViewSweep } from '@/scene/worldScene';
 export const DIP_SECONDS = 0.5;
 
 /** The widest pre-login card and the tallest, in CSS pixels; every one is centered. */
-export const PRE_LOGIN_CARD = { width: 440, height: 294 } as const;
+export const PRE_LOGIN_CARD = { width: 440, height: 430 } as const;
 
 /**
- * Where the wordmark band runs: from this far below the top edge to this far above the tallest card.
- * The wordmark drawn in it (`.splash-wordmark__image` in `chrome.css`) is narrower than the card, so
- * beside the card's column the world shows from the top edge down.
+ * Where the wordmark band runs: from this far below the top edge to this far above the tallest card. The
+ * wordmark drawn in it (`.splash-wordmark__image` in `chrome.css`) is no wider than the card, so beside the
+ * card's column the world shows from the top edge down.
  */
 export const WORDMARK_BAND_INSET = 24;
 
@@ -43,7 +43,7 @@ export interface Viewport {
   height: number;
 }
 
-/** A dreamer the reel invents, drawn as a player in their people's body and what they wear, with their name on the plate. */
+/** A dreamer the reel invents, drawn as a player in their people's body and what they wear, and named under their feet while they speak. */
 interface PeerActor {
   kind: 'peer';
   id: string;

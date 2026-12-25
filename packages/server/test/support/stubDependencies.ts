@@ -28,6 +28,7 @@ export interface StubDependencyOptions {
   /** The registry of the router built when `worldRouter` is not given; the test registry unless given. */
   registry?: ModelRegistry | undefined;
   characters?: StubCharacterRepository;
+  items?: StubItemRepository;
   quests?: StubQuestRepository;
   accounts?: StubAccountRepository;
   /**
@@ -65,7 +66,7 @@ export function makeStubConnectionDependencies(options: StubDependencyOptions = 
   return {
     accounts: options.accounts ?? new StubAccountRepository(),
     characters,
-    items: new StubItemRepository(),
+    items: options.items ?? new StubItemRepository(),
     quests: options.quests ?? new StubQuestRepository(),
     sessions: options.sessions ?? new StubSessionRepository(),
     worldRouter,

@@ -1,4 +1,6 @@
 import { SOMNIO_CONSTANTS } from '@somnio/core';
+import type { SpeechKind } from '@somnio/protocol';
+import { gameFont } from '@/ui/fonts';
 
 /**
  * Speech-bubble line breaking. The measurement is injected so the greedy wrap is testable without
@@ -6,12 +8,15 @@ import { SOMNIO_CONSTANTS } from '@somnio/core';
  */
 
 /** How far a line keeps from each side of the bubble, no less than its corner radius in `overlayArt.ts`, so no letter runs into a rounded corner. */
-export const BUBBLE_TEXT_INSET = 8;
+export const BUBBLE_TEXT_INSET = 12;
 /** The widest a line may be. */
 export const BUBBLE_TEXT_WIDTH = SOMNIO_CONSTANTS.speechBubbleWidthPixels - 2 * BUBBLE_TEXT_INSET;
 const BUBBLE_FONT_SIZE = SOMNIO_CONSTANTS.speechBubbleFontSize;
-/** The font lines are wrapped, sized, and drawn in. */
-export const BUBBLE_FONT = `${BUBBLE_FONT_SIZE}px system-ui, sans-serif`;
+
+/** The font a kind's lines are wrapped, sized, and drawn in, a yell's bold. */
+export function bubbleFont(kind: SpeechKind): string {
+  return `${kind === 'yell' ? 700 : 500} ${BUBBLE_FONT_SIZE}px ${gameFont('text').family}`;
+}
 
 const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -53,10 +58,15 @@ function breakWord(word: string, widthOf: (line: string) => number): string[] {
   return pieces;
 }
 
+/** How wide a line is, said as a kind of speech. */
+export type SpeechMeasurer = (line: string, kind: SpeechKind) => number;
+
 /** Canvas-backed measurement for the browser, in the font the balloon is sized and drawn in. */
-export function canvasWidthMeasurer(): (line: string) => number {
+export function canvasWidthMeasurer(): SpeechMeasurer {
   const context = document.createElement('canvas').getContext('2d');
   if (context === null) return (line) => line.length * BUBBLE_FONT_SIZE * 0.5;
-  context.font = BUBBLE_FONT;
-  return (line) => context.measureText(line).width;
+  return (line, kind) => {
+    context.font = bubbleFont(kind);
+    return context.measureText(line).width;
+  };
 }

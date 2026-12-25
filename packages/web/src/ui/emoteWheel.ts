@@ -61,7 +61,7 @@ const CHOICES: Record<EmoteChoice, { label: () => string; art: HUDGlyph }> = {
   stopFollowing: { label: () => t('Stop following'), art: HUD_ICONS.stopFollowing },
 };
 
-/** The choices that act on another dreamer, which the wheel draws dashed and the Emotes window lists under their own heading. */
+/** The choices that act on another dreamer, which the wheel stands on its inner ring and the Emotes window lists under their own heading. */
 const MOVE_CHOICES: ReadonlySet<EmoteChoice> = new Set<EmoteChoice>([...MOVE_KINDS, 'letGo', 'follow', 'stopFollowing']);
 
 /** A place on the wheel and in the Emotes window: its choice, and while a move is refused, the line saying why. */
@@ -190,15 +190,12 @@ function choiceNodes(choice: EmoteChoice): HTMLElement[] {
 /**
  * The wheel's sizes, in px, before it is scaled to fit the window: how far the inner ring's spokes
  * and the outer ring's stand from the middle, the distance from the middle past which the pointer
- * points at the outer ring, half a spoke, and the hub, inside which the pointer points at nothing.
- * The radii leave five 74 px spokes apart inside and thirteen outside, and the split lies halfway
- * between them. `.hud-wheel__ring--inner` and `--outer` in `hud.css` circle 32 px outside each. Half
- * a spoke and the hub mirror `.hud-wheel__spoke` and `.hud-wheel__hub` there.
+ * points at the outer ring, how far the disc under them reaches, and the hub, inside which the
+ * pointer points at nothing. The radii leave five 76 px spokes apart inside and thirteen outside, and
+ * the split lies halfway between them, where the disc's dashed circle runs. The split, the disc, and
+ * the hub mirror `.hud-wheel__disc` and `.hud-wheel__hub` in `hud.css`.
  */
-const WHEEL = { inner: 98, outer: 182, split: 140, spokeHalf: 37, hub: 46 } as const;
-
-/** How far the wheel reaches from its middle, to the outer spokes' far edge, before it is scaled. */
-const WHEEL_REACH = WHEEL.outer + WHEEL.spokeHalf;
+const WHEEL = { inner: 98, outer: 182, split: 140, disc: 236, hub: 46 } as const;
 
 type WheelRing = 'inner' | 'outer';
 
@@ -228,8 +225,8 @@ interface Spoke {
  * The wheel, two rings of round spokes round the cursor with a hub that chooses nothing. It takes no
  * pointer: once the pointer has moved since the wheel opened and stands outside the hub, its distance
  * from the middle picks the ring, the inner one closer than the split, and the place lit is the one
- * of that ring whose direction from the middle lies nearest the pointer's. A grayed-out spoke lit
- * says why in the hub and is not chosen.
+ * of that ring whose direction from the middle lies nearest the pointer's. The hub names the spoke
+ * lit. A grayed-out one says why there instead and is not chosen.
  */
 export class EmoteWheel {
   readonly root: HTMLElement;
@@ -247,12 +244,10 @@ export class EmoteWheel {
   constructor() {
     this.spokeLayer = element('div');
     this.hub = element('div', { className: 'hud-wheel__hub' });
-    const ring = (which: WheelRing): HTMLElement =>
-      element('div', { className: `hud-wheel__ring hud-wheel__ring--${which}`, attributes: { 'aria-hidden': 'true' } });
     this.root = element('div', {
       className: 'hud-wheel hidden',
       attributes: { role: 'group', 'aria-label': t('Emotes') },
-      children: [ring('inner'), ring('outer'), this.hub, this.spokeLayer],
+      children: [element('div', { className: 'hud-wheel__disc', attributes: { 'aria-hidden': 'true' } }), this.hub, this.spokeLayer],
     });
   }
 
@@ -266,8 +261,8 @@ export class EmoteWheel {
    * drawn and within reach.
    */
   open(at: { x: number; y: number }, places: readonly EmotePlace[]): void {
-    this.scale = Math.min(1, window.innerWidth / (2 * WHEEL_REACH), window.innerHeight / (2 * WHEEL_REACH));
-    const reach = WHEEL_REACH * this.scale;
+    this.scale = Math.min(1, window.innerWidth / (2 * WHEEL.disc), window.innerHeight / (2 * WHEEL.disc));
+    const reach = WHEEL.disc * this.scale;
     this.center = { x: clamp(at.x, reach, window.innerWidth - reach), y: clamp(at.y, reach, window.innerHeight - reach) };
     this.root.style.left = `${this.center.x}px`;
     this.root.style.top = `${this.center.y}px`;
@@ -316,9 +311,11 @@ export class EmoteWheel {
   private light(): void {
     this.lit = this.pointedAt();
     for (const spoke of this.spokes) spoke.node.classList.toggle('hud-wheel__spoke--lit', spoke === this.lit);
-    const refused = this.lit?.place.refused;
-    const hint = refused ?? t('Let go of E to choose');
-    if (this.hub.textContent !== hint) this.hub.textContent = hint;
+    const place = this.lit?.place;
+    const refused = place?.refused;
+    const says = refused ?? (place === undefined ? t('Let go of E to choose') : CHOICES[place.choice].label());
+    if (this.hub.textContent !== says) this.hub.textContent = says;
+    this.hub.classList.toggle('hud-wheel__hub--choice', place !== undefined && refused === undefined);
     this.hub.classList.toggle('hud-wheel__hub--refused', refused !== undefined);
   }
 
@@ -345,11 +342,11 @@ function spokesFor(places: readonly EmotePlace[]): Spoke[] {
   });
 }
 
-/** A spoke drawn at the `index`th of its ring's `count` places, dashed for a move, and grayed out while refused. */
+/** A spoke drawn at the `index`th of its ring's `count` places, grayed out while refused. */
 function spokeAt(place: EmotePlace, ring: WheelRing, index: number, count: number): Spoke {
   const { choice, refused } = place;
   const node = element('div', {
-    className: `hud-wheel__spoke${MOVE_CHOICES.has(choice) ? ' hud-wheel__spoke--move' : ''}${refused === undefined ? '' : ' hud-wheel__spoke--off'}`,
+    className: `hud-wheel__spoke${refused === undefined ? '' : ' hud-wheel__spoke--off'}`,
     attributes: { 'data-choice': choice, 'aria-disabled': refused === undefined ? undefined : 'true' },
     children: choiceNodes(choice),
   });
@@ -373,7 +370,7 @@ export class EmoteGrid {
 
   constructor(onChoose: (choice: EmoteChoice) => void) {
     this.onChoose = onChoose;
-    this.root = element('div', { className: 'hud-emotes' });
+    this.root = element('div', { className: 'hud-emotes fantasy-scroll' });
   }
 
   /** The buttons for these places, kept while what they offer is unchanged, so a tap is never lost to a repaint. */

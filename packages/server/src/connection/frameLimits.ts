@@ -26,6 +26,9 @@ import type { Budgets } from './attemptLimiter.ts';
  *   puts away what the new path may not wear, and a talent spent or the talents reset. A change of
  *   path and a change of talents can both change the dreamer's maxima, and so the condition others
  *   see. Interleaving them buys nothing.
+ * - `transfer` paces doors, and leaving the world for the character card, since coming back in from
+ *   there shows everyone near the arrival as a door does. A leave past it waits rather than being
+ *   dropped (`ConnectionActor.leaveInTurn`).
  * - `share` paces the quest offers a dreamer puts before everyone near them: four shares, then one
  *   every 5 s. It is a budget of its own, so sharing never spends what the speech budget holds for
  *   the client's own pace.
@@ -101,6 +104,7 @@ export const FRAME_KINDS: Record<ClientToServerTag, FrameKind | undefined> = {
   sell: undefined,
   buyBack: undefined,
   wake: undefined,
+  leaveGame: 'transfer',
   redeemSession: undefined,
   revokeSession: undefined,
   revokeOtherSessions: undefined,

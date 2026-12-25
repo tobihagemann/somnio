@@ -2,11 +2,11 @@
  * The sound engine: the buses every sound plays through, the gate that says when one may start, and
  * the effects it schedules on the audio clock.
  *
- * master (the saved mix and Mute) → visibility (1, or 0 while the tab is hidden) → destination, with
- * the effects, ambience, and music buses feeding master. A sound starts only while the tab is visible
- * and the context running, and an effect only while the engine is live as well, each read on every
- * call. A sound asked for otherwise is dropped, never queued, and nothing that completes later (a
- * decode, a resume) starts one.
+ * master (the saved mix and Mute) → visibility (1, or 0 while the tab is hidden) → destination, with the
+ * effects, ambience, and music buses feeding master. A sound starts only while the tab is visible and the
+ * context running, and an effect, but for a button's (`BUTTON_CUES`), only while the engine is live as well,
+ * each read on every call. A sound asked for otherwise is dropped, never queued, and nothing that completes
+ * later (a decode, a resume) starts one.
  */
 import type { CueId, Point, SoundRegistry } from '@somnio/core';
 import { DragVoices } from './dragVoices';
@@ -29,6 +29,11 @@ const CUT_FADE_IN = 0.001;
 export const VISIBILITY_FADE_SECONDS = 0.3;
 /** A short ramp, so a slider's move changes the level at once without a click. */
 const SETTINGS_RAMP_SECONDS = 0.05;
+/**
+ * A button going down and coming up. The player pushes buttons before login as well, so these need no
+ * live engine, and the end of a session a button brings about never cuts them off.
+ */
+export const BUTTON_CUES = ['ui-press', 'ui-release'] as const satisfies readonly CueId[];
 /** How many scheduled cues the debug read keeps. */
 const SCHEDULED_KEPT = 32;
 
@@ -158,13 +163,18 @@ export class SoundEngine {
     return this.graph !== undefined && this.visible && this.graph.context.state === 'running';
   }
 
-  /** Live from the player's body placed until the session ends; going out of it stops every effect. */
+  /** Live from the player's body placed until the session ends; going out of it stops every effect but a button's. */
   setLive(live: boolean): void {
     this.live = live;
     if (!live) this.silenceEffects();
   }
 
-  /** Hiding stops every effect and fades the whole mix out; showing fades it back and resumes the context. */
+  /** Starts decoding what the buttons sound, which is asked for before the engine first goes live. */
+  prewarmButtons(): void {
+    for (const cueId of BUTTON_CUES) for (const clipId of this.registry.cues[cueId]?.clips ?? []) this.clips?.buffer(clipId);
+  }
+
+  /** Hiding stops every effect but a button's and fades the whole mix out; showing fades it back and resumes the context. */
   setVisible(visible: boolean): void {
     this.visible = visible;
     if (this.graph === undefined || this.buses === undefined) return;
@@ -195,16 +205,17 @@ export class SoundEngine {
   }
 
   /**
-   * Plays a cue's take, picked so it never repeats the cue's last when it has another, and varied by
-   * the cue's `vary`. The take plays from its manifest `start`, fading in there. Its impact lands
-   * `landsIn` from now, and a cue whose impact would fall before now starts now that far into the
-   * clip. An interface cue, and one asked `fromStart`, starts at the moment instead. A cue asked for
-   * while the engine cannot play is skipped. So is one whose take is not decoded yet, which starts the
-   * take's decode.
+   * Plays a cue's take, picked so it never repeats the cue's last when it has another, and varied by the
+   * cue's `vary`. The take plays from its manifest `start`, fading in there. Its impact lands `landsIn` from
+   * now, and a cue whose impact would fall before now starts now that far into the clip. An interface cue,
+   * and one asked `fromStart`, starts at the moment instead. A cue asked for while the engine cannot play is
+   * skipped, as is one whose take is not decoded yet, which starts the take's decode. A button's needs no
+   * live engine, only a visible tab and a running context.
    */
   play(cueId: CueId, request: SoundRequest = {}): VoiceHandle {
     const cue = this.registry.cues[cueId];
-    if (this.graph === undefined || this.clips === undefined || cue === undefined || !this.audible()) return SKIPPED;
+    const ofButton = (BUTTON_CUES as readonly CueId[]).includes(cueId);
+    if (this.graph === undefined || this.clips === undefined || cue === undefined || !(ofButton ? this.placeAudible() : this.audible())) return SKIPPED;
     const clipId = pickTake(cue.clips, this.lastClips.get(cueId), this.random);
     const buffer = this.clips.buffer(clipId);
     const clip = this.clips.clip(clipId);
@@ -221,7 +232,7 @@ export class SoundEngine {
     const heard = this.heard(voice);
     voice.hear(heard);
     voice.start(startAt, clip.start / MANIFEST_FRAME_RATE + (startAt - due) * rate, clip.start > 0);
-    this.voices.add(voice);
+    if (!ofButton) this.voices.add(voice);
     this.keepScheduled({ cueId, clipId, startAt, landsAt, rate, gainDb, pan: heard.pan });
     return voice;
   }
@@ -243,7 +254,7 @@ export class SoundEngine {
     this.drags?.update(listener, locate, this.audible());
   }
 
-  /** Stops every effect voice, scheduled or playing, the fliers' wings and the scrapes of the dragged included. */
+  /** Stops every effect voice, scheduled or playing, the fliers' wings and the scrapes of the dragged included. A button's plays out (`BUTTON_CUES`). */
   silenceEffects(fadeSeconds = CAST_FADE): void {
     for (const voice of this.voices) voice.stop(fadeSeconds);
     this.voices.clear();

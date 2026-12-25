@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
 
 /**
- * The files the client loads from the asset pack's `UI/`. Neither the chrome nor the HUD's icons
- * has a fallback: a missing border draws a panel as a bare box, and a missing icon draws its control
+ * The files the client loads from the asset pack's `UI/`. Neither the frames nor the HUD's icons
+ * has a fallback: a missing frame draws a panel as a bare box, and a missing icon draws its control
  * blank, since the icon is a mask with nothing to show. `Scripts/bundle-web-assets.sh` names each file
  * in `UI_FILES` and fails on a missing one, and CI's pack check names them again. This holds both lists
  * to what the client references, so a new icon cannot ship without them.
@@ -61,10 +61,18 @@ describe('the UI files the client loads', () => {
     expect(checkedInCI()).toEqual(bundledFiles());
   });
 
-  it('are the chrome and the HUD icons', () => {
+  it('are the frames, the fonts, and the HUD icons', () => {
     // Pinned so the scan above cannot pass by finding nothing at all.
     expect(referencedFiles()).toEqual(
-      expect.arrayContaining(['panel-primary.png', 'panel-button.png', 'icon-sword.png', 'icon-close.png', 'Items/cap-t3.png', 'Items/cap-healer-t3.png']),
+      expect.arrayContaining([
+        'Kit/panel.png',
+        'Kit/button.png',
+        'Fonts/grenze-600.woff2',
+        'icon-sword.png',
+        'icon-close.png',
+        'Items/cap-t3.png',
+        'Items/cap-healer-t3.png',
+      ]),
     );
   });
 });

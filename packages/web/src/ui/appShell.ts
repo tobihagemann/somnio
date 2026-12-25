@@ -1,30 +1,50 @@
-import { MOVE_ALLOWANCE_SECONDS, bundledModelRegistry, bundledSoundRegistry, clamp, hourOfDay, isMoveKind, poolShare, sunIsUp } from '@somnio/core';
+import {
+  MOVE_ALLOWANCE_SECONDS,
+  OUTDOOR_SPACE_ID,
+  bundledModelRegistry,
+  bundledSoundRegistry,
+  clamp,
+  hourOfDay,
+  isMoveKind,
+  poolShare,
+  sunIsUp,
+} from '@somnio/core';
 import type { AbilityId, Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
 import type { CharacterRequest, OverlayKind } from '@/client';
 import { assertNever } from '@somnio/protocol';
-import type { CharacterResult, CharacterSummaryMessage, RegisterResult, SeatRef } from '@somnio/protocol';
+import type { CharacterResult, RegisterResult, SeatRef } from '@somnio/protocol';
 import { GameplayTransport, browserSocketFactory, resolveGameplayURL } from '@/transport';
 import type { GameplaySocketFactory } from '@/transport';
 import type * as THREE from 'three';
 import { MAX_TICK_DELTA } from '@/scene/animation';
-import { worldMovement } from '@/scene/cameraRig';
+import { scaleForZoomFactor, worldMovement } from '@/scene/cameraRig';
+import { turnShares } from '@/scene/dayNightSun';
 import { DETAIL_STEPS, DetailGovernor } from '@/scene/detail';
 import { WorldScene, createWorldRenderer, sizeWorldRenderer, watchViewport } from '@/scene/worldScene';
 import type { PressTarget } from '@/scene/worldScene';
 import { paintBubbles } from '@/scene/bubbleLayer';
 import { PORTRAIT_SLOTS, portraitViewport, visiblePart } from '@/scene/portraits';
+import type { PageRect, PortraitSlot } from '@/scene/portraits';
 import { HttpModelAssets } from '@/scene/modelAssets';
 import { canvasWidthMeasurer } from '@/scene/speechBubbleText';
 import { SplashDirector } from '@/splash/director';
+import { DreamerStage } from '@/splash/dreamerStage';
 import { SoundEngine, VISIBILITY_FADE_SECONDS } from '@/audio/soundEngine';
 import { PlaceSound, TITLE } from '@/audio/placeSound';
 import { GameSounds } from '@/audio/gameSounds';
 import { readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { SoundSettings } from '@/audio/soundSettings';
 import { catalogTables, currentLocale, renderChatLine, resolveLocale, setLocale, t } from '@/i18n';
+import { soundButtons } from './buttonSounds';
+import { EdgeCursor } from './edgeCursor';
+import { cursorFor, hideFist, preloadCursors, showFist } from './cursors';
+import type { CursorName } from './cursors';
 import { FallenNotice } from './fallenNotice';
+import { FallVeil } from './fallVeil';
 import { LoadingCover } from './loadingCover';
+import { PortraitHoles } from './portraitHoles';
+import type { PortraitPlace } from './portraitHoles';
 import { QuestOfferPrompt } from './questOfferPrompt';
 import { SensedMarkers } from './sensedMarkers';
 import { FrameStats } from './frameStats';
@@ -34,6 +54,7 @@ import { AUTORUN_KEY, CHAIN_TARGET_KEY, GAZE_LOCK_KEY, PICKUP_KEY, WALK_KEY } fr
 import { EMOTE_WHEEL_KEY, EmoteWheel, SHEATHE_KEYS, SIT_KEY, emoteChoices } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
 import type { HUDClock, HUDWindowId } from './hud';
+import type { ScreenPortrait, StageScreen } from './dreamerScreens';
 import { BlockingNotices, Overlays } from './overlays';
 import { ServicePanel } from './servicePanel';
 import type { FramedEntity, FramedTargetOfTarget } from './unitFrames';
@@ -81,7 +102,6 @@ function windowOnKey(key: string): HUDWindowId | undefined {
 
 export interface AppShellOptions {
   container: HTMLElement;
-  appVersion?: string;
   /** Overridable so a test can force the no-WebGL path. */
   capabilities?: { hasWebGL: boolean };
   /**
@@ -139,6 +159,13 @@ const UNLOCKING_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'] as con
 /** The pre-login cards, any of which lets the title play once shown. The game menu and the overlays it opens are left out, since a resume at page load shows them over no card. */
 const TITLE_CARDS: ReadonlySet<OverlayKind['kind']> = new Set(['login', 'registration', 'characters', 'newCharacter', 'deleteCharacter']);
 
+/** The screen each overlay over the stage shows. The question before a delete leaves the dreamer standing there. */
+const STAGE_SCREENS: Partial<Record<OverlayKind['kind'], 'dreamers' | 'newDreamer'>> = {
+  characters: 'dreamers',
+  newCharacter: 'newDreamer',
+  deleteCharacter: 'dreamers',
+};
+
 /** A phone held upright, which is asked to turn: a tablet upright has room to play, and a phone on its side plays. */
 export const UPRIGHT_PHONE_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
 
@@ -167,9 +194,6 @@ function pagePoint({ clientX, clientY }: PagePoint): PagePoint {
   return { clientX, clientY };
 }
 
-/** The card off screen, one array so a repaint finds it unchanged. */
-const NO_CHARACTERS: readonly CharacterSummaryMessage[] = [];
-
 /** What the New Dreamer form says for each failing result of a create. */
 const NEW_CHARACTER_ERROR_TEXT: Record<Exclude<CharacterResult, 'ok'>, () => string> = {
   nameExists: () => t('Another dreamer already has that name.'),
@@ -178,7 +202,7 @@ const NEW_CHARACTER_ERROR_TEXT: Record<Exclude<CharacterResult, 'ok'>, () => str
   failure: () => t('Could not create the dreamer. Try again.'),
 };
 
-/** What the card says when a dreamer could not be played or deleted. */
+/** What Your Dreamers says when a dreamer could not be played or deleted. */
 const CHARACTER_ERROR_TEXT: Record<Exclude<CharacterRequest, 'create'>, () => string> = {
   select: () => t('Could not enter the world. Try again.'),
   delete: () => t('Could not delete the dreamer. Try again.'),
@@ -190,15 +214,21 @@ export class AppShell {
   readonly scene: WorldScene | undefined;
   /** The reel behind the pre-login screens; there is none without a scene to play it on. */
   readonly splash: SplashDirector | undefined;
+  /** The Library behind the screens that choose and make a dreamer, which takes turns with the reel (`drawSplash`). */
+  private readonly dreamerStage: DreamerStage | undefined;
   readonly hud: GameHUD;
   readonly servicePanel: ServicePanel;
+  /** Where on the page each portrait is drawn. */
+  private readonly portraitPlaces: Record<PortraitSlot, HTMLElement>;
   readonly fallenNotice: FallenNotice;
   /** Over the world and the HUD while the player's own body is dressed on entering a space. */
   private readonly loadingCover: LoadingCover;
   private readonly questOfferPrompt: QuestOfferPrompt;
   private readonly sensedMarkers = new SensedMarkers();
+  private readonly fallVeil = new FallVeil();
   /** The emotes and the moves on the target, round the cursor while E is held. */
   private readonly emoteWheel: EmoteWheel;
+  private readonly edgeCursor: EdgeCursor;
   readonly overlays: Overlays;
   readonly notices: BlockingNotices;
   /** What the last frames cost, for `window.somnio.frameStats()`. */
@@ -212,10 +242,13 @@ export class AppShell {
   /** Where each bubble is painted opaque before it is laid on the bubble layer at its opacity. */
   private readonly bubbleScratch: HTMLCanvasElement;
   private bubbleScratchContext: CanvasRenderingContext2D | null = null;
-  /** Dims the world under the pre-login screens and holds the dip between shots. */
+  /** Dims the world under the pre-login screens, or its edges alone over the stage, and keeps the pointer from it. */
   private readonly splashVeil: HTMLElement;
+  /** How dark the reel or the stage is between two pictures. */
   private readonly splashDip: HTMLElement;
   private shownDipOpacity = 0;
+  /** What lies over the portraits on the screens over the stage: the veil and each panel's own fill. */
+  private readonly screenHoles: Record<'veil' | 'dreamers' | 'newDreamer', PortraitHoles>;
   /** The wordmark over every pre-login screen, with the line a silent resume reports under it. */
   private readonly splashWordmark: HTMLElement;
   private readonly wordmarkImage: HTMLImageElement;
@@ -245,9 +278,10 @@ export class AppShell {
   /** Whether a render pass is running, and whether a call during it asked for one more. */
   private rendering = false;
   private renderAgain = false;
-  /** Whether the last render pass found the shopkeeper's panel open, and room for the windows beside a carrier's panel, so the next one sees either change. */
+  /** Whether the last render pass found the shopkeeper's panel open, room for the Character window beside a carrier's open panel, and the shop's stepped aside for that window, so the next one sees each change. */
   private lastShop = false;
-  private lastBeside = true;
+  private lastBeside = false;
+  private lastSteppedAside = false;
   private lastFrameMs: number | undefined;
   /** The timer that ticks the session while the tab is hidden, since a hidden tab draws no frames. */
   private hiddenTicker: ReturnType<typeof setInterval> | undefined;
@@ -265,6 +299,12 @@ export class AppShell {
   private pinchSpan: number | undefined;
   /** Where on the page the cursor was last over the play field. */
   private cursorPoint: PagePoint | undefined;
+  /** Where on the page a mouse rests, over the play field or not, or `undefined` once it left the page or a finger or a pen took over. */
+  private mousePoint: PagePoint | undefined;
+  /** Whether the next tick takes what a mouse points at again. */
+  private pointedDue = true;
+  /** The cursor the play field shows. */
+  private shownCursor: CursorName = 'point';
   /** Where on the page any pointer was last seen, where E opens the wheel. */
   private lastPointer: { x: number; y: number } | undefined;
   /** Ends the shell's hold on the page when it aborts. */
@@ -275,7 +315,7 @@ export class AppShell {
     this.container = options.container;
     const capabilities = options.capabilities ?? { hasWebGL: detectWebGL() };
 
-    this.canvas = element('canvas', { attributes: { id: 'somnio-canvas' } });
+    this.canvas = element('canvas', { className: 'cursor-point', attributes: { id: 'somnio-canvas' } });
     this.bubbleCanvas = element('canvas', { attributes: { id: 'somnio-bubbles' } });
     this.bubbleScratch = element('canvas');
     this.transport = new GameplayTransport(options.socketFactory ?? browserSocketFactory);
@@ -310,8 +350,9 @@ export class AppShell {
         ? undefined
         : new SplashDirector(this.scene, registry, canvasWidthMeasurer(), {
             reducedMotion,
-            attached: () => this.controller.connectionState === 'attached',
+            attached: () => this.attached,
           });
+    this.dreamerStage = this.scene === undefined ? undefined : new DreamerStage(this.scene, registry, { reducedMotion, attached: () => this.attached });
 
     this.controller = new ConnectionController({
       transport: this.transport,
@@ -375,18 +416,21 @@ export class AppShell {
       { tables: catalogTables, locale: currentLocale(), coarse: coarsePointer, signal: this.lifetime.signal },
     );
 
-    this.servicePanel = new ServicePanel({
-      onAcceptQuest: (questId) => this.session.acceptQuest(questId),
-      onTurnInQuest: (questId) => this.session.turnInQuest(questId),
-      onAbandonQuest: (questId) => this.session.abandonQuest(questId),
-      onResetTalents: () => this.session.resetTalents(),
-      onChooseSpec: (spec) => this.session.chooseSpec(spec),
-      onBuy: (itemId) => this.session.buy(itemId),
-      onBuyBack: (itemId) => this.session.buyBack(itemId),
-      onSellFromBag: () => this.openBag(true),
-      onClose: () => this.closeCarrierPanel(),
-      carrierName: (carrierId) => this.session.carrierName(carrierId),
-    });
+    this.servicePanel = new ServicePanel(
+      {
+        onAcceptQuest: (questId) => this.session.acceptQuest(questId),
+        onTurnInQuest: (questId) => this.session.turnInQuest(questId),
+        onAbandonQuest: (questId) => this.session.abandonQuest(questId),
+        onResetTalents: () => this.session.resetTalents(),
+        onChooseSpec: (spec) => this.session.chooseSpec(spec),
+        onBuy: (itemId) => this.session.buy(itemId),
+        onBuyBack: (itemId) => this.session.buyBack(itemId),
+        onSellFromBag: () => this.openBag(true),
+        onClose: () => this.closeCarrierPanel(),
+        carrierName: (carrierId) => this.session.carrierName(carrierId),
+      },
+      coarsePointer,
+    );
     this.fallenNotice = new FallenNotice(() => this.session.wake());
     this.questOfferPrompt = new QuestOfferPrompt(
       (offerId, take) => this.session.answerQuestOffer(offerId, take),
@@ -394,7 +438,9 @@ export class AppShell {
     );
     this.hud.standUnderTarget(this.questOfferPrompt.root);
     this.hud.standCarrierPanel(this.servicePanel.root);
-    this.loadingCover = new LoadingCover([this.hud.root, this.fallenNotice.root], () => this.scene?.retryOwnOutfit());
+    this.hud.standFallenNotice(this.fallenNotice.root);
+    this.portraitPlaces = { ...this.hud.portraits, carrier: this.servicePanel.portrait };
+    this.loadingCover = new LoadingCover([this.hud.root], () => this.scene?.retryOwnOutfit());
 
     this.overlays = new Overlays({
       // The overlay stays up until the world actually arrives: `submitLogin` does not touch
@@ -413,24 +459,25 @@ export class AppShell {
       onResume: () => this.present(undefined),
       onDismissOverlay: () => this.dismissOverlay(),
       onCancelRegistration: () => this.cancelRegistration(),
-      // `leaveGame` is a complete recovery path — it revokes, clears storage, tears down, shows the
+      onLeaveGame: () => this.controller.leaveGame(),
+      // `logOut` is a complete recovery path — it revokes, clears storage, tears down, shows the
       // splash, and presents login as its last statement. Presenting again here would fire
       // `onOverlayChanged` twice for one click, running `letGo` and a full `render()` twice.
       //
-      // Log Out and Leave Game start a new login visit, so the title plays afresh on the login card.
-      onLeaveGame: () => {
-        this.controller.leaveGame();
+      // Log Out starts a new login visit, so the title plays afresh on the login card.
+      onLogOut: () => {
+        this.controller.logOut();
         this.placeSound.stop();
       },
       onPlay: (characterId) => {
-        this.overlays.showCharacterError(undefined);
+        this.overlays.dreamers.showError(undefined);
         this.controller.selectCharacter(characterId);
       },
       onCreateCharacter: (name, people) => this.controller.createCharacter(name, people),
       onCancelNewCharacter: () => this.cancelNewCharacter(),
-      // Back on the card at once; the list without the dreamer, or the reason it stayed, follows.
+      // Back on Your Dreamers at once; the list without the dreamer, or the reason it stayed, follows.
       onDeleteCharacter: (characterId) => {
-        this.overlays.showCharacterError(undefined);
+        this.overlays.dreamers.showError(undefined);
         this.controller.deleteCharacter(characterId);
         this.present({ kind: 'characters' });
       },
@@ -446,14 +493,20 @@ export class AppShell {
       onToggleFullscreen: () => this.toggleFullscreen(),
       soundSettings: () => this.soundSettings,
       onSoundSettings: (settings) => this.changeSoundSettings(settings),
-      appVersion: options.appVersion ?? '0.0.0',
+      coarse: coarsePointer,
     });
 
     this.notices = new BlockingNotices();
     this.emoteWheel = new EmoteWheel();
+    this.edgeCursor = new EdgeCursor(this.lifetime.signal);
 
     this.splashDip = element('div', { className: 'splash-dip' });
-    this.splashVeil = element('div', { className: 'splash-veil', children: [this.splashDip] });
+    this.splashVeil = element('div', { className: 'splash-veil' });
+    this.screenHoles = {
+      veil: new PortraitHoles(this.splashVeil),
+      dreamers: new PortraitHoles(this.overlays.dreamers.panel),
+      newDreamer: new PortraitHoles(this.overlays.newDreamer.panel),
+    };
     this.wordmarkImage = element('img', {
       className: 'splash-wordmark__image',
       attributes: { alt: t('Somnio'), src: '/assets/Branding/somnio-wordmark.png' },
@@ -465,22 +518,26 @@ export class AppShell {
 
     this.container.append(
       this.canvas,
+      this.fallVeil.ground,
       this.bubbleCanvas,
       this.sensedMarkers.root,
       this.splashVeil,
+      this.splashDip,
+      this.fallVeil.lids,
       this.hud.root,
       this.emoteWheel.root,
-      this.fallenNotice.root,
       this.loadingCover.root,
       this.overlays.root,
       this.notices.root,
       this.splashWordmark,
+      this.edgeCursor.root,
     );
+    this.controller.onDreamerForgotten = () => this.hud.forgetDraft();
     this.controller.onChatLinesChanged = () => this.render();
     this.controller.onPlayersChanged = () => this.render();
     this.controller.onOtherSessionsChanged = () => this.render();
     this.controller.onSessionStatusChanged = () => this.render();
-    this.controller.onSplashShown = () => this.splash?.restart();
+    this.controller.onSplashShown = () => this.endStage();
     // The form is the one credential surface the controller cannot reach, so it clears through here.
     this.controller.onSessionIdentityEnded = () => this.overlays.clearCredentialForms();
     this.controller.onOverlayChanged = (overlay) => {
@@ -488,6 +545,7 @@ export class AppShell {
       // otherwise a press held when the menu opens resumes steering when it closes. Autorun and the
       // pickup queue end with it, so neither walks on once it closes.
       if (overlay !== undefined) {
+        this.endPress();
         this.session.letGo();
         this.session.endAutorun();
         this.session.clearPickupQueue();
@@ -510,13 +568,13 @@ export class AppShell {
       this.render();
     };
     this.controller.onCharacterRequestSent = () => this.render();
-    // A created dreamer's list has already brought the card back, so the form only has to be emptied.
+    // A created dreamer's list has already brought Your Dreamers back, so the form only has to be emptied.
     this.controller.onCharacterOutcome = (request, result) => {
       if (request === 'create') {
-        if (result === 'ok') this.overlays.clearNewCharacterForm();
-        else this.overlays.showNewCharacterError(NEW_CHARACTER_ERROR_TEXT[result]());
+        if (result === 'ok') this.overlays.newDreamer.clear();
+        else this.overlays.newDreamer.showError(NEW_CHARACTER_ERROR_TEXT[result]());
       } else if (result !== 'ok') {
-        this.overlays.showCharacterError(CHARACTER_ERROR_TEXT[request]());
+        this.overlays.dreamers.showError(CHARACTER_ERROR_TEXT[request]());
       }
       this.render();
     };
@@ -558,6 +616,22 @@ export class AppShell {
     this.soundPause = undefined;
   }
 
+  private get attached(): boolean {
+    return this.controller.connectionState === 'attached';
+  }
+
+  /** Whether a screen over the stage shows, or the stage gives way to the world being joined from it. */
+  private get overStage(): boolean {
+    if (this.controller.inWorld) return false;
+    return this.attached ? this.dreamerStage?.on === true : this.stageScreen !== undefined;
+  }
+
+  /** The screen over the stage that shows, or whose dreamer a delete is asked about. */
+  private get stageScreen(): 'dreamers' | 'newDreamer' | undefined {
+    const overlay = this.controller.presentedOverlay;
+    return overlay === undefined ? undefined : STAGE_SCREENS[overlay.kind];
+  }
+
   private aspect(): number {
     const width = this.container.clientWidth || window.innerWidth || 1;
     const height = this.container.clientHeight || window.innerHeight || 1;
@@ -580,6 +654,9 @@ export class AppShell {
 
     // Captured on the document, so a press on the login card's controls lets the sound start too.
     for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true, signal });
+
+    soundButtons((cue) => this.sound.play(cue), signal);
+    this.sound.prewarmButtons();
 
     // Fullscreen is never entered automatically, since a browser that cannot lock Esc takes the key to
     // leave fullscreen. The player enters it by the Options toggle or Alt+Enter.
@@ -660,6 +737,34 @@ export class AppShell {
       { signal },
     );
 
+    for (const type of ['pointermove', 'pointerdown'] as const) {
+      window.addEventListener(
+        type,
+        (event) => {
+          this.mousePoint = event.pointerType === 'mouse' ? pagePoint(event) : undefined;
+          this.pointedDue = true;
+        },
+        { signal },
+      );
+    }
+    document.documentElement.addEventListener(
+      'pointerleave',
+      () => {
+        this.mousePoint = undefined;
+        this.pointedDue = true;
+      },
+      { signal },
+    );
+    for (const type of ['focus', 'blur'] as const) {
+      window.addEventListener(
+        type,
+        () => {
+          this.pointedDue = true;
+        },
+        { signal },
+      );
+    }
+
     document.addEventListener('fullscreenchange', () => this.followFullscreenKeys(), { signal });
 
     // A `pointerup` missed while hidden would leave a press held and the character steering on
@@ -700,9 +805,6 @@ export class AppShell {
       this.faceCursorUnder(event);
       // The chat's faded lines let the pointer through to the world, so resting on them is seen here.
       this.hud.revealChatAt(event.clientX, event.clientY);
-      // A pointer over a body, which a click selects or acts on, a drop, which a click picks up, a fixture, which a click uses, a seat, which a click sits on, or a door, which a click takes.
-      const kind = this.pressTargetUnder(event)?.kind;
-      this.canvas.style.cursor = kind === undefined || kind === 'ground' ? '' : 'pointer';
     });
 
     // A wheel event over the HUD scrolls it; only the bare play field zooms.
@@ -801,6 +903,7 @@ export class AppShell {
     // slide steers instead, and one a second finger turns into a pinch leaves everything as it is.
     const resolvesLater = event.pointerType === 'touch' || event.pointerType === 'pen';
     if (target !== undefined && !resolvesLater) this.session.takeMovement('press');
+    if (target?.kind === 'loot' && !resolvesLater) showFist(event.pointerType);
     switch (target?.kind) {
       case undefined:
         return;
@@ -825,6 +928,7 @@ export class AppShell {
   }
 
   private endPress(): void {
+    if (this.pressPointerId !== undefined) hideFist();
     this.pressPointerId = undefined;
     this.pressPoint = undefined;
     this.pressLanded = undefined;
@@ -875,13 +979,34 @@ export class AppShell {
   }
 
   /**
-   * The camera moves under a pointer that rests, so what the cursor aims at and where a held press
-   * points on the ground are taken again before each tick.
+   * The camera, the bodies, and the windows move under a pointer that rests, so what the cursor aims
+   * at and where a held press points on the ground are taken again before each tick. What a mouse
+   * points at asks the page what stands under it, which lays the page out a time more in the frame, so
+   * it is taken at once only after the mouse, the focus, or the connection changed, and else before
+   * every second tick.
    */
   private followPointer(): void {
+    if (this.pointedDue) this.showPointed(this.pointedTarget());
+    this.pointedDue = !this.pointedDue;
     if (this.cursorPoint !== undefined) this.faceCursorUnder(this.cursorPoint);
     const ground = this.pressPoint === undefined ? undefined : this.groundUnder(this.pressPoint);
     if (ground !== undefined) this.session.moveHold(ground);
+  }
+
+  /** What a mouse points at in the world: nothing off the play field, under a part of the HUD or an overlay standing over it, or while the window has no focus. */
+  private pointedTarget(): PressTarget | undefined {
+    const at = this.mousePoint;
+    if (at === undefined || !document.hasFocus() || document.elementFromPoint(at.clientX, at.clientY) !== this.canvas) return undefined;
+    return this.pressTargetUnder(at);
+  }
+
+  /** Shows what a mouse points at: by the cursor what a left press does there, and by its name a body. */
+  private showPointed(target: PressTarget | undefined): void {
+    const entityId = target?.kind === 'entity' ? target.entityId : undefined;
+    this.scene?.showPointed(entityId);
+    const cursor = cursorFor(target, entityId === undefined ? undefined : this.controller.entities.get(entityId)?.kind);
+    this.canvas.classList.replace(`cursor-${this.shownCursor}`, `cursor-${cursor}`);
+    this.shownCursor = cursor;
   }
 
   /** Where on the page an entity's body is drawn, in CSS pixels: the inverse of `entityUnder`, for an agent that has to click one. */
@@ -1062,9 +1187,9 @@ export class AppShell {
     this.present({ kind: 'login' });
   }
 
-  /** Back out to the card, dropping the inline error so a reopened form is clean. */
+  /** Back out to Your Dreamers, dropping the inline error so a reopened form is clean. */
   private cancelNewCharacter(): void {
-    this.overlays.showNewCharacterError(undefined);
+    this.overlays.newDreamer.showError(undefined);
     this.present({ kind: 'characters' });
   }
 
@@ -1157,6 +1282,7 @@ export class AppShell {
     const scene = this.scene;
     if (scene === undefined) return;
     this.renderer = createWorldRenderer(this.canvas);
+    if (!this.coarsePointer) preloadCursors();
     // Counted over the whole frame, the sun's capture and the portraits' renders with the world's.
     this.renderer.info.autoReset = false;
     this.bubbleContext = this.bubbleCanvas.getContext('2d');
@@ -1275,7 +1401,11 @@ export class AppShell {
   }
 
   private tickSession(timestamp: number): void {
-    if (this.controller.connectionState === 'disconnected') return;
+    if (this.controller.connectionState === 'disconnected') {
+      this.showPointed(undefined);
+      this.pointedDue = true;
+      return;
+    }
     this.followPointer();
     this.session.runTick(timestamp);
   }
@@ -1302,21 +1432,32 @@ export class AppShell {
     const canvasRect = this.canvas.getBoundingClientRect();
     // Read with the panels', so a frame lays the page out once.
     const bodyPage = this.hud.bodyPage.getBoundingClientRect();
-    const portraitRects = PORTRAIT_SLOTS.map((slot) => {
-      const rect = this.hud.portraits[slot].getBoundingClientRect();
-      return { slot, rect, shown: slot === 'body' ? visiblePart(rect, bodyPage) : rect };
+    const carrierPanel = this.servicePanel.root.getBoundingClientRect();
+    const hudPortraits = PORTRAIT_SLOTS.map((slot) => {
+      const rect = this.portraitPlaces[slot].getBoundingClientRect();
+      const within = slot === 'body' ? bodyPage : slot === 'carrier' ? carrierPanel : undefined;
+      return { slot, rect, shown: within === undefined ? rect : visiblePart(rect, within) };
     });
-    this.hud.openBodyHole(portraitRects.find(({ slot }) => slot === 'body')!.shown);
+    const shownOf = (wanted: PortraitSlot): PageRect => hudPortraits.find(({ slot }) => slot === wanted)!.shown;
+    this.hud.openHoles(shownOf('body'), shownOf('carrier'));
+    const screenPortraits = this.overStage ? this.overlays[this.stageScreen ?? 'dreamers'].portraits : undefined;
+    const portraitRects = screenPortraits === undefined ? hudPortraits : this.screenPortraits(screenPortraits, canvasRect);
+    const stageRoom = this.stageRoom(canvasRect);
+    this.fallVeil.follow(canvasRect, canvasRect.height / (2 * scaleForZoomFactor(this.session.zoom.factor)), portraitRects);
+    this.hud.openLowHealthEdge(canvasRect, portraitRects);
     this.scene?.setScreenOccluders(screenOccluders(canvasRect, covering));
     const layout = lap();
     this.tickEmotePlaces();
+    this.edgeCursor.draw();
     this.hud.tick(performance.now(), this.clock());
+    this.fallVeil.tick(performance.now());
+    this.fallVeil.setNight(this.nightShare());
     this.fallenNotice.tick(performance.now());
     this.loadingCover.tick(performance.now());
     this.questOfferPrompt.tick(performance.now());
+    this.servicePanel.tick();
     const hud = lap();
-    this.splash?.update(clamp(delta, 0, MAX_TICK_DELTA));
-    const dipOpacity = this.splash?.dipOpacity ?? 0;
+    const dipOpacity = this.drawSplash(clamp(delta, 0, MAX_TICK_DELTA), stageRoom);
     if (dipOpacity !== this.shownDipOpacity) {
       this.shownDipOpacity = dipOpacity;
       this.splashDip.style.opacity = String(dipOpacity);
@@ -1333,10 +1474,17 @@ export class AppShell {
       this.scene.drawCaptures(this.renderer);
       this.renderer.render(this.scene.scene, this.scene.camera);
       const world = lap();
-      this.scene.setPortraitSubject('own', this.controller.selfId);
-      this.scene.setPortraitSubject('target', this.session.target);
-      this.scene.setPortraitSubject('targetOfTarget', this.session.targetThreat?.targetId);
-      this.scene.setPortraitSubject('body', this.controller.selfId);
+      const subjects: Partial<Record<PortraitSlot, string>> =
+        screenPortraits === undefined
+          ? {
+              own: this.controller.selfId,
+              target: this.session.target,
+              targetOfTarget: this.session.targetThreat?.targetId,
+              carrier: this.session.servicePanel?.id,
+              body: this.controller.selfId,
+            }
+          : Object.fromEntries(screenPortraits.map(({ slot, body }) => [slot, this.dreamerStage?.placedOf(body)]));
+      for (const slot of PORTRAIT_SLOTS) this.scene.setPortraitSubject(slot, subjects[slot]);
       const ratio = this.renderer.getPixelRatio();
       this.scene.drawPortraits(
         this.renderer,
@@ -1363,6 +1511,58 @@ export class AppShell {
   }
 
   /**
+   * Draws what plays behind the pre-login screens this frame, and answers how dark it is: the Library
+   * behind the screens that choose, make, and delete a dreamer, else the reel. This is the one place
+   * that decides which, so the two never draw in one frame, and neither draws once a session is attached.
+   */
+  private drawSplash(delta: number, room: PageRect | undefined): number {
+    const { splash, dreamerStage: stage } = this;
+    if (splash === undefined || stage === undefined) return 0;
+    const kind = this.attached ? undefined : this.stageScreen;
+    if (kind !== undefined) {
+      const screen: StageScreen = this.overlays[kind];
+      splash.halt();
+      stage.update(delta, {
+        dreamers: this.controller.characters ?? [],
+        chosen: screen.chosenBody,
+        turnDegrees: screen.turnDegrees(performance.now()),
+        viewport: this.viewportSize(),
+        room,
+      });
+      return stage.dipOpacity;
+    }
+    if (stage.on && (!this.attached || this.controller.inWorld)) this.endStage();
+    splash.update(delta);
+    return stage.on ? stage.dipOpacity : splash.dipOpacity;
+  }
+
+  /** Gives the scene back to the reel, from its first shot. */
+  private endStage(): void {
+    this.dreamerStage?.leave();
+    this.splash?.restart();
+  }
+
+  /** What the screen over the stage leaves free of the canvas, or `undefined` while none that leaves room shows. */
+  private stageRoom(canvas: PageRect): PageRect | undefined {
+    const screen = this.stageScreen;
+    if (screen === undefined || this.controller.presentedOverlay?.kind === 'deleteCharacter') return undefined;
+    const { left, top, width, height } = this.overlays[screen].room.getBoundingClientRect();
+    return { left: left - canvas.left, top: top - canvas.top, width, height };
+  }
+
+  /** The portraits on a screen over the stage, each cut to what its part of the panel shows of it, with the veil and the panel's fill open over them. */
+  private screenPortraits(portraits: readonly ScreenPortrait[], canvas: PageRect): PortraitPlace[] {
+    const places = portraits.map(({ slot, place, within }) => {
+      const rect = place.getBoundingClientRect();
+      return { slot, rect, shown: visiblePart(rect, within.getBoundingClientRect()) };
+    });
+    const screen = this.stageScreen ?? 'dreamers';
+    this.screenHoles.veil.open(places, canvas);
+    this.screenHoles[screen].open(places, this.overlays[screen].panel.getBoundingClientRect());
+    return places;
+  }
+
+  /**
    * Draws at the step of detail this device keeps up with. Only frames in the world are judged: the
    * reel's wide shots, each building its lands whole at the cut, say nothing about play. A reel shown after
    * a session still draws at the step play settled on.
@@ -1372,6 +1572,7 @@ export class AppShell {
     this.detail.frame(intervalMs, this.controller.inWorld && !scene.changingSpace);
     if (this.detail.step === drawn) return;
     scene.setDetail(DETAIL_STEPS[this.detail.step]!);
+    this.fallVeil.setFullDetail(this.detail.step === 0);
     this.sizeRenderer();
   }
 
@@ -1419,7 +1620,7 @@ export class AppShell {
     const cast = this.session.castOf(entity.id);
     return {
       entity,
-      health: this.session.vitalsOf(entity.id),
+      health: this.session.healthShareOf(entity),
       effects: this.session.effectsOf(entity.id),
       channel: this.session.channelOf(entity.id),
       raise: this.session.raiseOf(entity.id),
@@ -1433,6 +1634,12 @@ export class AppShell {
   private targetOfTarget(entityId: string | undefined): FramedTargetOfTarget | undefined {
     const entity = entityId === undefined ? undefined : this.controller.entities.get(entityId);
     return entity === undefined ? undefined : { entity, health: this.session.healthShareOf(entity) };
+  }
+
+  /** How far night has fallen where the player stands, 0 to 1. Rooms keep their light at every hour. */
+  private nightShare(): number {
+    const worldSeconds = this.controller.worldSecondsNow();
+    return worldSeconds === undefined || this.controller.world?.spaceId !== OUTDOOR_SPACE_ID ? 0 : turnShares(hourOfDay(worldSeconds)).night;
   }
 
   /** The world's time now, and the place the player stands in, for the HUD's clock. */
@@ -1558,13 +1765,13 @@ export class AppShell {
   }
 
   /**
-   * A window opening where the windows cannot stand beside a carrier's panel ends that panel, as the
-   * two take turns, but for the Character window at the shopkeeper's, which stands in for his panel
-   * while the shop stays open.
+   * A window opening where it does not fit beside a carrier's panel ends that panel, as the two take
+   * turns, but for the Character window at the shopkeeper's, which stands in for his panel while the
+   * shop stays open.
    */
   private windowOpened(id: HUDWindowId): void {
     const carrier = this.session.servicePanel;
-    if (carrier !== undefined && !this.hud.windowsBesideCarrierPanel && !(id === 'character' && carrier.service === 'shopkeeper')) {
+    if (carrier !== undefined && !this.hud.fitsBeside(id, carrier) && !(id === 'character' && carrier.service === 'shopkeeper')) {
       this.session.closeServicePanel();
     }
     this.render();
@@ -1600,13 +1807,15 @@ export class AppShell {
   private renderPass(): void {
     const overlay = this.controller.presentedOverlay;
     this.overlays.present(overlay);
-    this.overlays.renderCharacters(this.controller.characters ?? NO_CHARACTERS, this.controller.awaitingCharacterAnswer);
+    this.overlays.renderCharacters(this.controller.characters, this.controller.awaitingCharacterAnswer);
     // Everything pre-login gives way in the frame the player's own body first appears, not at
     // `enterSpace`, which comes a little before it and on every later join as well.
     const inWorld = this.controller.inWorld;
     setHidden(this.splashVeil, inWorld);
+    setHidden(this.splashDip, inWorld);
     setHidden(this.splashWordmark, inWorld);
     this.container.classList.toggle('somnio-prelogin', !inWorld);
+    this.container.classList.toggle('somnio-stage', this.overStage);
     this.followSessionSound(inWorld);
     this.hud.setShown(this.hudShown);
     const covered = this.controller.loadingCovered;
@@ -1629,7 +1838,11 @@ export class AppShell {
     const selfId = this.controller.selfId;
     const self = selfId === undefined ? undefined : this.controller.entities.get(selfId);
     const target = this.session.target === undefined ? undefined : this.controller.entities.get(this.session.target);
-    this.hud.renderPools(this.session.energy);
+    // The player's own body is missing from each `enterSpace` until its `entity` arrives.
+    const ownPoolShare = poolShare(this.session.energy.healthCurrent, this.session.energy.healthMax);
+    this.hud.renderPools(this.session.energy, self === undefined ? ownPoolShare : this.session.healthShareOf(self));
+    this.scene?.setOwnLevel(this.session.progression.level);
+    this.scene?.showTargetHealth(target === undefined ? undefined : this.session.healthShareOf(target));
     this.hud.renderWalk(this.session.walking);
     this.hud.renderGazeLock(!this.session.facingFree);
     this.hud.renderSlotOne(this.session.engaged, this.session.engageAction(), target?.condition === 'fallen', this.session.attackRefusal());
@@ -1649,17 +1862,15 @@ export class AppShell {
       heldBy: this.session.holderOf(selfId),
     });
     this.hud.renderShade(this.session.shade);
-    this.hud.renderLowHealth(
-      this.session.energy.healthMax > 0 ? poolShare(this.session.energy.healthCurrent, this.session.energy.healthMax) : undefined,
-      this.session.fallen,
-    );
+    this.hud.renderLowHealth(this.session.energy.healthMax > 0 ? ownPoolShare : undefined, this.session.fallen);
     // Once the shop has been open a pass, a Character window open where it cannot stand beside the
-    // panel can only have been brought in for it, since the panel showing closes every window there.
-    const shop = this.session.servicePanel?.service === 'shopkeeper';
-    const beside = this.hud.windowsBesideCarrierPanel;
+    // panel can only have been brought in for it, since the panel showing closes it there.
+    const carrier = this.session.servicePanel;
+    const shop = carrier?.service === 'shopkeeper';
+    const beside = carrier !== undefined && this.hud.fitsBeside('character', carrier);
     const steppedAside = shop && this.lastShop && this.hud.isWindowOpen('character') && !beside;
     this.servicePanel.render(
-      this.session.servicePanel,
+      carrier,
       this.session.progression,
       this.controller.selfPeople,
       this.session.quests,
@@ -1671,19 +1882,21 @@ export class AppShell {
       steppedAside,
       this.session.inFight,
     );
-    this.hud.setCarrierPanelOpen(this.servicePanel.open && !steppedAside);
+    this.hud.setCarrierPanelOpen(steppedAside ? undefined : carrier);
     // With room for both, the shop stands the Character window beside its panel: as it opens, and as
     // the window widens again with it closed.
     const widened = beside && !this.lastBeside && !this.hud.isWindowOpen('character');
     if (shop && beside && (!this.lastShop || widened)) this.openBag();
     // The shop closed, by walking off, a door, or another window, while the Character window stood in for it.
-    if (!shop && this.lastShop && !beside && this.hud.isWindowOpen('character')) this.hud.closeWindow('character');
+    if (!shop && this.lastSteppedAside && this.hud.isWindowOpen('character')) this.hud.closeWindow('character');
+    this.lastSteppedAside = steppedAside;
     this.lastShop = shop;
     this.lastBeside = beside;
     // The fallen notice takes the target frame's place while the player lies fallen.
     const framing = inWorld && !this.session.fallen;
     this.hud.renderTarget(framing ? this.framed(this.session.target) : undefined, this.session.gazeLocked, this.session.progression.level);
     this.fallenNotice.render({ fallen: this.session.fallen, raise: this.session.raiseOf(selfId) }, performance.now());
+    this.fallVeil.render({ space: this.controller.world, fallen: self === undefined ? undefined : this.session.fallen }, performance.now());
     this.questOfferPrompt.render(
       inWorld ? this.session.questOffer() : undefined,
       this.session.quests,

@@ -479,9 +479,9 @@ describe('speech bubble wrap', () => {
     expect(wrapSpeech('hallo', tenPerChar)).toEqual(['hallo']);
   });
 
-  /** 8px short of each side of the 156px bubble. */
+  /** 12px short of each side of the 176px bubble. */
   it('wraps greedily inside the bubble', () => {
-    expect(BUBBLE_TEXT_WIDTH).toBe(140);
+    expect(BUBBLE_TEXT_WIDTH).toBe(152);
     const lines = wrapSpeech('aaaaa bbbbb ccccc ddddd', tenPerChar);
     expect(lines.length).toBeGreaterThan(1);
     for (const line of lines) {
@@ -491,7 +491,7 @@ describe('speech bubble wrap', () => {
 
   /** Squeezed onto one line by the renderer instead, it would be unreadable. */
   it('breaks a word wider than a line across lines', () => {
-    expect(wrapSpeech(`hi ${'x'.repeat(20)} ok`, tenPerChar)).toEqual(['hi', 'x'.repeat(14), `${'x'.repeat(6)} ok`]);
+    expect(wrapSpeech(`hi ${'x'.repeat(20)} ok`, tenPerChar)).toEqual(['hi', 'x'.repeat(15), `${'x'.repeat(5)} ok`]);
   });
 
   it('breaks a long word between graphemes, never inside one', () => {
@@ -500,7 +500,7 @@ describe('speech bubble wrap', () => {
       (line) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line)].length * 10,
     );
     expect(lines.join('')).toBe('ü'.repeat(10) + '👍🏽'.repeat(10));
-    expect(lines.map((line) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line)].length)).toEqual([14, 6]);
+    expect(lines.map((line) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line)].length)).toEqual([15, 5]);
     // Measured by code unit, a thumb fits where its skin tone does not; split there, the tone would start the next line on its own.
     expect(wrapSpeech('👍🏽'.repeat(10), tenPerChar)).toEqual(['👍🏽'.repeat(3), '👍🏽'.repeat(3), '👍🏽'.repeat(3), '👍🏽']);
   });

@@ -20,7 +20,8 @@ import type { Inventory, ItemInstance, People } from '@somnio/core';
 import { NO_PROGRESSION_MESSAGE, TAP_SLOP_PX } from '@/client';
 import { t } from '@/i18n';
 import type { PageRect } from '@/scene/portraits';
-import { element, prefersReducedMotion, setHidden } from './dom';
+import { hideFist, showFist } from './cursors';
+import { element, picture, prefersReducedMotion, setHidden } from './dom';
 import { HUDWindow, ItemCard } from './hudWindows';
 import type { ItemAction } from './hudWindows';
 import { placeBeside, setTip } from './hudTooltip';
@@ -63,8 +64,8 @@ export const TAB_SPRING_MS = 450;
 /** How long a refusal's line and its shake show. */
 export const REFUSAL_MS = 1800;
 
-/** The body's turn by a drag: radians per CSS pixel across. */
-const TURN_PER_PX = 0.012;
+/** A body's turn by a drag: radians per CSS pixel across. */
+export const TURN_PER_PX = 0.012;
 
 /** The body sways this far either side of its view, over this many seconds, and holds still this long after a drag turned it. */
 const SWAY = { radians: (40 * Math.PI) / 180, periodMs: 14_000, pauseMs: 3500 } as const;
@@ -72,7 +73,7 @@ const SWAY = { radians: (40 * Math.PI) / 180, periodMs: 14_000, pauseMs: 3500 } 
 /**
  * Where each slot stands on the doll's grid, column and row from 1, in a window of `columns`:
  * the head, shoulders, chest, legs, and feet down the first column in the body's order, the neck, the
- * hands, and the bracelets down the last, the main and the off hand under the body.
+ * hands, and the bracelets down the last, the main and the off hand over the body's foot.
  */
 function dollPlace(slot: EquipSlot, columns: number): [column: number, row: number] {
   switch (slot) {
@@ -141,9 +142,10 @@ interface Refusal {
 }
 
 /**
- * The Character window, Diablo's: the dreamer's live body with the eleven slots round it, the purse and
- * the bag's places, and a tab of the whole totals the rules read. A mouse's tabs are Items and Stats;
- * a finger's are Gear, Items, and Stats.
+ * The Character window, Diablo's, under the dreamer's name: their live body with the eleven slots round
+ * it, the bag's places, the purse, and a tab of the whole totals the rules read. A mouse's tabs are
+ * Items and Stats, with the purse beside them. A finger's are Gear, Items, and Stats, with the purse
+ * under the bag.
  *
  * A mouse resting on an item shows its tip, and a double click or a right click wears or puts it
  * away; a single click does nothing. A finger's tap opens the item's card. Either drags an item
@@ -212,16 +214,16 @@ export class CharacterWindow {
     this.reducedMotion = prefersReducedMotion();
     this.turn.swayFromMs = now();
     this.card = new ItemCard(onCardClose, signal);
-    this.notice = element('div', { className: 'fantasy-panel fantasy-panel--opaque hud-tip hud-notice hidden', attributes: { role: 'status' } });
+    this.notice = element('div', { className: 'fantasy-panel fantasy-panel--thin hud-tip hud-notice hidden', attributes: { role: 'status' } });
     this.ghost = element('div', { className: 'hud-ghost hidden', attributes: { 'aria-hidden': 'true' } });
     this.ghostRefusal = element('span', { className: 'hud-ghost__caption hud-ghost__caption--refuse' });
 
     this.body = element('div', {
-      className: 'hud-body',
+      className: 'hud-body cursor-open',
       attributes: { role: 'img', 'aria-label': t('Your dreamer, wearing what is equipped. Drag to turn.') },
     });
     this.body.style.gridColumn = `2 / ${this.columns}`;
-    this.body.style.gridRow = '1 / 5';
+    this.body.style.gridRow = '1 / 6';
     this.body.addEventListener('pointerdown', (event) => this.startTurn(event));
     const places: Partial<Record<EquipSlot, HTMLElement>> = {};
     for (const slot of EQUIP_SLOTS) {
@@ -235,11 +237,13 @@ export class CharacterWindow {
     const doll = element('div', { className: 'hud-doll', children: [this.body, ...EQUIP_SLOTS.map((slot) => this.places[slot])] });
 
     this.purseAmount = element('strong');
-    const purse = element('div', {
-      className: 'hud-purse',
-      attributes: { tabindex: 0 },
-      children: [element('span', { text: t('Your purse') }), this.purseAmount],
-    });
+    const purse = setTip(
+      element('div', {
+        className: 'hud-purse',
+        attributes: { tabindex: 0, role: 'group', 'aria-label': t('Your purse') },
+        children: [picture('/assets/UI/Kit/coins.png'), this.purseAmount],
+      }),
+    );
     purse.addEventListener('dblclick', () => callbacks.onTellPurse());
     purse.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') callbacks.onTellPurse();
@@ -253,16 +257,16 @@ export class CharacterWindow {
     const pages: [CharacterTab, string, Node[]][] = coarse
       ? [
           ['gear', t('Gear'), [doll]],
-          ['items', t('Items'), [purse, grid]],
+          ['items', t('Items'), [grid, purse]],
           ['stats', t('Stats'), [this.stats]],
         ]
       : [
-          ['items', t('Items'), [doll, purse, grid]],
+          ['items', t('Items'), [doll, grid]],
           ['stats', t('Stats'), [this.stats]],
         ];
     this.tab = pages[0]![0];
     for (const [id, label, children] of pages) {
-      const page = element('div', { className: 'hud-page', attributes: { role: 'tabpanel', 'aria-label': label }, children });
+      const page = element('div', { className: 'hud-page fantasy-scroll', attributes: { role: 'tabpanel', 'aria-label': label }, children });
       const tab = element('button', { className: 'hud-tab', text: label, attributes: { type: 'button', role: 'tab', 'data-tab': id } });
       tab.addEventListener('click', () => this.showTab(id));
       this.tabs.set(id, tab);
@@ -270,7 +274,8 @@ export class CharacterWindow {
     }
     this.bodyPage = doll.parentElement!;
     const tablist = element('div', { className: 'hud-tabs', attributes: { role: 'tablist' }, children: [...this.tabs.values()] });
-    this.window = new HUDWindow(t('Character'), onClose, [tablist, ...this.pages.values()]);
+    const top = element('div', { className: 'hud-window__top', children: coarse ? [tablist] : [tablist, purse] });
+    this.window = new HUDWindow(t('Character'), onClose, [top, ...this.pages.values()]);
     this.window.root.classList.add('hud-window--character');
     // On a mouse an item's tip stands beside the window, top level with the item, with what its slot holds beside it.
     if (!coarse) this.window.root.setAttribute('data-tip-beside', '');
@@ -287,6 +292,8 @@ export class CharacterWindow {
     window.addEventListener('pointermove', (event) => this.move(event), { signal });
     window.addEventListener('pointerup', (event) => this.release(event, false), { signal });
     window.addEventListener('pointercancel', (event) => this.release(event, true), { signal });
+    // A window that loses the focus may never see the press let go.
+    window.addEventListener('blur', () => this.letGo(), { signal });
     signal.addEventListener('abort', () => {
       if (this.carry?.tab !== undefined) clearTimeout(this.carry.tab.timer);
       this.clearRefusal();
@@ -312,7 +319,7 @@ export class CharacterWindow {
     const refocus = this.card.root.contains(document.activeElement);
     const items = new Map<string, HTMLButtonElement>();
 
-    this.purseAmount.textContent = t('%@c', String(inventory.coins));
+    this.purseAmount.textContent = String(inventory.coins);
     for (const slot of EQUIP_SLOTS) {
       const item = inventory.equipped[slot];
       const place = this.places[slot];
@@ -366,10 +373,10 @@ export class CharacterWindow {
     return carry.lifted;
   }
 
-  /** As the window closes: its card, a carried item, and a refusal's line go with it. */
+  /** As the window closes: its card, a press on an item or the body, and a refusal's line go with it. */
   closed(): void {
     this.card.close();
-    this.cancelCarry();
+    this.letGo();
     this.clearRefusal();
   }
 
@@ -425,7 +432,7 @@ export class CharacterWindow {
     const idle = worn ? idleText(item, this.progression.level) : undefined;
     const name = worn ? t('%1$@: %2$@', slotName(source.slot), itemTitle(item)) : itemTitle(item);
     const node = element('button', {
-      className: `hud-item hud-rarity--${item.rarity}${idle === undefined ? '' : ' hud-item--idle'}`,
+      className: `hud-item cursor-open hud-rarity--${item.rarity}${idle === undefined ? '' : ' hud-item--idle'}`,
       attributes: {
         type: 'button',
         'data-item': item.id,
@@ -612,6 +619,7 @@ export class CharacterWindow {
       over: undefined,
       tab: undefined,
     };
+    showFist(event.pointerType);
   }
 
   private move(event: PointerEvent): void {
@@ -632,10 +640,7 @@ export class CharacterWindow {
 
   private release(event: PointerEvent, canceled: boolean): void {
     if (this.turning?.pointerId === event.pointerId) {
-      this.turning = undefined;
-      document.documentElement.classList.remove('hud-grabbing');
-      this.turn.pausedUntilMs = this.now() + SWAY.pauseMs;
-      this.turn.swayFromMs = this.turn.pausedUntilMs;
+      this.endTurn();
       return;
     }
     const carry = this.carry;
@@ -652,7 +657,6 @@ export class CharacterWindow {
     this.card.close();
     this.clearRefusal();
     this.onLift();
-    document.documentElement.classList.add('hud-grabbing');
     const from = this.root.querySelector(`[data-source="${sourceKey(carry.source)}"]`)?.getBoundingClientRect();
     this.ghost.className = `hud-ghost hud-rarity--${carry.item.rarity}`;
     this.ghost.style.width = `${from?.width ?? 0}px`;
@@ -672,13 +676,19 @@ export class CharacterWindow {
 
   private endCarry(carry: Carry): void {
     this.carry = undefined;
+    hideFist();
     if (carry.tab !== undefined) clearTimeout(carry.tab.timer);
     if (!carry.lifted) return;
     setHidden(this.ghost, true);
-    document.documentElement.classList.remove('hud-grabbing');
     for (const node of this.root.querySelectorAll('.hud-item--lifted, .hud-place--fits, .hud-place--over, .hud-place--refuse')) {
       node.classList.remove('hud-item--lifted', 'hud-place--fits', 'hud-place--over', 'hud-place--refuse');
     }
+  }
+
+  /** Ends a press on an item or the body, whichever is held. */
+  private letGo(): void {
+    this.cancelCarry();
+    if (this.turning !== undefined) this.endTurn();
   }
 
   private targetAt(x: number, y: number): DropTarget {
@@ -790,7 +800,14 @@ export class CharacterWindow {
     const radians = this.bodyTurn(this.now());
     this.turn.radians = radians;
     this.turning = { pointerId: event.pointerId, x: event.clientX, radians };
-    document.documentElement.classList.add('hud-grabbing');
+    showFist(event.pointerType);
     event.preventDefault();
+  }
+
+  private endTurn(): void {
+    this.turning = undefined;
+    hideFist();
+    this.turn.pausedUntilMs = this.now() + SWAY.pauseMs;
+    this.turn.swayFromMs = this.turn.pausedUntilMs;
   }
 }

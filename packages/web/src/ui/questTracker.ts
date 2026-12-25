@@ -79,7 +79,7 @@ export class QuestTracker {
       this.showState();
       onToggleList();
     });
-    this.list = element('div', { className: 'hud-tracker__list', attributes: { role: 'list' } });
+    this.list = element('div', { className: 'hud-tracker__list fantasy-scroll', attributes: { role: 'list' } });
     this.more = element('button', { className: 'hud-tracker__more', attributes: { type: 'button' } });
     this.more.addEventListener('click', onOpenLog);
     this.fold = element('button', { className: 'hud-tracker__fold', attributes: { type: 'button' } });
@@ -88,7 +88,7 @@ export class QuestTracker {
       this.showState();
     });
     this.root = element('section', {
-      className: 'fantasy-panel hud-tracker hidden',
+      className: 'fantasy-plate hud-tracker hidden',
       attributes: { 'aria-label': t('Quests') },
       children: [this.head, this.list, this.more, ...(coarse ? [this.fold] : [])],
     });

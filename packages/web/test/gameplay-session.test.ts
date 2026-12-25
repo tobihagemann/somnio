@@ -3342,6 +3342,24 @@ describe('the target', () => {
     expect(rig.session.vitalsOf('bren')).toBe(0.4);
   });
 
+  it("fills a bar to the target's share as sent, a standing one's to a hundredth at least, a fallen one's to none whatever came last, and anyone else's to the middle of their band", () => {
+    const rig = selecting();
+    const shareOf = (id: string): number => rig.session.healthShareOf(rig.controller.entities.get(id)!);
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'bren', condition: 'hurt' } });
+    expect([shareOf('bren'), shareOf(GHOST)]).toEqual([0.375, 1]);
+
+    rig.session.pressPlayerName('Bren');
+    const shares = [0.4, 0].map((health) => {
+      rig.controller.dispatch({ tag: 'vitals', payload: { entityId: 'bren', health } });
+      return shareOf('bren');
+    });
+    expect(shares).toEqual([0.4, 0.01]);
+
+    rig.controller.dispatch({ tag: 'vitals', payload: { entityId: 'bren', health: 0.4 } });
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'bren', condition: 'fallen' } });
+    expect(shareOf('bren')).toBe(0);
+  });
+
   it('is the dreamer whose name a press in the Players list lands on, whoever presses it, while they are in view', () => {
     const rig = selecting();
     rig.controller.dispatch(progressionFrame('fighter'));
@@ -8001,6 +8019,21 @@ describe('Follow', () => {
     tickUntil(again, 0, 4000, () => false);
     expect(follows(again)).toHaveLength(1);
     expect(again.controller.chatHistory).toEqual([{ kind: 'following', name: 'Bren' }]);
+  });
+
+  it('leaves the follow and Walk behind with the dreamer as the player leaves the game and plays another', () => {
+    const rig = withBren();
+    follow(rig);
+    rig.session.toggleWalk();
+    rig.controller.leaveGame();
+    rig.controller.dispatch({ tag: 'characters', payload: { characters: [] } });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    // Past the 3 s a follower waits for a leader out of view, which a follow kept would end as lost.
+    rig.now = 4000;
+    tickUntil(rig, 0, 4000, () => false);
+    expect([follows(rig).length, rig.session.walking, rig.controller.chatHistory]).toEqual([1, false, []]);
   });
 
   it("forgets on a teardown its own follow's cooldown and who follows the player, taking the next join's cooldowns", () => {

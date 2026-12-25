@@ -184,6 +184,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'sell', message: { tag: 'sell', payload: { carrierId: SHOPKEEPER_ID, itemId: CAP_ID } } },
   { name: 'buyBack', message: { tag: 'buyBack', payload: { carrierId: SHOPKEEPER_ID, itemId: CAP_ID } } },
   { name: 'wake', message: { tag: 'wake', payload: {} } },
+  { name: 'leaveGame', message: { tag: 'leaveGame', payload: {} } },
   { name: 'redeemSession', message: { tag: 'redeemSession', payload: { token: 'tok-abc' } } },
   { name: 'redeemSession-with-locale', message: { tag: 'redeemSession', payload: { token: 'tok-abc', locale: 'de' } } },
   { name: 'revokeSession', message: { tag: 'revokeSession', payload: { token: 'tok-abc' } } },
@@ -200,8 +201,18 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
       tag: 'characters',
       payload: {
         characters: [
-          { id: PLAYER_ID, name: 'Saibot', people: 'vigils', role: 'healer' },
-          { id: OTHER_PLAYER_ID, name: 'Ida', people: 'umbrae' },
+          {
+            id: PLAYER_ID,
+            name: 'Saibot',
+            people: 'vigils',
+            role: 'healer',
+            level: 14,
+            outfit: [
+              { slot: 'mainHand', baseId: 'mace', tier: 1 },
+              { slot: 'head', baseId: 'cap', tier: 3, line: 'healer' },
+            ],
+          },
+          { id: OTHER_PLAYER_ID, name: 'Ida', people: 'umbrae', level: 1, outfit: [] },
         ],
       },
     },

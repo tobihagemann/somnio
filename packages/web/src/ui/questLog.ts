@@ -2,21 +2,21 @@ import { heldQuest, mayShare, offeredBounty, questComplete, turnInExperience } f
 import type { Bounty, QuestLog, QuestOrBountyId } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 import { t } from '@/i18n';
-import { button, element, setHidden } from './dom';
-import { countdown, questAsks, questLines, questLogCount, questTitle, returnLine, rewardNote, runsOutAt, tickCountdowns } from './questText';
+import { element, setHidden, smallButton } from './dom';
+import { cardLines, countdown, questAsks, questCard, questLogCount, questTitle, returnLine, rewardRow, runsOutAt, tickCountdowns } from './questText';
 import type { Countdown } from './questText';
 
 /**
- * The Quest log window's contents: every quest the player holds with what it asks, how far it has
- * come, and what it pays, how long a bounty has left, and where to turn in one that is done. Each
- * has a way to give it up, and each but a trial or a bounty offered nowhere today a way
- * to share it. Opened from the menu, the sheet, the tracker's "+N more", and L, like the other windows. Its title
- * counts the quests held against the log's room.
+ * The Quest log window's contents: how many quests the player holds against the log's room, and each
+ * as a card (`questCard`) with how far it has come, where to turn in one that is done, how long a
+ * bounty has left, and what it pays. Each has a way to give it up, and each but a trial or a bounty
+ * offered nowhere today a way to share it. Opened from the menu, the sheet, the tracker's "+N more",
+ * and L, like the other windows.
  */
 export class QuestLogList {
   readonly nodes: readonly HTMLElement[];
-  /** How full the log is, "4/10", which the window's title carries. */
-  readonly count: HTMLElement;
+  /** How full the log is, "4/10". */
+  private readonly count: HTMLElement;
   private readonly list: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly onShare: (questId: QuestOrBountyId) => void;
@@ -30,10 +30,11 @@ export class QuestLogList {
     this.onShare = onShare;
     this.onAbandon = onAbandon;
     this.carrierName = carrierName;
-    this.count = element('span', { className: 'hud-window__count' });
-    this.list = element('div', { className: 'hud-list hud-list--quests', attributes: { role: 'list' } });
+    this.count = element('span', { className: 'hud-quests__count' });
+    const head = element('p', { className: 'hud-quests__head', children: [element('span', { text: t('Your quests') }), this.count] });
+    this.list = element('div', { className: 'hud-list hud-list--quests fantasy-scroll', attributes: { role: 'list' } });
     this.empty = element('p', { className: 'form-note hud-quests__empty', text: t('You hold no quests. A gold ! marks who offers one.') });
-    this.nodes = [this.empty, this.list];
+    this.nodes = [head, this.empty, this.list];
   }
 
   /**
@@ -61,30 +62,32 @@ export class QuestLogList {
         const title = questTitle(said, held.definition);
         const actions: HTMLElement[] = [];
         if (shareable) {
-          const share = button(t('Share quest'), () => this.onShare(held.questId), { className: 'fantasy-button fantasy-button--compact' });
+          const share = smallButton(t('Share'), () => this.onShare(held.questId));
           share.setAttribute('aria-label', t('Share %@ with dreamers near you', title));
           actions.push(share);
         }
-        const giveUp = button(t('Give up'), () => this.onAbandon(held.questId), { className: 'fantasy-button fantasy-button--compact' });
+        const giveUp = smallButton(t('Give up'), () => this.onAbandon(held.questId), 'danger');
         // A bounty's title names only its land, so its Give up also says what it asks, as the board's does.
         giveUp.setAttribute('aria-label', held.definition === undefined ? t('Give up %@', title) : t('Give up %1$@. %2$@', title, questAsks(said)));
         actions.push(giveUp);
         const turnsAtMs = runsOutAt(held);
-        const runsOut =
-          turnsAtMs === undefined ? undefined : countdown('hud-quest__expires', turnsAtMs, (left) => t('Runs out in %@, when the board turns.', left));
+        const runsOut = turnsAtMs === undefined ? undefined : countdown('quest-card__expires', turnsAtMs, (left) => t('Runs out in %@', left));
         if (runsOut !== undefined) this.countdowns.push(runsOut);
-        return element('div', {
-          className: 'hud-quest',
-          attributes: { role: 'listitem', 'data-quest': held.questId },
-          children: [
-            element('div', { className: 'hud-quest__head', children: [element('strong', { text: title })] }),
-            ...questLines(said, held),
+        const entry = questCard(
+          held.questId,
+          said,
+          held.definition,
+          [
+            ...cardLines(said, held, held.definition),
+            ...(returnTo === undefined ? [] : [element('p', { className: 'quest-card__return', text: returnTo })]),
             ...(runsOut === undefined ? [] : [runsOut.node]),
-            ...rewardNote(said.reward, turnInExperience(held.definition === undefined ? held.questId : held.definition, level), role),
-            ...(returnTo === undefined ? [] : [element('p', { className: 'hud-quest__return', text: returnTo })]),
-            element('div', { className: 'hud-quest__actions', children: actions }),
+            ...rewardRow(said.reward, turnInExperience(held.definition ?? held.questId, level), role),
+            element('div', { className: 'quest-card__actions', children: actions }),
           ],
-        });
+          returnTo !== undefined,
+        );
+        entry.setAttribute('role', 'listitem');
+        return entry;
       }),
     );
     this.tick(wallMs);

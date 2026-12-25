@@ -140,6 +140,25 @@ describe('item repository', () => {
     expect(await items.load(character.id)).toEqual(kept);
   });
 
+  it('loads what each of two characters wears apart, with none of what lies in their bags', async () => {
+    const sword = commonInstance('sword');
+    const wimple: ItemInstance = { id: newItemId(), ...setPieceItem('cap', 3, 'healer', 1) };
+    const tunic = commonInstance('tunic');
+    const armed = await newCharacter({ coins: 0, equipped: { mainHand: sword, head: wimple }, bag: bagOf([commonInstance('dagger')]) });
+    const clothed = await newCharacter({ coins: 0, equipped: { chest: tunic }, bag: bagOf([commonInstance('boots')]) });
+    await newCharacter({ coins: 0, equipped: { mainHand: commonInstance('cudgel') }, bag: [] });
+    expect(await items.loadWorn([armed.id, clothed.id])).toEqual(
+      new Map([
+        [armed.id, { mainHand: sword, head: wimple }],
+        [clothed.id, { chest: tunic }],
+      ]),
+    );
+  });
+
+  it('loads nothing worn for no characters', async () => {
+    expect(await items.loadWorn([])).toEqual(new Map());
+  });
+
   it.each([
     [
       'two items worn in one slot',
@@ -201,5 +220,6 @@ describe('item repository', () => {
     const character = await newCharacter({ coins: 0, equipped: { mainHand: commonInstance('cudgel') }, bag: [] });
     await sql`${corrupt} WHERE character_id = ${character.id}`.execute(harness.db);
     await expect(items.load(character.id)).rejects.toThrow(RepositoryDecodingError);
+    await expect(items.loadWorn([character.id])).rejects.toThrow(RepositoryDecodingError);
   });
 });

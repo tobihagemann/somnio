@@ -1,15 +1,27 @@
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import type { CharacterResult, CreateCharacterMessage, DeleteCharacterMessage, SelectCharacterMessage } from '@somnio/protocol';
 import { isPeople, nextLastSeen, withBountyLands } from '@somnio/core';
-import type { Character } from '@somnio/core';
+import type { Character, Inventory } from '@somnio/core';
 import { CharacterNameTakenError, compareCharacters, validateCharacterName } from '@somnio/data';
 import type { ConnectionActor } from '../connection/connectionActor.ts';
 import type { ConnectionDependencies } from '../connection/dependencies.ts';
 import type { ConnectionOutbox } from '../connection/outbox.ts';
 import type { Logger } from '../logging.ts';
 import type { LoadedWorld } from '../sectors/sectorCache.ts';
+import { outfitOf } from '../world/outfit.ts';
 import type { WorldRouter } from '../world/worldRouter.ts';
 import { starterInventory } from './starterInventory.ts';
+
+/** Sends the account's characters to a player back from the world. `false` when they cannot be read. */
+export async function handleListCharacters(accountId: string, connection: ConnectionActor, dependencies: ConnectionDependencies): Promise<boolean> {
+  try {
+    await sendCharacters(connection.outbox, await dependencies.characters.findByAccount(accountId), dependencies);
+    return true;
+  } catch (error) {
+    dependencies.logger.error({ error: String(error) }, 'character list failed');
+    return false;
+  }
+}
 
 /**
  * The unique-constraint race maps to `nameExists`; there is no pre-check. A character created is
@@ -38,7 +50,7 @@ export async function handleCreateCharacter(
       return;
     }
     const created = await dependencies.characters.create(accountId, message.name, message.people, starterInventory());
-    sendCharacters(outbox, [...characters, created].sort(compareCharacters), logger);
+    await sendCharacters(outbox, [...characters, created].sort(compareCharacters), dependencies);
     sendCharacterResult(outbox, 'ok', logger);
   } catch (error) {
     if (error instanceof CharacterNameTakenError) {
@@ -86,10 +98,10 @@ export async function handleDeleteCharacter(
       return;
     }
     dependencies.worldRouter.forgetDeparture(message.characterId);
-    sendCharacters(
+    await sendCharacters(
       outbox,
       characters.filter((character) => character.id !== message.characterId),
-      logger,
+      dependencies,
     );
     sendCharacterResult(outbox, 'ok', logger);
   } catch (error) {
@@ -156,7 +168,15 @@ export function resolvedSpawn(character: Character, worldRouter: WorldRouter): L
   return worldRouter.world.starterSpawn;
 }
 
-export function sendCharacters(outbox: ConnectionOutbox, characters: readonly Character[], logger: Logger): void {
+/** The account's characters, each with their level and what they wear. A failed read of that is logged and swallowed: every character is then listed with nothing on. */
+export async function sendCharacters(outbox: ConnectionOutbox, characters: readonly Character[], dependencies: ConnectionDependencies): Promise<void> {
+  const logger = dependencies.logger;
+  let worn = new Map<string, Inventory['equipped']>();
+  try {
+    worn = await dependencies.items.loadWorn(characters.map((character) => character.id));
+  } catch (error) {
+    logger.warn({ error: String(error) }, 'outfits read failed');
+  }
   outbox.sendEncoded(
     {
       tag: 'characters',
@@ -166,6 +186,8 @@ export function sendCharacters(outbox: ConnectionOutbox, characters: readonly Ch
           name: character.name,
           people: character.people,
           ...(character.progression.role === undefined ? {} : { role: character.progression.role }),
+          level: character.progression.level,
+          outfit: outfitOf({ equipped: worn.get(character.id) ?? {} }),
         })),
       },
     },

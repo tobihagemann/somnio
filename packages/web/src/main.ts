@@ -1,9 +1,11 @@
 import './ui/chrome.css';
 import './ui/hud.css';
+import './ui/dreamerScreens.css';
 import { AppShell } from '@/ui/appShell';
 import { installDebugAPI } from '@/debugApi';
-import { SOMNIO_BUILD_STAMP, SOMNIO_WEB_VERSION } from '@/buildInfo';
+import { SOMNIO_BUILD_STAMP } from '@/buildInfo';
 import { resolveLocale } from '@/i18n';
+import { loadGameFonts } from '@/ui/fonts';
 
 const container = document.querySelector<HTMLElement>('#somnio-root');
 if (container === null) throw new Error('#somnio-root is missing from index.html');
@@ -18,6 +20,9 @@ document.documentElement.dataset.somnioBuild = SOMNIO_BUILD_STAMP;
 // pronounce them with English phonetics.
 document.documentElement.lang = resolveLocale();
 
-const shell = new AppShell({ container, appVersion: SOMNIO_WEB_VERSION });
+// Before the shell, which measures and draws text in them the moment it is made. The page stays dark until then.
+await loadGameFonts();
+
+const shell = new AppShell({ container });
 
 installDebugAPI(shell, { isDevelopment: import.meta.env.DEV });

@@ -5,6 +5,9 @@ import type { RevokedSessions, SessionRepository } from '@somnio/data';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import type { ConnectionSocket } from '../src/connection/connectionActor.ts';
+import { SocketAdmission } from '../src/connection/socketAdmission.ts';
+import type { SocketReservation } from '../src/connection/socketAdmission.ts';
+import { testLogger } from './support/logger.ts';
 import { makeOneSectorWorld } from './support/oneSectorWorld.ts';
 import { makeCharacter, makeDoor, makeSector } from './support/sectorFactory.ts';
 import { makeStubConnectionDependencies } from './support/stubDependencies.ts';
@@ -12,6 +15,7 @@ import { StubCharacterRepository } from './support/stubRepositories.ts';
 
 /** A character repository whose checkpoint write blocks until released. */
 class GatedCharacterRepository extends StubCharacterRepository {
+  writes = 0;
   private gate: Deferred<void> | undefined;
 
   hold(): void {
@@ -24,6 +28,7 @@ class GatedCharacterRepository extends StubCharacterRepository {
   }
 
   override async persistCheckpoint(): Promise<boolean> {
+    this.writes += 1;
     if (this.gate !== undefined) await this.gate.promise;
     return false;
   }
@@ -240,6 +245,46 @@ describe('inbound sequencing', () => {
     characters.release();
     await run;
     expect(isRegistered()).toBe(false);
+  });
+
+  it('a socket closing while Leave Game still writes is cleaned up once that write has landed, and once only', async () => {
+    const sessions = new GatedSessionRepository();
+    const accountId = crypto.randomUUID();
+    sessions.resolveTo = accountId;
+    const characters = new GatedCharacterRepository(new Map([[accountId, [makeCharacter({ x: 5, z: 5 }, 'leaver')]]]));
+    const dependencies = makeStubConnectionDependencies({ sessions, characters, sectors: [makeSector('A')] });
+    const admission = new SocketAdmission({
+      perAddressEnabled: false,
+      perAddress: 1,
+      total: 1,
+      authenticatedPerAddress: 1,
+      authenticated: 1,
+      logger: testLogger(),
+    });
+    const socket = new RecordingSocket();
+    const connection = new ConnectionActor(dependencies, undefined, admission.reserve(undefined) as SocketReservation);
+    const run = connection.runConnection(socket);
+    await settle();
+    socket.deliver(encodeSomnioMessage({ tag: 'redeemSession', payload: { token: 'ok' } }));
+    await settle();
+    await settle();
+    expect(connection.state.kind).toBe('attached');
+    const isRegistered = () => !dependencies.worldRouter.register(new ConnectionActor(dependencies), accountId);
+
+    characters.hold();
+    socket.deliver(encodeSomnioMessage({ tag: 'leaveGame', payload: {} }));
+    await settle();
+    socket.peerClose();
+    await settle();
+    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.snapshotForCheckpoint()).toEqual([]);
+    expect(isRegistered()).toBe(true);
+
+    characters.release();
+    await run;
+    expect(characters.writes).toBe(1);
+    expect(isRegistered()).toBe(false);
+    // Its places among the sockets and among those choosing are both free again.
+    expect((admission.reserve(undefined) as SocketReservation).authenticate()).toBe(true);
   });
 
   /** The shutdown drain waits for the exit path: the socket receives the 1001 close before the drain resolves. */

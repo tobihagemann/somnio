@@ -160,7 +160,7 @@ describe('runtime validation the erased types cannot do', () => {
   const dressedNPC = { ...entity, id: 'npc:EdariaSquare/baker', kind: 'npc', characterModelId: 'dreamer-sopors', name: 'Baker' };
   const seat = { sector: 'EdariaFighterHall', placementId: 'bench-1', place: 0 };
   const emoteTarget = { id: 'monster:7', kind: 'monster', name: 'Ghost' };
-  const character = { id: 'c', name: 'Saibot', people: 'vigils' };
+  const character = { id: 'c', name: 'Saibot', people: 'vigils', level: 1, outfit: [outfitPiece] };
   const say = { entityId: 'a', name: 'Alice', kind: 'say', text: 'hallo', clarity: 1, x: 0, z: 0 };
   const raising = { targetId: 'b', healerIds: ['a'], state: 'holding', progress: 0, seconds: 6 };
   const telegraph = { id: 'telegraph-1', casterId: 'monster:3', kind: 'wail', x: 4, z: 6, heading: 30, seconds: 2.5, totalSeconds: 3.5 };
@@ -200,6 +200,8 @@ describe('runtime validation the erased types cannot do', () => {
     ['an over-cap character name', 'characters', { characters: [{ ...character, name: overCapId }] }, /name: exceeds 64 UTF-8 bytes/],
     ['a people outside the id alphabet', 'characters', { characters: [{ ...character, people: 'Vigils' }] }, /people: expected an id/],
     ['an unknown role on a character', 'characters', { characters: [{ ...character, role: 'bard' }] }, /role: unknown value "bard"/],
+    ['a character without a level', 'characters', { characters: [{ ...character, level: undefined }] }, /level: expected Int32, got nothing/],
+    ['a character without an outfit', 'characters', { characters: [{ ...character, outfit: undefined }] }, /outfit: expected an array, got nothing/],
     [
       'more characters than an account holds',
       'characters',
@@ -1167,7 +1169,7 @@ describe('round trips', () => {
   });
 
   /** A verb with nothing to say still has to carry an object, and whatever a client puts in it is dropped. */
-  it.each(['wake', 'revokeOtherSessions'] as const)('%s decodes to an empty payload', (tag) => {
+  it.each(['wake', 'leaveGame', 'revokeOtherSessions'] as const)('%s decodes to an empty payload', (tag) => {
     expect(decodeSomnioMessage(frame(tag, { extra: 1 }))).toEqual({ tag, payload: {} });
   });
 
@@ -1426,7 +1428,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(42);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(44);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1523,7 +1525,7 @@ describe('inbound field byte caps', () => {
   /**
    * An entity name is retained three times over — the entity map, the roster (which re-runs a
    * collating sort on every arrival), and the `left` chat line — so it costs far more than the one
-   * plaque `renderNamePlaque` clamps at raster time.
+   * plate `renderNameplate` clamps at raster time.
    *
    * Truncated rather than rejected, and the distinction is the point: this field also carries
    * operator-authored NPC and monster names, which nothing in the sector format bounds. Rejecting

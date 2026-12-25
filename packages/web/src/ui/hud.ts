@@ -1,4 +1,5 @@
 import {
+  CON_COLORS,
   MASTER_NAMES,
   SPEC_GRANTS,
   calendarFromWorldSeconds,
@@ -13,13 +14,14 @@ import {
   sunIsUp,
 } from '@somnio/core';
 import type { AbilityId, AttackRefusal, Bar, Bounty, EngageAction, Inventory, People, QuestLog, QuestOrBountyId, TalentId } from '@somnio/core';
-import { RARITIES } from '@somnio/protocol';
-import type { Energy, EquipSlot, ProgressionMessage, Role, Spec } from '@somnio/protocol';
-import type { AbilitySlotState, ChatLine, PathTaken, QuestNews, ShadeState } from '@/client';
+import { CONDITIONS, RARITIES } from '@somnio/protocol';
+import type { Energy, EquipSlot, ProgressionMessage, Role, Service, Spec } from '@somnio/protocol';
+import type { AbilitySlotState, ChatLine, PathTaken, QuestNews, ServiceCarrier, ShadeState } from '@/client';
 import { abilityName, t } from '@/i18n';
 import type { CatalogLocale, CatalogTables } from '@/i18n';
 import { DREAM_COLOR, MOONLIGHT, RAISE_COLOR, TELEGRAPH_COLOR } from '@/scene/combatEffects';
 import { RARITY_COLORS } from '@/scene/lootMarkers';
+import { HEALTH_COLORS, LEVEL_COLORS } from '@/scene/nameplates';
 import { QUEST_MARKER_GOLD, QUEST_MARKER_GRAY } from '@/scene/questMarkers';
 import { cssColor } from '@/scene/overlayArt';
 import { ROPE_COLOR } from '@/scene/ropes';
@@ -29,6 +31,8 @@ import { AbilitySlot, BalanceMeter, GazeLockButton, LevelBar, PoolGlobe, SlotOne
 import { ChatPane } from './chatPane';
 import { EmoteGrid } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
+import { PortraitHoles } from './portraitHoles';
+import type { PortraitPlace } from './portraitHoles';
 import { element, iconButton, isHidden, prefersReducedMotion, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import type { HUDGlyph } from './hudIcons';
@@ -52,9 +56,10 @@ import type { FramedEntity, OwnFrameState } from './unitFrames';
 /**
  * The in-game HUD, DOM over the WebGL canvas so `agent-browser snapshot` and assistive technology
  * see it. On a mouse: the player's own frame top left and the target's top center, the world clock
- * top right, the belt at the bottom center (the Health and Spirit globes, the Balance arc, slot 1,
- * five slots for the places of the bar in use, Walk, and the level bar), the menu beside the Spirit
- * globe, the quests held under the clock, and the chat bottom left.
+ * top right, the belt at the bottom center (the Health and Spirit lanterns, Balance, slot 1, five
+ * slots for the places of the bar in use, Walk, and the level bar), the menu bottom right, the quests
+ * held under the clock, and the chat bottom left. The player's own windows open at the left, and the
+ * panel of whoever they talk to at the right.
  * On a finger: one strip of frames along the top with the clock and ≡, the quests held under it,
  * slot 1 and the ability slots in an arc under the right thumb, Balance and the level bar at the
  * bottom, left of center, and the chat behind an icon bottom left. Under the target frame, a line
@@ -94,7 +99,7 @@ export interface HUDCallbacks {
   /** A press on the player's own frame, or their own name in the Players window. */
   onPressOwnFrame: () => void;
   onClearTarget: () => void;
-  /** A press on Share quest beside a quest in the Quest log. */
+  /** A press on Share under a quest in the Quest log. */
   onShareQuest: (questId: QuestOrBountyId) => void;
   /** A press on Give up beside a quest in the Quest log. */
   onAbandonQuest: (questId: QuestOrBountyId) => void;
@@ -174,41 +179,59 @@ const THUMB_ARC_TOP = Math.min(...ABILITY_KEYS.map((_, index) => arcPoint(index)
 
 /**
  * What a mouse's HUD needs of the window, in px, mirroring `hud.css`. Across: the edge and an 8 px
- * gap on each side, unscaled, plus the scaled width of the 700 px belt, which is wider than the top
- * row's two own frames round a target frame squeezed to its portrait and a short name (650 px).
- * Down: the top edge, the 10 px under the windows, and a 120 px window, unscaled, plus the scaled
- * band above the windows (92 px) and the belt with the menu above it (170 px).
+ * gap on each side, unscaled, plus the scaled width of the belt with its lanterns, which is wider than
+ * the top row's two own frames round a target frame squeezed to its portrait and a short name. Down:
+ * the top edge, 30 px round the menu, and a 160 px panel, unscaled, plus the scaled band above the
+ * panels (96 px) and the belt with the menu above it (184 px). A shop's banner
+ * and purse take more than half of such a panel, which leaves a row of its wares in view.
  */
-const FIT = { across: { fixed: 2 * (12 + 8), scaled: 700 }, down: { fixed: 12 + 10 + 120, scaled: 92 + 170 } } as const;
+const FIT = { across: { fixed: 2 * (12 + 8), scaled: 784 }, down: { fixed: 12 + 30 + 160, scaled: 96 + 184 } } as const;
 
 /**
- * The narrowest window, in px, in which a mouse's windows stand beside a carrier's panel, mirroring
- * `hud.css` and `chrome.css`: the edge, the 340 px panel, an 8 px gap, the 388 px Character window,
- * and the edge again.
+ * How far in, in px, the player's windows stand from the left edge of a mouse's screen and a carrier's
+ * panel from the right one, and how far apart two of them stand side by side, clear of the ✕ on a
+ * corner. `hud.css` reads these and the widths below from the properties the HUD sets.
  */
-const BESIDE_CARRIER_PANEL_WIDTH = 12 + 340 + 8 + 388 + 12;
+const PANELS = { edge: 22, gap: 12 } as const;
 
-/**
- * What stands down a mouse's right edge, in px, each with the 8 px gap left of it, mirroring `hud.css`
- * and `chrome.css`: a carrier's panel and each window. The Emotes window opens on a finger alone.
- */
-const RIGHT_EDGE = {
-  carrierPanel: 340 + 8,
-  windows: { players: 280 + 8, character: 388 + 8, talents: 696 + 8, quests: 280 + 8, emotes: 280 + 8 },
-} as const;
+/** How wide each window stands on a mouse, in px. The Emotes window opens on a finger alone. */
+const WINDOW_WIDTHS: Readonly<Record<HUDWindowId, number>> = { players: 300, character: 456, talents: 676, quests: 452, emotes: 300 };
+
+/** How wide a carrier's panel stands on a mouse, in px, by the carrier's service. */
+const PANEL_WIDTHS: Readonly<Record<Service, number>> = { fighterMaster: 560, healerMaster: 560, mysticMaster: 560, shopkeeper: 416, bountyBoard: 462 };
+
+/** What a panel's width is told from. */
+type PanelCarrier = Pick<ServiceCarrier, 'service'>;
+
+/** A carrier with no service gives quests and a land's bounties, in rows as wide as the board's. */
+function panelWidth({ service }: PanelCarrier): number {
+  return PANEL_WIDTHS[service ?? 'bountyBoard'];
+}
 
 /** The windows that stand beside the Character window while it is open, where the window has room for both. */
 const BESIDE_CHARACTER = ['players', 'talents', 'quests'] as const;
 
 /**
- * What a mouse's quest tracker needs across, in px, right of the window's middle, mirroring `hud.css`
- * and `chrome.css`. Scaled with the HUD are the right half of the 250 px target frame and the
- * tracker's own 270 px (`--hud-tracker-width`), which its measured width replaces while its list is
- * hidden (`QuestTracker.measureCollapsedWidth`). Unscaled are the 8 px gap and the edge, and what
- * stands down the right edge (`RIGHT_EDGE`). The column under the target frame needs the same less
- * the tracker.
+ * What a mouse's quest tracker needs across, in px, right of the window's middle, mirroring `hud.css`.
+ * Scaled with the HUD are the right half of the 294 px target frame and the tracker's own 250 px
+ * (`--hud-tracker-width`), which its measured width replaces while its list is hidden
+ * (`QuestTracker.measureCollapsedWidth`). Unscaled are the 8 px gap, the edge, and an open carrier's
+ * panel. The column under the target frame needs the same less the tracker, on both sides.
  */
-const TRACKER_FIT = { fixed: 8 + 12, targetHalf: 250 / 2, tracker: 270 } as const;
+const TRACKER_FIT = { gap: 8, edge: 12, targetHalf: 294 / 2, tracker: 250 } as const;
+
+/**
+ * The least width, in px, that what stands over the world at the top needs between the open windows and
+ * an open carrier's panel to stand there rather than over them: the fallen notice, and the column under
+ * the target frame.
+ */
+const LEAST_BETWEEN = 320;
+
+/** What a prompt under the target frame keeps clear below it, in px before the HUD's scale, mirroring `hud.css`. */
+const PROMPT_GAP = 8;
+
+/** What the fallen notice keeps clear of beside them, in px before the HUD's scale, mirroring `hud.css`: the player's own frame and the clock. */
+const FALLEN_NOTICE = { ownFrame: 280, clock: 180 } as const;
 
 /** The share of their Health at and below which the screen's edge pulses red, as World of Warcraft's does from 35%. */
 const LOW_HEALTH_EDGE_SHARE = 0.35;
@@ -231,16 +254,16 @@ function overlaps(a: PageRect, b: PageRect): boolean {
 }
 
 /**
- * A clip for a part of the HUD, which `box` holds on the page, that keeps the whole page but `hole`.
+ * A clip for a part of the HUD, which `box` holds on the page, that keeps the whole page but `holes`.
  * A clip is laid in the part's own box before its transform, so each rect is taken back through the
  * part's scale.
  */
-function bodyHoleClip(part: HTMLElement, box: PageRect, page: PageRect, hole: PageRect): string {
+function holeClip(part: HTMLElement, box: PageRect, page: PageRect, holes: readonly PageRect[]): string {
   const scale = part.offsetWidth > 0 ? box.width / part.offsetWidth : 1;
   const local = (pixels: number): number => Math.round(pixels / scale);
   const outline = ({ left, top, width, height }: PageRect): string =>
     `M ${local(left - box.left)} ${local(top - box.top)} h ${local(width)} v ${local(height)} h ${-local(width)} Z`;
-  return `path(evenodd, '${outline(page)} ${outline(hole)}')`;
+  return `path(evenodd, '${[page, ...holes].map(outline).join(' ')}')`;
 }
 
 function placeOnThumb(node: HTMLElement, at: { x: number; y: number }): HTMLElement {
@@ -307,18 +330,30 @@ function paintQuestColors(node: HTMLElement): void {
   node.style.setProperty('--hud-quest-gray', cssColor(QUEST_MARKER_GRAY));
 }
 
+/** Gives the node the colors a nightmare's name takes in the world by its level against the player's, as `--hud-con-*`. */
+function paintLevelColors(node: HTMLElement): void {
+  for (const con of CON_COLORS) node.style.setProperty(`--hud-con-${con}`, LEVEL_COLORS[con]);
+}
+
+/** Gives the node the color of each band of a Health bar as `--hud-health-*`, the color a bar in the world takes in it. */
+function paintHealthColors(node: HTMLElement): void {
+  for (const condition of CONDITIONS) node.style.setProperty(`--hud-health-${condition}`, HEALTH_COLORS[condition]);
+}
+
 /** Gives the node every `--hud-*` color the HUD borrows from the world, so a part standing outside the HUD's root draws in the same palette. */
 export function paintHudPalette(node: HTMLElement): void {
   paintEffectColors(node);
   paintRarityColors(node);
   paintQuestColors(node);
+  paintLevelColors(node);
+  paintHealthColors(node);
 }
 
 export class GameHUD {
   readonly root: HTMLElement;
   readonly chatInput: HTMLTextAreaElement;
-  /** The place each portrait is drawn in, on the canvas under it: each frame's circle, and the Character window's body. */
-  readonly portraits: Record<PortraitSlot, HTMLElement>;
+  /** The place each portrait is drawn in, on the canvas under it: each frame's circle, and the Character window's body. A carrier's panel holds its own (`ServicePanel.portrait`). */
+  readonly portraits: Record<Exclude<PortraitSlot, 'carrier'>, HTMLElement>;
 
   private readonly coarse: boolean;
   private readonly callbacks: HUDCallbacks;
@@ -353,6 +388,8 @@ export class GameHUD {
   private readonly ownCast = new CastBar('channel');
   /** World of Warcraft's red screen edge, pulsing while the player's Health is low, under every other part. */
   private readonly lowHealthEdge = element('div', { className: 'hud-low-health hidden', attributes: { 'aria-hidden': 'true' } });
+  /** Its holes over the portraits, which the scene draws on the canvas under it. */
+  private readonly lowHealthHoles = new PortraitHoles(this.lowHealthEdge);
   /** The points left to spend, gold on each part that opens Talents: its menu button, and a finger's ≡ and its Talents entry. */
   private readonly talentBadges: HTMLElement[] = [];
   private shownTalentPoints = 0;
@@ -363,22 +400,33 @@ export class GameHUD {
   private readonly questFeedback = new QuestFeedback();
   /** Under the target frame: what `standUnderTarget` puts there, then the quest line and the banner, which stand under it while it shows. */
   private readonly underTarget: HTMLElement;
+  /** What the quest line and the banner give way to: a shared quest's prompt, and the fallen notice. */
+  private prompt: HTMLElement | undefined;
+  private fallenNotice: HTMLElement | undefined;
   /** The menu's buttons that open each window, lit while it is open. */
   private readonly windowToggles = new Map<HUDWindowId, HTMLButtonElement>();
   /** The open windows, the newest last. */
   private readonly openWindows: HUDWindowId[] = [];
-  /** Whether a carrier's panel is open down the right edge. */
-  private carrierPanelOpen = false;
+  /** How wide the carrier's panel open at the right is, or `undefined` with none open. */
+  private openPanelWidth: number | undefined;
   private viewportWidth = Number.POSITIVE_INFINITY;
   private scale = 1;
   private readonly sheet: HTMLElement | undefined;
   private readonly sheetToggle: HTMLButtonElement | undefined;
   /** What covers the play field whatever is open, beside the windows, the sheet, and the chat. */
   private readonly fixedOccluders: HTMLElement[];
-  /** The parts every window stands over: the frames, the clock, the tracker, the belt, the chat, and a carrier's panel. */
+  /** The parts every window stands over: the frames, the clock, the tracker, the belt, the menu, the chat but a mouse's open one, and a carrier's panel. */
   private readonly underWindows: HTMLElement[];
-  /** The clip each part under the Character window has, cut round the body's rect (`openBodyHole`). */
-  private readonly bodyHoleClips = new Map<HTMLElement, string>();
+  /** The carrier's panel the HUD holds (`standCarrierPanel`). */
+  private carrierPanel: HTMLElement | undefined;
+  /**
+   * Places the tracker again as a window or a carrier's panel takes another height, whatever gave it
+   * one: another tab, what it holds, or the frames over it that cap it. They stand at the screen's foot,
+   * so the taller one stands, the higher it reaches.
+   */
+  private readonly heightWatch = new ResizeObserver(() => this.placeTracker());
+  /** The clip each part under a portrait of the windows and the panel has, cut round it (`openHoles`). */
+  private readonly holeClips = new Map<HTMLElement, string>();
   private readonly hovered = new Set<HTMLElement>();
   private readonly tooltip: HUDTooltip;
   private readonly now: () => number;
@@ -438,10 +486,10 @@ export class GameHUD {
     this.clockTime = element('span', { className: 'hud-clock__digits' });
     this.clockPlace = element('span', { className: 'hud-clock__place' });
     this.clock = element('div', {
-      className: this.coarse ? 'hud-clock' : 'fantasy-panel hud-clock',
-      children: [element('span', { className: 'hud-clock__time', children: [this.clockGlyph, this.clockTime] }), this.clockPlace],
+      className: 'fantasy-plate hud-clock',
+      children: [this.clockPlace, element('span', { className: 'hud-clock__time', children: [this.clockGlyph, this.clockTime] })],
     });
-    this.balance = new BalanceMeter(this.coarse ? 'bar' : 'arc');
+    this.balance = new BalanceMeter();
     this.slotOne = new SlotOneButton(() => callbacks.onToggleEngage(), this.coarse);
     this.emptySlots = ABILITY_KEYS.map((key, index) => {
       const slot = emptySlot(key, this.coarse);
@@ -485,7 +533,7 @@ export class GameHUD {
       players: new HUDWindow(t('Players'), () => this.closeWindow('players', true), this.players.nodes),
       character: this.character.window,
       talents: this.talents.window,
-      quests: new HUDWindow(t('Quest log'), () => this.closeWindow('quests', true), this.quests.nodes, this.quests.count),
+      quests: new HUDWindow(t('Quest log'), () => this.closeWindow('quests', true), this.quests.nodes),
       emotes: new HUDWindow(t('Emotes'), () => this.closeWindow('emotes', true), [this.emotes.root]),
     };
     this.windows.players.root.classList.add('hud-window--players');
@@ -505,7 +553,7 @@ export class GameHUD {
         return node;
       };
       const sheet = element('nav', {
-        className: 'fantasy-panel fantasy-panel--opaque hud-sheet hidden',
+        className: 'fantasy-panel fantasy-panel--raised hud-sheet hidden',
         attributes: { 'aria-label': t('Menu') },
         children: [
           sheetButton(t('Players'), HUD_ICONS.players, () => this.openWindow('players', true)),
@@ -544,8 +592,10 @@ export class GameHUD {
       layout = [strip, this.shadeFrame.root, this.sheet, this.tracker.root, this.ownCast.root, this.balance.root, this.levelBar.root, thumb, this.chat.root];
       this.fixedOccluders = [
         this.ownFrame.root,
+        this.ownFrame.effects.root,
         this.ownFrame.timed.root,
         this.targetFrame.root,
+        this.targetFrame.effects.root,
         this.targetFrame.timed.root,
         this.targetFrame.cast.root,
         this.targetFrame.targetOfTarget.root,
@@ -569,39 +619,41 @@ export class GameHUD {
         className: 'hud-slots',
         children: [this.slotOne.root, ...this.emptySlots, this.gazeLock.root, this.walk],
       });
-      const panel = element('div', { className: 'fantasy-panel hud-belt__panel', children: [this.ownCast.root, this.balance.root, slots, this.levelBar.root] });
+      const panel = element('div', {
+        className: 'hud-belt__panel',
+        children: [this.ownCast.root, this.balance.root, slots, this.levelBar.root],
+      });
       const menuButton = (id: keyof typeof WINDOW_KEYS, label: string, art: HUDGlyph): HTMLButtonElement => {
         const key = WINDOW_KEYS[id][0].toUpperCase();
         const node = setTip(
-          iconButton(label, glyph(art), () => this.toggleWindow(id), { className: 'fantasy-button fantasy-button--compact hud-menu__item' }),
+          iconButton(label, glyph(art), () => this.toggleWindow(id), { className: 'hud-menu__item' }),
           () => ({ title: label, aside: key, ...(id === 'talents' && this.shownTalentPoints > 0 ? { lines: [this.talentPointsLine()] } : {}) }),
         );
+        node.append(element('span', { className: 'hud-menu__key', text: key, attributes: { 'aria-hidden': 'true' } }));
         if (id === 'talents') node.append(this.talentBadge());
         node.setAttribute('aria-pressed', 'false');
         this.windowToggles.set(id, node);
         return node;
       };
       const menu = element('nav', {
-        className: 'hud-menu',
+        className: 'fantasy-panel fantasy-panel--raised hud-menu',
         attributes: { 'aria-label': t('Menu') },
         children: [
           menuButton('players', t('Players'), HUD_ICONS.players),
           menuButton('character', t('Character'), HUD_ICONS.character),
           menuButton('talents', t('Talents'), HUD_ICONS.talents),
           menuButton('quests', t('Quest log'), HUD_ICONS.quests),
-          setTip(
-            iconButton(t('Settings'), glyph(HUD_ICONS.settings), () => this.openSettings(), {
-              className: 'fantasy-button fantasy-button--compact hud-menu__item',
-            }),
-          ),
+          setTip(iconButton(t('Settings'), glyph(HUD_ICONS.settings), () => this.openSettings(), { className: 'hud-menu__item' })),
         ],
       });
-      const belt = element('div', { className: 'hud-belt', children: [this.globes.health.root, panel, this.globes.spirit.root, menu] });
-      layout = [this.ownFrame.root, this.shadeFrame.root, this.targetFrame.root, this.clock, this.tracker.root, belt, this.chat.root];
+      const belt = element('div', { className: 'hud-belt', children: [this.globes.health.root, panel, this.globes.spirit.root] });
+      layout = [this.ownFrame.root, this.shadeFrame.root, this.targetFrame.root, this.clock, this.tracker.root, belt, menu, this.chat.root];
       this.fixedOccluders = [
         this.ownFrame.root,
+        this.ownFrame.effects.root,
         this.ownFrame.timed.root,
         this.targetFrame.root,
+        this.targetFrame.effects.root,
         this.targetFrame.timed.root,
         this.targetFrame.cast.root,
         this.targetFrame.targetOfTarget.root,
@@ -612,7 +664,7 @@ export class GameHUD {
         this.globes.spirit.root,
         menu,
       ];
-      this.trackHover(this.ownFrame.root, this.targetFrame.root, this.clock, this.tracker.root, belt, this.chat.root);
+      this.trackHover(this.ownFrame.root, this.targetFrame.root, this.clock, this.tracker.root, belt, menu, this.chat.root);
     }
     this.trackHover(
       this.windows.players.root,
@@ -648,10 +700,19 @@ export class GameHUD {
       ],
     });
     this.tooltip = new HUDTooltip(this.root, now, options.signal);
+    for (const { root } of Object.values(this.windows)) this.heightWatch.observe(root);
+    options.signal.addEventListener('abort', () => this.heightWatch.disconnect());
     this.root.append(this.tooltip.root, ...this.tooltip.besideRoots);
     this.root.style.setProperty('--hud-thumb-width', `${THUMB.width}px`);
     this.root.style.setProperty('--hud-thumb-height', `${THUMB.height}px`);
     this.root.style.setProperty('--hud-thumb-arc-top', `${THUMB_ARC_TOP}px`);
+    if (!this.coarse) {
+      this.root.style.setProperty('--hud-panel-edge', `${PANELS.edge}px`);
+      this.root.style.setProperty('--hud-beside-character', `${PANELS.edge + WINDOW_WIDTHS.character + PANELS.gap}px`);
+      for (const [id, window] of Object.entries(this.windows) as [HUDWindowId, HUDWindow][]) {
+        window.root.style.setProperty('--hud-window-width', `${WINDOW_WIDTHS[id]}px`);
+      }
+    }
     paintHudPalette(this.root);
     // A control pressed with the pointer hands the keyboard straight back to the world, so Enter
     // opens the chat rather than pressing the control again. A keyboard press keeps it.
@@ -689,19 +750,45 @@ export class GameHUD {
     return this.chat.isOpen;
   }
 
-  /** Stands a prompt at the head of the column under the target frame, which scales with the HUD and stands over the windows and a carrier's panel. */
+  /**
+   * Stands a prompt at the head of the column under the target frame, which scales with the HUD and
+   * stands over the windows and a carrier's panel. On a mouse the line and the banner show under it as far
+   * as the column has the height, and else wait until it is answered, as they do on a finger (`roomToSay`).
+   */
   standUnderTarget(prompt: HTMLElement): void {
     this.underTarget.prepend(prompt);
+    this.prompt = prompt;
   }
 
   /**
-   * Stands a carrier's panel among the HUD's parts, in the stacking `hud.css` gives it, so the prompt,
+   * How tall what is said under the target frame may stand now, in px before the HUD's scale. A prompt
+   * counts at its whole height, since something said below it while the column is short squeezes it.
+   */
+  private get roomToSay(): number {
+    const shows = (part: HTMLElement | undefined): boolean => part !== undefined && !isHidden(part);
+    if (shows(this.fallenNotice) || (this.coarse && (this.covered || shows(this.prompt)))) return 0;
+    if (this.prompt === undefined || isHidden(this.prompt)) return Infinity;
+    const asks = this.prompt.querySelector('.fantasy-scroll');
+    const cut = asks === null ? 0 : asks.scrollHeight - asks.clientHeight;
+    return Math.max(0, this.underTarget.clientHeight - this.prompt.offsetHeight - cut - PROMPT_GAP);
+  }
+
+  /** Stands the fallen notice at the top, in the target frame's place, clear of the player's own frame and, where there is room, of the open windows and a carrier's panel. */
+  standFallenNotice(notice: HTMLElement): void {
+    this.root.append(notice);
+    this.fallenNotice = notice;
+  }
+
+  /**
+   * Stands a carrier's panel among the HUD's parts, in the place and stacking `hud.css` gives it, so the prompt,
    * the line, and the banner under the target frame stand over it. A press on its buttons hands the
    * keyboard back to the world, as on every HUD part.
    */
   standCarrierPanel(panel: HTMLElement): void {
     this.root.append(panel);
     this.underWindows.push(panel);
+    this.carrierPanel = panel;
+    this.heightWatch.observe(panel);
   }
 
   /** A mouse's HUD shrinks evenly to fit a window too small for it. A finger's layout keeps its size. */
@@ -710,79 +797,129 @@ export class GameHUD {
     this.viewportWidth = width;
     this.scale = hudScale(width, height);
     this.root.style.setProperty('--hud-scale', String(this.scale));
-    this.placeBesideCarrierPanel();
+    this.placePanels();
   }
 
   /**
-   * Whether a carrier's panel is open down the right edge. On a mouse with room for both, the windows
-   * stand to its left. Elsewhere the panel opening closes every window, as a finger's windows take
-   * turns. What a window opening does to the panel is the shell's to decide (`onWindowOpened`).
+   * Whose panel is open at the right, `undefined` for none. The player's windows that fit beside it on a
+   * mouse stay at the left, and the others close as it opens, as a finger's windows all do. What a
+   * window opening does to the panel is the shell's to decide (`onWindowOpened`).
    */
-  setCarrierPanelOpen(open: boolean): void {
-    if (open === this.carrierPanelOpen) return;
-    this.carrierPanelOpen = open;
-    this.placeBesideCarrierPanel();
+  setCarrierPanelOpen(carrier: PanelCarrier | undefined): void {
+    const width = carrier === undefined ? undefined : panelWidth(carrier);
+    if (width === this.openPanelWidth) return;
+    this.openPanelWidth = width;
+    if (width !== undefined && !this.coarse) this.root.style.setProperty('--hud-panel-width', `${width}px`);
+    this.placePanels();
   }
 
-  /** Whether the windows stand beside a carrier's panel: on a mouse in a window wide enough for both. */
-  get windowsBesideCarrierPanel(): boolean {
-    return !this.coarse && this.viewportWidth >= BESIDE_CARRIER_PANEL_WIDTH;
+  /**
+   * Whether a window and a carrier's panel fit side by side: on a mouse, in a window as wide as both,
+   * the gap between them, and the edge each side. It is told from the widths alone, so it says the same
+   * of a panel hidden for the moment.
+   */
+  fitsBeside(id: HUDWindowId, carrier: PanelCarrier): boolean {
+    return this.fitsBesideWidth(id, panelWidth(carrier));
   }
 
-  private placeBesideCarrierPanel(): void {
-    const beside = this.carrierPanelOpen && this.windowsBesideCarrierPanel;
-    this.root.classList.toggle('hud--beside-carrier-panel', beside);
-    if (this.carrierPanelOpen && !beside) for (const id of [...this.openWindows]) this.closeWindow(id);
+  private fitsBesideWidth(id: HUDWindowId, width: number): boolean {
+    return !this.coarse && 2 * PANELS.edge + WINDOW_WIDTHS[id] + PANELS.gap + width <= this.viewportWidth;
+  }
+
+  /** Closes the windows that no longer fit beside the open carrier's panel, and places the rest. */
+  private placePanels(): void {
+    const width = this.openPanelWidth;
+    if (width !== undefined) for (const id of [...this.openWindows]) if (!this.fitsBesideWidth(id, width)) this.closeWindow(id);
     this.placeWindows();
   }
 
   /**
    * On a mouse the Players window, Talents, and the Quest log stand beside the Character window while
-   * it is open, where the window has room for both: the edge each side, what stands down the right
-   * edge, and both windows. Windows that share a place stack with the newer over the older.
+   * it is open, where the window has room for both and the open carrier's panel: the edge each side,
+   * the gaps, and the widths. Windows that share a place stack with the newer over the older.
    */
   private placeWindows(): void {
-    const panel = this.carrierPanelOpen ? RIGHT_EDGE.carrierPanel : 0;
+    const panel = this.openPanelWidth === undefined ? 0 : PANELS.gap + this.openPanelWidth;
     const character = this.openWindows.includes('character');
     for (const id of BESIDE_CHARACTER) {
-      const across = 2 * 12 + panel + RIGHT_EDGE.windows.character + RIGHT_EDGE.windows[id] - 8;
+      const across = 2 * PANELS.edge + WINDOW_WIDTHS.character + PANELS.gap + WINDOW_WIDTHS[id] + panel;
       this.windows[id].root.classList.toggle('hud-window--beside', !this.coarse && character && across <= this.viewportWidth);
     }
     this.placeTracker();
   }
 
-  /** How far in from a mouse's right edge, in px, what stands down it reaches, the gap left of it included. */
+  /** Whether a window or a carrier's panel is open, which on a finger's screen covers most of the world. */
+  private get covered(): boolean {
+    return this.openPanelWidth !== undefined || this.openWindows.length > 0;
+  }
+
+  /** How far in from the edge the clock and the tracker stand at, in px, a mouse's open carrier's panel reaches, the gap left of it included. */
   private get rightEdgeReach(): number {
-    const beside = (id: HUDWindowId): boolean => this.windows[id].root.classList.contains('hud-window--beside');
-    const widest = (ids: HUDWindowId[]): number => Math.max(0, ...ids.map((id) => RIGHT_EDGE.windows[id]));
-    const panel = this.carrierPanelOpen ? RIGHT_EDGE.carrierPanel : 0;
-    return panel + widest(this.openWindows.filter((id) => !beside(id))) + widest(this.openWindows.filter(beside));
+    return this.openPanelWidth === undefined ? 0 : PANELS.edge + this.openPanelWidth + PANELS.gap - TRACKER_FIT.edge;
   }
 
   /**
-   * The quest tracker stands under the clock, and on a mouse left of what is open down the right
-   * edge where there is room beside the target frame, as the windows stand beside a carrier's panel.
-   * Elsewhere it gives way to what is open there. It does not show with no quest held, nor while the
-   * Quest log, which says the same, is open. The column under the target frame keeps clear of what
-   * stands down the right edge, and of the tracker while it shows. Where that leaves the column no
-   * room beside the target frame, as on a finger whenever a window or a panel is open, the line and
-   * the banners stand at its foot instead, over the windows, clear of every window's heading.
+   * Whether the tracker ends over a mouse's window or a carrier's panel, which stand at the screen's
+   * foot and are as tall as what they hold, so both have their place in the same columns.
+   */
+  private trackerEndsOver(part: HTMLElement): boolean {
+    const tracker = this.tracker.root;
+    const hidden = isHidden(tracker);
+    setHidden(tracker, false);
+    const foot = tracker.offsetTop + tracker.offsetHeight * this.scale;
+    setHidden(tracker, hidden);
+    return foot + PANELS.gap <= part.offsetTop;
+  }
+
+  /** How far in from the left edge a mouse's open window reaches, in px, the gap right of it included, counted as `rightEdgeReach` counts a panel. */
+  private windowReach(id: HUDWindowId): number {
+    const beside = this.windows[id].root.classList.contains('hud-window--beside') ? WINDOW_WIDTHS.character + PANELS.gap : 0;
+    return PANELS.edge + beside + WINDOW_WIDTHS[id] + PANELS.gap - TRACKER_FIT.edge;
+  }
+
+  /**
+   * The quest tracker stands under the clock. On a mouse it stays there over an open carrier's panel
+   * that leaves it the height, and else stands left of the panel where there is room beside the target
+   * frame. Elsewhere it gives way to the panel, as it does to a window at the left that reaches both as
+   * far and as high. It does not show with no quest held, nor while the Quest log, which says the same,
+   * is open.
+   *
+   * The column under the target frame keeps clear of the windows at the left, the panel at the right,
+   * and the tracker while it shows. Where that leaves a mouse's column no room under the target frame,
+   * it stands in the middle of what they leave free. Where that is too narrow as well, the line and the
+   * banners stand at its foot, over the windows, clear of every window's heading. A finger's wait until
+   * no window and no panel is open (`roomToSay`).
+   *
+   * The fallen notice moves between the windows and the panel by the same rule.
    */
   private placeTracker(): void {
-    const reach = this.coarse ? 0 : this.rightEdgeReach;
+    const left = this.coarse ? 0 : Math.max(0, ...this.openWindows.map((id) => this.windowReach(id)));
+    const listed = !this.tracker.empty && !this.openWindows.includes('quests');
+    const right = this.coarse ? 0 : this.rightEdgeReach;
     const collapsedWidth = this.tracker.empty || isHidden(this.root) ? undefined : this.tracker.measureCollapsedWidth();
-    const trackerWidth = collapsedWidth ?? TRACKER_FIT.tracker;
-    const besideTarget = (across: number): boolean => TRACKER_FIT.fixed + (TRACKER_FIT.targetHalf + across) * this.scale + reach <= this.viewportWidth / 2;
-    const clear = !this.carrierPanelOpen && this.openWindows.length === 0;
-    const columnRoom = this.coarse ? clear : besideTarget(0);
-    const room = this.coarse ? clear : (!this.carrierPanelOpen || this.windowsBesideCarrierPanel) && besideTarget(trackerWidth);
-    this.root.style.setProperty('--hud-tracker-beside', `${reach}px`);
+    const roomBetween = (takenLeft: number, takenRight: number): boolean =>
+      !this.coarse && this.viewportWidth - 2 * (TRACKER_FIT.edge + TRACKER_FIT.gap) - takenLeft - takenRight >= LEAST_BETWEEN;
+    const besideTarget = (reach: number): boolean => TRACKER_FIT.gap + TRACKER_FIT.edge + TRACKER_FIT.targetHalf * this.scale + reach <= this.viewportWidth / 2;
+    const columnRoom = this.coarse || besideTarget(Math.max(left, right));
+    const trackerWidth = (collapsedWidth ?? TRACKER_FIT.tracker) * this.scale;
+    const overPanel = listed && this.carrierPanel !== undefined && right > 0 && this.trackerEndsOver(this.carrierPanel);
+    const trackerRight = overPanel ? 0 : right;
+    const trackerLeft = this.viewportWidth - 2 * TRACKER_FIT.edge - trackerRight - trackerWidth;
+    const clearOfWindows = (): boolean => this.openWindows.every((id) => this.windowReach(id) <= trackerLeft || this.trackerEndsOver(this.windows[id].root));
+    const room = this.coarse ? !this.covered : besideTarget(trackerRight + trackerWidth) && clearOfWindows();
+    this.root.style.setProperty('--hud-panel-beside', `${right}px`);
+    this.root.style.setProperty('--hud-tracker-beside', `${trackerRight}px`);
+    this.root.style.setProperty('--hud-windows-beside', `${left}px`);
+    const noticeRoom = roomBetween(Math.max(left, FALLEN_NOTICE.ownFrame * this.scale), Math.max(right, FALLEN_NOTICE.clock * this.scale));
+    this.root.classList.toggle('hud--notice-beside', noticeRoom);
     if (collapsedWidth === undefined) this.root.style.removeProperty('--hud-tracker-across');
     else this.root.style.setProperty('--hud-tracker-across', `${collapsedWidth}px`);
-    const shown = !this.tracker.empty && !this.openWindows.includes('quests') && room;
+    const shown = listed && room;
     setHidden(this.tracker.root, !shown);
     this.root.classList.toggle('hud--tracker-shown', shown);
-    this.root.classList.toggle('hud--said-at-foot', !columnRoom);
+    const saidBetween = !columnRoom && roomBetween(left, shown ? Math.max(right, trackerRight + trackerWidth) : right);
+    this.root.classList.toggle('hud--said-between', saidBetween);
+    this.root.classList.toggle('hud--said-at-foot', !columnRoom && !saidBetween);
   }
 
   get shown(): boolean {
@@ -797,15 +934,17 @@ export class GameHUD {
       this.tooltip.hide();
       this.questFeedback.clear();
       for (const id of [...this.openWindows]) this.closeWindow(id);
+      this.placer.cancelCarry();
       this.setSheetOpen(false);
+      this.slotOne.forget();
     }
     this.chat.setShown(shown);
   }
 
-  /** The player's own pools: the globes on a mouse, the bars on a finger's own frame, and Balance on both. */
-  renderPools(energy: Energy): void {
+  /** The player's own pools: Health at the share `health` on their own frame, with Spirit beside it on a finger's, the lanterns on a mouse, and Balance. */
+  renderPools(energy: Energy, health: number): void {
     this.balance.render(energy.balanceCurrent, energy.balanceMax);
-    this.ownFrame.renderPools(energy);
+    this.ownFrame.renderPools(energy, health);
     this.globes?.health.render(energy.healthCurrent, energy.healthMax);
     this.globes?.spirit.render(energy.spiritCurrent, energy.spiritMax);
   }
@@ -942,6 +1081,7 @@ export class GameHUD {
   }
 
   renderSelf(state: OwnFrameState): void {
+    this.character.window.showHeading(state.name);
     this.ownFrame.render(state, this.now());
     this.ownCast.render(state.channel === undefined ? undefined : channelTiming(state.channel), this.now());
   }
@@ -951,9 +1091,20 @@ export class GameHUD {
     setHidden(this.lowHealthEdge, fallen || healthShare === undefined || healthShare > LOW_HEALTH_EDGE_SHARE);
   }
 
+  /** Leaves the portraits open in the red screen edge while it shows, where this frame draws them. */
+  openLowHealthEdge(canvas: PageRect, portraits: readonly PortraitPlace[]): void {
+    if (!isHidden(this.lowHealthEdge)) this.lowHealthHoles.open(portraits, canvas);
+  }
+
   /** The player's Shade's frame, under their own, while it stands and as it fades out falling. */
   renderShade(state: ShadeState | undefined): void {
     this.shadeFrame.render(state, this.now());
+    this.placeUnderShade();
+  }
+
+  /** Marks the HUD while the Shade's frame shows, so a mouse's windows, which stand under the own frame, end under it as well. */
+  private placeUnderShade(): void {
+    this.root.classList.toggle('hud--shade-shown', !isHidden(this.shadeFrame.root));
   }
 
   /**
@@ -1060,24 +1211,31 @@ export class GameHUD {
    * Leaves the Character window's plate open over the part of the body's rect that shows, and cuts
    * that rect out of every part of the HUD under the window that reaches it, the windows opened
    * before it among them, so the body the scene draws on the canvas under them all shows. A window
-   * opened after it covers the body.
+   * opened after it covers the body, and so does a mouse's open chat, which stands over the windows.
+   * `carrier`, the part of the carrier's portrait that shows, is cut out of what stands under the
+   * panel the same way, which leaves its own circle open. No window reaches under the panel.
    */
-  openBodyHole(body: PageRect): void {
+  openHoles(body: PageRect, carrier: PageRect): void {
     const characterAt = this.openWindows.indexOf('character');
-    const under =
-      characterAt < 0 || body.width <= 0 || body.height <= 0
-        ? []
-        : [...this.underWindows, ...this.openWindows.slice(0, characterAt).map((id) => this.windows[id].root)];
-    const page = under.length === 0 ? undefined : this.root.getBoundingClientRect();
+    const chatOver = !this.coarse && this.chat.isOpen;
+    const standing = this.underWindows.filter((part) => !chatOver || part !== this.chat.root);
+    const underCharacter = characterAt < 0 ? [] : [...standing, ...this.openWindows.slice(0, characterAt).map((id) => this.windows[id].root)];
+    const holes = [
+      { hole: body, under: underCharacter },
+      { hole: carrier, under: standing.filter((part) => part !== this.carrierPanel) },
+    ].filter(({ hole }) => hole.width > 0 && hole.height > 0);
+    const page = holes.length === 0 ? undefined : this.root.getBoundingClientRect();
     const clips = [...this.underWindows, ...Object.values(this.windows).map((window) => window.root)].map((part) => {
-      if (page === undefined || !under.includes(part)) return { part, clip: '' };
+      const over = holes.filter(({ under }) => under.includes(part));
+      if (page === undefined || over.length === 0) return { part, clip: '' };
       const box = part.getBoundingClientRect();
-      return { part, clip: overlaps(box, body) ? bodyHoleClip(part, box, page, body) : '' };
+      const cut = over.map(({ hole }) => hole).filter((hole) => overlaps(box, hole));
+      return { part, clip: cut.length === 0 ? '' : holeClip(part, box, page, cut) };
     });
     this.character.openBodyHole(body);
     for (const { part, clip } of clips) {
-      if ((this.bodyHoleClips.get(part) ?? '') === clip) continue;
-      this.bodyHoleClips.set(part, clip);
+      if ((this.holeClips.get(part) ?? '') === clip) continue;
+      this.holeClips.set(part, clip);
       part.style.clipPath = clip;
     }
   }
@@ -1086,17 +1244,20 @@ export class GameHUD {
    * What moves with time rather than with a frame from the server: the clock's minute, the chat's
    * fading, the line and the banner over the world ending, a gain of experience ending, the seconds
    * left on cooldowns, effects, and cast bars, a fallen Shade's frame fading out, and the time a
-   * bounty held has left. The tip shown also follows its part.
+   * bounty held has left. The tip shown also follows its part. The line and the banner wait while the
+   * fallen notice stands in their place, while a quest shared with the player leaves them no room, and on
+   * a finger while that, a window, or a carrier's panel is open (`roomToSay`).
    */
   tick(nowMs: number, clock: HUDClock): void {
     const wallMs = this.wallNow();
     this.tracker.tick(wallMs);
     this.quests.tick(wallMs);
     this.chat.tick(nowMs);
-    this.questFeedback.tick(nowMs);
+    this.questFeedback.tick(nowMs, this.roomToSay);
     this.levelBar.tick(nowMs);
     for (const slot of this.abilitySlots) slot?.tick(nowMs);
     this.shadeFrame.tick(nowMs);
+    this.placeUnderShade();
     this.ownFrame.effects.tick(nowMs);
     this.targetFrame.effects.tick(nowMs);
     this.targetFrame.cast.tick(nowMs);
@@ -1106,15 +1267,14 @@ export class GameHUD {
     if (shown === this.shownClock) return;
     this.shownClock = shown;
     if (clock.worldSeconds === undefined) {
-      this.clockGlyph.textContent = '';
       this.clockTime.textContent = '';
     } else {
       const { hour, minute } = calendarFromWorldSeconds(clock.worldSeconds);
       const day = sunIsUp(hourOfDay(clock.worldSeconds));
-      this.clockGlyph.textContent = day ? '☀' : '☾';
       this.clockGlyph.classList.toggle('hud-clock__glyph--day', day);
       this.clockTime.textContent = `${twoDigits(hour)}:${twoDigits(minute)}`;
     }
+    setHidden(this.clockGlyph, clock.worldSeconds === undefined);
     this.clockPlace.textContent = clock.place ?? '';
   }
 
@@ -1131,6 +1291,10 @@ export class GameHUD {
 
   closeChat(): void {
     this.chat.closeChat();
+  }
+
+  forgetDraft(): void {
+    this.chat.forgetDraft();
   }
 
   /**
@@ -1204,7 +1368,7 @@ export class GameHUD {
     if (!this.openWindows.includes('character')) this.character.closed();
     if (!this.openWindows.includes('talents')) {
       this.talents.closed();
-      this.placer.dropPicked();
+      this.placer.closed();
     }
   }
 

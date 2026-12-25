@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, NotNull } from 'kysely';
 import { isAffixId, isBagPlace, isBaseItemId, isEquipSlot, isLevel, isRarity, isRole, isTier, itemOf, slotsFor } from '@somnio/core';
 import type { BaggedItem, EquipSlot, Inventory, ItemInstance, RolledAffix } from '@somnio/core';
 import type { SomnioDatabase } from '../db.ts';
@@ -9,7 +9,11 @@ import { RepositoryDecodingError } from './errors.ts';
 export interface ItemRepository {
   /** The character's coins and items, the bag in place order. */
   load(characterId: string): Promise<Inventory>;
+  /** What each of the characters wears and holds, by character id. One with nothing on is left out. */
+  loadWorn(characterIds: readonly string[]): Promise<Map<string, Inventory['equipped']>>;
 }
+
+const ITEM_COLUMNS = ['id', 'base_id', 'tier', 'rarity', 'line', 'affixes', 'required_level'] as const;
 
 export class PostgresItemRepository implements ItemRepository {
   private readonly db: SomnioDatabase;
@@ -22,7 +26,7 @@ export class PostgresItemRepository implements ItemRepository {
     const { coins } = await this.db.selectFrom('characters').select('coins').where('id', '=', characterId).executeTakeFirstOrThrow();
     const rows = await this.db
       .selectFrom('items')
-      .select(['id', 'base_id', 'tier', 'rarity', 'line', 'affixes', 'required_level', 'equipped_slot', 'bag_place'])
+      .select([...ITEM_COLUMNS, 'equipped_slot', 'bag_place'])
       .where('character_id', '=', characterId)
       .orderBy('id')
       .execute();
@@ -34,6 +38,26 @@ export class PostgresItemRepository implements ItemRepository {
       else equipped[decodeEquippedSlot(row.equipped_slot, item)] = item;
     }
     return { coins, equipped, bag: bag.sort((a, b) => a.place - b.place) };
+  }
+
+  async loadWorn(characterIds: readonly string[]): Promise<Map<string, Inventory['equipped']>> {
+    const worn = new Map<string, Inventory['equipped']>();
+    // Kysely writes an empty list as `in ()`, which Postgres refuses.
+    if (characterIds.length === 0) return worn;
+    const rows = await this.db
+      .selectFrom('items')
+      .select([...ITEM_COLUMNS, 'character_id', 'equipped_slot'])
+      .where('character_id', 'in', characterIds)
+      .where('equipped_slot', 'is not', null)
+      .$narrowType<{ equipped_slot: NotNull }>()
+      .execute();
+    for (const row of rows) {
+      const item = decodeItem(row);
+      const equipped = worn.get(row.character_id) ?? {};
+      equipped[decodeEquippedSlot(row.equipped_slot, item)] = item;
+      worn.set(row.character_id, equipped);
+    }
+    return worn;
   }
 }
 

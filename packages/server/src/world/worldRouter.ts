@@ -104,7 +104,7 @@ export class WorldRouter implements AdminWorldRouter {
 
   /**
    * Records the character that joined the world, whose name `kickByCharacterName` matches and
-   * whose drops `unregister` takes away. Until then the entry matches no kick.
+   * whose drops `characterLeft` takes away. Until then the entry matches no kick.
    */
   characterJoined(accountId: string, character: Pick<Character, 'id' | 'name'>): void {
     const entry = this.loggedIn.get(accountId);
@@ -116,10 +116,23 @@ export class WorldRouter implements AdminWorldRouter {
     return [...this.loggedIn.values()].find((entry) => entry.joined?.characterId === characterId)?.actor;
   }
 
-  /** The account leaves the router, and every drop from nightmares lying for its character, in any space, goes with it. */
+  /**
+   * The account's character has left the world, and every drop from nightmares lying for it, in any
+   * space, goes with it. Every follow of it ends too, with no one told. The same connection may bring the
+   * character back, and a follow still recorded would then tell the leader of the end of a follow they
+   * never heard of in this visit.
+   */
+  characterLeft(accountId: string): void {
+    const entry = this.loggedIn.get(accountId);
+    if (entry?.joined === undefined) return;
+    this.personalDrops.forget(entry.joined.characterId);
+    entry.joined = undefined;
+    for (const { actor } of this.loggedIn.values()) if (actor.following?.leader === entry.actor) actor.following = undefined;
+  }
+
+  /** The account leaves the router, its character first. */
   unregister(accountId: string): void {
-    const joined = this.loggedIn.get(accountId)?.joined;
-    if (joined !== undefined) this.personalDrops.forget(joined.characterId);
+    this.characterLeft(accountId);
     this.loggedIn.delete(accountId);
   }
 

@@ -3,6 +3,7 @@ import type { Heading, ModelRegistry, Point } from '@somnio/core';
 import type { Condition } from '@somnio/protocol';
 import type { WorldScene } from '@/scene/worldScene';
 import { wrapSpeech } from '@/scene/speechBubbleText';
+import type { SpeechMeasurer } from '@/scene/speechBubbleText';
 import { DIP_SECONDS, SPLASH_REEL, pathPoint, shotFraming, shotSweep, shotWorldSeconds, stageReel } from './reel';
 import type { SplashShot, StagedActor, StagedShot, Viewport } from './reel';
 import { splashSectors } from './sectors';
@@ -45,7 +46,7 @@ interface ActorState {
 }
 
 /** The longest a shot is held in the dark waiting to settle, so a field or a piece that never arrives cannot stop the reel. */
-const SETTLE_LIMIT_SECONDS = 3;
+export const SETTLE_LIMIT_SECONDS = 3;
 
 /**
  * Plays the splash reel on the scene behind the pre-login screens: each shot staged from the
@@ -56,14 +57,14 @@ const SETTLE_LIMIT_SECONDS = 3;
  * and dressed its dreamers, so nothing builds up on screen. The first shot in a space waits for its own sectors
  * alone, while those of the shots after it are painted as it plays.
  *
- * `waiting` wants a start and `running` plays. `halted` follows an attached session or any throw,
- * and stays still until `restart`. A splash failure must never stand between a player and the
+ * `waiting` wants a start and `running` plays. `halted` follows an attached session, `halt`, or any
+ * throw, and stays still until `restart`. A splash failure must never stand between a player and the
  * login card, so a throw leaves the empty splash rather than being retried each frame.
  */
 export class SplashDirector {
   private readonly surface: SplashSurface;
   private readonly registry: ModelRegistry;
-  private readonly measure: (line: string) => number;
+  private readonly measure: SpeechMeasurer;
   private readonly reducedMotion: boolean;
   private readonly attached: () => boolean;
   private readonly reel: readonly SplashShot[];
@@ -88,7 +89,7 @@ export class SplashDirector {
   private readonly actors = new Map<string, ActorState>();
   private viewport: Viewport = { width: 1, height: 1 };
 
-  constructor(surface: SplashSurface, registry: ModelRegistry, measure: (line: string) => number, options: SplashDirectorOptions) {
+  constructor(surface: SplashSurface, registry: ModelRegistry, measure: SpeechMeasurer, options: SplashDirectorOptions) {
     this.surface = surface;
     this.registry = registry;
     this.measure = measure;
@@ -127,6 +128,11 @@ export class SplashDirector {
   /** The scene was reset to the splash: the reel plays again from its first shot. */
   restart(): void {
     this.state = 'waiting';
+  }
+
+  /** Something else draws the scene: the reel stands still until `restart`. */
+  halt(): void {
+    this.state = 'halted';
   }
 
   /**
@@ -342,7 +348,7 @@ export class SplashDirector {
           this.surface.showSpeechBubble({
             entityId: beat.speaker,
             source: this.actors.get(beat.speaker)!.position,
-            lines: wrapSpeech(text, this.measure),
+            lines: wrapSpeech(text, (line) => this.measure(line, beat.speech)),
             lifetimeMs: speechReadSeconds(text) * 1000,
             kind: beat.speech,
             clarity: 1,

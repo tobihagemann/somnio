@@ -5,11 +5,12 @@
  * mark hangs on an NPC's body node beside its model holder, never in it, so no portrait shows it,
  * or on a fixture's anchor, and faces the camera as a plaque does, a gap above the head or the
  * model's top. The marks come from a pool of fixed size, and a carrier past it shows none. They draw
- * with one of three materials, compiled in the scene's prewarm, and add no light.
+ * with one of three materials, compiled in the scene's prewarm, and add no light. Their pictures come
+ * from the asset pack, loaded in the prewarm too, and a mark shows nothing until its own is in.
  */
 import * as THREE from 'three';
 import type { QuestMarker } from '@somnio/core';
-import { QUEST_MARK, cssColor, footPlate, overlayMaterial, renderOutlinedText } from './overlayArt';
+import { footPlate, overlayMaterial } from './overlayArt';
 
 /** The name every mark's mesh carries. */
 export const QUEST_MARKER_NAME = 'somnio-quest-marker';
@@ -17,17 +18,21 @@ export const QUEST_MARKER_NAME = 'somnio-quest-marker';
 /** How many carriers in view show a mark at once. */
 export const QUEST_MARKER_POOL_SIZE = 8;
 
-/** The gold a quest to take on or to turn in is marked in. */
-export const QUEST_MARKER_GOLD = 0xffcf40;
+/** The gold of the marks' pictures, in which the HUD says a quest to take on or to turn in. */
+export const QUEST_MARKER_GOLD = 0xf4ad3e;
 
-/** The muted gray a quest not finished yet is marked in. */
+/** The muted gray the HUD marks a quest not finished yet in. */
 export const QUEST_MARKER_GRAY = 0xb8b8b8;
 
-const MARKS: Readonly<Record<QuestMarker, { glyph: string; color: number }>> = {
-  offer: { glyph: '!', color: QUEST_MARKER_GOLD },
-  turnIn: { glyph: '?', color: QUEST_MARKER_GOLD },
-  inProgress: { glyph: '?', color: QUEST_MARKER_GRAY },
+/** The picture of each mark, `colorless` for one drawn in gray. */
+export const QUEST_MARKER_PICTURES: Readonly<Record<QuestMarker, { url: string; colorless: boolean }>> = {
+  offer: { url: '/assets/UI/Kit/quest-offer.png', colorless: false },
+  turnIn: { url: '/assets/UI/Kit/quest-ready.png', colorless: false },
+  inProgress: { url: '/assets/UI/Kit/quest-ready.png', colorless: true },
 };
+
+/** How large a picture is, and how many overlay pixels a mark is drawn across. */
+const PICTURE_SIZE = { file: 128, drawn: 35 } as const;
 
 /** How far above the top of the head a mark's foot stands, in meters. */
 const HEAD_GAP = 0.2;
@@ -39,14 +44,15 @@ interface Mark {
 }
 
 /** What each mark is drawn with. */
-type MarkArt = Record<QuestMarker, { material: THREE.MeshBasicMaterial; geometry: THREE.PlaneGeometry }>;
+type MarkArt = Record<QuestMarker, { canvas: HTMLCanvasElement; material: THREE.MeshBasicMaterial; geometry: THREE.PlaneGeometry }>;
 
 export class QuestMarkers {
   private readonly orientation: THREE.Quaternion;
   /** Has a mark draw over the see-through spots (`FadeOccluders.hang`). */
   private readonly hang: (object: THREE.Object3D) => void;
-  /** Drawn on first need, so a scene that never shows, measures, or compiles a mark rasterizes nothing. */
+  /** Made on first need, so a scene that never shows, measures, or compiles a mark makes none. */
   private drawn: MarkArt | undefined;
+  private picturesAsked = false;
   private readonly pool: Mark[] = [];
   /** The mark each carrier shows, and which, by its carrier id. */
   private readonly worn = new Map<string, { mark: Mark; marker: QuestMarker }>();
@@ -111,6 +117,24 @@ export class QuestMarkers {
     for (const [carrierId, { mark }] of this.worn) mark.container.position.y = (headHeight(carrierId) ?? 0) + HEAD_GAP;
   }
 
+  /** Asks for the marks' pictures once. Each shows on its marks as it comes in, and one that fails leaves them empty. */
+  loadPictures(): void {
+    if (this.picturesAsked) return;
+    this.picturesAsked = true;
+    const loader = new THREE.ImageLoader();
+    for (const marker of Object.keys(QUEST_MARKER_PICTURES) as QuestMarker[]) {
+      const { url, colorless } = QUEST_MARKER_PICTURES[marker];
+      const { canvas, material } = this.art[marker];
+      loader
+        .loadAsync(url)
+        .then((picture) => {
+          paintPicture(canvas, picture, colorless);
+          material.map!.needsUpdate = true;
+        })
+        .catch((error: unknown) => console.error(`quest mark "${marker}" has no picture`, error));
+    }
+  }
+
   /** Compiles the marks' program, so the first giver in view compiles nothing. */
   async compile(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'>, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
     const group = new THREE.Group();
@@ -119,7 +143,7 @@ export class QuestMarkers {
   }
 
   private get art(): MarkArt {
-    this.drawn ??= { offer: markArt(MARKS.offer), turnIn: markArt(MARKS.turnIn), inProgress: markArt(MARKS.inProgress) };
+    this.drawn ??= { offer: markArt(), turnIn: markArt(), inProgress: markArt() };
     return this.drawn;
   }
 
@@ -141,8 +165,24 @@ export class QuestMarkers {
   }
 }
 
-/** The glyph's material in its color, and a plane as large as its art with its foot on the origin. */
-function markArt({ glyph, color }: (typeof MARKS)[QuestMarker]): MarkArt[QuestMarker] {
-  const { texture, geometry } = footPlate(renderOutlinedText(glyph, { ...QUEST_MARK, ink: cssColor(color) }));
-  return { material: overlayMaterial(texture), geometry };
+/** An empty canvas as large as a picture, its material, and the plane a mark is drawn on with its foot on the origin. */
+function markArt(): MarkArt[QuestMarker] {
+  const canvas = document.createElement('canvas');
+  canvas.width = PICTURE_SIZE.file;
+  canvas.height = PICTURE_SIZE.file;
+  const { texture, geometry } = footPlate({ canvas, widthPixels: PICTURE_SIZE.drawn, heightPixels: PICTURE_SIZE.drawn });
+  return { canvas, material: overlayMaterial(texture), geometry };
+}
+
+/** Paints a mark's picture, or its lights and darks alone. A blend rather than a canvas `filter`, which Safari lacks. */
+function paintPicture(canvas: HTMLCanvasElement, picture: HTMLImageElement, colorless: boolean): void {
+  const context = canvas.getContext('2d');
+  if (context === null) return;
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  if (!colorless) return;
+  context.globalCompositeOperation = 'saturation';
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
 }

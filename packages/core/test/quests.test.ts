@@ -7,6 +7,7 @@ import {
   NO_QUESTS,
   QUEST_IDS,
   advancedQuests,
+  bountiesTaken,
   collectsTrophy,
   drivesOff,
   forbidsStriking,
@@ -399,6 +400,17 @@ describe("the board's day", () => {
     expect(withBoardDay(log, 4).ranOut).toBe(2);
     const again = withBoardDay(onDay.log, 3);
     expect([again.log === onDay.log, again.ranOut]).toEqual([true, 0]);
+  });
+});
+
+describe("the day's bounties taken", () => {
+  const bounty = (land: string, day = 3): Bounty => ({ day, land, monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } });
+
+  it("count one held from the board, one held from a keeper, and one turned in, and neither one given up nor another day's", () => {
+    const [arena, barrow, north, west] = [bounty('EdariaArena'), bounty('Barrow'), bounty('NorthWood'), bounty('WestMeadow')] as const;
+    const taken = [arena, barrow, north, west, bounty('EdariaArena', 2)].reduce(withAcceptedBounty, withAccepted(NO_QUESTS, 'restless-graves'));
+    const log = withTurnedIn(withoutQuest(taken, bountyIdOf(west)), bountyIdOf(north));
+    expect([3, 2, 4].map((day) => bountiesTaken(day, log))).toEqual([3, 1, 0]);
   });
 });
 

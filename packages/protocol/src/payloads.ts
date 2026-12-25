@@ -401,6 +401,8 @@ export interface CharacterSummaryMessage {
   name: string;
   people: string;
   role?: Role;
+  level: number;
+  outfit: ItemPiece[];
 }
 
 /** The account's characters, the one played last first. */
@@ -1377,6 +1379,8 @@ function decodeCharacterSummaryMessage(container: Record<string, unknown>, path:
     name: requireBoundedString(container, 'name', path, PROTOCOL_BYTE_CAPS.identifier),
     people: requireId(container, 'people', path),
     ...(isAbsent(container, 'role') ? {} : { role: requireStringEnum(container, 'role', path, ROLES) }),
+    level: requireLevel(container, 'level', path),
+    outfit: decodeOutfit(container, 'outfit', path),
   };
 }
 

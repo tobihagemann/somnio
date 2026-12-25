@@ -729,6 +729,7 @@ describe('a seated body', () => {
 
     expect(nodeOf(scene, 'peer').position.distanceTo(drawnAt)).toBeLessThan(1e-9);
     expectNear(boneOf(scene, 'peer', 'hips'), chair.point);
+    scene.showPointed('peer');
     const plaque = entityStateOf(scene, 'peer').namePlaque!;
     expectNear(plaque.getWorldPosition(new THREE.Vector3()), drawnAt, 6);
     const body = scene._viewportPointFor('peer')!;

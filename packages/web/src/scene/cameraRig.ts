@@ -81,13 +81,13 @@ export function directionAt(bearing: number, elevation: number): Vec3 {
   };
 }
 
-/** Unit direction from the focus point toward the camera, from the fixed pitch and yaw. */
-export function offsetDirection(): Vec3 {
-  return directionAt((ORTHO_RIG.yawDegrees * Math.PI) / 180, (ORTHO_RIG.pitchDegrees * Math.PI) / 180);
+/** Unit direction from the focus point toward the camera, from the fixed yaw and the pitch, the rig's own unless given. */
+export function offsetDirection(pitchDegrees: number = ORTHO_RIG.pitchDegrees): Vec3 {
+  return directionAt((ORTHO_RIG.yawDegrees * Math.PI) / 180, (pitchDegrees * Math.PI) / 180);
 }
 
-export function cameraPosition(focus: Vec3): Vec3 {
-  const direction = offsetDirection();
+export function cameraPosition(focus: Vec3, pitchDegrees?: number): Vec3 {
+  const direction = offsetDirection(pitchDegrees);
   return {
     x: focus.x + direction.x * ORTHO_RIG.cameraDistance,
     y: focus.y + direction.y * ORTHO_RIG.cameraDistance,

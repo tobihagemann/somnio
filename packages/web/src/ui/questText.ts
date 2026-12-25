@@ -1,16 +1,60 @@
 import { boardTurnsAt, bountiesClosed, bountyKeeper, heldQuest, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
-import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, QuestLog, QuestReward, QuestTerms } from '@somnio/core';
+import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, QuestLog, QuestOrBountyId, QuestReward, QuestTerms } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import type { QuestTurnedIn } from '@/client';
 import { bountyTitleIn, itemName, t, wholeNumber } from '@/i18n';
-import { element } from './dom';
+import { element, picture } from './dom';
+import { placeName } from './placeNames';
 import type { QuestAccepted, QuestTurnIn } from './questFeedback';
+import { questPlate } from './questPictures';
 import { roleName } from './talentText';
 
-/** A quest's title: a bounty's names the land it is set in. */
+/** A quest's title, as the tracker, the banner over the world, and the chat say it: a bounty's names the land it is set in. */
 export function questTitle(said: QuestTerms, bounty?: Bounty): string {
   return bounty === undefined ? t(said.labelKey) : bountyTitleIn(bounty.land, t);
+}
+
+/** What a quest goes by on its card (`questCard`): a bounty's own sentence without its stop, since its title names only its land, else the quest's title. */
+function questHeading(said: QuestTerms, bounty?: Bounty): string {
+  return bounty === undefined ? questTitle(said) : withoutStop(questAsks(said));
+}
+
+/**
+ * A quest's card, as the Quest log and a carrier's bounties list it: its picture, if it has one,
+ * beside its heading and `body`, and at its end the buttons in `side`, if any. One that is done has a
+ * gold edge.
+ */
+export function questCard(
+  questId: QuestOrBountyId,
+  said: QuestTerms,
+  bounty: Bounty | undefined,
+  body: readonly HTMLElement[],
+  done: boolean,
+  side: readonly HTMLElement[] = [],
+): HTMLElement {
+  return element('div', {
+    className: `quest-card${done ? ' quest-card--done' : ''}`,
+    attributes: { 'data-quest': questId },
+    children: [
+      ...questPlate(said),
+      element('div', {
+        className: 'quest-card__text',
+        children: [element('h3', { className: 'quest-card__heading', text: questHeading(said, bounty) }), ...body],
+      }),
+      ...(side.length === 0 ? [] : [element('div', { className: 'quest-card__side', children: side })]),
+    ],
+  });
+}
+
+/**
+ * What stands under a card's heading: a quest's lines (`questLines`), or for a bounty, whose heading
+ * says what it asks, the land it is set in, and once held how far it has come.
+ */
+export function cardLines(said: QuestTerms, held: ActiveQuest | undefined, bounty?: Bounty): HTMLElement[] {
+  if (bounty === undefined) return questLines(said, held);
+  const land = placeName(bounty.land);
+  return held === undefined ? [note(land)] : [countedLine(land, objectiveLines(said, held.progress)[0]!)];
 }
 
 /**
@@ -25,20 +69,28 @@ export function questLines(said: QuestTerms, held: ActiveQuest | undefined): HTM
     ...objectiveLines(said, held?.progress ?? []).map((line) =>
       held === undefined
         ? note(t(line.labelKey, String(line.goal)))
-        : element('p', {
-            className: `service-text${lineMet(line) ? ' service-text--met' : ''}`,
-            text: `${t(line.labelKey, String(line.goal))} ${t('%1$@ of %2$@', String(line.done), String(line.goal))}`,
-          }),
+        : countedLine(t(line.labelKey, String(line.goal)), line, lineMet(line) ? ' quest-objective--met' : ''),
     ),
     ...(withoutFalling === true ? [note(t('Falling starts the count over.'))] : []),
     ...(withoutStriking === true ? [note(t('You cannot strike while you hold this quest.'))] : []),
   ];
 }
 
+/** A line of a quest held with how far it has come at its end, "2 of 6". */
+function countedLine(text: string, { done, goal }: ObjectiveLine, className = ''): HTMLElement {
+  const line = element('p', { className: `service-text quest-objective${className}`, children: [element('span', { text })] });
+  line.append(' ', element('span', { className: 'quest-objective__count', text: t('%1$@ of %2$@', String(done), String(goal)) }));
+  return line;
+}
+
 /** A line of a quest held and how far it has come, as the tracker and the line over the world say it: "Visit Mercus in his shop: 0/1". */
 export function objectiveCount({ labelKey, done, goal }: ObjectiveLine): { text: string; count: string } {
   // The line's own sentence, its stop giving way to the count.
-  return { text: `${t(labelKey, String(goal)).replace(/\.$/, '')}:`, count: `${done}/${goal}` };
+  return { text: `${withoutStop(t(labelKey, String(goal)))}:`, count: `${done}/${goal}` };
+}
+
+function withoutStop(sentence: string): string {
+  return sentence.replace(/\.$/, '');
 }
 
 /** Whether a line of a quest held is met, which a run is only once every objective of it is. */
@@ -73,15 +125,36 @@ export function acceptedSaid(held: ActiveQuest): QuestAccepted {
 }
 
 /**
- * What a quest pays, as a carrier's panel and the Quest log say it under what it asks: "Reward: 60c,
- * 225 experience, a piece of gear", a bounty's "a magic item", or to a reader with a role, a set
- * piece's "a piece of your role's set". `experience` is what turning it in gives the reader
+ * What a quest pays, as a carrier's panel, the Quest log, and the share prompt show it under what it
+ * asks: a coin with its number, the experience, and the item's words ("a piece of gear", a bounty's
+ * "a magic item", or to a reader with a role, a set piece's "a piece of your role's set"), which take
+ * a rarity's color only where the reward names the one it is rolled at. It is read out as one line,
+ * "Reward: 60c, 225 experience, a piece of gear". `experience` is what turning it in gives the reader
  * (`turnInExperience`).
  */
-export function rewardNote(reward: QuestReward | undefined, experience: number, role: Role | undefined): HTMLElement[] {
+export function rewardRow(reward: QuestReward | undefined, experience: number, role: Role | undefined): HTMLElement[] {
   const item = rewardItem(reward, role);
-  const parts = [...paidParts(reward?.coins, experience), ...(item === undefined ? [] : [item])];
-  return parts.length === 0 ? [] : [note(t('Reward: %@', parts.join(', ')))];
+  const said = [...paidParts(reward?.coins, experience), ...(item === undefined ? [] : [item])];
+  if (said.length === 0) return [];
+  const parts: HTMLElement[] = [];
+  if (reward?.coins !== undefined) {
+    parts.push(element('span', { className: 'quest-reward__coins', children: [picture('/assets/UI/Kit/coin.png'), figure(String(reward.coins))] }));
+  }
+  if (paysExperience(experience)) {
+    const [before = '', after = ''] = t('%@ experience').split('%@');
+    const paid = element('span');
+    paid.append(before, figure(wholeNumber(experience)), after);
+    parts.push(paid);
+  }
+  if (item !== undefined) {
+    const rarity = reward?.gearRarity;
+    parts.push(element('span', { className: rarity === undefined ? '' : `quest-reward__item hud-rarity--${rarity}`, text: item }));
+  }
+  return [element('p', { className: 'quest-reward', attributes: { role: 'img', 'aria-label': t('Reward: %@', said.join(', ')) }, children: parts })];
+}
+
+function figure(text: string): HTMLElement {
+  return element('strong', { text });
 }
 
 /** How a quest's reward says the item it pays, by the reader's role; `undefined` for a reward of no item. */
@@ -124,7 +197,7 @@ export function runsOutAt(held: ActiveQuest): number | undefined {
 }
 
 /** How long until `untilMs`, both in epoch milliseconds, as the board's turn is counted down: whole hours, and under an hour whole minutes, both rounded down. */
-export function timeLeft(untilMs: number, nowMs: number): string {
+function timeLeft(untilMs: number, nowMs: number): string {
   const minutes = Math.floor(Math.max(0, untilMs - nowMs) / 60_000);
   return minutes < 60 ? t('%@ min', String(minutes)) : t('%@ h', String(Math.floor(minutes / 60)));
 }
@@ -168,9 +241,13 @@ export function turnInSaid({ held, experience, coins, items }: QuestTurnedIn): Q
   };
 }
 
-/** Coins and experience paid, a part each, experience only once it rounds to a whole point. */
+/** Coins and experience paid, a part each, experience only once it rounds to a whole point (`paysExperience`). */
 function paidParts(coins: number | undefined, experience: number): string[] {
-  return [...(coins === undefined ? [] : [t('%@c', String(coins))]), ...(Math.round(experience) < 1 ? [] : [t('%@ experience', wholeNumber(experience))])];
+  return [...(coins === undefined ? [] : [t('%@c', String(coins))]), ...(paysExperience(experience) ? [t('%@ experience', wholeNumber(experience))] : [])];
+}
+
+function paysExperience(experience: number): boolean {
+  return Math.round(experience) >= 1;
 }
 
 /** What a quest asks for, a sentence for each objective line, without how far it has come. */

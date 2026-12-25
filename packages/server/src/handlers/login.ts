@@ -109,7 +109,7 @@ export async function completeAuthentication(
   await sendOtherSessions(accountId, connection, dependencies);
   const lastPlayed = characters.find(hasBeenPlayed);
   if (redeemedToken === undefined || lastPlayed === undefined || !(await joinCharacter(lastPlayed, accountId, connection, dependencies))) {
-    sendCharacters(outbox, characters, logger);
+    await sendCharacters(outbox, characters, dependencies);
   }
   return { kind: 'keepOpen' };
 }

@@ -1,7 +1,8 @@
 /**
  * The drops lying on the ground for the player, as Diablo draws them: the item's own model lying
  * where it fell, turned by a yaw of its own so neighboring drops do not line up, and its name under
- * it on screen in its rarity's color, through the world, since nothing has to be pressed to read it.
+ * it on screen in its rarity's color, a trophy's on a leather tag, through the world, since nothing
+ * has to be pressed to read it.
  * The name stands clear of the model, and below the feet of a body standing on the drop, so a press
  * on it reaches a drop under a body. A rare or an epic drop raises a beam of light in its color, and an
  * uncommon, a rare, or an epic one glows on the ground under its model. A trophy lies as its kind's model the same way. A
@@ -40,7 +41,7 @@ import { fadeOut } from './fadeOut';
 import type { FadeOut } from './fadeOut';
 import { lightMaterial, whiteTexture } from './lightMaterials';
 import { prototypeMeshesOf } from './modelAssets';
-import { cssColor, overlayTexture, renderNamePlaque } from './overlayArt';
+import { cssColor, overlayTexture, renderTextPlate, renderTrophyTag } from './overlayArt';
 
 /** The name of the group every drop hangs on. */
 export const LOOT_MARKERS_NAME = 'somnio-loot';
@@ -65,7 +66,6 @@ export const RARITY_COLORS: Readonly<Record<Rarity, number>> = { common: 0xf2efe
 const LOOT_PICK_METERS = 0.1;
 /** How far under its model on screen the top edge of a drop's name stands, in meters: past where a mouse press lands on the model. */
 const LOOT_LABEL_GAP = 0.12;
-const LOOT_LABEL_BACKGROUND = 'rgb(24, 22, 30)';
 /** Drawn after every plaque, and through the world, as the target's plaque is. */
 export const LOOT_LABEL_ORDER = 9;
 const GLOW_RADIUS = 0.4;
@@ -464,7 +464,9 @@ export class LootMarkers {
     const rarity = rarityOf(loot.contents);
     if (rarity !== 'common') marker.glow.material = this.glowMaterials[rarity];
     if (raisesBeam(rarity)) marker.beam.material = this.beamMaterials[rarity];
-    const { texture, width, height } = overlayTexture(renderNamePlaque(loot.name, LOOT_LABEL_BACKGROUND, true, cssColor(RARITY_COLORS[rarity])));
+    const { texture, width, height } = overlayTexture(
+      loot.contents.kind === 'trophy' ? renderTrophyTag(loot.name) : renderTextPlate(loot.name, cssColor(RARITY_COLORS[rarity])),
+    );
     marker.plate.material.map?.dispose();
     marker.plate.material.map = texture;
     marker.plate.scale.set(width, height, 1);

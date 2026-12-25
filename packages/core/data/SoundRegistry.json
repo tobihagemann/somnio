@@ -980,6 +980,10 @@
       "clips": ["ui-pickup"],
       "vary": "none"
     },
+    "ui-press": {
+      "clips": ["ui-press"],
+      "vary": "none"
+    },
     "ui-quest-accept": {
       "clips": ["ui-quest-accept"],
       "vary": "none"
@@ -994,6 +998,10 @@
     },
     "ui-rank-up": {
       "clips": ["ui-rank-up"],
+      "vary": "none"
+    },
+    "ui-release": {
+      "clips": ["ui-release"],
       "vary": "none"
     },
     "wing-hive-guard-death": {

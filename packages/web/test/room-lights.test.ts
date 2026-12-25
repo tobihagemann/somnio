@@ -59,6 +59,12 @@ describe('the committed rooms', () => {
     }
   });
 
+  /** The dreamer screens light their stage in the Library with three of the pool's lights (`dreamerStage.ts`). */
+  it("leaves three of the pool's lights dark in the Library", () => {
+    const library = rooms.find(([name]) => name === 'EdariaLibrary')![1];
+    expect(lightsOf(library, true).length + flamesOf(library).length).toBeLessThanOrEqual(PROP_LIGHT_POOL_SIZE - 3);
+  });
+
   /**
    * The Queen stands on her dais in the middle of the cell, out of every flame's reach, so light from
    * the ceiling pools on it: hanging over the dais, reaching its floor and every edge of its top, and

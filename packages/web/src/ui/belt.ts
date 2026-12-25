@@ -4,51 +4,22 @@ import type { ProgressionMessage } from '@somnio/protocol';
 import { wholeSecondsLeft } from '@/client';
 import type { AbilitySlotState, CooldownSpan } from '@/client';
 import { abilityName, decimal, t, wholeNumber } from '@/i18n';
-import { SVG_NAMESPACE, element, iconButton, setHidden } from './dom';
-import { ABILITY_GLYPHS, HUD_ICONS, glyph, showGlyph } from './hudIcons';
+import { ABILITY_PICTURES, SLOT_ONE_PICTURES } from './abilityPictures';
+import { element, iconButton, picture, setHidden } from './dom';
+import { HUD_ICONS, glyph } from './hudIcons';
 import { setTip } from './hudTooltip';
 import type { Tip } from './hudTooltip';
 import { abilityReach, heldRankLine, pathAbilitySays, talentSays } from './talentText';
 import { shareBar, showShare } from './unitFrames';
-import type { ShareBar } from './unitFrames';
 
 /**
- * The controls the HUD's belt is built from: the Health and Spirit globes, the Balance meter, slot 1,
- * the ability slots, Walk, and the level bar. A mouse's belt sits at the bottom center; a finger's
+ * The controls the HUD's belt is built from: the Health and Spirit lanterns, the Balance meter, slot
+ * 1, the ability slots, Walk, and the level bar. A mouse's belt sits at the bottom center; a finger's
  * keeps slot 1 and Walk under the right thumb, and Balance and the level bar near the bottom, left of
  * center.
  */
 
-/**
- * A globe's ring, in a box as wide as the globe: its line, and an arc outside it at the top and at
- * the bottom, as the chrome's borders carry brackets outside their corners. The sides stay bare,
- * where the belt's panel tucks under the globe.
- */
-const GLOBE_RING = { size: 110, radius: 54, bracketRadius: 58.5, bracketDegrees: 44 } as const;
-
-function globeRing(): SVGSVGElement {
-  const { size, radius, bracketRadius, bracketDegrees } = GLOBE_RING;
-  const center = size / 2;
-  const point = (degrees: number): string => {
-    const radians = (degrees * Math.PI) / 180;
-    return `${(center + bracketRadius * Math.cos(radians)).toFixed(2)} ${(center + bracketRadius * Math.sin(radians)).toFixed(2)}`;
-  };
-  const brackets = [90, 270].map((at) => `M${point(at - bracketDegrees / 2)}A${bracketRadius} ${bracketRadius} 0 0 1 ${point(at + bracketDegrees / 2)}`);
-  const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-  svg.setAttribute('aria-hidden', 'true');
-  svg.classList.add('hud-globe__ring');
-  const circle = document.createElementNS(SVG_NAMESPACE, 'circle');
-  circle.setAttribute('cx', String(center));
-  circle.setAttribute('cy', String(center));
-  circle.setAttribute('r', String(radius));
-  const arcs = document.createElementNS(SVG_NAMESPACE, 'path');
-  arcs.setAttribute('d', brackets.join(''));
-  svg.append(circle, arcs);
-  return svg;
-}
-
-/** A pool as a dark well in a line-art ring, filled flat from the bottom to its share, and showing its number. */
+/** A pool as a lantern's glass, filled from the bottom to its share. Its number and its name show while the pointer rests on it (`hud.css`). */
 export class PoolGlobe {
   readonly root: HTMLElement;
   private readonly level: HTMLElement;
@@ -63,7 +34,6 @@ export class PoolGlobe {
       attributes: { role: 'meter', 'aria-label': label, 'aria-valuemin': 0 },
       children: [
         element('span', { className: 'hud-globe__well', children: [this.level] }),
-        globeRing(),
         element('span', { className: 'hud-globe__value', attributes: { 'aria-hidden': 'true' }, children: [this.value, element('small', { text: label })] }),
       ],
     });
@@ -80,62 +50,29 @@ export class PoolGlobe {
   }
 }
 
-/** The arc across the belt's top, in a box as wide as the belt that it is stretched to. */
-const BALANCE_ARC = 'M4 15 Q196 -1 388 15';
-
-/** Balance: a gold arc across a mouse's belt, or a thin bar on a finger's layout. A swing that lands flashes it. */
+/** Balance as a bar: above the slots of a mouse's belt, and near the bottom of a finger's layout. A swing that lands flashes it. */
 export class BalanceMeter {
   readonly root: HTMLElement;
-  private readonly arcFill: SVGPathElement | undefined;
-  private readonly bar: ShareBar | undefined;
+  private readonly bar = shareBar('balance');
   private shown: string | undefined;
 
-  constructor(shape: 'arc' | 'bar') {
-    if (shape === 'arc') {
-      const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
-      svg.setAttribute('viewBox', '0 0 392 18');
-      svg.setAttribute('preserveAspectRatio', 'none');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.classList.add('hud-balance__arc');
-      const path = (className: string): SVGPathElement => {
-        const node = document.createElementNS(SVG_NAMESPACE, 'path');
-        node.setAttribute('d', BALANCE_ARC);
-        node.setAttribute('class', className);
-        svg.append(node);
-        return node;
-      };
-      path('hud-balance__edge');
-      path('hud-balance__track');
-      this.arcFill = path('hud-balance__fill');
-      this.arcFill.setAttribute('pathLength', '100');
-      this.arcFill.setAttribute('stroke-dasharray', '0 200');
-      this.arcFill.setAttribute('stroke-opacity', '0');
-      this.root = setTip(element('div', { className: 'hud-balance hud-balance--arc', attributes: { role: 'meter', 'aria-valuemin': 0 } }));
-      this.root.append(svg);
-    } else {
-      this.bar = shareBar('hud-bar__fill--balance');
-      this.bar.root.removeAttribute('role');
-      this.root = setTip(
-        element('div', {
-          className: 'hud-balance hud-balance--bar',
-          attributes: { role: 'meter', 'aria-valuemin': 0 },
-          children: [this.bar.root],
-        }),
-      );
-    }
+  constructor() {
+    this.bar.root.removeAttribute('role');
+    this.root = setTip(
+      element('div', {
+        className: 'hud-balance',
+        attributes: { role: 'meter', 'aria-valuemin': 0 },
+        children: [this.bar.root],
+      }),
+    );
   }
 
   render(current: number, max: number): void {
     const shown = JSON.stringify([current, max]);
     if (shown === this.shown) return;
     this.shown = shown;
-    const share = poolShare(current, max);
     const reading = `${t('Balance')} ${current}/${max}`;
-    // The gap runs past the path's end, so the dash is drawn once.
-    this.arcFill?.setAttribute('stroke-dasharray', `${(share * 100).toFixed(2)} 200`);
-    // An empty pool draws no round cap at all.
-    this.arcFill?.setAttribute('stroke-opacity', share > 0 ? '1' : '0');
-    if (this.bar !== undefined) showShare(this.bar, share, reading);
+    showShare(this.bar, poolShare(current, max), reading);
     this.root.setAttribute('aria-label', reading);
     this.root.setAttribute('aria-valuenow', String(current));
     this.root.setAttribute('aria-valuemax', String(max));
@@ -172,23 +109,22 @@ function attackRefusalLine(refusal: AttackRefusal): string {
 /**
  * Slot 1's toggle, named and drawn for what it does at the target, lit and pressed while it is on,
  * and grayed out while it can do nothing there, keeping its last look then. At a nightmare it cannot
- * attack it looks like Attack, and its tip says why not. It stays one element, its glyph swapped in
+ * attack it looks like Attack, and its tip says why not. It stays one element, its picture swapped in
  * place, so a click is never lost to a repaint.
  */
 export class SlotOneButton {
   readonly root: HTMLButtonElement;
-  private readonly glyph: HTMLElement;
+  private readonly picture = picture(SLOT_ONE_PICTURES.attack);
   private look: SlotOneLook = 'attack';
   private refusal: AttackRefusal | undefined;
   private shown: string | undefined;
 
-  /** `orb` is a finger's big round button; otherwise a square slot with its key number. */
+  /** `orb` is a finger's big button; otherwise a slot with its key number. */
   constructor(onPress: () => void, orb: boolean) {
-    this.glyph = glyph(HUD_ICONS.attack);
     this.root = element('button', {
       className: orb ? 'hud-orb hud-orb--act' : 'fantasy-button hud-slot hud-slot--act',
       attributes: { type: 'button', 'aria-pressed': 'false' },
-      children: [...(orb ? [] : [element('span', { className: 'hud-slot__key', text: '1', attributes: { 'aria-hidden': 'true' } })]), this.glyph],
+      children: [...(orb ? [] : [element('span', { className: 'hud-slot__key', text: '1', attributes: { 'aria-hidden': 'true' } })]), this.picture],
     });
     this.root.addEventListener('click', onPress);
     setTip(this.root, () => ({
@@ -196,6 +132,11 @@ export class SlotOneButton {
       ...(orb ? {} : { aside: '1' }),
       ...(this.refusal === undefined ? {} : { warning: attackRefusalLine(this.refusal) }),
     }));
+  }
+
+  /** Back to Attack, as the player leaves the world: the next dreamer may be of another role. */
+  forget(): void {
+    this.look = 'attack';
   }
 
   /** `refusal` is what keeps it from attacking a nightmare targeted, from the `attackRefusal` rule `engageAction` reads. */
@@ -209,7 +150,7 @@ export class SlotOneButton {
     this.root.setAttribute('aria-pressed', String(engaged));
     this.root.disabled = action === undefined;
     this.root.dataset['look'] = this.look;
-    showGlyph(this.glyph, HUD_ICONS[this.look]);
+    this.picture.src = SLOT_ONE_PICTURES[this.look];
     this.root.setAttribute('aria-label', SLOT_ONE_LABELS[this.look]());
   }
 }
@@ -230,24 +171,20 @@ export const AUTORUN_KEY = 't';
 export const CHAIN_TARGET_KEY = 'q';
 
 /**
- * The facing lock's toggle, drawn as the target's ring and lit as its reticle while the facing is held.
- * It is never disabled, since what it holds decides how the next target is faced. It stays one element,
- * its glyph swapped in place.
+ * The facing lock's toggle, drawn as the reticle round a target and lit while the facing is held. It is
+ * never disabled, since what it holds decides how the next target is faced.
  */
 export class GazeLockButton {
   readonly root: HTMLButtonElement;
-  private readonly glyph: HTMLElement;
-  private shown: boolean | undefined;
 
-  /** `orb` is a finger's round button; otherwise a square slot with its key. */
+  /** `orb` is a finger's button; otherwise a slot with its key. */
   constructor(onPress: () => void, orb: boolean) {
-    this.glyph = glyph(HUD_ICONS.gazeFree);
     this.root = element('button', {
       className: orb ? 'hud-orb hud-orb--lock' : 'fantasy-button hud-slot hud-slot--lock',
       attributes: { type: 'button', 'aria-pressed': 'false', 'aria-label': t('Lock facing') },
       children: [
         ...(orb ? [] : [element('span', { className: 'hud-slot__key', text: GAZE_LOCK_KEY.toUpperCase(), attributes: { 'aria-hidden': 'true' } })]),
-        this.glyph,
+        picture('/assets/UI/Kit/lock.png'),
       ],
     });
     this.root.addEventListener('click', onPress);
@@ -255,22 +192,20 @@ export class GazeLockButton {
   }
 
   render(held: boolean): void {
-    if (held === this.shown) return;
-    this.shown = held;
     this.root.setAttribute('aria-pressed', String(held));
-    showGlyph(this.glyph, held ? HUD_ICONS.gazeLocked : HUD_ICONS.gazeFree);
   }
 }
 
 /** The Walk toggle, lit while the player walks rather than runs. Its tip says which they do. */
 export function walkButton(onPress: () => void, orb: boolean): HTMLButtonElement {
-  const node = orb
-    ? element('button', { className: 'hud-orb hud-orb--walk', text: t('Walk'), attributes: { type: 'button', 'aria-pressed': 'false' } })
-    : element('button', {
-        className: 'fantasy-button hud-slot hud-slot--walk',
-        attributes: { type: 'button', 'aria-pressed': 'false', 'aria-label': t('Walk') },
-        children: [element('span', { className: 'hud-slot__key', text: WALK_KEY.toUpperCase(), attributes: { 'aria-hidden': 'true' } }), glyph(HUD_ICONS.walk)],
-      });
+  const node = element('button', {
+    className: orb ? 'hud-orb hud-orb--walk' : 'fantasy-button hud-slot hud-slot--walk',
+    attributes: { type: 'button', 'aria-pressed': 'false', 'aria-label': t('Walk') },
+    children: [
+      ...(orb ? [] : [element('span', { className: 'hud-slot__key', text: WALK_KEY.toUpperCase(), attributes: { 'aria-hidden': 'true' } })]),
+      picture('/assets/UI/Kit/walk.png'),
+    ],
+  });
   setTip(node, () => ({
     title: t('Walk'),
     ...(orb ? {} : { aside: WALK_KEY.toUpperCase() }),
@@ -387,7 +322,7 @@ export class AbilitySlot {
   private shown: string | undefined;
   private shownSeconds = '';
 
-  /** `orb` is a finger's round button on the arc; otherwise a square slot with its key number. */
+  /** `orb` is a finger's button on the arc; otherwise a slot with its key number. */
   constructor(abilityId: AbilityId, key: number, onPress: () => void, orb: boolean) {
     this.abilityId = abilityId;
     const label = abilityName(abilityId, t);
@@ -398,7 +333,7 @@ export class AbilitySlot {
       attributes: { type: 'button', 'aria-label': label },
       children: [
         ...(orb ? [] : [element('span', { className: 'hud-slot__key', text: String(key), attributes: { 'aria-hidden': 'true' } })]),
-        glyph(ABILITY_GLYPHS[abilityId]),
+        picture(ABILITY_PICTURES[abilityId]),
         this.sweep,
         this.seconds,
       ],
@@ -468,8 +403,7 @@ export function emptySlot(key: number, orb: boolean): HTMLElement {
 export const EXPERIENCE_GAIN_MS = 1800;
 
 /**
- * The player's level and how far toward the next: "Level 9" before a track of ten segments filled in
- * the experience color. A gain moves a light fill at once, and the color follows it. A level risen
+ * The player's level and how far toward the next: "Level 9" on a track filled in the experience color. A gain moves a light fill at once, and the color follows it. A level risen
  * starts both fills afresh at the new share, since sliding back from the old one would read as a loss,
  * and flashes the track. A gain says itself beside it for `EXPERIENCE_GAIN_MS`, on the HUD's clock.
  */
@@ -489,9 +423,9 @@ export class LevelBar {
     this.fill = element('span', { className: 'hud-level__fill' });
     this.track = element('span', {
       className: 'hud-level__track',
-      children: [this.light, this.fill, element('span', { className: 'hud-level__ticks' })],
+      children: [this.light, this.fill],
     });
-    this.root = setTip(element('div', { className: 'hud-level', attributes: { role: 'meter', 'aria-valuemin': 0 }, children: [this.label, this.track] }), () =>
+    this.root = setTip(element('div', { className: 'hud-level', attributes: { role: 'meter', 'aria-valuemin': 0 }, children: [this.track, this.label] }), () =>
       this.tip(),
     );
   }
@@ -516,8 +450,7 @@ export class LevelBar {
     this.light.style.width = width;
     this.fill.style.width = width;
     const name = t('Level %@', String(level));
-    const at = name.indexOf(String(level));
-    this.label.replaceChildren(name.slice(0, at), element('b', { text: String(level) }), name.slice(at + String(level).length));
+    this.label.textContent = name;
     this.root.setAttribute('aria-label', name);
     this.root.setAttribute('aria-valuenow', String(Math.floor(experience)));
     if (next === undefined) this.root.removeAttribute('aria-valuemax');

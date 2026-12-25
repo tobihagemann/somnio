@@ -1,7 +1,7 @@
 import { isWardrobeBase } from '@somnio/core';
 import type { BaseItemId, ItemDesign, SetTier, Tier, WardrobeBaseId } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
-import { element } from './dom';
+import { picture } from './dom';
 
 /**
  * Each item's icon: a colored picture of its own model on a transparent ground, which the asset
@@ -130,9 +130,8 @@ export const WARDROBE_LINE_ICONS: Record<WardrobeBaseId, Record<Role, Record<Set
   },
 };
 
-/** An item's icon as an element, decorative by construction: the accessible name lives on the control. */
 export function itemIcon(design: ItemDesign): HTMLImageElement {
-  return element('img', { className: 'hud-item-icon', attributes: { src: itemIconSource(design), alt: '', draggable: 'false' } });
+  return picture(itemIconSource(design), 'hud-item-icon');
 }
 
 function itemIconSource(design: ItemDesign): string {

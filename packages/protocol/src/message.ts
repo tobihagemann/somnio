@@ -139,6 +139,7 @@ export type SomnioMessage =
   | { tag: 'sell'; payload: SellMessage }
   | { tag: 'buyBack'; payload: BuyBackMessage }
   | { tag: 'wake'; payload: EmptyMessage }
+  | { tag: 'leaveGame'; payload: EmptyMessage }
   | { tag: 'redeemSession'; payload: RedeemSessionMessage }
   | { tag: 'revokeSession'; payload: RevokeSessionMessage }
   | { tag: 'revokeOtherSessions'; payload: EmptyMessage }

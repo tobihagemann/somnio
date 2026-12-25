@@ -171,7 +171,7 @@ describe('close handling', () => {
   });
 
   /**
-   * Suppressing `peerEOF` on a user-initiated close is what keeps an explicit Leave Game from
+   * Suppressing `peerEOF` on a user-initiated close is what keeps an explicit Log Out from
    * appending a misleading "connection lost" chat line.
    */
   it('suppresses peerEOF when the close was ours', () => {

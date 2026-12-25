@@ -2,7 +2,7 @@
  * The plates that say a refusal where the player looks: over a drop their full bag cannot take, at
  * the top of a doorway shut for the day, over a place the player cannot sit on, and over the player's
  * own head where their body has no room to pose or their Spirit is short of an ability. Each is a
- * dark plate like a name plaque, facing the camera as a plaque does. Each kind has one plate, so a
+ * dark plate like a drop's name, facing the camera as a plaque does. Each kind has one plate, so a
  * newer refusal of a kind moves it and starts its time again. A plate holds
  * `REFUSAL_PLATE.holdSeconds`, fading over the last `fadeSeconds` of them, and under reduced motion
  * holds whole until it goes. It draws through the world, after the drops' names, with their
@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import type { Refusal } from '@/client/renderSurface';
 import { t } from '@/i18n';
 import { LOOT_LABEL_ORDER } from './lootMarkers';
-import { footPlate, overlayMaterial, renderNamePlaque } from './overlayArt';
+import { footPlate, overlayMaterial, renderTextPlate } from './overlayArt';
 
 /** The name of the group the plates hang on. */
 const REFUSAL_PLATES_NAME = 'somnio-refusal-plates';
@@ -29,8 +29,7 @@ export const REFUSAL_PLATE_NAMES: Readonly<Record<Refusal['kind'], string>> = {
 /** How long a plate shows, the last `fadeSeconds` of it fading, and how far above a drop's model on screen it stands, in meters. */
 export const REFUSAL_PLATE = { holdSeconds: 1.8, fadeSeconds: 0.35, gap: 0.15 } as const;
 
-const REFUSAL_PLATE_BACKGROUND = 'rgb(34, 34, 34)';
-const REFUSAL_PLATE_INK = 'rgb(255, 255, 255)';
+const REFUSAL_PLATE_INK = '#fff6e2';
 
 /** What each kind's plate says. */
 function textOf(kind: Refusal['kind']): string {
@@ -103,7 +102,7 @@ export class RefusalPlates {
   private plateOf(kind: Refusal['kind']): Plate {
     const shown = this.plates.get(kind);
     if (shown !== undefined) return shown;
-    const { texture, geometry } = footPlate(renderNamePlaque(textOf(kind), REFUSAL_PLATE_BACKGROUND, true, REFUSAL_PLATE_INK));
+    const { texture, geometry } = footPlate(renderTextPlate(textOf(kind), REFUSAL_PLATE_INK));
     const material = overlayMaterial(texture);
     material.depthTest = false;
     const mesh = new THREE.Mesh(geometry, material);

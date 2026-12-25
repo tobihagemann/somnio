@@ -5,7 +5,7 @@ import type { GameplaySocket, GameplaySocketFactory } from './socket';
 
 /**
  * Mirror of `GameplayTransportEvent`. `peerEOF` is suppressed on a user-initiated close so an
- * explicit Leave Game does not append a misleading "connection lost" chat line.
+ * explicit Log Out does not append a misleading "connection lost" chat line.
  */
 export type GameplayTransportEvent =
   | { kind: 'message'; message: SomnioMessage }

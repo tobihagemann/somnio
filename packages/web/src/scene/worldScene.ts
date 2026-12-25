@@ -25,6 +25,8 @@ import {
   clamp,
   closestOnRect,
   closestOnSegment,
+  conditionMidpoint,
+  conditionOf,
   distance,
   distanceToRect,
   facingToward,
@@ -215,18 +217,10 @@ import { DottedTrail } from './dottedTrail';
 import type { TrailMark } from './dottedTrail';
 import type { BubbleMode, BubbleRequest, ScreenDisc, ScreenPoint, ScreenRect, ScreenSize } from './bubbleLayout';
 import type { PlacedBubble, PlacedBubbles } from './bubbleLayer';
-import {
-  NAME_PLAQUE,
-  OVERLAY_METERS_PER_PIXEL,
-  PLAQUE_FEET_GAP,
-  namePlaqueBackground,
-  overlayMagnification,
-  overlayMaterial,
-  overlayTexture,
-  renderNamePlaque,
-  speechBubbleFrameSize,
-} from './overlayArt';
+import { OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification, overlayMaterial, overlayTexture, speechBubbleFrameSize } from './overlayArt';
 import type { RasterArt } from './overlayArt';
+import { HEALTH_COLORS, barFill, nameColor, plateOf, renderNameplate } from './nameplates';
+import type { Nameplate } from './nameplates';
 import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT, easedHeight, placeholderFootprint } from './placement';
 import {
   OUTDOOR_FLAME,
@@ -245,6 +239,8 @@ import {
   sharedLight,
 } from './propLights';
 import type { Flame, FlameKind } from './propLights';
+import { lightStage } from './stageFraming';
+import type { StageFraming } from './stageFraming';
 import { SKINNED_DEPTH_MATERIAL, prototypeMeshesOf } from './modelAssets';
 import type { ModelAssets, PrototypeMesh } from './modelAssets';
 import { noiseLattice } from './noiseLattice';
@@ -257,6 +253,9 @@ import { LOOK_REACH, LookClock, installWorldLook } from './worldLook';
 import { BAKED_OUTFIT, WARDROBE_STEP_MS, WardrobeMaterial, WardrobeTextures, bakeOutfit, isPrepared, preparePiece } from './wardrobe';
 import type { PreparedPiece } from './wardrobe';
 import { entry } from './weakEntry';
+
+/** What `WorldScene.prewarm` compiles with, whose context may be lost, and the programs it has compiled. */
+export type PrewarmRenderer = ContactCompiler & Pick<THREE.WebGLRenderer, 'domElement'> & { info: Pick<THREE.WebGLInfo, 'programs'> };
 
 /**
  * Per-entity render state the scene mutates each frame.
@@ -283,6 +282,8 @@ interface EntityRenderState {
   name: string;
   /** The trait an elite carries, which names it and colors its aura. */
   trait: EliteTraitId | undefined;
+  /** Absent for an NPC. */
+  level: number | undefined;
   /** The dreamer whose summon it is, on a summon's alone. */
   ownerId: string | undefined;
   radius: number;
@@ -327,10 +328,12 @@ interface EntityRenderState {
    * measures standing however the body now lies or moves. `undefined` for a body without a skeleton.
    */
   standingSkin: THREE.Matrix4[] | undefined;
-  /** Label under the feet. Created on first placement and rebuilt on a kind, name, or condition change, and when the pointer comes over a hale nightmare or leaves it. */
+  /** The name and the Health bar under the feet, while the body shows either (`plateOf`). */
   namePlaque: THREE.Object3D | undefined;
   /** The plaque's own mesh, which carries its draw order. */
   namePlaquePlate: THREE.Mesh | undefined;
+  /** What the plaque was drawn from, compared by value, or `undefined` while there is none. */
+  namePlaqueShown: string | undefined;
   /**
    * The movement pose the body's own clips rise into, or the one last asked for where the model has
    * no clip for it, and `undefined` while they rise into any other clip. Only `fadeTo` and `cutTo` change what rises, and each sets it, so `applyPose` never takes a
@@ -1118,6 +1121,12 @@ export class WorldScene implements WorldRenderSurface {
   private carriedBubble: Pick<SpeechBubble, 'request' | 'expiresAtMs'> | undefined;
   /** The ring round the player's target, as its mark says. Its id is the target whose plaque shows through the world. */
   private selection: { id: string; mesh: THREE.Mesh; mark: TargetMark } | undefined;
+  /** The share of the target's Health its bar shows; `undefined` shows the middle of its condition's band, as anyone else's bar does. */
+  private targetHealth: number | undefined;
+  /** The entity a mouse points at. */
+  private pointed: string | undefined;
+  /** The player's level, which the color of a nightmare's name is read against. */
+  private ownLevel = 1;
   /** The faint ring under each nightmare lined up behind the target, by id in the queue's order. */
   private queueRings = new Map<string, THREE.Mesh>();
   /** The dotted trail from the target through the queue, in the space's coordinates, drawing with a ring's settings. */
@@ -1187,6 +1196,8 @@ export class WorldScene implements WorldRenderSurface {
   private zoomFactor = 1;
   /** The scale a splash shot is framed at, which outranks the zoom until the player lands. */
   private shotScale: number | undefined;
+  /** The stage framed in place of a shot or the player (`frameStage`). */
+  private stage: StageFraming | undefined;
   private aspect = 1;
   /** The viewport's height in CSS pixels, once the host has told it. */
   private viewportHeight: number | undefined;
@@ -1197,6 +1208,7 @@ export class WorldScene implements WorldRenderSurface {
     own: undefined,
     target: undefined,
     targetOfTarget: undefined,
+    carrier: undefined,
     body: undefined,
   };
   private portraitPass: PortraitPass | undefined;
@@ -1367,15 +1379,24 @@ export class WorldScene implements WorldRenderSurface {
     return this.pendingPlayerReveal || this.revealedAfterTick === this.ticks;
   }
 
+  /** Frames a stage and lights it, until another space or shot is framed. */
+  frameStage(stage: StageFraming | undefined): void {
+    this.stage = stage;
+    this.camera.near = stage?.near ?? ORTHO_RIG.nearClip;
+    this.applyFraming();
+    this.focusCamera(stage === undefined ? this.focus : new THREE.Vector3(stage.focus.x, stage.focus.y, stage.focus.z));
+  }
+
   /** Frames a shot with no player to follow: the camera looks at `focus` on the ground at `scale`, whatever the zoom. */
   frameShot(focus: Point, scale: number): void {
+    if (this.stage !== undefined) this.frameStage(undefined);
     this.shotScale = clampedScale(scale);
     this.applyFraming();
     this.focusCamera(new THREE.Vector3(focus.x, 0, focus.z));
   }
 
   private applyFraming(): void {
-    const scale = this.shotScale ?? scaleForZoomFactor(this.zoomFactor);
+    const scale = this.stage?.halfHeight ?? this.shotScale ?? scaleForZoomFactor(this.zoomFactor);
     applyFrustum(this.camera, scale, this.aspect);
     this.overlayScale = this.viewportHeight === undefined ? 1 : overlayMagnification(scale, this.viewportHeight);
     for (const state of this.entityStates.values()) state.namePlaque?.scale.setScalar(this.overlayScale);
@@ -1390,9 +1411,10 @@ export class WorldScene implements WorldRenderSurface {
    * a rope's, a laugh's and a cry's marks', the contact maps', the bodies' shade's, a ground ring's, and
    * the turf's, which a first use would compile mid-play. Once the models are cached, it compiles every
    * model, the flowers, and the pebbles as play draws them, and the programs a fade draws each
-   * nightmare's body and each drop's model with, and a see-through spot each placement's.
+   * nightmare's body and each drop's model with, and a see-through spot each placement's. Last, it
+   * takes the first use of every program compiled.
    */
-  async prewarm(renderer?: ContactCompiler & Pick<THREE.WebGLRenderer, 'domElement'>): Promise<void> {
+  async prewarm(renderer?: PrewarmRenderer): Promise<void> {
     this.prewarming = true;
     if (renderer !== undefined) this.restored.watch(renderer.domElement);
     try {
@@ -1410,8 +1432,9 @@ export class WorldScene implements WorldRenderSurface {
     return this.prewarming;
   }
 
-  private async warmUp(renderer: ContactCompiler | undefined): Promise<void> {
+  private async warmUp(renderer: PrewarmRenderer | undefined): Promise<void> {
     this.compiler = renderer;
+    if (renderer !== undefined) this.questMarkers.loadPictures();
     await Promise.all([
       this.assets.prewarm(),
       renderer === undefined ? undefined : this.effects.compile(renderer, this.camera, this.scene),
@@ -1423,7 +1446,11 @@ export class WorldScene implements WorldRenderSurface {
       renderer === undefined ? undefined : this.compileKept(renderer),
     ]);
     this.modelsLoaded = true;
-    if (renderer !== undefined) await Promise.all([this.compileModels(renderer), this.compileFades(renderer)]);
+    if (renderer !== undefined) {
+      await Promise.all([this.compileModels(renderer), this.compileFades(renderer)]);
+      // A program's first use reads its link log and its uniforms from the GPU process, which in play waits milliseconds behind whatever the page paints.
+      for (const program of renderer.info.programs ?? []) program.getUniforms();
+    }
     this.refreshResolvedModels();
   }
 
@@ -1506,6 +1533,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   private startSpace(hold: boolean): void {
+    if (this.stage !== undefined) this.frameStage(undefined);
     const own = this.cameraFollowId === undefined ? undefined : this.bubbles.get(this.cameraFollowId);
     this.carriedBubble = hold && own !== undefined ? { request: own.request, expiresAtMs: own.expiresAtMs } : undefined;
     this.heldBubbles = hold ? this.placedBubbles() : undefined;
@@ -1555,6 +1583,7 @@ export class WorldScene implements WorldRenderSurface {
     this.questMarkers.clear();
     this.refusals.clear();
     this.selection = undefined;
+    this.pointed = undefined;
     this.queueRings.clear();
     this.queueTrail.clear();
     for (const ring of this.pickupRings.values()) disposeSubtree(ring);
@@ -2248,6 +2277,7 @@ export class WorldScene implements WorldRenderSurface {
         people: entity.people,
         name: entity.name,
         trait: entity.trait,
+        level: entity.level,
         ownerId: entity.ownerId,
         radius: entity.radius,
         facing: entity.facing,
@@ -2272,6 +2302,7 @@ export class WorldScene implements WorldRenderSurface {
         standingSkin: undefined,
         namePlaque: undefined,
         namePlaquePlate: undefined,
+        namePlaqueShown: undefined,
         pose: undefined,
         poseLead: undefined,
         condition: entity.condition,
@@ -2297,11 +2328,7 @@ export class WorldScene implements WorldRenderSurface {
       this.resolveEntityModel(state);
       this.refreshPortraitLayers(entity.id, state);
     }
-    // Captured before the branch below overwrites `state.kind`, because the plaque needs the *old*
-    // kind to know it changed; reading `state.kind` after the assignment can only ever compare a
-    // value to itself.
-    const kindChanged = state.kind !== entity.kind;
-    if (kindChanged || state.characterModelId !== entity.characterModelId) {
+    if (state.kind !== entity.kind || state.characterModelId !== entity.characterModelId) {
       state.loopIndex = this.loopIndexFor(entity, state);
       state.kind = entity.kind;
       state.characterModelId = entity.characterModelId;
@@ -2310,12 +2337,10 @@ export class WorldScene implements WorldRenderSurface {
       this.resolveEntityModel(state);
       this.refreshPortraitLayers(entity.id, state);
     }
-    // Rebuilt on a kind, name, or trait change, because each picks the plaque's fill or its text.
-    if (state.namePlaque === undefined || kindChanged || state.name !== entity.name || state.trait !== entity.trait) {
-      state.name = entity.name;
-      state.trait = entity.trait;
-      this.rebuildNamePlaque(state, this.isTarget(entity.id));
-    }
+    state.name = entity.name;
+    state.trait = entity.trait;
+    state.level = entity.level;
+    this.rebuildNamePlaque(state);
     // A state placed new takes the entity's condition without `updateCondition`, so one placed lying is kept from its aura here.
     if (!drivenOff(entity)) this.auras.show(entity.id, state.jolt, entity.radius, entity.trait);
     this.questMarkers.show(entity.id, state.node, this.questMarkerOf.get(entity.id));
@@ -2359,13 +2384,23 @@ export class WorldScene implements WorldRenderSurface {
     if (entityId === this.cameraFollowId) this.focusCamera(state.node.position);
   }
 
+  /** Puts a body elsewhere at once, which is no step of its own, so it stands on as it stood. */
+  relocate(entityId: string, position: Point, facing: Heading): void {
+    const state = this.entityStates.get(entityId);
+    if (state === undefined) return;
+    state.position = position;
+    state.drawnGround = this.groundHeight(position);
+    this.placeNode(state);
+    this.faceAtOnce(state, facing);
+  }
+
   updateGait(entityId: string, gait: Gait): void {
     const state = this.entityStates.get(entityId);
     if (state !== undefined) state.gait = gait;
   }
 
   /**
-   * The plaque takes the condition's tint, and a fallen entity drops and stays down until it stands
+   * The plaque's bar takes the condition, and a fallen entity drops and stays down until it stands
    * again, its hands drawn empty from when it is down (`liesFallen`). A nightmare driven off loses
    * its plaque and its aura as it falls. The server sends the blow that fells a body before its
    * fall, so the body drops as the last hit on its way to it lands (`CombatEffects.hitsLandIn`), as a
@@ -2375,7 +2410,7 @@ export class WorldScene implements WorldRenderSurface {
     const state = this.entityStates.get(entityId);
     if (state === undefined) return;
     state.condition = condition;
-    this.rebuildNamePlaque(state, this.isTarget(entityId));
+    this.rebuildNamePlaque(state);
     if (drivenOff(state)) this.auras.forget(entityId);
     if (condition === 'fallen') {
       const landsIn = this.reducedMotion ? 0 : this.effects.hitsLandIn(entityId);
@@ -2702,8 +2737,8 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * A drop of a base or a trophy of a kind this build does not know is not drawn, so nothing can be
-   * pressed for it. A trophy lies as its kind's model, or as its name alone for a kind with none,
-   * its name drawn as a common item's. One shown as it falls is thrown there. Under reduced motion or in a stalled
+   * pressed for it. A trophy lies as its kind's model, or as its name alone for a kind with none.
+   * One shown as it falls is thrown there. Under reduced motion or in a stalled
    * tab it lies there at once, and a hand it left empties with the `outfit` that follows.
    */
   showLoot({ lootId, x, z, contents, from }: LootMessage): void {
@@ -2809,7 +2844,7 @@ export class WorldScene implements WorldRenderSurface {
     }
   }
 
-  /** A hale nightmare has a plaque only while it is the target, so the plaques of the old target and the new are rebuilt. */
+  /** A target's name comes and goes with it, so the plaques of the old target and the new are rebuilt. */
   showSelection(entityId: string | undefined, mark: TargetMark): void {
     const shown = this.selection?.mark;
     if (entityId !== undefined && this.selection?.id === entityId && shown?.locked === mark.locked && shown.acting === mark.acting) return;
@@ -2826,9 +2861,29 @@ export class WorldScene implements WorldRenderSurface {
     }
     this.colorQueue();
     if (previous === state) return;
-    for (const changed of new Set([previous, state])) {
-      if (changed?.kind === 'monster' && changed.condition === 'hale') this.rebuildNamePlaque(changed, changed === state);
-    }
+    this.targetHealth = undefined;
+    this.refreshNamePlaques(previous?.id, state?.id);
+  }
+
+  /** Sets the share of the target's Health its bar shows. */
+  showTargetHealth(share: number | undefined): void {
+    if (share === this.targetHealth) return;
+    this.targetHealth = share;
+    this.refreshNamePlaques(this.selection?.id);
+  }
+
+  /** Names the entity a mouse points at for as long as it does. */
+  showPointed(entityId: string | undefined): void {
+    const previous = this.pointed;
+    if (entityId === previous) return;
+    this.pointed = entityId;
+    this.refreshNamePlaques(previous, entityId);
+  }
+
+  setOwnLevel(level: number): void {
+    if (level === this.ownLevel) return;
+    this.ownLevel = level;
+    this.refreshNamePlaques(...this.entityStates.keys());
   }
 
   /** A ring already under a nightmare still queued stays as it is; the trail follows on the next tick. */
@@ -3154,8 +3209,10 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   showSpeechBubble(request: SpeechBubbleRequest): boolean {
-    this.bubbles.delete(request.entityId);
-    if (request.lines.length === 0 || request.lifetimeMs <= 0) return false;
+    if (request.lines.length === 0 || request.lifetimeMs <= 0) {
+      this.dropBubble(request.entityId);
+      return false;
+    }
     const frame = speechBubbleFrameSize(request.lines, request.kind);
     const bubble: SpeechBubble = {
       request,
@@ -3166,9 +3223,16 @@ export class WorldScene implements WorldRenderSurface {
       anchor: undefined,
       drawn: undefined,
     };
+    this.bubbles.delete(request.entityId);
     this.bubbles.set(request.entityId, bubble);
+    this.refreshNamePlaques(request.entityId);
     this.layoutSpeechBubbles(0);
     return bubble.mode === 'pinned';
+  }
+
+  /** A speaker is named for as long as their bubble is up, so their plaque is rebuilt as it goes. */
+  private dropBubble(entityId: string): void {
+    if (this.bubbles.delete(entityId)) this.refreshNamePlaques(entityId);
   }
 
   /** What covers the screen over the world, such as the panels, as rects in normalized device coordinates. */
@@ -3202,7 +3266,7 @@ export class WorldScene implements WorldRenderSurface {
   private layoutSpeechBubbles(dt: number): void {
     const nowMs = this.now();
     for (const [id, bubble] of this.bubbles) {
-      if (nowMs >= bubble.expiresAtMs) this.bubbles.delete(id);
+      if (nowMs >= bubble.expiresAtMs) this.dropBubble(id);
     }
     this.camera.updateMatrixWorld();
     const ndc = this.ndcPerOverlayMeter();
@@ -3486,6 +3550,7 @@ export class WorldScene implements WorldRenderSurface {
     this.bubbles.delete(entityId);
     this.effects.forget(entityId);
     if (this.selection?.id === entityId) this.selection = undefined;
+    if (this.pointed === entityId) this.pointed = undefined;
     this.queueRings.delete(entityId);
     state?.utterance?.cut();
     if (state !== undefined) for (const slot of PORTRAIT_SLOTS) setPortraitLayer(state.modelHolder, PORTRAIT_LAYERS[slot], false);
@@ -4939,52 +5004,66 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Plaques are hidden by the world but never by each other's depth, so which draws over which is
-   * their draw order: the target's, the more hurt over the less hurt, the player's own, then the
-   * rest, nearer the camera over further.
-   * Only the target's shows through the world, and the player's own while they are seen through what hides
-   * them, when it draws under the target's and over all the rest.
+   * their draw order: the target's, the more hurt over the less hurt, then the rest, nearer the
+   * camera over further. One with a name shows through the world, and a bare bar does not.
    */
   private orderPlaques(): void {
     for (const [id, state] of this.entityStates) {
       const plate = state.namePlaquePlate;
       if (plate === undefined) continue;
       plate.renderOrder = this.occluders.overSpots(this.plaqueOrder(id, state.condition));
-      (plate.material as THREE.MeshBasicMaterial).depthTest = !this.isTarget(id) && !this.seenThrough(id);
+      (plate.material as THREE.MeshBasicMaterial).depthTest = !this.showsName(id);
     }
+  }
+
+  /** Whether the player looks at the body or hears it speak. */
+  private showsName(id: string): boolean {
+    return this.isTarget(id) || this.pointed === id || this.bubbles.has(id);
   }
 
   private plaqueOrder(id: string, condition: Condition): number {
     if (this.isTarget(id)) return PLAQUE_ORDER.target;
-    if (this.seenThrough(id)) return PLAQUE_ORDER.seenThrough;
     // `CONDITIONS` runs from hale to fallen.
     const band = CONDITIONS.indexOf(condition);
-    if (band > 0) return PLAQUE_ORDER.hurt + band - 1;
-    return id === this.cameraFollowId ? PLAQUE_ORDER.own : PLAQUE_ORDER.rest;
+    return band > 0 ? PLAQUE_ORDER.hurt + band - 1 : PLAQUE_ORDER.rest;
   }
 
-  /** Whether this is the player's own body, seen through what hides it. */
-  private seenThrough(id: string): boolean {
-    return id === this.cameraFollowId && this.occluders.shows(id);
+  private refreshNamePlaques(...entityIds: (string | undefined)[]): void {
+    for (const id of new Set(entityIds)) {
+      const state = id === undefined ? undefined : this.entityStates.get(id);
+      if (state !== undefined) this.rebuildNamePlaque(state);
+    }
   }
 
-  /**
-   * Players and NPCs get a plaque, and a nightmare one only while it is not hale or is the target,
-   * and never once driven off; the local player's text is bold.
-   */
-  private rebuildNamePlaque(state: EntityRenderState, targeted: boolean): void {
+  /** Draws the plaque anew where what it shows has changed, and takes it away from a body that shows none. */
+  private rebuildNamePlaque(state: EntityRenderState): void {
+    const plate = this.nameplateOf(state);
+    const shown = plate === undefined ? undefined : JSON.stringify(plate);
+    if (shown === state.namePlaqueShown) return;
+    state.namePlaqueShown = shown;
     disposeSubtree(state.namePlaque);
     state.namePlaque = undefined;
     state.namePlaquePlate = undefined;
-    const background = namePlaqueBackground(state.kind, state.condition, targeted);
-    if (background === undefined) return;
-    const ink = state.kind !== 'npc' && state.condition === 'fallen' ? NAME_PLAQUE.fallenInk : NAME_PLAQUE.ink;
-    // A nightmare's name is its kind's catalog key, or an elite's, and a summon is a Shade; a dreamer's or an NPC's is their own.
-    const name = state.kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait)) : state.kind === 'summon' ? t('Shade') : state.name;
-    const { container, plate } = namePlaqueQuad(name, background, state.kind === 'player', ink);
+    if (plate === undefined) return;
+    const { container, plate: mesh } = namePlaqueQuad(plate, !this.coarsePointer);
     container.scale.setScalar(this.overlayScale);
     state.node.add(container);
     state.namePlaque = container;
-    state.namePlaquePlate = plate;
+    state.namePlaquePlate = mesh;
+  }
+
+  private nameplateOf(state: EntityRenderState): Nameplate | undefined {
+    const { id, kind, condition } = state;
+    const targeted = this.isTarget(id);
+    const shows = plateOf({ kind, condition, own: kind === 'player', targeted, pointed: this.pointed === id, speaking: this.bubbles.has(id) });
+    if (shows === undefined) return undefined;
+    // A nightmare's name is its kind's catalog key, or an elite's, and a summon is a Shade; a dreamer's or an NPC's is their own.
+    const text = kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait)) : kind === 'summon' ? t('Shade') : state.name;
+    const share = (targeted ? this.targetHealth : undefined) ?? conditionMidpoint(condition);
+    return {
+      name: shows.name ? { text, color: nameColor(state, this.ownLevel) } : undefined,
+      bar: shows.bar ? { fill: barFill(share), color: HEALTH_COLORS[conditionOf(share, 1)] } : undefined,
+    };
   }
 
   /** Finds the model's head bone and how high it stands over the feet, and its chest bone. The model must stand in its idle pose, the one `headHeight` is measured in. A head bone at or below the feet is not kept. */
@@ -5669,7 +5748,7 @@ export class WorldScene implements WorldRenderSurface {
    * Lights the pool for this frame. Flames outdoors take it by `lightFlamesOutdoors`. In a room, the pool's
    * first lights hang where the skylights do, steady (`SKYLIGHT`). Each halo flickers on its own beat. Each
    * pool light after them stands over the halos it lights (`sharedLight`), so a moved lamp takes its light
-   * along, and is as bright as all of them, each as its own flicker has it.
+   * along, and is as bright as all of them, each as its own flicker has it. A stage takes the last lights.
    */
   private updatePropLights(): void {
     if (this.litFlames.length > 0) {
@@ -5707,6 +5786,7 @@ export class WorldScene implements WorldRenderSurface {
       light.decay = PROP_LIGHT_DECAY;
       light.intensity = intensity;
     });
+    if (this.stage !== undefined) lightStage(this.propLights, this.stage);
   }
 
   /**
@@ -5864,7 +5944,7 @@ export class WorldScene implements WorldRenderSurface {
 
   private focusCamera(focus: THREE.Vector3): void {
     this.focus.copy(focus);
-    const position = cameraPosition({ x: focus.x, y: focus.y, z: focus.z });
+    const position = cameraPosition({ x: focus.x, y: focus.y, z: focus.z }, this.stage?.pitchDegrees);
     this.camera.position.set(position.x, position.y, position.z);
     this.camera.lookAt(focus);
     this.camera.position.add(this.shake);
@@ -6330,7 +6410,7 @@ const BUBBLE_GLIDE_SECONDS = 0.07;
 /** How much of a figure's standing height its head takes up. */
 const HEAD_SHARE = 0.4;
 /** Plaque draw orders, a later one drawn over an earlier; the bands below full health take one each from `hurt` up, the least hurt first. */
-const PLAQUE_ORDER = { rest: 1, own: 2, hurt: 3, seenThrough: 7.5, target: 8 } as const;
+const PLAQUE_ORDER = { rest: 1, hurt: 3, target: 8 } as const;
 /** How high a doorway stands as drawn, over its own ground. */
 const DOORWAY_TOP_HEIGHT = 2.2;
 /** How far past each side of a doorway a press still picks the door. */
@@ -6479,18 +6559,22 @@ function overlayQuad(art: RasterArt): { container: THREE.Object3D; plate: Overla
 }
 
 /**
- * Name plaque hanging just below the feet anchor.
+ * Name plaque hanging just below the feet anchor. Where a mouse can call a name up, a bare bar
+ * hangs as far down as it does under one. Under a finger it hangs at the feet, since the art a phone
+ * magnifies would else reach down to the next body.
  *
  * Hanging at negative Y alone would dip the quad below the floor plane, which always occludes
  * below-ground content under the downward 3/4 camera. The toward-camera Z advance compensates —
  * invisible under the orthographic projection, but it lifts the quad's world height above the
  * floor and draws it in front of the entity.
  */
-function namePlaqueQuad(name: string, background: string, bold: boolean, ink: string): { container: THREE.Object3D; plate: THREE.Mesh } {
-  const { container, plate, size } = overlayQuad(renderNamePlaque(name, background, bold, ink));
-  const drop = size.y + PLAQUE_FEET_GAP;
+function namePlaqueQuad(shown: Nameplate, keepsNameRoom: boolean): { container: THREE.Object3D; plate: THREE.Mesh } {
+  const art = renderNameplate(shown);
+  const { container, plate, size } = overlayQuad(art);
+  const top = PLAQUE_FEET_GAP + (keepsNameRoom ? art.topPixels : 0) * OVERLAY_METERS_PER_PIXEL;
+  const drop = size.y + top;
   const pitch = (ORTHO_RIG.pitchDegrees * Math.PI) / 180;
-  plate.position.set(0, -(size.y / 2 + PLAQUE_FEET_GAP), drop / Math.tan(pitch) + PLAQUE_FLOOR_CLEARANCE);
+  plate.position.set(0, -(size.y / 2 + top), drop / Math.tan(pitch) + PLAQUE_FLOOR_CLEARANCE);
   return { container, plate };
 }
 

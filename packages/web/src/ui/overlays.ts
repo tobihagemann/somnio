@@ -1,13 +1,13 @@
-import { PROTOCOL_BYTE_CAPS, SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
+import { PROTOCOL_BYTE_CAPS, utf8ByteLength } from '@somnio/protocol';
 import type { CharacterSummaryMessage } from '@somnio/protocol';
 import type { LoginCredentials, OverlayKind, RegistrationForm, VersionSkew } from '@/client';
-import { PEOPLES, isEmailAddress, isPeople, peopleLabelKey } from '@somnio/core';
+import { isEmailAddress } from '@somnio/core';
 import type { People } from '@somnio/core';
 import { t } from '@/i18n';
 import { SOUND_LEVELS } from '@/audio/soundSettings';
 import type { SoundLevel, SoundSettings } from '@/audio/soundSettings';
-import { button, card, checkbox, element, field, replaceChildren, scrim, select, setHidden, slider } from './dom';
-import { roleName } from './talentText';
+import { button, card, checkbox, element, field, keyCaps, scrim, setHidden, setSliderValue, slider } from './dom';
+import { DreamersScreen, NewDreamerScreen } from './dreamerScreens';
 
 /**
  * The `OverlayKind` cases. A browser client updates by reloading, so the version-skew overlay
@@ -27,9 +27,10 @@ export interface OverlayCallbacks {
   /** Back out of the registration form to login, dropping its inline error. Bound to Esc and Cancel alike. */
   onCancelRegistration: () => void;
   onLeaveGame: () => void;
+  onLogOut: () => void;
   onPlay: (characterId: string) => void;
   onCreateCharacter: (name: string, people: People) => void;
-  /** Back out of the New Dreamer form to the card, dropping its inline error. Bound to Esc and Cancel alike. */
+  /** Back out of New Dreamer to Your Dreamers, dropping its inline error. Bound to Esc and Back alike. */
   onCancelNewCharacter: () => void;
   onDeleteCharacter: (characterId: string) => void;
   onLogOutOtherBrowsers: () => void;
@@ -38,22 +39,35 @@ export interface OverlayCallbacks {
   /** The volume settings as they stand, which the Options overlay shows each time it opens. */
   soundSettings: () => SoundSettings;
   onSoundSettings: (settings: SoundSettings) => void;
-  appVersion: string;
-}
-
-/** Built as a function rather than a module constant so `t` runs after the locale is resolved. */
-function peopleOptions(): { value: string; label: string }[] {
-  return PEOPLES.map((people) => ({ value: people, label: t(peopleLabelKey(people)) }));
+  /** Whether the primary pointer is a finger, whose device has none of the keys Options names. */
+  coarse: boolean;
 }
 
 /** A sound level from 0 to 1 as a slider's value, in hundredths. */
-function sliderValue(level: number): string {
-  return String(Math.round(level * 100));
+function sliderValue(level: number): number {
+  return Math.round(level * 100);
 }
 
-/** A people the client does not know shows as sent rather than not at all. */
-function peopleName(people: string): string {
-  return isPeople(people) ? t(peopleLabelKey(people)) : people;
+/** Names on `control` the keys pressed together that do the same, drawn as keys after the words in `place` and read out as the control's description. */
+function nameKeys(control: HTMLElement, place: HTMLElement, ...keys: readonly string[]): void {
+  place.append(keyCaps(keys));
+  control.setAttribute('aria-description', keys.join('+'));
+}
+
+/** What the world is built on that others made, by whom: the models first, then what is heard, then the letters. */
+function credits(): HTMLElement {
+  const lines: readonly (readonly [work: string, ...by: string[]])[] = [
+    [t('Some of the characters and props'), 'KayKit'],
+    [t('The Ghost, and how the Wolf moves'), 'Quaternius'],
+    [t('The model behind the Boar'), 'Teh_Bucket'],
+    [t('Sound effects'), 'Imphenzia'],
+    [t("The music's instruments"), 'Versilian Studios'],
+    [t('Fonts'), 'Omnibus-Type', 'Huerta Tipográfica'],
+  ];
+  return element('dl', {
+    className: 'about-credits',
+    children: lines.flatMap(([work, ...by]) => [element('dt', { text: work }), ...by.map((name) => element('dd', { text: name }))]),
+  });
 }
 
 export class Overlays {
@@ -80,18 +94,8 @@ export class Overlays {
     passwordRepeat: HTMLInputElement;
     error: HTMLElement;
   };
-  private readonly characterList: HTMLElement;
-  private readonly characterError: HTMLElement;
-  private readonly newCharacterButton: HTMLButtonElement;
-  private readonly charactersFull: HTMLElement;
-  /** What the card's rows were last built from, so a repaint that changed neither leaves the buttons standing. */
-  private shownCharacters: { characters: readonly CharacterSummaryMessage[]; locked: boolean } | undefined;
-  private readonly newCharacter: {
-    name: HTMLInputElement;
-    people: HTMLSelectElement;
-    submit: HTMLButtonElement;
-    error: HTMLElement;
-  };
+  readonly dreamers: DreamersScreen;
+  readonly newDreamer: NewDreamerScreen;
   private readonly deleteMessage: HTMLElement;
   private deleteTarget: CharacterSummaryMessage | undefined;
   private readonly skewMessage: HTMLElement;
@@ -127,20 +131,16 @@ export class Overlays {
         password.row,
         remember.row,
         this.loginError,
-        element('div', {
-          className: 'form-actions',
-          children: [
-            element('button', {
-              className: 'fantasy-button',
-              text: t('Log In'),
-              attributes: { type: 'submit' },
-            }),
-          ],
+        element('button', {
+          className: 'fantasy-button fantasy-button--main login-submit',
+          text: t('Log In'),
+          attributes: { type: 'submit' },
         }),
         element('p', {
-          className: 'form-note',
+          className: 'form-note login-new',
           children: [
-            button(t("If you don't have an account, click here!"), () => this.callbacks.onShowOverlay({ kind: 'registration' }), { className: 'link-button' }),
+            document.createTextNode(`${t('New here?')} `),
+            button(t('Create an account'), () => this.callbacks.onShowOverlay({ kind: 'registration' }), { className: 'link-button' }),
           ],
         }),
       ],
@@ -153,17 +153,17 @@ export class Overlays {
       this.submitLogin();
     });
 
-    const regEmail = field(t('Email:'), {
+    const regEmail = field(t('Email'), {
       type: 'email',
       autocomplete: 'username',
       maxUTF8Bytes: PROTOCOL_BYTE_CAPS.identifier,
     });
-    const regPassword = field(t('Password:'), {
+    const regPassword = field(t('Password'), {
       type: 'password',
       autocomplete: 'new-password',
       maxUTF8Bytes: PROTOCOL_BYTE_CAPS.password,
     });
-    const regRepeat = field(t('Repeat password:'), {
+    const regRepeat = field(t('Repeat password'), {
       type: 'password',
       autocomplete: 'new-password',
       maxUTF8Bytes: PROTOCOL_BYTE_CAPS.password,
@@ -190,7 +190,7 @@ export class Overlays {
             // reopened form.
             button(t('Cancel'), () => this.callbacks.onCancelRegistration()),
             element('button', {
-              className: 'fantasy-button',
+              className: 'fantasy-button fantasy-button--main',
               text: t('Sign Up'),
               attributes: { type: 'submit' },
             }),
@@ -204,47 +204,26 @@ export class Overlays {
       this.submitRegistration();
     });
 
-    // The character card: every dreamer of the account with Play and Delete, then a new one or out.
-    this.characterList = element('div', { attributes: { role: 'list', 'aria-label': t('Your Dreamers') } });
-    this.characterError = element('p', { className: 'form-error hidden' });
-    this.charactersFull = element('p', { className: 'form-note hidden', text: t('Delete a dreamer to make room for a new one.') });
-    this.newCharacterButton = button(t('New Dreamer'), () => this.callbacks.onShowOverlay({ kind: 'newCharacter' }));
-    const characters = element('div', {
-      children: [
-        this.characterList,
-        this.charactersFull,
-        this.characterError,
-        element('div', {
-          className: 'form-actions',
-          children: [button(t('Log Out'), () => this.callbacks.onLeaveGame()), this.newCharacterButton],
-        }),
-      ],
+    this.dreamers = new DreamersScreen({
+      onPlay: (characterId) => this.callbacks.onPlay(characterId),
+      onDelete: (character) => this.callbacks.onShowOverlay({ kind: 'deleteCharacter', character }),
+      onNewDreamer: () => this.callbacks.onShowOverlay({ kind: 'newCharacter' }),
+      onLogOut: () => this.callbacks.onLogOut(),
     });
-
-    const newName = field(t('Name:'), { maxUTF8Bytes: PROTOCOL_BYTE_CAPS.identifier });
-    const newPeople = select(t('People:'), peopleOptions());
-    const newSubmit = element('button', { className: 'fantasy-button', text: t('Create'), attributes: { type: 'submit' } });
-    this.newCharacter = { name: newName.input, people: newPeople.input, submit: newSubmit, error: element('p', { className: 'form-error hidden' }) };
-    const newCharacterForm = element('form', {
-      children: [
-        newName.row,
-        newPeople.row,
-        this.newCharacter.error,
-        element('div', {
-          className: 'form-actions',
-          children: [button(t('Cancel'), () => this.callbacks.onCancelNewCharacter()), newSubmit],
-        }),
-      ],
-    });
-    newCharacterForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      this.submitNewCharacter();
+    this.newDreamer = new NewDreamerScreen({
+      onCreate: (name, people) => this.callbacks.onCreateCharacter(name, people),
+      onBack: () => this.callbacks.onCancelNewCharacter(),
+      coarse: this.callbacks.coarse,
     });
 
     this.deleteMessage = element('p', { className: 'service-text' });
-    const confirmDelete = button(t('Delete'), () => {
-      if (this.deleteTarget !== undefined) this.callbacks.onDeleteCharacter(this.deleteTarget.id);
-    });
+    const confirmDelete = button(
+      t('Delete'),
+      () => {
+        if (this.deleteTarget !== undefined) this.callbacks.onDeleteCharacter(this.deleteTarget.id);
+      },
+      { className: 'fantasy-button fantasy-button--danger' },
+    );
     const keep = button(t('Cancel'), () => this.callbacks.onShowOverlay({ kind: 'characters' }));
     const deleteCharacter = element('div', {
       children: [this.deleteMessage, element('div', { className: 'menu-actions', children: [confirmDelete, keep] })],
@@ -258,7 +237,7 @@ export class Overlays {
     const gameMenu = element('div', {
       className: 'menu-actions',
       children: [
-        button(t('Resume'), () => this.callbacks.onResume()),
+        button(t('Resume'), () => this.callbacks.onResume(), { className: 'fantasy-button fantasy-button--main' }),
         button(t('Options'), () => this.callbacks.onShowOverlay({ kind: 'options' })),
         button(t('Leave Game'), () => this.callbacks.onLeaveGame()),
         this.logOutOtherBrowsers,
@@ -279,7 +258,7 @@ export class Overlays {
     const sound = this.callbacks.soundSettings();
     const level = (labelText: string, key: SoundLevel) => {
       const { row, input } = slider(labelText);
-      input.value = sliderValue(sound[key]);
+      setSliderValue(input, sliderValue(sound[key]));
       input.addEventListener('input', () => this.changeSound({ [key]: Number(input.value) / 100 }));
       return { row, input };
     };
@@ -292,40 +271,41 @@ export class Overlays {
     const mute = checkbox(t('Mute'), sound.muted);
     this.mute = mute.input;
     this.mute.addEventListener('change', () => this.changeSound({ muted: this.mute.checked }));
+    const fullscreen = button(t('Fullscreen'), () => this.callbacks.onToggleFullscreen());
+    if (!this.callbacks.coarse) {
+      nameKeys(mute.input, mute.row, 'M');
+      nameKeys(fullscreen, fullscreen, 'Alt', 'Enter');
+    }
     const options = element('div', {
+      className: 'options',
       children: [
-        element('h2', { className: 'service-heading options-heading', text: t('Sound') }),
-        ...SOUND_LEVELS.map((key) => this.soundLevels[key].row),
-        mute.row,
-        element('p', { className: 'service-text', text: t('M also mutes and unmutes the sound.') }),
-        element('p', { className: 'service-text', text: t('Alt+Enter also enters and leaves fullscreen.') }),
+        element('section', {
+          children: [
+            element('h2', { className: 'service-heading options-heading', text: t('Sound') }),
+            ...SOUND_LEVELS.map((key) => this.soundLevels[key].row),
+            mute.row,
+          ],
+        }),
+        element('hr', { className: 'fantasy-divider' }),
         element('div', {
           className: 'menu-actions',
-          children: [button(t('Fullscreen'), () => this.callbacks.onToggleFullscreen()), button(t('Close'), () => this.callbacks.onDismissOverlay())],
+          children: [fullscreen, button(t('Close'), () => this.callbacks.onDismissOverlay(), { className: 'fantasy-button fantasy-button--main' })],
         }),
       ],
     });
 
-    // `AboutOverlayView`'s centered column: its own flanked `largeTitle` heading, the version and
-    // copyright, the revival blurb, then the pack credits under a plain rule. The packs are named
-    // in the order the world is built out of them, models first.
+    // A centered column: the copyright, the revival blurb, then the credits under a rule.
     const about = element('div', {
       className: 'about-panel',
       children: [
-        element('h1', { className: 'overlay-title overlay-title--large', text: t('Somnio') }),
-        element('p', { text: t('Version: %@', this.callbacks.appVersion) }),
         element('p', { className: 'about-caption', text: t('Copyright') }),
         element('p', { className: 'about-caption about-blurb', text: t('Thanks paragraph') }),
         element('hr', { className: 'fantasy-divider' }),
-        element('div', {
-          className: 'about-credits',
-          children: [
-            element('p', { text: t('3D characters and props by KayKit.') }),
-            element('p', { text: t("Ghost model, and the Wolf's rig and base motion, by Quaternius.") }),
-            element('p', { text: t('Boar model based on one by Teh_Bucket.') }),
-            element('p', { text: t('UI borders by Kenney.') }),
-          ],
+        element('p', {
+          className: 'about-caption about-blurb',
+          text: t('The music, the interface, and much of the world were made for Somnio. Some of it builds on the work of others:'),
         }),
+        credits(),
         element('div', {
           className: 'form-actions',
           children: [button(t('OK'), () => this.callbacks.onDismissOverlay())],
@@ -333,8 +313,9 @@ export class Overlays {
       ],
     });
 
-    this.skewMessage = element('p');
+    this.skewMessage = element('p', { className: 'service-text' });
     const updateRequired = element('div', {
+      className: 'notice',
       children: [
         this.skewMessage,
         element('div', {
@@ -346,15 +327,15 @@ export class Overlays {
 
     this.views = {
       // The wordmark above the card names the game, so the card shows no title of its own.
-      login: scrim(card(t('Somnio'), [loginForm], 'default', 'accessibleOnly')),
-      registration: scrim(card(t('Sign Up'), [registrationForm], 'default', 'accessibleOnly')),
-      characters: scrim(card(t('Your Dreamers'), [characters], 'default', 'accessibleOnly')),
-      newCharacter: scrim(card(t('New Dreamer'), [newCharacterForm], 'default', 'accessibleOnly')),
+      login: scrim(card(t('Somnio'), [loginForm], 'credentials', 'accessibleOnly')),
+      registration: scrim(card(t('Sign Up'), [registrationForm], 'credentials')),
+      characters: scrim(this.dreamers.root),
+      newCharacter: scrim(this.newDreamer.root),
       deleteCharacter: scrim(card(t('Delete Dreamer'), [deleteCharacter], 'menu')),
       gameMenu: scrim(card(t('Somnio'), [gameMenu], 'menu')),
       logOutOtherBrowsers: scrim(card(t('Log Out Other Browsers'), [logOutOtherBrowsers], 'menu')),
-      options: scrim(card(t('Options'), [options], 'menu')),
-      about: scrim(card(t('About Somnio'), [about], 'default', 'accessibleOnly')),
+      options: scrim(card(t('Options'), [options], 'options')),
+      about: scrim(card(t('About Somnio'), [about])),
       updateRequired: scrim(card(t('Update required'), [updateRequired])),
     };
     this.root = element('div', { children: Object.values(this.views) });
@@ -380,57 +361,13 @@ export class Overlays {
     if (overlay?.kind === 'options') this.showSoundSettings(this.callbacks.soundSettings());
     if (overlay?.kind === 'login') this.loginEmail.focus();
     if (overlay?.kind === 'registration') this.registration.email.focus();
-    if (overlay?.kind === 'newCharacter') this.newCharacter.name.focus();
+    if (overlay?.kind === 'newCharacter') this.newDreamer.focus();
   }
 
-  /**
-   * The card's rows, one per dreamer. While the server answers, Play, Delete, New Dreamer, and the
-   * form's Create are locked, and Log Out is not. The shell repaints on every state change, and a row
-   * replaced between press and release loses its click.
-   */
-  renderCharacters(characters: readonly CharacterSummaryMessage[], locked: boolean): void {
-    const shown = this.shownCharacters;
-    if (shown?.characters === characters && shown.locked === locked) return;
-    this.shownCharacters = { characters, locked };
-    const full = characters.length >= SOMNIO_PROTOCOL_CONSTANTS.maxCharactersPerAccount;
-    setHidden(this.newCharacterButton, full);
-    setHidden(this.charactersFull, !full);
-    this.newCharacterButton.disabled = locked;
-    this.newCharacter.submit.disabled = locked;
-    replaceChildren(
-      this.characterList,
-      characters.length === 0
-        ? [element('p', { className: 'form-note', text: t('No dreamers yet. Create one to enter the world.') })]
-        : characters.map((character) => this.characterRow(character, locked)),
-    );
-  }
-
-  private characterRow(character: CharacterSummaryMessage, locked: boolean): HTMLElement {
-    const play = button(t('Play'), () => this.callbacks.onPlay(character.id));
-    const remove = button(t('Delete'), () => this.callbacks.onShowOverlay({ kind: 'deleteCharacter', character }));
-    play.disabled = locked;
-    remove.disabled = locked;
-    return element('div', {
-      className: 'character-row',
-      attributes: { role: 'listitem' },
-      children: [
-        element('div', {
-          className: 'character-row__who',
-          children: [
-            element('strong', { text: character.name }),
-            element('span', {
-              className: 'character-row__traits',
-              children: [
-                element('span', { text: peopleName(character.people) }),
-                element('span', { text: character.role === undefined ? t('No role yet') : roleName(character.role) }),
-              ],
-            }),
-          ],
-        }),
-        play,
-        remove,
-      ],
-    });
+  /** The account's dreamers, or `undefined` while no screen shows them; `locked` while the server answers a request about them. */
+  renderCharacters(characters: readonly CharacterSummaryMessage[] | undefined, locked: boolean): void {
+    this.dreamers.render(characters, locked);
+    this.newDreamer.setLocked(locked);
   }
 
   private renderDeleteCharacter(character: CharacterSummaryMessage): void {
@@ -440,7 +377,7 @@ export class Overlays {
 
   /** Sets the Options overlay's sliders and Mute to `settings`. */
   showSoundSettings(settings: SoundSettings): void {
-    for (const key of SOUND_LEVELS) this.soundLevels[key].input.value = sliderValue(settings[key]);
+    for (const key of SOUND_LEVELS) setSliderValue(this.soundLevels[key].input, sliderValue(settings[key]));
     this.mute.checked = settings.muted;
   }
 
@@ -460,7 +397,7 @@ export class Overlays {
    * is what keeps a departing player's credentials from being handed to whoever opens the login card
    * next on a shared browser. The registration form counts: abandoning it leaves a plaintext
    * password in the DOM that no later login touches, and it is reachable from the same card. The
-   * card's last error and a half-typed New Dreamer go too, since they belong to the departing account.
+   * dreamers' last error and a half-typed New Dreamer go too, since they belong to the departing account.
    */
   clearCredentialForms(): void {
     this.loginEmail.value = '';
@@ -471,14 +408,8 @@ export class Overlays {
     this.registration.password.value = '';
     this.registration.passwordRepeat.value = '';
     this.showRegistrationError(undefined);
-    this.clearNewCharacterForm();
-    this.showCharacterError(undefined);
-  }
-
-  clearNewCharacterForm(): void {
-    this.newCharacter.name.value = '';
-    this.newCharacter.people.value = PEOPLES[0];
-    this.showNewCharacterError(undefined);
+    this.newDreamer.clear();
+    this.dreamers.showError(undefined);
   }
 
   showLoginError(message: string | undefined): void {
@@ -501,16 +432,6 @@ export class Overlays {
   showRegistrationError(message: string | undefined): void {
     this.registration.error.textContent = message ?? '';
     setHidden(this.registration.error, message === undefined);
-  }
-
-  showCharacterError(message: string | undefined): void {
-    this.characterError.textContent = message ?? '';
-    setHidden(this.characterError, message === undefined);
-  }
-
-  showNewCharacterError(message: string | undefined): void {
-    this.newCharacter.error.textContent = message ?? '';
-    setHidden(this.newCharacter.error, message === undefined);
   }
 
   /**
@@ -571,17 +492,10 @@ export class Overlays {
     this.loginPassword.value = password;
     this.callbacks.onRegister({ email, password, passwordRepeat });
   }
+}
 
-  /** The server holds a dreamer's name to the name policy; this only spares the round trip for an empty or over-long one. */
-  private submitNewCharacter(): void {
-    const name = this.newCharacter.name.value.trim();
-    if (utf8ByteLength(name) === 0 || utf8ByteLength(name) > PROTOCOL_BYTE_CAPS.identifier) {
-      this.showNewCharacterError(t('That name uses characters Somnio does not allow.'));
-      return;
-    }
-    this.showNewCharacterError(undefined);
-    this.callbacks.onCreateCharacter(name, this.newCharacter.people.value as People);
-  }
+function noticeText(text: string): HTMLElement {
+  return element('div', { className: 'notice', children: [element('p', { className: 'service-text', text })] });
 }
 
 /**
@@ -599,26 +513,18 @@ export class BlockingNotices {
     this.webglView = element('div', {
       className: 'blocking-notice hidden',
       children: [
-        card(t('This browser cannot render 3D graphics.'), [
-          element('p', {
-            text: t('Somnio needs WebGL. Try a current version of Safari, Chrome, or Firefox.'),
-          }),
-        ]),
+        card(t('This browser cannot render 3D graphics.'), [noticeText(t('Somnio needs WebGL. Try a current version of Safari, Chrome, or Firefox.'))]),
       ],
     });
     this.uprightView = element('div', {
       className: 'blocking-notice hidden',
       children: [
-        card(t('Turn your phone sideways.'), [
-          element('p', {
-            text: t('Somnio is played in landscape. Tap the ground to walk, and tap a nightmare to target it.'),
-          }),
-        ]),
+        card(t('Turn your phone sideways.'), [noticeText(t('Somnio is played in landscape. Tap the ground to walk, and tap a nightmare to target it.'))]),
       ],
     });
     this.loadingView = element('div', {
       className: 'blocking-notice hidden',
-      children: [card(t('Loading the world...'), [])],
+      children: [card(t('Loading the world...'), [noticeText(t('Loading the world...'))], 'menu', 'accessibleOnly')],
     });
     this.root = element('div', {
       children: [this.loadingView, this.uprightView, this.webglView],

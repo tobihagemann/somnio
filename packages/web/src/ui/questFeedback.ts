@@ -34,30 +34,42 @@ export interface QuestTurnIn {
 /**
  * What moved in the quests held, said over the world under the target frame: one line as a count
  * moves, and a banner, larger and in gold, as a quest is taken on, done, or turned in, a level is
- * risen, a path is taken, or a master resets the talents. One shows at a time. A newer count
- * replaces the line and starts it over, and a banner cuts it short. A banner arriving while another
- * shows waits its turn, and so does a count, behind every banner waiting, the newest replacing any
- * count that waits. Each is timed on the HUD's clock and ends on its tick.
+ * risen, a path is taken, or a master resets the talents. Each is timed on the HUD's clock and ends on
+ * its tick.
+ *
+ * One shows at a time. A newer count replaces the line and starts it over, and a banner cuts the line
+ * short. A banner waits behind those that show or wait before it. A count waits behind every banner,
+ * and the newest replaces any count that waits.
+ *
+ * What is taller than the room left to it (`tick`) waits as well, in the same order, but a count that
+ * fits passes a banner that does not. What showed as the room went goes back to the head, unless it
+ * had half its time already or, for a count, a newer one waits.
  */
 export class QuestFeedback {
   readonly line: HTMLElement;
   readonly banner: HTMLElement;
-  private shown: { place: HTMLElement; endsAtMs: number } | undefined;
+  private shown: { place: HTMLElement; said: HTMLElement; startedAtMs: number; durationMs: number } | undefined;
   private readonly waitingBanners: HTMLElement[] = [];
-  private waitingCount: QuestCount | undefined;
+  private waitingCount: HTMLElement | undefined;
+  private room = Infinity;
+  /** How tall each saying stands, and in how wide a column, since a narrower one wraps it. */
+  private readonly heights = new WeakMap<HTMLElement, { height: number; width: number }>();
 
   constructor() {
     this.line = element('div', { className: 'hud-quest-line hidden', attributes: { role: 'status', 'aria-live': 'polite' } });
     this.banner = element('div', { className: 'hud-quest-banner hidden', attributes: { role: 'status', 'aria-live': 'polite' } });
   }
 
-  /** Says a count over the world, at once unless a banner shows. */
-  showCount(count: QuestCount, nowMs: number): void {
-    if (this.shown?.place === this.banner) this.waitingCount = count;
-    else this.sayCount(count, nowMs);
+  /** Says a count over the world, in its turn. */
+  showCount({ text, count }: QuestCount, nowMs: number): void {
+    this.waitingCount = element('p', {
+      className: 'hud-quest-line__said',
+      children: [document.createTextNode(`${text} `), element('span', { className: 'hud-quest-line__count', text: count })],
+    });
+    this.sayNext(nowMs);
   }
 
-  /** Says a quest taken on over the world, at once unless another banner shows. */
+  /** Says a quest taken on over the world, in its turn. */
   showAccepted({ title, lines }: QuestAccepted, nowMs: number): void {
     this.showBanner(
       title,
@@ -67,12 +79,12 @@ export class QuestFeedback {
     );
   }
 
-  /** Says a quest done over the world, at once unless another banner shows. */
+  /** Says a quest done over the world, in its turn. */
   showDone({ title, returnTo }: QuestDone, nowMs: number): void {
     this.showBanner(title, [element('p', { className: 'hud-quest-banner__line', text: returnTo })], nowMs);
   }
 
-  /** Says a quest turned in over the world, at once unless another banner shows. */
+  /** Says a quest turned in over the world, in its turn. */
   showTurnIn({ title, paid, items }: QuestTurnIn, nowMs: number): void {
     this.showBanner(
       title,
@@ -84,7 +96,7 @@ export class QuestFeedback {
     );
   }
 
-  /** Says a path taken over the world, its name in gold under a small `kicker`, at once unless another banner shows. */
+  /** Says a path taken over the world, its name in gold under a small `kicker`, in its turn. */
   showPathTaken(kicker: string, title: string, lines: readonly string[], nowMs: number): void {
     this.showBanner(
       title,
@@ -95,8 +107,8 @@ export class QuestFeedback {
   }
 
   /**
-   * Says a level risen or a tree reset over the world, at once unless another banner shows: `title`
-   * over `lines`, then what the level gave the pools, small, where there is room for it.
+   * Says a level risen or a tree reset over the world, in its turn: `title` over `lines`, then what the level
+   * gave the pools, small, where there is room for it.
    */
   showLevelUp(title: string, lines: readonly string[], gains: string | undefined, nowMs: number): void {
     this.showBanner(
@@ -109,18 +121,42 @@ export class QuestFeedback {
     );
   }
 
-  /** Ends what has had its time, and says what waits next. */
-  tick(nowMs: number): void {
-    if (this.shown === undefined || nowMs < this.shown.endsAtMs) return;
-    this.end();
-    const banner = this.waitingBanners.shift();
-    if (banner !== undefined) {
+  /** Ends what has had its time, takes back what is taller than `room` now, and says what waits next and fits. `room` is in px, and nothing fits in 0. */
+  tick(nowMs: number, room: number): void {
+    this.room = room;
+    if (this.shown !== undefined) {
+      if (!this.fits(this.shown.place, this.shown.said)) this.takeBack(nowMs);
+      else if (nowMs >= this.shown.startedAtMs + this.shown.durationMs) this.end();
+    }
+    this.sayNext(nowMs);
+  }
+
+  /** Says the banner that has waited longest, or else the count that waits, where it fits. Only a banner showing holds either back. */
+  private sayNext(nowMs: number): void {
+    if (this.shown?.place === this.banner) return;
+    const [banner] = this.waitingBanners;
+    if (banner !== undefined && this.fits(this.banner, banner)) {
+      this.waitingBanners.shift();
       this.say(this.banner, banner, QUEST_BANNER_MS, nowMs);
       return;
     }
     const count = this.waitingCount;
+    if (count === undefined || !this.fits(this.line, count)) return;
     this.waitingCount = undefined;
-    if (count !== undefined) this.sayCount(count, nowMs);
+    this.say(this.line, count, QUEST_LINE_MS, nowMs);
+  }
+
+  /** Whether the room holds what is said. */
+  private fits(place: HTMLElement, said: HTMLElement): boolean {
+    if (this.room === Infinity) return true;
+    if (this.room <= 0) return false;
+    const width = place.parentElement?.clientWidth ?? 0;
+    let measured = this.heights.get(said);
+    if (measured?.width !== width) {
+      measured = { height: standingHeight(place, said), width };
+      this.heights.set(said, measured);
+    }
+    return measured.height <= this.room;
   }
 
   /** Takes away what shows and what waits, as the HUD hides. */
@@ -130,29 +166,27 @@ export class QuestFeedback {
     this.waitingCount = undefined;
   }
 
-  private sayCount({ text, count }: QuestCount, nowMs: number): void {
-    const said = element('p', {
-      className: 'hud-quest-line__said',
-      children: [document.createTextNode(`${text} `), element('span', { className: 'hud-quest-line__count', text: count })],
-    });
-    this.say(this.line, said, QUEST_LINE_MS, nowMs);
+  private takeBack(nowMs: number): void {
+    const shown = this.shown;
+    if (shown === undefined) return;
+    this.end();
+    if (nowMs >= shown.startedAtMs + shown.durationMs / 2) return;
+    if (shown.place === this.banner) this.waitingBanners.unshift(shown.said);
+    else this.waitingCount ??= shown.said;
   }
 
-  /** A banner, its title in gold over its lines and under a small `kicker` where it has one, said at once unless another banner shows, when it waits its turn. */
+  /** A banner, its title in gold over its lines and under a small `kicker` where it has one, said at once unless it has to wait its turn. */
   private showBanner(title: string, lines: readonly HTMLElement[], nowMs: number, kicker?: string): void {
     const said = element('div', {
       className: 'hud-quest-banner__said',
       children: [
         ...(kicker === undefined ? [] : [element('p', { className: 'hud-quest-banner__kicker', text: kicker })]),
-        element('p', {
-          className: 'overlay-title hud-quest-banner__title',
-          children: [element('span', { className: 'hud-quest-banner__title-text', text: title })],
-        }),
+        element('p', { className: 'hud-quest-banner__title', text: title }),
         ...lines,
       ],
     });
-    if (this.shown?.place === this.banner) this.waitingBanners.push(said);
-    else this.say(this.banner, said, QUEST_BANNER_MS, nowMs);
+    this.waitingBanners.push(said);
+    this.sayNext(nowMs);
   }
 
   /** Shows what is said in its place for its time. Its fade is a CSS animation, which starts only on a new element, so each saying is one. */
@@ -161,7 +195,7 @@ export class QuestFeedback {
     said.style.animationDuration = `${durationMs}ms`;
     place.replaceChildren(said);
     setHidden(place, false);
-    this.shown = { place, endsAtMs: nowMs + durationMs };
+    this.shown = { place, said, startedAtMs: nowMs, durationMs };
   }
 
   private end(): void {
@@ -170,4 +204,18 @@ export class QuestFeedback {
     this.shown.place.replaceChildren();
     this.shown = undefined;
   }
+}
+
+/**
+ * How tall `said` stands in `place`, in px. A copy laid out beside `place` is measured, since moving
+ * what shows would start its fade over and have a screen reader say it again.
+ */
+function standingHeight(place: HTMLElement, said: HTMLElement): number {
+  const copy = element('div', { className: place.className, attributes: { 'aria-hidden': 'true' }, children: [said.cloneNode(true)] });
+  Object.assign(copy.style, { position: 'absolute', insetInline: '0', visibility: 'hidden' });
+  setHidden(copy, false);
+  place.after(copy);
+  const height = copy.offsetHeight;
+  copy.remove();
+  return height;
 }

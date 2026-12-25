@@ -150,6 +150,7 @@ const PAYLOAD_DECODERS: Record<SomnioMessageTag, PayloadDecoder> = {
   sell: decodeSellMessage,
   buyBack: decodeBuyBackMessage,
   wake: decodeEmptyMessage,
+  leaveGame: decodeEmptyMessage,
   redeemSession: decodeRedeemSessionMessage,
   revokeSession: decodeRevokeSessionMessage,
   revokeOtherSessions: decodeEmptyMessage,

@@ -227,16 +227,29 @@ export function mayTakeBounty(bounty: Bounty, log: QuestLog): boolean {
 export type BountiesClosed = 'giveUpOne' | 'nextDay';
 
 /**
- * Why the dreamer may take on no other bounty of day `day`, or `undefined` while they hold and have
- * turned in fewer than `DAILY_BOUNTY_LIMIT` of its bounties together, wherever each was rolled. It is
- * `nextDay` once that many are turned in, else `giveUpOne`. A bounty given up leaves no trace in the
- * log, so the day opens again whenever the count falls below three.
+ * How many bounties of day `day` the dreamer has taken: those they hold and have turned in together,
+ * wherever each was rolled. A bounty given up leaves no trace in the log, so it counts no longer.
+ */
+export function bountiesTaken(day: number, log: QuestLog): number {
+  return log.active.filter((held) => bountyOfDay(day, held.questId)).length + bountiesTurnedIn(day, log);
+}
+
+function bountiesTurnedIn(day: number, log: QuestLog): number {
+  return log.done.filter((questId) => bountyOfDay(day, questId)).length;
+}
+
+function bountyOfDay(day: number, questId: QuestOrBountyId): boolean {
+  return isBountyId(questId) && bountyDay(questId) === day;
+}
+
+/**
+ * Why the dreamer may take on no other bounty of day `day`, or `undefined` while they have taken
+ * fewer than `DAILY_BOUNTY_LIMIT` (`bountiesTaken`). It is `nextDay` once that many are turned in,
+ * else `giveUpOne`, since the day opens again whenever the count falls below three.
  */
 export function bountiesClosed(day: number, log: QuestLog): BountiesClosed | undefined {
-  const ofDay = (questId: QuestOrBountyId): boolean => isBountyId(questId) && bountyDay(questId) === day;
-  const turnedIn = log.done.filter(ofDay).length;
-  if (turnedIn + log.active.filter((held) => ofDay(held.questId)).length < DAILY_BOUNTY_LIMIT) return undefined;
-  return turnedIn >= DAILY_BOUNTY_LIMIT ? 'nextDay' : 'giveUpOne';
+  if (bountiesTaken(day, log) < DAILY_BOUNTY_LIMIT) return undefined;
+  return bountiesTurnedIn(day, log) >= DAILY_BOUNTY_LIMIT ? 'nextDay' : 'giveUpOne';
 }
 
 /** Whether taking the quest on would do nothing, as one held or turned in. */

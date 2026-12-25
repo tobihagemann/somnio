@@ -143,8 +143,8 @@ export function sayCombatText(said: CombatSaid): string {
  * while two show and `stepAside` to its side past them, and only fades.
  */
 export const COMBAT_TEXT = {
-  fontSize: 18,
-  edge: 3,
+  fontSize: 22,
+  edge: 2.5,
   seconds: 1.9,
   fadeSeconds: 0.6,
   out: 6,
@@ -165,12 +165,16 @@ export const COMBAT_TEXT_POOL_SIZE = 16;
  * much smaller than it is painted.
  */
 const CANVAS = { width: 288, rasterScale: 4 } as const;
-const CANVAS_HEIGHT = outlinedTextSize('0', COMBAT_TEXT).height;
+
+/** A line's height at its own size, in overlay pixels, in the font the game draws in. */
+function combatTextHeight(): number {
+  return outlinedTextSize('0', COMBAT_TEXT).height;
+}
 
 /** A line of the floating text: a plane with its foot at its origin, painted on a canvas of its own. */
 export class CombatTextMesh extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   /** Its height in overlay pixels at its own size. */
-  static readonly heightPixels = CANVAS_HEIGHT;
+  readonly heightPixels = combatTextHeight();
   /** Whom it floats over, when it rose on the effects' clock, and the side it went to, 1 right or −1 left. */
   overId = '';
   born = 0;
@@ -189,7 +193,7 @@ export class CombatTextMesh extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBa
   constructor(geometry: THREE.PlaneGeometry, material: THREE.MeshBasicMaterial) {
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS.width * CANVAS.rasterScale;
-    canvas.height = CANVAS_HEIGHT * CANVAS.rasterScale;
+    canvas.height = combatTextHeight() * CANVAS.rasterScale;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = false;
@@ -216,7 +220,7 @@ export class CombatTextMesh extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBa
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     context.setTransform(CANVAS.rasterScale * fit, 0, 0, CANVAS.rasterScale, 0, 0);
-    paintOutlinedText(context, text, style, size.width, CANVAS_HEIGHT);
+    paintOutlinedText(context, text, style, size.width, this.heightPixels);
   }
 }
 

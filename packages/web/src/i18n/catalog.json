@@ -3,9 +3,9 @@
     "en": "%1$@ already holds %2$@.",
     "de": "%1$@ hat %2$@ bereits angenommen."
   },
-  "%1$@ are drawing you back: %2$@ s": {
-    "en": "%1$@ are drawing you back: %2$@ s",
-    "de": "%1$@ holen dich zurück: %2$@ s"
+  "%@ draw you back": {
+    "en": "%@ draw you back",
+    "de": "%@ holen dich zurück"
   },
   "%1$@ asks from the %2$@, \"%3$@\"": {
     "en": "%1$@ asks from the %2$@, \"%3$@\"",
@@ -83,9 +83,9 @@
     "en": "%1$@ exclaims, \"%2$@\"",
     "de": "%1$@ ruft: „%2$@“"
   },
-  "%1$@ is drawing you back: %2$@ s": {
-    "en": "%1$@ is drawing you back: %2$@ s",
-    "de": "%1$@ holt dich zurück: %2$@ s"
+  "%@ draws you back": {
+    "en": "%@ draws you back",
+    "de": "%@ holt dich zurück"
   },
   "%1$@ lies fallen to the %2$@": {
     "en": "%1$@ lies fallen to the %2$@",
@@ -767,13 +767,33 @@
     "en": "...while stumbling",
     "de": "...beim Stolpern"
   },
-  "3D characters and props by KayKit.": {
-    "en": "3D characters and props by KayKit.",
-    "de": "3D-Charaktere und -Objekte von KayKit."
+  "The music, the interface, and much of the world were made for Somnio. Some of it builds on the work of others:": {
+    "en": "The music, the interface, and much of the world were made for Somnio. Some of it builds on the work of others:",
+    "de": "Die Musik, die Oberfläche und ein großer Teil der Welt sind für Somnio entstanden. Manches davon baut auf der Arbeit anderer auf:"
   },
-  "A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.": {
-    "en": "A new bounty is offered here every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.",
-    "de": "Jeden Tag um 00:00 UTC gibt es hier ein neues Kopfgeld, in %@. Jedes Kopfgeld, das du angenommen hast, verfällt dann, ob erfüllt oder nicht."
+  "Some of the characters and props": {
+    "en": "Some of the characters and props",
+    "de": "Einige Figuren und Objekte"
+  },
+  "The Ghost, and how the Wolf moves": {
+    "en": "The Ghost, and how the Wolf moves",
+    "de": "Das Gespenst und die Bewegungen des Wolfs"
+  },
+  "The model behind the Boar": {
+    "en": "The model behind the Boar",
+    "de": "Die Vorlage für den Keiler"
+  },
+  "Sound effects": {
+    "en": "Sound effects",
+    "de": "Soundeffekte"
+  },
+  "The music's instruments": {
+    "en": "The music's instruments",
+    "de": "Die Instrumente der Musik"
+  },
+  "Fonts": {
+    "en": "Fonts",
+    "de": "Schriften"
   },
   "A newer version is available. Please update your client to keep playing.": {
     "en": "A newer version is available. Please update your client to keep playing.",
@@ -798,10 +818,6 @@
   "Already logged in.": {
     "en": "Already logged in.",
     "de": "Du bist bereits angemeldet."
-  },
-  "Alt+Enter also enters and leaves fullscreen.": {
-    "en": "Alt+Enter also enters and leaves fullscreen.",
-    "de": "Alt+Enter schaltet das Vollbild auch ein und aus."
   },
   "Always see which way each fallen dreamer lies, however far off.": {
     "en": "Always see which way each fallen dreamer lies, however far off.",
@@ -1035,14 +1051,6 @@
     "en": "Buy back %1$@ for %2$@c",
     "de": "%1$@ für %2$@c zurückkaufen"
   },
-  "Buy back for %@c": {
-    "en": "Buy back for %@c",
-    "de": "Für %@c zurückkaufen"
-  },
-  "Buy for %@c": {
-    "en": "Buy for %@c",
-    "de": "Für %@c kaufen"
-  },
   "Calmed": {
     "en": "Calmed",
     "de": "Besänftigt"
@@ -1115,10 +1123,6 @@
     "en": "Could not log out other browsers. Try again.",
     "de": "Andere Browser konnten nicht abgemeldet werden. Versuche es erneut."
   },
-  "Create": {
-    "en": "Create",
-    "de": "Erstellen"
-  },
   "Cry": {
     "en": "Cry",
     "de": "Weinen"
@@ -1155,10 +1159,6 @@
     "en": "Delete a dreamer to make room for a new one.",
     "de": "Lösche einen Träumer, um Platz für einen neuen zu schaffen."
   },
-  "Done": {
-    "en": "Done",
-    "de": "Erfüllt"
-  },
   "Draw": {
     "en": "Draw",
     "de": "Zücken"
@@ -1178,10 +1178,6 @@
   "Email": {
     "en": "Email",
     "de": "E-Mail"
-  },
-  "Email:": {
-    "en": "Email:",
-    "de": "E-Mail:"
   },
   "Emotes": {
     "en": "Emotes",
@@ -1247,10 +1243,6 @@
     "en": "Fits only the %@ slot.",
     "de": "Passt nur in den Platz „%@“."
   },
-  "For sale": {
-    "en": "For sale",
-    "de": "Zu verkaufen"
-  },
   "Fullscreen": {
     "en": "Fullscreen",
     "de": "Vollbild"
@@ -1258,14 +1250,6 @@
   "Gear": {
     "en": "Gear",
     "de": "Ausrüstung"
-  },
-  "Ghost model, and the Wolf's rig and base motion, by Quaternius.": {
-    "en": "Ghost model, and the Wolf's rig and base motion, by Quaternius.",
-    "de": "Gespenst-Modell sowie Rig und Grundbewegungen des Wolfs von Quaternius."
-  },
-  "Boar model based on one by Teh_Bucket.": {
-    "en": "Boar model based on one by Teh_Bucket.",
-    "de": "Keiler-Modell nach einer Vorlage von Teh_Bucket."
   },
   "Drag": {
     "en": "Drag",
@@ -1335,9 +1319,13 @@
     "en": "Hide quests",
     "de": "Quests ausblenden"
   },
-  "If you don't have an account, click here!": {
-    "en": "If you don't have an account, click here!",
-    "de": "Noch keinen Account? Hier registrieren."
+  "New here?": {
+    "en": "New here?",
+    "de": "Neu hier?"
+  },
+  "Create an account": {
+    "en": "Create an account",
+    "de": "Account erstellen"
   },
   "In the off hand, it lets a Healer mend and use their abilities.": {
     "en": "In the off hand, it lets a Healer mend and use their abilities.",
@@ -1423,10 +1411,6 @@
     "en": "Logged out one other browser.",
     "de": "Einen anderen Browser abgemeldet."
   },
-  "M also mutes and unmutes the sound.": {
-    "en": "M also mutes and unmutes the sound.",
-    "de": "M schaltet den Ton auch stumm und wieder ein."
-  },
   "Main hand": {
     "en": "Main hand",
     "de": "Haupthand"
@@ -1483,10 +1467,6 @@
     "en": "Mystics only",
     "de": "Nur Mystiker"
   },
-  "Name:": {
-    "en": "Name:",
-    "de": "Name:"
-  },
   "Neck": {
     "en": "Neck",
     "de": "Hals"
@@ -1507,6 +1487,86 @@
     "en": "New Dreamer",
     "de": "Neuer Träumer"
   },
+  "Create Dreamer": {
+    "en": "Create Dreamer",
+    "de": "Träumer erstellen"
+  },
+  "Delete %@": {
+    "en": "Delete %@",
+    "de": "%@ löschen"
+  },
+  "Back": {
+    "en": "Back",
+    "de": "Zurück"
+  },
+  "Name": {
+    "en": "Name",
+    "de": "Name"
+  },
+  "People": {
+    "en": "People",
+    "de": "Volk"
+  },
+  "Name your dreamer": {
+    "en": "Name your dreamer",
+    "de": "Name deines Träumers"
+  },
+  "Give your dreamer a name first.": {
+    "en": "Give your dreamer a name first.",
+    "de": "Gib deinem Träumer zuerst einen Namen."
+  },
+  "That name is too long.": {
+    "en": "That name is too long.",
+    "de": "Der Name ist zu lang."
+  },
+  "the Waking": {
+    "en": "the Waking",
+    "de": "das Erwachen"
+  },
+  "the Deep": {
+    "en": "the Deep",
+    "de": "die Tiefe"
+  },
+  "the Shadow": {
+    "en": "the Shadow",
+    "de": "der Schatten"
+  },
+  "the Light": {
+    "en": "the Light",
+    "de": "das Licht"
+  },
+  "Born of spring's memory": {
+    "en": "Born of spring's memory",
+    "de": "Aus der Erinnerung des Frühlings geboren"
+  },
+  "Born of winter's memory": {
+    "en": "Born of winter's memory",
+    "de": "Aus der Erinnerung des Winters geboren"
+  },
+  "Born of autumn's memory": {
+    "en": "Born of autumn's memory",
+    "de": "Aus der Erinnerung des Herbstes geboren"
+  },
+  "Born of summer's memory": {
+    "en": "Born of summer's memory",
+    "de": "Aus der Erinnerung des Sommers geboren"
+  },
+  "Curious and adaptable, fresh through the Library gate.": {
+    "en": "Curious and adaptable, fresh through the Library gate.",
+    "de": "Neugierig und anpassungsfähig, frisch durch das Tor der Bibliothek getreten."
+  },
+  "Stone-skinned giants who speak rarely.": {
+    "en": "Stone-skinned giants who speak rarely.",
+    "de": "Riesen mit steinerner Haut, die selten sprechen."
+  },
+  "Quick, wary, and half-translucent.": {
+    "en": "Quick, wary, and half-translucent.",
+    "de": "Flink, wachsam und halb durchscheinend."
+  },
+  "Warm and selfless, born to mend.": {
+    "en": "Warm and selfless, born to mend.",
+    "de": "Warmherzig und selbstlos, zum Heilen geboren."
+  },
   "Next target": {
     "en": "Next target",
     "de": "Nächstes Ziel"
@@ -1526,6 +1586,22 @@
   "No bounties today.": {
     "en": "No bounties today.",
     "de": "Heute gibt es keine Kopfgelder."
+  },
+  "New bounties in %@": {
+    "en": "New bounties in %@",
+    "de": "Neue Kopfgelder in %@"
+  },
+  "New bounty in %@": {
+    "en": "New bounty in %@",
+    "de": "Neues Kopfgeld in %@"
+  },
+  "%1$@ of %2$@ taken today": {
+    "en": "%1$@ of %2$@ taken today",
+    "de": "Heute %1$@ von %2$@ angenommen"
+  },
+  "Any bounty you hold runs out then, done or not.": {
+    "en": "Any bounty you hold runs out then, done or not.",
+    "de": "Angenommene Kopfgelder verfallen dann, ob erfüllt oder nicht."
   },
   "No dreamer is near enough to share with.": {
     "en": "No dreamer is near enough to share with.",
@@ -1643,14 +1719,6 @@
     "en": "Password",
     "de": "Passwort"
   },
-  "Password:": {
-    "en": "Password:",
-    "de": "Passwort:"
-  },
-  "People:": {
-    "en": "People:",
-    "de": "Volk:"
-  },
   "Pick up": {
     "en": "Pick up",
     "de": "Aufheben"
@@ -1663,9 +1731,9 @@
     "en": "Players",
     "de": "Spieler"
   },
-  "Players: %@": {
-    "en": "Players: %@",
-    "de": "Spieler: %@"
+  "Dreamers here: %@": {
+    "en": "Dreamers here: %@",
+    "de": "Träumer hier: %@"
   },
   "Point": {
     "en": "Point",
@@ -1731,9 +1799,9 @@
     "en": "Renewing",
     "de": "Erneuerung"
   },
-  "Repeat password:": {
-    "en": "Repeat password:",
-    "de": "Passwort wiederholen:"
+  "Repeat password": {
+    "en": "Repeat password",
+    "de": "Passwort wiederholen"
   },
   "Resume": {
     "en": "Resume",
@@ -1767,10 +1835,6 @@
     "en": "Runs out in %@",
     "de": "Verfällt in %@"
   },
-  "Runs out in %@, when the board turns.": {
-    "en": "Runs out in %@, when the board turns.",
-    "de": "Verfällt in %@, wenn die Tafel wechselt."
-  },
   "Salute": {
     "en": "Salute",
     "de": "Salu\u00adtieren"
@@ -1795,13 +1859,13 @@
     "en": "Settings",
     "de": "Einstellungen"
   },
+  "Share": {
+    "en": "Share",
+    "de": "Teilen"
+  },
   "Share %@ with dreamers near you": {
     "en": "Share %@ with dreamers near you",
     "de": "%@ mit Träumern in deiner Nähe teilen"
-  },
-  "Share quest": {
-    "en": "Share quest",
-    "de": "Quest teilen"
   },
   "Sheathe": {
     "en": "Sheathe",
@@ -1907,13 +1971,17 @@
     "en": "Take %1$@. %2$@",
     "de": "%1$@ annehmen. %2$@"
   },
+  "Take": {
+    "en": "Take",
+    "de": "Annehmen"
+  },
+  "Take %@": {
+    "en": "Take %@",
+    "de": "%@ annehmen"
+  },
   "Take the quest": {
     "en": "Take the quest",
     "de": "Quest annehmen"
-  },
-  "Taken": {
-    "en": "Taken",
-    "de": "Angenommen"
   },
   "Taken before the board changed": {
     "en": "Taken before the board changed",
@@ -1947,9 +2015,9 @@
     "en": "Target yourself",
     "de": "Dich selbst als Ziel wählen"
   },
-  "Target · Boss": {
-    "en": "Target · Boss",
-    "de": "Ziel · Boss"
+  "Boss": {
+    "en": "Boss",
+    "de": "Boss"
   },
   "Target, %@": {
     "en": "Target, %@",
@@ -1999,10 +2067,6 @@
     "en": "This stays with you.",
     "de": "Das bleibt dir erhalten."
   },
-  "Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.": {
-    "en": "Three new bounties go up every day at 00:00 UTC, in %@. Any bounty you hold runs out then, done or not.",
-    "de": "Jeden Tag um 00:00 UTC hängen drei neue Kopfgelder aus, in %@. Jedes Kopfgeld, das du angenommen hast, verfällt dann, ob erfüllt oder nicht."
-  },
   "Time between swings": {
     "en": "Time between swings",
     "de": "Zeit zwischen Schlägen"
@@ -2051,10 +2115,6 @@
     "en": "Twinblades only",
     "de": "Nur Zwillingsklingen"
   },
-  "UI borders by Kenney.": {
-    "en": "UI borders by Kenney.",
-    "de": "UI-Rahmen von Kenney."
-  },
   "Magic": {
     "en": "Magic",
     "de": "Magisch"
@@ -2070,10 +2130,6 @@
   "Veiled": {
     "en": "Veiled",
     "de": "Verschleiert"
-  },
-  "Version: %@": {
-    "en": "Version: %@",
-    "de": "Version: %@"
   },
   "Wake there": {
     "en": "Wake there",
@@ -2247,6 +2303,10 @@
     "en": "Your bounty ran out as the board turned.",
     "de": "Dein Kopfgeld ist verfallen, als die Tafel wechselte."
   },
+  "The people chosen. Drag to turn.": {
+    "en": "The people chosen. Drag to turn.",
+    "de": "Das gewählte Volk. Zum Drehen ziehen."
+  },
   "Your dreamer, wearing what is equipped. Drag to turn.": {
     "en": "Your dreamer, wearing what is equipped. Drag to turn.",
     "de": "Dein Träumer mit allem, was er trägt. Ziehen zum Drehen."
@@ -2270,6 +2330,10 @@
   "Your quest log is full. Give up a quest to take this one.": {
     "en": "Your quest log is full. Give up a quest to take this one.",
     "de": "Dein Questlog ist voll. Gib eine Quest auf, um diese anzunehmen."
+  },
+  "Your quests": {
+    "en": "Your quests",
+    "de": "Deine Quests"
   },
   "Your session expired. Please log in again.": {
     "en": "Your session expired. Please log in again.",

@@ -1,4 +1,4 @@
-import { EQUIP_SLOTS, HANDS, SOMNIO_PROTOCOL_CONSTANTS, encodeSomnioMessage, sameOutfit } from '@somnio/protocol';
+import { HANDS, SOMNIO_PROTOCOL_CONSTANTS, encodeSomnioMessage, sameOutfit } from '@somnio/protocol';
 import type {
   AbilityPhase,
   BarPlaceMessage,
@@ -331,6 +331,7 @@ import type { ConnectionOutbox } from '../connection/outbox.ts';
 import type { Logger } from '../logging.ts';
 import { counterpartOf } from '../sectors/sectorCache.ts';
 import type { LoadedWorld } from '../sectors/sectorCache.ts';
+import { outfitOf } from './outfit.ts';
 import { PersonalDrops } from './personalDrops.ts';
 import { randomInRange, randomUnit, systemRandom } from './random.ts';
 import type { RandomSource } from './random.ts';
@@ -1080,14 +1081,6 @@ export function offerIds(): () => number {
 }
 
 type NPCDialogAction = { kind: 'wait' } | { kind: 'resetTargeting' } | { kind: 'emit'; target: PlayerSlot };
-
-/** The base, tier, and line of everything the dreamer wears and holds, in slot order, which everyone who sees them is shown. */
-function outfitOf({ equipped }: Inventory): ItemPiece[] {
-  return EQUIP_SLOTS.flatMap((slot) => {
-    const item = equipped[slot];
-    return item === undefined ? [] : [{ slot, ...designOf(item) }];
-  });
-}
 
 /** An item a dreamer lets go of, without the id they kept it by, since whoever picks it up keeps it by a new one. */
 function withoutId({ id: _id, ...item }: ItemInstance): Item {

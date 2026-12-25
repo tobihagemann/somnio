@@ -117,6 +117,31 @@ describe('the character card', () => {
     await card.client.close();
   });
 
+  it('lists a character created at the first level, holding the cudgel they start with, ahead of the ok', async () => {
+    const card = await registerAndLogin('starter');
+    const name = uniqueName('starter');
+    const { frames } = await askOnCard(card.client, { tag: 'createCharacter', payload: { name, people: 'umbrae' } });
+    expect(frames).toEqual([
+      {
+        tag: 'characters',
+        payload: { characters: [{ id: expect.any(String), name, people: 'umbrae', level: 1, outfit: [{ slot: 'mainHand', baseId: 'cudgel', tier: 1 }] }] },
+      },
+      { tag: 'characterResult', payload: { result: 'ok' } },
+    ]);
+    await card.client.close();
+  });
+
+  it('lists no character for an account with none, before the first and after the last was deleted, and warns of nothing', async () => {
+    const recorded = server.logging.stdoutRecords.length;
+    const card = await registerAndLogin('empty');
+    expect(card.characters).toEqual([]);
+    const only = (await create(card.client, uniqueName('only'))).characters![0]!;
+    expect(await ask(card.client, { tag: 'deleteCharacter', payload: { characterId: only.id } })).toEqual({ result: 'ok', characters: [] });
+    const logged = server.logging.stdoutRecords.slice(recorded).map((record) => JSON.parse(record) as { level: number });
+    expect(logged.filter(({ level }) => level >= 40)).toEqual([]);
+    await card.client.close();
+  });
+
   it('refuses a character past the most an account holds with full', async () => {
     const card = await registerAndLogin('full');
     for (let index = 0; index < SOMNIO_PROTOCOL_CONSTANTS.maxCharactersPerAccount; index += 1) {
@@ -206,6 +231,26 @@ describe('the character card', () => {
     // The resume skips the card, so `enterSpace` is all that names the dreamer's people to the client.
     expect(await resumed.until('enterSpace')).toMatchObject({ target: { tag: 'enterSpace', payload: { selfId: last.id, people: 'sopors' } } });
     await resumed.close();
+  });
+
+  it('leaves the game for the card, the dreamer just played first and as they left, and plays another from there', async () => {
+    const card = await registerAndLogin('leave');
+    const first = (await create(card.client, uniqueName('ida'))).characters![0]!;
+    const second = (await create(card.client, uniqueName('ada'))).characters!.find(({ id }) => id !== first.id)!;
+    expect(await select(card.client, second.id)).toMatchObject({ tag: 'enterSpace', payload: { selfId: second.id } });
+    const worn = (await card.client.until('inventory')).target;
+    if (worn.tag !== 'inventory') throw new Error('expected inventory');
+    card.client.send(frame({ tag: 'unequip', payload: { slot: 'mainHand' } }));
+    card.client.send(frame({ tag: 'leaveGame', payload: {} }));
+    const listed = (await card.client.until('characters')).target;
+    if (listed.tag !== 'characters') throw new Error('expected characters');
+    expect(listed.payload.characters.map(({ id, outfit }) => ({ id, outfit }))).toEqual([
+      { id: second.id, outfit: [] },
+      { id: first.id, outfit: first.outfit },
+    ]);
+    expect(server.server.worldRouter.loggedInPlayerCount()).toBe(0);
+    expect(await select(card.client, first.id)).toMatchObject({ tag: 'enterSpace', payload: { selfId: first.id } });
+    await card.client.close();
   });
 
   /** The database's collation ignores the space and the case these names differ by; the card's order must not. */

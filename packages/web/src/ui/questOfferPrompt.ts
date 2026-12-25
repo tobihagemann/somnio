@@ -5,7 +5,7 @@ import { wholeSecondsLeft } from '@/client';
 import type { ClientQuestOffer } from '@/client';
 import { t } from '@/i18n';
 import { button, element, setHidden } from './dom';
-import { bountyTurnInLine, questLines, questTitle, rewardNote, takeRefusal } from './questText';
+import { bountyTurnInLine, questLines, questTitle, rewardRow, takeRefusal } from './questText';
 
 /**
  * What a player sees when a dreamer near them shares a quest: who shares it, the quest with what it
@@ -35,7 +35,7 @@ export class QuestOfferPrompt {
     this.onAnswer = onAnswer;
     this.carrierName = carrierName;
     this.title = element('h1', { className: 'overlay-title' });
-    this.body = element('div', { className: 'quest-offer-prompt__body' });
+    this.body = element('div', { className: 'quest-offer-prompt__body fantasy-scroll' });
     this.secondsLeft = element('p', { className: 'form-note' });
     this.actions = element('div', { className: 'form-actions' });
     this.refusal = element('p', { className: 'form-error' });
@@ -89,7 +89,7 @@ export class QuestOfferPrompt {
     this.body.replaceChildren(
       element('p', { className: 'quest-offer-prompt__quest', children: [element('strong', { text: questTitle(said, offer.bounty) })] }),
       ...questLines(said, undefined),
-      ...rewardNote(said.reward, turnInExperience(offer.bounty ?? offer.questId, level), role),
+      ...rewardRow(said.reward, turnInExperience(offer.bounty ?? offer.questId, level), role),
       element('p', { className: 'form-note', text: turnIn }),
     );
     this.take = button(t('Take the quest'), () => this.onAnswer(offer.offerId, true));

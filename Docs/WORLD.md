@@ -146,7 +146,7 @@ Each season is one step of the climb, one **tier**: the strength of its nightmar
 
 Three pools, carried from the game's legacy heritage, each growing with level, people, talents, and gear. In German they are Gesundheit, Gleichgewicht, and Willenskraft, where the original called Health and Spirit Gestalt and Geist:
 
-- **Health** — how firmly the dream-self holds together. Others see how a dreamer or a wounded nightmare fares only as a tint on its name, and the target frame as a bar, never as a number. When Health gives out, the dreamer falls (see *Death* below).
+- **Health** — how firmly the dream-self holds together. Others see how a dreamer or a wounded nightmare fares only as a bar, a small one under its feet and another on the target frame, colored by how much is left, never as a number. When Health gives out, the dreamer falls (see *Death* below).
 - **Balance** — footing, and nothing else. Every swing spends it, a swing that lands gives part of it back, and a miss gives nothing. Being struck takes some too, and no ability spends it. A swing needs only some of it. With less than a swing costs, the swing spends what is left, never going below none, and the dreamer stumbles, easier to hit for a moment. That stumble is what the rhythm of a fight *is*. It comes back at one pace whatever the dreamer does, fastest for a Fighter, so a Fighter stumbles least, and only the Fighter's Balance Recovery talent quickens it. Gear never does: it makes the pool larger instead.
 - **Spirit** — what every ability of every role spends, and each touch of a Healer's Moonstone. It comes back slowly while a nightmare fights the dreamer and quickly outside a fight, so a run of abilities dries up in a long fight and is back after a breath of rest.
 
@@ -203,7 +203,7 @@ No permadeath, ever.
 
 ### Characters
 
-An account holds several characters, each with a name and a people of its own, chosen on a character card after login. An account is an email and a password, and has no name of its own: what the world shows is the dreamer's. A remembered session resumes the character played last.
+An account holds several characters, each with a name and a people of its own, chosen after login, where they stand in Edaria's Library. An account is an email and a password, and has no name of its own: what the world shows is the dreamer's. A remembered session resumes the character played last.
 
 A character chooses a people, not a class. A dreamer grows into a class by passing that master's trial and accepting, and the other masters then have nothing to teach them.
 

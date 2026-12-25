@@ -2434,7 +2434,7 @@ describe('the floating combat text', () => {
     run(scene, BLADE_LANDS + 0.005, 0.005);
     const [plain] = saying(visible(combatTexts(scene)), '12');
     const [crit] = saying(visible(combatTexts(scene)), '26');
-    const height = (line: CombatTextMesh) => line.scale.y / (CombatTextMesh.heightPixels * OVERLAY_METERS_PER_PIXEL);
+    const height = (line: CombatTextMesh) => line.scale.y / (line.heightPixels * OVERLAY_METERS_PER_PIXEL);
     const where = crit!.position.clone();
     expect(height(crit!)).toBeLessThan(1.2);
     run(scene, 0.045, 0.005);
@@ -2522,7 +2522,7 @@ describe('the floating combat text', () => {
     run(scene, BLADE_LANDS + 0.03);
     const [word, crit] = visible(combatTexts(scene));
     const where = word!.position.clone();
-    expect(crit!.scale.y / (CombatTextMesh.heightPixels * OVERLAY_METERS_PER_PIXEL)).toBeCloseTo(COMBAT_TEXT.crit.settle, 5);
+    expect(crit!.scale.y / (crit!.heightPixels * OVERLAY_METERS_PER_PIXEL)).toBeCloseTo(COMBAT_TEXT.crit.settle, 5);
     run(scene, 1);
     expect(word!.position.distanceTo(where)).toBeLessThan(1e-9);
     expect(word!.material.opacity).toBe(1);
