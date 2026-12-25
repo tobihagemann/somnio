@@ -32,14 +32,18 @@
   /* Where a mouse's windows, a carrier's panel, and the quest tracker start once scaled, shrinking toward the edge: under the row of frames, or under the clock alone. */
   --hud-under-frames: calc(var(--somnio-edge-padding) + 96px * var(--hud-scale));
   --hud-under-clock: calc(var(--somnio-edge-padding) + 64px * var(--hud-scale));
+  --hud-panel-top: var(--hud-under-frames);
   --hud-windows-top: var(--hud-under-frames);
   /* The same for a window or a panel that reaches under the target frame, whose effects hang lower. */
   --hud-under-target-top: var(--hud-under-frames);
   /* How far above the screen's foot a mouse's windows and a carrier's panel end: clear of the belt, the menu, and the closed chat beside it. */
-  --hud-windows-foot: 166px;
-  --hud-panel-foot: 166px;
-  /* How wide the quest tracker stands, as `TRACKER_FIT` in `hud.ts` counts it on a mouse. */
-  --hud-tracker-width: 250px;
+  --hud-windows-foot: 168px;
+  --hud-panel-foot: 168px;
+  /* How wide the clock, the quest tracker, and the menu stand down a mouse's right edge, as `COLUMN_WIDTH` in `hud.ts` counts it. */
+  --hud-column-width: 265px;
+  --hud-tracker-width: var(--hud-column-width);
+  /* What the fallen notice keeps clear at the right for the clock, before the HUD's scale (`FALLEN_NOTICE` in `hud.ts` for a mouse's). */
+  --hud-clock-room: 180px;
 
   position: absolute;
   inset: 0;
@@ -49,6 +53,20 @@
 
 .hud > * {
   pointer-events: auto;
+}
+
+/*
+ * How far in from the screen's edge the parts of a mouse's HUD stand (`PANELS` in `hud.ts`), all but the
+ * belt, which reaches lower. So what is at one side lines up from top to foot. `chrome.css` declares the
+ * three edges from its own padding, and a custom property resolves where it is declared, so they are
+ * declared again.
+ */
+.hud--fine {
+  --hud-clock-room: calc(var(--hud-column-width) + 8px);
+  --somnio-edge-padding: 16px;
+  --somnio-edge-left: max(var(--somnio-edge-padding), env(safe-area-inset-left, 0px));
+  --somnio-edge-right: max(var(--somnio-edge-padding), env(safe-area-inset-right, 0px));
+  --somnio-edge-bottom: max(var(--somnio-edge-padding), env(safe-area-inset-bottom, 0px));
 }
 
 /* A glyph (`hudIcons.ts`): a white silhouette used as a mask over the control's ink. */
@@ -405,7 +423,7 @@
 .hud-unit--self .hud-effects {
   top: 3px;
   left: calc(100% + 4px);
-  max-width: calc((50vw - 20px) / var(--hud-scale) - 435px);
+  max-width: calc((50vw - 24px) / var(--hud-scale) - 435px);
 }
 
 .hud-unit--target .hud-effects {
@@ -753,7 +771,7 @@
  */
 .fallen-notice {
   --fallen-left: calc(var(--somnio-edge-left) + var(--somnio-self-frame-width) * var(--hud-scale) + 8px);
-  --fallen-right: calc(var(--somnio-edge-right) + 180px * var(--hud-scale));
+  --fallen-right: calc(var(--somnio-edge-right) + var(--hud-clock-room) * var(--hud-scale));
   --fallen-width: min(420px, 100% - var(--fallen-left) - var(--fallen-right));
 
   position: absolute;
@@ -767,8 +785,8 @@
 }
 
 .hud--notice-beside > .fallen-notice {
-  --fallen-left: calc(var(--somnio-edge-left) + max(var(--somnio-self-frame-width) * var(--hud-scale), var(--hud-windows-beside, 0px)) + 8px);
-  --fallen-right: calc(var(--somnio-edge-right) + max(180px * var(--hud-scale), var(--hud-panel-beside, 0px) + 8px));
+  --fallen-left: calc(var(--somnio-edge-left) + max(var(--somnio-self-frame-width) * var(--hud-scale), var(--hud-panel-beside, 0px)) + 8px);
+  --fallen-right: calc(var(--somnio-edge-right) + max(var(--hud-clock-room) * var(--hud-scale), var(--hud-windows-beside, 0px) + 8px));
 }
 
 .fallen-notice > .fantasy-button {
@@ -931,8 +949,8 @@
  * banner say what would otherwise go unseen. The pointer passes through all but the prompt.
  */
 .hud-under-target {
-  /* The column narrows on both sides by the wider of what stands at the left (`--hud-windows-beside`) and at the right: an open carrier's panel (`--hud-panel-beside`) and, while it shows, the quest tracker, from where it stands (`--hud-tracker-beside`) by its width. While its list is hidden, that width is what the tracker takes with its heading alone (`--hud-tracker-across`). `GameHUD.placeTracker` sets all four. */
-  --hud-under-target-beside: max(var(--hud-windows-beside, 0px), var(--hud-panel-beside, 0px));
+  /* The column narrows on both sides by the wider of what stands at the left and at the right. At the left that is an open carrier's panel (`--hud-panel-beside`). At the right it is the windows (`--hud-windows-beside`) and, while it shows, the quest tracker, by its width, or while a finger's list is hidden, by its heading's (`--hud-tracker-across`). `GameHUD.placeTracker` sets all three. */
+  --hud-under-target-beside: max(var(--hud-panel-beside, 0px), var(--hud-windows-beside, 0px));
 
   position: absolute;
   left: 50%;
@@ -948,15 +966,15 @@
 
 .hud--tracker-shown:not(.hud--said-at-foot) .hud-under-target {
   --hud-under-target-beside: max(
-    var(--hud-windows-beside, 0px),
     var(--hud-panel-beside, 0px),
-    calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale))
+    var(--hud-windows-beside, 0px),
+    calc(var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale))
   );
 }
 
 /*
  * Where that leaves the column no room under the target frame, a mouse's stands in the middle of what
- * the windows, the panel, and the tracker leave free (`hud--said-between`). Where that is too narrow as
+ * the panel, the windows, and the tracker leave free (`hud--said-between`). Where that is too narrow as
  * well (`hud--said-at-foot`), it spans the window again, and the line and the banners stand at its foot, over the windows' feet, clear of
  * every window's heading and a tree's head.
  */
@@ -1108,25 +1126,21 @@
   }
 }
 
-/* Under the clock at the right edge, over a carrier's open panel, or left of one that reaches up to it (`GameHUD.placeTracker`). */
+/* Under the clock at the right edge, over the windows, its heading alone over a tall one (`GameHUD.placeTracker`). */
 .hud-tracker {
   /* The ink of its controls, lighter than its notes, so what a press does reads apart from what a line says. */
   --hud-tracker-control: color-mix(in srgb, var(--somnio-ink) 45%, var(--somnio-ink-dim));
 
   position: absolute;
   top: var(--hud-under-clock);
-  right: calc(var(--somnio-edge-right) + var(--hud-tracker-beside, 0px));
+  right: var(--somnio-edge-right);
   display: flex;
   flex-direction: column;
   width: var(--hud-tracker-width);
-  /* Ending where a carrier's panel does, whatever the HUD's scale. */
-  max-height: calc((100% - var(--hud-under-clock) - var(--hud-panel-foot)) / var(--hud-scale));
+  /* Ending where the windows do, whatever the HUD's scale. */
+  max-height: calc((100% - var(--hud-under-clock) - var(--hud-windows-foot)) / var(--hud-scale));
   padding: 9px 14px 11px;
   line-height: 1.22;
-}
-
-.hud-tracker--collapsed {
-  width: auto;
 }
 
 .hud-tracker__head {
@@ -1179,6 +1193,11 @@
   transform: translateY(-2px) rotate(45deg);
 }
 
+/* A press on it opens the Quest log rather than the list. */
+.hud-tracker--heading-alone .hud-tracker__chevron {
+  display: none;
+}
+
 .hud-tracker__list {
   --somnio-scroll-reach: 10px;
   --somnio-scroll-fade-depth: 14px;
@@ -1199,6 +1218,11 @@
 
 .hud-tracker__line {
   color: var(--somnio-ink);
+}
+
+/* So a count seldom stands on a line alone, in the browsers that know it. */
+.hud--fine .hud-tracker__line {
+  text-wrap: pretty;
 }
 
 .hud-tracker__count {
@@ -1618,10 +1642,12 @@
 
 .hud-menu {
   position: absolute;
-  right: calc(var(--somnio-edge-right) + 4px);
-  bottom: 16px;
+  right: var(--somnio-edge-right);
+  bottom: var(--somnio-edge-bottom);
   display: flex;
-  padding: 6px 8px;
+  justify-content: center;
+  width: var(--hud-column-width);
+  padding: 6px 0;
 }
 
 .hud-menu__item {
@@ -1756,14 +1782,14 @@
 }
 
 /*
- * A mouse's windows stand at the left, from over the closed chat up as far as the frames above them, in
- * the widths the HUD gives them (`WINDOW_WIDTHS` in `hud.ts`), and a carrier's panel at the right, from
- * over the menu.
+ * A mouse's windows stand at the right, from over the menu up to under the row of frames, in the widths
+ * the HUD gives them (`WINDOW_WIDTHS` in `hud.ts`), and a carrier's panel at the left, from over the
+ * closed chat.
  */
 .hud--fine .hud-window {
+  right: var(--somnio-edge-right);
   bottom: var(--hud-windows-foot);
-  left: var(--hud-panel-edge);
-  width: min(var(--hud-window-width), calc(100% - 2 * var(--hud-panel-edge)));
+  width: min(var(--hud-window-width), calc(100% - 2 * var(--somnio-edge-padding)));
   max-height: calc(100% - var(--hud-windows-top) - var(--hud-windows-foot));
 }
 
@@ -1792,7 +1818,7 @@
 
 /* Beside the Character window, where the window has room for both (`GameHUD.placeWindows`). */
 .hud--fine .hud-window--beside {
-  left: var(--hud-beside-character);
+  right: calc(var(--somnio-edge-right) + var(--hud-beside-character));
 }
 
 /*
@@ -1805,10 +1831,10 @@
 }
 
 .hud--fine > .service-panel {
-  right: var(--hud-panel-edge);
   bottom: var(--hud-panel-foot);
-  width: min(var(--hud-panel-width), calc(100% - 2 * var(--hud-panel-edge)));
-  max-height: calc(100% - var(--hud-under-target-top) - var(--hud-panel-foot));
+  left: var(--somnio-edge-left);
+  width: min(var(--hud-panel-width), calc(100% - 2 * var(--somnio-edge-padding)));
+  max-height: calc(100% - max(var(--hud-panel-top), var(--hud-under-target-top)) - var(--hud-panel-foot));
 }
 
 /* Under the banner: an NPC's body in a ring, what they do, and a shop's purse. */
@@ -2269,7 +2295,7 @@
   margin-top: 9px;
 }
 
-/* A quest's picture (`questPictures.ts`): a trophy on a square plate, a nightmare in a ring. */
+/* A quest's picture (`questPictures.ts`): a trophy on a square plate, a nightmare or a quest's giver in a ring. The plate's frame is drawn inside its square, so the plate and the ring are equally wide and line up in a list. */
 .quest-picture {
   --quest-picture: 70px;
 
@@ -2283,9 +2309,9 @@
 .quest-picture--trophy {
   background: radial-gradient(#8d84a4, #4b445c);
   box-shadow:
-    inset 0 0 0 2px rgb(20 18 28 / 0.8),
-    0 0 0 2px var(--somnio-frame),
-    0 0 0 3px var(--somnio-edge);
+    inset 0 0 0 1px var(--somnio-edge),
+    inset 0 0 0 3px var(--somnio-frame),
+    inset 0 0 0 5px rgb(20 18 28 / 0.8);
 }
 
 .quest-picture--trophy > .hud-picture {
@@ -2294,19 +2320,22 @@
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45));
 }
 
-.quest-picture--nightmare {
+.quest-picture--nightmare,
+.quest-picture--giver {
   position: relative;
   overflow: hidden;
   border-radius: 50%;
   background: radial-gradient(#c9c0dc, #8a7fa6 72%);
 }
 
-.quest-picture--nightmare > .hud-picture {
+.quest-picture--nightmare > .hud-picture,
+.quest-picture--giver > .hud-picture {
   width: 100%;
   height: 100%;
 }
 
-.quest-picture--nightmare::after {
+.quest-picture--nightmare::after,
+.quest-picture--giver::after {
   position: absolute;
   inset: 0;
   background: url('/assets/UI/Kit/ring.png') center / calc(100% + 2px) calc(100% + 2px);
@@ -3015,6 +3044,8 @@
 
 /* In a window too small for it, the HUD shrinks evenly, each part toward the edge it stands at. */
 .hud--fine .hud-unit--self {
+  /* The level's badge on the ring stands out 1 px past the frame's left side. */
+  margin-left: 1px;
   transform: scale(var(--hud-scale));
   transform-origin: 0 0;
 }
@@ -3025,7 +3056,13 @@
   transform-origin: 50% 0;
 }
 
+/* The ring's art starts 1.5 px under the frame's top. */
+.hud--fine :is(.hud-unit--self, .hud-unit--target) {
+  margin-top: -1.5px;
+}
+
 .hud--fine .hud-clock {
+  width: var(--hud-column-width);
   transform: scale(var(--hud-scale));
   transform-origin: 100% 0;
 }
@@ -3051,17 +3088,14 @@
 }
 
 .hud--fine.hud--said-between .hud-under-target {
-  --hud-said-right: var(--hud-panel-beside, 0px);
+  --hud-said-right: var(--hud-windows-beside, 0px);
 
-  left: calc(50% + (var(--hud-windows-beside, 0px) - var(--hud-said-right)) / 2);
-  width: calc((100% - 2 * (var(--somnio-edge-right) + 8px) - var(--hud-windows-beside, 0px) - var(--hud-said-right)) / var(--hud-scale));
+  left: calc(50% + (var(--hud-panel-beside, 0px) - var(--hud-said-right)) / 2);
+  width: calc((100% - 2 * (var(--somnio-edge-right) + 8px) - var(--hud-panel-beside, 0px) - var(--hud-said-right)) / var(--hud-scale));
 }
 
 .hud--fine.hud--said-between.hud--tracker-shown .hud-under-target {
-  --hud-said-right: max(
-    var(--hud-panel-beside, 0px),
-    calc(var(--hud-tracker-beside, 0px) + var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale))
-  );
+  --hud-said-right: max(var(--hud-windows-beside, 0px), calc(var(--hud-tracker-width) * var(--hud-scale)));
 }
 
 .hud--fine .hud-tracker {
@@ -3074,13 +3108,25 @@
   --hud-under-target-top: calc(var(--somnio-edge-padding) + 130px * var(--hud-scale));
 }
 
-/* A mouse's windows start under the Shade's frame as well while it shows. */
+/* A mouse's carrier's panel starts under the Shade's frame as well while it shows, and so do windows that reach that far left (`AT_LEFT` in `hud.ts`). */
 .hud--fine.hud--shade-shown {
-  --hud-windows-top: calc(var(--somnio-edge-padding) + 156px * var(--hud-scale));
+  --hud-under-shade: calc(var(--somnio-edge-padding) + 156px * var(--hud-scale));
+  --hud-panel-top: var(--hud-under-shade);
+}
+
+.hud--fine.hud--shade-shown.hud--windows-by-shade {
+  --hud-windows-top: var(--hud-under-shade);
+}
+
+/* Too narrow for the frame of whom the target is after beside a clock as wide as its column. While that frame shows, the clock is only as wide as what it says. In a window narrower still, the frame gives way instead. */
+@media (1047px < width <= 1221px) {
+  .hud--fine:has(.hud-unit--target:not(.hidden) .hud-tot:not(.hidden)) .hud-clock {
+    width: auto;
+  }
 }
 
 /* Too narrow for whom the target is after beside the target frame and clear of the clock, which gives way, and for the player's effects beside their own frame, which take the place of their people and role there. */
-@media (max-width: 1039px) {
+@media (max-width: 1047px) {
   .hud--fine .hud-tot {
     display: none;
   }
@@ -3110,16 +3156,12 @@
   }
 }
 
-/* Too narrow for the chat and the menu beside the belt: they stand over it, the windows over the closed chat, and a carrier's panel over the menu. */
+/* Too narrow for the chat and the menu beside the belt: they stand above it. The windows stand above the menu, and a carrier's panel in the closed chat's place, covering it. */
 @media (max-width: 1363px) {
   .hud--fine {
     --hud-over-belt: calc(18px + 126px * var(--hud-scale));
-    --hud-windows-foot: var(--hud-over-belt);
-    --hud-panel-foot: calc(var(--hud-over-belt) + 58px * var(--hud-scale) + 12px);
-  }
-
-  .hud--fine .hud-window--beside {
-    --hud-windows-foot: var(--hud-panel-foot);
+    --hud-panel-foot: var(--hud-over-belt);
+    --hud-windows-foot: calc(var(--hud-over-belt) + 58px * var(--hud-scale) + 12px);
   }
 
   .hud--fine .hud-chat {
@@ -3127,8 +3169,8 @@
     width: 330px;
   }
 
-  /* A window over it leaves only its edges in view. */
-  .hud--fine:has(> .hud-window:not(.hidden)) > .hud-chat:not(.hud-chat--open) > .chat-scrollback {
+  /* A carrier's panel stands over the closed chat, and windows that reach it leave only its edges in view (`AT_LEFT` in `hud.ts`). */
+  .hud--fine.hud--chat-covered > .hud-chat:not(.hud-chat--open) > .chat-scrollback {
     opacity: 0;
     pointer-events: none;
     transition: none;
@@ -3146,17 +3188,10 @@
   }
 }
 
-/* Too narrow for Talents beside the menu: the window ends over it. */
-@media (max-width: 989px) {
-  .hud--fine .hud-window--talents {
-    --hud-windows-foot: var(--hud-panel-foot);
-  }
-}
-
-/* The same of the other windows, the widest of which is the Character window. */
-@media (max-width: 767px) {
+/* Too narrow for a master's panel, the widest, beside the menu: every panel ends over it. */
+@media (max-width: 869px) {
   .hud--fine {
-    --hud-windows-foot: var(--hud-panel-foot);
+    --hud-panel-foot: var(--hud-windows-foot);
   }
 }
 
@@ -4272,6 +4307,10 @@
   max-height: calc(100% - 64px - var(--somnio-edge-bottom) - var(--hud-thumb-height) + var(--hud-thumb-arc-top) - 8px);
   padding: 5px 12px;
   font-size: var(--somnio-text-small);
+}
+
+.hud--coarse .hud-tracker--collapsed {
+  width: auto;
 }
 
 /* Close together, so a phone's list has room for a title and an objective of two lines. */

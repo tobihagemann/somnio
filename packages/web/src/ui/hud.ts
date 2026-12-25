@@ -58,8 +58,8 @@ import type { FramedEntity, OwnFrameState } from './unitFrames';
  * see it. On a mouse: the player's own frame top left and the target's top center, the world clock
  * top right, the belt at the bottom center (the Health and Spirit lanterns, Balance, slot 1, five
  * slots for the places of the bar in use, Walk, and the level bar), the menu bottom right, the quests
- * held under the clock, and the chat bottom left. The player's own windows open at the left, and the
- * panel of whoever they talk to at the right.
+ * held under the clock, and the chat bottom left. The player's own windows open at the right, and the
+ * panel of whoever they talk to at the left.
  * On a finger: one strip of frames along the top with the clock and ≡, the quests held under it,
  * slot 1 and the ability slots in an arc under the right thumb, Balance and the level bar at the
  * bottom, left of center, and the chat behind an icon bottom left. Under the target frame, a line
@@ -178,6 +178,13 @@ const ABILITY_KEYS = [2, 3, 4, 5, 6] as const;
 const THUMB_ARC_TOP = Math.min(...ABILITY_KEYS.map((_, index) => arcPoint(index).y)) - 48 / 2;
 
 /**
+ * How far in from the screen's edge the parts of a mouse's HUD stand, in px, and the gap kept between a
+ * window, a carrier's panel, and what stands beside or over them, mirroring `hud.css`. The belt reaches
+ * lower, and a window's ✕ stands past its corner.
+ */
+const PANELS = { edge: 16, gap: 12 } as const;
+
+/**
  * What a mouse's HUD needs of the window, in px, mirroring `hud.css`. Across: the edge and an 8 px
  * gap on each side, unscaled, plus the scaled width of the belt with its lanterns, which is wider than
  * the top row's two own frames round a target frame squeezed to its portrait and a short name. Down:
@@ -185,14 +192,7 @@ const THUMB_ARC_TOP = Math.min(...ABILITY_KEYS.map((_, index) => arcPoint(index)
  * panels (96 px) and the belt with the menu above it (184 px). A shop's banner
  * and purse take more than half of such a panel, which leaves a row of its wares in view.
  */
-const FIT = { across: { fixed: 2 * (12 + 8), scaled: 784 }, down: { fixed: 12 + 30 + 160, scaled: 96 + 184 } } as const;
-
-/**
- * How far in, in px, the player's windows stand from the left edge of a mouse's screen and a carrier's
- * panel from the right one, and how far apart two of them stand side by side, clear of the ✕ on a
- * corner. `hud.css` reads these and the widths below from the properties the HUD sets.
- */
-const PANELS = { edge: 22, gap: 12 } as const;
+const FIT = { across: { fixed: 2 * (PANELS.edge + 8), scaled: 784 }, down: { fixed: PANELS.edge + 30 + 160, scaled: 96 + 184 } } as const;
 
 /** How wide each window stands on a mouse, in px. The Emotes window opens on a finger alone. */
 const WINDOW_WIDTHS: Readonly<Record<HUDWindowId, number>> = { players: 300, character: 456, talents: 676, quests: 452, emotes: 300 };
@@ -211,19 +211,20 @@ function panelWidth({ service }: PanelCarrier): number {
 /** The windows that stand beside the Character window while it is open, where the window has room for both. */
 const BESIDE_CHARACTER = ['players', 'talents', 'quests'] as const;
 
-/**
- * What a mouse's quest tracker needs across, in px, right of the window's middle, mirroring `hud.css`.
- * Scaled with the HUD are the right half of the 294 px target frame and the tracker's own 250 px
- * (`--hud-tracker-width`), which its measured width replaces while its list is hidden
- * (`QuestTracker.measureCollapsedWidth`). Unscaled are the 8 px gap, the edge, and an open carrier's
- * panel. The column under the target frame needs the same less the tracker, on both sides.
- */
-const TRACKER_FIT = { gap: 8, edge: 12, targetHalf: 294 / 2, tracker: 250 } as const;
+/** How wide the column down a mouse's right edge is, in px before the HUD's scale, which the clock, the quest tracker, and the menu share (`--hud-column-width` in `hud.css`). */
+const COLUMN_WIDTH = 265;
 
 /**
- * The least width, in px, that what stands over the world at the top needs between the open windows and
- * an open carrier's panel to stand there rather than over them: the fallen notice, and the column under
- * the target frame.
+ * What the column under a mouse's target frame needs each side of the window's middle, in px, mirroring
+ * `hud.css`: half the 294 px target frame, scaled with the HUD, and an unscaled gap before what stands
+ * at the edge there.
+ */
+const UNDER_TARGET = { half: 294 / 2, gap: 8 } as const;
+
+/**
+ * The least width, in px, that what stands over the world at the top needs between the open windows, the
+ * quest tracker, and an open carrier's panel to stand there rather than over them: the fallen notice, and
+ * the column under the target frame.
  */
 const LEAST_BETWEEN = 320;
 
@@ -231,7 +232,10 @@ const LEAST_BETWEEN = 320;
 const PROMPT_GAP = 8;
 
 /** What the fallen notice keeps clear of beside them, in px before the HUD's scale, mirroring `hud.css`: the player's own frame and the clock. */
-const FALLEN_NOTICE = { ownFrame: 280, clock: 180 } as const;
+const FALLEN_NOTICE = { ownFrame: 280, clock: COLUMN_WIDTH + 8 } as const;
+
+/** How wide what stands at the left is that a mouse's windows at the right can reach, in px, mirroring `hud.css`: the closed chat over the belt, and the Shade's frame, before the HUD's scale. */
+const AT_LEFT = { chat: 330, shadeFrame: 170 } as const;
 
 /** The share of their Health at and below which the screen's edge pulses red, as World of Warcraft's does from 35%. */
 const LOW_HEALTH_EDGE_SHARE = 0.35;
@@ -407,7 +411,7 @@ export class GameHUD {
   private readonly windowToggles = new Map<HUDWindowId, HTMLButtonElement>();
   /** The open windows, the newest last. */
   private readonly openWindows: HUDWindowId[] = [];
-  /** How wide the carrier's panel open at the right is, or `undefined` with none open. */
+  /** How wide the carrier's panel open at the left is, or `undefined` with none open. */
   private openPanelWidth: number | undefined;
   private viewportWidth = Number.POSITIVE_INFINITY;
   private scale = 1;
@@ -707,8 +711,7 @@ export class GameHUD {
     this.root.style.setProperty('--hud-thumb-height', `${THUMB.height}px`);
     this.root.style.setProperty('--hud-thumb-arc-top', `${THUMB_ARC_TOP}px`);
     if (!this.coarse) {
-      this.root.style.setProperty('--hud-panel-edge', `${PANELS.edge}px`);
-      this.root.style.setProperty('--hud-beside-character', `${PANELS.edge + WINDOW_WIDTHS.character + PANELS.gap}px`);
+      this.root.style.setProperty('--hud-beside-character', `${WINDOW_WIDTHS.character + PANELS.gap}px`);
       for (const [id, window] of Object.entries(this.windows) as [HUDWindowId, HUDWindow][]) {
         window.root.style.setProperty('--hud-window-width', `${WINDOW_WIDTHS[id]}px`);
       }
@@ -801,8 +804,8 @@ export class GameHUD {
   }
 
   /**
-   * Whose panel is open at the right, `undefined` for none. The player's windows that fit beside it on a
-   * mouse stay at the left, and the others close as it opens, as a finger's windows all do. What a
+   * Whose panel is open at the left, `undefined` for none. The player's windows that fit beside it on a
+   * mouse stay at the right, and the others close as it opens, as a finger's windows all do. What a
    * window opening does to the panel is the shell's to decide (`onWindowOpened`).
    */
   setCarrierPanelOpen(carrier: PanelCarrier | undefined): void {
@@ -837,6 +840,10 @@ export class GameHUD {
    * On a mouse the Players window, Talents, and the Quest log stand beside the Character window while
    * it is open, where the window has room for both and the open carrier's panel: the edge each side,
    * the gaps, and the widths. Windows that share a place stack with the newer over the older.
+   *
+   * It also marks what they reach at the left (`AT_LEFT`). The closed chat, where it stands over the
+   * belt, hides under a carrier's panel or a window that reaches it. Windows that reach the Shade's frame
+   * end under that.
    */
   private placeWindows(): void {
     const panel = this.openPanelWidth === undefined ? 0 : PANELS.gap + this.openPanelWidth;
@@ -845,6 +852,9 @@ export class GameHUD {
       const across = 2 * PANELS.edge + WINDOW_WIDTHS.character + PANELS.gap + WINDOW_WIDTHS[id] + panel;
       this.windows[id].root.classList.toggle('hud-window--beside', !this.coarse && character && across <= this.viewportWidth);
     }
+    const leftOfWindows = this.windowsReach === 0 ? Infinity : this.viewportWidth - 2 * PANELS.edge - this.windowsReach;
+    this.root.classList.toggle('hud--chat-covered', this.panelReach > 0 || leftOfWindows < AT_LEFT.chat);
+    this.root.classList.toggle('hud--windows-by-shade', leftOfWindows < AT_LEFT.shadeFrame * this.scale);
     this.placeTracker();
   }
 
@@ -853,71 +863,86 @@ export class GameHUD {
     return this.openPanelWidth !== undefined || this.openWindows.length > 0;
   }
 
-  /** How far in from the edge the clock and the tracker stand at, in px, a mouse's open carrier's panel reaches, the gap left of it included. */
-  private get rightEdgeReach(): number {
-    return this.openPanelWidth === undefined ? 0 : PANELS.edge + this.openPanelWidth + PANELS.gap - TRACKER_FIT.edge;
-  }
-
   /**
-   * Whether the tracker ends over a mouse's window or a carrier's panel, which stand at the screen's
-   * foot and are as tall as what they hold, so both have their place in the same columns.
+   * Whether the tracker has room to show, which on a mouse also settles whether its list shows. The list
+   * must end over every window that reaches into its column, and over a carrier's panel that does. They
+   * stand at the screen's foot and are as tall as what they hold. Where only the heading ends over them,
+   * the heading is left alone. A window too narrow for anything to be said beside the tracker has no
+   * room for it, and on a finger neither has a screen with a window or a panel open.
    */
-  private trackerEndsOver(part: HTMLElement): boolean {
-    const tracker = this.tracker.root;
-    const hidden = isHidden(tracker);
-    setHidden(tracker, false);
-    const foot = tracker.offsetTop + tracker.offsetHeight * this.scale;
-    setHidden(tracker, hidden);
-    return foot + PANELS.gap <= part.offsetTop;
+  private fitTracker(): boolean {
+    if (this.coarse) return !this.covered;
+    const width = COLUMN_WIDTH * this.scale;
+    if (!this.hasRoomBetween(0, width)) return false;
+    const inItsColumn = this.openWindows.filter((id) => !this.isBesideCharacter(id)).map((id) => this.windows[id].root);
+    if (this.carrierPanel !== undefined && this.panelReach > this.viewportWidth - 2 * PANELS.edge - width) inItsColumn.push(this.carrierPanel);
+    if (inItsColumn.length === 0) {
+      this.tracker.setHeadingAlone(false);
+      return true;
+    }
+    const top = Math.min(...inItsColumn.map(({ offsetTop }) => offsetTop));
+    const fits = (part: 'heading' | 'list'): boolean => this.tracker.footOf(part, this.scale) + PANELS.gap <= top;
+    const listFits = fits('list');
+    this.tracker.setHeadingAlone(!listFits);
+    return listFits || fits('heading');
   }
 
-  /** How far in from the left edge a mouse's open window reaches, in px, the gap right of it included, counted as `rightEdgeReach` counts a panel. */
+  /** Whether, on a mouse, what stands over the world at the top has its least width (`LEAST_BETWEEN`) between what reaches in from the left and from the right, in px past the edges. */
+  private hasRoomBetween(takenLeft: number, takenRight: number): boolean {
+    return !this.coarse && this.viewportWidth - 2 * (PANELS.edge + UNDER_TARGET.gap) - takenLeft - takenRight >= LEAST_BETWEEN;
+  }
+
+  private isBesideCharacter(id: HUDWindowId): boolean {
+    return this.windows[id].root.classList.contains('hud-window--beside');
+  }
+
+  /** How far past the edge a mouse's open window reaches, in px, the gap left of it included. */
   private windowReach(id: HUDWindowId): number {
-    const beside = this.windows[id].root.classList.contains('hud-window--beside') ? WINDOW_WIDTHS.character + PANELS.gap : 0;
-    return PANELS.edge + beside + WINDOW_WIDTHS[id] + PANELS.gap - TRACKER_FIT.edge;
+    const beside = this.isBesideCharacter(id) ? WINDOW_WIDTHS.character + PANELS.gap : 0;
+    return beside + WINDOW_WIDTHS[id] + PANELS.gap;
+  }
+
+  /** How far past the edge a mouse's windows at the right reach together, in px, the gap left of them included, 0 with none open. */
+  private get windowsReach(): number {
+    return this.coarse ? 0 : Math.max(0, ...this.openWindows.map((id) => this.windowReach(id)));
+  }
+
+  /** How far past the edge a mouse's carrier's panel at the left reaches, in px, the gap right of it included, 0 with none open. */
+  private get panelReach(): number {
+    return this.coarse || this.openPanelWidth === undefined ? 0 : this.openPanelWidth + PANELS.gap;
   }
 
   /**
-   * The quest tracker stands under the clock. On a mouse it stays there over an open carrier's panel
-   * that leaves it the height, and else stands left of the panel where there is room beside the target
-   * frame. Elsewhere it gives way to the panel, as it does to a window at the left that reaches both as
-   * far and as high. It does not show with no quest held, nor while the Quest log, which says the same,
-   * is open.
+   * The quest tracker stands under the clock, on a mouse always in that column. A window at the right
+   * that reaches up to its list leaves it its heading alone, and one that reaches the heading too hides
+   * it. A carrier's panel at the left that reaches as far as the column does the same. On a finger any
+   * open window or panel hides it. It does not show with no quest held, nor while the Quest log, which
+   * says the same, is open, nor on a mouse in a window too narrow for anything to be said beside it.
    *
-   * The column under the target frame keeps clear of the windows at the left, the panel at the right,
+   * The column under the target frame keeps clear of the panel at the left, the windows at the right,
    * and the tracker while it shows. Where that leaves a mouse's column no room under the target frame,
    * it stands in the middle of what they leave free. Where that is too narrow as well, the line and the
    * banners stand at its foot, over the windows, clear of every window's heading. A finger's wait until
    * no window and no panel is open (`roomToSay`).
    *
-   * The fallen notice moves between the windows and the panel by the same rule.
+   * The fallen notice moves between the panel and the windows by the same rule.
    */
   private placeTracker(): void {
-    const left = this.coarse ? 0 : Math.max(0, ...this.openWindows.map((id) => this.windowReach(id)));
-    const listed = !this.tracker.empty && !this.openWindows.includes('quests');
-    const right = this.coarse ? 0 : this.rightEdgeReach;
-    const collapsedWidth = this.tracker.empty || isHidden(this.root) ? undefined : this.tracker.measureCollapsedWidth();
-    const roomBetween = (takenLeft: number, takenRight: number): boolean =>
-      !this.coarse && this.viewportWidth - 2 * (TRACKER_FIT.edge + TRACKER_FIT.gap) - takenLeft - takenRight >= LEAST_BETWEEN;
-    const besideTarget = (reach: number): boolean => TRACKER_FIT.gap + TRACKER_FIT.edge + TRACKER_FIT.targetHalf * this.scale + reach <= this.viewportWidth / 2;
-    const columnRoom = this.coarse || besideTarget(Math.max(left, right));
-    const trackerWidth = (collapsedWidth ?? TRACKER_FIT.tracker) * this.scale;
-    const overPanel = listed && this.carrierPanel !== undefined && right > 0 && this.trackerEndsOver(this.carrierPanel);
-    const trackerRight = overPanel ? 0 : right;
-    const trackerLeft = this.viewportWidth - 2 * TRACKER_FIT.edge - trackerRight - trackerWidth;
-    const clearOfWindows = (): boolean => this.openWindows.every((id) => this.windowReach(id) <= trackerLeft || this.trackerEndsOver(this.windows[id].root));
-    const room = this.coarse ? !this.covered : besideTarget(trackerRight + trackerWidth) && clearOfWindows();
-    this.root.style.setProperty('--hud-panel-beside', `${right}px`);
-    this.root.style.setProperty('--hud-tracker-beside', `${trackerRight}px`);
-    this.root.style.setProperty('--hud-windows-beside', `${left}px`);
-    const noticeRoom = roomBetween(Math.max(left, FALLEN_NOTICE.ownFrame * this.scale), Math.max(right, FALLEN_NOTICE.clock * this.scale));
+    const [left, right] = [this.panelReach, this.windowsReach];
+    const shown = !this.tracker.empty && !this.openWindows.includes('quests') && this.fitTracker();
+    const trackerWidth = shown ? COLUMN_WIDTH * this.scale : 0;
+    const columnRoom =
+      this.coarse || PANELS.edge + Math.max(left, right, trackerWidth) + UNDER_TARGET.gap + UNDER_TARGET.half * this.scale <= this.viewportWidth / 2;
+    this.root.style.setProperty('--hud-panel-beside', `${left}px`);
+    this.root.style.setProperty('--hud-windows-beside', `${right}px`);
+    const noticeRoom = this.hasRoomBetween(Math.max(left, FALLEN_NOTICE.ownFrame * this.scale), Math.max(right, FALLEN_NOTICE.clock * this.scale));
     this.root.classList.toggle('hud--notice-beside', noticeRoom);
+    const collapsedWidth = !this.coarse || this.tracker.empty || isHidden(this.root) ? undefined : this.tracker.measureCollapsedWidth();
     if (collapsedWidth === undefined) this.root.style.removeProperty('--hud-tracker-across');
     else this.root.style.setProperty('--hud-tracker-across', `${collapsedWidth}px`);
-    const shown = listed && room;
     setHidden(this.tracker.root, !shown);
     this.root.classList.toggle('hud--tracker-shown', shown);
-    const saidBetween = !columnRoom && roomBetween(left, shown ? Math.max(right, trackerRight + trackerWidth) : right);
+    const saidBetween = !columnRoom && this.hasRoomBetween(left, Math.max(right, trackerWidth));
     this.root.classList.toggle('hud--said-between', saidBetween);
     this.root.classList.toggle('hud--said-at-foot', !columnRoom && !saidBetween);
   }
@@ -939,6 +964,8 @@ export class GameHUD {
       this.slotOne.forget();
     }
     this.chat.setShown(shown);
+    // Nothing of a hidden HUD can be measured.
+    if (shown) this.placeTracker();
   }
 
   /** The player's own pools: Health at the share `health` on their own frame, with Spirit beside it on a finger's, the lanterns on a mouse, and Balance. */
@@ -1102,7 +1129,7 @@ export class GameHUD {
     this.placeUnderShade();
   }
 
-  /** Marks the HUD while the Shade's frame shows, so a mouse's windows, which stand under the own frame, end under it as well. */
+  /** Marks the HUD while the Shade's frame shows, so a mouse's carrier's panel, and the windows that reach the left side, end under it. */
   private placeUnderShade(): void {
     this.root.classList.toggle('hud--shade-shown', !isHidden(this.shadeFrame.root));
   }
@@ -1156,8 +1183,7 @@ export class GameHUD {
   renderQuests(quests: QuestLog, bounties: readonly Bounty[], level: number, role: Role | undefined): void {
     const wallMs = this.wallNow();
     this.quests.render(quests, bounties, level, role, wallMs);
-    this.tracker.render(quests, wallMs);
-    this.placeTracker();
+    if (this.tracker.render(quests, wallMs)) this.placeTracker();
   }
 
   /**

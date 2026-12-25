@@ -285,6 +285,11 @@ function placedAt(direction: Vec3): SunPlacement {
   };
 }
 
+/** How strongly the sun outdoors casts shadows: 0 for no more than the moon does, as at night and while the sun is low, up to 1 for the noon sun. */
+export function castStrength({ shadowStrength, sunIntensity }: SunState): number {
+  return Math.max(0, (shadowStrength * sunIntensity - NIGHT.sun) / (NOON.sun - NIGHT.sun));
+}
+
 /** The outdoor table read at an hour, before the sun's fade across the day/night switch. */
 function outdoorLight(hourOfDay: number): TableLight {
   const { from, to, amount } = anchorsAround(OUTDOOR_ANCHORS, hourOfDay);

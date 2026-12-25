@@ -24,7 +24,7 @@ import {
 import type { Point, Rect } from '@somnio/core';
 import type { Outfit } from '@somnio/protocol';
 import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
-import { HEALTH_COLORS, barFill, nameColor, renderNameplate } from '@/scene/nameplates';
+import { HEALTH_COLORS, barFill, renderHealthBar } from '@/scene/nameplates';
 import { OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification } from '@/scene/overlayArt';
 import { splashSectors } from '@/splash/sectors';
 import { DIP_SECONDS, PRE_LOGIN_CARD, SPLASH_REEL, WORDMARK_BAND_INSET, pathPoint, pathSeconds, shotFraming, shotSweep, stageReel } from '@/splash/reel';
@@ -161,11 +161,6 @@ function namedFigures(shot: StagedShot): string[] {
   return [...named];
 }
 
-/** Whether the actor says anything in the shot, which names them over the world. */
-function speaks(shot: StagedShot, id: string): boolean {
-  return shot.beats.some((beat) => beat.kind === 'speech' && beat.speaker === id);
-}
-
 /** Each dreamer a shot's NPC greets, from the moment the greeting is said. */
 function greeted(shot: StagedShot): { listener: StagedActor; npc: StagedActor; at: number }[] {
   return SPLASH_REEL.find((each) => each.id === shot.id)!.beats.flatMap((beat) =>
@@ -192,27 +187,24 @@ interface Box {
 }
 
 /**
- * Where a figure is drawn, in CSS pixels: as wide as its body or the widest plate that hangs under
- * its feet in the shot, whichever is wider, from its head down to the plate's foot: a speaker's name,
- * over a bar for any but an NPC. The plate hangs in the screen's plane,
- * sized in meters like every overlay, and magnified as the scene magnifies it to stay readable.
+ * Where a figure is drawn, in CSS pixels: as wide as its body or the Health bar that may hang under
+ * its feet, whichever is wider, from its head down to the bar's foot, or its feet for an NPC, who has
+ * none. The reel names nobody, since it points at no one. The bar hangs in the screen's plane, sized in
+ * meters like every overlay, and magnified as the scene magnifies it to stay readable.
  */
-function drawnBox(shot: StagedShot, actor: StagedActor, seconds: number, focus: Point, scale: number, viewport: Viewport): Box {
-  const plate = renderNameplate({
-    name: speaks(shot, actor.id) ? { text: actor.name, color: nameColor(actor, 1) } : undefined,
-    bar: actor.kind === 'npc' ? undefined : { fill: barFill(1), color: HEALTH_COLORS.hale },
-  });
+function drawnBox(actor: StagedActor, seconds: number, focus: Point, scale: number, viewport: Viewport): Box {
+  const bar = actor.kind === 'npc' ? undefined : renderHealthBar({ fill: barFill(1), color: HEALTH_COLORS.hale });
   const pixelsPerMeter = viewport.height / 2 / scale;
   const magnification = overlayMagnification(scale, viewport.height);
   const [wide = 1, tall = 1, deep = 1] = actor.people === undefined ? [] : peopleScale(registry, actor.people)!;
-  const halfWidth = Math.max(actor.radius * Math.max(wide, deep), (plate.widthPixels * OVERLAY_METERS_PER_PIXEL * magnification) / 2) * pixelsPerMeter;
+  const halfWidth = Math.max(actor.radius * Math.max(wide, deep), ((bar?.widthPixels ?? 0) * OVERLAY_METERS_PER_PIXEL * magnification) / 2) * pixelsPerMeter;
   const feet = drawnAt(pathPoint(actor, seconds), 0, focus, scale, viewport);
   const head = drawnAt(pathPoint(actor, seconds), FIGURE_HEIGHT * tall, focus, scale, viewport);
   return {
     left: feet.x - halfWidth,
     right: feet.x + halfWidth,
     top: head.y,
-    bottom: feet.y + ((plate.topPixels + plate.heightPixels) * OVERLAY_METERS_PER_PIXEL + PLAQUE_FEET_GAP) * magnification * pixelsPerMeter,
+    bottom: feet.y + (bar === undefined ? 0 : bar.heightPixels * OVERLAY_METERS_PER_PIXEL + PLAQUE_FEET_GAP) * magnification * pixelsPerMeter,
   };
 }
 
@@ -365,7 +357,6 @@ describe('the splash reel', () => {
           const figures = [...new Set([...named, ...standing])];
           for (const id of figures) {
             const box = drawnBox(
-              shot,
               shot.actors.find((candidate) => candidate.id === id)!,
               seconds,
               focus,
@@ -461,7 +452,7 @@ describe('the splash reel', () => {
           const { focus, scale } = shotFraming(shot, seconds, viewport);
           for (const actor of movers.filter((mover) => seconds < pathSeconds(mover))) {
             const where = `${actor.id} in ${viewport.width}x${viewport.height} at ${seconds}s`;
-            expect(onScreen(drawnBox(shot, actor, seconds, focus, scale, viewport), viewport), `${where} is on screen`).toBe(true);
+            expect(onScreen(drawnBox(actor, seconds, focus, scale, viewport), viewport), `${where} is on screen`).toBe(true);
           }
         }
       }

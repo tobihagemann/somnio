@@ -10,8 +10,8 @@ import type { Countdown } from './questText';
  * The Quest log window's contents: how many quests the player holds against the log's room, and each
  * as a card (`questCard`) with how far it has come, where to turn in one that is done, how long a
  * bounty has left, and what it pays. Each has a way to give it up, and each but a trial or a bounty
- * offered nowhere today a way to share it. Opened from the menu, the sheet, the tracker's "+N more",
- * and L, like the other windows.
+ * offered nowhere today a way to share it. Opened from the menu, the sheet, the tracker's "+N more"
+ * and its heading left alone, and L, like the other windows.
  */
 export class QuestLogList {
   readonly nodes: readonly HTMLElement[];

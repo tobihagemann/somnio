@@ -1,13 +1,13 @@
 import { CONDITIONS, PROTOCOL_BYTE_CAPS, utf8ByteLength } from '@somnio/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEALTH_COLORS, LEVEL_COLORS, barFill, nameColor, plateOf, renderNameplate } from '@/scene/nameplates';
+import { HEALTH_COLORS, LEVEL_COLORS, barFill, nameColor, plaquesOf, renderHealthBar, renderName } from '@/scene/nameplates';
 import { recordCanvases } from './helpers/recordedCanvases';
 
 afterEach(() => vi.restoreAllMocks());
 
 const YES_NO = [false, true] as const;
 
-/** Every state a body's plate is picked from. */
+/** Every state a body's plaques are picked from. */
 const BODIES = (['player', 'peer', 'npc', 'monster', 'summon'] as const).flatMap((kind) =>
   CONDITIONS.flatMap((condition) =>
     YES_NO.flatMap((own) =>
@@ -16,23 +16,23 @@ const BODIES = (['player', 'peer', 'npc', 'monster', 'summon'] as const).flatMap
   ),
 );
 
-describe('which part of its plate a body shows', () => {
-  it('shows none under the player themselves or under a nightmare driven off, whatever is so of them', () => {
+describe('which plaques a body shows', () => {
+  it('shows none for the player themselves or for a nightmare driven off, whatever is so of them', () => {
     const bare = BODIES.filter((body) => body.own || (body.kind === 'monster' && body.condition === 'fallen'));
     expect(bare.length).toBeGreaterThan(0);
-    for (const body of bare) expect(plateOf(body), JSON.stringify(body)).toBeUndefined();
+    for (const body of bare) expect(plaquesOf(body), JSON.stringify(body)).toEqual({ name: false, bar: false });
   });
 
-  it('names anyone else only while they are the target, are pointed at, or speak, and bars their Health while they are hurt, but no NPC', () => {
+  it('names anyone else only while they are the target or pointed at and do not speak, and bars their Health while they are hurt, but no NPC', () => {
     for (const body of BODIES.filter((candidate) => !candidate.own && !(candidate.kind === 'monster' && candidate.condition === 'fallen'))) {
-      const name = body.targeted || body.pointed || body.speaking;
+      const name = (body.targeted || body.pointed) && !body.speaking;
       const bar = body.condition !== 'hale' && body.kind !== 'npc';
-      expect(plateOf(body), JSON.stringify(body)).toEqual(name || bar ? { name, bar } : undefined);
+      expect(plaquesOf(body), JSON.stringify(body)).toEqual({ name, bar });
     }
   });
 });
 
-describe("a plate's art", () => {
+describe("a plaque's art", () => {
   it("reads a nightmare's name by its level against the player's, and an NPC's and a dreamer's by who they are", () => {
     const own = 9;
     const nightmare = [3, 6, 9, 11, 14].map((level) => nameColor({ kind: 'monster', level }, own));
@@ -48,30 +48,15 @@ describe("a plate's art", () => {
 
   it('paints the bar in the color of its band, and only its ground once empty', () => {
     const paintedOn = recordCanvases();
-    const fills = (fill: number) =>
-      paintedOn(renderNameplate({ name: undefined, bar: { fill, color: HEALTH_COLORS.hurt } }).canvas).fills.map(({ color }) => color);
+    const fills = (fill: number) => paintedOn(renderHealthBar({ fill, color: HEALTH_COLORS.hurt }).canvas).fills.map(({ color }) => color);
     expect(fills(12)).toEqual(['#15121c', HEALTH_COLORS.hurt]);
     expect(fills(0)).toEqual(['#15121c']);
-  });
-
-  it('keeps the bar in its place as a name comes over it', () => {
-    const paintedOn = recordCanvases();
-    const bar = { fill: 12, color: HEALTH_COLORS.hurt };
-    const top = (name: { text: string; color: string } | undefined): number => {
-      const { canvas, topPixels } = renderNameplate({ name, bar });
-      // Painted in CSS pixels, 1.2 to an overlay pixel.
-      return topPixels * 1.2 + paintedOn(canvas).fills[0]!.top;
-    };
-    expect(top(undefined)).toBeCloseTo(top({ text: 'Mira', color: '#fff7e4' }), 9);
-    expect(renderNameplate({ name: undefined, bar }).heightPixels).toBeLessThan(
-      renderNameplate({ name: { text: 'Mira', color: '#fff7e4' }, bar }).heightPixels,
-    );
   });
 
   it('cuts an endless name off before it is measured and drawn', () => {
     const paintedOn = recordCanvases();
     const endless = 'ü'.repeat(5000);
-    const { canvas, widthPixels } = renderNameplate({ name: { text: endless, color: '#fff7e4' }, bar: undefined });
+    const { canvas, widthPixels } = renderName({ text: endless, color: '#fff7e4' });
     expect(utf8ByteLength(paintedOn(canvas).texts[0]!.text)).toBeLessThanOrEqual(PROTOCOL_BYTE_CAPS.identifier);
     expect(widthPixels).toBeLessThan(1000);
   });

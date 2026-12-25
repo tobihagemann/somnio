@@ -8,23 +8,17 @@ import { OVERLAY_PIXELS_PER_CSS_PIXEL, OVERLAY_RASTER_SCALE, measureTextWidth, r
 import type { RasterArt } from './overlayArt';
 
 /**
- * What hangs under a body's feet: a name for the few a player looks at or listens to, and a bar of
- * their Health under it for anyone hurt. A body with neither draws nothing.
+ * What a body is told by: a name over the head of the few a player looks at, and a bar of their Health
+ * under the feet of anyone hurt. A body with neither draws nothing.
  */
 
-/** Which of the two a body's plate shows, or `undefined` for a body that shows neither. The player's own and a nightmare driven off never have one. */
-export function plateOf(body: {
-  kind: WorldEntityKind;
-  condition: Condition;
-  own: boolean;
-  targeted: boolean;
-  pointed: boolean;
-  speaking: boolean;
-}): { name: boolean; bar: boolean } | undefined {
-  if (body.own || drivenOff(body)) return undefined;
-  const name = body.targeted || body.pointed || body.speaking;
-  const bar = body.kind !== 'npc' && body.condition !== 'hale';
-  return name || bar ? { name, bar } : undefined;
+/** Which of the two a body shows. The player's own and a nightmare driven off show neither, and a speaker's bubble stands where their name would. */
+export function plaquesOf(body: { kind: WorldEntityKind; condition: Condition; own: boolean; targeted: boolean; pointed: boolean; speaking: boolean }): {
+  name: boolean;
+  bar: boolean;
+} {
+  if (body.own || drivenOff(body)) return { name: false, bar: false };
+  return { name: (body.targeted || body.pointed) && !body.speaking, bar: body.kind !== 'npc' && body.condition !== 'hale' };
 }
 
 /** The color of a Health bar by the band its share stands in. A fallen body's bar is empty, so its color never shows. */
@@ -55,16 +49,21 @@ export function nameColor({ kind, level }: { kind: WorldEntityKind; level?: numb
   return kind === 'monster' && level !== undefined ? LEVEL_COLORS[conColorOf(level, ownLevel)] : DREAMER_COLOR;
 }
 
-/** What a plate's art is drawn from, so two that compare alike look alike. */
-export interface Nameplate {
-  name: { text: string; color: string } | undefined;
-  /** `fill` is in whole pixels, up to `BAR.fillWidth`. */
-  bar: { fill: number; color: string } | undefined;
+/** What a name's art is drawn from. */
+export interface NameLook {
+  text: string;
+  color: string;
+}
+
+/** What a bar's art is drawn from. `fill` is in whole pixels, up to `BAR.fillWidth`. */
+export interface BarLook {
+  fill: number;
+  color: string;
 }
 
 /** Every size here is in CSS pixels as an overlay is drawn at its smallest, which it is in most windows. */
 const NAME = { fontSize: 17, weight: 600, edgeWidth: 2, glow: 3, margin: 4 } as const;
-const BAR = { width: 54, height: 7, padding: 1.5, rim: 1, belowBaseline: 5, fillWidth: 51 } as const;
+const BAR = { width: 54, height: 7, padding: 1.5, rim: 1, fillWidth: 51 } as const;
 const DARK = '#15121c';
 const RIM_COLOR = 'rgb(255 255 255 / 0.25)';
 
@@ -73,37 +72,37 @@ export function barFill(share: number): number {
   return share <= 0 ? 0 : Math.max(1, Math.round(Math.min(share, 1) * BAR.fillWidth));
 }
 
-/** A plate's art, and how far under the plate's top edge it starts: a bare bar keeps the place it has under a name. */
-export interface NameplateArt extends RasterArt {
-  topPixels: number;
-}
-
 /**
- * The name in the title font inside a dark edge, over a Health bar on a dark ground with a light rim.
+ * The name in the title font inside a dark edge.
  *
  * The name is byte-clamped before measuring, so a hostile server cannot drive an enormous
  * supersampled bitmap off a pathological name.
  */
-export function renderNameplate({ name, bar }: Nameplate): NameplateArt {
+export function renderName({ text, color }: NameLook): RasterArt {
   const titleFont = gameFont('title');
   const font = `${NAME.weight} ${NAME.fontSize}px ${titleFont.family}`;
-  const text = name === undefined ? '' : truncateToUTF8Bytes(name.text, PROTOCOL_BYTE_CAPS.identifier);
-  const baseline = NAME.margin + titleFont.baseline(NAME.fontSize);
-  const barTop = baseline + BAR.belowBaseline;
-  const barWidth = BAR.width + 2 * BAR.rim;
-  const top = name === undefined ? barTop : 0;
-  const width = Math.max(name === undefined ? 0 : measureTextWidth(text, font) + 2 * NAME.margin, bar === undefined ? 0 : barWidth);
-  const height = (bar === undefined ? titleFont.lineBoxHeight(NAME.fontSize) + 2 * NAME.margin : barTop + BAR.height + 2 * BAR.rim) - top;
+  const clamped = truncateToUTF8Bytes(text, PROTOCOL_BYTE_CAPS.identifier);
+  return renderPlaque(measureTextWidth(clamped, font) + 2 * NAME.margin, titleFont.lineBoxHeight(NAME.fontSize) + 2 * NAME.margin, (context, middle) =>
+    paintName(context, clamped, color, font, middle, NAME.margin + titleFont.baseline(NAME.fontSize)),
+  );
+}
+
+/** The Health bar on a dark ground with a light rim. */
+export function renderHealthBar(bar: BarLook): RasterArt {
+  const width = BAR.width + 2 * BAR.rim;
+  return renderPlaque(width, BAR.height + 2 * BAR.rim, (context, middle) => paintBar(context, bar, middle - width / 2));
+}
+
+/** A canvas this many CSS pixels wide and tall, painted in CSS pixels about its `middle`. */
+function renderPlaque(width: number, height: number, paint: (context: CanvasRenderingContext2D, middle: number) => void): RasterArt {
   const widthPixels = Math.ceil(width * OVERLAY_PIXELS_PER_CSS_PIXEL);
   const heightPixels = Math.ceil(height * OVERLAY_PIXELS_PER_CSS_PIXEL);
   const { canvas, context } = rasterCanvas(widthPixels, heightPixels);
   if (context !== null) {
     context.scale(OVERLAY_PIXELS_PER_CSS_PIXEL, OVERLAY_PIXELS_PER_CSS_PIXEL);
-    const middle = widthPixels / OVERLAY_PIXELS_PER_CSS_PIXEL / 2;
-    if (name !== undefined) paintName(context, text, name.color, font, middle, baseline);
-    if (bar !== undefined) paintBar(context, bar, middle - barWidth / 2, barTop - top);
+    paint(context, widthPixels / OVERLAY_PIXELS_PER_CSS_PIXEL / 2);
   }
-  return { canvas, widthPixels, heightPixels, topPixels: top * OVERLAY_PIXELS_PER_CSS_PIXEL };
+  return { canvas, widthPixels, heightPixels };
 }
 
 function paintName(context: CanvasRenderingContext2D, text: string, color: string, font: string, middle: number, baseline: number): void {
@@ -122,14 +121,14 @@ function paintName(context: CanvasRenderingContext2D, text: string, color: strin
   context.fillText(text, middle, baseline);
 }
 
-function paintBar(context: CanvasRenderingContext2D, { fill, color }: { fill: number; color: string }, left: number, top: number): void {
+function paintBar(context: CanvasRenderingContext2D, { fill, color }: BarLook, left: number): void {
   const { width, height, padding, rim } = BAR;
   context.strokeStyle = RIM_COLOR;
   context.lineWidth = rim;
-  context.strokeRect(left + rim / 2, top + rim / 2, width + rim, height + rim);
+  context.strokeRect(left + rim / 2, rim / 2, width + rim, height + rim);
   context.fillStyle = DARK;
-  context.fillRect(left + rim, top + rim, width, height);
+  context.fillRect(left + rim, rim, width, height);
   if (fill === 0) return;
   context.fillStyle = color;
-  context.fillRect(left + rim + padding, top + rim + padding, fill, height - 2 * padding);
+  context.fillRect(left + rim + padding, rim + padding, fill, height - 2 * padding);
 }

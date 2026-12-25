@@ -64,10 +64,11 @@ BRANDING_FILES=(
 # Every file the client loads from UI/: the frames, buttons, and small parts in UI/Kit/ (the
 # stylesheets, and the scripts that place one), the two fonts in UI/Fonts/ (`fonts.ts`), the HUD's
 # icons (`hudIcons.ts`), the abilities' pictures in UI/Abilities/ (`abilityPictures.ts`), the items' in
-# UI/Items/ (`itemIcons.ts`), the quests' in UI/Trophies/ and UI/Nightmares/ (`questPictures.ts`), and
-# the cursors in UI/Cursors/ (`cursors.ts` and `hud.css`). None but the fonts and the cursors has a
-# fallback: a missing icon is a CSS mask with nothing to show, and a missing picture an empty image, so
-# the control draws blank. Without one font file the client leaves both fonts out.
+# UI/Items/ (`itemIcons.ts`), the quests' in UI/Trophies/, UI/Nightmares/, and UI/Givers/
+# (`questPictures.ts`), and the cursors in UI/Cursors/ (`cursors.ts` and `hud.css`). None but the
+# fonts and the cursors has a fallback: a missing icon is a CSS mask with nothing to show, and a missing
+# picture an empty image, so the control draws blank. Without one font file the client leaves both fonts
+# out.
 # `packages/web/test/ui-pack.test.ts` holds this list to what the client references and to CI's pack check.
 UI_FILES=(
   "Kit/banner.png"
@@ -197,6 +198,12 @@ UI_FILES=(
   "Nightmares/wax-golem.png"
   "Nightmares/werewolf.png"
   "Nightmares/wolf.png"
+  "Givers/libus.png"
+  "Givers/pomaria.png"
+  "Givers/pugnax.png"
+  "Givers/sana.png"
+  "Givers/tacita.png"
+  "Givers/verna.png"
   "Fonts/alegreya-sans-400.woff2"
   "Fonts/alegreya-sans-500.woff2"
   "Fonts/alegreya-sans-700.woff2"

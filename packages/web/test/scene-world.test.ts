@@ -85,8 +85,9 @@ import { programVariants, recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { stubModelAssets } from './helpers/modelAssets';
 import { setLocale } from '@/i18n';
-import { HEALTH_COLORS, LEVEL_COLORS, renderNameplate } from '@/scene/nameplates';
-import { entityStateOf } from './helpers/entityState';
+import { HEALTH_COLORS, LEVEL_COLORS, renderName } from '@/scene/nameplates';
+import { canvasOf, entityStateOf } from './helpers/entityState';
+import { lyingBody } from './helpers/lyingBody';
 import { recordCanvases } from './helpers/recordedCanvases';
 
 /**
@@ -3073,7 +3074,7 @@ describe('overlay quads', () => {
     scene.placeEntity(player({ kind: 'peer' }));
     scene.showPointed('self');
 
-    const art = renderNameplate({ name: { text: player().name, color: '#ffffff' }, bar: undefined });
+    const art = renderName({ text: player().name, color: '#ffffff' });
     const size = planeSize(overlayPlates(scene)[0]!);
     expect(size.width).toBeCloseTo(art.widthPixels * 0.016, 12);
     expect(size.height).toBeCloseTo(art.heightPixels * 0.016, 12);
@@ -3091,10 +3092,9 @@ describe('overlay quads', () => {
     for (const material of materials) expect(material.toneMapped).toBe(false);
   });
 
-  it('hangs the plaque a gap below the feet and advances it toward the camera to clear the floor', () => {
+  it('hangs the Health bar a gap below the feet and advances it toward the camera to clear the floor', () => {
     const scene = makeScene();
-    scene.placeEntity(player({ kind: 'peer' }));
-    scene.showPointed('self');
+    scene.placeEntity(player({ kind: 'peer', condition: 'hurt' }));
 
     const plate = overlayPlates(scene)[0]!;
     const height = planeSize(plate).height;
@@ -5486,24 +5486,24 @@ describe('name plaques hang off the entity node', () => {
     return canvases;
   }
 
-  /** A scene with the player in it, whose clock the test moves, and what each plaque in it reads: its name, and how far across its bar is filled, in what color. */
+  /** A scene with the player in it, whose clock the test moves, and what each other body in it shows: its name, and how far across its bar is filled, in what color. */
   function plaqued() {
     const paintedOn = recordCanvases();
     const clock = { ms: 0 };
     const scene = makeScene(undefined, () => clock.ms);
     scene.placeEntity(player());
-    const reads = () =>
-      plaqueCanvases(scene).map((canvas) => {
-        const { texts, fills } = paintedOn(canvas);
-        const [ground, fill] = fills;
-        return { name: texts[0]?.text, bar: ground === undefined ? undefined : { color: fill?.color, share: (fill?.width ?? 0) / 51 } };
+    const reads = (...ids: string[]) =>
+      ids.map((id) => {
+        const { namePlaque, healthBar } = entityStateOf(scene, id);
+        const fill = healthBar && paintedOn(canvasOf(healthBar)).fills[1];
+        return { name: namePlaque && paintedOn(canvasOf(namePlaque)).texts[0]?.text, bar: healthBar && { color: fill?.color, share: (fill?.width ?? 0) / 51 } };
       });
     return { scene, clock, reads, paintedOn };
   }
 
   const HURT_BAR = { color: HEALTH_COLORS.hurt, share: expect.closeTo(0.375, 1) as number };
 
-  it('draws nothing under a healthy body nobody looks at or listens to', () => {
+  it('draws nothing for a healthy body nobody looks at', () => {
     const { scene } = plaqued();
     scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira' }));
     scene.placeEntity(player({ id: 'npc:EdariaSquare/libus', kind: 'npc', name: 'Libus' }));
@@ -5520,46 +5520,117 @@ describe('name plaques hang off the entity node', () => {
     expect(plaqueCanvases(scene)).toHaveLength(0);
   });
 
-  it('hangs a bare bar under a hurt dreamer, and their name over it while they are pointed at', () => {
+  it('keeps the bar of a hurt dreamer as it is while a name comes and goes over their head', () => {
     const { scene, reads } = plaqued();
     scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
-    expect(reads()).toEqual([{ name: undefined, bar: HURT_BAR }]);
+    const { healthBar } = entityStateOf(scene, 'peer');
+    expect(reads('peer')).toEqual([{ name: undefined, bar: HURT_BAR }]);
     scene.showPointed('peer');
-    expect(reads()).toEqual([{ name: 'Mira', bar: HURT_BAR }]);
+    expect(reads('peer')).toEqual([{ name: 'Mira', bar: HURT_BAR }]);
     scene.showPointed(undefined);
-    expect(reads()).toEqual([{ name: undefined, bar: HURT_BAR }]);
+    expect(reads('peer')).toEqual([{ name: undefined, bar: HURT_BAR }]);
+    expect(entityStateOf(scene, 'peer').healthBar).toBe(healthBar);
     scene.updateCondition('peer', 'hale');
-    expect(reads()).toEqual([]);
+    expect(reads('peer')).toEqual([{ name: undefined, bar: undefined }]);
   });
 
-  it('holds a bar still as a mouse calls the name up over it, and hangs a bare one at the feet under a finger', () => {
-    const footOfBar = (coarse: boolean, pointed: boolean): number => {
-      const scene = makeScene();
-      scene.coarsePointer = coarse;
-      scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
-      if (pointed) scene.showPointed('peer');
-      const plate = entityStateOf(scene, 'peer').namePlaque!.children[0] as THREE.Mesh;
-      // The bar is the foot of either plate.
-      return -plate.position.y + planeSize(plate).height / 2;
+  it('stands a name over the head, and over a quest mark on it, which holds still as the name comes and goes', () => {
+    const { scene } = plaqued();
+    const giver = 'npc:EdariaSquare/libus';
+    scene.placeEntity(player({ id: giver, kind: 'npc', name: 'Libus' }));
+    const mark = () => scene.scene.getObjectByName(QUEST_MARKER_NAME)!;
+    /** How far up the screen a mesh's foot and top are drawn, in meters. */
+    const spans = (mesh: THREE.Object3D): [foot: number, top: number] => {
+      const box = new THREE.Box3();
+      scene.scene.updateMatrixWorld(true);
+      const points = (mesh as THREE.Mesh).geometry.getAttribute('position');
+      for (let index = 0; index < points.count; index += 1) {
+        box.expandByPoint(new THREE.Vector3().fromBufferAttribute(points, index).applyMatrix4(mesh.matrixWorld).applyMatrix4(scene.camera.matrixWorldInverse));
+      }
+      return [box.min.y, box.max.y];
     };
-    expect(footOfBar(false, false)).toBeCloseTo(footOfBar(false, true), 1);
-    expect(footOfBar(true, false)).toBeLessThan(footOfBar(true, true) - 0.2);
+    const name = () => entityStateOf(scene, giver).namePlaque!.plate;
+    scene.showPointed(giver);
+    scene.tick(0.016);
+    const state = entityStateOf(scene, giver);
+    const head = state.node.position.clone();
+    const headUp = head.setY(head.y + state.headHeight).applyMatrix4(scene.camera.matrixWorldInverse).y;
+    expect(spans(name())[0]).toBeCloseTo(headUp + 0.08, 6);
+
+    scene.showQuestMarkers(new Map([[giver, 'offer']]));
+    scene.tick(0.016);
+    const marked = spans(mark());
+    expect(spans(name())[0]).toBeCloseTo(marked[1], 6);
+    scene.showPointed(undefined);
+    scene.tick(0.016);
+    expect(spans(mark())).toEqual(marked);
+    scene.showQuestMarkers(new Map());
+    scene.showPointed(giver);
+    expect(spans(name())[0]).toBeCloseTo(headUp + 0.08, 6);
   });
 
-  it('names a speaker while their bubble is up, one who comes into view with it up too, and no longer once it has run out', () => {
-    const { scene, clock, reads } = plaqued();
-    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
+  it('keeps a name over the head of a body that lies, wherever its clip takes the head', () => {
+    const head = [1.2, 0.3, 0.4] as const;
+    const scene = makeScene({ ...stubModelAssets(), ...lyingBody(() => new THREE.Mesh(new THREE.BoxGeometry(0.4, 1, 0.4).translate(0, 0.5, 0)), head) });
+    scene.placeEntity(player());
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', posture: { pose: 'lying' } }));
+    scene.showSelection('peer', PLAIN_MARK);
+    for (let frame = 0; frame < 3; frame += 1) scene.tick(0.5);
+    const { node, modelHolder, namePlaque } = entityStateOf(scene, 'peer');
+    const drawn = new THREE.Vector3(...head).multiplyScalar(modelHolder.scale.x).applyQuaternion(modelHolder.quaternion);
+    expect(Math.hypot(drawn.x, drawn.z)).toBeGreaterThan(0.5);
+    expect([namePlaque!.container.position.x, namePlaque!.container.position.z]).toEqual([expect.closeTo(drawn.x, 5), expect.closeTo(drawn.z, 5)]);
+    expect(node.getObjectById(namePlaque!.container.id)).toBeDefined();
+  });
+
+  it('gives a name back in its order the frame its bubble runs out', () => {
+    const { scene, clock } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira' }));
+    scene.showSelection('peer', PLAIN_MARK);
+    scene.tick(0.016);
+    const order = entityStateOf(scene, 'peer').namePlaque!.plate.renderOrder;
+    expect(order).toBeGreaterThan(0);
     scene.showSpeechBubble(said('peer', ['Hallo'], 1000));
-    scene.showSpeechBubble(said('npc:libus', ['Hallo'], 2000));
-    expect(reads()).toEqual([{ name: 'Mira', bar: HURT_BAR }]);
-    scene.placeEntity(player({ id: 'npc:libus', kind: 'npc', name: 'Libus' }));
-    expect(reads().map(({ name }) => name)).toEqual(['Mira', 'Libus']);
+    scene.tick(0.016);
+    expect(entityStateOf(scene, 'peer').namePlaque).toBeUndefined();
     clock.ms = 1000;
     scene.tick(0.016);
-    expect(reads().map(({ name }) => name)).toEqual([undefined, 'Libus']);
+    expect(entityStateOf(scene, 'peer').namePlaque!.plate.renderOrder).toBe(order);
+  });
+
+  it('takes both the name and the bar off a body that departs', () => {
+    const { scene } = plaqued();
+    scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost', condition: 'hurt' }));
+    scene.showSelection('monster:1', PLAIN_MARK);
+    const { node, namePlaque, healthBar } = entityStateOf(scene, 'monster:1');
+    const worn = [namePlaque!.container, healthBar!.container];
+    expect(worn.map(({ parent }) => parent)).toEqual([node, node]);
+    scene.fadeEntity('monster:1');
+    scene.tick(0.016);
+    expect(node.parent).not.toBeNull();
+    expect(worn.map(({ parent }) => parent)).toEqual([null, null]);
+  });
+
+  it("gives a name's place to its body's bubble while that is up, the target's and one pointed at alike", () => {
+    const { scene, clock, reads } = plaqued();
+    scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' }));
+    scene.placeEntity(player({ id: 'npc:libus', kind: 'npc', name: 'Libus' }));
+    const names = () => reads('peer', 'npc:libus').map(({ name }) => name);
+    scene.showSelection('peer', PLAIN_MARK);
+    scene.showPointed('npc:libus');
+    expect(names()).toEqual(['Mira', 'Libus']);
+    scene.showSpeechBubble(said('peer', ['Hallo'], 1000));
+    scene.showSpeechBubble(said('npc:libus', ['Hallo'], 2000));
+    expect(reads('peer', 'npc:libus')).toEqual([
+      { name: undefined, bar: HURT_BAR },
+      { name: undefined, bar: undefined },
+    ]);
+    clock.ms = 1000;
+    scene.tick(0.016);
+    expect(names()).toEqual(['Mira', undefined]);
     clock.ms = 2000;
     scene.tick(0.016);
-    expect(reads()).toEqual([{ name: undefined, bar: HURT_BAR }]);
+    expect(names()).toEqual(['Mira', 'Libus']);
   });
 
   it("fills the target's bar to the share it is told, in the color of that share's band, and everyone else's to the middle of theirs", () => {
@@ -5567,13 +5638,13 @@ describe('name plaques hang off the entity node', () => {
     for (const id of ['first', 'second']) scene.placeEntity(player({ id, kind: 'peer', name: id, condition: 'hurt' }));
     scene.showSelection('first', PLAIN_MARK);
     scene.showTargetHealth(0.2);
-    expect(reads()).toEqual([
+    expect(reads('first', 'second')).toEqual([
       { name: 'first', bar: { color: HEALTH_COLORS.failing, share: expect.closeTo(0.2, 1) as number } },
       { name: undefined, bar: HURT_BAR },
     ]);
     // Until it is told the new target's, it knows no more of them than of anyone.
     scene.showSelection('second', PLAIN_MARK);
-    expect(reads()).toEqual([
+    expect(reads('first', 'second')).toEqual([
       { name: undefined, bar: HURT_BAR },
       { name: 'second', bar: HURT_BAR },
     ]);
@@ -5583,9 +5654,9 @@ describe('name plaques hang off the entity node', () => {
     const { scene } = plaqued();
     scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'wounded' }));
     scene.showSelection('peer', PLAIN_MARK);
-    const drawn = (share: number): HTMLCanvasElement => {
+    const drawn = (share: number) => {
       scene.showTargetHealth(share);
-      return plaqueCanvases(scene)[0]!;
+      return entityStateOf(scene, 'peer').healthBar!;
     };
     const first = drawn(0.6);
     expect(drawn(0.601)).toBe(first);
@@ -5617,9 +5688,9 @@ describe('name plaques hang off the entity node', () => {
       const { scene, reads } = plaqued();
       scene.placeEntity(player({ id: 'other', kind: 'monster', name: 'Ghost' }));
       scene.showPointed('other');
-      expect(reads()[0]!.name).toBe('Gespenst');
+      expect(reads('other')[0]!.name).toBe('Gespenst');
       scene.placeEntity(player({ id: 'other', kind: 'peer', name: 'Ghost' }));
-      expect(reads()[0]!.name).toBe('Ghost');
+      expect(reads('other')[0]!.name).toBe('Ghost');
     } finally {
       setLocale('en');
     }
@@ -5632,7 +5703,7 @@ describe('name plaques hang off the entity node', () => {
       const named = (overrides: Partial<ClientEntity>): string | undefined => {
         scene.placeEntity(player({ ...ghost, ...overrides }));
         scene.showPointed(ghost.id);
-        return reads()[0]!.name;
+        return reads(ghost.id)[0]!.name;
       };
       expect(named({ rank: 'elite', trait: 'stony' })).toBe('Stony Ghost');
       setLocale('de');
@@ -5647,9 +5718,11 @@ describe('name plaques hang off the entity node', () => {
     const { scene } = plaqued();
     const mira = player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'hurt' });
     scene.placeEntity(mira);
-    const [drawn] = plaqueCanvases(scene);
+    scene.showPointed('peer');
+    const drawn = plaqueCanvases(scene);
+    expect(drawn).toHaveLength(2);
     for (let index = 0; index < 5; index += 1) scene.placeEntity({ ...mira, position: { x: 10 + index, z: 10 } });
-    expect(plaqueCanvases(scene)).toEqual([drawn]);
+    expect(plaqueCanvases(scene)).toEqual(drawn);
   });
 
   /**
@@ -5670,35 +5743,27 @@ describe('name plaques hang off the entity node', () => {
       vi.spyOn(material.map, 'dispose').mockImplementation(() => disposed.push('texture'));
     });
 
-    scene.showPointed('peer');
+    scene.updateCondition('peer', 'failing');
 
     expect(disposed.sort()).toEqual(['geometry', 'material', 'texture']);
   });
 
   describe('which plaque shows over which', () => {
-    /** The plaque plate of the entity standing at `x`. */
-    function plateAt(scene: WorldScene, x: number): THREE.Mesh | undefined {
-      let found: THREE.Mesh | undefined;
-      scene.scene.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        const material = mesh.material as THREE.MeshBasicMaterial | undefined;
-        if (mesh.isMesh && material?.map?.image instanceof HTMLCanvasElement && mesh.parent?.parent?.position.x === x) found = mesh;
-      });
-      return found;
-    }
+    const barOf = (scene: WorldScene, id: string): THREE.Mesh => entityStateOf(scene, id).healthBar!.plate;
+    const nameOf = (scene: WorldScene, id: string): THREE.Mesh => entityStateOf(scene, id).namePlaque!.plate;
 
     function depthTested(plate: THREE.Mesh): boolean {
       return (plate.material as THREE.MeshBasicMaterial).depthTest;
     }
 
-    /** The player at 10, and peers at 8 (hale, and speaking), 11 (the target), and 12 (hurt). */
+    /** The player, and three peers: one hale and pointed at, the target, and one hurt. */
     function crowd(): WorldScene {
       const scene = makeScene();
       scene.placeEntity(player());
       scene.placeEntity(player({ id: 'hale', kind: 'peer', position: { x: 8, z: 10 } }));
       scene.placeEntity(player({ id: 'target', kind: 'peer', position: { x: 11, z: 10 } }));
       scene.placeEntity(player({ id: 'hurt', kind: 'peer', condition: 'hurt', position: { x: 12, z: 10 } }));
-      scene.showSpeechBubble(said('hale', ['Hallo'], 60_000));
+      scene.showPointed('hale');
       scene.showSelection('target', PLAIN_MARK);
       scene.tick(0.016);
       return scene;
@@ -5707,10 +5772,11 @@ describe('name plaques hang off the entity node', () => {
     it("draws the target's plaque over a hurt one, and a hurt one over the rest, none hidden by another", () => {
       const scene = crowd();
 
-      const [target, hurt, hale] = [11, 12, 8].map((x) => plateAt(scene, x)!.renderOrder);
+      const plates = [nameOf(scene, 'target'), barOf(scene, 'hurt'), nameOf(scene, 'hale')];
+      const [target, hurt, hale] = plates.map(({ renderOrder }) => renderOrder);
       expect(target).toBeGreaterThan(hurt!);
       expect(hurt).toBeGreaterThan(hale!);
-      for (const x of [8, 11, 12]) expect((plateAt(scene, x)!.material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
+      for (const { material } of plates) expect((material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
     });
 
     it('draws a more hurt plaque over a less hurt one', () => {
@@ -5720,7 +5786,7 @@ describe('name plaques hang off the entity node', () => {
       scene.placeEntity(player({ id: 'failing', kind: 'peer', condition: 'failing', position: { x: 12, z: 10 } }));
       scene.tick(0.016);
 
-      expect(plateAt(scene, 12)!.renderOrder).toBeGreaterThan(plateAt(scene, 8)!.renderOrder);
+      expect(barOf(scene, 'failing').renderOrder).toBeGreaterThan(barOf(scene, 'grazed').renderOrder);
     });
 
     it("draws the target's plaque over even a fallen one", () => {
@@ -5728,8 +5794,8 @@ describe('name plaques hang off the entity node', () => {
       scene.placeEntity(player({ id: 'down', kind: 'peer', condition: 'fallen', position: { x: 6, z: 10 } }));
       scene.tick(0.016);
 
-      expect(plateAt(scene, 11)!.renderOrder).toBeGreaterThan(plateAt(scene, 6)!.renderOrder);
-      expect(plateAt(scene, 6)!.renderOrder).toBeGreaterThan(plateAt(scene, 12)!.renderOrder);
+      expect(nameOf(scene, 'target').renderOrder).toBeGreaterThan(barOf(scene, 'down').renderOrder);
+      expect(barOf(scene, 'down').renderOrder).toBeGreaterThan(barOf(scene, 'hurt').renderOrder);
     });
 
     it('moves the name and the drawing through the world with the target between two dreamers hurt alike, and the first keeps a bare bar', () => {
@@ -5738,10 +5804,9 @@ describe('name plaques hang off the entity node', () => {
       const xs = { first: 8, second: 12 };
       for (const [id, x] of Object.entries(xs)) scene.placeEntity(player({ id, kind: 'peer', name: id, condition: 'hurt', position: { x, z: 10 } }));
       const reads = () =>
-        Object.values(xs).map((x) => {
-          const plate = plateAt(scene, x)!;
-          const { texts, fills } = paintedOn((plate.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement);
-          return { name: texts[0]?.text, barred: fills.length > 0, through: !depthTested(plate) };
+        Object.keys(xs).map((id) => {
+          const { namePlaque } = entityStateOf(scene, id);
+          return { name: namePlaque && paintedOn(canvasOf(namePlaque)).texts[0]!.text, through: !depthTested(barOf(scene, id)) };
         });
       const choose = (id: string): void => {
         scene.showSelection(id, PLAIN_MARK);
@@ -5749,45 +5814,47 @@ describe('name plaques hang off the entity node', () => {
       };
       choose('first');
       expect(reads()).toEqual([
-        { name: 'first', barred: true, through: true },
-        { name: undefined, barred: true, through: false },
+        { name: 'first', through: true },
+        { name: undefined, through: false },
       ]);
       choose('second');
       expect(reads()).toEqual([
-        { name: undefined, barred: true, through: false },
-        { name: 'second', barred: true, through: true },
+        { name: undefined, through: false },
+        { name: 'second', through: true },
       ]);
-      expect(plateAt(scene, 12)!.renderOrder).toBeGreaterThan(plateAt(scene, 8)!.renderOrder);
+      expect(barOf(scene, 'second').renderOrder).toBeGreaterThan(barOf(scene, 'first').renderOrder);
     });
 
-    it.each<[string, (scene: WorldScene) => void]>([
-      ['pointed at', (scene) => scene.showPointed('target')],
-      ['speaking', (scene) => void scene.showSpeechBubble(said('target', ['Hallo'], 60_000))],
-    ])('keeps the name of the target it was no longer while they are %s, through the world too, and a bare bar behind it', (_how, arrange) => {
+    it('keeps the name of the target it was no longer while they are pointed at, through the world too, and a bare bar behind it', () => {
       const scene = crowd();
       scene.placeEntity(player({ id: 'grazed', kind: 'peer', condition: 'grazed', position: { x: 14, z: 10 } }));
-      arrange(scene);
+      scene.showPointed('target');
       scene.showSelection('hurt', PLAIN_MARK);
       scene.tick(0.016);
-      expect([11, 12, 14].map((x) => depthTested(plateAt(scene, x)!))).toEqual([false, false, true]);
+      expect([nameOf(scene, 'target'), nameOf(scene, 'hurt'), barOf(scene, 'hurt'), barOf(scene, 'grazed')].map(depthTested)).toEqual([
+        false,
+        false,
+        false,
+        true,
+      ]);
     });
 
     it('shows the name of a hale nightmare only while it is the target', () => {
       const scene = makeScene();
       scene.placeEntity(player());
       scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 12, z: 10 } }));
-      expect(plateAt(scene, 12)).toBeUndefined();
+      expect(entityStateOf(scene, 'monster:1').namePlaque).toBeUndefined();
 
       scene.showSelection('monster:1', PLAIN_MARK);
-      expect(plateAt(scene, 12)).toBeDefined();
+      expect(entityStateOf(scene, 'monster:1').namePlaque).toBeDefined();
 
       // Struck and healed again while targeted, it keeps its name.
       scene.updateCondition('monster:1', 'grazed');
       scene.updateCondition('monster:1', 'hale');
-      expect(plateAt(scene, 12)).toBeDefined();
+      expect(entityStateOf(scene, 'monster:1').namePlaque).toBeDefined();
 
       scene.showSelection(undefined, PLAIN_MARK);
-      expect(plateAt(scene, 12)).toBeUndefined();
+      expect(entityStateOf(scene, 'monster:1').namePlaque).toBeUndefined();
     });
   });
 });
@@ -5848,6 +5915,37 @@ describe('overlay art keeps a readable size', () => {
     scene.setViewportSize(2560, 1440);
     scene.applyZoomFactor(PLAYER_ZOOM.maxFactor);
     expect(magnifications(scene)).toEqual({ plaque: 1, bubble: 1, refusal: 1 });
+  });
+
+  it('magnifies a name too, its foot still on the top of a quest mark', () => {
+    const scene = makeScene();
+    scene.enterSpace(world());
+    scene.placeEntity(player());
+    scene.placeEntity(player({ id: 'npc:libus', kind: 'npc', name: 'Libus' }));
+    scene.showQuestMarkers(new Map([['npc:libus', 'offer']]));
+    scene.showPointed('npc:libus');
+    /** How far over the mark's foot the mark ends, and the name starts, in meters up the screen. */
+    const meets = (): { magnified: number; mark: number; name: number } => {
+      scene.tick(0.016);
+      const { container, plate } = entityStateOf(scene, 'npc:libus').namePlaque!;
+      const mark = scene.scene.getObjectByName(QUEST_MARKER_NAME) as THREE.Mesh<THREE.PlaneGeometry>;
+      const magnified = container.scale.y;
+      return {
+        magnified,
+        mark: mark.geometry.parameters.height * magnified,
+        name: (plate.position.y - plate.geometry.parameters.height / 2) * magnified,
+      };
+    };
+    scene.setViewportSize(PHONE.width, PHONE.height);
+    scene.applyZoomFactor(PLAYER_ZOOM.minFactor);
+    const far = meets();
+    expect(far.magnified).toBeCloseTo(overlayMagnification(scene.camera.top, PHONE.height), 9);
+    expect(far.name).toBeCloseTo(far.mark, 6);
+    scene.setViewportSize(2560, 1440);
+    scene.applyZoomFactor(PLAYER_ZOOM.maxFactor);
+    const near = meets();
+    expect(near.magnified).toBe(1);
+    expect(near.name).toBeCloseTo(near.mark, 6);
   });
 });
 

@@ -698,8 +698,8 @@ button {
   align-items: flex-end;
 }
 
-/* A carrier's panel, at the right, so the player, the NPC, their speech bubble, and the chat stay in
-   view, and the player keeps moving. Its place and width on a mouse, and what it holds, are in `hud.css`. */
+/* A carrier's panel, at the side, so the player, the NPC, and their speech bubble stay in view, and the
+   player keeps moving. Its place and width on a mouse, and what it holds, are in `hud.css`. */
 .service-panel {
   position: absolute;
 }

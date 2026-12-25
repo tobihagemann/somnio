@@ -6,16 +6,16 @@
 - `.hud-belt`, bottom center: the `.hud-globe--health` and `.hud-globe--spirit` lanterns, and between them `.hud-belt__panel` with Balance (`.hud-balance`), the `.hud-slots`, and the level bar
 - `.hud-menu`, bottom right, or above the belt in a window under 1364 px wide: Players, Character, Talents, Quest log, and Settings
 - `.hud-chat`, the chat, bottom left, or above the belt under 1364 px
-- `.service-panel`, a carrier's panel, at the right, its ✕ named "Close" and the carrier's name
-- `.hud-tracker`, the quest tracker under the clock, with its heading `button.hud-tracker__head` ("Hide quests" or "Show quests (N)", the count held `.hud-tracker__held`, "4/10"), a `.hud-tracker__quest[data-quest="<questId>"]` per quest it lists, at most three, `button.hud-tracker__more` ("+N more", opening the Quest log) past those, and on a phone layout its `button.hud-tracker__fold` ("+N more" or "Tap to fold"); hidden with no quest held
+- `.service-panel`, a carrier's panel, at the left, or at the right on a phone layout, its ✕ named "Close" and the carrier's name
+- `.hud-tracker`, the quest tracker under the clock, with its heading `button.hud-tracker__head` ("Hide quests" or "Show quests (N)", or "Quest log" with `.hud-tracker--heading-alone` while a window needs the list's room, the count held `.hud-tracker__held`, "4/10"), a `.hud-tracker__quest[data-quest="<questId>"]` per quest it lists, at most three, `button.hud-tracker__more` ("+N more", opening the Quest log) past those, and on a phone layout its `button.hud-tracker__fold` ("+N more" or "Tap to fold"); hidden with no quest held
 - `.hud-quest-line` and `.hud-quest-banner`, under the target frame, each hidden while it says nothing
-- `.hud-window--players`, `.hud-window--character`, `.hud-window--talents`, and `.hud-window--quests`, the windows, at the left, each with its title on a banner (`.overlay-title`, on the Character window's the dreamer's name) and its ✕ (`button.fantasy-close`, "Close Players", "Close Character", "Close Quest log") on the panel's top-right corner. The Quest log says its count beside "Your quests" (`.hud-quests__count`, "4/10"), and it holds a `.quest-card[data-quest="<questId>"]` per quest held, with its picture, its heading, its lines, and, in `.quest-card__actions`, a Share button (but on a trial or a bounty offered nowhere today) and a Give up button. The Character window has tabs (`[role="tab"][data-tab="items|stats"]`, on a finger `gear|items|stats`). Its doll `.hud-doll` holds the body `.hud-body` and a place per slot (`[data-slot="<slot>"]`, an empty one naming the slot), the purse `.hud-purse`, and the bag `.hud-bag`, a place per bag place (`[data-place="<0-23>"]`). An item is a `button.hud-item[data-item="<id>"]` in its place. `.hud-stats` holds the Stats tab's groups, a `.hud-stat[data-stat="<key>"]` per line
+- `.hud-window--players`, `.hud-window--character`, `.hud-window--talents`, and `.hud-window--quests`, the windows, at the right, each with its title on a banner (`.overlay-title`, on the Character window's the dreamer's name) and its ✕ (`button.fantasy-close`, "Close Players", "Close Character", "Close Quest log") on the panel's top-right corner. The Quest log says its count beside "Your quests" (`.hud-quests__count`, "4/10"), and it holds a `.quest-card[data-quest="<questId>"]` per quest held, with its picture, its heading, its lines, and, in `.quest-card__actions`, a Share button (but on a trial or a bounty offered nowhere today) and a Give up button. The Character window has tabs (`[role="tab"][data-tab="items|stats"]`, on a finger `gear|items|stats`). Its doll `.hud-doll` holds the body `.hud-body` and a place per slot (`[data-slot="<slot>"]`, an empty one naming the slot), the purse `.hud-purse`, and the bag `.hud-bag`, a place per bag place (`[data-place="<0-23>"]`). An item is a `button.hud-item[data-item="<id>"]` in its place. `.hud-stats` holds the Stats tab's groups, a `.hud-stat[data-stat="<key>"]` per line
 - `.hud-item-card`, an item's card, opened by a finger's tap or Enter on an item; `.hud-notice`, a refused drag's line; `.hud-ghost`, the item a drag carries
 
 A hidden part's rect reads zero: open a window from the menu first, and give the player a target for the target frame. A surface shown in one game state only needs that state before the loop: the fallen notice, which takes the target frame's place, needs a fallen player, which the "Give a character a role, a level, talents, or pools" recipe sets up.
 
 ```bash
-for w in 1440 1100 760; do
+for w in 1440 1100 860 760 540; do
   agent-browser set viewport $w 700
   agent-browser eval --stdin <<'JS'
 (() => {
@@ -30,4 +30,6 @@ done
 agent-browser set viewport 1280 720   # the other recipes assume a wide window
 ```
 
-A negative gap is an overlap. A panel's rect includes its banner and leaves out its frame's soft shadow.
+A negative gap is an overlap. The fallen notice never gets narrower than its content, so at 540 px it lies over the frames beside it, and only a gap worse than before the change is a finding there. A panel's rect includes its banner and leaves out its frame's soft shadow. A part's painted edge can also lie a pixel off its rect, as a portrait ring's does. Where a pixel matters, as for the 16 px a mouse's HUD keeps from the screen's edge, measure the painted pixels in a screenshot of the part alone.
+
+After a change to a mouse's layout, also measure the phone layout before and after the change, the fallen notice included, in the session and at the size "Phone layout" gives. The two layouts share rules and custom properties in `hud.css`.

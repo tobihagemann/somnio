@@ -17,6 +17,7 @@ import { FINGER_HOLD_MS, HOLD_TO_STEER_MS, MAX_TICK_ELAPSED_MS, NO_PROGRESSION_M
 import {
   MOVE_ALLOWANCE_SECONDS,
   NO_QUESTS,
+  QUESTS,
   NO_STATS,
   QUEST_IDS,
   QUEST_OFFER_SECONDS,
@@ -34,7 +35,7 @@ import {
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
 import type { CharacterSummaryMessage, EntityMessage, ItemPiece, Posture, ProgressionMessage, Service, SomnioMessage, Spec } from '@somnio/protocol';
 import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
-import { entityStateOf } from './helpers/entityState';
+import { canvasOf, entityStateOf } from './helpers/entityState';
 import { recordCanvases } from './helpers/recordedCanvases';
 import { fakeSocketFactory } from './helpers/fakeSocket';
 import { FakeAudioContext, serveAudioPack } from './helpers/fakeAudio';
@@ -175,6 +176,10 @@ describe('panel chrome metrics', () => {
     const notice = /\n\.fallen-notice\s*\{([^}]*)\}/.exec(hud)?.[1];
     expect(/--fallen-left: ([^;]*);/.exec(notice ?? '')?.[1]).toContain('var(--somnio-self-frame-width) * var(--hud-scale)');
     expect(/--fallen-width: ([^;]*);/.exec(notice ?? '')?.[1]).toContain('100% - var(--fallen-left) - var(--fallen-right)');
+    // A mouse's clock is as wide as its column, and a finger's as what it says.
+    expect(/--fallen-right: ([^;]*);/.exec(notice ?? '')?.[1]).toContain('var(--hud-clock-room) * var(--hud-scale)');
+    expect(/\n\.hud \{([^}]*)\}/.exec(hud)?.[1]).toContain('--hud-clock-room: 180px;');
+    expect(/\n\.hud--fine \{([^}]*)\}/.exec(hud)?.[1]).toContain('--hud-clock-room: calc(var(--hud-column-width) + 8px);');
     // Without the floor the confirmation's buttons spill out of the plate in the narrowest windows.
     expect(notice).toContain('min-width: min-content');
   });
@@ -968,7 +973,7 @@ describe("a mouse's HUD as the window is resized", () => {
     const scale = (): string => shell.hud.root.style.getPropertyValue('--hud-scale');
 
     layOut(560, 360);
-    expect(scale()).toBe('0.564');
+    expect(scale()).toBe('0.55');
 
     layOut(1280, 720);
     expect(scale()).toBe('1');
@@ -2125,7 +2130,7 @@ describe('the service panel', () => {
       expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Arena. Drive off 4 Ghosts."]')).not.toBeNull();
     });
 
-    it('stands on the board and in the Quest log under its own sentence, over its land, with a picture of what it asks for', () => {
+    it('stands on the board and in the Quest log under its own sentence, over its land, with a picture of what it asks for, or in the log of who gives it', () => {
       /** What a quest is headed by, and its picture. */
       const headed = (list: ParentNode, id: string): (string | null | undefined)[] => {
         const card = list.querySelector(`[data-quest="${id}"]`);
@@ -2148,6 +2153,13 @@ describe('the service panel', () => {
           '/assets/UI/Trophies/skeleton-warrior.png',
         ]);
       }
+      const errand = { questId: 'newcomer-errand' as const, progress: QUESTS['newcomer-errand'].objectives.map(() => 0) };
+      log.render({ active: [errand], done: [] }, [], 1, undefined, 0);
+      expect(headed(element('div', { children: log.nodes }), errand.questId)).toEqual([
+        "A Newcomer's Errand",
+        'quest-picture quest-picture--giver',
+        '/assets/UI/Givers/libus.png',
+      ]);
     });
 
     // Bounties of the day that an earlier roll of its board offered, before a deploy rolled it again.
@@ -5805,14 +5817,16 @@ describe('the play field and the panels through the shell', () => {
       expect(shown()).toEqual([{ name: 'Ghost', health: '42.00%' }]);
     });
 
-    /** What the plate under a body in the world reads: its name, and the widths its bar is painted in, the ground and then the fill. */
+    /** What a body in the world reads: its name, and the widths its bar is painted in, the ground and then the fill. */
     function worldPlates(p: ReturnType<typeof playing>) {
       const paintedOn = recordCanvases();
       return (entityId: string): { name: string | undefined; bar: number[] } | undefined => {
-        const plate = entityStateOf(p.shell.scene!, entityId).namePlaque?.children[0] as THREE.Mesh | undefined;
-        if (plate === undefined) return undefined;
-        const { texts, fills } = paintedOn((plate.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement);
-        return { name: texts[0]?.text, bar: fills.map(({ width }) => width) };
+        const { namePlaque, healthBar } = entityStateOf(p.shell.scene!, entityId);
+        if (namePlaque === undefined && healthBar === undefined) return undefined;
+        return {
+          name: namePlaque && paintedOn(canvasOf(namePlaque)).texts[0]?.text,
+          bar: healthBar === undefined ? [] : paintedOn(canvasOf(healthBar)).fills.map(({ width }) => width),
+        };
       };
     }
 
@@ -6154,8 +6168,8 @@ describe('the play field and the panels through the shell', () => {
 
   describe('at the shop, with the Character window to sell from', () => {
     const { innerWidth, innerHeight } = window;
-    /** The narrowest window in which the Character window stands beside the shop's panel: the 22 px edges, 456 px, the 12 px gap, and 416 px. The next is one too narrow. */
-    const WIDE = 928;
+    /** The narrowest window in which the Character window stands beside the shop's panel: the 16 px edges, 456 px, the 12 px gap, and 416 px. The next is one too narrow. */
+    const WIDE = 916;
     const NARROW = WIDE - 1;
 
     afterEach(() => {
@@ -6319,9 +6333,9 @@ describe('the play field and the panels through the shell', () => {
     });
 
     it.each([
-      ["a master's panel and the Character window", 'fighterMaster', 'character', 1072],
-      ["a master's panel and Talents", 'fighterMaster', 'talents', 1292],
-      ["the board's panel and Talents", 'bountyBoard', 'talents', 1194],
+      ["a master's panel and the Character window", 'fighterMaster', 'character', 1060],
+      ["a master's panel and Talents", 'fighterMaster', 'talents', 1280],
+      ["the board's panel and Talents", 'bountyBoard', 'talents', 1182],
     ] as const)('stands %s side by side, and lets them take turns in a window a pixel narrower, whichever opens first', (_label, service, windowId, wide) => {
       const s = shopping('mouse', wide);
       const carrier = 'npc:Meadow/carrier';

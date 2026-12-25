@@ -1,4 +1,4 @@
-import { boardTurnsAt, bountiesClosed, bountyKeeper, heldQuest, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
+import { boardTurnsAt, bountiesClosed, bountyKeeper, heldQuest, isQuestId, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
 import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, QuestLog, QuestOrBountyId, QuestReward, QuestTerms } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
@@ -21,9 +21,9 @@ function questHeading(said: QuestTerms, bounty?: Bounty): string {
 }
 
 /**
- * A quest's card, as the Quest log and a carrier's bounties list it: its picture, if it has one,
- * beside its heading and `body`, and at its end the buttons in `side`, if any. One that is done has a
- * gold edge.
+ * A quest's card, as the Quest log and a carrier's bounties list it: its picture beside its heading and
+ * `body`, and at its end the buttons in `side`, if any. A quest with nothing to picture shows whoever
+ * gives it. One that is done has a gold edge.
  */
 export function questCard(
   questId: QuestOrBountyId,
@@ -37,7 +37,7 @@ export function questCard(
     className: `quest-card${done ? ' quest-card--done' : ''}`,
     attributes: { 'data-quest': questId },
     children: [
-      ...questPlate(said),
+      ...questPlate(said, isQuestId(questId) ? quest(questId).giver : undefined),
       element('div', {
         className: 'quest-card__text',
         children: [element('h3', { className: 'quest-card__heading', text: questHeading(said, bounty) }), ...body],

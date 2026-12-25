@@ -388,6 +388,29 @@ describe('dressing a body', () => {
     expect(hatted.head.y - bare.head.y).toBeCloseTo(0.3 * bare.height, 5);
   });
 
+  it("stands a body's name over the hat it wears", async () => {
+    const { scene, load } = dressingScene();
+    scene.placeEntity({ ...dreamer('peer', [{ slot: 'head', baseId: 'cap', tier: 2 }]), kind: 'peer' });
+    scene.showPointed('peer');
+    const height = (): number => {
+      scene.tick(0.016);
+      return entityStateOf(scene, 'peer').namePlaque!.container.position.y;
+    };
+    const bare = height();
+    await load('WearTallHat');
+    dressAll(scene);
+    // The body stands from its feet to the crown's top at 1 m, and the hat to 1.3 m.
+    expect(height() / bare).toBeCloseTo(1.3, 5);
+
+    // What a blow says rises from over the name, so from over the hat too.
+    const { container, plate } = entityStateOf(scene, 'peer').namePlaque!;
+    const reach = (scene as unknown as { nameReach(id: string): number }).nameReach('peer');
+    const { headHeight } = entityStateOf(scene, 'peer');
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(container.quaternion);
+    expect(reach).toBeCloseTo((container.position.y - headHeight) * up.y + plate.position.y + plate.geometry.parameters.height / 2, 6);
+    expect(container.position.y - headHeight).toBeGreaterThan(0.1);
+  });
+
   it('keeps the baked mesh through a change of the hands alone, and a piece still loading meanwhile appears once it comes', async () => {
     const { scene, models, load } = dressingScene();
     scene.placeEntity(dreamer('self', outfit({ mainHand: 'sword', chest: 'tunic' })));

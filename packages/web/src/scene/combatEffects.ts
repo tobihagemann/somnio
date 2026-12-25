@@ -230,6 +230,8 @@ export interface CombatEffectsHost {
   budModel?(): BudModel | undefined;
   /** What a line of the floating combat text says, in the player's language. */
   sayCombatText(said: CombatSaid): string;
+  /** How far up the screen the name over a body reaches past the top of its head as it stands, in meters, 0 where none reaches past it. */
+  nameReach(entityId: string): number;
   /** How many times its size in meters the overlay art is drawn, which the floating combat text follows. */
   overlayScale(): number;
   /** The wall clock, in milliseconds. */
@@ -3244,9 +3246,10 @@ export class CombatEffects {
   }
 
   /**
-   * A line of the floating combat text over the body's head, as large as the plaques are drawn: it
-   * fountains out to one side and fades, or, critical, pops and stands still (`placeCombatText`).
-   * Under reduced motion it stands still and fades, a critical one at its settled size.
+   * A line of the floating combat text over the body's head, clear of the name the body shows as the
+   * line starts, and as large as the plaques are drawn. It fountains out to one side and fades, or,
+   * critical, pops and stands still (`placeCombatText`). Under reduced motion it stands still and fades,
+   * a critical one at its settled size.
    */
   private showText(entityId: string, text: CombatText | undefined): void {
     if (text === undefined || this.host.body(entityId) === undefined) return;
@@ -3259,6 +3262,8 @@ export class CombatEffects {
     line.paint(this.host.sayCombatText(text.said), COMBAT_TEXT_COLORS[text.tone]);
     line.renderOrder = (text.crit ? COMBAT_TEXT_ORDER.crit : COMBAT_TEXT_ORDER.line) + (this.combatTextsShown % COMBAT_TEXT_POOL_SIZE) * COMBAT_TEXT_ORDER_STEP;
     this.combatTextsShown += 1;
+    const nameReach = this.host.nameReach(entityId);
+    const clear = nameReach === 0 ? 0 : COMBAT_TEXT.line / 2;
     this.animate(line, (elapsed) => {
       const body = this.host.body(entityId);
       if (body === undefined) return false;
@@ -3269,7 +3274,7 @@ export class CombatEffects {
       line.position
         .set(feet.x, feet.y + body.headHeight, feet.z)
         .addScaledVector(this.screenRight, offset.x * meters)
-        .addScaledVector(this.screenUp, offset.y * meters);
+        .addScaledVector(this.screenUp, (offset.y + clear) * meters + nameReach);
       line.scale.set(line.widthPixels * size, line.heightPixels * size, 1);
       line.material.opacity = combatTextOpacity(elapsed);
       return elapsed < COMBAT_TEXT.seconds;

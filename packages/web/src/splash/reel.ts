@@ -43,7 +43,7 @@ export interface Viewport {
   height: number;
 }
 
-/** A dreamer the reel invents, drawn as a player in their people's body and what they wear, and named under their feet while they speak. */
+/** A dreamer the reel invents, drawn as a player in their people's body and what they wear. Nobody points at them or targets them, so no name shows over them. */
 interface PeerActor {
   kind: 'peer';
   id: string;

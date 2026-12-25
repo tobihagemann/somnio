@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GameHUD } from '@/ui/hud';
 import { SHADE_FADE_MS } from '@/ui/unitFrames';
@@ -44,6 +46,7 @@ import {
 import type { AbilityId, ActiveQuest, ItemInstance, People, QuestLog, SetBonuses, TalentId } from '@somnio/core';
 import type { HUDCallbacks } from '@/ui/hud';
 import { carrying, item, setOf } from './helpers/inventory';
+import { WEB_ROOT } from './helpers/paths';
 import { readOut } from './helpers/readOut';
 import { expectSameElements } from './helpers/sameElements';
 import { clientEntity } from './helpers/worldFixture';
@@ -243,7 +246,7 @@ const HEALER = {
   heldBy: undefined,
   spec: undefined,
 } as const;
-/** Whose panel stands open at the right, by the service that sets its width. */
+/** Whose panel stands open at the left, by the service that sets its width. */
 const BOARD = { service: 'bountyBoard' } as const;
 const SHOP = { service: 'shopkeeper' } as const;
 const MASTER = { service: 'fighterMaster' } as const;
@@ -1096,14 +1099,14 @@ describe("a mouse's HUD", () => {
     for (const label of ['Talents', 'Quest log', 'Players']) button(label).click();
     expect(beside()).toEqual([false, false, false]);
     // The edge each side, the 456 px Character window, the gap, and Talents' 676 px, the log's 452 px, or the Players' 300 px.
-    hud.setViewport(1188, 800);
+    hud.setViewport(1176, 800);
     button('Character').click();
     expect(beside()).toEqual([true, true, true]);
-    hud.setViewport(1187, 800);
+    hud.setViewport(1175, 800);
     expect(beside()).toEqual([true, false, true]);
-    hud.setViewport(963, 800);
+    hud.setViewport(951, 800);
     expect(beside()).toEqual([true, false, false]);
-    hud.setViewport(811, 800);
+    hud.setViewport(799, 800);
     expect(beside()).toEqual([false, false, false]);
     // An open carrier's panel takes its width and a gap more: the board leaves the log room at 1440 px, and a master's does not.
     hud.setViewport(1440, 900);
@@ -1120,10 +1123,10 @@ describe("a mouse's HUD", () => {
     [1100, 'shop', SHOP, [true, false, true, true]],
     [1100, 'board', BOARD, [true, false, true, true]],
     [1100, 'master', MASTER, [true, false, true, true]],
-    [927, 'shop', SHOP, [false, false, true, true]],
-    [760, 'shop', SHOP, [false, false, false, false]],
-    [760, 'board', BOARD, [false, false, false, false]],
-    [760, 'master', MASTER, [false, false, false, false]],
+    [915, 'shop', SHOP, [false, false, true, true]],
+    [759, 'shop', SHOP, [false, false, false, false]],
+    [759, 'board', BOARD, [false, false, false, false]],
+    [759, 'master', MASTER, [false, false, false, false]],
   ] as const)(
     'at %i px keeps beside the %s the windows both widths leave room for, and closes the others as it opens or the window narrows',
     (width, _label, carrier, fits) => {
@@ -1154,7 +1157,7 @@ describe("a mouse's HUD", () => {
     expect([hud.isWindowOpen('character'), hud.isWindowOpen('players')]).toEqual([false, true]);
   });
 
-  it("marks itself while the Shade's frame shows, its fading out included, so the windows start under it", () => {
+  it("marks itself while the Shade's frame shows, its fading out included, so a carrier's panel starts under it", () => {
     const { hud } = makeHUD();
     const marked = () => hud.root.classList.contains('hud--shade-shown');
     expect(marked()).toBe(false);
@@ -1864,84 +1867,218 @@ describe("a mouse's HUD", () => {
     expect([$('.hud-tracker__expires'), $('.quest-card__expires')]).toEqual([tracker, log]);
   });
 
-  it("stands the tracker left of a carrier's panel where there is room beside the target frame, else hides it, and keeps it beside open windows", () => {
+  it('keeps the tracker in its column, its list giving way to a window that reaches up to it, and the heading to one that reaches that too', () => {
+    const resized = watchedSizes();
     const { hud, $, button } = makeHUD();
     const tracker = $('.hud-tracker');
-    const beside = () => (tracker.classList.contains('hidden') ? undefined : hud.root.style.getPropertyValue('--hud-tracker-beside'));
+    let windowTop = 400;
+    laid('offsetTop', (node) => (node === tracker ? 80 : node.classList.contains('hud-window') ? windowTop : 0));
+    laid('offsetHeight', (node) => (node !== tracker ? 0 : tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250));
+    const shows = () => (tracker.classList.contains('hidden') ? 'nothing' : hud.questTracker.listShown ? 'list' : 'heading');
+    /** What the tracker shows once the Character window's top edge moves, with nothing drawing the HUD again. */
+    const over = (top: number) => {
+      windowTop = top;
+      resized($('.hud-window--character'));
+      return shows();
+    };
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
-    hud.setViewport(1920, 1080);
-    expect(beside()).toBe('0px');
-    hud.setCarrierPanelOpen(BOARD);
-    expect(beside()).toBe('484px');
-    hud.setCarrierPanelOpen(MASTER);
-    expect(beside()).toBe(undefined);
-    hud.setCarrierPanelOpen(undefined);
-    button('Character').click();
-    button('Players').click();
-    expect(beside()).toBe('0px');
     hud.setViewport(1440, 900);
-    expect(beside()).toBe('0px');
-    hud.setCarrierPanelOpen(SHOP);
-    expect(beside()).toBe(undefined);
+    button('Character').click();
+    // The tracker ends at 330 px with its list and at 116 without, and a window stands 12 px clear of either.
+    expect([over(342), over(341), over(128), over(127), over(342)]).toEqual(['list', 'heading', 'heading', 'nothing', 'list']);
+
+    over(341);
+    // A window beside the Character window stands left of the tracker's column.
+    const talents = $('.hud-window--talents');
+    laid('offsetTop', (node) => (node === tracker ? 80 : node === talents ? 100 : 341));
+    button('Talents').click();
+    expect(shows()).toBe('heading');
+    button('Close Character').click();
+    expect(shows()).toBe('nothing');
+    button('Close Talents').click();
+    expect(shows()).toBe('list');
   });
 
-  it('hides the tracker for windows at the left that reach it both across and up, and keeps it over ones that end below it', () => {
-    const resized = watchedSizes();
+  it('opens the Quest log from the heading a window leaves alone, and keeps the choice to show the list', () => {
     const { hud, $, button } = makeHUD();
     const tracker = $('.hud-tracker');
-    let windowTop = 108;
-    laid('offsetTop', (node) => (node === tracker ? 76 : node.classList.contains('hud-window') ? windowTop : 0));
-    laid('offsetHeight', (node) => (node === tracker ? 250 : 0));
-    const held = { active: [{ questId: 'restless-graves', progress: [2] }], done: [] } satisfies QuestLog;
-    const shown = () => !tracker.classList.contains('hidden');
-    hud.renderQuests(held, [], 1, undefined);
-    hud.setViewport(1200, 700);
-    button('Character').click();
-    expect(shown()).toBe(true);
-    // Beside it, Talents ends at 1166 px, and the tracker starts at 938.
-    button('Talents').click();
-    expect(shown()).toBe(false);
-    // Another tab, or the Shade's frame fading out over it, changes how high it reaches with nothing drawing the HUD again.
-    windowTop = 340;
-    resized($('.hud-window--talents'));
-    expect(shown()).toBe(true);
-    windowTop = 108;
-    resized($('.hud-window--talents'));
-    expect(shown()).toBe(false);
+    laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 200 : 0));
+    laid('offsetHeight', (node) => (node === tracker ? (tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250) : 0));
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
     hud.setViewport(1440, 900);
-    expect(shown()).toBe(true);
+    const head = $('.hud-tracker__head');
+    const says = () => [head.getAttribute('aria-label'), head.getAttribute('aria-expanded')];
+    expect(says()).toEqual(['Hide quests', 'true']);
+    button('Character').click();
+    expect(says()).toEqual(['Quest log', null]);
+    head.click();
+    expect(hud.isWindowOpen('quests')).toBe(true);
+    button('Close Quest log').click();
+    button('Close Character').click();
+    expect([says(), hud.questTracker.listShown]).toEqual([['Hide quests', 'true'], true]);
   });
 
-  it("keeps the tracker under the clock over a carrier's panel low enough, and moves it beside one that grows up to it", () => {
-    const resized = watchedSizes();
+  it('leaves the heading alone over a window for a list the player hid as well, and keeps that choice', () => {
+    const { hud, $, button } = makeHUD();
+    const tracker = $('.hud-tracker');
+    laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 200 : 0));
+    laid('offsetHeight', (node) => (node === tracker ? (tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250) : 0));
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.setViewport(1440, 900);
+    const head = $('.hud-tracker__head');
+    head.click();
+    button('Character').click();
+    expect(head.getAttribute('aria-label')).toBe('Quest log');
+    head.click();
+    expect(hud.isWindowOpen('quests')).toBe(true);
+    button('Close Quest log').click();
+    button('Close Character').click();
+    expect([head.getAttribute('aria-label'), localStorage.getItem('somnio.questTracker.hidden')]).toEqual(['Show quests (1)', '1']);
+  });
+
+  it('lays the tracker out again only as what it says changes', () => {
+    const { hud, $, button } = makeHUD();
+    const tracker = $('.hud-tracker');
+    let layouts = 0;
+    laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 200 : 0));
+    laid('offsetHeight', (node) => (node === tracker ? ((layouts += 1), 250) : 0));
+    const holding = (progress: number) => ({ active: [{ questId: 'restless-graves' as const, progress: [progress] }], done: [] });
+    hud.setViewport(1440, 900);
+    button('Character').click();
+    const measures = (act: () => void): boolean => {
+      const before = layouts;
+      act();
+      return layouts > before;
+    };
+    expect(measures(() => hud.renderQuests(holding(1), [], 1, undefined))).toBe(true);
+    expect(measures(() => hud.renderQuests(holding(1), [], 1, undefined))).toBe(false);
+    expect(measures(() => hud.renderQuests(holding(2), [], 1, undefined))).toBe(true);
+  });
+
+  it("lays a finger's tracker out as the HUD shows, for quests that came while it did not", () => {
+    const { hud, $ } = makeHUD(true);
+    const tracker = $('.hud-tracker');
+    // Nothing of a hidden HUD has a width.
+    const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this === tracker && hud.shown ? 120 : 0;
+    });
+    onTestFinished(() => measured.mockRestore());
+    $<HTMLButtonElement>('.hud-tracker__head').click();
+    const across = () => hud.root.style.getPropertyValue('--hud-tracker-across');
+    const quests: QuestLog = { active: [{ questId: 'restless-graves', progress: [2] }], done: [] };
+    hud.setShown(false);
+    hud.renderQuests(quests, [], 1, undefined);
+    expect(across()).toBe('');
+    hud.setShown(true);
+    hud.renderQuests(quests, [], 1, undefined);
+    expect(across()).toBe('120px');
+  });
+
+  it('holds the tracker to the taller of two windows that share its column', () => {
+    const { hud, $, button } = makeHUD();
+    const tracker = $('.hud-tracker');
+    const tops = { 'hud-window--players': 500, 'hud-window--talents': 200 };
+    laid('offsetTop', (node) => (node === tracker ? 80 : (Object.entries(tops).find(([name]) => node.classList.contains(name))?.[1] ?? 0)));
+    laid('offsetHeight', (node) => (node !== tracker ? 0 : tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250));
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.setViewport(1440, 900);
+    button('Players').click();
+    expect(hud.questTracker.listShown).toBe(true);
+    button('Talents').click();
+    expect([hud.questTracker.listShown, tracker.classList.contains('hidden')]).toEqual([false, false]);
+  });
+
+  it('shows the tracker down to a window that leaves nothing said beside it room, the line and the banners beside it where it reaches under the target frame', () => {
+    const { hud } = makeHUD();
+    const placed = () => ['hud--tracker-shown', 'hud--said-between'].map((name) => hud.root.classList.contains(name));
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    // The edge, the gap, half the target frame, and the column take 436 px of each half.
+    hud.setViewport(872, 900);
+    expect(placed()).toEqual([true, false]);
+    hud.setViewport(871, 900);
+    expect(placed()).toEqual([true, true]);
+    // The HUD shrinks to 0.617 there, which leaves 320 px between the tracker, the edges, and their gaps.
+    hud.setViewport(532, 900);
+    expect(placed()).toEqual([true, true]);
+    hud.setViewport(531, 900);
+    expect(placed()).toEqual([false, false]);
+  });
+
+  describe('beside the stylesheet, whose widths it counts', () => {
+    const css = readFileSync(resolve(WEB_ROOT, 'src/ui/hud.css'), 'utf8');
+    const px = (pattern: RegExp): number => {
+      const found = pattern.exec(css)?.[1];
+      expect(found, String(pattern)).toBeDefined();
+      return Number(found);
+    };
+    const edge = px(/\n\.hud--fine \{[^}]*--somnio-edge-padding: (\d+)px;/);
+    const column = px(/--hud-column-width: (\d+)px;/);
+    const chat = px(/\n {2}\.hud--fine \.hud-chat \{[^}]*width: (\d+)px;/);
+    const shadeFrame = px(/\n\.hud-unit\.hud-shade \{[^}]*width: (\d+)px;/);
+    /** Whether the HUD carries the class in a window this wide and 900 px tall, and in one a pixel narrower. */
+    const atAndUnder = (hud: GameHUD, name: string, width: number): boolean[] =>
+      [width, width - 1].map((across) => {
+        hud.setViewport(across, 900);
+        return hud.root.classList.contains(name);
+      });
+
+    it('hides the closed chat under a window that reaches it, and ends one that reaches the Shade under its frame', () => {
+      const { hud, button } = makeHUD();
+      button('Talents').click();
+      // Talents is 676 px wide, with a gap of 12 px left of it.
+      expect(atAndUnder(hud, 'hud--chat-covered', 2 * edge + 676 + 12 + chat)).toEqual([false, true]);
+      expect(atAndUnder(hud, 'hud--windows-by-shade', 2 * edge + 676 + 12 + shadeFrame)).toEqual([false, true]);
+      button('Close Talents').click();
+      hud.setViewport(1000, 900);
+      expect(hud.root.classList.contains('hud--chat-covered')).toBe(false);
+      hud.setCarrierPanelOpen(BOARD);
+      expect(hud.root.classList.contains('hud--chat-covered')).toBe(true);
+      hud.setCarrierPanelOpen(undefined);
+      // Nothing lies over it, however narrow the window.
+      expect(atAndUnder(hud, 'hud--chat-covered', 300)).toEqual([false, false]);
+    });
+
+    it("leaves the column at the right free of the target frame, which gives way to the own frame's width on both sides", () => {
+      const chrome = readFileSync(resolve(WEB_ROOT, 'src/ui/chrome.css'), 'utf8');
+      const target = /\n\.hud--fine \.hud-unit--target \{([^}]*)\}/.exec(css)?.[1];
+      expect(target).toContain('max-width: calc((100% - 2 * (var(--somnio-edge-left) + 8px)) / var(--hud-scale) - 2 * var(--somnio-self-frame-width));');
+      expect(Number(/--somnio-self-frame-width: (\d+)px;/.exec(chrome)?.[1])).toBeGreaterThanOrEqual(column);
+    });
+
+    it("keeps the fallen notice clear of the player's own frame and of a clock as wide as its column", () => {
+      const { hud, button } = makeHUD();
+      // The edge and 8 px on each side, the own frame's 280 px, the clock's column with 8 px more, and the 320 px the notice needs.
+      expect(atAndUnder(hud, 'hud--notice-beside', 2 * (edge + 8) + 280 + (column + 8) + 320)).toEqual([true, false]);
+      button('Character').click();
+      expect(atAndUnder(hud, 'hud--notice-beside', 2 * (edge + 8) + 280 + (456 + 12) + 320)).toEqual([true, false]);
+    });
+  });
+
+  it("hides the tracker for a carrier's panel at the left that reaches both across and up to it, and for none else", () => {
     const { hud, $ } = makeHUD();
     const tracker = $('.hud-tracker');
     const panel = document.createElement('div');
     hud.standCarrierPanel(panel);
-    let panelTop = 420;
-    laid('offsetTop', (node) => (node === panel ? panelTop : node === tracker ? 76 : 0));
-    laid('offsetHeight', (node) => (node === tracker ? 250 : 0));
-    const held = { active: [{ questId: 'restless-graves', progress: [2] }], done: [] } satisfies QuestLog;
-    const placed = () => [
-      tracker.classList.contains('hidden') ? undefined : hud.root.style.getPropertyValue('--hud-tracker-beside'),
-      hud.root.style.getPropertyValue('--hud-panel-beside'),
-    ];
-    hud.renderQuests(held, [], 1, undefined);
-    hud.setViewport(1920, 1150);
-    hud.setCarrierPanelOpen(BOARD);
-    expect(placed()).toEqual(['0px', '484px']);
-    // Too narrow for both side by side, and still room over it.
-    hud.setViewport(1280, 1150);
-    expect(placed()).toEqual(['0px', '484px']);
-    panelTop = 330;
-    resized(panel);
-    expect(placed()).toEqual([undefined, '484px']);
-    hud.setViewport(1920, 1150);
-    expect(placed()).toEqual(['484px', '484px']);
+    let panelTop = 112;
+    laid('offsetTop', (node) => (node === panel ? panelTop : node === tracker ? 80 : 0));
+    laid('offsetHeight', (node) => (node === tracker ? 36 : 0));
+    const shown = () => !tracker.classList.contains('hidden');
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    // Only a window low enough to shrink the HUD leaves the two so close: a master's panel and its gap end
+    // 588 px in, and the tracker, at 0.621 of its size, starts 181 px from the right.
+    hud.setViewport(769, 380);
+    hud.setCarrierPanelOpen(MASTER);
+    expect(shown()).toBe(true);
+    hud.setViewport(768, 380);
+    expect(shown()).toBe(false);
+    // Its heading ends at 102 px, 36 px tall at that scale, so it stands 12 px clear of a panel from 115 px down.
+    panelTop = 115;
+    hud.setViewport(768, 380);
+    expect(shown()).toBe(true);
   });
 
-  it('counts the tracker by its heading alone while its list is hidden, laid out once per count it says', () => {
-    const { hud, $ } = makeHUD();
+  it("counts a finger's tracker by its heading alone while its list is hidden, laid out once per count it says", () => {
+    const { hud, $ } = makeHUD(true);
     const tracker = $('.hud-tracker');
     const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
       return this === tracker ? 120 : 0;
@@ -1949,8 +2086,6 @@ describe("a mouse's HUD", () => {
     onTestFinished(() => measured.mockRestore());
     const placed = () => [tracker.classList.contains('hidden'), hud.root.style.getPropertyValue('--hud-tracker-across')];
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
-    hud.setViewport(1600, 1000);
-    hud.setCarrierPanelOpen(BOARD);
     const listShown = placed();
     $<HTMLButtonElement>('.hud-tracker__head').click();
     const headingAlone = placed();
@@ -1971,7 +2106,7 @@ describe("a mouse's HUD", () => {
     );
     const newCount = layouts();
     $<HTMLButtonElement>('.hud-tracker__head').click();
-    expect([listShown, headingAlone, sameCount, newCount, placed()]).toEqual([[true, ''], [false, '120px'], 1, 2, [true, '']]);
+    expect([listShown, headingAlone, sameCount, newCount, placed()]).toEqual([[false, ''], [false, '120px'], 1, 2, [false, '']]);
   });
 
   it('marks the HUD while the tracker shows, so what stands under the target frame keeps clear of it', () => {
@@ -1981,7 +2116,7 @@ describe("a mouse's HUD", () => {
     expect(marked()).toBe(false);
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
     expect(marked()).toBe(true);
-    hud.setCarrierPanelOpen(BOARD);
+    hud.openWindow('quests');
     expect(marked()).toBe(false);
   });
 
@@ -1994,33 +2129,33 @@ describe("a mouse's HUD", () => {
     hud.setViewport(1440, 900);
     expect(placed()).toEqual([undefined, '0px', '0px']);
     button('Character').click();
-    expect(placed()).toEqual([undefined, '478px', '0px']);
+    expect(placed()).toEqual([undefined, '468px', '0px']);
     button('Talents').click();
-    expect(placed()).toEqual(['at-foot', '1166px', '0px']);
+    expect(placed()).toEqual(['at-foot', '1156px', '0px']);
     // Talents and the Players window share a place, the widest counting.
     button('Close Character').click();
     button('Players').click();
-    expect(placed()).toEqual(['between', '698px', '0px']);
+    expect(placed()).toEqual(['between', '688px', '0px']);
     hud.setViewport(1920, 1080);
-    expect(placed()).toEqual([undefined, '698px', '0px']);
+    expect(placed()).toEqual([undefined, '688px', '0px']);
     hud.setCarrierPanelOpen(BOARD);
-    expect(placed()).toEqual([undefined, '698px', '484px']);
+    expect(placed()).toEqual([undefined, '688px', '474px']);
     button('Close Talents').click();
     button('Close Players').click();
     hud.setViewport(1440, 900);
     hud.setCarrierPanelOpen(MASTER);
-    expect(placed()).toEqual(['between', '0px', '582px']);
+    expect(placed()).toEqual(['between', '0px', '572px']);
     button('Character').click();
-    expect(placed()).toEqual(['between', '478px', '582px']);
+    expect(placed()).toEqual(['between', '468px', '572px']);
     hud.setViewport(1379, 900);
-    expect(placed()).toEqual(['at-foot', '478px', '582px']);
+    expect(placed()).toEqual(['at-foot', '468px', '572px']);
   });
 
   it('counts the quest tracker as taken while it shows where the line and the banners stand between', () => {
-    const { hud, button } = makeHUD();
+    const { hud } = makeHUD();
     const between = () => hud.root.classList.contains('hud--said-between');
-    hud.setViewport(1200, 900);
-    button('Talents').click();
+    hud.setViewport(1100, 900);
+    hud.setCarrierPanelOpen(MASTER);
     const alone = between();
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
     expect([alone, between()]).toEqual([true, false]);
@@ -2036,10 +2171,6 @@ describe("a mouse's HUD", () => {
     const withBoth = beside();
     hud.setViewport(1200, 900);
     expect([withWindow, withBoth, beside()]).toEqual([true, true, false]);
-    // The player's own frame takes the room a window would.
-    button('Close Character').click();
-    hud.setViewport(1100, 900);
-    expect(beside()).toBe(false);
   });
 
   it('closes the newest window on Escape, then the next, then reports nothing left to close', () => {
@@ -2150,14 +2281,14 @@ describe("a mouse's HUD", () => {
       hud.setViewport(width, height);
       return hud.root.style.getPropertyValue('--hud-scale');
     };
-    expect([scaleAt(1440, 900), scaleAt(1280, 720), scaleAt(900, 600), scaleAt(824, 482)]).toEqual(['1', '1', '1', '1']);
+    expect([scaleAt(1440, 900), scaleAt(1280, 720), scaleAt(900, 600), scaleAt(832, 486)]).toEqual(['1', '1', '1', '1']);
     // The belt decides across, and room for a window under it decides down.
     expect([scaleAt(640, 600), scaleAt(560, 600), scaleAt(560, 360), scaleAt(480, 330), scaleAt(1280, 380)]).toEqual([
-      '0.765',
-      '0.663',
-      '0.564',
-      '0.457',
-      '0.635',
+      '0.755',
+      '0.653',
+      '0.55',
+      '0.442',
+      '0.621',
     ]);
     // A window too small for any HUD keeps it at a quarter rather than dividing by nothing or less.
     expect([scaleAt(1280, 162), scaleAt(1280, 100), scaleAt(40, 600)]).toEqual(['0.25', '0.25', '0.25']);

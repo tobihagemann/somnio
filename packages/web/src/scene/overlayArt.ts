@@ -42,8 +42,11 @@ export function overlayMagnification(scale: number, viewportHeight: number): num
   return Math.max(1, OVERLAY_MIN_SCREEN_PIXELS / screenPixels);
 }
 
-/** Gap between the feet anchor and the top of the name plate under it, in meters. */
+/** Gap between the feet anchor and the top of the Health bar under it, in meters. */
 export const PLAQUE_FEET_GAP = 0.15;
+
+/** Gap on the screen between the top of a head and the foot of the name over it, in meters: the back of a head shows a little over its top. */
+export const NAME_HEAD_GAP = 0.08;
 
 const BUBBLE_INK = '#2c2230';
 

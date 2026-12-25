@@ -413,8 +413,12 @@ describe('the shade under a body', () => {
   });
   const body = (id: string, overrides: Partial<ClientEntity> = {}): ClientEntity => clientEntity({ id, kind: 'peer', ...overrides });
 
+  /** The clock as the sun rises, before it casts any shadow, so every shade is whole. */
+  const SUNRISE = 6 * 3600;
+
   it('follows each body as one draw that casts nothing, wider under a wider body and fainter under one that hovers', () => {
     const scene = makeScene(bodyAssets(0));
+    scene.setClock(SUNRISE);
     expect(shades(scene)).toEqual([]);
     scene.placeEntity(body('a', { position: { x: 4, z: 5 } }));
     scene.placeEntity(body('b', { position: { x: 8, z: 5 }, radius: 0.6 }));
@@ -428,6 +432,7 @@ describe('the shade under a body', () => {
     expect(shadesOf(scene).layers.mask).toBe(1);
 
     const flying = makeScene(bodyAssets(0.8));
+    flying.setClock(SUNRISE);
     flying.placeEntity(body('bee'));
     flying.tick(1 / 60);
     expect(shades(flying)[0]!.strength).toBeLessThan(0.75);
@@ -436,6 +441,7 @@ describe('the shade under a body', () => {
 
   it('goes with a body driven off as the body does, and at once with one that leaves', () => {
     const scene = makeScene(bodyAssets(0));
+    scene.setClock(SUNRISE);
     scene.placeEntity(body('monster:1', { kind: 'monster', position: { x: 4, z: 5 } }));
     scene.placeEntity(body('peer', { position: { x: 8, z: 5 } }));
     scene.fadeEntity('monster:1');
@@ -467,6 +473,7 @@ describe('the shade under a body', () => {
       const world = new ClientWorld('outdoors', TEST_REGISTRY);
       const scene = makeScene(bodyAssets(0));
       const view = land('West', 0, standing ? placed('hall', [10, 10]) : { placements: [] });
+      scene.setClock(SUNRISE);
       scene.enterSpace(world);
       world.addSector(view);
       scene.addSector(view);
@@ -476,6 +483,25 @@ describe('the shade under a body', () => {
     });
     expect(porch!.at.y).toBeGreaterThan(flat!.at.y + 0.1);
     expect([porch!.strength, flat!.strength]).toEqual([1, 1]);
+  });
+
+  it('gives way to the shadow the noon sun casts, less to a morning one, and at sunrise, at night, and in a room to none', () => {
+    const shadeAt = (hour: number, brightness?: number): { reach: number; strength: number } => {
+      const scene = makeScene(bodyAssets(0));
+      scene.setClock(hour * 3600);
+      scene.addSector(land('West', 0, brightness === undefined ? {} : { kind: 'interior', brightness }));
+      scene.placeEntity(clientEntity({ position: { x: 4, z: 5 } }));
+      scene.tick(1 / 60);
+      const [{ reach, strength }] = shades(scene) as [ReturnType<typeof shades>[number]];
+      return { reach: reach.x, strength };
+    };
+    const [sunrise, low, morning, noon, night, room] = [shadeAt(6), shadeAt(7), shadeAt(7.75), shadeAt(12), shadeAt(0), shadeAt(12, 60)];
+    expect([noon.reach / sunrise.reach, noon.strength / sunrise.strength]).toEqual([expect.closeTo(0.65, 2), expect.closeTo(0.45, 2)]);
+    for (const part of ['reach', 'strength'] as const) {
+      expect(morning[part]).toBeGreaterThan(noon[part]);
+      expect(morning[part]).toBeLessThan(sunrise[part]);
+      for (const whole of [low, night, room]) expect(whole[part]).toBeCloseTo(sunrise[part], 6);
+    }
   });
 
   it('fades with a body that crumbles', () => {

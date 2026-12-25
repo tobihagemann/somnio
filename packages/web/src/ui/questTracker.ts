@@ -31,8 +31,9 @@ export interface TrackedQuest {
  * first, the latest leading, then the rest in the log's order. Each has its title and its lines still
  * open, with those met counted under them ("2 done"). One done has where to turn it in instead, and a
  * bounty how long it has left. Past the three, "+N more" opens the Quest log. Its heading
- * counts the quests held against the log's room, and hides and shows the list, a choice kept per
- * browser. A finger's folds the list to its first quest, with a press that unfolds the rest. It keeps
+ * counts the quests held against the log's room, and a press on it hides and shows the list, a choice
+ * kept per browser. While a window leaves room for the heading alone, a press on it opens the Quest log
+ * instead. A finger's folds the list to its first quest, with a press that unfolds the rest. It keeps
  * its elements while what it says is unchanged.
  */
 export class QuestTracker {
@@ -46,6 +47,8 @@ export class QuestTracker {
   /** Names the carrier, by its id, that a done quest is turned in at. */
   private readonly carrierName: (carrierId: string) => string;
   private listHidden = readHidden();
+  /** Whether a window leaves the tracker room for its heading alone, whatever the player chose. */
+  private headingAlone = false;
   private unfolded = false;
   /** The quests that moved, the latest first, which the tracker lists first while they are held. */
   private recent: QuestOrBountyId[] = [];
@@ -58,7 +61,7 @@ export class QuestTracker {
   /** The tracker's collapsed width as last laid out, with the count its heading said then. */
   private measured: { count: string; width: number } | undefined;
 
-  /** `onOpenLog` opens the Quest log, from "+N more", and `onToggleList` hears the heading hide or show the list. */
+  /** `onOpenLog` opens the Quest log, from "+N more" and from a heading left alone, and `onToggleList` hears the heading hide or show the list. */
   constructor(coarse: boolean, carrierName: (carrierId: string) => string, onOpenLog: () => void, onToggleList: () => void) {
     this.coarse = coarse;
     this.carrierName = carrierName;
@@ -74,6 +77,10 @@ export class QuestTracker {
       ],
     });
     this.head.addEventListener('click', () => {
+      if (this.headingAlone) {
+        onOpenLog();
+        return;
+      }
       this.listHidden = !this.listHidden;
       writeHidden(this.listHidden);
       this.showState();
@@ -107,26 +114,50 @@ export class QuestTracker {
 
   /** Whether the list shows under the heading, rather than the heading alone. */
   get listShown(): boolean {
-    return !this.listHidden;
+    return !this.listHidden && !this.headingAlone;
   }
 
   /**
-   * How wide the tracker stands, in px before the HUD's scale, while its list is hidden and it is its
-   * heading alone, shown or not. The heading's width changes only with its count, so it is laid out
-   * once per count rather than on every render. `undefined` while the list shows, or while the tracker
-   * lays out at no width.
+   * How wide a finger's tracker stands, in px, while its list is hidden and it is its heading alone,
+   * shown or not. A mouse's is as wide as its column either way. The heading's width changes only with
+   * its count, so it is laid out once per count rather than on every render. `undefined` while the list
+   * shows, or while the tracker lays out at no width.
    */
   measureCollapsedWidth(): number | undefined {
     if (!this.listHidden) return undefined;
     const count = questLogCount(this.held);
     if (this.measured?.count === count) return this.measured.width;
-    const hidden = isHidden(this.root);
-    setHidden(this.root, false);
-    const width = this.root.offsetWidth;
-    setHidden(this.root, hidden);
+    const width = this.laidOut(() => this.root.offsetWidth);
     if (width === 0) return undefined;
     this.measured = { count, width };
     return width;
+  }
+
+  /**
+   * How far down a mouse's tracker ends, in px, drawn at `scale`: its heading alone, or its list with it.
+   * It is laid out for that and put back, whichever of the two shows now and whether any does.
+   */
+  footOf(part: 'heading' | 'list', scale: number): number {
+    this.showState(part === 'list');
+    const foot = this.laidOut(() => this.root.offsetTop + this.root.offsetHeight * scale);
+    this.showState();
+    return foot;
+  }
+
+  /** What `measure` reads of the tracker laid out, whether it shows or not. */
+  private laidOut(measure: () => number): number {
+    const hidden = isHidden(this.root);
+    setHidden(this.root, false);
+    const measured = measure();
+    setHidden(this.root, hidden);
+    return measured;
+  }
+
+  /** Leaves the heading alone while a window or a carrier's panel needs the list's room. A press on it then opens the Quest log, since the list has no room to show. */
+  setHeadingAlone(alone: boolean): void {
+    if (alone === this.headingAlone) return;
+    this.headingAlone = alone;
+    this.showState();
   }
 
   /** Whether a finger's list shows its first quest alone. */
@@ -140,8 +171,8 @@ export class QuestTracker {
     this.flashing = questId;
   }
 
-  /** `wallMs` is the time now in epoch milliseconds, which a bounty's time left is counted from. */
-  render(quests: QuestLog, wallMs: number): void {
+  /** `wallMs` is the time now in epoch milliseconds, which a bounty's time left is counted from. Reports whether what the tracker says changed. */
+  render(quests: QuestLog, wallMs: number): boolean {
     this.recent = this.recent.filter((questId) => quests.active.some((held) => held.questId === questId));
     const moved = this.recent.map((questId) => quests.active.find((held) => held.questId === questId)!);
     const ordered = [...moved, ...quests.active.filter((held) => !moved.includes(held))];
@@ -151,7 +182,7 @@ export class QuestTracker {
     // A heading or a fold replaced between press and release is never pressed, and the shell
     // renders on every `energy` frame, so the list is rebuilt only when what it says has changed.
     const shown = JSON.stringify([tracked, ordered.length]);
-    if (shown === this.shown) return;
+    if (shown === this.shown) return false;
     this.shown = shown;
     this.tracked = tracked;
     this.held = ordered.length;
@@ -180,6 +211,7 @@ export class QuestTracker {
     );
     this.tick(wallMs);
     this.showState();
+    return true;
   }
 
   /** How long each bounty listed has left, which moves with time rather than with a frame from the server. */
@@ -187,19 +219,28 @@ export class QuestTracker {
     tickCountdowns(this.countdowns, wallMs);
   }
 
+  /** What a press on the heading does. */
+  private get headLabel(): string {
+    if (this.headingAlone) return t('Quest log');
+    return this.listHidden ? t('Show quests (%@)', String(this.held)) : t('Hide quests');
+  }
+
   /** Shows the list or the heading alone, and a finger's list folded or not, on the elements it has. */
-  private showState(): void {
+  private showState(listShown = this.listShown): void {
     const listed = this.tracked.length;
-    this.root.classList.toggle('hud-tracker--collapsed', this.listHidden);
-    this.head.setAttribute('aria-expanded', String(!this.listHidden));
-    this.head.setAttribute('aria-label', this.listHidden ? t('Show quests (%@)', String(this.held)) : t('Hide quests'));
+    const listGone = !listShown;
+    this.root.classList.toggle('hud-tracker--collapsed', listGone);
+    this.root.classList.toggle('hud-tracker--heading-alone', this.headingAlone);
+    if (this.headingAlone) this.head.removeAttribute('aria-expanded');
+    else this.head.setAttribute('aria-expanded', String(!listGone));
+    this.head.setAttribute('aria-label', this.headLabel);
     this.heldCount.textContent = questLogCount(this.held);
-    setHidden(this.list, this.listHidden);
+    setHidden(this.list, listGone);
     [...this.list.children].forEach((quest, index) => setHidden(quest as HTMLElement, this.folded && index > 0));
     // A finger's fold unfolds the quests listed; past those, the Quest log holds the rest.
-    setHidden(this.more, this.listHidden || this.folded || this.held <= listed);
+    setHidden(this.more, listGone || this.folded || this.held <= listed);
     this.more.textContent = t('+%@ more', String(this.held - listed));
-    setHidden(this.fold, this.listHidden || listed < 2);
+    setHidden(this.fold, listGone || listed < 2);
     this.fold.textContent = this.unfolded ? t('Tap to fold') : t('+%@ more', String(listed - 1));
   }
 }

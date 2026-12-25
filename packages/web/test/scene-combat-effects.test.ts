@@ -43,6 +43,7 @@ import {
 } from '@/scene/combatEffects';
 import type { CombatEffectsHost, CombatSound, EffectBody } from '@/scene/combatEffects';
 import { COMBAT_TEXT, COMBAT_TEXT_COLORS, COMBAT_TEXT_POOL_SIZE, CombatTextMesh } from '@/scene/combatText';
+import { PLAYER_ZOOM } from '@/scene/cameraRig';
 import type { Sighting } from '@/audio/flightVoices';
 import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
@@ -58,6 +59,7 @@ import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { entityStateOf } from './helpers/entityState';
 import { patchedShader } from './helpers/patchedShader';
 import { programVariants, recordingCompiler, sceneLightCount } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
@@ -2380,6 +2382,69 @@ describe('the floating combat text', () => {
     expect(line!.material.opacity).toBeLessThan(0.3);
     run(scene, 0.15);
     expect(visible(combatTexts(scene))).toEqual([]);
+  });
+
+  it("starts clear over the name of a body that shows one, so the target's stays readable, and else at the head", () => {
+    const scene = fighting();
+    /** How far up the screen the word for a miss starts, in pixels. */
+    const startsAt = (): number => {
+      scene.showBlow('self', 'monster:1', false);
+      run(scene, BLADE_LANDS + 0.01);
+      const { y } = onScreen(scene, visible(combatTexts(scene))[0]!);
+      run(scene, 2);
+      return y;
+    };
+    const overHead = startsAt();
+    scene.showSelection('monster:1', { locked: false, acting: false });
+    scene.tick(0.01);
+    const { plate } = entityStateOf(scene, 'monster:1').namePlaque!;
+    const nameTop = onScreen(scene, plate.localToWorld(new THREE.Vector3(0, plate.geometry.parameters.height / 2, 0))).y;
+    expect(nameTop).toBeGreaterThan(overHead);
+    expect(startsAt()).toBeGreaterThan(nameTop + COMBAT_TEXT.line / 2 - 1);
+  });
+
+  it('holds every line of a stack clear over the name under reduced motion, the first close to it, magnified on a phone as well', () => {
+    const scene = fighting({ reducedMotion: true });
+    scene.setViewportSize(844, 390);
+    scene.applyZoomFactor(PLAYER_ZOOM.minFactor);
+    scene.showSelection('monster:1', { locked: false, acting: false });
+    scene.tick(0.01);
+    const { container, plate } = entityStateOf(scene, 'monster:1').namePlaque!;
+    expect(container.scale.y).toBeGreaterThan(1.1);
+    for (let blow = 0; blow < 3; blow += 1) scene.showBlow('self', 'monster:1', false);
+    run(scene, BLADE_LANDS + 0.05);
+    const held = visible(combatTexts(scene)).map((line) => onScreen(scene, line).y);
+    expect(new Set(held.map(Math.round)).size).toBe(3);
+    const nameTop = onScreen(scene, plate.localToWorld(new THREE.Vector3(0, plate.geometry.parameters.height / 2, 0))).y;
+    expect(Math.min(...held)).toBeGreaterThan(nameTop);
+    expect(held[0]! - nameTop).toBeLessThan(COMBAT_TEXT.line * container.scale.y);
+  });
+
+  it('holds a line under reduced motion in the lowest place none still showing takes, a critical one included, and none under where it starts', () => {
+    const scene = fighting({ reducedMotion: true });
+    /** How far over the head each line showing stands, in overlay pixels, in the order they rose. */
+    const heights = (): number[] =>
+      visible(combatTexts(scene))
+        .sort((a, b) => a.born - b.born)
+        .map((line) => Math.round(line.start.y));
+    const miss = (): void => {
+      scene.showBlow('self', 'monster:1', false);
+      run(scene, BLADE_LANDS + 0.01);
+    };
+    miss();
+    run(scene, 0.8);
+    miss();
+    expect(heights()).toEqual([0, COMBAT_TEXT.line]);
+    run(scene, 0.8);
+    miss();
+    // The first has gone, and the second still holds the place over it.
+    expect(heights()).toEqual([COMBAT_TEXT.line, 0]);
+    run(scene, 2);
+    scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 40, crit: true });
+    run(scene, BLADE_LANDS + 0.01);
+    miss();
+    miss();
+    expect(heights()).toEqual([COMBAT_TEXT.crit.lift, 0, 2 * COMBAT_TEXT.line]);
   });
 
   it("shows the player's own harm over whom it landed on, and what they take and are given over themselves, in WoW's colors", () => {
@@ -6206,6 +6271,7 @@ describe('marks on ground the caster does not stand level with', () => {
       endOneShot: () => {},
       budModel: () => ({ model: new THREE.Object3D(), clips: [] }),
       sayCombatText: () => '',
+      nameReach: () => 0,
       overlayScale: () => 1,
       now: () => nowMs,
       groundHeight: ground,

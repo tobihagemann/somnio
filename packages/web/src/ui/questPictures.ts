@@ -3,9 +3,10 @@ import { QUEST_MARKER_PICTURES } from '@/scene/questMarkers';
 import { element, picture } from './dom';
 
 /**
- * The pictures a quest is shown with, from the asset pack's `UI/Trophies/` and `UI/Nightmares/`,
- * where `Scripts/bundle-web-assets.sh` names each one: a trophy for each kind a bounty or a committed
- * quest has a dreamer gather from, and a nightmare for each one has them drive off.
+ * The pictures a quest is shown with, from the asset pack's `UI/Trophies/`, `UI/Nightmares/`, and
+ * `UI/Givers/`, where `Scripts/bundle-web-assets.sh` names each one: a trophy for each kind a bounty or a
+ * committed quest has a dreamer gather from, a nightmare for each one has them drive off, and whoever
+ * gives a quest that has neither, by carrier id.
  */
 export const TROPHY_PICTURES: Partial<Record<MonsterKindId, string>> = {
   'bloom-mantis': '/assets/UI/Trophies/bloom-mantis.png',
@@ -70,22 +71,33 @@ export const NIGHTMARE_PICTURES: Partial<Record<MonsterKindId, string>> = {
   wolf: '/assets/UI/Nightmares/wolf.png',
 };
 
-/** What a quest is shown as: a trophy to gather, on a square plate, or a nightmare to drive off, in a ring. */
+export const GIVER_PICTURES: Readonly<Record<string, string>> = {
+  'npc:BlossomMeadow/verna': '/assets/UI/Givers/verna.png',
+  'npc:EdariaFighterHall/pugnax': '/assets/UI/Givers/pugnax.png',
+  'npc:EdariaHealerHall/sana': '/assets/UI/Givers/sana.png',
+  'npc:EdariaLibrary/libus': '/assets/UI/Givers/libus.png',
+  'npc:EdariaMysticTower/tacita': '/assets/UI/Givers/tacita.png',
+  'npc:Orchards/pomaria': '/assets/UI/Givers/pomaria.png',
+};
+
+/** What a quest is shown as: a trophy to gather, on a square plate, or a nightmare to drive off or whoever gives it, in a ring. */
 export interface QuestPicture {
-  shows: 'trophy' | 'nightmare';
+  shows: 'trophy' | 'nightmare' | 'giver';
   url: string;
 }
 
 /**
  * The picture of the first objective that has one, whatever is done toward it, so a quest keeps its
- * picture from the offer to the turn-in. `undefined` for one with nothing to picture, as a hand-off.
+ * picture from the offer to the turn-in. One with nothing to picture, as a hand-off, shows `giver`, a
+ * carrier id, if one is passed and has a picture. Otherwise it has none.
  */
-export function questPicture({ objectives }: QuestTerms): QuestPicture | undefined {
+export function questPicture({ objectives }: QuestTerms, giver?: string): QuestPicture | undefined {
   for (const objective of objectives) {
     const found = objectivePicture(objective);
     if (found !== undefined) return found;
   }
-  return undefined;
+  const url = giver === undefined ? undefined : GIVER_PICTURES[giver];
+  return url === undefined ? undefined : { shows: 'giver', url };
 }
 
 function objectivePicture(objective: QuestObjective): QuestPicture | undefined {
@@ -114,8 +126,8 @@ export function questMark(marker: QuestMarker): HTMLElement {
   return mark;
 }
 
-/** A quest's picture on its plate or in its ring, as an element, or nothing for a quest without one. */
-export function questPlate(terms: QuestTerms): HTMLElement[] {
-  const found = questPicture(terms);
+/** A quest's picture (`questPicture`) on its plate or in its ring, as an element, or nothing for a quest without one. */
+export function questPlate(terms: QuestTerms, giver?: string): HTMLElement[] {
+  const found = questPicture(terms, giver);
   return found === undefined ? [] : [element('div', { className: `quest-picture quest-picture--${found.shows}`, children: [picture(found.url)] })];
 }

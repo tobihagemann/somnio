@@ -726,7 +726,7 @@ describe('what a placement draws with in a spot', () => {
     const [mark] = scene.scene.getObjectsByProperty('name', QUEST_MARKER_NAME);
     const [beam] = scene.scene.getObjectsByProperty('name', LOOT_BEAM_NAME);
     const hanging = (): number[] => [halo, mark, beam].map((drawn) => drawn!.renderOrder);
-    const name = (): number => (entityStateOf(scene, 'giver').namePlaque!.children[0] as THREE.Mesh).renderOrder;
+    const name = (): number => entityStateOf(scene, 'giver').namePlaque!.plate.renderOrder;
     run(scene, 0.3);
     expect(Math.min(...hanging())).toBeGreaterThan(SPOT_ORDER.veil);
     expect(Math.max(...hanging())).toBeLessThan(name());
@@ -746,7 +746,11 @@ describe('what a placement draws with in a spot', () => {
     scene.placeEntity(clientEntity({ id: 'hurt', kind: 'peer', condition: 'grazed', position: toward(PLAYER_AT, 3.5) }));
     scene.placeEntity(clientEntity({ id: 'target', kind: 'monster', position: toward(PLAYER_AT, 4) }));
     scene.showSelection('target', MARK);
-    const orders = (): number[] => ['peer', 'hurt', 'target'].map((id) => (entityStateOf(scene, id).namePlaque!.children[0] as THREE.Mesh).renderOrder);
+    const orders = (): number[] =>
+      ['peer', 'hurt', 'target'].map((id) => {
+        const { namePlaque, healthBar } = entityStateOf(scene, id);
+        return (namePlaque ?? healthBar)!.plate.renderOrder;
+      });
     run(scene, 0.3);
     const over = orders();
     expect(over).toEqual(over.toSorted((one, other) => one - other));

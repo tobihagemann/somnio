@@ -133,14 +133,20 @@ export function sayCombatText(said: CombatSaid): string {
 }
 
 /**
- * How the lines move, in overlay pixels and seconds. A line starts `out` to its side of the head and
- * arcs out `speed.across` a second and up `speed.up`, which `gravity` (half the pull) bends down, so
- * it peaks about 39 to 56 up and ends about 1 to 31 above where it began, 40 to 67 further out, after
- * `seconds`, fading over the last `fadeSeconds`. A critical one pops to
- * `crit.peak` times its size in `crit.popSeconds`, settles at `crit.settle` by `crit.settleSeconds`,
- * and stands `crit.lift` over the head, a second one held there `line` and a half higher, and past
- * two, `crit.beside` to its side. Under reduced motion a line holds still, a line under the last
- * while two show and `stepAside` to its side past them, and only fades.
+ * How the lines move, in overlay pixels and seconds, from their origin over a body: the top of its
+ * head, or clear over the name it shows (`CombatEffects`). No line ever stands under that origin, so
+ * none covers the name.
+ *
+ * A line starts `out` to its side and arcs out `speed.across` a second and up `speed.up`, which
+ * `gravity` (half the pull) bends down. So it peaks about 39 to 56 up and ends about 1 to 31 above where
+ * it began, 40 to 67 further out, after `seconds`, fading over the last `fadeSeconds`.
+ *
+ * A critical one pops to `crit.peak` times its size in `crit.popSeconds`, settles at `crit.settle` by
+ * `crit.settleSeconds`, and stands `crit.lift` up. A second one held there stands `line` and a half
+ * higher, and past two, `crit.beside` to its side.
+ *
+ * Under reduced motion a line holds still and only fades, in the lowest of three places, a `line` apart,
+ * at whose height no line still shows. Past the three it stands `stepAside` to its side.
  */
 export const COMBAT_TEXT = {
   fontSize: 22,
@@ -180,7 +186,7 @@ export class CombatTextMesh extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBa
   born = 0;
   side: 1 | -1 = 1;
   crit = false;
-  /** Where it starts from the head, and how fast it moves, in overlay pixels, `y` up. */
+  /** Where it starts from the lines' origin (`COMBAT_TEXT`), and how fast it moves, in overlay pixels, `y` up. */
   readonly start = new THREE.Vector2();
   readonly speed = new THREE.Vector2();
   /** The overlay pixels across the canvas the line takes. */
@@ -257,8 +263,9 @@ export function combatTextOpacity(elapsed: number): number {
 
 /**
  * Where a new line starts and how it moves, from the lines still showing over the same body: it goes
- * to the side away from the newest of them, and a critical one, or any under reduced motion, stands
- * clear of those held still there.
+ * to the side away from the newest of them. A critical one stands clear of the critical ones held there,
+ * and any other under reduced motion clear of every line held there. A critical one may come to stand
+ * over others held under reduced motion, and is drawn over them.
  */
 export function placeCombatText(mesh: CombatTextMesh, showing: readonly CombatTextMesh[], reducedMotion: boolean, random: () => number = Math.random): void {
   const newest = showing.reduce<CombatTextMesh | undefined>((last, line) => (last === undefined || line.born >= last.born ? line : last), undefined);
@@ -272,15 +279,16 @@ export function placeCombatText(mesh: CombatTextMesh, showing: readonly CombatTe
     return;
   }
   if (reducedMotion) {
-    const held = showing.filter((other) => !other.crit).length;
-    mesh.start.set(held > 2 ? mesh.side * stepAside : 0, held > 2 ? 0 : -held * line);
+    const taken = (up: number): boolean => showing.some(({ start }) => start.y <= up + line / 2 && up + line / 2 < start.y + line);
+    const free = [0, line, 2 * line].find((up) => !taken(up));
+    mesh.start.set(free === undefined ? mesh.side * stepAside : 0, free ?? 0);
     return;
   }
   mesh.start.set(mesh.side * out, 0);
   mesh.speed.set(mesh.side * between(speed.across), between(speed.up));
 }
 
-/** Where a line stands `elapsed` seconds in, in overlay pixels from the head, `y` up, written to `out`. */
+/** Where a line stands `elapsed` seconds in, in overlay pixels from the lines' origin (`COMBAT_TEXT`), `y` up, written to `out`. */
 export function combatTextOffset(mesh: CombatTextMesh, elapsed: number, reducedMotion: boolean, out: THREE.Vector2): THREE.Vector2 {
   out.copy(mesh.start);
   if (reducedMotion || mesh.crit) return out;

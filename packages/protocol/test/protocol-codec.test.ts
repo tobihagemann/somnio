@@ -1525,7 +1525,7 @@ describe('inbound field byte caps', () => {
   /**
    * An entity name is retained three times over — the entity map, the roster (which re-runs a
    * collating sort on every arrival), and the `left` chat line — so it costs far more than the one
-   * plate `renderNameplate` clamps at raster time.
+   * bitmap `renderName` clamps at raster time.
    *
    * Truncated rather than rejected, and the distinction is the point: this field also carries
    * operator-authored NPC and monster names, which nothing in the sector format bounds. Rejecting

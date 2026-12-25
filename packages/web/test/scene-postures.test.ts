@@ -714,7 +714,7 @@ describe('a seated body', () => {
     },
   );
 
-  it('stays on the seat through moves and facing-only ticks, and its plaque and its pick follow it there', () => {
+  it('stays on the seat through moves and facing-only ticks, and its Health bar and its pick follow it there', () => {
     const { scene, world } = roomScene(inn);
     const chair = placeOf(world, 'chair', inn);
     scene.placeEntity(clientEntity({ position: { x: 5, z: 3 } }));
@@ -729,9 +729,9 @@ describe('a seated body', () => {
 
     expect(nodeOf(scene, 'peer').position.distanceTo(drawnAt)).toBeLessThan(1e-9);
     expectNear(boneOf(scene, 'peer', 'hips'), chair.point);
-    scene.showPointed('peer');
-    const plaque = entityStateOf(scene, 'peer').namePlaque!;
-    expectNear(plaque.getWorldPosition(new THREE.Vector3()), drawnAt, 6);
+    scene.updateCondition('peer', 'hurt');
+    const bar = entityStateOf(scene, 'peer').healthBar!.container;
+    expectNear(bar.getWorldPosition(new THREE.Vector3()), drawnAt, 6);
     const body = scene._viewportPointFor('peer')!;
     expect(scene.entityAt(body.x, body.y)).toBe('peer');
     const standingThere = viewportOf(scene, new THREE.Vector3(entryOf(chair).x, 0.3, entryOf(chair).z));
