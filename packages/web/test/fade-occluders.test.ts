@@ -8,6 +8,7 @@ import { LOOT_BEAM_NAME, LOOT_LABEL_ORDER } from '@/scene/lootMarkers';
 import type { ModelAssets } from '@/scene/modelAssets';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { QUEST_MARKER_NAME } from '@/scene/questMarkers';
+import { groundDepthMesh, turfMaterial, GROUND_DRAW_ORDER } from '@/scene/turf';
 import { WorldScene } from '@/scene/worldScene';
 import { FALLEN_BODY_BEHIND, seededSequence } from '@somnio/core';
 import type { SectorView } from '@somnio/protocol';
@@ -154,7 +155,7 @@ describe('a placement that hides the player from the camera', () => {
     expect(openAt(scene, behind)).toBeLessThan(1);
     run(scene, 0.2);
     expect(openAt(scene, behind)).toBe(1);
-    expect(meshOf(scene, 'column-1').children).toHaveLength(2);
+    expect(meshOf(scene, 'column-1').children).toHaveLength(3);
 
     scene.updatePosition('self', PLAYER_AT, 0, undefined);
     run(scene, 0.3);
@@ -249,7 +250,7 @@ describe('a placement that hides the player from the camera', () => {
     const material = halo.material;
     run(scene, 0.3);
     const mesh = meshOf(scene, 'lamp-1');
-    expect([mesh, ...mesh.children].map((part) => part.castShadow)).toEqual([true, false, false]);
+    expect([mesh, ...mesh.children].map((part) => part.castShadow)).toEqual([true, false, false, false]);
     expect([halo.material, material.opacity]).toEqual([material, 1]);
   });
 
@@ -599,24 +600,24 @@ describe('a spot under way', () => {
 });
 
 describe('what a placement draws with in a spot', () => {
-  function opened(material: THREE.Material): { around: THREE.Mesh; depth: THREE.Mesh; veil: THREE.Mesh } {
+  function opened(material: THREE.Material): Record<'around' | 'overTurf' | 'depth' | 'veil', THREE.Mesh> {
     const scene = makeScene(assets({ object: () => new THREE.Mesh(COLUMN, material) }));
     scene.addSector(land(placement('column-1', 'column', toward(PLAYER_AT, 1.5))));
     scene.placeEntity(clientEntity({ position: PLAYER_AT }));
     run(scene, 0.3);
     const around = meshOf(scene, 'column-1');
-    const [depth, veil] = around.children as [THREE.Mesh, THREE.Mesh];
-    return { around, depth, veil };
+    const [overTurf, depth, veil] = around.children as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
+    return { around, overTurf, depth, veil };
   }
 
   /** An edit whose text three no longer has would leave the wall solid before the body, with no error. */
   it("leaves the spots out of three's lit shader round them, and all but the spots in them, as thin as they are", () => {
-    const { around, depth, veil } = opened(BARK);
-    const mains = [around, depth, veil].map(({ material }) => {
+    const { around, overTurf, depth, veil } = opened(BARK);
+    const mains = [around, overTurf, depth, veil].map(({ material }) => {
       const { fragmentShader } = patchedShader(material as THREE.Material, THREE.ShaderLib.standard);
       return fragmentShader.slice(fragmentShader.indexOf('void main()'));
     });
-    const leavesOut = ['left < 1.0', 'left == 1.0', 'left == 1.0'];
+    const leavesOut = ['left < 1.0', 'left == 1.0', 'left == 1.0', 'left == 1.0'];
     for (const [index, main] of mains.entries()) {
       const order = [
         'float left = leftBySpots();',
@@ -647,6 +648,72 @@ describe('what a placement draws with in a spot', () => {
       expect(depth.renderOrder).toBeGreaterThan(8);
       expect(veil.renderOrder).toBeGreaterThan(depth.renderOrder);
     }
+  });
+
+  /**
+   * What shows at a pixel in a spot, where `drawn` lie at their distances from the camera. It takes each
+   * fragment through its material's stencil and depth tests, in the order three draws them, with what
+   * either does to the stencil.
+   */
+  function shownAt(drawn: { is: string; mesh: { material: THREE.Material; renderOrder: number }; away: number }[]): string[] {
+    let [depth, stencil] = [Infinity, 0];
+    const shown: string[] = [];
+    const inOrder = drawn.toSorted(
+      (a, b) => Number(a.mesh.material.transparent) - Number(b.mesh.material.transparent) || a.mesh.renderOrder - b.mesh.renderOrder,
+    );
+    for (const { is, mesh, away } of inOrder) {
+      const { stencilWrite, stencilFunc, stencilRef, stencilFail, stencilZFail, stencilZPass, depthTest, depthFunc, depthWrite, colorWrite } = mesh.material;
+      const mark = (op: THREE.StencilOp): void => {
+        const after = new Map<THREE.StencilOp, number>([
+          [THREE.KeepStencilOp, stencil],
+          [THREE.ReplaceStencilOp, stencilRef],
+          [THREE.IncrementStencilOp, stencil + 1],
+        ]).get(op);
+        expect(after).toBeDefined();
+        if (stencilWrite) stencil = after!;
+      };
+      const passes = { [THREE.AlwaysStencilFunc]: true, [THREE.EqualStencilFunc]: stencilRef === stencil, [THREE.NotEqualStencilFunc]: stencilRef !== stencil };
+      if (stencilWrite && passes[stencilFunc as keyof typeof passes] !== true) {
+        mark(stencilFail);
+        continue;
+      }
+      const isAhead = new Map<THREE.DepthModes, boolean>([
+        [THREE.AlwaysDepth, true],
+        [THREE.LessEqualDepth, away <= depth],
+      ]).get(depthFunc);
+      expect([isAhead === undefined, depthTest]).toEqual([false, true]);
+      if (isAhead !== true) {
+        mark(stencilZFail);
+        continue;
+      }
+      mark(stencilZPass);
+      if (depthWrite) depth = away;
+      if (colorWrite) shown.push(is);
+    }
+    return shown;
+  }
+
+  /** The ground's depth goes under the blades before a spot draws, and at a wall's foot that ground lies behind the wall. */
+  it('stays behind the blades before its foot, and is laid over those behind it, whichever of its faces draws first', () => {
+    const { overTurf, depth, veil } = opened(BARK);
+    const contacts = { map: { value: new THREE.Texture() }, rect: { value: new THREE.Vector4() } };
+    const blades = { material: turfMaterial(contacts as unknown as Parameters<typeof turfMaterial>[0], { value: 0 }), renderOrder: GROUND_DRAW_ORDER.turf };
+    const ground = groundDepthMesh({ x: 0, z: 0, width: 1, depth: 1 }) as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    const wall = (away: number) =>
+      [overTurf, depth, veil].map((mesh) => ({ is: `wall at ${away}`, mesh: mesh as THREE.Mesh<THREE.BufferGeometry, THREE.Material>, away }));
+    const at = (bladeAway: number, faces: number[]): string[] =>
+      shownAt([{ is: 'blade', mesh: blades, away: bladeAway }, { is: 'ground', mesh: ground, away: 9 }, ...faces.flatMap(wall)]);
+    for (const faces of [
+      [4, 6],
+      [6, 4],
+    ]) {
+      expect(at(3, faces)).toEqual(['blade']);
+      expect(at(7, faces)).toEqual(['blade', 'wall at 4']);
+      // Between its faces, as under a tree's crown and before its trunk.
+      expect(at(5, faces)).toEqual(['blade', 'wall at 4']);
+    }
+    // Where no blade shows.
+    expect(shownAt([...wall(4), ...wall(6)])).toEqual(['wall at 4']);
   });
 
   it("is never laid over a lamp's halo, a quest mark, or a drop's beam before it, which lie under every name with a spot open and without", () => {

@@ -175,7 +175,8 @@ describe('the turf a scene draws', () => {
 
     const [turf, put] = [tile!.material as THREE.Material, depth.material as THREE.Material];
     expect([turf.stencilWrite, turf.stencilFunc, turf.stencilZPass]).toEqual([true, THREE.AlwaysStencilFunc, THREE.ReplaceStencilOp]);
-    expect([put.stencilWrite, put.stencilFunc, put.stencilZPass, put.stencilRef]).toEqual([true, THREE.EqualStencilFunc, THREE.KeepStencilOp, turf.stencilRef]);
+    expect(turf.stencilRef).toBeGreaterThan(0);
+    expect([put.stencilWrite, put.stencilFunc, put.stencilZPass, put.stencilRef]).toEqual([true, THREE.NotEqualStencilFunc, THREE.KeepStencilOp, 0]);
     expect([put.depthFunc, put.depthWrite, put.transparent]).toEqual([THREE.AlwaysDepth, true, false]);
     // It lies in the ground's plane, past the ground's edge as far as a blade shows.
     depth.geometry.computeBoundingBox();

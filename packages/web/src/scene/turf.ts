@@ -52,8 +52,8 @@ export function bendInstances(shader: VertexShader, wind: THREE.IUniform<number>
  * blades once both are drawn.
  */
 export const GROUND_DRAW_ORDER = { turf: 0.5, ground: 1, depth: 2 };
-/** What the stencil holds where turf shows. */
-const TURF_STENCIL = 1;
+/** What the stencil holds where a blade shows. It holds one more where a placement stands before that blade in a see-through spot (see `fadeOccluders.ts`), and 0 where none shows. */
+export const TURF_STENCIL = 1;
 
 /** How light a blade is at its root, where it stands among others, and at its tip, of its floor's color. */
 const BLADE_LIGHT = { root: 0.58, tip: 1.34 };
@@ -141,8 +141,8 @@ const GROUND_DEPTH_MATERIAL = new THREE.MeshBasicMaterial({
   colorWrite: false,
   depthFunc: THREE.AlwaysDepth,
   stencilWrite: true,
-  stencilRef: TURF_STENCIL,
-  stencilFunc: THREE.EqualStencilFunc,
+  stencilRef: 0,
+  stencilFunc: THREE.NotEqualStencilFunc,
 });
 
 /**

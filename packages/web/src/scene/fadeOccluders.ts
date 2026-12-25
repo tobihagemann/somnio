@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { ACROSS_VIEW, TOWARD_CAMERA, UP_VIEW } from './cameraVectors';
 import { glslFloat } from './glsl';
+import { GROUND_DRAW_ORDER, TURF_STENCIL } from './turf';
 import { entry } from './weakEntry';
 
 /**
@@ -45,8 +46,13 @@ const KEPT_BODIES = 2;
 /** How many spots are drawn at once: one for each body kept in sight, and one that closes over the last target. */
 const SPOT_POOL_SIZE = KEPT_BODIES + 1;
 
-/** When a spot draws: over the combat effects and all else that lights or lies on a body or the ground, so what is behind a wall is seen through it as the bodies are. */
-export const SPOT_ORDER = { depth: 8.2, veil: 8.4 } as const;
+/**
+ * When a spot draws: over the combat effects and all else that lights or lies on a body or the ground, so
+ * what is behind a wall is seen through it as the bodies are. By then the blades have lost their own depth
+ * to the ground under them, which at a wall's foot lies behind the wall. So which blades the wall stands
+ * before is marked while they still have it.
+ */
+export const SPOT_ORDER = { overTurf: (GROUND_DRAW_ORDER.ground + GROUND_DRAW_ORDER.depth) / 2, depth: 8.2, veil: 8.4 } as const;
 /**
  * The draw orders of what draws over the spots: where they start, and how far apart two whole orders lie
  * there. An order of up to 8 so stays under 9, from where a drop's name and the combat's numbers draw.
@@ -91,14 +97,15 @@ interface Reach {
   top: number;
 }
 
-/** What a material's meshes draw with while a spot reaches them: all but the spots, then in them the nearest face's depth, and that face thinned. */
+/** What a material's meshes draw with while a spot reaches them: all but the spots, then in them the mark on the blades behind, the nearest face's depth, and that face thinned. */
 interface SpotMaterials {
   around: THREE.Material;
+  overTurf: THREE.Material;
   depth: THREE.Material;
   veil: THREE.Material;
 }
 
-/** A mesh a spot reaches: what it drew with, and the two meshes that draw it in the spots. */
+/** A mesh a spot reaches: what it drew with, and the three meshes that draw it in the spots. */
 interface OpenedMesh {
   mesh: THREE.Mesh;
   material: THREE.Material;
@@ -291,7 +298,7 @@ export class FadeOccluders {
   }
 
   /**
-   * Whether any of the placement may thin in the spot. Being reached costs two draws more for each of its
+   * Whether any of the placement may thin in the spot. Being reached costs three draws more for each of its
    * meshes, so what it covers decides. That is measured by every vertex, so only once its ball comes into the spot.
    */
   private reaches({ feet, rise }: Spot, node: THREE.Object3D): boolean {
@@ -309,13 +316,14 @@ export class FadeOccluders {
     );
   }
 
-  /** Has the meshes under `node` leave the spots out, and hangs on each the two that draw it in them. */
+  /** Has the meshes under `node` leave the spots out, and hangs on each the three that draw it in them. */
   private openMeshes(node: THREE.Object3D): OpenedMesh[] {
     const opened: OpenedMesh[] = [];
     for (const mesh of this.occluderAt(node).meshes) {
       const material = materialOf(mesh);
-      const { around, depth, veil } = this.spotMaterials(material);
+      const { around, overTurf, depth, veil } = this.spotMaterials(material);
       const inSpots = [
+        { drawn: overTurf, order: SPOT_ORDER.overTurf },
         { drawn: depth, order: SPOT_ORDER.depth },
         { drawn: veil, order: SPOT_ORDER.veil },
       ].map(({ drawn, order }) => {
@@ -341,12 +349,25 @@ export class FadeOccluders {
 
   private spotMaterials(material: THREE.Material): SpotMaterials {
     return entry(this.materials, material, () => {
-      const veil = this.spotMaterial(material, 'left == 1.0');
+      const inSpots = 'left == 1.0';
+      // Not transparent, so it draws among the solid things. With `NoBlending` three gives it the depth's program rather than one of its own.
+      const overTurf = this.spotMaterial(material, inSpots);
+      Object.assign(overTurf, {
+        blending: THREE.NoBlending,
+        colorWrite: false,
+        depthWrite: false,
+        stencilWrite: true,
+        stencilRef: TURF_STENCIL,
+        stencilFunc: THREE.EqualStencilFunc,
+        stencilZPass: THREE.IncrementStencilOp,
+      });
+      const besideBlades = { stencilWrite: true, stencilRef: TURF_STENCIL, stencilFunc: THREE.NotEqualStencilFunc };
+      const veil = this.spotMaterial(material, inSpots);
       // Both faces of a sheet in one draw: its nearest alone passes the depth drawn before it.
-      Object.assign(veil, { transparent: true, forceSinglePass: true });
-      const depth = this.spotMaterial(material, 'left == 1.0');
-      Object.assign(depth, { transparent: true, forceSinglePass: true, colorWrite: false });
-      return { around: this.spotMaterial(material, 'left < 1.0'), depth, veil };
+      Object.assign(veil, { ...besideBlades, transparent: true, forceSinglePass: true });
+      const depth = this.spotMaterial(material, inSpots);
+      Object.assign(depth, { ...besideBlades, transparent: true, forceSinglePass: true, colorWrite: false });
+      return { around: this.spotMaterial(material, 'left < 1.0'), overTurf, depth, veil };
     });
   }
 
