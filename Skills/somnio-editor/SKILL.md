@@ -98,6 +98,19 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
 
 ## Notes
 
+- Before furnishing a room, placing an outdoor prop with a front, or building town walls, read
+  [Furnish a room](references/furnish-a-room.md).
+- To change sectors from a script, go through the codec (`readSectorFile`, edit, `writeSectorFile`
+  in `packages/core/src/sectorFile.ts`), and assert that an unedited file comes back identical
+  before changing any. Where a change renames a vocabulary the reader checks (an NPC's `service`, a
+  spawn's `kind`), the new reader refuses the old files, so map the old values in the raw JSON
+  first. Python writes an unedited file's bytes with
+  `json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"`, but it writes a computed
+  whole number as `3.0`, leaves no defaults out, and checks nothing, so pass its result through the
+  codec. Leave an outdoor sector's `gen-` records alone: change
+  `packages/core/scripts/compose/rules.ts` and run the generator, which rewrites them all. When reading the whole of `packages/core/fixtures/sectors`,
+  keep only names ending in `.somnio-sector`, since a tool may leave a hidden folder there, or
+  call `loadSectorFixtures()` from `packages/core/test/support/sectorFixture.ts`.
 - The sector's single spawn point is selected as `{ kind: 'spawn', id: 'spawn' }`. Placements
   move and rotate but do not resize, blockers rotate and resize, monster-spawn areas resize, and
   a ground mark only moves.
