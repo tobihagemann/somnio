@@ -131,7 +131,7 @@ class EffectRow {
       const root = element('span', {
         className: 'hud-effect',
         attributes: { role: 'listitem' },
-        children: [source === undefined ? glyph(EFFECT_GLYPHS[effectId]) : picture(source), seconds],
+        children: [source === undefined ? glyph(EFFECT_GLYPHS[effectId]!) : picture(source), seconds],
       });
       const created = { root, seconds, endsAtMs, shown: undefined };
       setTip(root, (nowMs) => ({

@@ -1,6 +1,10 @@
-# Example only. Operators copy + fill in real credentials, set `SOMNIO_DATABASE_TLS` to match
-# their Postgres deployment, and front this with a TLS-terminating reverse proxy (the server
-# speaks plain HTTP/WS inside the container network). The world ships inside the server image.
+# Example only. Every `docker compose` call on this file refuses to run until two secrets are set, in
+# the environment or in an `.env` file beside it. Generate each on its own with `openssl rand -hex 32`:
+#   SOMNIO_DB_PASSWORD   the database's password; it stands in a URL, so keep it to letters and digits
+#   SOMNIO_ADMIN_TOKEN   the bearer token for `/admin`
+# Operators copy the file, set `SOMNIO_DATABASE_TLS` to match their Postgres deployment, and front
+# this with a TLS-terminating reverse proxy (the server speaks plain HTTP/WS inside the container
+# network). The world ships inside the server image.
 #
 # Topology: `proxy` is the only public surface; `server` also publishes 17662 on loopback for the
 # wire-conformance CI job. The proxy serves the browser client at `/` and routes
@@ -13,8 +17,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: somnio
-      # Generate with: openssl rand -hex 32
-      POSTGRES_PASSWORD: CHANGE_ME_DB_PASSWORD
+      POSTGRES_PASSWORD: ${SOMNIO_DB_PASSWORD:?generate one with openssl rand -hex 32}
       POSTGRES_DB: somnio
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -29,8 +32,8 @@ services:
     # `image: ghcr.io/tobihagemann/somnio-server:sha-<short>` (the `publish-server` job in ci.yml).
     #
     # The build-arg default mirrors `web`'s: both Dockerfiles require BUILD_VERSION with no
-    # default of their own, so without it the documented one-step `docker compose up --wait` would
-    # fail the required-arg guard on a clean checkout. CI passes the commit's short sha.
+    # default of their own, so without it `docker compose up --wait` would fail the
+    # required-arg guard on a clean checkout. CI passes the commit's short sha.
     build:
       context: .
       args:
@@ -47,12 +50,11 @@ services:
     # `ports` mapping, the healthcheck, and proxy.example.conf assume. Pinning it here would
     # keep CI green if the image lost that ENV and fell back to the code default of 17662.
     environment:
-      SOMNIO_DATABASE_URL: postgres://somnio:CHANGE_ME_DB_PASSWORD@db:5432/somnio
+      SOMNIO_DATABASE_URL: postgres://somnio:${SOMNIO_DB_PASSWORD:?generate one with openssl rand -hex 32}@db:5432/somnio
       # Local Postgres doesn't terminate TLS; production deployments should leave this
       # unset (or set to `require`) so the connection fails closed if TLS is missing.
       SOMNIO_DATABASE_TLS: disable
-      # Generate with: openssl rand -hex 32 — distinct from POSTGRES_PASSWORD above.
-      SOMNIO_ADMIN_TOKEN: CHANGE_ME_ADMIN_TOKEN
+      SOMNIO_ADMIN_TOKEN: ${SOMNIO_ADMIN_TOKEN:?generate one with openssl rand -hex 32}
       SOMNIO_SECTORS_DIR: /opt/somnio/sectors
       # The `proxy` service appends each client's address to X-Forwarded-For, which the pre-login
       # limit counts attempts against. Set to "0" only where clients reach the server directly.
@@ -92,8 +94,8 @@ services:
         condition: service_healthy
       server:
         condition: service_healthy
-    # Loopback only. The example ships placeholder secrets and no TLS, so a public bind would
-    # expose the bearer-gated /admin route over plaintext.
+    # Loopback only. The example has no TLS, so a public bind would expose the bearer-gated /admin
+    # route over plaintext.
     ports:
       - "127.0.0.1:17669:8080"
     volumes:

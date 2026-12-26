@@ -592,7 +592,7 @@ describe('token failure and revocation', () => {
     expect(rig.controller.presentedOverlay).toEqual({ kind: 'login' });
     // "Bad credentials." would tell a returning player their password is wrong when they never
     // typed one; the client knows this was a resume even though the server does not say so.
-    expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'sessionExpired' });
+    expect(rig.controller.sessionStatus).toEqual({ kind: 'sessionExpired' });
   });
 
   /**
@@ -618,7 +618,7 @@ describe('token failure and revocation', () => {
 
     expect(storage.getItem('somnio.sessionToken')).toBeNull();
     // And the message is the password one, not the session one: this was never a resume.
-    expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'badCredentials' });
+    expect(rig.controller.sessionStatus).toEqual({ kind: 'badCredentials' });
   });
 
   /**
@@ -1142,8 +1142,7 @@ describe('duplicate-login race on refresh', () => {
     expect(resumes).toBe(1);
     // The race itself must not surface as "Already logged in." — that would be wrong, since the
     // player is not. A "Reconnecting..." line is shown instead so a slow unwind is not a dead screen.
-    expect(rig.controller.chatHistory.map((line) => line.kind)).not.toContain('alreadyLoggedIn');
-    expect(rig.controller.chatHistory.map((line) => line.kind)).toContain('reconnecting');
+    expect(rig.controller.sessionStatus).toEqual({ kind: 'reconnecting' });
     expect(storage.getItem('somnio.sessionToken')).not.toBeNull();
   });
 
@@ -1182,7 +1181,7 @@ describe('duplicate-login race on refresh', () => {
 
     // Exactly `budget` retries, then the give-up path — not an unbounded reconnect loop.
     expect(resumes).toBe(budget);
-    expect(controller.chatHistory.map((line) => line.kind)).toContain('alreadyLoggedIn');
+    expect(controller.sessionStatus).toEqual({ kind: 'alreadyLoggedIn' });
     expect(controller.presentedOverlay).toEqual({ kind: 'login' });
   });
 
@@ -1241,7 +1240,7 @@ describe('duplicate-login race on refresh', () => {
    * The account-takeover shape the *unconditional* store clear does not reach on its own, because
    * the clear sits below `connect`'s state guard.
    *
-   * The retry announces itself with a chat line, which repaints the DOM and reveals the login card
+   * The retry announces itself by setting `sessionStatus`, which repaints the DOM and reveals the login card
    * over the resuming session; a second user types their own credentials into it. By then
    * `scheduleResume` has re-entered `connect`, so the state is no longer `disconnected` — and a
    * guard that returns there discards the credentials *and* skips the clear, leaving the first
@@ -1382,7 +1381,7 @@ describe('a throttled login', () => {
 
     rig.deliver({ tag: 'loginResult', payload: { result: 'throttled' } });
 
-    expect(rig.controller.chatHistory).toEqual([{ kind: 'throttled' }]);
+    expect(rig.controller.sessionStatus).toEqual({ kind: 'throttled' });
     expect(rig.controller.connectionState).toBe('disconnected');
     expect(rig.controller.presentedOverlay).toEqual({ kind: 'login' });
   });
@@ -1401,7 +1400,7 @@ describe('inbound direction check', () => {
     rig.deliver({ tag: 'clientSay', payload: { text: 'echo', kind: 'say' } });
 
     expect(rig.controller.connectionState).toBe('disconnected');
-    expect(rig.controller.chatHistory.at(-1)).toEqual({ kind: 'errorCode', code: 'client_only_tag' });
+    expect(rig.controller.sessionStatus).toEqual({ kind: 'errorCode', code: 'client_only_tag' });
   });
 });
 
@@ -1959,9 +1958,8 @@ describe('terminal transport failures present a recovery surface', () => {
 
 describe('transport failures reach the recovery surface', () => {
   /**
-   * The two transport-event branches nothing drove: a socket that errors before it opens (the
-   * server is down) and a malformed inbound frame. Both must append their chat line *and* recover —
-   * without the recovery the tab sits in `awaitingHello` forever, and because a credential-free
+   * A socket that errors before it opens (the server is down) and a malformed inbound frame must both
+   * say why *and* recover. Without the recovery the tab sits in `awaitingHello` forever, and because a credential-free
    * `connect` no-ops on a live state, even the retry button cannot get out.
    */
   it('recovers when the socket fails before it opens', () => {
@@ -1975,7 +1973,7 @@ describe('transport failures reach the recovery surface', () => {
 
     expect(rig.controller.connectionState).toBe('disconnected');
     expect(rig.controller.presentedOverlay).toEqual({ kind: 'login' });
-    expect(rig.controller.chatHistory.map((line) => line.kind)).toContain('serverUnreachable');
+    expect(rig.controller.sessionStatus).toEqual({ kind: 'serverUnreachable' });
   });
 
   it('recovers when a malformed frame arrives mid-session', () => {
@@ -1990,7 +1988,7 @@ describe('transport failures reach the recovery surface', () => {
 
     expect(rig.controller.connectionState).toBe('disconnected');
     expect(rig.controller.presentedOverlay).toEqual({ kind: 'login' });
-    expect(rig.controller.chatHistory.at(-1)?.kind).toBe('errorCode');
+    expect(rig.controller.sessionStatus?.kind).toBe('errorCode');
   });
 });
 
@@ -2283,7 +2281,10 @@ describe('end of session identity', () => {
     rig.deliver(hello());
     // A line the controller owns. Peer and NPC speech is forwarded to the session rather than
     // appended here, so a `serverSay` would not reach this scrollback in a controller-only rig.
-    rig.deliver({ tag: 'loginResult', payload: { result: 'badCredentials' } });
+    rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    rig.deliver(enterSpaceFrame());
+    rig.deliver(peer());
+    rig.deliver({ tag: 'leave', payload: { entityId: 'peer', leftGame: true } });
     expect(rig.controller.chatHistory.length).toBeGreaterThan(0);
 
     rig.controller.logOut();
@@ -2412,7 +2413,7 @@ describe('the online roster is bounded', () => {
 
 /**
  * The panels are hidden until the player stands in the world, so the login card says why an attempt
- * failed. Read from a field rather than the chat history, whose line outlives the status.
+ * failed. Read from `sessionStatus`, since the chat takes no line of a login that failed.
  */
 describe('the status the login card and the splash say', () => {
   function login(rig: Rig): void {
@@ -2491,6 +2492,27 @@ describe('the status the login card and the splash say', () => {
     rig.controller.sessionStatus = { kind: 'reconnecting' };
     rig.deliver(enterSpaceFrame());
     expect(rig.controller.sessionStatus).toBeUndefined();
+  });
+
+  it('leaves the failed logins before the world out of its chat, and keeps in it why the world was left', () => {
+    const rig = makeRig();
+    const enter = (): void => {
+      login(rig);
+      answered(rig);
+      rig.deliver({ tag: 'loginResult', payload: { result: 'badCredentials' } });
+      login(rig);
+      rig.socket().deliverError();
+      login(rig);
+      answered(rig);
+      rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+      rig.deliver(enterSpaceFrame());
+    };
+    enter();
+    expect(rig.controller.chatHistory).toEqual([]);
+
+    rig.socket().deliverClose();
+    enter();
+    expect(rig.controller.chatHistory).toEqual([{ kind: 'connectionLost' }]);
   });
 
   /** A refused save arrives after a login that went through, so it is no reason the login failed. */

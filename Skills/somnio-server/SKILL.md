@@ -17,7 +17,7 @@ docker ps --filter name=somnio-pg
 docker ps -a --filter name=somnio-pg
 docker start somnio-pg
 # only if truly absent:
-docker run -d --name somnio-pg -p 17663:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=somnio postgres:16
+docker run -d --name somnio-pg -p 127.0.0.1:17663:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=somnio postgres:16
 ```
 
 Run these container commands with the sandbox disabled. Sandboxed, they fail with "Cannot connect to Podman ... operation not permitted" whatever state Podman is in. Unsandboxed, the same message ending in `connection refused` means the Podman machine is stopped: run `podman machine start`, then start the container.

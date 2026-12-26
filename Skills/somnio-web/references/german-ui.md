@@ -1,1 +1,3 @@
 **German UI.** Open a session with the browser's accepted language set; `--lang` alone is ignored. Pass `--args` on the call that opens the session, as for the phone layout. `agent-browser --session de --args "--accept-lang=de-DE" open 'http://localhost:17669/'`, then confirm `agent-browser --session de eval 'navigator.languages'` reads `["de-DE"]`.
+
+The German names of one dreamer's talents and abilities can fit a tight row where another's stick out. So check such a row with every set of names it can hold: in one `eval`, put each set in turn into the live elements, all of a row's names at once, compare the last one's right edge with the row's, and put the old text back.

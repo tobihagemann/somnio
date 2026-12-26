@@ -19,9 +19,11 @@ podman build --dns 1.1.1.1 -f packages/web/Dockerfile --build-arg BUILD_VERSION=
 ## Run
 
 ```bash
+export SOMNIO_DB_PASSWORD=local-db-password SOMNIO_ADMIN_TOKEN=dev-admin
 podman compose -p <project> -f docker-compose.example.yml up --no-build --wait --wait-timeout 180
 ```
 
+- Every compose call on this file, `exec` and `down` included, refuses to run without both variables, so export them again in each new shell.
 - For `wire-conformance` alone, build only the server image and append `server` to the `up` command. `db` comes with it, and `web` and `proxy` stay down.
 - `up --wait` without `--build` reuses the images as they are, so build first.
 - The example publishes `127.0.0.1:17662` (server) and `127.0.0.1:17669` (proxy). To run beside a dev server, add a second `-f` file outside the checkout that names the built `image:` of `server` and `web` and gives `server` and `proxy` spare ports with `ports: !override ["127.0.0.1:<port>:8080"]`. A plain `ports:` adds to the example's instead of replacing them. Use a `-p` of its own. The `somnio-pg` container does not collide.

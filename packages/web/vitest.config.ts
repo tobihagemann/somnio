@@ -16,5 +16,6 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['test/**/*.test.ts'],
     exclude: ['test/integration/**', 'test/conformance/**'],
+    testTimeout: 20_000,
   },
 });

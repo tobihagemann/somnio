@@ -8,7 +8,8 @@
 # Agent scratch: plans, handoffs, and throwaway scripts.
 /.turbo/
 
-# Test credentials
+# Secrets: the example compose file's, and test credentials
+.env
 .env.test
 
 # The web editor's staging directory (its `SOMNIO_EDITOR_SECTORS_DIR` default), a scratch copy of

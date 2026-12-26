@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
+import { sourceFiles } from './helpers/sourceFiles';
 
 /**
  * The files the client loads from the asset pack's `UI/`. Neither the frames nor the HUD's icons
@@ -11,17 +12,9 @@ import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
  * to what the client references, so a new icon cannot ship without them.
  */
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
-    return /\.(ts|css|html)$/.test(entry.name) ? [path] : [];
-  });
-}
-
 /** Every `UI/` file named by an `/assets/UI/...` URL in the client's sources and its page. */
 function referencedFiles(): string[] {
-  const texts = [...sourceFiles(resolve(WEB_ROOT, 'src')), resolve(WEB_ROOT, 'index.html')].map((path) => readFileSync(path, 'utf8'));
+  const texts = [...sourceFiles(/\.(ts|css|html)$/), resolve(WEB_ROOT, 'index.html')].map((path) => readFileSync(path, 'utf8'));
   return [...new Set(texts.flatMap((text) => [...text.matchAll(/\/assets\/UI\/([\w./-]+)/g)].map((match) => match[1]!)))].sort();
 }
 

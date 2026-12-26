@@ -26,7 +26,7 @@ import type { AbilityId, Build, SetBonuses, TalentId, TalentTree } from '@somnio
 import type { ProgressionMessage, Role, Spec } from '@somnio/protocol';
 import { abilityName, decimal, t } from '@/i18n';
 import { ABILITY_PICTURES } from './abilityPictures';
-import { SVG_NAMESPACE, element, isHidden, picture, prefersReducedMotion, setHidden } from './dom';
+import { element, isHidden, picture, prefersReducedMotion, setHidden } from './dom';
 import { PASSIVE_GLYPHS, TALENT_GLYPHS, glyph } from './hudIcons';
 import { setTip, tipNodes } from './hudTooltip';
 import type { Tip } from './hudTooltip';
@@ -73,7 +73,10 @@ export interface TalentWindowCallbacks {
 const TALENT_TABS = ['talents', 'abilities'] as const;
 type TalentTab = (typeof TALENT_TABS)[number];
 
-/** The column, from the left, each talent stands in within its row. */
+/**
+ * The column, from the left, each talent stands in within its row. One that needs another stands right under
+ * it, or right after it in the same row, where the line between them reaches it.
+ */
 const TALENT_COLUMNS: Record<TalentId, 0 | 1 | 2 | 3> = {
   strike: 0,
   guard: 1,
@@ -161,25 +164,23 @@ const TALENT_COLUMNS: Record<TalentId, 0 | 1 | 2 | 3> = {
   'one-mind': 2,
 };
 
-/**
- * A tree's grid in px. How many columns a role's and a path's have, a column's width, a mouse's and a
- * finger's, and the tree's inset either side. How far the first row's talents stand below the tree's top, and
- * one row's below the last's (`row`). How far over its talents the line of a row that opens later runs
- * (`gate`). The height of a path's strip of what comes with it (`grants`). `hud.css` sizes the role's column
- * by the same numbers (`--tw-tree`).
- */
+/** A tree's grid in px. `hud.css` sizes the role's tree from the same columns (`--tw-tree`). */
 const TREE = {
   columns: { role: 4, path: 3 },
+  /** A column's width, for a mouse and for a finger. */
   column: { fine: 82, coarse: 92 },
-  inset: { role: 3, path: 0 },
-  top: { role: 10, path: 2 },
+  /** From the tree's top, or from the foot of a path's strip, to the first row's talents. */
+  top: { role: 10, path: 14 },
+  /** From one row's talents to the next's. */
   row: 104,
+  /** How far over its talents the line of a row that opens later runs. */
   gate: 8,
-  grants: 64,
+  /** The height of a path's strip of what comes with it. */
+  grants: 46,
 } as const;
 
-/** A node in px: half its cell, which `hud.css` draws 56 px across, where its name starts under the cell's top, and where a name of two lines ends. */
-const NODE = { half: 28, name: 61, foot: 89 } as const;
+/** A node in px: half its cell, which `hud.css` draws 56 px across, and where a name of two lines ends under the cell's top. */
+const NODE = { half: 28, foot: 89 } as const;
 
 /** Each of the tree's rows in order from the top: the points it holds before the row opens, and its talents. */
 function treeRows(tree: TalentTree): { opensAfter: number; talents: TalentId[] }[] {
@@ -288,7 +289,8 @@ export class TalentWindow {
       this.tabs.set(tab, button);
     }
     const tablist = element('div', { className: 'hud-tabs', attributes: { role: 'tablist' }, children: [...this.tabs.values()] });
-    this.window = new HUDWindow(t('Talents'), onClose, [tablist, this.pages.talents, this.pages.abilities]);
+    const pages = element('div', { className: 'tw__pages', children: [this.pages.talents, this.pages.abilities] });
+    this.window = new HUDWindow(t('Talents'), onClose, [tablist, pages]);
     this.window.root.classList.add('hud-window--talents');
     // A talent's tip and card stand beside the window, so they never cover a tree.
     this.window.root.setAttribute('data-tip-beside', '');
@@ -424,22 +426,22 @@ export class TalentWindow {
   }
 
   /**
-   * A tree: for a path its strip of the pieces that come with it, then each either-or's
-   * frame, each row's line over it, the lines from a talent to the one it needs, and the talents.
+   * A tree: for a path its strip of the pieces that come with it, then row by row an either-or's
+   * frame, the row's line, and the talents, each with the line to the one that needs it.
    */
   private tree(tree: TalentTree, reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean): HTMLElement {
     const column = this.coarse ? TREE.column.coarse : TREE.column.fine;
     const spec = tree === reader.role ? undefined : (tree as Spec);
     const kind = spec === undefined ? 'role' : 'path';
-    const inset = TREE.inset[kind];
     const top = (spec === undefined ? 0 : TREE.grants) + TREE.top[kind];
-    const x = (talentId: TalentId): number => inset + TALENT_COLUMNS[talentId] * column + column / 2;
+    // From the tree's middle, so the tree can be as wide as its column, and the strip and the rows' lines
+    // reach the edges of the head over it.
+    const x = (talentId: TalentId): number => (TALENT_COLUMNS[talentId] - (TREE.columns[kind] - 1) / 2) * column;
+    const fromMiddle = (px: number): string => `calc(50% + ${px}px)`;
     const y = (row: number): number => top + row * TREE.row;
     const rows = treeRows(tree);
-    const rowOf = (talentId: TalentId): number => rows.findIndex((row) => row.talents.includes(talentId));
     const spent = pointsSpent(reader.talents, tree);
     const parts: HTMLElement[] = [];
-    const lines: string[] = [];
     if (spec !== undefined) parts.push(this.grantStrip(spec, reader, bonuses));
     rows.forEach((row, index) => {
       const either = row.talents.filter((talentId) => talent(talentId).choice !== undefined);
@@ -447,14 +449,14 @@ export class TalentWindow {
         const [left, right] = either as [TalentId, TalentId];
         const frame = element('div', { className: 'tw__either' });
         // Its top is the line of the row it stands in, where the row has one, whose words stand over it.
-        frame.style.left = `${x(left) - column / 2}px`;
+        frame.style.left = fromMiddle(x(left) - column / 2);
         frame.style.top = `${y(index) - TREE.gate}px`;
         frame.style.width = `${2 * column}px`;
         frame.style.height = `${TREE.gate + NODE.foot}px`;
         const or = element('span', { className: 'tw__or', text: t('or') });
-        or.style.left = `${(x(left) + x(right)) / 2}px`;
-        // Over the middle, where the two round cells leave it more room.
-        or.style.top = `${y(index) + NODE.half - 16}px`;
+        or.style.left = fromMiddle((x(left) + x(right)) / 2);
+        // Well over the middle, where the two round cells leave room for the longer German word too.
+        or.style.top = `${y(index) + NODE.half - 20}px`;
         parts.push(frame, or);
       }
       if (row.opensAfter > 0) {
@@ -470,25 +472,14 @@ export class TalentWindow {
         parts.push(gate);
       }
       for (const talentId of row.talents) {
-        parts.push(this.node(talentId, reader, bonuses, inFight, x(talentId), y(index)));
-        const needs = talent(talentId).needs;
-        if (needs === undefined) continue;
-        const from = needs.talentId as TalentId;
-        const met = unmetNeed(reader.talents, talentId) === undefined;
-        const fromRow = rowOf(from);
-        const [x1, y1, x2, y2] =
-          fromRow === index
-            ? [x(from) + NODE.half, y(index) + NODE.half, x(talentId) - NODE.half, y(index) + NODE.half]
-            : [x(from), y(fromRow) + NODE.name, x(talentId), y(index)];
-        lines.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${met ? 'tw__link tw__link--met' : 'tw__link'}"/>`);
+        const place = this.place(talentId, row.talents, reader, bonuses, inFight);
+        place.style.left = fromMiddle(x(talentId));
+        place.style.top = `${y(index)}px`;
+        parts.push(place);
       }
     });
-    const links = document.createElementNS(SVG_NAMESPACE, 'svg');
-    links.setAttribute('aria-hidden', 'true');
-    links.innerHTML = lines.join('');
     const box = element('div', { className: 'tw__tree', children: parts });
-    box.prepend(links);
-    box.style.width = `${2 * inset + TREE.columns[kind] * column}px`;
+    box.style.setProperty('--tw-between', `${column - 2 * NODE.half}px`);
     box.style.height = `${y(rows.length - 1) + NODE.foot}px`;
     return box;
   }
@@ -496,7 +487,7 @@ export class TalentWindow {
   /** A path's strip of what comes with it, held already: its abilities and its passive, each drawn and named. */
   private grantStrip(spec: Spec, reader: Build & { role: Role }, bonuses: SetBonuses): HTMLElement {
     const strip = element('div', { className: 'tw__grants', children: [element('span', { className: 'tw__grants-label', text: t('Yours already') })] });
-    strip.style.height = `${TREE.grants - 2}px`;
+    strip.style.height = `${TREE.grants}px`;
     grantsOf(spec).forEach((grant) => {
       const node = element('button', {
         className: ['tw__node', 'tw__node--granted', grant.kind === 'ability' ? 'tw__node--ability' : ''].filter(Boolean).join(' '),
@@ -515,8 +506,22 @@ export class TalentWindow {
     return strip;
   }
 
+  /** A talent's place in the tree: its node, and the line to each talent that needs it, a row down or a gap across. */
+  private place(talentId: TalentId, inRow: readonly TalentId[], reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean): HTMLElement {
+    const place = element('div', { className: 'tw__place', children: [this.node(talentId, reader, bonuses, inFight)] });
+    for (const needing of TALENT_IDS) {
+      if (talent(needing).needs?.talentId !== talentId) continue;
+      const link = element('span', { className: 'tw__link' });
+      link.classList.toggle('tw__link--met', unmetNeed(reader.talents, needing) === undefined);
+      if (inRow.includes(needing)) link.classList.add('tw__link--beside');
+      else place.style.height = `${TREE.row}px`;
+      place.append(link);
+    }
+    return place;
+  }
+
   /** A talent's node: the picture of the ability it teaches in a square, or its glyph in a circle, its rank, and its name, drawn as it stands for the player. */
-  private node(talentId: TalentId, reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean, x: number, top: number): HTMLButtonElement {
+  private node(talentId: TalentId, reader: Build & { role: Role }, bonuses: SetBonuses, inFight: boolean): HTMLButtonElement {
     const held = takenRank(reader.talents, talentId);
     const { maxRank, ability: taught } = talent(talentId);
     const refusal = talentRefusal(reader, talentId);
@@ -537,13 +542,11 @@ export class TalentWindow {
         'aria-expanded': 'false',
       },
       children: [
-        element('span', { className: 'tw__cell', children: [taught === undefined ? glyph(TALENT_GLYPHS[talentId]) : picture(ABILITY_PICTURES[taught])] }),
+        element('span', { className: 'tw__cell', children: [taught === undefined ? glyph(TALENT_GLYPHS[talentId]!) : picture(ABILITY_PICTURES[taught])] }),
         element('span', { className: 'tw__rank', text: `${held}/${maxRank}` }),
         element('span', { className: 'tw__name', text: name }),
       ],
     });
-    node.style.left = `${x}px`;
-    node.style.top = `${top}px`;
     setTip(node, () => this.tip(talentId, reader, bonuses, inFight, this.coarse ? 'card' : 'tree'));
     node.addEventListener('click', (event) => {
       // A keyboard's click, of no pointer, opens the card as a finger's tap does.

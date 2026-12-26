@@ -1,17 +1,13 @@
-import type { AbilityId, EffectId, TalentId } from '@somnio/core';
+import type { ABILITIES, AbilityId, EffectId, TALENTS, TalentId } from '@somnio/core';
 import type { Spec } from '@somnio/protocol';
 import { element } from './dom';
 
 /**
- * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. Some are those icons, in
- * the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where Kenney has
- * nothing that fits, one is drawn here on a 24-unit grid instead: the menu's, the chat, the
- * Moonstone, Cleave, Radiance, Dream-Bolt, the talents that teach no ability, the paths' abilities,
- * passives, and talents, a fallen dreamer, the elites' traits, the bosses' fight states, and Royal
- * Jelly, the emotes, Stand up, Sheathe, Draw, the moves on another dreamer, Follow, Stop following,
- * and a finger's next target and pickup. Each is a CSS mask (`.hud-glyph` in `hud.css`),
- * so it takes the ink of the control it sits on. Items and what a dreamer can do are drawn as
- * pictures, not glyphs (`itemIcons.ts`, `abilityPictures.ts`).
+ * The HUD's glyphs, white silhouettes in the weight of Kenney's CC0 icons. A few are those icons
+ * (`packed`), in the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh` names each one. Where
+ * Kenney has nothing that fits, one is drawn here on a 24-unit grid instead (`drawn`). Each is a CSS
+ * mask (`.hud-glyph` in `hud.css`), so it takes the ink of the control it sits on. Items and what a
+ * dreamer can do are drawn as pictures, not glyphs (`itemIcons.ts`, `abilityPictures.ts`).
  */
 export interface HUDGlyph {
   /** The mask image, a CSS `url()`. */
@@ -81,7 +77,7 @@ function twoWalking(between: string): HUDGlyph {
   return drawn(walker(5.5) + walker(18.5) + between);
 }
 
-/** Two swords crossed, Flurry's glyph, which a talent deepening a flurry draws smaller. */
+/** Two swords crossed, one over the other. */
 function crossedSwords(): string {
   return (
     knockOut(
@@ -131,28 +127,6 @@ export const HUD_ICONS = {
   mend: drawn(MOONSTONE),
   /** A figure drawn back up off the ground. */
   raise: packed('/assets/UI/icon-raise.png'),
-  /** Two blade sweeps, one over the other, across everything in front. */
-  cleave: drawn('<path d="M1.5 15Q12-5 22.5 15 12 4 1.5 15zM5.5 20Q12 7 18.5 20 12 13 5.5 20z"/>'),
-  challenge: packed('/assets/UI/icon-challenge.png', GAME_ICONS_SIZE),
-  brace: packed('/assets/UI/icon-brace.png'),
-  lunge: packed('/assets/UI/icon-lunge.png'),
-  rally: packed('/assets/UI/icon-rally.png'),
-  deepMend: packed('/assets/UI/icon-deep-mend.png'),
-  renewal: packed('/assets/UI/icon-renewal.png'),
-  /** A four-pointed burst of light with shorter rays between its points. */
-  radiance: drawn(
-    '<path d="M12 1.5l2.1 8.4 8.4 2.1-8.4 2.1-2.1 8.4-2.1-8.4L1.5 12l8.4-2.1z"/>' +
-      line('M17.3 6.7l1.9-1.9M17.3 17.3l1.9 1.9M6.7 17.3l-1.9 1.9M6.7 6.7 4.8 4.8', 2.6),
-  ),
-  calm: packed('/assets/UI/icon-calm.png'),
-  ward: packed('/assets/UI/icon-ward.png'),
-  weaken: packed('/assets/UI/icon-weaken.png'),
-  bind: packed('/assets/UI/icon-bind.png'),
-  /** A bolt with its head a star of four points and three streaks trailing behind it. */
-  dreamBolt: drawn(
-    '<path d="M17 1.5l1.6 3.9 3.9 1.6-3.9 1.6-1.6 3.9-1.6-3.9-3.9-1.6 3.9-1.6z"/>' + line('M2.5 21.5l9.6-9.6M2.8 15.2l5.6-5.6M8.8 21.2l5.6-5.6', 2.6),
-  ),
-  veil: packed('/assets/UI/icon-veil.png', GAME_ICONS_SIZE),
   /** A shield's outline, for Guard. */
   guard: drawn(line('M12 2.6l7.6 2.8v5.8c0 4.9-3.2 8.7-7.6 10.4-4.4-1.7-7.6-5.5-7.6-10.4V5.4z', 2.6)),
   /** Two arrows chasing each other round, for Balance Recovery. */
@@ -190,13 +164,6 @@ export const HUD_ICONS = {
   noEscape: drawn(
     line('M15.5 2a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z', 2.2) + burst(15.5, 8.5, 3.9) + line('M2.5 21.5l7-7M2.8 15.4l4.2-4.2M8.6 21.2l4.2-4.2', 2.4),
   ),
-  /** Three shields side by side, the middle one in front, for Shield Wall. */
-  shieldWall: drawn(
-    knockOut(
-      '<path d="M5 6l4.7 2.1v4.34c0 3.64-1.97 6.58-4.7 7.84-2.73-1.26-4.7-4.2-4.7-7.84V8.1z"/><path d="M19 6l4.7 2.1v4.34c0 3.64-1.97 6.58-4.7 7.84-2.73-1.26-4.7-4.2-4.7-7.84V8.1z"/>',
-      '<path d="M12 2.5l6.3 2.77v5.74c0 4.81-2.65 8.7-6.3 10.36-3.65-1.67-6.3-5.55-6.3-10.36V5.28z" fill="#000" stroke="#000" stroke-width="2.8"/>',
-    ) + '<path d="M12 2.5l6.3 2.77v5.74c0 4.81-2.65 8.7-6.3 10.36-3.65-1.67-6.3-5.55-6.3-10.36V5.28z"/>',
-  ),
   /** An anchor, for Stand Fast. */
   standFast: drawn(
     line('M9.8 4.4a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z', 2.2) +
@@ -208,7 +175,7 @@ export const HUD_ICONS = {
     '<path d="M12 4.5l4.5 2.32v4.8c0 4.03-1.89 7.28-4.5 8.68-2.61-1.4-4.5-4.65-4.5-8.68V6.82z"/>' +
       line('M5.6 12H1.8M3.83 9.99L1.6 12L3.83 14.01M18.4 12h3.8M20.17 14.01L22.4 12L20.17 9.99', 2.4),
   ),
-  /** Challenge's ! with sound ringing out both sides, for Carrying Voice. */
+  /** An exclamation mark with sound ringing out both sides, for Carrying Voice. */
   carryingVoice: drawn(
     line('M12 3.6v9.8', 3.6) +
       '<circle cx="12" cy="19.2" r="2.2"/>' +
@@ -252,8 +219,6 @@ export const HUD_ICONS = {
       '<path d="M8 12.4l4-3.4 4 3.4M8.6 17.4l3.4-2.9 3.4 2.9" fill="none" stroke="#000" stroke-width="2.4"/>',
     ),
   ),
-  /** Two swords crossed, for Flurry. */
-  flurry: drawn(crossedSwords()),
   /** Two swords upright side by side, the second smaller, for Second Blade. */
   secondBlade: drawn(
     '<path d="M9.4 15.03L9.4 5.68L7.5 1.5L5.6 5.68L5.6 15.03z"/>' +
@@ -264,7 +229,7 @@ export const HUD_ICONS = {
   ),
   /** Two arrows side by side, one up and one down, for Alternating Hands. */
   alternatingHands: drawn(line('M7.5 21V4.2M9.78 5.53L7.5 3L5.22 5.53M16.5 3v16.8M14.22 18.47L16.5 21L18.78 18.47', 2.6)),
-  /** Lunge's arrow with streaks of speed behind it, for Running Start. */
+  /** A curving arrow with streaks of speed behind it, for Running Start. */
   runningStart: drawn(
     '<g transform="translate(14.4 12) scale(0.82) translate(-12 -12)">' +
       line('M3.5 17.5C5 12 9 9.6 14.5 9.6', 3.2) +
@@ -300,14 +265,8 @@ export const HUD_ICONS = {
       '<circle cx="21" cy="2.5" r="1.74"/>' +
       line('M12 20.4v2M8.4 20.6l-1.6 1.4M15.6 20.6l1.6 1.4', 2),
   ),
-  /** Flurry's crossed swords under a critical strike's burst, for Heat of Battle. */
+  /** Crossed swords under a critical strike's burst, for Heat of Battle. */
   heatOfBattle: drawn('<g transform="translate(12 13.8) scale(0.86) translate(-12 -12)">' + crossedSwords() + '</g>' + burst(12, 3.9, 3.7)),
-  /** A crescent linked to two others, as a share sign, for Shared Light. */
-  sharedLight: drawn(
-    knockOut('<circle cx="7" cy="12" r="5.5"/>', '<circle cx="9.8" cy="10.4" r="4.6" fill="#000"/>') +
-      '<circle cx="19" cy="4.8" r="2.8"/><circle cx="19" cy="19.2" r="2.8"/>' +
-      line('M12 9.2 16.4 6.4M12 14.8l4.4 2.8', 2.2),
-  ),
   /** A heart filled only up to half, for Mercy. */
   mercy: drawn(
     line('M12 20.5C5 15.5 3 12 3 8.7 3 5.9 5 4 7.4 4 9.4 4 11 5 12 7c1-2 2.6-3 4.6-3C19 4 21 5.9 21 8.7c0 3.3-2 6.8-9 11.8z', 2.4) +
@@ -347,7 +306,7 @@ export const HUD_ICONS = {
   swiftReturn: drawn(
     '<circle cx="4.6" cy="18.5" r="2.4"/><path d="M8.6 16.5h11a2 2 0 0 1 0 4h-11a2 2 0 0 1 0-4z"/>' + line('M7 8.6 12 4.2l5 4.4M7 13.4 12 9l5 4.4', 2.6),
   ),
-  /** Shared Light's crescent linked to four, for Full Moon. */
+  /** A crescent linked to four discs, for Full Moon. */
   fullMoon: drawn(
     knockOut('<circle cx="12" cy="12" r="4.2"/>', '<circle cx="14" cy="10.6" r="3.4" fill="#000"/>') +
       '<circle cx="3.8" cy="3.8" r="2.3"/><circle cx="20.2" cy="3.8" r="2.3"/><circle cx="3.8" cy="20.2" r="2.3"/><circle cx="20.2" cy="20.2" r="2.3"/>' +
@@ -355,11 +314,6 @@ export const HUD_ICONS = {
   ),
   /** A pool on the ground with light rising from it, for Pool of Light. */
   poolOfLight: drawn(line('M2.5 18.6a9.5 3.4 0 1 0 19 0a9.5 3.4 0 1 0-19 0', 2.2) + line('M12 2.5v11M7 6v7.6M17 6v7.6', 2.4)),
-  /** A crescent striking, a burst where it lands, for Moonstrike. */
-  moonstrike: drawn(
-    knockOut('<circle cx="9" cy="12" r="8.6"/>', '<circle cx="13.4" cy="10.6" r="7.2" fill="#000"/>') +
-      '<path d="M18.6 8.8L19.31 11.49L21.71 10.09L20.31 12.49L23 13.2L20.31 13.91L21.71 16.31L19.31 14.91L18.6 17.6L17.89 14.91L15.49 16.31L16.89 13.91L14.2 13.2L16.89 12.49L15.49 10.09L17.89 11.49z"/>',
-  ),
   /** A sword whose blade curves like a crescent, for Moonlit Edge. */
   moonlitEdge: drawn(
     '<path d="M6.4 16.2C6.4 9.4 11.2 3.6 21 2 15.2 5.6 11.4 10.4 10 17.4z"/>' +
@@ -418,13 +372,6 @@ export const HUD_ICONS = {
   ),
   /** A critical strike's burst flaring round a crescent cut out of its heart, for Moonflare. */
   moonflare: drawn(knockOut(burst(12, 12, 11.5), '<circle cx="11.2" cy="12.6" r="4.2" fill="#000"/><circle cx="13.3" cy="11.2" r="3.5" fill="#fff"/>')),
-  /** A slow spiral, for Creeping Dark. */
-  creepingDark: drawn(
-    line(
-      'M10.8 12L10.75 11.9L10.71 11.79L10.68 11.67L10.66 11.55L10.65 11.43L10.65 11.29L10.67 11.16L10.7 11.02L10.74 10.89L10.8 10.75L10.87 10.62L10.95 10.49L11.05 10.36L11.17 10.24L11.29 10.13L11.43 10.03L11.58 9.94L11.74 9.86L11.91 9.79L12.09 9.74L12.28 9.7L12.47 9.68L12.67 9.67L12.88 9.68L13.08 9.71L13.29 9.76L13.49 9.83L13.7 9.91L13.9 10.02L14.09 10.14L14.27 10.29L14.45 10.45L14.61 10.62L14.77 10.82L14.9 11.03L15.02 11.25L15.13 11.49L15.21 11.73L15.27 11.99L15.32 12.26L15.34 12.54L15.34 12.81L15.31 13.1L15.26 13.38L15.18 13.66L15.09 13.94L14.96 14.22L14.81 14.48L14.64 14.74L14.45 14.98L14.23 15.21L13.99 15.43L13.73 15.63L13.45 15.8L13.16 15.96L12.85 16.09L12.52 16.2L12.18 16.28L11.84 16.33L11.48 16.36L11.12 16.36L10.76 16.32L10.4 16.26L10.04 16.16L9.69 16.04L9.34 15.88L9 15.7L8.68 15.48L8.37 15.24L8.08 14.97L7.8 14.67L7.56 14.35L7.33 14.01L7.14 13.64L6.97 13.26L6.83 12.86L6.72 12.45L6.65 12.02L6.62 11.59L6.61 11.15L6.65 10.7L6.72 10.26L6.83 9.82L6.97 9.39L7.15 8.96L7.37 8.55L7.62 8.16L7.91 7.78L8.23 7.42L8.58 7.09L8.96 6.78L9.36 6.51L9.79 6.26L10.25 6.05L10.72 5.88L11.21 5.75L11.71 5.65L12.23 5.59L12.75 5.58L13.27 5.61L13.8 5.68L14.32 5.79L14.83 5.95L15.33 6.15L15.82 6.4L16.3 6.68L16.75 7.01L17.17 7.37L17.57 7.77L17.94 8.2L18.27 8.66L18.57 9.16L18.82 9.68L19.04 10.22L19.21 10.78L19.34 11.36L19.42 11.96L19.45 12.56L19.44 13.16L19.37 13.77L19.26 14.37L19.09 14.97L18.88 15.55L18.61 16.12L18.3 16.67L17.95 17.2L17.55 17.7L17.1 18.17L16.62 18.6L16.1 19L15.55 19.35L14.97 19.67L14.35 19.93L13.72 20.15L13.07 20.31L12.4 20.42L11.72 20.48L11.03 20.48L10.34 20.43L9.65 20.32L8.97 20.15L8.31 19.93L7.65 19.66L7.02 19.33L6.42 18.94L5.84 18.51L5.3 18.03L4.79 17.5L4.33 16.93L3.91 16.33L3.54 15.68L3.22 15.01L2.95 14.3L2.75 13.58L2.6 12.83L2.51 12.07L2.48 11.31L2.51 10.54L2.61 9.76L2.77 9',
-      2.4,
-    ),
-  ),
   /** A dream star cut out of a dark disc, for Nightfall. */
   nightfall: drawn(
     knockOut(
@@ -473,20 +420,6 @@ export const HUD_ICONS = {
   suddenNight: drawn(
     knockOut('<circle cx="9.4" cy="10" r="7.6"/>', '<circle cx="13" cy="7.4" r="6.2" fill="#000"/>') +
       '<path d="M17.6 9.4 13.6 15.8h3l-2 6.6 6-8.2h-3l2-4.8z"/>',
-  ),
-  /** The Shade: its finned hood, two eyes, and its scarf streaming out, for Call Shade. */
-  callShade: drawn(
-    '<path d="M4.2 11.4a6.8 6.8 0 1 0 13.6 0a6.8 6.8 0 1 0 -13.6 0zM7.46 11.94a1.22 2.04 0 1 0 2.45 0a1.22 2.04 0 1 0 -2.45 0zM12.09 11.94a1.22 2.04 0 1 0 2.45 0a1.22 2.04 0 1 0 -2.45 0z"/><path d="M7.94 5.96C8.96 2.9 12.7 1.2 17.46 0.86C15.08 2.56 14.06 4.26 15.08 6.1Z"/><path d="M3.6 23.2c.8-2.6 3-3.8 7.4-3.8s6.6 1.2 7.4 3.8z"/>' +
-      line('M7.4 19.2h7.4c2.6 0 4.6-1.4 6.4-3.8', 2.4) +
-      line('M16.6 19.2c2.4.6 4.6.2 6.2-1.4', 2),
-  ),
-  /** The Shade under an arrow curving back, for Recall Shade. */
-  recallShade: drawn(
-    '<g transform="translate(15.6 15.4) scale(0.7) translate(-12 -12)"><path d="M4.2 11.4a6.8 6.8 0 1 0 13.6 0a6.8 6.8 0 1 0 -13.6 0zM7.46 11.94a1.22 2.04 0 1 0 2.45 0a1.22 2.04 0 1 0 -2.45 0zM12.09 11.94a1.22 2.04 0 1 0 2.45 0a1.22 2.04 0 1 0 -2.45 0z"/><path d="M7.94 5.96C8.96 2.9 12.7 1.2 17.46 0.86C15.08 2.56 14.06 4.26 15.08 6.1Z"/><path d="M3.6 23.2c.8-2.6 3-3.8 7.4-3.8s6.6 1.2 7.4 3.8z"/>' +
-      line('M7.4 19.2h7.4c2.6 0 4.6-1.4 6.4-3.8', 2.4) +
-      line('M16.6 19.2c2.4.6 4.6.2 6.2-1.4', 2) +
-      '</g>' +
-      line('M15.8 4.6C12.4 1.4 6.8 1.8 4 7.6M2.51 5.59L3.6 8.6L6.48 7.2', 2.4),
   ),
   /** Ward's ring with the Shade's hood inside, for Shared Ward. */
   sharedWard: drawn(
@@ -634,69 +567,30 @@ export const HUD_ICONS = {
   stopFollowing: twoWalking(line('M12 7v10', LIMB)),
 } as const satisfies Record<string, HUDGlyph>;
 
-/** Each ability's glyph, for the talent that teaches it and the effect it puts on. Every surface draws the ability's picture instead (`abilityPictures.ts`). */
-const ABILITY_GLYPHS: Record<AbilityId, HUDGlyph> = {
-  cleave: HUD_ICONS.cleave,
-  challenge: HUD_ICONS.challenge,
-  brace: HUD_ICONS.brace,
-  lunge: HUD_ICONS.lunge,
-  rally: HUD_ICONS.rally,
-  'deep-mend': HUD_ICONS.deepMend,
-  renewal: HUD_ICONS.renewal,
-  radiance: HUD_ICONS.radiance,
-  calm: HUD_ICONS.calm,
-  ward: HUD_ICONS.ward,
-  weaken: HUD_ICONS.weaken,
-  bind: HUD_ICONS.bind,
-  'dream-bolt': HUD_ICONS.dreamBolt,
-  veil: HUD_ICONS.veil,
-  'shield-wall': HUD_ICONS.shieldWall,
-  flurry: HUD_ICONS.flurry,
-  'shared-light': HUD_ICONS.sharedLight,
-  moonstrike: HUD_ICONS.moonstrike,
-  'creeping-dark': HUD_ICONS.creepingDark,
-  'call-shade': HUD_ICONS.callShade,
-  'recall-shade': HUD_ICONS.recallShade,
-};
+/** The talents that teach an ability, which the Talents window draws as that ability's picture (`abilityPictures.ts`). */
+type AbilityTalentId = { [Id in TalentId]: (typeof TALENTS)[Id] extends { ability: AbilityId } ? Id : never }[TalentId];
 
-/**
- * Each talent's glyph: one of its own, which the Talents window draws, or the glyph of the ability it
- * teaches, where the window draws the ability's picture instead.
- */
-export const TALENT_GLYPHS: Record<TalentId, HUDGlyph> = {
+/** The glyph of each talent that teaches no ability. */
+export const TALENT_GLYPHS: Partial<Record<TalentId, HUDGlyph>> = {
   strike: HUD_ICONS.attack,
   guard: HUD_ICONS.guard,
   'balance-recovery': HUD_ICONS.balanceRecovery,
   toughening: HUD_ICONS.toughening,
-  lunge: ABILITY_GLYPHS.lunge,
-  brace: ABILITY_GLYPHS.brace,
-  rally: ABILITY_GLYPHS.rally,
-  cleave: ABILITY_GLYPHS.cleave,
-  challenge: ABILITY_GLYPHS.challenge,
   'follow-through': HUD_ICONS.followThrough,
   'keen-eye': HUD_ICONS.keenEye,
   momentum: HUD_ICONS.momentum,
   'true-aim': HUD_ICONS.trueAim,
   touch: HUD_ICONS.mend,
   depth: HUD_ICONS.depth,
-  renewal: ABILITY_GLYPHS.renewal,
   'healer-spirit-deepening': HUD_ICONS.spiritDeepening,
   'drawing-back': HUD_ICONS.raise,
-  radiance: ABILITY_GLYPHS.radiance,
   'drawn-breath': HUD_ICONS.drawnBreath,
   'giving-hands': HUD_ICONS.givingHands,
-  'deep-mend': ABILITY_GLYPHS['deep-mend'],
-  calm: ABILITY_GLYPHS.calm,
   'welling-light': HUD_ICONS.wellingLight,
-  ward: ABILITY_GLYPHS.ward,
-  'dream-bolt': ABILITY_GLYPHS['dream-bolt'],
   'gathered-dreams': HUD_ICONS.gatheredDreams,
   listening: HUD_ICONS.listening,
-  weaken: ABILITY_GLYPHS.weaken,
   'sense-the-fallen': HUD_ICONS.fallen,
   'mystic-spirit-deepening': HUD_ICONS.spiritDeepening,
-  bind: ABILITY_GLYPHS.bind,
-  veil: ABILITY_GLYPHS.veil,
   'no-escape': HUD_ICONS.noEscape,
   'broad-wall': HUD_ICONS.broadWall,
   'carrying-voice': HUD_ICONS.carryingVoice,
@@ -748,7 +642,7 @@ export const TALENT_GLYPHS: Record<TalentId, HUDGlyph> = {
   'last-farewell': HUD_ICONS.lastFarewell,
   'in-your-place': HUD_ICONS.inYourPlace,
   'one-mind': HUD_ICONS.oneMind,
-};
+} satisfies Record<Exclude<TalentId, AbilityTalentId>, HUDGlyph>;
 
 /** Each path's passive's glyph, where its signature pieces show. The Shadecaller's path has no passive. */
 export const PASSIVE_GLYPHS: Partial<Record<Spec, HUDGlyph>> = {
@@ -759,21 +653,14 @@ export const PASSIVE_GLYPHS: Partial<Record<Spec, HUDGlyph>> = {
   'mystic-shadow': HUD_ICONS.nightfall,
 };
 
+/** The effects an ability puts on their holder, which the unit frames draw as that ability's picture (`effectPicture`). */
+type AbilityEffectId = { [Id in AbilityId]: (typeof ABILITIES)[Id]['does'] extends { effectId: infer Effect } ? Effect : never }[AbilityId];
+
 /**
- * Each effect's glyph, which the unit frames draw for one that no ability puts on (`effectPicture`): the
- * glyph of the ability or the talent that puts it on its holder, of the elite's trait it is, of the
- * boss's fight state or boon, or of the stumble a short swing makes.
+ * The glyph of each effect that no ability puts on: of the talent that puts it on its holder, of the
+ * elite's trait it is, of the boss's fight state or boon, or of the stumble a short swing makes.
  */
-export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
-  braced: HUD_ICONS.brace,
-  challenged: HUD_ICONS.challenge,
-  rallied: HUD_ICONS.rally,
-  renewing: HUD_ICONS.renewal,
-  calmed: HUD_ICONS.calm,
-  warded: HUD_ICONS.ward,
-  weakened: HUD_ICONS.weaken,
-  bound: HUD_ICONS.bind,
-  veiled: HUD_ICONS.veil,
+export const EFFECT_GLYPHS: Partial<Record<EffectId, HUDGlyph>> = {
   stony: HUD_ICONS.stony,
   shielded: HUD_ICONS.shielded,
   spent: HUD_ICONS.spent,
@@ -788,14 +675,11 @@ export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
   'blood-3': HUD_ICONS.blood,
   'blood-4': HUD_ICONS.blood,
   'royal-jelly': HUD_ICONS.royalJelly,
-  'shield-walled': ABILITY_GLYPHS['shield-wall'],
-  flurrying: ABILITY_GLYPHS.flurry,
-  'borrowed-time': TALENT_GLYPHS['borrowed-time'],
-  overflow: TALENT_GLYPHS.overflow,
-  'creeping-dark': ABILITY_GLYPHS['creeping-dark'],
-  'cold-grasp': TALENT_GLYPHS['cold-grasp'],
+  'borrowed-time': HUD_ICONS.borrowedTime,
+  overflow: HUD_ICONS.overflow,
+  'cold-grasp': HUD_ICONS.coldGrasp,
   stumbling: HUD_ICONS.stumbling,
-};
+} satisfies Record<Exclude<EffectId, AbilityEffectId>, HUDGlyph>;
 
 /** A glyph as an element, decorative by construction: the accessible name lives on the control. */
 export function glyph(art: HUDGlyph): HTMLElement {

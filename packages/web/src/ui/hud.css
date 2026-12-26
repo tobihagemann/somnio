@@ -3198,9 +3198,9 @@
 /* ---------- The Talents window ---------- */
 
 /*
- * The role's tree on the left and its paths on the right, a rule between them. The role's tree is four
- * columns and an inset either side (`TREE` in `talentWindow.ts`): 4 x 82 + 2 x 3 on a mouse, and a
- * finger's wider 4 x 92 + 2 x 3. The path's three columns stand in the rest of the window.
+ * The role's tree on the left and its paths on the right, a rule between them. The role's tree is its
+ * four columns (`TREE.column` in `talentWindow.ts`) and 3 px more at either side: 4 x 82 + 2 x 3 on a
+ * mouse, and a finger's wider 4 x 92 + 2 x 3. The path's three columns stand in the rest of the window.
  */
 .hud {
   --tw-tree: 334px;
@@ -3210,12 +3210,43 @@
   --tw-tree: 374px;
 }
 
+/* With room at its left for the light round a row of the book, which the page would cut off. */
 .hud-window--talents .hud-page {
   gap: 0;
+  margin-left: -4px;
+  padding-left: 4px;
 }
 
+/* As wide as the window less the same room at either side, whatever room the scrollbar takes. */
 .hud-window--talents .hud-page > * {
+  max-width: calc(var(--hud-window-width) - 2 * var(--somnio-content-padding));
+}
+
+.hud--coarse .hud-window--talents .hud-page > * {
   max-width: none;
+}
+
+.tw__pages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A mouse's two pages share one place as tall as the taller, so the tabs stay under the pointer. */
+.hud--fine .tw__pages {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.hud--fine .tw__pages > .hud-page {
+  grid-area: 1 / 1;
+}
+
+/* The page not shown keeps its height, over the rule that takes a hidden part out of the layout. */
+.hud--fine .tw__pages > .hud-page.hidden {
+  display: flex !important;
+  visibility: hidden;
 }
 
 .tw__trees {
@@ -3248,6 +3279,7 @@
 
 .tw__points {
   color: var(--somnio-ink-dim);
+  font-size: var(--somnio-text-small);
   font-variant-numeric: var(--somnio-figures);
 }
 
@@ -3273,33 +3305,57 @@
   color: var(--somnio-ink);
 }
 
-/* Every part of a tree is placed by `talentWindow.ts` in px from the tree's top left. */
+/*
+ * `talentWindow.ts` places the talents and the either-ors in px from the middle of the tree's top. The
+ * rows' lines and a path's strip run its whole width.
+ */
 .tw__tree {
   position: relative;
-  margin: 0 auto;
 }
 
-.tw__tree > svg {
+/*
+ * A talent's place. Where another talent under it needs this one, the place is a row high, and the line
+ * under the name fills it down to that talent.
+ */
+.tw__place {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 56px;
   pointer-events: none;
+  translate: -50% 0;
+}
+
+.tw__place:hover {
+  z-index: 1;
 }
 
 .tw__link {
-  stroke: var(--somnio-frame);
-  stroke-width: 4;
+  flex: 1;
+  width: 4px;
+  margin-top: 2px;
+  background: var(--somnio-frame);
+}
+
+/* To the one that needs it at its right, from cell to cell: a column less a cell. */
+.tw__link--beside {
+  position: absolute;
+  top: 26px;
+  left: 100%;
+  width: var(--tw-between);
+  height: 4px;
+  margin: 0;
 }
 
 .tw__link--met {
-  stroke: var(--hud-key);
+  background: var(--hud-key);
 }
 
 /* The line over a row that opens later, saying how many points it still asks for while it is shut. */
 .tw__gate {
   position: absolute;
+  z-index: 1;
   right: 0;
   left: 0;
   display: flex;
@@ -3318,14 +3374,13 @@
   content: '';
 }
 
-/* On the panel's color, so a line from a talent to the one it needs passes behind it, as behind a name. */
-.tw__gate-text,
-.tw__name {
-  background: var(--somnio-fill-flat);
-}
-
+/*
+ * On the panel's color, so a line from a talent to the one it needs passes behind it. It fades out at both
+ * ends, so the color shows no edge against the panel's shading.
+ */
 .tw__gate-text {
-  padding: 0 6px;
+  padding: 0 8px;
+  background: linear-gradient(90deg, transparent, var(--somnio-fill-flat) 8px calc(100% - 8px), transparent);
 }
 
 /* An either-or: its two talents in one dashed frame, "or" between them. */
@@ -3343,8 +3398,9 @@
 
 /* As wide as its cell, with its name reaching past it either side alike. */
 .tw__node {
-  position: absolute;
+  position: relative;
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   gap: 4px;
@@ -3353,11 +3409,7 @@
   border: 0;
   background: none;
   color: var(--somnio-ink);
-  translate: -50% 0;
-}
-
-.tw__node:hover {
-  z-index: 1;
+  pointer-events: auto;
 }
 
 /* The kit's ring for a talent that works by itself, its slot for one that teaches an ability. */
@@ -3547,17 +3599,16 @@
   top: 0;
   right: 0;
   left: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 6px;
-  align-content: start;
-  padding: 5px 6px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 0 7px;
   background: var(--somnio-card);
   box-shadow: inset 0 0 0 1px var(--somnio-rule);
 }
 
 .tw__grants-label {
-  grid-column: 1 / -1;
+  width: min-content;
   color: var(--hud-key);
   font-size: var(--somnio-text-tiny);
   font-weight: 700;
@@ -3565,24 +3616,22 @@
 }
 
 .tw__node--granted {
-  position: relative;
+  flex: 1 1 auto;
   flex-direction: row;
-  gap: 5px;
+  gap: 4px;
   width: auto;
   min-width: 0;
   text-align: left;
-  translate: none;
 }
 
 .tw__node--granted .tw__name {
-  background: none;
+  font-size: var(--somnio-text-tiny);
+  line-height: 13px;
   text-align: left;
 }
 
 /* A piece that comes with a path, small: an ability in a square, a passive in a circle. */
 :is(.tw__node--granted, .tw__sig) .tw__cell {
-  width: 36px;
-  height: 36px;
   border-radius: 50%;
   background: var(--somnio-plate-opaque);
   box-shadow: inset 0 0 0 2px var(--somnio-frame);
@@ -3592,14 +3641,30 @@
   border-radius: 0;
 }
 
+.tw__sig .tw__cell {
+  width: 36px;
+  height: 36px;
+}
+
+/* Smaller in the strip, which holds two pieces and the longest German names. */
+.tw__node--granted .tw__cell {
+  width: 32px;
+  height: 32px;
+}
+
 :is(.tw__node--granted, .tw__sig) .hud-glyph {
   width: 22px;
   height: 22px;
 }
 
-:is(.tw__node--granted, .tw__sig) .hud-picture {
+.tw__sig .hud-picture {
   width: 30px;
   height: 30px;
+}
+
+.tw__node--granted .hud-picture {
+  width: 28px;
+  height: 28px;
 }
 
 /* The two paths before one is taken, each with its name, how it plays, and what comes with it. */
@@ -3656,8 +3721,8 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 12px;
-  align-items: center;
-  padding: 9px 4px;
+  align-items: start;
+  padding: 10px 0;
   border: 0;
   border-top: 1px solid var(--somnio-rule);
   background: none;
@@ -3665,13 +3730,15 @@
   text-align: left;
 }
 
+/* The light on a row reaches a little past what it holds, which stands on the page's edges. */
 .tw__row:hover {
   background: var(--somnio-card);
+  box-shadow: 0 0 0 4px var(--somnio-card);
 }
 
 .tw__row:focus-visible {
   outline: 2px solid var(--somnio-accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .tw__row .tw__cell {
@@ -3704,7 +3771,9 @@
 
 .tw__row[aria-pressed='true'] {
   background: color-mix(in srgb, var(--hud-key) 16%, transparent);
-  box-shadow: inset 0 0 0 2px var(--hud-key);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--hud-key) 16%, var(--somnio-fill-flat)),
+    0 0 0 4px var(--hud-key);
 }
 
 .tw__row--off .tw__row-text strong {

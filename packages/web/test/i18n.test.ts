@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
+import { REPO_ROOT } from './helpers/paths';
+import { sourceFiles } from './helpers/sourceFiles';
 import { describe, expect, it } from 'vitest';
 import {
   CATALOG_LOCALES,
@@ -28,8 +29,6 @@ import type { BountyId, QuestOrBountyId } from '@somnio/core';
  * so a key the author forgets to add would ship unguarded. The source scan at the bottom closes
  * that hole: it reads the UI sources and fails on any rendered key missing from `RENDERED_KEYS`.
  */
-
-const sourceDirectory = resolve(WEB_ROOT, 'src');
 
 /** A British spelling of a word the game's English uses, which a player reads in American English, but not the name of the font Alegreya. */
 const BRITISH_SPELLING =
@@ -619,23 +618,6 @@ describe('an emote line', () => {
 
 describe('the rendered-key allowlist', () => {
   /**
-   * Every `.ts` file under `src`, walked recursively.
-   *
-   * The whole tree rather than `src/ui` plus the chat renderer, because the complementary assertion
-   * below — no allowlisted key that nothing renders — makes the narrow scan actively hazardous: a
-   * string rendered from `src/client` or `src/scene` is invisible to the scan, so adding it to the
-   * allowlist *fails* while leaving it out ships it unguarded, with no en/de, placeholder-parity, or
-   * ellipsis check. The unguarded shape was the one that passed.
-   */
-  function sourceFiles(directory = sourceDirectory): string[] {
-    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-      const path = `${directory}/${entry.name}`;
-      if (entry.isDirectory()) return sourceFiles(path);
-      return entry.name.endsWith('.ts') ? [path] : [];
-    });
-  }
-
-  /**
    * Comments are stripped first. Without that, a doc comment mentioning `t('...')` — which the
    * helpers here do, to explain why they take localized text rather than keys — is scanned as a
    * rendered key and the check fails on its own prose.
@@ -644,10 +626,17 @@ describe('the rendered-key allowlist', () => {
     return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   }
 
-  /** Every first-argument string literal passed to `t(...)` or the chat renderer's `lookup(...)`. */
+  /**
+   * Every first-argument string literal passed to `t(...)` or the chat renderer's `lookup(...)`, in the
+   * whole tree under `src` rather than `src/ui` plus the chat renderer, because the complementary assertion
+   * below — no allowlisted key that nothing renders — makes the narrow scan actively hazardous: a
+   * string rendered from `src/client` or `src/scene` is invisible to the scan, so adding it to the
+   * allowlist *fails* while leaving it out ships it unguarded, with no en/de, placeholder-parity, or
+   * ellipsis check. The unguarded shape was the one that passed.
+   */
   function renderedKeysInSources(): Map<string, string[]> {
     const found = new Map<string, string[]>();
-    for (const path of sourceFiles()) {
+    for (const path of sourceFiles(/\.ts$/)) {
       const source = withoutComments(readFileSync(path, 'utf8'));
       for (const match of source.matchAll(/\b(?:t|lookup)\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
         const key = (match[2] ?? '').replace(/\\(['"\\])/g, '$1');

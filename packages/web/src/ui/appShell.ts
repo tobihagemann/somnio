@@ -629,7 +629,7 @@ export class AppShell {
     // The resume branch *clears* the overlay rather than merely not presenting one. The controller
     // starts at `{ kind: 'login' }`, and leaving that set makes "silent" mean "unpainted so far":
     // any repaint during the resume presents it, and the `alreadyLoggedIn` retry deliberately
-    // appends a chat line, which is exactly such a repaint. The player would see a focused login
+    // sets `sessionStatus`, which is exactly such a repaint. The player would see a focused login
     // card flash over a session that is resuming fine.
     if (this.controller.resumeStoredSession()) {
       this.present(undefined);

@@ -3994,8 +3994,33 @@ describe('the Talents window', () => {
       });
       const nodes = [...$('.hud-window--talents').querySelectorAll<HTMLElement>('[data-talent]')];
       expect(nodes.map((node) => node.dataset['talent']).sort()).toEqual(TALENT_IDS.filter((talentId) => talent(talentId).tree === role).sort());
-      const places = nodes.map((node) => `${node.style.left} ${node.style.top}`);
+      const places = nodes.map(({ parentElement }) => `${parentElement!.style.left} ${parentElement!.style.top}`);
       expect(new Set(places).size).toBe(places.length);
+    }
+  });
+
+  it('stands each talent that needs another where the line between them reaches it, a row under it or right after it', () => {
+    const across = (place: HTMLElement): number => Number(/\+ (-?[\d.]+)px/.exec(place.style.left)![1]);
+    for (const role of ['fighter', 'healer', 'mystic'] as const) {
+      const { hud, $ } = makeHUD();
+      hud.renderTalents({
+        progression: { ...NO_PROGRESSION_MESSAGE, level: 1, experience: 0, role, talents: [] },
+        bonuses: NO_SET_BONUSES,
+        inFight: false,
+        unplaced: undefined,
+      });
+      const placeOf = (talentId: string): HTMLElement => $(`[data-talent="${talentId}"]`).parentElement!;
+      for (const talentId of TALENT_IDS.filter((id) => talent(id).tree === role)) {
+        const needs = talent(talentId).needs;
+        if (needs === undefined) continue;
+        const [from, to] = [placeOf(needs.talentId), placeOf(talentId)];
+        const beside = from.style.top === to.style.top;
+        expect([talentId, across(to) - across(from), parseFloat(to.style.top) - parseFloat(from.style.top)]).toEqual([
+          talentId,
+          beside ? 82 : 0,
+          beside ? 0 : parseFloat(from.style.height),
+        ]);
+      }
     }
   });
 

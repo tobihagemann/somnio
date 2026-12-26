@@ -246,9 +246,9 @@ export class ConnectionController {
 
   /**
    * Why the last login, resume, or connection failed, or that a resume is retrying, for the login
-   * card or the wordmark to say. Kept apart from the chat, whose line stays after this clears on the
-   * next attempt or the join. Notifying on write, like `presentedOverlay`, so no site has to count
-   * on a later write to repaint it.
+   * card or the wordmark to say. It clears on the next attempt or the join. The chat is kept apart: it
+   * takes a line only where a session ended in the world, and that line stays. Notifying on write, like
+   * `presentedOverlay`, so no site has to count on a later write to repaint it.
    */
   get sessionStatus(): ChatLine | undefined {
     return this.status;
@@ -999,9 +999,10 @@ export class ConnectionController {
     this.presentedOverlay = { kind: 'login' };
   }
 
+  /** Says it on the login card, and in the chat too where it ended a session in the world. Any other failure is over once the player gets into the world. */
   private reportSessionFailure(line: ChatLine): void {
     this.sessionStatus = line;
-    this.appendChat(line);
+    if (this.connectionState === 'attached') this.appendChat(line);
   }
 
   /** Overridable so tests drive the retry without real timers. */

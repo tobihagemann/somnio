@@ -40,7 +40,7 @@ export function button(label: string, onClick: () => void, options: { className?
   return node;
 }
 
-export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 let controlSequence = 0;
 
